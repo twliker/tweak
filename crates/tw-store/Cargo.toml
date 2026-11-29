@@ -1,0 +1,11 @@
+[package]
+name = "tw-store"
+description = "tw-core 저장소 포트의 파일 구현: 설정 JSON, 원자적 쓰기, 백업."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tw-core.workspace = true
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"

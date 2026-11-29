@@ -6,6 +6,7 @@
 
 use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use tw_core::{HotkeyAction, KeyChord};
@@ -20,7 +21,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND,
     EVENT_SYSTEM_MINIMIZEEND, EVENT_SYSTEM_MINIMIZESTART, GetMessageW, KillTimer, MSG,
     OBJID_WINDOW, PostThreadMessageW, SetTimer, TranslateMessage, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WM_HOTKEY, WM_QUIT, WM_TIMER,
+    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_HOTKEY, WM_QUIT, WM_TIMER,
 };
 
 /// 플랫폼 스레드가 보내는 이벤트. 창 값은 HWND다.
@@ -64,11 +65,14 @@ thread_local! {
     static SENDER: RefCell<Option<Sender<PlatformEvent>>> = const { RefCell::new(None) };
 }
 
+type PendingBindings = Arc<Mutex<Option<Vec<(HotkeyAction, KeyChord)>>>>;
+
 /// 플랫폼 이벤트 스레드 핸들.
 pub struct PlatformEvents {
     thread_id: u32,
     join: Option<JoinHandle<()>>,
     receiver: Receiver<PlatformEvent>,
+    pending: PendingBindings,
 }
 
 impl PlatformEvents {
@@ -76,15 +80,29 @@ impl PlatformEvents {
     pub fn start(bindings: Vec<(HotkeyAction, KeyChord)>) -> Self {
         let (tx, rx) = channel();
         let (id_tx, id_rx) = channel();
+        let pending: PendingBindings = Arc::default();
+        let thread_pending = pending.clone();
         let join = std::thread::Builder::new()
             .name("tw-win32-events".into())
-            .spawn(move || run(tx, id_tx, bindings))
+            .spawn(move || run(tx, id_tx, bindings, thread_pending))
             .expect("spawn win32 event thread");
         let thread_id = id_rx.recv().expect("event thread id");
         Self {
             thread_id,
             join: Some(join),
             receiver: rx,
+            pending,
+        }
+    }
+
+    /// 단축키 목록을 바꾼다. 이전 단축키를 모두 해제하고 새 목록을 등록한다.
+    /// 결과는 `HotkeyAvailable`/`HotkeyUnavailable` 이벤트로 온다.
+    pub fn set_bindings(&self, bindings: Vec<(HotkeyAction, KeyChord)>) {
+        if let Ok(mut pending) = self.pending.lock() {
+            *pending = Some(bindings);
+        }
+        unsafe {
+            let _ = PostThreadMessageW(self.thread_id, WM_REBIND, WPARAM(0), LPARAM(0));
         }
     }
 
@@ -105,7 +123,68 @@ impl Drop for PlatformEvents {
     }
 }
 
-fn run(tx: Sender<PlatformEvent>, id_tx: Sender<u32>, bindings: Vec<(HotkeyAction, KeyChord)>) {
+/// 등록한 단축키 목록. 단축키 id는 bindings의 순서(1부터)다.
+///
+/// 다른 앱(예: 기존 TW-Overlay)이 먼저 쓰고 있으면 등록에 실패한다. 그 앱이 꺼지면 재시작 없이
+/// 쓸 수 있도록 실패한 단축키만 주기적으로 다시 등록한다(`retry`).
+struct HotkeyTable {
+    bindings: Vec<(HotkeyAction, KeyChord)>,
+    registered: Vec<bool>,
+}
+
+impl HotkeyTable {
+    fn new(bindings: Vec<(HotkeyAction, KeyChord)>, tx: &Sender<PlatformEvent>) -> Self {
+        let registered: Vec<bool> = (0..bindings.len())
+            .map(|i| try_register(i, &bindings))
+            .collect();
+        for (i, (action, _)) in bindings.iter().enumerate() {
+            let event = if registered[i] {
+                PlatformEvent::HotkeyAvailable(*action)
+            } else {
+                PlatformEvent::HotkeyUnavailable(*action)
+            };
+            let _ = tx.send(event);
+        }
+        Self {
+            bindings,
+            registered,
+        }
+    }
+
+    fn action_for(&self, id: usize) -> Option<HotkeyAction> {
+        self.bindings.get(id.wrapping_sub(1)).map(|(a, _)| *a)
+    }
+
+    fn retry(&mut self, tx: &Sender<PlatformEvent>) {
+        for i in 0..self.bindings.len() {
+            if !self.registered[i] && try_register(i, &self.bindings) {
+                self.registered[i] = true;
+                let _ = tx.send(PlatformEvent::HotkeyAvailable(self.bindings[i].0));
+            }
+        }
+    }
+
+    fn unregister_all(&mut self) {
+        for (i, ok) in self.registered.iter_mut().enumerate() {
+            if *ok {
+                unsafe {
+                    let _ = UnregisterHotKey(None, i as i32 + 1);
+                }
+                *ok = false;
+            }
+        }
+    }
+}
+
+/// 단축키 목록을 바꾸라는 스레드 메시지. 새 목록은 `pending`에 담아 둔다.
+const WM_REBIND: u32 = WM_APP + 1;
+
+fn run(
+    tx: Sender<PlatformEvent>,
+    id_tx: Sender<u32>,
+    bindings: Vec<(HotkeyAction, KeyChord)>,
+    pending: PendingBindings,
+) {
     SENDER.with(|s| *s.borrow_mut() = Some(tx.clone()));
     let _ = id_tx.send(unsafe { GetCurrentThreadId() });
 
@@ -136,15 +215,7 @@ fn run(tx: Sender<PlatformEvent>, id_tx: Sender<u32>, bindings: Vec<(HotkeyActio
     .filter(|h| !h.is_invalid())
     .collect();
 
-    // 단축키 id는 bindings의 순서(1부터)다. 다른 앱(예: 기존 TW-Overlay)이 먼저 쓰고 있으면
-    // 등록에 실패한다. 그 앱이 꺼지면 재시작 없이 쓸 수 있도록 실패한 단축키만 주기적으로 다시 등록한다.
-    let mut registered = vec![false; bindings.len()];
-    for (index, (action, _)) in bindings.iter().enumerate() {
-        registered[index] = try_register(index, &bindings);
-        if !registered[index] {
-            let _ = tx.send(PlatformEvent::HotkeyUnavailable(*action));
-        }
-    }
+    let mut hotkeys = HotkeyTable::new(bindings, &tx);
     // hwnd 없는 타이머는 이 스레드의 메시지 큐로 WM_TIMER를 보낸다.
     let retry_timer = unsafe { SetTimer(None, 0, HOTKEY_RETRY_MS, None) };
 
@@ -152,17 +223,16 @@ fn run(tx: Sender<PlatformEvent>, id_tx: Sender<u32>, bindings: Vec<(HotkeyActio
     while unsafe { GetMessageW(&mut msg, None, 0, 0) }.as_bool() {
         match msg.message {
             WM_HOTKEY => {
-                let index = msg.wParam.0.wrapping_sub(1);
-                if let Some((action, _)) = bindings.get(index) {
-                    let _ = tx.send(PlatformEvent::Hotkey(*action));
+                if let Some(action) = hotkeys.action_for(msg.wParam.0) {
+                    let _ = tx.send(PlatformEvent::Hotkey(action));
                 }
             }
-            WM_TIMER if msg.hwnd.is_invalid() => {
-                for (index, (action, _)) in bindings.iter().enumerate() {
-                    if !registered[index] && try_register(index, &bindings) {
-                        registered[index] = true;
-                        let _ = tx.send(PlatformEvent::HotkeyAvailable(*action));
-                    }
+            WM_TIMER if msg.hwnd.is_invalid() => hotkeys.retry(&tx),
+            WM_REBIND => {
+                let next = pending.lock().ok().and_then(|mut p| p.take());
+                if let Some(next) = next {
+                    hotkeys.unregister_all();
+                    hotkeys = HotkeyTable::new(next, &tx);
                 }
             }
             _ => unsafe {
@@ -175,13 +245,7 @@ fn run(tx: Sender<PlatformEvent>, id_tx: Sender<u32>, bindings: Vec<(HotkeyActio
     unsafe {
         let _ = KillTimer(None, retry_timer);
     }
-    for (index, ok) in registered.into_iter().enumerate() {
-        if ok {
-            unsafe {
-                let _ = UnregisterHotKey(None, index as i32 + 1);
-            }
-        }
-    }
+    hotkeys.unregister_all();
     for hook in hooks {
         unsafe {
             let _ = UnhookWinEvent(hook);

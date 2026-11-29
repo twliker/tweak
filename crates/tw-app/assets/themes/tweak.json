@@ -1,0 +1,78 @@
+{
+  "$schema": "https://github.com/longbridge/gpui-kit/raw/refs/heads/main/.theme-schema.json",
+  "name": "TWeak",
+  "author": "twliker",
+  "_ref": "tw-overlay/.agents/DESIGN_TOKENS.md",
+  "themes": [
+    {
+      "name": "TWeak Dark",
+      "mode": "dark",
+      "colors": {
+        "background": "#0f121e",
+        "foreground": "#ffffff",
+        "muted.background": "#1e233c",
+        "muted.foreground": "#cbd5e1",
+        "border": "#ffffff1f",
+        "input.border": "#ffffff1f",
+        "ring": "#a855f7",
+        "caret": "#ffffff",
+        "selection.background": "#a855f766",
+
+        "primary.background": "#a855f7",
+        "primary.foreground": "#ffffff",
+        "primary.hover.background": "#9333ea",
+        "primary.active.background": "#7e22ce",
+
+        "secondary.background": "#ffffff0d",
+        "secondary.foreground": "#ffffff",
+        "secondary.hover.background": "#ffffff1a",
+        "secondary.active.background": "#ffffff26",
+
+        "accent.background": "#ffffff1a",
+        "accent.foreground": "#ffffff",
+
+        "danger.background": "#ef4444",
+        "danger.foreground": "#ffffff",
+        "success.background": "#22c55e",
+        "success.foreground": "#ffffff",
+        "info.background": "#3b82f6",
+        "info.foreground": "#ffffff",
+        "warning.background": "#facc15",
+        "warning.foreground": "#0f121e",
+
+        "popover.background": "#141423",
+        "popover.foreground": "#ffffff",
+        "list.background": "#0f121e",
+        "list.active.background": "#a855f733",
+        "list.active.border": "#a855f7",
+        "list.even.background": "#ffffff08",
+        "list.head.background": "#ffffff0d",
+        "table.background": "#0f121e",
+        "table.head.foreground": "#cbd5e1",
+        "table.row.border": "#ffffff14",
+
+        "title_bar.background": "#141423",
+        "title_bar.border": "#ffffff14",
+        "window.border": "#ffffff14",
+        "tab_bar.background": "#141423",
+        "tab.active.background": "#0f121e",
+        "tab.active.foreground": "#ffffff",
+        "tab.foreground": "#cbd5e1",
+        "sidebar.background": "#141423",
+        "sidebar.foreground": "#ffffff",
+        "sidebar.border": "#ffffff14",
+
+        "chart.1": "#f97316",
+        "chart.2": "#a855f7",
+        "chart.3": "#14b8a6",
+        "chart.4": "#60a5fa",
+        "chart.5": "#fbbf24",
+        "chart.grid": "#ffffff14",
+
+        "link.foreground": "#60a5fa",
+        "link.hover.foreground": "#93c5fd",
+        "link.active.foreground": "#3b82f6"
+      }
+    }
+  ]
+}

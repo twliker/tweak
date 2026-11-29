@@ -9,7 +9,7 @@ use tw_core::HudAnchor;
 
 use crate::commands::{self, Command};
 use crate::feature::{Feature, FeatureId, FeatureRegistry};
-use crate::overlay::{self, OverlaySpec};
+use crate::overlay::{self, OverlayPlacement, OverlaySpec};
 use crate::theme;
 use crate::window_registry::WindowRegistry;
 
@@ -42,7 +42,7 @@ impl Feature for Dock {
             feature: ID,
             width,
             height: 56.,
-            anchor: HudAnchor::BottomCenter { margin_y: 16 },
+            placement: OverlayPlacement::Pinned(HudAnchor::BottomCenter { margin_y: 16 }),
             follows_click_through: false,
         };
         overlay::open(spec, cx, |_, cx| {

@@ -1,8 +1,9 @@
 //! TWeak.
 //!
-//! 이 파일은 조립(composition root)만 한다. 구체 구현(Win32)을 고르는 곳은 여기뿐이고,
+//! 이 파일은 조립(composition root)만 한다. 구체 구현(Win32, JSON 파일)을 고르는 곳은 여기뿐이고,
 //! 화면과 명령은 `tw-core`의 trait와 앱 내부 모듈만 본다.
 
+mod app_settings;
 mod commands;
 mod feature;
 mod features;
@@ -13,15 +14,26 @@ mod theme;
 mod tray;
 mod window_registry;
 
-use gpui_kit::QuitMode;
-use tw_core::{GameTracker, ZOrderController, default_bindings};
+use std::path::PathBuf;
 
+use gpui_kit::QuitMode;
+use tw_core::{GameTracker, ZOrderController};
+
+use crate::app_settings::AppSettings;
 use crate::commands::Command;
 use crate::feature::FeatureRegistry;
 use crate::game_model::GameModel;
 use crate::platform::Platform;
 use crate::tray::Tray;
 use crate::window_registry::WindowRegistry;
+
+/// 사용자 데이터 폴더 (`%APPDATA%\TWeak`). 기존 TW-Overlay(`%APPDATA%\twOverlay`)와 겹치지 않는다.
+fn data_dir() -> PathBuf {
+    std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir)
+        .join("TWeak")
+}
 
 fn main() {
     // 창을 모두 닫아도 트레이에 남는다. 종료는 트레이 메뉴의 "TWeak 종료"로만 한다.
@@ -31,17 +43,25 @@ fn main() {
             gpui_kit::init(cx);
             theme::apply(cx);
 
+            AppSettings::init(
+                Box::new(tw_store::JsonSettingsFile::new(
+                    data_dir().join("settings.json"),
+                )),
+                cx,
+            );
             let mut features = FeatureRegistry::default();
             features::register_all(&mut features);
             cx.set_global(features);
             WindowRegistry::init(cx);
             GameModel::init(cx);
 
+            let hotkeys = AppSettings::get(cx).hotkeys.clone();
             platform::start(
                 Platform {
                     tracker: GameTracker::new(Box::new(tw_win32::Win32GameLocator)),
                     zorder: ZOrderController::new(Box::new(tw_win32::Win32ZOrder)),
-                    events: tw_win32::PlatformEvents::start(default_bindings()),
+                    events: tw_win32::PlatformEvents::start(hotkeys.clone()),
+                    applied_hotkeys: hotkeys,
                 },
                 cx,
             );
@@ -49,7 +69,7 @@ fn main() {
                 eprintln!("[tray] 트레이 아이콘을 만들지 못했습니다: {e:#}");
             }
 
-            for id in [features::hud::ID, features::dock::ID, features::lab::ID] {
+            for id in [features::hud::ID, features::dock::ID] {
                 commands::run(Command::OpenFeature(id), cx);
             }
         });

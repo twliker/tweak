@@ -9,6 +9,8 @@ mod locator;
 #[cfg(windows)]
 mod overlay;
 #[cfg(windows)]
+mod screen;
+#[cfg(windows)]
 mod zorder;
 
 #[cfg(windows)]
@@ -17,5 +19,7 @@ pub use events::{PlatformEvent, PlatformEvents};
 pub use locator::Win32GameLocator;
 #[cfg(windows)]
 pub use overlay::OverlayWindow;
+#[cfg(windows)]
+pub use screen::{cursor_position, work_area};
 #[cfg(windows)]
 pub use zorder::Win32ZOrder;

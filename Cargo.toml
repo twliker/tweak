@@ -11,3 +11,4 @@ license = "MIT"
 gpui-kit = "0.11"
 tw-core = { path = "crates/tw-core" }
 tw-win32 = { path = "crates/tw-win32" }
+tw-store = { path = "crates/tw-store" }

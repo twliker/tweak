@@ -1,8 +1,10 @@
-//! 전역 단축키의 동작과 기본 조합.
+//! 전역 단축키의 동작, 기본 조합, 사용자 변경 검증.
 //!
-//! 새 단축키는 [`HotkeyAction`]에 동작을 하나 더하고 [`default_bindings`]에 기본 조합을 적으면 된다.
-//! 플랫폼 crate는 이 표를 그대로 등록하므로 고칠 필요가 없다.
+//! 새 단축키는 [`HotkeyAction`]에 동작을 하나 더하고 `ALL`·`key`·`label`·[`default_bindings`]에
+//! 적으면 된다. 플랫폼 crate와 설정 화면은 이 표를 그대로 쓰므로 고칠 필요가 없다.
 //! 기본값은 기존 TW-Overlay README의 단축키와 같다.
+
+use std::fmt;
 
 /// 단축키로 실행하는 동작.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -11,6 +13,30 @@ pub enum HotkeyAction {
     ToggleClickThrough,
     /// 하단 독(Dock) 보이기·숨기기
     ToggleDock,
+}
+
+impl HotkeyAction {
+    pub const ALL: [HotkeyAction; 2] = [HotkeyAction::ToggleClickThrough, HotkeyAction::ToggleDock];
+
+    /// 설정 파일에 저장하는 키. 한 번 정하면 바꾸지 않는다.
+    pub fn key(self) -> &'static str {
+        match self {
+            HotkeyAction::ToggleClickThrough => "toggle_click_through",
+            HotkeyAction::ToggleDock => "toggle_dock",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|a| a.key() == key)
+    }
+
+    /// 화면에 보이는 이름 (기존 TW-Overlay 설정 화면 용어)
+    pub fn label(self) -> &'static str {
+        match self {
+            HotkeyAction::ToggleClickThrough => "클릭 투과 모드 전환",
+            HotkeyAction::ToggleDock => "하단 독(Dock) 보이기·숨기기",
+        }
+    }
 }
 
 /// 키 조합. `key`는 영문 대문자 또는 숫자 한 글자다.
@@ -31,6 +57,74 @@ impl KeyChord {
             key,
         }
     }
+
+    /// "Ctrl+Shift+T" 형식을 읽는다. 대소문자와 공백은 무시한다.
+    pub fn parse(text: &str) -> Option<Self> {
+        let mut chord = Self {
+            ctrl: false,
+            shift: false,
+            alt: false,
+            key: '\0',
+        };
+        for part in text.split('+').map(str::trim) {
+            match part.to_ascii_lowercase().as_str() {
+                "ctrl" | "control" => chord.ctrl = true,
+                "shift" => chord.shift = true,
+                "alt" => chord.alt = true,
+                p if p.chars().count() == 1 => chord.key = p.chars().next()?.to_ascii_uppercase(),
+                _ => return None,
+            }
+        }
+        chord.validate().ok().map(|_| chord)
+    }
+
+    /// 전역 단축키로 쓸 수 있는지. 보조키 없이 글자 하나만 쓰면 게임 입력을 빼앗으므로 막는다.
+    pub fn validate(&self) -> Result<(), BindingError> {
+        if !self.key.is_ascii_uppercase() && !self.key.is_ascii_digit() {
+            return Err(BindingError::UnsupportedKey);
+        }
+        if !self.ctrl && !self.alt {
+            return Err(BindingError::NeedsModifier);
+        }
+        Ok(())
+    }
+}
+
+impl fmt::Display for KeyChord {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.ctrl {
+            f.write_str("Ctrl+")?;
+        }
+        if self.shift {
+            f.write_str("Shift+")?;
+        }
+        if self.alt {
+            f.write_str("Alt+")?;
+        }
+        write!(f, "{}", self.key)
+    }
+}
+
+/// 단축키 변경을 받아들일 수 없는 이유. 문구는 설정 화면에 그대로 보인다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BindingError {
+    UnsupportedKey,
+    NeedsModifier,
+    Duplicate(HotkeyAction),
+}
+
+impl fmt::Display for BindingError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            BindingError::UnsupportedKey => f.write_str("영문자나 숫자 키를 함께 눌러 주세요"),
+            BindingError::NeedsModifier => {
+                f.write_str("게임 입력과 겹치지 않도록 Ctrl 또는 Alt를 함께 눌러 주세요")
+            }
+            BindingError::Duplicate(other) => {
+                write!(f, "'{}'에서 이미 쓰는 단축키입니다", other.label())
+            }
+        }
+    }
 }
 
 /// 동작별 기본 단축키.
@@ -39,6 +133,27 @@ pub fn default_bindings() -> Vec<(HotkeyAction, KeyChord)> {
         (HotkeyAction::ToggleClickThrough, KeyChord::ctrl_shift('T')),
         (HotkeyAction::ToggleDock, KeyChord::ctrl_shift('D')),
     ]
+}
+
+/// `action`의 단축키를 `chord`로 바꾼 새 목록. 다른 동작과 겹치거나 쓸 수 없는 조합이면 에러.
+pub fn rebind(
+    bindings: &[(HotkeyAction, KeyChord)],
+    action: HotkeyAction,
+    chord: KeyChord,
+) -> Result<Vec<(HotkeyAction, KeyChord)>, BindingError> {
+    chord.validate()?;
+    if let Some((other, _)) = bindings.iter().find(|(a, c)| *a != action && *c == chord) {
+        return Err(BindingError::Duplicate(*other));
+    }
+    let mut next: Vec<_> = bindings
+        .iter()
+        .copied()
+        .filter(|(a, _)| *a != action)
+        .collect();
+    next.push((action, chord));
+    // 등록 순서(=단축키 id)를 동작 순서로 고정한다.
+    next.sort_by_key(|(a, _)| HotkeyAction::ALL.iter().position(|x| x == a));
+    Ok(next)
 }
 
 #[cfg(test)]
@@ -58,5 +173,58 @@ mod tests {
         for (i, (_, a)) in b.iter().enumerate() {
             assert!(b.iter().skip(i + 1).all(|(_, c)| c != a));
         }
+    }
+
+    #[test]
+    fn parse_and_display_round_trip() {
+        let c = KeyChord::parse(" ctrl + shift + t ").unwrap();
+        assert_eq!(c, KeyChord::ctrl_shift('T'));
+        assert_eq!(c.to_string(), "Ctrl+Shift+T");
+        assert_eq!(KeyChord::parse("Alt+1").unwrap().to_string(), "Alt+1");
+    }
+
+    #[test]
+    fn rejects_unsafe_chords() {
+        assert_eq!(KeyChord::parse("Shift+T"), None);
+        assert_eq!(KeyChord::parse("Ctrl+F1"), None);
+        assert_eq!(
+            KeyChord {
+                ctrl: false,
+                shift: true,
+                alt: false,
+                key: 'T'
+            }
+            .validate(),
+            Err(BindingError::NeedsModifier)
+        );
+    }
+
+    #[test]
+    fn rebind_rejects_duplicate_and_keeps_order() {
+        let b = default_bindings();
+        assert_eq!(
+            rebind(&b, HotkeyAction::ToggleDock, KeyChord::ctrl_shift('T')),
+            Err(BindingError::Duplicate(HotkeyAction::ToggleClickThrough))
+        );
+        let next = rebind(
+            &b,
+            HotkeyAction::ToggleClickThrough,
+            KeyChord::ctrl_shift('X'),
+        )
+        .unwrap();
+        assert_eq!(
+            next[0],
+            (HotkeyAction::ToggleClickThrough, KeyChord::ctrl_shift('X'))
+        );
+        assert_eq!(
+            next[1],
+            (HotkeyAction::ToggleDock, KeyChord::ctrl_shift('D'))
+        );
+    }
+
+    #[test]
+    fn same_chord_for_same_action_is_allowed() {
+        let b = default_bindings();
+        assert!(rebind(&b, HotkeyAction::ToggleDock, KeyChord::ctrl_shift('D')).is_ok());
     }
 }

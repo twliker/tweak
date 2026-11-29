@@ -2,11 +2,11 @@
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use tw_core::{HotkeyAction, HudAnchor, ZOrderState};
+use tw_core::{GameCorner, HotkeyAction, RelativePosition, ZOrderState};
 
 use crate::feature::{Feature, FeatureId};
 use crate::game_model::GameModel;
-use crate::overlay::{self, OverlaySpec};
+use crate::overlay::{self, OverlayPlacement, OverlaySpec};
 use crate::theme;
 
 pub const ID: FeatureId = FeatureId("status-hud");
@@ -25,10 +25,12 @@ impl Feature for StatusHud {
             feature: ID,
             width: 300.,
             height: 150.,
-            anchor: HudAnchor::TopRight {
-                margin_x: 24,
-                margin_y: 48,
-            },
+            // 게임 오른쪽 위에서 HUD 너비 + 여백 24만큼 왼쪽, 48 아래 (기존 기본 위치)
+            placement: OverlayPlacement::Movable(RelativePosition::new(
+                GameCorner::TopRight,
+                -324,
+                48,
+            )),
             follows_click_through: true,
         };
         overlay::open(spec, cx, |_, cx| {
@@ -74,7 +76,7 @@ impl Render for HudView {
         let mode = if m.click_through {
             "클릭 투과 켜짐 · Ctrl+Shift+T로 끄기"
         } else {
-            "클릭 투과 꺼짐 · HUD를 누를 수 있음"
+            "클릭 투과 꺼짐 · 끌어서 옮길 수 있음"
         };
         let hotkey_error = (!m.unavailable_hotkeys.is_empty()).then(|| {
             let keys: Vec<_> = m

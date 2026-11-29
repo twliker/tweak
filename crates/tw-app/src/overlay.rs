@@ -1,17 +1,35 @@
 //! 게임 위에 붙는 오버레이 창을 여는 공통 함수.
 //!
-//! 기능은 내용 View만 만들고, 위치 계산·숨김·클릭 투과·z-order 등록은 여기서 한다.
+//! 기능은 내용 View만 만들고, 위치 계산·숨김·클릭 투과·z-order 등록·끌어 옮기기는 여기서 한다.
+//!
+//! 기능 계약 — 오버레이 위치
 //! - 게임 창이 있을 때만 보인다(최소화·종료 때 숨김).
-//! - 위치는 `tw_core::place_hud`로 게임 창 기준 모서리에 붙인다.
+//! - `Pinned`(Dock 등)은 게임 창 모서리에 항상 붙고, 사용자가 옮길 수 없다.
+//! - `Movable`(HUD 등)은 클릭 투과가 꺼져 있을 때 끌어서 옮길 수 있다. 놓으면 작업 영역 가장자리와
+//!   다른 TWeak 오버레이에 8px 안이면 맞추고(`tw_core::snap`), 게임 창 기준 상대 위치로 저장한다.
+//!   게임 창이 움직이거나 다시 실행되면 저장한 상대 위치로 따라간다.
+//! - 설정에서 위치를 초기화하면 기본 위치로 돌아간다.
 
 use gpui_kit::*;
-use tw_core::{GameEvent, GameWindow, HudAnchor, Size, place_hud};
+use tw_core::{
+    GameEvent, GameWindow, HudAnchor, Rect, RelativePosition, SNAP_DISTANCE, Size, place_hud, snap,
+};
 use tw_win32::OverlayWindow;
 
+use crate::app_settings::AppSettings;
 use crate::feature::FeatureId;
 use crate::game_model::GameModel;
 use crate::platform;
 use crate::window_registry::{OverlayEntry, WindowRegistry};
+
+/// 오버레이를 게임 창 어디에 둘지.
+#[derive(Clone, Copy)]
+pub enum OverlayPlacement {
+    /// 게임 창 모서리에 고정 (사용자가 옮길 수 없음)
+    Pinned(HudAnchor),
+    /// 사용자가 옮길 수 있음. 저장된 위치가 없으면 기본 위치
+    Movable(RelativePosition),
+}
 
 /// 오버레이 창 설정. 크기는 논리 픽셀이다.
 #[derive(Clone, Copy)]
@@ -19,9 +37,25 @@ pub struct OverlaySpec {
     pub feature: FeatureId,
     pub width: f32,
     pub height: f32,
-    pub anchor: HudAnchor,
+    pub placement: OverlayPlacement,
     /// 전역 클릭 투과(Ctrl+Shift+T)를 따를지
     pub follows_click_through: bool,
+}
+
+/// 게임 창 기준 오버레이 영역 (물리 픽셀).
+fn target_rect(spec: &OverlaySpec, size: Size, game: Rect, cx: &App) -> Rect {
+    match spec.placement {
+        OverlayPlacement::Pinned(anchor) => place_hud(game, size, anchor),
+        OverlayPlacement::Movable(default) => {
+            let position = AppSettings::get(cx)
+                .positions
+                .get(spec.feature.0)
+                .copied()
+                .unwrap_or(default);
+            let (x, y) = position.to_screen(game);
+            Rect::new(x, y, size.width, size.height)
+        }
+    }
 }
 
 pub fn open<V: Render>(
@@ -34,15 +68,12 @@ pub fn open<V: Render>(
     // 화면 밖(-32000)을 주면 GPUI가 기본 크기(1536×1095)로 바꿔 버려서, 가운데 정렬한
     // Dock 버튼이 보이는 영역 밖에 그려졌다(2단계 실기에서 발견).
     // 숨긴 채로 만들면 첫 화면이 그려지지 않으므로 보이는 상태로 만들고 바로 옮기거나 숨긴다.
+    let logical = Size::new(spec.width as i32, spec.height as i32);
     let origin = GameModel::global(cx)
         .read(cx)
         .game
         .map(|game| {
-            let target = place_hud(
-                game.bounds,
-                Size::new(spec.width as i32, spec.height as i32),
-                spec.anchor,
-            );
+            let target = target_rect(&spec, logical, game.bounds, cx);
             point(px(target.x as f32), px(target.y as f32))
         })
         .unwrap_or(point(px(0.), px(0.)));
@@ -83,16 +114,25 @@ pub fn open<V: Render>(
     Ok(handle)
 }
 
+/// 끌어 옮기는 중인 상태 (화면 물리 픽셀).
+#[derive(Clone, Copy)]
+struct Drag {
+    cursor: (i32, i32),
+    window: Rect,
+}
+
 struct OverlayFrame<V> {
     spec: OverlaySpec,
     overlay: Option<OverlayWindow>,
     scale: f32,
     content: Entity<V>,
+    game: Option<GameWindow>,
     /// Win32로 보이게 했는지. GPUI는 이 상태를 모른다.
     visible: bool,
     /// 마지막으로 옮긴 위치 (같은 위치면 다시 옮기지 않음)
-    placed: Option<tw_core::Rect>,
-    _game: Subscription,
+    placed: Option<Rect>,
+    drag: Option<Drag>,
+    _subscriptions: [Subscription; 2],
 }
 
 impl<V: Render> OverlayFrame<V> {
@@ -104,37 +144,58 @@ impl<V: Render> OverlayFrame<V> {
         model: Entity<GameModel>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let subscription = cx.subscribe(&model, |this, _, event: &GameEvent, _| match *event {
-            GameEvent::Found(g) | GameEvent::Moved(g) | GameEvent::Restored(g) => this.follow(g),
-            GameEvent::Minimized(_) | GameEvent::Lost => this.hide(),
+        let game = cx.subscribe(&model, |this, _, event: &GameEvent, cx| match *event {
+            GameEvent::Found(g) | GameEvent::Moved(g) | GameEvent::Restored(g) => {
+                this.game = Some(g);
+                this.follow(cx);
+            }
+            GameEvent::Minimized(g) => {
+                this.game = Some(g);
+                this.hide();
+            }
+            GameEvent::Lost => {
+                this.game = None;
+                this.hide();
+            }
         });
+        // 위치 초기화 같은 설정 변경을 바로 반영한다.
+        let settings = cx.observe_global::<AppSettings>(|this, cx| this.follow(cx));
         let mut frame = Self {
             spec,
             overlay,
             scale,
             content,
+            game: model.read(cx).game,
             visible: true,
             placed: None,
-            _game: subscription,
+            drag: None,
+            _subscriptions: [game, settings],
         };
-        match model.read(cx).game {
-            Some(game) if !game.minimized => frame.follow(game),
-            _ => frame.hide(),
-        }
+        frame.follow(cx);
         frame
     }
 
-    fn follow(&mut self, game: GameWindow) {
-        let Some(overlay) = self.overlay else {
-            return;
-        };
-        let size = Size::new(
+    fn physical_size(&self) -> Size {
+        Size::new(
             (self.spec.width * self.scale).round() as i32,
             (self.spec.height * self.scale).round() as i32,
-        );
-        let target = place_hud(game.bounds, size, self.spec.anchor);
-        let moved = self.placed != Some(target);
-        if moved {
+        )
+    }
+
+    fn follow(&mut self, cx: &App) {
+        let (Some(overlay), Some(game)) = (self.overlay, self.game) else {
+            self.hide();
+            return;
+        };
+        if game.minimized {
+            self.hide();
+            return;
+        }
+        if self.drag.is_some() {
+            return;
+        }
+        let target = target_rect(&self.spec, self.physical_size(), game.bounds, cx);
+        if self.placed != Some(target) {
             overlay.set_bounds(target);
             self.placed = Some(target);
         }
@@ -150,10 +211,94 @@ impl<V: Render> OverlayFrame<V> {
         }
         self.visible = false;
     }
+
+    fn movable(&self) -> bool {
+        matches!(self.spec.placement, OverlayPlacement::Movable(_))
+    }
+
+    fn start_drag(&mut self) {
+        let (Some(overlay), Some(cursor)) = (self.overlay, tw_win32::cursor_position()) else {
+            return;
+        };
+        if let Some(window) = overlay.bounds() {
+            self.drag = Some(Drag { cursor, window });
+        }
+    }
+
+    fn drag_to(&mut self) {
+        let (Some(drag), Some(overlay), Some((cx_, cy_))) =
+            (self.drag, self.overlay, tw_win32::cursor_position())
+        else {
+            return;
+        };
+        let rect = Rect::new(
+            drag.window.x + cx_ - drag.cursor.0,
+            drag.window.y + cy_ - drag.cursor.1,
+            drag.window.width,
+            drag.window.height,
+        );
+        overlay.set_bounds(rect);
+        self.placed = Some(rect);
+    }
+
+    /// 놓은 자리에서 스냅하고 게임 기준 상대 위치로 저장한다.
+    fn end_drag(&mut self, cx: &mut App) {
+        let Some(drag) = self.drag.take() else {
+            return;
+        };
+        let (Some(overlay), Some(game)) = (self.overlay, self.game) else {
+            return;
+        };
+        let Some(rect) = overlay.bounds() else {
+            return;
+        };
+        if rect == drag.window {
+            return; // 누르기만 하고 옮기지 않음
+        }
+        let peers: Vec<Rect> = cx
+            .global::<WindowRegistry>()
+            .overlays()
+            .iter()
+            .filter(|o| o.window != overlay && o.window.is_visible())
+            .filter_map(|o| o.window.bounds())
+            .collect();
+        let area = tw_win32::work_area(rect).unwrap_or(game.bounds);
+        let snapped = snap(rect, &peers, area, SNAP_DISTANCE);
+        let rect = Rect::new(snapped.x, snapped.y, rect.width, rect.height);
+        overlay.set_bounds(rect);
+        self.placed = Some(rect);
+
+        if let OverlayPlacement::Movable(default) = self.spec.placement {
+            let position =
+                RelativePosition::from_screen(default.corner, game.bounds, rect.x, rect.y);
+            let key = self.spec.feature.0.to_string();
+            AppSettings::update(cx, |s| {
+                s.positions.insert(key, position);
+            });
+        }
+    }
 }
 
 impl<V: Render> Render for OverlayFrame<V> {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(self.content.clone())
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let frame = div().size_full().child(self.content.clone());
+        if !self.movable() {
+            return frame;
+        }
+        // 클릭 투과가 켜져 있으면 마우스 입력이 오지 않으므로, 끈 상태에서만 옮길 수 있다.
+        frame
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, _| this.start_drag()),
+            )
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, _| {
+                if this.drag.is_some() && event.pressed_button == Some(MouseButton::Left) {
+                    this.drag_to();
+                }
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| this.end_drag(cx)),
+            )
     }
 }

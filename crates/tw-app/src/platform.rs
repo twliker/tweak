@@ -9,11 +9,12 @@ use std::time::{Duration, Instant};
 use gpui_kit::*;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use tw_core::{
-    GameEvent, GameSignal, GameTracker, GameWindowId, GameWindowLocator, ZOrderController,
-    ZOrderNative,
+    GameEvent, GameSignal, GameTracker, GameWindowId, GameWindowLocator, HotkeyAction, KeyChord,
+    ZOrderController, ZOrderNative,
 };
 use tw_win32::{PlatformEvent, PlatformEvents};
 
+use crate::app_settings::AppSettings;
 use crate::commands::{self, Command, QuitRequested};
 use crate::game_model::GameModel;
 use crate::tray::Tray;
@@ -27,6 +28,28 @@ pub struct Platform {
     pub tracker: GameTracker<Box<dyn GameWindowLocator>>,
     pub zorder: ZOrderController<Box<dyn ZOrderNative>>,
     pub events: PlatformEvents,
+    /// 이벤트 스레드에 마지막으로 등록을 맡긴 단축키 목록
+    pub applied_hotkeys: Vec<(HotkeyAction, KeyChord)>,
+}
+
+/// 설정의 단축키가 바뀌었거나 설정 화면이 입력을 받는 중이면 등록 목록을 바꾼다.
+fn sync_hotkeys(platform: &mut Platform, model: &Entity<GameModel>, cx: &mut App) {
+    let state = cx.global::<AppSettings>();
+    let desired = if state.capturing_hotkey {
+        Vec::new()
+    } else {
+        AppSettings::get(cx).hotkeys.clone()
+    };
+    if desired == platform.applied_hotkeys {
+        return;
+    }
+    platform.events.set_bindings(desired.clone());
+    platform.applied_hotkeys = desired;
+    // 새 등록 결과가 이벤트로 다시 오므로 이전 실패 목록은 비운다.
+    model.update(cx, |m, cx| {
+        m.unavailable_hotkeys.clear();
+        cx.notify();
+    });
 }
 
 pub fn start(mut platform: Platform, cx: &mut App) {
@@ -53,6 +76,7 @@ pub fn start(mut platform: Platform, cx: &mut App) {
 
 /// 한 프레임 처리. 종료해야 하면 true.
 fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut App) -> bool {
+    sync_hotkeys(platform, model, cx);
     let mut signals = Vec::new();
     let mut commands = Vec::new();
     let mut zorder_due = poll;

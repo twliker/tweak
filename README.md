@@ -9,13 +9,16 @@ tw-overlay 저장소의 `.agents/plan/20261129_gpui전환/`에 있습니다.
 
 ```
 crates/
-  tw-core/   도메인 로직과 trait(포트). GPUI·windows·네트워크 crate에 의존하지 않음
+  tw-core/   도메인 로직과 trait(포트). GPUI·windows·네트워크·직렬화 crate에 의존하지 않음
              game(게임 창 판정), tracker(게임 창 추적 상태기), zorder(z-order 정책),
-             placement(HUD 위치), hotkey(단축키 표)
+             placement·position(오버레이 위치), snap(창 스냅), hotkey(단축키 표·변경 검증),
+             settings(설정 모델·저장소 포트)
   tw-win32/  tw-core 포트의 Win32 구현. unsafe는 이 crate에만 둠
+  tw-store/  tw-core 저장소 포트의 파일 구현 (settings.json, 원자적 쓰기, 백업)
   tw-app/    GPUI 앱
     main.rs            조립(composition root). 구체 구현을 고르는 유일한 곳
-    platform.rs        플랫폼 pump: Win32 이벤트 → 게임 상태·z-order·명령
+    platform.rs        플랫폼 pump: Win32 이벤트 → 게임 상태·z-order·명령, 단축키 등록 동기화
+    app_settings.rs    설정 전역 상태 (바꾸면 바로 저장)
     game_model.rs      화면이 구독하는 게임·오버레이 상태
     commands.rs        단축키·트레이·Dock 버튼이 모두 거치는 명령
     feature.rs         Feature trait와 등록 목록
@@ -25,7 +28,9 @@ crates/
     features/          기능 하나당 파일 하나
 ```
 
-의존 방향은 `tw-app → tw-win32 → tw-core` 한쪽뿐입니다.
+의존 방향은 `tw-app → (tw-win32, tw-store) → tw-core` 한쪽뿐입니다. tw-win32와 tw-store는 서로 의존하지 않습니다.
+
+사용자 데이터는 `%APPDATA%\TWeak`에 저장합니다(기존 TW-Overlay의 `%APPDATA%\twOverlay`와 별개).
 
 ## 새 기능 추가하기
 
