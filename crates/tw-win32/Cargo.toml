@@ -1,0 +1,20 @@
+[package]
+name = "tw-win32"
+description = "tw-core 포트의 Win32 구현: 게임 창 탐지, WinEventHook, 오버레이 창 속성."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tw-core.workspace = true
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+  "Win32_Foundation",
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_System_Threading",
+  "Win32_Graphics_Dwm",
+]

@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+gpui-kit = "0.11"
+tw-core = { path = "crates/tw-core" }
+tw-win32 = { path = "crates/tw-win32" }

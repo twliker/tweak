@@ -1,0 +1,455 @@
+//! 기능 계약 — 게임 위 오버레이 z-order (기존 TW-Overlay `zOrderController.ts`를 그대로 옮김)
+//!
+//! 테일즈위버의 Win32 z-order는 읽기만 하고, TWeak 오버레이 창 묶음만 정해진 순서로
+//! 게임 바로 위에 배치한다.
+//!
+//! [변경 금지 불변식]
+//! 1. 게임 또는 TWeak가 전경일 때만 TWeak 오버레이를 임시 Topmost로 올린다.
+//! 2. 외부 창이 전경이면 모니터·화면 겹침과 무관하게 모든 오버레이를 게임의 원래 계층으로
+//!    즉시 내리고 `게임 < TWeak < 기존 외부 창`을 복원한다.
+//! 3. 강등 전에 게임 위의 첫 보이는 외부 창을 anchor로 읽어 외부 창 순서를 보존한다.
+//! 4. 게임·외부 창에는 절대 쓰기(SetWindowPos/Topmost/NotTopmost)를 하지 않는다.
+//!
+//! 이 정책은 창모드·창모드 전체화면·다중 모니터 실게임에서 확정됐다. 새 증상 때문에
+//! 모니터별·창 영역별 예외를 다시 넣지 말고, 이 불변식 안에서 고친다.
+//!
+//! [권한] 게임과 앱의 무결성 수준이 다르면 z-order 읽기·배치가 거부되거나 불안정할 수 있다.
+//! 0단계 스파이크에서 일반 권한 앱이 관리자 권한 게임 위에 HUD를 띄우는 것은 확인했지만,
+//! 이 정책 전체의 실기 검증은 아직이다.
+//!
+//! 회귀: 이 파일의 테스트(가짜 창 스택).
+
+/// 창 식별자. Win32에서는 HWND 값, 0은 "없음".
+pub type WindowId = u64;
+
+/// `SetWindowPos`의 insert-after 위치.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InsertAfter {
+    Top,
+    Topmost,
+    NotTopmost,
+    Window(WindowId),
+}
+
+/// z-order를 읽고 오버레이 창만 옮기는 플랫폼 포트.
+pub trait ZOrderNative {
+    fn foreground(&self) -> WindowId;
+    fn rect(&self, id: WindowId) -> Option<crate::Rect>;
+    /// 바로 위 창 (Win32 `GetWindow(GW_HWNDPREV)`). 없으면 0.
+    fn window_above(&self, id: WindowId) -> WindowId;
+    fn is_topmost(&self, id: WindowId) -> bool;
+    fn is_visible(&self, id: WindowId) -> bool;
+    /// 오버레이 창에만 호출한다. 성공하면 true.
+    fn set_after(&mut self, id: WindowId, after: InsertAfter) -> bool;
+}
+
+impl<T: ZOrderNative + ?Sized> ZOrderNative for Box<T> {
+    fn foreground(&self) -> WindowId {
+        (**self).foreground()
+    }
+    fn rect(&self, id: WindowId) -> Option<crate::Rect> {
+        (**self).rect(id)
+    }
+    fn window_above(&self, id: WindowId) -> WindowId {
+        (**self).window_above(id)
+    }
+    fn is_topmost(&self, id: WindowId) -> bool {
+        (**self).is_topmost(id)
+    }
+    fn is_visible(&self, id: WindowId) -> bool {
+        (**self).is_visible(id)
+    }
+    fn set_after(&mut self, id: WindowId, after: InsertAfter) -> bool {
+        (**self).set_after(id, after)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ZOrderState {
+    Inactive,
+    GameActive,
+    OverlayActive,
+    ExternalOtherMonitor,
+    ExternalGameMonitor,
+}
+
+impl ZOrderState {
+    pub fn is_game_or_app_focused(self) -> bool {
+        matches!(self, Self::GameActive | Self::OverlayActive)
+    }
+}
+
+/// 쓰기 없이 현재 창 관계를 상태 하나로 분류한다.
+pub fn resolve_state(
+    game: WindowId,
+    overlays: &[WindowId],
+    foreground: WindowId,
+    game_rect: Option<crate::Rect>,
+    foreground_rect: Option<crate::Rect>,
+) -> ZOrderState {
+    if foreground == game {
+        return ZOrderState::GameActive;
+    }
+    if overlays.contains(&foreground) {
+        return ZOrderState::OverlayActive;
+    }
+    // 좌표를 못 읽은 시스템 창과 전경 공백은 같은 모니터로 보수 처리해 외부 UI를 가리지 않는다.
+    match (foreground, game_rect, foreground_rect) {
+        (0, _, _) | (_, None, _) | (_, _, None) => ZOrderState::ExternalGameMonitor,
+        (_, Some(g), Some(f)) if overlaps(g, f) => ZOrderState::ExternalGameMonitor,
+        _ => ZOrderState::ExternalOtherMonitor,
+    }
+}
+
+fn overlaps(a: crate::Rect, b: crate::Rect) -> bool {
+    a.x < b.right() && a.right() > b.x && a.y < b.bottom() && a.bottom() > b.y
+}
+
+const MAX_DEPTH: usize = 256;
+
+/// 오버레이 창 묶음의 z-order를 맞추는 상태 관리자.
+pub struct ZOrderController<N> {
+    native: N,
+    state: ZOrderState,
+    last_group: Vec<WindowId>,
+}
+
+impl<N: ZOrderNative> ZOrderController<N> {
+    pub fn new(native: N) -> Self {
+        Self {
+            native,
+            state: ZOrderState::Inactive,
+            last_group: Vec::new(),
+        }
+    }
+
+    pub fn state(&self) -> ZOrderState {
+        self.state
+    }
+
+    pub fn native(&self) -> &N {
+        &self.native
+    }
+
+    /// `overlays`는 위에서 아래 순서다.
+    pub fn reconcile(&mut self, game: WindowId, overlays: &[WindowId]) -> ZOrderState {
+        let group: Vec<WindowId> = overlays.iter().copied().filter(|&h| h != 0).collect();
+        if game == 0 || group.is_empty() {
+            return self.state;
+        }
+        let foreground = self.native.foreground();
+        let game_rect = self.native.rect(game);
+        let fg_rect = (foreground != 0)
+            .then(|| self.native.rect(foreground))
+            .flatten();
+        let target = resolve_state(game, &group, foreground, game_rect, fg_rect);
+        self.reconcile_group(&group, game, foreground, target);
+        self.state = target;
+        self.last_group = group;
+        target
+    }
+
+    /// 종료할 때 오버레이를 Topmost 계층에서 내린다.
+    pub fn release(&mut self) {
+        let group = std::mem::take(&mut self.last_group);
+        for id in group {
+            if self.native.is_topmost(id) {
+                self.native.set_after(id, InsertAfter::NotTopmost);
+            }
+        }
+        self.state = ZOrderState::Inactive;
+    }
+
+    fn reconcile_group(
+        &mut self,
+        group: &[WindowId],
+        game: WindowId,
+        fg: WindowId,
+        target: ZOrderState,
+    ) {
+        let focused = target.is_game_or_app_focused();
+        let desired_topmost = focused || self.native.is_topmost(game);
+        let band_ok = group
+            .iter()
+            .all(|&h| self.native.is_topmost(h) == desired_topmost);
+        if band_ok && self.stack_intact(group, game, focused) {
+            return;
+        }
+        // 계층을 바꾸기 전에 anchor를 읽어야 외부 창 앞으로 튀는 전환 회귀를 막는다.
+        let anchor = self.placement_anchor(game, group, fg, desired_topmost, focused);
+        let band = if desired_topmost {
+            InsertAfter::Topmost
+        } else {
+            InsertAfter::NotTopmost
+        };
+        for &h in group {
+            if self.native.is_topmost(h) != desired_topmost {
+                self.native.set_after(h, band);
+            }
+        }
+        let mut after = anchor;
+        for &h in group {
+            self.native.set_after(h, after);
+            after = InsertAfter::Window(h);
+        }
+    }
+
+    fn placement_anchor(
+        &self,
+        game: WindowId,
+        group: &[WindowId],
+        fg: WindowId,
+        desired_topmost: bool,
+        focused: bool,
+    ) -> InsertAfter {
+        let top_of_band = if desired_topmost {
+            InsertAfter::Topmost
+        } else {
+            InsertAfter::Top
+        };
+        if focused || fg == game || group.contains(&fg) {
+            return top_of_band;
+        }
+        // 외부 앱 사용 중에는 게임에서 위로 올라가며 첫 보이는 외부 창을 찾는다.
+        let mut current = self.native.window_above(game);
+        for _ in 0..MAX_DEPTH {
+            if current == 0 {
+                break;
+            }
+            if self.native.is_visible(current) && !group.contains(&current) {
+                // 시작 메뉴 같은 Topmost 창 뒤에 넣으면 우리 창도 Topmost가 될 수 있다.
+                return if !desired_topmost && self.native.is_topmost(current) {
+                    InsertAfter::Top
+                } else {
+                    InsertAfter::Window(current)
+                };
+            }
+            current = self.native.window_above(current);
+        }
+        top_of_band
+    }
+
+    fn visible_above(&self, id: WindowId) -> WindowId {
+        let mut current = self.native.window_above(id);
+        for _ in 0..MAX_DEPTH {
+            if current == 0 || self.native.is_visible(current) {
+                return current;
+            }
+            current = self.native.window_above(current);
+        }
+        0
+    }
+
+    fn is_above(&self, candidate: WindowId, reference: WindowId) -> bool {
+        let mut current = self.native.window_above(reference);
+        for _ in 0..MAX_DEPTH {
+            if current == 0 {
+                return false;
+            }
+            if current == candidate {
+                return true;
+            }
+            current = self.native.window_above(current);
+        }
+        false
+    }
+
+    fn stack_intact(&self, group: &[WindowId], game: WindowId, focused: bool) -> bool {
+        let Some(&lowest) = group.last() else {
+            return false;
+        };
+        for pair in group.windows(2) {
+            if self.visible_above(pair[1]) != pair[0] {
+                return false;
+            }
+        }
+        if focused {
+            self.is_above(lowest, game)
+        } else {
+            self.visible_above(game) == lowest
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Rect;
+
+    /// 위에서 아래 순서의 창 스택을 흉내 낸다. 쓰기 기록으로 불변식 4를 검사한다.
+    struct FakeStack {
+        /// (id, topmost, visible, rect) — 인덱스 0이 맨 위
+        windows: Vec<(WindowId, bool, bool, Rect)>,
+        foreground: WindowId,
+        writes: Vec<WindowId>,
+    }
+
+    impl FakeStack {
+        fn order(&self) -> Vec<WindowId> {
+            self.windows.iter().map(|w| w.0).collect()
+        }
+        fn pos(&self, id: WindowId) -> usize {
+            self.windows.iter().position(|w| w.0 == id).unwrap()
+        }
+    }
+
+    impl ZOrderNative for FakeStack {
+        fn foreground(&self) -> WindowId {
+            self.foreground
+        }
+        fn rect(&self, id: WindowId) -> Option<Rect> {
+            self.windows.iter().find(|w| w.0 == id).map(|w| w.3)
+        }
+        fn window_above(&self, id: WindowId) -> WindowId {
+            let i = self.pos(id);
+            if i == 0 { 0 } else { self.windows[i - 1].0 }
+        }
+        fn is_topmost(&self, id: WindowId) -> bool {
+            self.windows.iter().find(|w| w.0 == id).is_some_and(|w| w.1)
+        }
+        fn is_visible(&self, id: WindowId) -> bool {
+            self.windows.iter().find(|w| w.0 == id).is_some_and(|w| w.2)
+        }
+        fn set_after(&mut self, id: WindowId, after: InsertAfter) -> bool {
+            self.writes.push(id);
+            let mut w = self.windows.remove(self.pos(id));
+            let topmost_count = |s: &Self| s.windows.iter().take_while(|w| w.1).count();
+            let index = match after {
+                InsertAfter::Topmost => {
+                    w.1 = true;
+                    0
+                }
+                InsertAfter::NotTopmost => {
+                    w.1 = false;
+                    topmost_count(self)
+                }
+                InsertAfter::Top => {
+                    if w.1 {
+                        0
+                    } else {
+                        topmost_count(self)
+                    }
+                }
+                InsertAfter::Window(a) => {
+                    w.1 = self.is_topmost(a);
+                    self.pos(a) + 1
+                }
+            };
+            self.windows.insert(index, w);
+            true
+        }
+    }
+
+    const GAME: WindowId = 100;
+    const HUD: WindowId = 1;
+    const DOCK: WindowId = 2;
+    const BROWSER: WindowId = 50;
+    const TASKBAR: WindowId = 900;
+    const LEFT: Rect = Rect::new(0, 0, 2560, 1440);
+    const RIGHT: Rect = Rect::new(2560, 0, 2560, 1440);
+
+    fn stack(foreground: WindowId, windows: Vec<(WindowId, bool, bool, Rect)>) -> FakeStack {
+        FakeStack {
+            windows,
+            foreground,
+            writes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn game_active_lifts_overlays_topmost_above_game() {
+        let s = stack(
+            GAME,
+            vec![
+                (TASKBAR, true, true, LEFT),
+                (BROWSER, false, true, LEFT),
+                (GAME, false, true, LEFT),
+                (HUD, false, true, LEFT),
+                (DOCK, false, true, LEFT),
+            ],
+        );
+        let mut c = ZOrderController::new(s);
+        assert_eq!(c.reconcile(GAME, &[HUD, DOCK]), ZOrderState::GameActive);
+        let n = c.native();
+        assert!(n.is_topmost(HUD) && n.is_topmost(DOCK));
+        assert!(n.pos(HUD) < n.pos(DOCK) && n.pos(DOCK) < n.pos(GAME));
+        assert!(n.writes.iter().all(|&w| w == HUD || w == DOCK), "불변식 4");
+    }
+
+    #[test]
+    fn external_foreground_drops_overlays_right_above_game() {
+        // 게임 활성 상태에서 시작해 브라우저가 전경을 얻는다.
+        let s = stack(
+            BROWSER,
+            vec![
+                (HUD, true, true, LEFT),
+                (DOCK, true, true, LEFT),
+                (TASKBAR, true, true, LEFT),
+                (BROWSER, false, true, LEFT),
+                (GAME, false, true, LEFT),
+            ],
+        );
+        let mut c = ZOrderController::new(s);
+        assert_eq!(
+            c.reconcile(GAME, &[HUD, DOCK]),
+            ZOrderState::ExternalGameMonitor
+        );
+        let n = c.native();
+        assert!(!n.is_topmost(HUD) && !n.is_topmost(DOCK));
+        // 게임 < TWeak < 기존 외부 창
+        assert_eq!(n.order(), vec![TASKBAR, BROWSER, HUD, DOCK, GAME]);
+        assert!(n.writes.iter().all(|&w| w == HUD || w == DOCK), "불변식 4");
+    }
+
+    #[test]
+    fn external_on_other_monitor_also_drops() {
+        let s = stack(
+            BROWSER,
+            vec![
+                (HUD, true, true, LEFT),
+                (BROWSER, false, true, RIGHT),
+                (GAME, false, true, LEFT),
+            ],
+        );
+        let mut c = ZOrderController::new(s);
+        assert_eq!(c.reconcile(GAME, &[HUD]), ZOrderState::ExternalOtherMonitor);
+        assert_eq!(c.native().order(), vec![BROWSER, HUD, GAME]);
+    }
+
+    #[test]
+    fn intact_stack_makes_no_writes() {
+        let s = stack(
+            GAME,
+            vec![
+                (HUD, true, true, LEFT),
+                (DOCK, true, true, LEFT),
+                (GAME, false, true, LEFT),
+            ],
+        );
+        let mut c = ZOrderController::new(s);
+        c.reconcile(GAME, &[HUD, DOCK]);
+        assert!(c.native().writes.is_empty());
+    }
+
+    #[test]
+    fn release_lowers_topmost_overlays() {
+        let s = stack(
+            GAME,
+            vec![(HUD, false, true, LEFT), (GAME, false, true, LEFT)],
+        );
+        let mut c = ZOrderController::new(s);
+        c.reconcile(GAME, &[HUD]);
+        assert!(c.native().is_topmost(HUD));
+        c.release();
+        assert!(!c.native().is_topmost(HUD));
+        assert_eq!(c.state(), ZOrderState::Inactive);
+    }
+
+    #[test]
+    fn unknown_foreground_rect_is_treated_as_game_monitor() {
+        assert_eq!(
+            resolve_state(GAME, &[HUD], 0, Some(LEFT), None),
+            ZOrderState::ExternalGameMonitor
+        );
+    }
+}

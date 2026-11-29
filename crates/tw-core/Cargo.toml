@@ -1,0 +1,8 @@
+[package]
+name = "tw-core"
+description = "TWeak 도메인 로직과 포트(trait). UI·플랫폼 crate에 의존하지 않는다."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

@@ -1,0 +1,21 @@
+//! `tw-core` 포트의 Win32 구현.
+//!
+//! `unsafe`는 이 crate 안에만 두고, 바깥에는 안전한 함수와 타입만 내보낸다.
+
+#[cfg(windows)]
+mod events;
+#[cfg(windows)]
+mod locator;
+#[cfg(windows)]
+mod overlay;
+#[cfg(windows)]
+mod zorder;
+
+#[cfg(windows)]
+pub use events::{PlatformEvent, PlatformEvents};
+#[cfg(windows)]
+pub use locator::Win32GameLocator;
+#[cfg(windows)]
+pub use overlay::OverlayWindow;
+#[cfg(windows)]
+pub use zorder::Win32ZOrder;
