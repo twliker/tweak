@@ -8226,6 +8226,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.2",
  "tw-core",
+ "tw-win32",
  "unicode-normalization",
  "uuid",
 ]

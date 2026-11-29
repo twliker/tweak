@@ -9,6 +9,7 @@
 //!   기본값으로 채운다. 위치·단축키 값이 잘못된 항목은 그 항목만 버린다.
 //! - 회귀: 이 파일의 테스트.
 
+pub mod chatlog;
 pub mod checklist;
 pub mod diary;
 mod js;

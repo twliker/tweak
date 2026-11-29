@@ -15,3 +15,6 @@ regex = "1.13.2"
 sha2 = "0.11.2"
 unicode-normalization = "0.1.26"
 encoding_rs = "0.8.44"
+
+[dev-dependencies]
+tw-win32.workspace = true

@@ -48,11 +48,13 @@ impl ChatLogEncoding {
         }
     }
 
+    /// 기존 `iconv.decode`: 잘못된 byte는 U+FFFD로 바꾸고, 결과 맨 앞의 BOM(U+FEFF)은 뺀다.
     pub fn decode(self, bytes: &[u8]) -> String {
-        self.encoding()
-            .decode_without_bom_handling(bytes)
-            .0
-            .into_owned()
+        let text = self.encoding().decode_without_bom_handling(bytes).0;
+        match text.strip_prefix('\u{feff}') {
+            Some(rest) => rest.to_string(),
+            None => text.into_owned(),
+        }
     }
 }
 

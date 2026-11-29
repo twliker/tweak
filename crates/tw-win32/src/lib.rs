@@ -5,6 +5,8 @@
 #[cfg(windows)]
 mod events;
 #[cfg(windows)]
+mod files;
+#[cfg(windows)]
 mod locator;
 #[cfg(windows)]
 mod overlay;
@@ -15,6 +17,8 @@ mod zorder;
 
 #[cfg(windows)]
 pub use events::{PlatformEvent, PlatformEvents};
+#[cfg(windows)]
+pub use files::Win32FileIdentity;
 #[cfg(windows)]
 pub use locator::Win32GameLocator;
 #[cfg(windows)]

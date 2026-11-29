@@ -7,10 +7,12 @@ pub mod channels;
 pub mod content;
 pub mod items;
 pub mod line;
+pub mod normalizer;
 pub mod parser;
 
 pub use buffs::{BuffTrigger, BuffTriggers, TriggerPattern};
 pub use channels::{COLORS, ShoutKind};
 pub use content::{ContentEvent, Field};
 pub use items::{AcquisitionSource, ItemAcquisition, parse_item_acquisitions};
+pub use normalizer::{ChatLogLineNormalizer, normalize_chat_log_lines};
 pub use parser::{ChatEvent, ChatEventKind, ChatParser};

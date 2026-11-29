@@ -4,6 +4,7 @@
 //! 바깥 crate(`tw-win32`, `tw-store` 등)가 여기의 trait를 구현하고, 조립은 `tw-app`의 `main`에서만 한다.
 
 pub mod chat;
+pub mod files;
 pub mod game;
 pub mod geometry;
 pub mod homework_ledger;
