@@ -12,6 +12,7 @@ pub mod position;
 pub mod settings;
 pub mod snap;
 pub mod tracker;
+pub mod trackers;
 pub mod zorder;
 
 pub use game::{GameWindow, GameWindowId, GameWindowLocator, is_game_window};

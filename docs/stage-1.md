@@ -93,3 +93,35 @@ node tools/golden/dump-real-logs.js ..\tw-overlay C:\Nexon\TalesWeaver\ChatLog |
   - TS 기준 이벤트 56종. 많은 순: REWARD_CHAT 465만, XP_CHANGED 256만, ITEM_LOOTED 209만, NORMAL_CHAT 159만,
     MAGIC_STONE_GAIN 8만, TRADE_SHOUT 2만, ABANDONED_NU_ACQUISITION 8,666, SEED_GAINED 4,766, BUFF_USED 2,777
 - 기존 파서의 `parseLine` 전체가 옮겨졌다. 다음은 3단계(경험치·버프·어벤던로드·발굴지·보급 추적기)다.
+
+## 세 번째 묶음: 추적기의 순수한 핵심 (2026-11-29)
+
+기존 추적기 클래스에는 Electron 창 메시지, 설정 읽기, 타이머, 기록 재생이 섞여 있다. 이 묶음은 이미 순수 함수로
+분리되어 있던 상태 계산부터 옮겼다. 현재 시각과 설정 값은 바깥에서 받고, 만료는 시각 필드로만 들고 있다.
+
+| 이식한 것 | 기존 | Rust |
+|---|---|---|
+| 발굴지 현황판 (일반 8·포탈 4·포탈 방문·이공간 1, 5분 표시, 최대치·만료 규칙) | `digsiteTracker.ts` `applyDigsiteBoardEvent` | `trackers/digsite.rs` |
+| 보급품 탈환 암호 안내 (30분 판, 10초 색 순서, 판 밖 암호 무시) | `shared/supplyRecapture.ts` `SupplyRun` | `trackers/supply.rs` |
+| 경험의 정수 교환 판정, 자동 교환 미감지 경고 누적 (100억 배수, 10억 여유, 110억·210억… 경계) | `shared/experienceEssence.ts` | `trackers/essence.rs` |
+| 사냥 효율 감소 감지 (5분 평균, 30회 표본·중앙값 필터, 1분 준비, 3회 연속, 60초 간격) | `shared/xpEfficiency.ts` `XpEfficiencyMonitor` | `trackers/efficiency.rs` |
+| 숙제 초기화 주기 (한국 시각 기준 일간·주간 경계) | `shared/homeworkResetCycle.ts` | `trackers/reset_cycle.rs` |
+
+### 골든 테스트
+
+- 기대값: `node tools/golden/gen-tracker-golden.js <tw-overlay 경로>` → `fixtures/tracker_golden.json`.
+  고정 시드 난수로 만든 시나리오를 TS 함수에 넣고, 입력과 결과를 같이 저장한다.
+- 비교: `cargo test -p tw-core --test tracker_golden` — **5종 전부 일치**
+  - 발굴지 20판·800단계, 보급 10판·300단계, 정수 400건(교환 88·경고 7), 사냥 효율 12판·1,920단계
+    (상태 5종 모두 등장, 경고 15회), 초기화 주기 300건
+- TS 쪽 `digsiteTracker.js`는 앱 모듈을 따라 Electron을 띄우므로, 생성기에서 그 모듈이 부르는 앱 모듈만
+  대역으로 바꿨다. 비교 대상 함수는 그 모듈을 쓰지 않는다.
+- JS `Math.round`(0.5는 +∞ 쪽)와 Rust `round`(0에서 먼 쪽)는 음수에서 다르다. `efficiency.rs`의 `js_round`로 맞췄다.
+
+### 다음 묶음
+
+클래스 안에 상태와 부수 효과가 섞여 있는 추적기다. 상태기를 떼어 내고, TS 클래스는 Electron 위에서 돌려 골든을 만든다.
+
+- 경험치 세션 (`xpTracker.ts`): 총량·사냥 경험치·처치 수·EPM·분별 히스토리·자동 휴식·늦게 읽힌 기록·도전과제
+- 버프 타이머 (`buffTimerManager.ts`): 활성 버프, 갱신, 만료 경고, 절전 중 놓친 경고
+- 어벤던로드 (`abandonedTracker.ts`): 주간 도전 횟수, 입장료 매칭(15초), 자동 숨김
