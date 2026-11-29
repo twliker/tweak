@@ -8,3 +8,4 @@ pub mod efficiency;
 pub mod essence;
 pub mod reset_cycle;
 pub mod supply;
+pub mod xp_session;
