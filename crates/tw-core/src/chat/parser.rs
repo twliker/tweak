@@ -4,25 +4,26 @@
 //!
 //! 1. 날짜 헤더 줄이면 현재 날짜만 바꾼다(채팅 본문의 "Date : …"는 헤더가 아니다).
 //! 2. 시각 태그가 없거나 본문이 비면 무시한다.
-//! 3. (미이식) 파멸의 기원·보급 재탈환 감지 — 이벤트만 내고 계속 진행
+//! 3. 파멸의 기원·보급품 탈환 안내 — 이벤트만 내고 계속 진행 (`content::early_rules`)
 //! 4. 아이템 획득: 줄당 `RewardChat` 한 번 + 아이템마다 `ItemLooted`. 처리 후 계속 진행
-//! 5. (미이식) 숙제·보스·발굴지·어벤던로드·마정석 등 콘텐츠 규칙 — 처리하면 여기서 끝
+//! 5. 숙제·보스·발굴지·어벤던로드·마정석·기믹 등 콘텐츠 규칙 — 규칙마다 끝내거나 계속 (`content::content_rules`)
 //! 6. SEED 획득: 플레이어 대화 색상이 아닌 줄의 SEED 문구. 아이템 이벤트가 없었으면 `RewardChat`(#a8a8a8)
 //! 7. 경험치: 본문이 "경험치가"로 시작하는 시스템 줄(룬·링크·클럽 경험치와 대화 제외). 감소도 음수로 기록
 //! 8. 아이템 획득이 있었던 줄은 여기서 끝(일반 대화·시스템으로 중복 발행하지 않음)
 //! 9. 외치기(#c896c8 + "외치기 :") → `TradeShout`
 //! 10. 글자색으로 클럽·팀·귓속말·일반 대화 분류 → `NormalChat`. 일반 대화는 닉네임 형식(공백·쉼표 없음, NPC 아님)만
-//! 11. (미이식) 버프 사용 감지 — 이벤트만 내고 계속 진행
+//! 11. 버프 사용 감지(`buffs.json` 트리거) — 이벤트만 내고 계속 진행 (`buffs::BuffTriggers`)
 //! 12. 어디에도 걸리지 않은 줄은 시스템 메시지(`NormalChat`, 발신자 "시스템", 원본 색상 유지)
 //!
-//! 미이식 규칙이 처리하는 줄은 골든 테스트에서 제외한다(`tests/chat_golden.rs`). 규칙을 옮기면 위 목록의
-//! 자리에 넣고 제외 목록에서 뺀다.
+//! 골든 테스트(`tests/chat_golden.rs`)와 실제 로그 비교(`examples/compare_chat.rs`)로 기존 파서와 같은지 확인한다.
 
 use std::sync::LazyLock;
 
 use regex::Regex;
 
+use super::buffs::BuffTriggers;
 use super::channels::{COLORS, ShoutKind, is_npc_sender, parse_shout_content};
+use super::content::{ContentEvent, Flow, LineContext, content_rules, early_rules};
 use super::items::{ItemAcquisition, parse_item_acquisitions};
 use super::line::{
     clean_message, is_player_chat_line, parse_date_header, parse_korean_number, timestamp,
@@ -66,6 +67,8 @@ pub enum ChatEventKind {
         message: String,
         color: String,
     },
+    /// 콘텐츠 규칙 이벤트 (숙제·보스·발굴지·어벤던로드·마정석·기믹·버프 사용 등)
+    Content(ContentEvent),
 }
 
 impl ChatEventKind {
@@ -78,6 +81,7 @@ impl ChatEventKind {
             ChatEventKind::XpChanged { .. } => "XP_CHANGED",
             ChatEventKind::TradeShout { .. } => "TRADE_SHOUT",
             ChatEventKind::NormalChat { .. } => "NORMAL_CHAT",
+            ChatEventKind::Content(e) => e.name,
         }
     }
 }
@@ -136,13 +140,20 @@ fn split_sender(message: &str) -> Option<(String, String)> {
 /// 채팅 로그 파서. 날짜 헤더로 현재 날짜를 기억한다.
 pub struct ChatParser {
     current_date: String,
+    buffs: BuffTriggers,
 }
 
 impl ChatParser {
     /// `today`는 헤더를 만나기 전까지 쓸 날짜 (`YYYY-MM-DD`).
     pub fn new(today: impl Into<String>) -> Self {
+        Self::with_buff_triggers(today, BuffTriggers::default())
+    }
+
+    /// 버프 사용 감지 트리거(`buffs.json`)와 함께 만든다. 트리거가 없으면 버프 사용은 감지하지 않는다.
+    pub fn with_buff_triggers(today: impl Into<String>, buffs: BuffTriggers) -> Self {
         Self {
             current_date: today.into(),
+            buffs,
         }
     }
 
@@ -177,6 +188,14 @@ impl ChatParser {
                 kind,
             })
         };
+        let ctx = LineContext {
+            raw,
+            after_timestamp: &raw[ts_end..],
+            message: &msg,
+        };
+
+        // 3. 파멸의 기원·보급품 탈환 안내
+        early_rules(&ctx, &mut |e| emit(ChatEventKind::Content(e)));
 
         // 4. 아이템 획득
         let is_self_chat = raw.to_lowercase().contains(COLORS.self_general);
@@ -192,6 +211,11 @@ impl ChatParser {
                     item: item.clone(),
                 });
             }
+        }
+
+        // 5. 콘텐츠 규칙
+        if content_rules(&ctx, &mut |e| emit(ChatEventKind::Content(e))) == Flow::Stop {
+            return out;
         }
 
         // 6. SEED 획득
@@ -290,6 +314,18 @@ impl ChatParser {
                 color,
             });
             return out;
+        }
+
+        // 11. 버프 사용
+        for (buff_id, used_by) in self.buffs.detect(&msg) {
+            emit(ChatEventKind::Content(ContentEvent {
+                name: "BUFF_USED",
+                message: msg.clone(),
+                fields: vec![
+                    ("buffId", super::content::Field::Text(buff_id)),
+                    ("usedBy", super::content::Field::Text(used_by)),
+                ],
+            }));
         }
 
         // 12. 시스템 메시지
