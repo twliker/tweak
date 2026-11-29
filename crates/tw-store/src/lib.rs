@@ -10,6 +10,8 @@
 //! - 회귀: 이 파일의 테스트.
 
 pub mod diary;
+mod js;
+pub mod profiles;
 
 use std::collections::BTreeMap;
 use std::fs;

@@ -41,6 +41,7 @@ pub use activity::ActivityKind;
 pub use completions::{
     CompletionIdentity, ExclusionRange, LateHomeworkProgress, RestoredCycleRow, SyncedHomeworkLog,
 };
+pub(crate) use days::locale_cmp;
 pub use days::{ActivityLog, DiaryData, DiaryEntry, HomeworkLog, WeeklyTotals};
 pub use fees::{ELSO_DAILY_CONTENT, GOLD_POUCH_DAILY_CONTENT};
 pub use homework::HomeworkKind;
@@ -263,6 +264,14 @@ impl DiaryDb {
 
     /// 쓰기 묶음. 바깥 묶음 안에서 부르면 그 일부가 되고, 실패하면 이 묶음만 되돌린 뒤 오류를 올린다.
     pub(crate) fn savepoint<T>(&self, f: impl FnOnce() -> Result<T>) -> Result<T> {
+        self.savepoint_with(f)
+    }
+
+    /// [`Self::savepoint`]의 오류 형식을 고를 수 있는 판 (프로필 저장소가 쓴다).
+    pub(crate) fn savepoint_with<T, E: From<rusqlite::Error>>(
+        &self,
+        f: impl FnOnce() -> std::result::Result<T, E>,
+    ) -> std::result::Result<T, E> {
         let depth = self.savepoint_depth.get();
         let name = format!("diary_sp{depth}");
         self.conn.execute_batch(&format!("SAVEPOINT {name}"))?;

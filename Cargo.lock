@@ -8223,6 +8223,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.11.2",
  "tw-core",
  "uuid",
 ]
