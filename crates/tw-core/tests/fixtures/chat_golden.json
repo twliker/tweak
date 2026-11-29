@@ -1,0 +1,1836 @@
+{
+ "startDate": "2026-11-29",
+ "cases": [
+  {
+   "line": "<font color=\"white\"> <b> Date : 2026년  4월 22일 </b></font></br>",
+   "events": []
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 00초] </font> <font size=\"2\" color=\"#ff64ff\">경험치가 1,000,000 올랐습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 00초",
+      "message": "경험치가 1,000,000 올랐습니다.",
+      "color": "#ff64ff"
+     }
+    ],
+    [
+     "XP_CHANGED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 00초",
+      "amount": 1000000,
+      "message": "경험치가 1,000,000 올랐습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 01초] </font> <font size=\"2\" color=\"#ff64ff\">경험치가 8억 5000만 올랐습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 01초",
+      "message": "경험치가 8억 5000만 올랐습니다.",
+      "color": "#ff64ff"
+     }
+    ],
+    [
+     "XP_CHANGED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 01초",
+      "amount": 850000000,
+      "message": "경험치가 8억 5000만 올랐습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 02초] </font> <font size=\"2\" color=\"#ff64ff\">경험치가 [3,200,000] 상승했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 02초",
+      "message": "경험치가 [3,200,000] 상승했습니다.",
+      "color": "#ff64ff"
+     }
+    ],
+    [
+     "XP_CHANGED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 02초",
+      "amount": 3200000,
+      "message": "경험치가 [3,200,000] 상승했습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 03초] </font> <font size=\"2\" color=\"#ff64ff\">경험치가 100억 감소하였습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 03초",
+      "message": "경험치가 100억 감소하였습니다.",
+      "color": "#ff64ff"
+     }
+    ],
+    [
+     "XP_CHANGED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 03초",
+      "amount": -10000000000,
+      "message": "경험치가 100억 감소하였습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 04초] </font> <font size=\"2\" color=\"#ff64ff\">경험치가 50억 차감되었습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 04초",
+      "message": "경험치가 50억 차감되었습니다.",
+      "color": "#ff64ff"
+     }
+    ],
+    [
+     "XP_CHANGED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 04초",
+      "amount": -5000000000,
+      "message": "경험치가 50억 차감되었습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 05초] </font> <font size=\"2\" color=\"#ff64ff\">룬 경험치가 10,000 올랐습니다.</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 05초",
+      "sender": "시스템",
+      "message": "룬 경험치가 10,000 올랐습니다.",
+      "color": "#ff64ff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 06초] </font> <font size=\"2\" color=\"#ff64ff\">클럽 경험치가 500 상승했습니다.</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 06초",
+      "sender": "시스템",
+      "message": "클럽 경험치가 500 상승했습니다.",
+      "color": "#ff64ff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 07초] </font> <font size=\"2\" color=\"#ffffff\">친구 : 경험치가 1억 올랐다</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 07초",
+      "sender": "친구",
+      "message": "경험치가 1억 올랐다",
+      "color": "#ffffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 08초] </font> <font size=\"2\" color=\"#c8ffc8\">나야 : 경험치가 2억 올랐습니다.</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 08초",
+      "sender": "나야",
+      "message": "경험치가 2억 올랐습니다.",
+      "color": "#c8ffc8"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 09초] </font> <font size=\"2\" color=\"#ff64ff\">경험치가 100억 감소하고 경험의 정수 1개를 획득하였습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 09초",
+      "message": "경험치가 100억 감소하고 경험의 정수 1개를 획득하였습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 09초",
+      "message": "경험치가 100억 감소하고 경험의 정수 1개를 획득하였습니다.",
+      "itemName": "경험치가 100억 감소하고 경험의 정수",
+      "count": 1,
+      "source": "direct",
+      "isOwn": true
+     }
+    ],
+    [
+     "XP_CHANGED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 09초",
+      "amount": -10000000000,
+      "message": "경험치가 100억 감소하고 경험의 정수 1개를 획득하였습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 10초] </font> <font size=\"2\" color=\"#a8a8a8\">경험치 100억이 차감되고 경험의 정수 1개를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 10초",
+      "sender": "시스템",
+      "message": "경험치 100억이 차감되고 경험의 정수 1개를 획득했습니다.",
+      "color": "#a8a8a8"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 11초] </font> <font size=\"2\" color=\"#ffffff\">[자동] 1,000,000 SEED를 획득했습니다</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 11초",
+      "sender": "시스템",
+      "message": "[자동] 1,000,000 SEED를 획득했습니다",
+      "color": "#ffffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 12초] </font> <font size=\"2\" color=\"#ff64ff\">콘텐츠 클리어 보상으로 3500만 SEED를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 12초",
+      "message": "콘텐츠 클리어 보상으로 3500만 SEED를 획득했습니다.",
+      "color": "#a8a8a8"
+     }
+    ],
+    [
+     "SEED_GAINED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 12초",
+      "amount": 35000000,
+      "message": "콘텐츠 클리어 보상으로 3500만 SEED를 획득했습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 13초] </font> <font size=\"2\" color=\"#ff64ff\">펫이 [12,345] Seed를 주웠습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 13초",
+      "message": "펫이 [12,345] Seed를 주웠습니다.",
+      "color": "#a8a8a8"
+     }
+    ],
+    [
+     "SEED_GAINED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 13초",
+      "amount": 12345,
+      "message": "펫이 [12,345] Seed를 주웠습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 14초] </font> <font size=\"2\" color=\"#ff64ff\">SEED가 2억 증가했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 14초",
+      "message": "SEED가 2억 증가했습니다.",
+      "color": "#a8a8a8"
+     }
+    ],
+    [
+     "SEED_GAINED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 14초",
+      "amount": 200000000,
+      "message": "SEED가 2억 증가했습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 15초] </font> <font size=\"2\" color=\"#ff64ff\">보상으로 [5,000,000] SEED를 받았습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 15초",
+      "message": "보상으로 [5,000,000] SEED를 받았습니다.",
+      "color": "#a8a8a8"
+     }
+    ],
+    [
+     "SEED_GAINED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 15초",
+      "amount": 5000000,
+      "message": "보상으로 [5,000,000] SEED를 받았습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 16초] </font> <font size=\"2\" color=\"#ffffff\">장사꾼 : 주간획득시드 63억 획득</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 16초",
+      "sender": "장사꾼",
+      "message": "주간획득시드 63억 획득",
+      "color": "#ffffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 17초] </font> <font size=\"2\" color=\"#c896c8\">외치기 : 시드 10억에 삽니다 획득하실분 From [상인]</font></br>",
+   "events": [
+    [
+     "TRADE_SHOUT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 17초",
+      "sender": "상인",
+      "message": "시드 10억에 삽니다 획득하실분",
+      "shoutKind": "free"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 18초] </font> <font size=\"2\" color=\"#a8a8a8\">입장료 5,680,001 Seed를 지불하였습니다.</font></br>",
+   "events": [
+    [
+     "ABANDONED_FEE",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 18초",
+      "amount": 5680001,
+      "message": "입장료 5,680,001 Seed를 지불하였습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 19초] </font> <font size=\"2\" color=\"#ff64ff\">[엘소 스크롤 (1 포인트)]을(를) [36]개 획득하였습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 19초",
+      "message": "[엘소 스크롤 (1 포인트)]을(를) [36]개 획득하였습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 19초",
+      "message": "[엘소 스크롤 (1 포인트)]을(를) [36]개 획득하였습니다.",
+      "itemName": "엘소 스크롤 (1 포인트)",
+      "count": 36,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 20초] </font> <font size=\"2\" color=\"#ff64ff\">[일루미네이션 카메라] 1개를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 20초",
+      "message": "[일루미네이션 카메라] 1개를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 20초",
+      "message": "[일루미네이션 카메라] 1개를 획득했습니다.",
+      "itemName": "일루미네이션 카메라",
+      "count": 1,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 21초] </font> <font size=\"2\" color=\"#ff64ff\">[하급 마정석] 아이템을 획득하였습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 21초",
+      "message": "[하급 마정석] 아이템을 획득하였습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 21초",
+      "message": "[하급 마정석] 아이템을 획득하였습니다.",
+      "itemName": "하급 마정석",
+      "count": 1,
+      "source": "direct",
+      "isOwn": true
+     }
+    ],
+    [
+     "MAGIC_STONE_GAIN",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 21초",
+      "grade": "하급",
+      "count": 1,
+      "message": "[하급 마정석] 아이템을 획득하였습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 22초] </font> <font size=\"2\" color=\"#ff64ff\">[신비한 상자]을(를) 추가로 [3]개 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 22초",
+      "message": "[신비한 상자]을(를) 추가로 [3]개 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 22초",
+      "message": "[신비한 상자]을(를) 추가로 [3]개 획득했습니다.",
+      "itemName": "신비한 상자",
+      "count": 3,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 23초] </font> <font size=\"2\" color=\"#ff64ff\">펫이 [하급 마정석]을 주웠습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 23초",
+      "message": "펫이 [하급 마정석]을 주웠습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 23초",
+      "message": "펫이 [하급 마정석]을 주웠습니다.",
+      "itemName": "하급 마정석",
+      "count": 1,
+      "source": "pet",
+      "isOwn": true
+     }
+    ],
+    [
+     "MAGIC_STONE_GAIN",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 23초",
+      "grade": "하급",
+      "count": 1,
+      "message": "펫이 [하급 마정석]을 주웠습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 24초] </font> <font size=\"2\" color=\"#ff64ff\">펫이 [회복 포션]를 주웠습니다</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 24초",
+      "message": "펫이 [회복 포션]를 주웠습니다",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 24초",
+      "message": "펫이 [회복 포션]를 주웠습니다",
+      "itemName": "회복 포션",
+      "count": 1,
+      "source": "pet",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 25초] </font> <font size=\"2\" color=\"#ff64ff\">[1,200]ELSO를 습득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 25초",
+      "message": "[1,200]ELSO를 습득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 25초",
+      "message": "[1,200]ELSO를 습득했습니다.",
+      "itemName": "ELSO",
+      "count": 1200,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 26초] </font> <font size=\"2\" color=\"#ff64ff\">[엘소 5포인트]을(를) [4]개 획득하였습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 26초",
+      "message": "[엘소 5포인트]을(를) [4]개 획득하였습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 26초",
+      "message": "[엘소 5포인트]을(를) [4]개 획득하였습니다.",
+      "itemName": "ELSO",
+      "count": 20,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 27초] </font> <font size=\"2\" color=\"#ff64ff\">일일 보상으로 300 Elso 포인트를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 27초",
+      "message": "일일 보상으로 300 Elso 포인트를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 27초",
+      "message": "일일 보상으로 300 Elso 포인트를 획득했습니다.",
+      "itemName": "ELSO",
+      "count": 300,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 28초] </font> <font size=\"2\" color=\"#ff64ff\">미션 보상으로 [150] ELSO를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 28초",
+      "message": "미션 보상으로 [150] ELSO를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 28초",
+      "message": "미션 보상으로 [150] ELSO를 획득했습니다.",
+      "itemName": "ELSO",
+      "count": 150,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 29초] </font> <font size=\"2\" color=\"#ff64ff\">루미나의 회랑 ELSO 획득량 증가 효과로 [30] ELSO 포인트를 추가로 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 29초",
+      "message": "루미나의 회랑 ELSO 획득량 증가 효과로 [30] ELSO 포인트를 추가로 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 29초",
+      "message": "루미나의 회랑 ELSO 획득량 증가 효과로 [30] ELSO 포인트를 추가로 획득했습니다.",
+      "itemName": "ELSO",
+      "count": 30,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 30초] </font> <font size=\"2\" color=\"#ff64ff\">테일즈 패스 보상을 획득했습니다 : [테일즈 패스] 고급 재료 상자</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 30초",
+      "message": "테일즈 패스 보상을 획득했습니다 : [테일즈 패스] 고급 재료 상자",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 30초",
+      "message": "테일즈 패스 보상을 획득했습니다 : [테일즈 패스] 고급 재료 상자",
+      "itemName": "고급 재료 상자",
+      "count": 1,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 31초] </font> <font size=\"2\" color=\"#ff64ff\">앞서 획득한 경험의 정수 아이템은 [1+1] 이벤트를 통해 추가로 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 31초",
+      "message": "앞서 획득한 경험의 정수 아이템은 [1+1] 이벤트를 통해 추가로 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 31초",
+      "message": "앞서 획득한 경험의 정수 아이템은 [1+1] 이벤트를 통해 추가로 획득했습니다.",
+      "itemName": "경험의 정수",
+      "count": 1,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 32초] </font> <font size=\"2\" color=\"#ff64ff\">더블 리워드 추가 보상으로 [루비코나 코어 상자] 아이템을 [2]개 추가 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 32초",
+      "message": "더블 리워드 추가 보상으로 [루비코나 코어 상자] 아이템을 [2]개 추가 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 32초",
+      "message": "더블 리워드 추가 보상으로 [루비코나 코어 상자] 아이템을 [2]개 추가 획득했습니다.",
+      "itemName": "루비코나 코어 상자",
+      "count": 2,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 33초] </font> <font size=\"2\" color=\"#ff64ff\">S 등급 보상으로 [[전설] 무기 상자]를 획득하였습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 33초",
+      "message": "S 등급 보상으로 [[전설] 무기 상자]를 획득하였습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 33초",
+      "message": "S 등급 보상으로 [[전설] 무기 상자]를 획득하였습니다.",
+      "itemName": "[전설] 무기 상자",
+      "count": 1,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 34초] </font> <font size=\"2\" color=\"#ff64ff\">누군가 교환소를 통해 강화석 5개를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 34초",
+      "message": "누군가 교환소를 통해 강화석 5개를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 34초",
+      "message": "누군가 교환소를 통해 강화석 5개를 획득했습니다.",
+      "itemName": "강화석",
+      "count": 5,
+      "source": "other",
+      "isOwn": false
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 35초] </font> <font size=\"2\" color=\"#ff64ff\">[금화 주머니 12개]를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 35초",
+      "message": "[금화 주머니 12개]를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 35초",
+      "message": "[금화 주머니 12개]를 획득했습니다.",
+      "itemName": "금화 주머니",
+      "count": 12,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 36초] </font> <font size=\"2\" color=\"#ff64ff\">누군가 [금화 주머니 3개]를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 36초",
+      "message": "누군가 [금화 주머니 3개]를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 36초",
+      "message": "누군가 [금화 주머니 3개]를 획득했습니다.",
+      "itemName": "금화 주머니",
+      "count": 3,
+      "source": "other",
+      "isOwn": false
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 37초] </font> <font size=\"2\" color=\"#ff64ff\">누군가 [황금 열쇠]를 획득하였습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 37초",
+      "message": "누군가 [황금 열쇠]를 획득하였습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 37초",
+      "message": "누군가 [황금 열쇠]를 획득하였습니다.",
+      "itemName": "황금 열쇠",
+      "count": 1,
+      "source": "other",
+      "isOwn": false
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 38초] </font> <font size=\"2\" color=\"#ff64ff\">경험의 정수 3개를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 38초",
+      "message": "경험의 정수 3개를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 38초",
+      "message": "경험의 정수 3개를 획득했습니다.",
+      "itemName": "경험의 정수",
+      "count": 3,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 39초] </font> <font size=\"2\" color=\"#ff64ff\">누군가 경험의 정수 3개를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 39초",
+      "message": "누군가 경험의 정수 3개를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 39초",
+      "message": "누군가 경험의 정수 3개를 획득했습니다.",
+      "itemName": "경험의 정수",
+      "count": 3,
+      "source": "other",
+      "isOwn": false
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 40초] </font> <font size=\"2\" color=\"#ff64ff\">던전 보상으로 고대 주화 2개를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 40초",
+      "message": "던전 보상으로 고대 주화 2개를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 40초",
+      "message": "던전 보상으로 고대 주화 2개를 획득했습니다.",
+      "itemName": "고대 주화",
+      "count": 2,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 41초] </font> <font size=\"2\" color=\"#ff64ff\">고대 주화를 2개 더 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 41초",
+      "message": "고대 주화를 2개 더 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 41초",
+      "message": "고대 주화를 2개 더 획득했습니다.",
+      "itemName": "고대 주화",
+      "count": 2,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 42초] </font> <font size=\"2\" color=\"#ff64ff\">클리어 보상으로 강화석 3개와 1,000,000 Seed를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 42초",
+      "message": "클리어 보상으로 강화석 3개와 1,000,000 Seed를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 42초",
+      "message": "클리어 보상으로 강화석 3개와 1,000,000 Seed를 획득했습니다.",
+      "itemName": "강화석",
+      "count": 3,
+      "source": "direct",
+      "isOwn": true
+     }
+    ],
+    [
+     "SEED_GAINED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 42초",
+      "amount": 1000000,
+      "message": "클리어 보상으로 강화석 3개와 1,000,000 Seed를 획득했습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 43초] </font> <font size=\"2\" color=\"#ff64ff\">클리어 보상으로 비밀 상자 아이템을 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 43초",
+      "message": "클리어 보상으로 비밀 상자 아이템을 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 43초",
+      "message": "클리어 보상으로 비밀 상자 아이템을 획득했습니다.",
+      "itemName": "클리어 보상으로 비밀 상자",
+      "count": 1,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 44초] </font> <font size=\"2\" color=\"#ff64ff\">누군가 보스에게서 하급 마정석을(를) 대량으로 획득하였습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 44초",
+      "message": "누군가 보스에게서 하급 마정석을(를) 대량으로 획득하였습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 44초",
+      "message": "누군가 보스에게서 하급 마정석을(를) 대량으로 획득하였습니다.",
+      "itemName": "하급 마정석",
+      "count": 1,
+      "source": "other",
+      "isOwn": false
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 45초] </font> <font size=\"2\" color=\"#ff64ff\">누군가 행운의 클로버를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 45초",
+      "message": "누군가 행운의 클로버를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 45초",
+      "message": "누군가 행운의 클로버를 획득했습니다.",
+      "itemName": "행운의 클로버",
+      "count": 1,
+      "source": "other",
+      "isOwn": false
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 46초] </font> <font size=\"2\" color=\"#c8ffc8\">나야 : 반짝이는 조각을 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 46초",
+      "message": "나야 : 반짝이는 조각을 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 46초",
+      "message": "나야 : 반짝이는 조각을 획득했습니다.",
+      "itemName": "반짝이는 조각",
+      "count": 1,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 47초] </font> <font size=\"2\" color=\"#ffffff\">남이야 : 반짝이는 조각을 획득했습니다.</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 47초",
+      "sender": "남이야",
+      "message": "반짝이는 조각을 획득했습니다.",
+      "color": "#ffffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 48초] </font> <font size=\"2\" color=\"#ff64ff\">색을 잃은 땅 미션에 성공하여 경험의 정수 2개, 레이티아의 시든 꽃 1개, 루비코나 코어 상자 10개를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 48초",
+      "message": "색을 잃은 땅 미션에 성공하여 경험의 정수 2개, 레이티아의 시든 꽃 1개, 루비코나 코어 상자 10개를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 48초",
+      "message": "색을 잃은 땅 미션에 성공하여 경험의 정수 2개, 레이티아의 시든 꽃 1개, 루비코나 코어 상자 10개를 획득했습니다.",
+      "itemName": "경험의 정수",
+      "count": 2,
+      "source": "direct",
+      "isOwn": true
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 48초",
+      "message": "색을 잃은 땅 미션에 성공하여 경험의 정수 2개, 레이티아의 시든 꽃 1개, 루비코나 코어 상자 10개를 획득했습니다.",
+      "itemName": "레이티아의 시든 꽃",
+      "count": 1,
+      "source": "direct",
+      "isOwn": true
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 48초",
+      "message": "색을 잃은 땅 미션에 성공하여 경험의 정수 2개, 레이티아의 시든 꽃 1개, 루비코나 코어 상자 10개를 획득했습니다.",
+      "itemName": "루비코나 코어 상자",
+      "count": 10,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 49초] </font> <font size=\"2\" color=\"#ff64ff\">보상으로 [고급 상자] 2개, 강화석 1,000개를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 49초",
+      "message": "보상으로 [고급 상자] 2개, 강화석 1,000개를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 49초",
+      "message": "보상으로 [고급 상자] 2개, 강화석 1,000개를 획득했습니다.",
+      "itemName": "보상으로 [고급 상자]",
+      "count": 2,
+      "source": "direct",
+      "isOwn": true
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 49초",
+      "message": "보상으로 [고급 상자] 2개, 강화석 1,000개를 획득했습니다.",
+      "itemName": "강화석",
+      "count": 1000,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 50초] </font> <font size=\"2\" color=\"#ff64ff\">누군가 보상으로 고급 상자 1개, 중급 상자 2개를 획득했습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 50초",
+      "message": "누군가 보상으로 고급 상자 1개, 중급 상자 2개를 획득했습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 50초",
+      "message": "누군가 보상으로 고급 상자 1개, 중급 상자 2개를 획득했습니다.",
+      "itemName": "보상으로 고급 상자",
+      "count": 1,
+      "source": "other",
+      "isOwn": false
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 50초",
+      "message": "누군가 보상으로 고급 상자 1개, 중급 상자 2개를 획득했습니다.",
+      "itemName": "중급 상자",
+      "count": 2,
+      "source": "other",
+      "isOwn": false
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 51초] </font> <font size=\"2\" color=\"#ff64ff\">에타 성장 지원 이벤트로 보상을 추가 획득했습니다. (경험의 정수 5개)</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 51초",
+      "message": "에타 성장 지원 이벤트로 보상을 추가 획득했습니다. (경험의 정수 5개)",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 51초",
+      "message": "에타 성장 지원 이벤트로 보상을 추가 획득했습니다. (경험의 정수 5개)",
+      "itemName": "경험의 정수",
+      "count": 5,
+      "source": "direct",
+      "isOwn": true
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 52초] </font> <font size=\"2\" color=\"#c896c8\">외치기 : 매물 팝니다 귓주세요 From [무료유저]</font></br>",
+   "events": [
+    [
+     "TRADE_SHOUT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 52초",
+      "sender": "무료유저",
+      "message": "매물 팝니다 귓주세요",
+      "shoutKind": "free"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 53초] </font> <font size=\"2\" color=\"#c896c8\">외치기 : 매물 삽니다 Click [유료유저]</font></br>",
+   "events": [
+    [
+     "TRADE_SHOUT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 53초",
+      "sender": "유료유저",
+      "message": "매물 삽니다",
+      "shoutKind": "paid"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 54초] </font> <font size=\"2\" color=\"#c896c8\">외치기 : 서버 점검 안내입니다</font></br>",
+   "events": [
+    [
+     "TRADE_SHOUT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 54초",
+      "sender": "시스템 공지",
+      "message": "서버 점검 안내입니다",
+      "shoutKind": "notice"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 55초] </font> <font size=\"2\" color=\"#c896c8\">외치기 : From 서버 이전 기념 From [안내원]</font></br>",
+   "events": [
+    [
+     "TRADE_SHOUT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 55초",
+      "sender": "안내원",
+      "message": "From 서버 이전 기념",
+      "shoutKind": "free"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 56초] </font> <font size=\"2\" color=\"#94ddfa\">샘플닉네임 : 클럽 보스 가요</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 56초",
+      "sender": "샘플닉네임",
+      "message": "클럽 보스 가요",
+      "color": "#94ddfa"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 57초] </font> <font size=\"2\" color=\"#94ddfa\">클럽 공지 : '샘플닉네임' 님께서 '[클럽 보스] 그라델' 를 생성 하였습니다.</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 57초",
+      "sender": "클럽 공지",
+      "message": "'샘플닉네임' 님께서 '[클럽 보스] 그라델' 를 생성 하였습니다.",
+      "color": "#94ddfa"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 58초] </font> <font size=\"2\" color=\"#94ddfa\">[클럽 공지] 오늘 저녁 모임</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 58초",
+      "sender": "클럽 공지",
+      "message": "[클럽 공지] 오늘 저녁 모임",
+      "color": "#94ddfa"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 59초] </font> <font size=\"2\" color=\"#94ddfa\">클럽원이 접속했습니다</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 59초",
+      "sender": "클럽 알림",
+      "message": "클럽원이 접속했습니다",
+      "color": "#94ddfa"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 00초] </font> <font size=\"2\" color=\"#f7b73c\">팀장 : 보스 위치로</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 00초",
+      "sender": "팀장",
+      "message": "보스 위치로",
+      "color": "#f7b73c"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 01초] </font> <font size=\"2\" color=\"#f7b73c\">팀에 합류했습니다</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 01초",
+      "sender": "팀 알림",
+      "message": "팀에 합류했습니다",
+      "color": "#f7b73c"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 02초] </font> <font size=\"2\" color=\"#64ff64\">비밀친구 : 귓속말 테스트</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 02초",
+      "sender": "비밀친구",
+      "message": "귓속말 테스트",
+      "color": "#64ff64"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 03초] </font> <font size=\"2\" color=\"#64ff64\">귓속말 상대가 접속해 있지 않습니다</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 03초",
+      "sender": "귓속말",
+      "message": "귓속말 상대가 접속해 있지 않습니다",
+      "color": "#64ff64"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 04초] </font> <font size=\"2\" color=\"#ffffff\">일반유저 : 안녕하세요</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 04초",
+      "sender": "일반유저",
+      "message": "안녕하세요",
+      "color": "#ffffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 05초] </font> <font size=\"2\" color=\"#c8ffc8\">나야 : 반가워요</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 05초",
+      "sender": "나야",
+      "message": "반가워요",
+      "color": "#c8ffc8"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 06초] </font> <font size=\"2\" color=\"#ffffff\">검의 사제, 셀리니아코스 : 집행을 시작하겠소.</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 06초",
+      "sender": "시스템",
+      "message": "검의 사제, 셀리니아코스 : 집행을 시작하겠소.",
+      "color": "#ffffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 07초] </font> <font size=\"2\" color=\"#ffffff\">로카고스 : 너희는 여기까지다</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 07초",
+      "sender": "시스템",
+      "message": "로카고스 : 너희는 여기까지다",
+      "color": "#ffffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 08초] </font> <font size=\"2\" color=\"#ffffff\">띄어 쓴 이름 : 말</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 08초",
+      "sender": "시스템",
+      "message": "띄어 쓴 이름 : 말",
+      "color": "#ffffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 09초] </font> <font size=\"2\" color=\"#ffffff\">콜론 없는 흰색 줄</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 09초",
+      "sender": "시스템",
+      "message": "콜론 없는 흰색 줄",
+      "color": "#ffffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 10초] </font> <font size=\"2\" color=\"#ff6464\">고정 타겟팅은 Shift + ` 로 설정할 수 있습니다.</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 10초",
+      "sender": "시스템",
+      "message": "고정 타겟팅은 Shift + ` 로 설정할 수 있습니다.",
+      "color": "#ff6464"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 11초] </font> <font size=\"2\" color=\"#c8ffc8\">남은 공격 횟수 : 30</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 11초",
+      "sender": "시스템",
+      "message": "남은 공격 횟수 : 30",
+      "color": "#c8ffc8"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 12초] </font> <font size=\"2\" color=\"#00ffff\">채팅 로그 기능이 동작하고 있습니다.</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 12초",
+      "sender": "시스템",
+      "message": "채팅 로그 기능이 동작하고 있습니다.",
+      "color": "#00ffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 13초] </font> <font size=\"2\" color=\"#a8a8a8\">Talesweaver Chat Message Log Date : 2026-04-22</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 13초",
+      "sender": "시스템",
+      "message": "Talesweaver Chat Message Log Date : 2026-04-22",
+      "color": "#a8a8a8"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 14초] </font> <font size=\"2\" color=\"#ffffff\">아무개 : Date : 2000-01-01</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 14초",
+      "sender": "아무개",
+      "message": "Date : 2000-01-01",
+      "color": "#ffffff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 15초] </font> <font size=\"2\" color=\"#ff64ff\">군고구마가 배속에서 소화 되자 노련했던 집중력이 사라졌습니다.</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 15초",
+      "sender": "시스템",
+      "message": "군고구마가 배속에서 소화 되자 노련했던 집중력이 사라졌습니다.",
+      "color": "#ff64ff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 16초] </font> <font size=\"2\" color=\"#ff64ff\">A &amp; B &lt;태그&gt; &quot;인용&quot;&nbsp;끝</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 16초",
+      "sender": "시스템",
+      "message": "A & B <태그> \"인용\" 끝",
+      "color": "#ff64ff"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font color=\"white\"> [ 0시 26분 37초] </font> <font color=\"#ff6464\">공백 시각 형식</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "0시 26분 37초",
+      "sender": "시스템",
+      "message": "공백 시각 형식",
+      "color": "#ff6464"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font color=\"white\"> [ 18시 25분 30초 ] </font> <font color=\"#ff64ff\">경험치가 7,000 올랐습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "18시 25분 30초",
+      "message": "경험치가 7,000 올랐습니다.",
+      "color": "#ff64ff"
+     }
+    ],
+    [
+     "XP_CHANGED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "18시 25분 30초",
+      "amount": 7000,
+      "message": "경험치가 7,000 올랐습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font color=\"white\"> [12시 00분 00초] </font> <font>색상 없는 줄</font></br>",
+   "events": [
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "12시 00분 00초",
+      "sender": "시스템",
+      "message": "색상 없는 줄",
+      "color": "#a8a8a8"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font color=\"white\"> [12시 00분 01초] </font> <font color=\"#ff64ff\">   </font></br>",
+   "events": []
+  },
+  {
+   "line": "시각 태그가 없는 줄",
+   "events": []
+  },
+  {
+   "line": "<body bgcolor=\"black\">",
+   "events": []
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 17초] </font> <font size=\"2\" color=\"#ff64ff\">이클립스 보스전(라그나) 클리어 횟수: [3회/7회]</font></br>",
+   "events": [
+    [
+     "ECLIPSE_BOSS_CLEAR",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 17초",
+      "bossName": "라그나",
+      "count": 3,
+      "message": "이클립스 보스전(라그나) 클리어 횟수: [3회/7회]"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 18초] </font> <font size=\"2\" color=\"#ff64ff\">[이터널 플로어 보상 상자] 아이템을 획득하였습니다.</font></br>",
+   "events": [
+    [
+     "REWARD_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 18초",
+      "message": "[이터널 플로어 보상 상자] 아이템을 획득하였습니다.",
+      "color": "#ffd700"
+     }
+    ],
+    [
+     "ITEM_LOOTED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 18초",
+      "message": "[이터널 플로어 보상 상자] 아이템을 획득하였습니다.",
+      "itemName": "이터널 플로어 보상 상자",
+      "count": 1,
+      "source": "direct",
+      "isOwn": true
+     }
+    ],
+    [
+     "ETERNAL_FLOOR_CLEAR",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 18초",
+      "message": "[이터널 플로어 보상 상자] 아이템을 획득하였습니다."
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 19초] </font> <font size=\"2\" color=\"#c8ffc8\">경험의 심장를 사용하였습니다.</font></br>",
+   "events": [
+    [
+     "BUFF_USED",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 19초",
+      "buffId": "exp_heart",
+      "usedBy": "self",
+      "message": "경험의 심장를 사용하였습니다."
+     }
+    ],
+    [
+     "NORMAL_CHAT",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 19초",
+      "sender": "시스템",
+      "message": "경험의 심장를 사용하였습니다.",
+      "color": "#c8ffc8"
+     }
+    ]
+   ]
+  },
+  {
+   "line": "<font size=\"2\" color=\"white\"> [14시 22분 20초] </font> <font size=\"2\" color=\"#ff64ff\">맵 어딘가에 특별 몬스터가 출현하였습니다.</font></br>",
+   "events": [
+    [
+     "SPECIAL_MONSTER_SPAWN",
+     {
+      "date": "2026-04-22",
+      "timestamp": "14시 22분 20초",
+      "message": "맵 어딘가에 특별 몬스터가 출현하였습니다."
+     }
+    ]
+   ]
+  }
+ ]
+}

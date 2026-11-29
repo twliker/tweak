@@ -10,7 +10,7 @@ tw-overlay 저장소의 `.agents/plan/20261129_gpui전환/`에 있습니다.
 ```
 crates/
   tw-core/   도메인 로직과 trait(포트). GPUI·windows·네트워크·직렬화 crate에 의존하지 않음
-             game(게임 창 판정), tracker(게임 창 추적 상태기), zorder(z-order 정책),
+             chat(채팅 로그 한 줄 해석), game(게임 창 판정), tracker(게임 창 추적 상태기), zorder(z-order 정책),
              placement·position(오버레이 위치), snap(창 스냅), hotkey(단축키 표·변경 검증),
              settings(설정 모델·저장소 포트)
   tw-win32/  tw-core 포트의 Win32 구현. unsafe는 이 crate에만 둠
@@ -52,4 +52,5 @@ cargo run -p tw-app
 ## 현재 상태
 
 - 0단계 기술 검증 스파이크: [docs/spike-0.md](docs/spike-0.md)
+- 1단계 핵심 로직: [docs/stage-1.md](docs/stage-1.md)
 - 2단계 앱 기반: [docs/stage-2.md](docs/stage-2.md)

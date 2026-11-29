@@ -8143,6 +8143,10 @@ dependencies = [
 [[package]]
 name = "tw-core"
 version = "0.0.1"
+dependencies = [
+ "regex",
+ "serde_json",
+]
 
 [[package]]
 name = "tw-store"
