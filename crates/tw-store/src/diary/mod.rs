@@ -8,18 +8,32 @@
 //! - 조회의 프로필 범위는 [`ProfileFilter`]로 정한다. 기본은 전체다. 미배정에는 삭제·무시 처리한 프로필의
 //!   기록도 들어간다(기존 `diaryProfilePredicate`, includeArchived).
 //! - 현재 시각·로컬 날짜는 바깥에서 받는다.
-//! - 이 묶음(도구 기록): 알람 이력, 스톱워치 기록, 외치기 기록, 지정 단어 알림과 전후 대화, 사냥터 경로,
-//!   오래된 일지 정리. 일지 본체(날짜별 일지·활동·숙제·일합계)는 다음 묶음.
-//! - 회귀: `tests/diary_golden.rs` (기존 diaryDb.ts를 실제 SQLite로 돌린 결과와 비교).
+//! - 도구 기록(`tools`): 알람 이력, 스톱워치 기록, 외치기 기록, 지정 단어 알림과 전후 대화, 사냥터 경로,
+//!   오래된 일지 정리.
+//! - 일지 본체(`days`, `activity`, `pending`, `fees`): 날짜별 일지와 프로필 일합계, 활동·숙제 기록과 점수,
+//!   마정석·엘소·금화 주머니 일합계(엘소·금화는 메모리 버퍼 + 복구 기록), 구버전 입장료 보정.
+//!   숙제 완료 장부·과거 로그 동기화·월간 통계·내보내기는 다음 묶음.
+//! - 쓰기 묶음은 SAVEPOINT로 감싸 중첩해도 함께 되돌린다. 화면 갱신 신호는 여기서 보내지 않는다(부르는 쪽 몫).
+//! - 회귀: `tests/diary_golden.rs`, `tests/diary_core_golden.rs` (기존 diaryDb.ts를 실제 SQLite로 돌린 결과와 비교).
 
+mod activity;
+mod days;
+mod fees;
+mod homework;
+mod pending;
 mod tools;
 
-use std::path::Path;
+use std::cell::{Cell, RefCell};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use rusqlite::functions::FunctionFlags;
 use rusqlite::{Connection, params};
 
+pub use activity::ActivityKind;
+pub use days::{ActivityLog, DiaryData, DiaryEntry, HomeworkLog, WeeklyTotals};
+pub use fees::{ELSO_DAILY_CONTENT, GOLD_POUCH_DAILY_CONTENT};
+pub use homework::HomeworkKind;
 pub use tools::{
     AlarmLog, AlarmMeta, ContextLine, HuntingGroundRow, ShoutRow, TimerRecord, TimerRecordInput,
     WordAlarmContext, WordAlarmRow,
@@ -55,6 +69,10 @@ pub enum ProfileFilter {
 #[derive(Debug)]
 pub enum DiaryError {
     Sql(rusqlite::Error),
+    /// 복구 기록 파일 읽기·쓰기 실패
+    Io(std::io::Error),
+    /// 엘소·금화 합계가 안전한 정수 범위를 넘음
+    AmountOverflow,
     /// 기존 앱 최신 버전이 아닌 DB
     UnsupportedVersion(i64),
     InvalidFilter,
@@ -64,6 +82,8 @@ impl std::fmt::Display for DiaryError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             DiaryError::Sql(e) => write!(f, "모험일지 저장소 오류: {e}"),
+            DiaryError::Io(e) => write!(f, "모험일지 복구 기록 오류: {e}"),
+            DiaryError::AmountOverflow => f.write_str("일지 합계가 저장 범위를 초과했습니다."),
             DiaryError::UnsupportedVersion(v) => write!(
                 f,
                 "기존 TW-Overlay를 최신 버전으로 한 번 실행한 뒤 다시 시도해 주세요 (DB 버전 {v})"
@@ -81,12 +101,22 @@ impl From<rusqlite::Error> for DiaryError {
     }
 }
 
+impl From<std::io::Error> for DiaryError {
+    fn from(e: std::io::Error) -> Self {
+        DiaryError::Io(e)
+    }
+}
+
 pub type Result<T> = std::result::Result<T, DiaryError>;
 
 pub struct DiaryDb {
     conn: Connection,
     // SQLite 함수는 Send여야 해서 Arc<Mutex>로 둔다. 연결은 한 스레드에서만 쓴다.
     context: Arc<Mutex<RecordContext>>,
+    pending: RefCell<pending::PendingAmounts>,
+    /// 엘소·금화 버퍼 복구 기록을 두는 폴더. 없으면 복구 기록 없이 바로 저장한다(테스트용).
+    recovery_dir: Option<PathBuf>,
+    savepoint_depth: Cell<u32>,
 }
 
 impl DiaryDb {
@@ -171,7 +201,44 @@ impl DiaryDb {
                  END;"
             ))?;
         }
-        Ok(Self { conn, context })
+        let db = Self {
+            conn,
+            context,
+            pending: RefCell::default(),
+            recovery_dir: None,
+            savepoint_depth: Cell::new(0),
+        };
+        db.reconcile_fees(None)?;
+        Ok(db)
+    }
+
+    /// 엘소·금화 버퍼의 복구 기록 폴더를 정하고, 남아 있는 복구 기록을 한 번 재생한다.
+    pub fn with_recovery_dir(mut self, dir: impl Into<PathBuf>, now_ms: i64) -> Result<Self> {
+        self.recovery_dir = Some(dir.into());
+        self.replay_journals(now_ms)?;
+        Ok(self)
+    }
+
+    /// 쓰기 묶음. 바깥 묶음 안에서 부르면 그 일부가 되고, 실패하면 이 묶음만 되돌린 뒤 오류를 올린다.
+    pub(crate) fn savepoint<T>(&self, f: impl FnOnce() -> Result<T>) -> Result<T> {
+        let depth = self.savepoint_depth.get();
+        let name = format!("diary_sp{depth}");
+        self.conn.execute_batch(&format!("SAVEPOINT {name}"))?;
+        self.savepoint_depth.set(depth + 1);
+        let result = f();
+        self.savepoint_depth.set(depth);
+        match result {
+            Ok(v) => {
+                self.conn.execute_batch(&format!("RELEASE {name}"))?;
+                Ok(v)
+            }
+            Err(e) => {
+                let _ = self
+                    .conn
+                    .execute_batch(&format!("ROLLBACK TO {name}; RELEASE {name}"));
+                Err(e)
+            }
+        }
     }
 
     pub fn set_record_context(&self, context: RecordContext) {

@@ -3,7 +3,7 @@
 //!
 //! cargo run -p tw-store --example inspect_diary -- <app-data.db 복사본>
 
-use tw_store::diary::{DiaryDb, ProfileFilter};
+use tw_store::diary::{DiaryDb, ProfileFilter, WeeklyTotals};
 
 fn main() {
     let path = std::env::args()
@@ -45,4 +45,23 @@ fn main() {
         db.timer_records(&ProfileFilter::All).len()
     );
     println!("사냥터: {}곳", db.hunting_grounds().len());
+
+    // 일지 본체: 가장 최근 일지 날짜와 그 달 (개수만)
+    let latest: Option<String> = conn
+        .query_row("SELECT MAX(date) FROM diaries", [], |r| r.get(0))
+        .unwrap();
+    if let Some(date) = latest {
+        for filter in [ProfileFilter::All, ProfileFilter::Unassigned] {
+            let day = db.diary_by_date(&date, None, &filter).unwrap();
+            println!(
+                "최근 일지 하루({filter:?}): 활동 {}건, 숙제 {}건",
+                day.activity_logs.len(),
+                day.homework_logs.len()
+            );
+            let month = db
+                .diaries_by_month(&date[..7], &WeeklyTotals::Uniform(0.0), &filter, 0)
+                .unwrap();
+            println!("그 달 달력({filter:?}): {}일", month.len());
+        }
+    }
 }
