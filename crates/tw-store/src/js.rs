@@ -194,4 +194,24 @@ mod tests {
         assert_eq!(number_text(0.1), "0.1");
         assert_eq!(stringify(&Value::from("a\u{1f}\"")), r#""a\u001f\"""#);
     }
+
+    /// 실제 숙제 진행 값에서 발견: 정확하지 않은 실수 해석은 마지막 자리를 바꾼다 (serde_json `float_roundtrip` 필요).
+    #[test]
+    fn floats_round_trip_exactly() {
+        for text in [
+            "0.30000000000000004",
+            "1795964400.34375004",
+            "12.4374996",
+            "5.515625001",
+        ] {
+            assert_eq!(
+                stringify(&parse(text).unwrap()),
+                number_text(text.parse::<f64>().unwrap())
+            );
+        }
+        assert_eq!(
+            stringify(&parse("0.30000000000000004").unwrap()),
+            "0.30000000000000004"
+        );
+    }
 }

@@ -44,19 +44,19 @@ pub(crate) fn parse_key(k: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn part(p: &[String], i: usize) -> &str {
+pub(crate) fn part(p: &[String], i: usize) -> &str {
     p.get(i).map_or("", String::as_str)
 }
 
-fn is_progress_key(p: &[String]) -> bool {
+pub(crate) fn is_progress_key(p: &[String]) -> bool {
     part(p, 0) == "homework" && part(p, 3) == "progress"
 }
 
-fn is_rule_key(p: &[String]) -> bool {
+pub(crate) fn is_rule_key(p: &[String]) -> bool {
     part(p, 0) == "homework" && part(p, 3) == "resetRule"
 }
 
-fn truthy(v: Option<&Value>) -> bool {
+pub(crate) fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => false,
         Some(Value::Bool(b)) => *b,
@@ -66,14 +66,14 @@ fn truthy(v: Option<&Value>) -> bool {
     }
 }
 
-fn number_or_zero(v: Option<&Value>) -> f64 {
+pub(crate) fn number_or_zero(v: Option<&Value>) -> f64 {
     v.and_then(Value::as_f64)
         .filter(|f| *f != 0.0)
         .unwrap_or(0.0)
 }
 
 /// 숙제 진행 기록이 실제 진행인지 (완료·횟수·완료 시각 중 하나).
-fn has_progress_edit(state: Option<&Value>) -> bool {
+pub(crate) fn has_progress_edit(state: Option<&Value>) -> bool {
     let Some(Value::Object(s)) = state else {
         return false;
     };
@@ -82,11 +82,11 @@ fn has_progress_edit(state: Option<&Value>) -> bool {
         || number_or_zero(s.get("lastCompletedAt")) > 0.0
 }
 
-fn progress_state(v: &Value) -> Option<&Value> {
+pub(crate) fn progress_state(v: &Value) -> Option<&Value> {
     v.as_object().and_then(|m| m.get("state"))
 }
 
-fn progress_cycle(v: &Value) -> Option<&Value> {
+pub(crate) fn progress_cycle(v: &Value) -> Option<&Value> {
     v.as_object().and_then(|m| m.get("cycle"))
 }
 
@@ -134,7 +134,7 @@ impl Cell {
         })
     }
 
-    fn id(&self) -> String {
+    pub(crate) fn id(&self) -> String {
         format!("{}:{}", self.device, js::number_text(self.sequence))
     }
 
@@ -143,16 +143,16 @@ impl Cell {
     }
 }
 
-fn same_cell(a: &Cell, b: &Cell) -> bool {
+pub(crate) fn same_cell(a: &Cell, b: &Cell) -> bool {
     js::equal(&a.to_json(), &b.to_json())
 }
 
-fn dominates(a: &Cell, b: &Cell) -> bool {
+pub(crate) fn dominates(a: &Cell, b: &Cell) -> bool {
     a.device == b.device && a.sequence >= b.sequence || a.seen(&b.device) >= b.sequence
 }
 
 /// 구버전은 자동 리셋과 수동 해제를 같은 모양으로 기록했다. 같은 주기의 실제 진행을 이미 본 0회만 해제로 인정한다.
-fn comparable(k: &[String], values: Vec<Cell>) -> Vec<Cell> {
+pub(crate) fn comparable(k: &[String], values: Vec<Cell>) -> Vec<Cell> {
     if !is_progress_key(k) {
         return values;
     }
@@ -186,8 +186,17 @@ fn comparable(k: &[String], values: Vec<Cell>) -> Vec<Cell> {
         .collect()
 }
 
-/// 인과적으로 덮이지 않은 후보 (기존 `causalHeads`/`mergeSyncValues`). 같은 변경 ID의 내용이 다르면 멈춘다.
+/// 인과적으로 덮이지 않은 후보 (기존 `mergeSyncValues`).
 pub(crate) fn merge_cells(values: Vec<Cell>, k: &[String]) -> Result<Vec<Cell>> {
+    causal_heads(values, k, false)
+}
+
+/// 기존 `causalHeads`. 같은 변경 ID의 내용이 다르면 멈춘다. `legacy_checked`면 구버전 해제 판정을 이미 했다.
+pub(crate) fn causal_heads(
+    values: Vec<Cell>,
+    k: &[String],
+    legacy_checked: bool,
+) -> Result<Vec<Cell>> {
     let mut unique: Vec<Cell> = Vec::new();
     for v in values {
         match unique.iter_mut().find(|u| u.id() == v.id()) {
@@ -200,7 +209,11 @@ pub(crate) fn merge_cells(values: Vec<Cell>, k: &[String]) -> Result<Vec<Cell>> 
             None => unique.push(v),
         }
     }
-    let candidates = comparable(k, unique);
+    let candidates = if legacy_checked {
+        unique
+    } else {
+        comparable(k, unique)
+    };
     let progress = is_progress_key(k);
     let mut heads: Vec<Cell> = candidates
         .iter()
@@ -253,7 +266,7 @@ impl ProfileStore<'_> {
         Ok(())
     }
 
-    fn read_materialized(&self, remote: Option<&str>) -> Result<Snapshot> {
+    pub(crate) fn read_materialized(&self, remote: Option<&str>) -> Result<Snapshot> {
         let rows: Vec<String> = match remote {
             None => {
                 let mut stmt = self
@@ -281,7 +294,11 @@ impl ProfileStore<'_> {
         Ok(out)
     }
 
-    fn write_materialized(&self, snapshot: &Snapshot, remote: Option<&str>) -> Result<()> {
+    pub(crate) fn write_materialized(
+        &self,
+        snapshot: &Snapshot,
+        remote: Option<&str>,
+    ) -> Result<()> {
         let mut partitions: Vec<(String, Snapshot)> = Vec::new();
         for (k, v) in snapshot {
             let p = parse_key(k);
@@ -328,7 +345,7 @@ impl ProfileStore<'_> {
 
     // ---- 원격 ID ----
 
-    fn mapped_remote_id(&self, local: &str) -> Result<Option<String>> {
+    pub(crate) fn mapped_remote_id(&self, local: &str) -> Result<Option<String>> {
         Ok(self
             .conn()
             .prepare_cached("SELECT remote_id FROM profile_sync_ids WHERE local_id=?")?
@@ -336,7 +353,7 @@ impl ProfileStore<'_> {
             .optional()?)
     }
 
-    fn local_sync_profile_id(&self, remote: &str) -> Result<Option<String>> {
+    pub(crate) fn local_sync_profile_id(&self, remote: &str) -> Result<Option<String>> {
         Ok(self
             .conn()
             .prepare_cached("SELECT local_id FROM profile_sync_ids WHERE remote_id=?")?
@@ -345,7 +362,7 @@ impl ProfileStore<'_> {
     }
 
     /// v3.2.2 캐릭터에서 이전한 프로필은 캐릭터 ID에서 정한 동기화 ID로 두 PC의 같은 캐릭터를 한 프로필로 잇는다.
-    fn legacy_sync_id(&self, local: &str) -> Result<Option<String>> {
+    pub(crate) fn legacy_sync_id(&self, local: &str) -> Result<Option<String>> {
         let character: Option<String> = self
             .conn()
             .prepare_cached(
@@ -390,7 +407,7 @@ impl ProfileStore<'_> {
 
     // ---- snapshot ----
 
-    fn meta_strings(&self, k: &str) -> Result<HashSet<String>> {
+    pub(crate) fn meta_strings(&self, k: &str) -> Result<HashSet<String>> {
         Ok(match self.meta(k)? {
             Some(Value::Array(a)) => a
                 .into_iter()
@@ -644,7 +661,7 @@ impl ProfileStore<'_> {
 
     // ---- 셀 ----
 
-    fn heads_at(&self, k: &str) -> Result<Vec<Cell>> {
+    pub(crate) fn heads_at(&self, k: &str) -> Result<Vec<Cell>> {
         let row: Option<String> = self
             .conn()
             .prepare_cached("SELECT heads FROM profile_sync_cells WHERE key=?")?
@@ -767,7 +784,12 @@ impl ProfileStore<'_> {
         Ok(())
     }
 
-    fn field_context(&self, k: &str, device: &str, sequence: f64) -> Result<Map<String, Value>> {
+    pub(crate) fn field_context(
+        &self,
+        k: &str,
+        device: &str,
+        sequence: f64,
+    ) -> Result<Map<String, Value>> {
         let mut context = Map::new();
         for head in self.heads_at(k)? {
             let mut entries: Vec<(String, f64)> = head
@@ -789,7 +811,7 @@ impl ProfileStore<'_> {
         Ok(context)
     }
 
-    fn rule_clock(
+    pub(crate) fn rule_clock(
         &self,
         k: &str,
         before: Option<&Value>,
@@ -821,7 +843,7 @@ impl ProfileStore<'_> {
         Ok(out)
     }
 
-    fn legacy_device_local_originals(&self) -> Result<Option<Map<String, Value>>> {
+    pub(crate) fn legacy_device_local_originals(&self) -> Result<Option<Map<String, Value>>> {
         let row: Option<String> = self
             .conn()
             .prepare_cached("SELECT value FROM app_meta WHERE key='legacy_device_local_settings'")?
@@ -896,29 +918,7 @@ impl ProfileStore<'_> {
             None => None,
         };
         let before = self.read_materialized(remote.as_deref())?;
-        let stored: Snapshot = now
-            .iter()
-            .map(|(k, v)| {
-                if is_progress_key(&parse_key(k)) && truthy(Some(v)) {
-                    let m = v.as_object().cloned().unwrap_or_default();
-                    let mut o = Map::new();
-                    o.insert(
-                        "cycle".into(),
-                        m.get("cycle").cloned().unwrap_or(Value::Null),
-                    );
-                    o.insert(
-                        "state".into(),
-                        m.get("state").cloned().unwrap_or(Value::Null),
-                    );
-                    if !m.contains_key("cycle") {
-                        o.shift_remove("cycle");
-                    }
-                    (k.clone(), Value::Object(o))
-                } else {
-                    (k.clone(), v.clone())
-                }
-            })
-            .collect();
+        let stored = snapshot_for_storage(&now);
         let mut all_keys: Vec<&String> = before.keys().collect();
         for k in stored.keys() {
             if !before.contains_key(k) {
@@ -1017,6 +1017,11 @@ impl ProfileStore<'_> {
         Ok(())
     }
 
+    /// 동기화 모델을 만들 때 하는 기기 확인 (기존 `new ProfileSyncModel`). 저장소를 열 때도 한 번 한다.
+    pub fn bind_sync_device(&self) -> Result<()> {
+        self.bind_local_device()
+    }
+
     /// 다시 열 때 이 기기를 확인한다 (기존 `bindLocalDevice`). 다른 기기·복원본의 DB는 다음 묶음(동기화 모델)에서 다시 기록한다.
     pub(crate) fn bind_local_device(&self) -> Result<()> {
         self.db.savepoint_with(|| -> Result<()> {
@@ -1051,7 +1056,31 @@ impl ProfileStore<'_> {
                 rows.iter().any(|t| js::parse(t).ok().and_then(|v| v.get("device").and_then(Value::as_str).map(String::from)).as_deref() != Some(device.as_str()))
             };
             if restored || !owner.is_empty() && owner != physical || foreign_own {
-                return Err(ProfileError::RebaseRequired);
+                // 휴대용 DB의 데이터·인과는 유지하고, 전송 완료·파일 ID는 원래 PC 상태라 비운 뒤 새 작성자로 다시 기록한다.
+                let mut account = String::new();
+                for k in ["boundAccount", "restoreAccountHint", "transportAccount"] {
+                    if let Some(v) = self.meta(k)?.filter(|v| truthy(Some(v))) {
+                        account = v.as_str().map(String::from).unwrap_or_else(|| js::stringify(&v));
+                        break;
+                    }
+                }
+                for k in [
+                    "cursor", "files", "damagedFiles", "ownFile", "ownPublished", "boundAccount", "transportAccount", "stagedAccount",
+                    "awaitingChoice", "localOnly", "lastSuccess", "acked", "needsRebase", "pendingSince", "lastChangeAt",
+                    "pendingUserSince", "lastUserChangeAt", "pendingAutomaticSince", "lastAutomaticChangeAt", "lastChangeAutomatic",
+                    "backupPath", "backupAvailable", "identityReviews", "lastCheckedAt", "lastUploadedAt",
+                ] {
+                    self.conn().execute("DELETE FROM profile_sync_meta WHERE key=?", [k])?;
+                }
+                if !account.is_empty() {
+                    self.set_meta("restoreAccountHint", &Value::from(account))?;
+                }
+                self.rebase_own(true, false)?;
+                if let Some(r) = &restore {
+                    self.set_meta("appliedRestoreGeneration", &Value::from(r.clone()))?;
+                }
+                self.set_meta("localDevice", &Value::from(physical))?;
+                return Ok(());
             }
             // 구버전 앱은 송신 원본만 쓴다. 아직 보내지 않은 로컬 수정도 병합 원본에 되살린다.
             let own: Vec<(String, String)> = {
@@ -1071,8 +1100,34 @@ impl ProfileStore<'_> {
     }
 }
 
+/// 저장용 snapshot: 숙제 진행은 주기와 상태만 둔다 (기존 `snapshotForStorage`).
+pub(crate) fn snapshot_for_storage(now: &Snapshot) -> Snapshot {
+    now.iter()
+        .map(|(k, v)| {
+            if is_progress_key(&parse_key(k)) && truthy(Some(v)) {
+                let m = v.as_object().cloned().unwrap_or_default();
+                let mut o = Map::new();
+                o.insert(
+                    "cycle".into(),
+                    m.get("cycle").cloned().unwrap_or(Value::Null),
+                );
+                o.insert(
+                    "state".into(),
+                    m.get("state").cloned().unwrap_or(Value::Null),
+                );
+                if !m.contains_key("cycle") {
+                    o.shift_remove("cycle");
+                }
+                (k.clone(), Value::Object(o))
+            } else {
+                (k.clone(), v.clone())
+            }
+        })
+        .collect()
+}
+
 /// `Math.max` (NaN 전파)
-fn js_max(a: f64, b: f64) -> f64 {
+pub(crate) fn js_max(a: f64, b: f64) -> f64 {
     if a.is_nan() || b.is_nan() {
         f64::NAN
     } else {
@@ -1080,7 +1135,7 @@ fn js_max(a: f64, b: f64) -> f64 {
     }
 }
 
-fn opt_equal(a: Option<&Value>, b: Option<&Value>) -> bool {
+pub(crate) fn opt_equal(a: Option<&Value>, b: Option<&Value>) -> bool {
     match (a, b) {
         (None, None) => true,
         (Some(x), Some(y)) => js::equal(x, y),
@@ -1089,7 +1144,7 @@ fn opt_equal(a: Option<&Value>, b: Option<&Value>) -> bool {
 }
 
 /// 숙제 진행 셀은 만료 시각을 값에서 빼 clock에 둔다 (기존 `progressCell`).
-fn progress_cell(
+pub(crate) fn progress_cell(
     p: &[String],
     value: Value,
     clock: Map<String, Value>,

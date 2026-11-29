@@ -6,12 +6,15 @@
 //!   읽으므로 JSON은 기존 앱과 바이트 단위로 같게 쓴다.
 //! - 변경 이력(`profile_change_log`)은 항목(범위·프로필·필드)별 최신 행만 둔다. 숙제 삭제는 영구 표식으로도 남긴다.
 //! - 시각·ID는 바깥에서 받는다([`ProfileClock`], [`IdSource`]). 기존 앱이 연 적 없는 DB(이전 표식 없음)는 열지 않는다.
-//! - 다른 기기·복원본의 DB 다시 기록(rebase), 원격 병합·적용, 대기 기록·로그 구간은 다음 묶음.
+//! - 동기화 모델(`sync_model`): 다른 기기·복원본 DB 다시 기록, 전송 묶음·확인, 병합, 확인할 변경, 반영. 검증은 `validate`.
+//! - 대기 기록·로그 구간은 다음 묶음.
 //! - 회귀: `tests/profile_golden.rs` (기존 ApplicationData를 실제 SQLite로 돌린 결과와 비교).
 
 mod capture;
 pub mod keys;
 mod store;
+mod sync_model;
+pub mod validate;
 
 use std::cell::Cell;
 
@@ -21,6 +24,27 @@ use crate::diary::{DiaryDb, DiaryError};
 use crate::js;
 
 pub use store::{PlayProfile, ProfileProjection, ProfileUpdate};
+pub use sync_model::{ReviewCandidate, SyncContext, SyncReview, UploadPlan};
+
+/// JS 숫자를 SQLite 값으로 (정수면 정수, 아니면 실수).
+pub(crate) fn store_sql_number(f: f64) -> rusqlite::types::Value {
+    if f.fract() == 0.0 && f.abs() < 9.2e18 {
+        rusqlite::types::Value::Integer(f as i64)
+    } else {
+        rusqlite::types::Value::Real(f)
+    }
+}
+
+/// JSON 값을 SQLite 값으로 (better-sqlite3의 묶기와 같다).
+pub(crate) fn store_sql_json(v: &Value) -> rusqlite::types::Value {
+    match v {
+        Value::Null => rusqlite::types::Value::Null,
+        Value::Number(n) => store_sql_number(n.as_f64().unwrap_or(f64::NAN)),
+        Value::String(s) => rusqlite::types::Value::Text(s.clone()),
+        Value::Bool(b) => rusqlite::types::Value::Integer(i64::from(*b)),
+        other => rusqlite::types::Value::Text(js::stringify(other)),
+    }
+}
 
 /// 동기화 시각 (기존 `ProfileClockStamp`).
 #[derive(Clone, Debug, PartialEq)]
@@ -104,8 +128,13 @@ pub enum ProfileError {
     /// 같은 변경 ID의 내용이 다름 (원격 데이터 보존)
     ConflictingChange,
     CorruptSync,
-    /// 다른 기기·복원본의 DB라 동기화 원본을 다시 기록해야 함 (동기화 모델 묶음에서 처리)
-    RebaseRequired,
+    /// 받은 동기화 파일 형식 오류 (사용자에게 보일 문구)
+    InvalidEnvelope(String),
+    /// 확인할 변경이 바뀜
+    ReviewChanged,
+    CandidateMissing,
+    HomeworkRuleMissing,
+    DeletedCannotRestore,
 }
 
 impl std::fmt::Display for ProfileError {
@@ -129,7 +158,11 @@ impl std::fmt::Display for ProfileError {
             InvalidHomeworkRule => f.write_str("숙제 초기화 규칙이 올바르지 않습니다."),
             ConflictingChange => f.write_str("동일 변경 ID의 내용이 다릅니다. 원격 데이터를 보존하고 중지했습니다."),
             CorruptSync => f.write_str("동기화 기록이 손상되었습니다."),
-            RebaseRequired => f.write_str("다른 PC나 복원한 저장소입니다. 동기화 기록을 다시 만들어야 합니다."),
+            InvalidEnvelope(m) => f.write_str(m),
+            ReviewChanged => f.write_str("변경 항목을 다시 확인해 주세요."),
+            CandidateMissing => f.write_str("선택한 값을 찾을 수 없습니다. 다시 확인해 주세요."),
+            HomeworkRuleMissing => f.write_str("숙제 초기화 주기를 먼저 확인해 주세요."),
+            DeletedCannotRestore => f.write_str("삭제된 항목은 복구할 수 없습니다. 새 프로필/숙제로 복사해 주세요."),
         }
     }
 }
