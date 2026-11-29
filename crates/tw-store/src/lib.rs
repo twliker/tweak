@@ -9,8 +9,15 @@
 //!   기본값으로 채운다. 위치·단축키 값이 잘못된 항목은 그 항목만 버린다.
 //! - 회귀: 이 파일의 테스트.
 
+pub mod checklist;
 pub mod diary;
 mod js;
+
+/// 기존 앱 `JSON.stringify`와 같은 표기 (테스트·진단용).
+#[doc(hidden)]
+pub fn js_stringify(v: &serde_json::Value) -> String {
+    js::stringify(v)
+}
 pub mod logfiles;
 pub mod profiles;
 
