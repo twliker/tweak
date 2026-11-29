@@ -176,7 +176,7 @@ fn civil_from_days(z: i64) -> (i64, i64, i64) {
 }
 
 /// JS `localeCompare`(ICU 기본 정렬) 근사. 시각 문자열에서는 문장부호(`:`)가 숫자보다 앞선다.
-fn locale_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+pub(crate) fn locale_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     let rank = |c: char| -> (u8, u32) {
         if c.is_whitespace() {
             (0, c as u32)
@@ -392,29 +392,47 @@ impl DiaryDb {
         logs: Vec<ActivityLog>,
         loot_keywords: Option<&[String]>,
     ) -> Result<Vec<ActivityLog>> {
+        self.filter_visible(logs, loot_keywords, |l| {
+            (
+                l.profile_id.as_deref(),
+                l.kind.as_str(),
+                l.source.as_str(),
+                l.content.as_str(),
+            )
+        })
+    }
+
+    /// 아무 행 모양에나 쓰는 득템 표시 판정. `parts`는 (프로필, 종류, 출처, 내용).
+    pub(crate) fn filter_visible<T>(
+        &self,
+        rows: Vec<T>,
+        loot_keywords: Option<&[String]>,
+        parts: impl Fn(&T) -> (Option<&str>, &str, &str, &str),
+    ) -> Result<Vec<T>> {
         if loot_keywords.is_none() {
-            return Ok(logs);
+            return Ok(rows);
         }
         let mut cache: HashMap<String, Option<Vec<String>>> = HashMap::new();
-        let mut out = Vec::with_capacity(logs.len());
-        for log in logs {
-            let keep = match &log.profile_id {
-                Some(profile) if log.kind == "loot" && log.source != "manual" => {
+        let mut out = Vec::with_capacity(rows.len());
+        for row in rows {
+            let (profile, kind, source, content) = parts(&row);
+            let keep = match profile {
+                Some(profile) if kind == "loot" && source != "manual" => {
                     if !cache.contains_key(profile) {
-                        cache.insert(profile.clone(), self.profile_loot_keywords(profile)?);
+                        cache.insert(profile.to_string(), self.profile_loot_keywords(profile)?);
                     }
                     match &cache[profile] {
                         None => true,
                         Some(keys) => {
-                            is_always_tracked_loot(&log.content)
-                                || matches_registered_loot(keys, &log.content)
+                            is_always_tracked_loot(content)
+                                || matches_registered_loot(keys, content)
                         }
                     }
                 }
                 _ => true,
             };
             if keep {
-                out.push(log);
+                out.push(row);
             }
         }
         Ok(out)

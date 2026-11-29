@@ -69,21 +69,30 @@ fn kind_points(kind: &str) -> i64 {
     ActivityKind::parse(kind).map_or(0, ActivityKind::points)
 }
 
-fn magic_stone_grade(content: &str) -> Option<&str> {
+pub(crate) fn magic_stone_grade(content: &str) -> Option<&str> {
     MAGIC_STONE_GRADE
         .captures(content)
         .map(|c| c.get(1).unwrap().as_str())
 }
 
-/// 재분석이 같은 줄을 알아보는 서명 (기존 `chatActivitySignature`).
-fn chat_activity_signature(kind: &str, content: &str, time: &str, amount: i64) -> String {
-    let content = if kind == "calc" && content.starts_with("[자동] ") {
+/// 재분석 비교용 내용: 자동 계산 문구는 끝의 괄호 금액을 뗀다 (기존 `chatActivityContent`).
+pub(crate) fn chat_activity_content(kind: &str, content: &str) -> String {
+    if kind == "calc" && content.starts_with("[자동] ") {
         TRAILING_PAREN.replace(content, "").into_owned()
     } else {
         content.to_string()
-    };
+    }
+}
+
+/// 재분석이 같은 줄을 알아보는 서명 (기존 `chatActivitySignature`).
+pub(crate) fn chat_activity_signature(
+    kind: &str,
+    content: &str,
+    time: &str,
+    amount: i64,
+) -> String {
     let time = LEADING_ZEROS.replace(time, "$1");
-    serde_json::json!([kind, content, time, amount]).to_string()
+    serde_json::json!([kind, chat_activity_content(kind, content), time, amount]).to_string()
 }
 
 impl DiaryDb {
@@ -291,28 +300,7 @@ impl DiaryDb {
         let content = format!("[득템] [{grade} 마정석]");
         self.savepoint(|| {
             self.ensure_diary_exists(date, ctx.profile_id.as_deref())?;
-            let existing = {
-                let mut stmt = self.conn.prepare_cached(
-                    "SELECT id, amount, content FROM activity_logs
-                     WHERE date = ? AND type = 'loot' AND content LIKE '%마정석%' AND profile_id IS ? ORDER BY id ASC",
-                )?;
-                let rows = stmt.query_map(params![date, ctx.profile_id], |r| {
-                    Ok((
-                        r.get::<_, i64>(0)?,
-                        r.get::<_, Option<i64>>(1)?.unwrap_or(0),
-                        r.get::<_, String>(2)?,
-                    ))
-                })?;
-                let mut found = None;
-                for row in rows {
-                    let (id, amount, c) = row?;
-                    if magic_stone_grade(&c) == Some(grade) {
-                        found = Some((id, amount));
-                        break;
-                    }
-                }
-                found
-            };
+            let existing = self.find_magic_stone_daily_row(date, grade, ctx.profile_id.as_deref())?;
             match existing {
                 Some((id, amount)) => {
                     self.conn

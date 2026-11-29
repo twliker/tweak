@@ -173,6 +173,20 @@ impl DiaryDb {
             return Ok(());
         }
         let context = self.record_context();
+        // 쓰기 묶음 안(동기화 묶음·대기 이벤트)에서는 미루지 않고 같은 묶음에 바로 더한다.
+        if !self.conn.is_autocommit() {
+            let (row_type, content) = kind.row();
+            return self.accumulate_daily_amount(
+                row_type,
+                content,
+                &PendingEntry {
+                    context,
+                    date: date.into(),
+                    latest_time: time.into(),
+                    total_amount: amount,
+                },
+            );
+        }
         let mut pending = self.pending.borrow_mut();
         let list = match kind {
             Kind::Elso => &mut pending.elso,
@@ -238,6 +252,13 @@ impl DiaryDb {
     }
 
     fn flush(&self, kind: Kind, now_ms: i64) -> Result<bool> {
+        let has_pending = match kind {
+            Kind::Elso => self.has_pending_elso(),
+            Kind::Gold => self.has_pending_gold_pouch(),
+        };
+        if !self.conn.is_autocommit() && has_pending {
+            return Err(DiaryError::PendingInTransaction);
+        }
         self.replay(kind, now_ms)?;
         let entries: Vec<PendingEntry> = {
             let mut pending = self.pending.borrow_mut();

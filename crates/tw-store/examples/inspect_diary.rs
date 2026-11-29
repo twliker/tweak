@@ -62,6 +62,27 @@ fn main() {
                 .diaries_by_month(&date[..7], &WeeklyTotals::Uniform(0.0), &filter, 0)
                 .unwrap();
             println!("그 달 달력({filter:?}): {}일", month.len());
+            let ym = &date[..7];
+            let summary = db.monthly_summary(ym, None, &filter, 0).unwrap();
+            println!(
+                "그 달 요약({filter:?}): 득템 목록 {}건, 수익 목록 {}건",
+                summary.loot_list.len(),
+                summary.seed_list.len()
+            );
+            let stats = db.monthly_statistics(ym, None, &filter, 0).unwrap();
+            println!("그 달 통계({filter:?}): 출석 {}일", stats.attendance_days);
+            println!(
+                "그 달 수익 그래프({filter:?}): {}일",
+                db.monthly_revenue(ym, &filter, 0).unwrap().len()
+            );
+            let export = db
+                .diary_export_snapshot(&format!("{ym}-01"), &date, &[], &filter, 0)
+                .unwrap();
+            println!("그 달 내보내기({filter:?}): {}행", export.rows.len());
         }
+        println!(
+            "숙제 장부 항목(현재 프로필 없음): {}",
+            db.homework_cycle_ledger().unwrap().len()
+        );
     }
 }

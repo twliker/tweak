@@ -12,15 +12,21 @@
 //!   오래된 일지 정리.
 //! - 일지 본체(`days`, `activity`, `pending`, `fees`): 날짜별 일지와 프로필 일합계, 활동·숙제 기록과 점수,
 //!   마정석·엘소·금화 주머니 일합계(엘소·금화는 메모리 버퍼 + 복구 기록), 구버전 입장료 보정.
-//!   숙제 완료 장부·과거 로그 동기화·월간 통계·내보내기는 다음 묶음.
+//! - 숙제 장부(`completions`): 체크리스트 완료 ID·취소·재생 제외, 숙제 주기 장부, 지난 주기 완료, 과거 로그 숙제.
+//! - 통계(`stats`): 월간 요약·통계, 득템 이력, 수익 그래프, 기간 내보내기.
+//! - 동기화(`sync`): 과거 채팅 로그 동기화 결과 묶음 넣기.
+//! - 지역 날짜·시각(일지 날짜 키, 자정, 완료 시각)은 [`DiaryDb::with_local_offset`]로 받은 시간대로 계산한다.
 //! - 쓰기 묶음은 SAVEPOINT로 감싸 중첩해도 함께 되돌린다. 화면 갱신 신호는 여기서 보내지 않는다(부르는 쪽 몫).
 //! - 회귀: `tests/diary_golden.rs`, `tests/diary_core_golden.rs` (기존 diaryDb.ts를 실제 SQLite로 돌린 결과와 비교).
 
 mod activity;
+mod completions;
 mod days;
 mod fees;
 mod homework;
 mod pending;
+mod stats;
+mod sync;
 mod tools;
 
 use std::cell::{Cell, RefCell};
@@ -29,11 +35,19 @@ use std::sync::{Arc, Mutex};
 
 use rusqlite::functions::FunctionFlags;
 use rusqlite::{Connection, params};
+use tw_core::local_time::{FixedOffset, LocalOffset};
 
 pub use activity::ActivityKind;
+pub use completions::{
+    CompletionIdentity, ExclusionRange, LateHomeworkProgress, RestoredCycleRow, SyncedHomeworkLog,
+};
 pub use days::{ActivityLog, DiaryData, DiaryEntry, HomeworkLog, WeeklyTotals};
 pub use fees::{ELSO_DAILY_CONTENT, GOLD_POUCH_DAILY_CONTENT};
 pub use homework::HomeworkKind;
+pub use stats::{
+    DatedAmount, ExportRow, ExportSnapshot, LootHistoryRow, MonthlyStatistics, MonthlySummary,
+};
+pub use sync::{BatchSyncData, BatchSyncResult, SyncActivity, SyncAmount, SyncShout};
 pub use tools::{
     AlarmLog, AlarmMeta, ContextLine, HuntingGroundRow, ShoutRow, TimerRecord, TimerRecordInput,
     WordAlarmContext, WordAlarmRow,
@@ -73,6 +87,16 @@ pub enum DiaryError {
     Io(std::io::Error),
     /// 엘소·금화 합계가 안전한 정수 범위를 넘음
     AmountOverflow,
+    /// 현재 프로필이 없어 프로필 기록을 남길 수 없음
+    NoProfile,
+    /// `YYYY-MM` 형식이 아님
+    InvalidMonth,
+    /// 내보내기 행이 10만 개를 넘음
+    ExportTooLarge,
+    /// 동기화 묶음이 규칙에 맞지 않음
+    InvalidSyncBatch(&'static str),
+    /// 묶음 안에서 대기 금액을 저장하려 함
+    PendingInTransaction,
     /// 기존 앱 최신 버전이 아닌 DB
     UnsupportedVersion(i64),
     InvalidFilter,
@@ -84,6 +108,15 @@ impl std::fmt::Display for DiaryError {
             DiaryError::Sql(e) => write!(f, "모험일지 저장소 오류: {e}"),
             DiaryError::Io(e) => write!(f, "모험일지 복구 기록 오류: {e}"),
             DiaryError::AmountOverflow => f.write_str("일지 합계가 저장 범위를 초과했습니다."),
+            DiaryError::NoProfile => f.write_str("기록을 저장할 프로필을 확인하지 못했습니다."),
+            DiaryError::InvalidMonth => f.write_str("조회할 달을 다시 선택하세요."),
+            DiaryError::ExportTooLarge => {
+                f.write_str("기록이 많습니다. 기간을 나누어 저장해 주세요.")
+            }
+            DiaryError::InvalidSyncBatch(m) => f.write_str(m),
+            DiaryError::PendingInTransaction => {
+                f.write_str("대기 중인 일지 기록을 프로필 전환 전에 저장해 주세요.")
+            }
             DiaryError::UnsupportedVersion(v) => write!(
                 f,
                 "기존 TW-Overlay를 최신 버전으로 한 번 실행한 뒤 다시 시도해 주세요 (DB 버전 {v})"
@@ -117,6 +150,8 @@ pub struct DiaryDb {
     /// 엘소·금화 버퍼 복구 기록을 두는 폴더. 없으면 복구 기록 없이 바로 저장한다(테스트용).
     recovery_dir: Option<PathBuf>,
     savepoint_depth: Cell<u32>,
+    /// PC 시간대 (기본 한국 표준시)
+    local: Box<dyn LocalOffset>,
 }
 
 impl DiaryDb {
@@ -207,9 +242,16 @@ impl DiaryDb {
             pending: RefCell::default(),
             recovery_dir: None,
             savepoint_depth: Cell::new(0),
+            local: Box::new(FixedOffset::KST),
         };
         db.reconcile_fees(None)?;
         Ok(db)
+    }
+
+    /// 지역 날짜·시각 계산에 쓸 시간대.
+    pub fn with_local_offset(mut self, local: impl LocalOffset + 'static) -> Self {
+        self.local = Box::new(local);
+        self
     }
 
     /// 엘소·금화 버퍼의 복구 기록 폴더를 정하고, 남아 있는 복구 기록을 한 번 재생한다.

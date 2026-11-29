@@ -6,7 +6,9 @@
 pub mod chat;
 pub mod game;
 pub mod geometry;
+pub mod homework_ledger;
 pub mod hotkey;
+pub mod local_time;
 pub mod loot;
 pub mod placement;
 pub mod position;

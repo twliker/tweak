@@ -2,81 +2,15 @@
 //! (`fixtures/diary_core_golden.json`, `tools/golden/gen-diary-core-golden.js`)와 반환값·테이블 내용을 비교한다.
 //! 구버전 자료를 미리 넣은 DB를 기존 앱처럼 다시 열어(귀속 UUID 채우기·입장료 보정) 시작한다.
 
+mod diary_support;
+
 use std::collections::HashMap;
-use std::path::PathBuf;
 
-use rusqlite::Connection;
-use rusqlite::types::ValueRef;
-use serde_json::{Map, Value, json};
+use diary_support::*;
+use serde_json::{Value, json};
 use tw_store::diary::{
-    ActivityKind, ActivityLog, DiaryDb, DiaryEntry, HomeworkKind, HomeworkLog, ProfileFilter,
-    RecordContext, WeeklyTotals,
+    ActivityKind, ActivityLog, DiaryEntry, HomeworkKind, HomeworkLog, WeeklyTotals,
 };
-
-fn placeholder(s: &str) -> Value {
-    let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
-    let is_hex32 = s.len() == 32 && s.chars().all(hex);
-    let is_uuid36 = s.len() == 36
-        && s.chars().enumerate().all(|(i, c)| {
-            if [8, 13, 18, 23].contains(&i) {
-                c == '-'
-            } else {
-                hex(c)
-            }
-        });
-    if is_hex32 {
-        json!("hex32")
-    } else if is_uuid36 {
-        json!("uuid36")
-    } else {
-        json!(s)
-    }
-}
-
-fn opt(v: &Option<String>) -> Value {
-    v.as_deref().map(placeholder).unwrap_or(Value::Null)
-}
-
-fn dump(conn: &Connection, sql: &str) -> Value {
-    let mut stmt = conn.prepare(sql).unwrap();
-    let names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
-    let rows = stmt
-        .query_map([], |r| {
-            let mut m = Map::new();
-            for (i, name) in names.iter().enumerate() {
-                let v = match r.get_ref(i)? {
-                    ValueRef::Null => Value::Null,
-                    ValueRef::Integer(n) => json!(n),
-                    ValueRef::Real(f) => json!(f),
-                    ValueRef::Text(t) => placeholder(&String::from_utf8_lossy(t)),
-                    ValueRef::Blob(_) => json!("blob"),
-                };
-                m.insert(name.clone(), v);
-            }
-            Ok(Value::Object(m))
-        })
-        .unwrap();
-    Value::Array(rows.map(|r| r.unwrap()).collect())
-}
-
-fn dumps(db: &DiaryDb, spec: &[Value]) -> Value {
-    Value::Object(
-        spec.iter()
-            .map(|d| {
-                let name = d[0].as_str().unwrap().to_string();
-                (name, dump(db.connection(), d[1].as_str().unwrap()))
-            })
-            .collect(),
-    )
-}
-
-fn filter(v: &Value) -> ProfileFilter {
-    match v["kind"].as_str().unwrap() {
-        "all" => ProfileFilter::All,
-        "unassigned" => ProfileFilter::Unassigned,
-        _ => ProfileFilter::Profile(v["profileId"].as_str().unwrap().into()),
-    }
-}
 
 fn entry_json(e: &DiaryEntry) -> Value {
     json!({ "date": e.date, "total_score": e.total_score, "monster_id": e.monster_id, "daily_done": e.daily_done,
@@ -97,46 +31,13 @@ fn activity_json(a: &ActivityLog) -> Value {
         "legacy_review": a.legacy_review as i64, "legacy_gold_review": a.legacy_gold_review as i64 })
 }
 
-/// 정수·실수 표기 차이를 없앤다.
-fn normalize(v: &Value) -> Value {
-    match v {
-        Value::Number(n) => json!(n.as_f64().unwrap()),
-        Value::Object(m) => {
-            Value::Object(m.iter().map(|(k, v)| (k.clone(), normalize(v))).collect())
-        }
-        Value::Array(a) => Value::Array(a.iter().map(normalize).collect()),
-        other => other.clone(),
-    }
-}
-
-fn temp_dir() -> PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let dir = std::env::temp_dir().join(format!("tw-diary-core-{}-{nanos}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 #[test]
 fn diary_core_matches_typescript() {
     let golden: Value =
         serde_json::from_str(include_str!("fixtures/diary_core_golden.json")).expect("golden JSON");
     let spec = golden["dumps"].as_array().unwrap();
-    let dir = temp_dir();
-    let path = dir.join("app-data.db");
-    drop(DiaryDb::create(&path).unwrap());
-    {
-        let raw = Connection::open(&path).unwrap();
-        raw.execute_batch(golden["setup"].as_str().unwrap())
-            .unwrap();
-    }
-    let db = DiaryDb::open_existing(&path)
-        .unwrap()
-        .with_recovery_dir(dir.join("recovery"), 0)
-        .unwrap();
-    std::fs::create_dir_all(dir.join("recovery")).unwrap();
+    let dir = temp_dir("diary-core");
+    let db = open_seeded(&golden, &dir);
     assert_eq!(
         normalize(&dumps(&db, spec)),
         normalize(&golden["initial"]),
@@ -146,13 +47,7 @@ fn diary_core_matches_typescript() {
     let steps = golden["steps"].as_array().unwrap();
     for (n, step) in steps.iter().enumerate() {
         let now = step["now"].as_i64().unwrap();
-        let c = &step["context"];
-        let s_opt = |v: &Value| v.as_str().map(String::from);
-        db.set_record_context(RecordContext {
-            profile_id: s_opt(&c["profileId"]),
-            device_id: s_opt(&c["deviceId"]),
-            session_id: s_opt(&c["sessionId"]),
-        });
+        set_context(&db, &step["context"]);
         let fun = step["op"]["fn"].as_str().unwrap();
         let a = step["op"]["args"].as_array().unwrap();
         let s = |i: usize| a[i].as_str().unwrap();
@@ -213,9 +108,7 @@ fn diary_core_matches_typescript() {
             "flushPendingElso" => json!(db.flush_pending_elso(now).unwrap()),
             "flushPendingGoldPouchSeed" => json!(db.flush_pending_gold_pouch(now).unwrap()),
             "getDiaryByDate" => {
-                let keys: Option<Vec<String>> = a[1]
-                    .as_array()
-                    .map(|k| k.iter().map(|x| x.as_str().unwrap().to_string()).collect());
+                let keys = keywords(&a[1]);
                 let d = db
                     .diary_by_date(s(0), keys.as_deref(), &filter(&a[2]))
                     .unwrap();
@@ -245,24 +138,7 @@ fn diary_core_matches_typescript() {
             }
             other => panic!("{other}"),
         };
-        let ctx = || format!("단계 {n} {}", step["op"]);
-        assert_eq!(
-            normalize(&result),
-            normalize(&step["result"]),
-            "반환값: {}",
-            ctx()
-        );
-        if let Some(expected) = step.get("tables") {
-            let actual = dumps(&db, spec);
-            for (table, want) in expected.as_object().unwrap() {
-                assert_eq!(
-                    normalize(&actual[table]),
-                    normalize(want),
-                    "{table}: {}",
-                    ctx()
-                );
-            }
-        }
+        check_step(&db, spec, n, step, &result);
     }
     println!("{}단계 비교", steps.len());
     drop(db);
