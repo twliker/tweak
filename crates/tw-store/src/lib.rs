@@ -11,6 +11,7 @@
 
 pub mod diary;
 mod js;
+pub mod logfiles;
 pub mod profiles;
 
 use std::collections::BTreeMap;

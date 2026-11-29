@@ -7,11 +7,13 @@
 //! - 변경 이력(`profile_change_log`)은 항목(범위·프로필·필드)별 최신 행만 둔다. 숙제 삭제는 영구 표식으로도 남긴다.
 //! - 시각·ID는 바깥에서 받는다([`ProfileClock`], [`IdSource`]). 기존 앱이 연 적 없는 DB(이전 표식 없음)는 열지 않는다.
 //! - 동기화 모델(`sync_model`): 다른 기기·복원본 DB 다시 기록, 전송 묶음·확인, 병합, 확인할 변경, 반영. 검증은 `validate`.
-//! - 대기 기록·로그 구간은 다음 묶음.
+//! - 대기 기록(`pending_events`)과 원본 로그 파일·처리 구간·줄 귀속(`ranges`). 파일 표본은 `crate::logfiles`.
 //! - 회귀: `tests/profile_golden.rs` (기존 ApplicationData를 실제 SQLite로 돌린 결과와 비교).
 
 mod capture;
 pub mod keys;
+mod pending_events;
+mod ranges;
 mod store;
 mod sync_model;
 pub mod validate;
@@ -23,6 +25,11 @@ use serde_json::{Map, Value};
 use crate::diary::{DiaryDb, DiaryError};
 use crate::js;
 
+pub use pending_events::{
+    ApplyPending, BatchOutcome, EventDurability, EventRecordState, PendingCursor, PendingEvent,
+    PendingSession, PendingSnapshot, UnassignedScope,
+};
+pub use ranges::{AppliedRange, AppliedRangeQuery, LogSource, RuntimeRange};
 pub use store::{PlayProfile, ProfileProjection, ProfileUpdate};
 pub use sync_model::{ReviewCandidate, SyncContext, SyncReview, UploadPlan};
 
@@ -135,6 +142,12 @@ pub enum ProfileError {
     CandidateMissing,
     HomeworkRuleMissing,
     DeletedCannotRestore,
+    InvalidPending,
+    /// 같은 이벤트 ID에 서로 다른 대기 기록
+    ConflictingPending,
+    /// 확인한 뒤 대기 기록이 바뀜
+    PendingChanged,
+    InvalidLogSource,
 }
 
 impl std::fmt::Display for ProfileError {
@@ -163,6 +176,10 @@ impl std::fmt::Display for ProfileError {
             CandidateMissing => f.write_str("선택한 값을 찾을 수 없습니다. 다시 확인해 주세요."),
             HomeworkRuleMissing => f.write_str("숙제 초기화 주기를 먼저 확인해 주세요."),
             DeletedCannotRestore => f.write_str("삭제된 항목은 복구할 수 없습니다. 새 프로필/숙제로 복사해 주세요."),
+            InvalidPending => f.write_str("대기 기록 정보가 올바르지 않습니다."),
+            ConflictingPending => f.write_str("같은 이벤트 ID에 서로 다른 대기 기록이 있습니다."),
+            PendingChanged => f.write_str("대기 기록이 변경되었습니다. 내용을 다시 확인해 주세요."),
+            InvalidLogSource => f.write_str("로그 원본 위치가 올바르지 않습니다."),
         }
     }
 }
@@ -195,6 +212,11 @@ pub struct ProfileStore<'a> {
     pub(crate) options: &'a ProfileOptions,
     sync_depth: Cell<u32>,
     automatic: Cell<bool>,
+    /// 경험치 줄만 읽은 동안 메모리에 늘리는 반영 구간
+    pub(crate) deferred: std::cell::RefCell<Option<ranges::DeferredRange>>,
+    /// 여러 구간을 한꺼번에 쓰는 동안 재사용하는 파일 핸들
+    pub(crate) file_probe: std::cell::RefCell<Option<crate::logfiles::LogFileProbe>>,
+    pub(crate) direct_live_depth: Cell<u32>,
 }
 
 impl<'a> ProfileStore<'a> {
@@ -206,6 +228,9 @@ impl<'a> ProfileStore<'a> {
             options,
             sync_depth: Cell::new(0),
             automatic: Cell::new(false),
+            deferred: Default::default(),
+            file_probe: Default::default(),
+            direct_live_depth: Cell::new(0),
         };
         store.check_initialized()?;
         store.prepare_sync_schema()?;
@@ -234,9 +259,10 @@ impl<'a> ProfileStore<'a> {
                      json_extract(payload,'$.source.fingerprint') || ':' || json_extract(payload,'$.source.start'),CAST(rowid AS TEXT))
                  WHERE session_id='outside-game-unassigned' AND resolved_at IS NULL",
             )?;
-            // 무시한 대기 기록의 로그 구간 보존은 대기 기록 묶음에서 옮긴다. 표식이 없으면 기존 앱으로 먼저 연다.
+            // 이 표식 이전에 무시한 대기 기록도 과거 로그 복원에서 제외한다 (한 번).
             if !store.app_meta_exists("ignored_log_ranges_backfilled")? {
-                return Err(ProfileError::UnsupportedStore);
+                store.save_ignored_exclusions_resolved()?;
+                store.conn().execute("INSERT INTO app_meta VALUES('ignored_log_ranges_backfilled','true')", [])?;
             }
             store.bind_local_device()?;
             let repaired = store.fill_missing_default_homework()?;

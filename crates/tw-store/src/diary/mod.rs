@@ -249,6 +249,10 @@ impl DiaryDb {
         Ok(db)
     }
 
+    pub(crate) fn local_offset(&self) -> &dyn LocalOffset {
+        self.local.as_ref()
+    }
+
     /// 지역 날짜·시각 계산에 쓸 시간대.
     pub fn with_local_offset(mut self, local: impl LocalOffset + 'static) -> Self {
         self.local = Box::new(local);

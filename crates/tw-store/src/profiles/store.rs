@@ -503,6 +503,19 @@ impl ProfileStore<'_> {
                 "DELETE FROM profile_settings WHERE profile_id=? AND key<>'userServer'",
                 "DELETE FROM profile_local_state WHERE profile_id=?",
                 "DELETE FROM profile_runtime_events WHERE profile_id=?",
+            ] {
+                self.conn().prepare_cached(sql)?.execute([id])?;
+            }
+            // 미룬 구간을 먼저 써서 그 HUD 복원 행까지 함께 지운다 (처리 구간은 남긴다).
+            if self
+                .deferred
+                .borrow()
+                .as_ref()
+                .is_some_and(|d| d.profile_id == id)
+            {
+                self.flush_deferred_range()?;
+            }
+            for sql in [
                 "DELETE FROM profile_runtime_ranges WHERE profile_id=?",
                 "DELETE FROM profile_runtime_state WHERE profile_id=?",
                 "DELETE FROM profile_tools WHERE profile_id=?",
