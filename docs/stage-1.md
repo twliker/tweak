@@ -43,7 +43,28 @@
   직접 검사한다(`items.rs`의 `split_items`).
 - 문자열을 바이트 위치로 자르면 한글 경계에서 터진다. 정규식 치환이나 `char` 단위 처리만 쓴다.
 
-### 아직 확인하지 못한 것
+### 실제 채팅 로그 전체 비교 (2026-11-29, 로컬 전용)
 
-- 실제 채팅 로그 전체로 비교하기. 합성 예시는 패턴을 덮지만, 실제 로그에만 있는 문구가 있을 수 있다.
-  실제 로그는 저장소에 넣지 않고 로컬에서만 돌리는 비교 도구로 확인하는 것이 좋다.
+실제 로그는 저장소에도 디스크에도 저장하지 않는다. TS 파서 결과를 파이프로 바로 Rust 비교 도구에 넘긴다.
+
+```powershell
+node tools/golden/dump-real-logs.js ..\tw-overlay C:\Nexon\TalesWeaver\ChatLog | cargo run -p tw-core --release --example compare_chat
+```
+
+- 줄 나누기·인코딩 판별은 과거 로그 복원(`chatLogFileReader.ts`)과 같은 TS 함수로 해서, 파서만 비교한다.
+- 결과: 파일 134개(2026-04-22 ~ 11-29, 816MB), 줄 6,276,685개
+  - **비교 6,167,381줄, 전부 일치 (불일치 0줄)**
+  - 제외 109,304줄(1.7%): 아직 옮기지 않은 규칙이 처리한 줄
+- 제외된 줄이 많은 규칙 (다음 묶음 우선순위 참고):
+
+| 이벤트 | 줄 수 |
+|---|---:|
+| MAGIC_STONE_GAIN (마정석 획득) | 80,789 |
+| ABANDONED_NU_ACQUISITION (어벤던로드 누 획득) | 8,663 |
+| BUFF_USED (버프 사용) | 2,777 |
+| DIGSITE_* (발굴지 입장·보상·포탈) | 3,900 |
+| CORE_MASTER_CLEAR, MERCURIAL_BOSS_CLEAR, ECLIPSE_* (보스·코어) | 약 4,000 |
+| WAVE_MONSTER_WARNING, ABYSS_APOSTLE_PATTERN, LOKAGOS_PATTERN (기믹 알림) | 1,840 |
+| ABANDONED_ENTRY / ABANDONED_FEE | 834 / 834 |
+| SUPPLY_RECAPTURE (보급 재탈환) | 557 |
+| 그 밖의 숙제 클리어 등 30여 종 | 각 3~470 |
