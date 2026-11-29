@@ -763,6 +763,15 @@ impl ProfileStore<'_> {
         Ok(true)
     }
 
+    /// 줄 귀속의 소유 (귀속이 없으면 `None`).
+    pub fn line_owner(&self, line_key: &str) -> Result<Option<Option<String>>> {
+        Ok(self
+            .conn()
+            .prepare_cached("SELECT profile_id FROM profile_log_line_owners WHERE line_key=?")?
+            .query_row([line_key_bytes(line_key)], |r| r.get(0))
+            .optional()?)
+    }
+
     /// 무시한 줄은 어느 프로필의 복원으로도 기록되지 않게 한다 (기존 `excludeIgnoredProfileLog`).
     pub fn exclude_ignored_log(&self, date: &str, source: &LogSource) -> Result<()> {
         if let Some(k) = source.line_key.as_deref().filter(|k| valid_line_key(k))

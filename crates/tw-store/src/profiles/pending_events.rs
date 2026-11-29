@@ -24,7 +24,7 @@ use crate::js;
 
 const CONVERT_BATCH_ROWS: i64 = 500;
 const CONVERT_BUDGET: Duration = Duration::from_millis(120);
-const PENDING_REPLAY_SLICE: Duration = Duration::from_millis(12);
+pub(crate) const PENDING_REPLAY_SLICE: Duration = Duration::from_millis(12);
 const MAX_SAFE: i64 = 9_007_199_254_740_991;
 
 /// 이벤트가 일지·숙제에 기록을 남기는지 (기존 `setProfileEventDurability`로 등록하는 판정). 모르면 `None`.
@@ -387,12 +387,14 @@ impl ProfileStore<'_> {
     /// 확인한 과거 대기 집합만 무시한다. 처리한 수.
     pub fn ignore_pending_session(&self, session_id: &str, snapshot_token: &str) -> Result<usize> {
         if session_id.is_empty() || !valid_line_key(snapshot_token) {
-            return Err(ProfileError::PendingChanged);
+            return Err(ProfileError::PendingChanged(
+                "대기 기록을 다시 확인해 주세요.",
+            ));
         }
         self.db.savepoint_with(|| -> Result<usize> {
             let Some(current) = self.pending_session_snapshot(session_id)? else { return Ok(0) };
             if current.token != snapshot_token {
-                return Err(ProfileError::PendingChanged);
+                return Err(ProfileError::PendingChanged("대기 기록이 변경되었습니다. 내용을 다시 확인한 뒤 무시해 주세요."));
             }
             self.save_ignored_exclusions(Some(session_id))?;
             Ok(self.conn().execute(
@@ -410,7 +412,7 @@ impl ProfileStore<'_> {
     ) -> Result<usize> {
         self.db.savepoint_with(|| -> Result<usize> {
             if self.pending_session_snapshot(session_id)?.map(|s| s.token).as_deref() != Some(snapshot_token) {
-                return Err(ProfileError::PendingChanged);
+                return Err(ProfileError::PendingChanged("대기 기록이 변경되었습니다. 다시 확인해 주세요."));
             }
             Ok(self.conn().execute(
                 "UPDATE pending_profile_events SET assigned_profile_id=NULL
@@ -435,7 +437,7 @@ impl ProfileStore<'_> {
             if let Some(token) = snapshot_token
                 && self.pending_session_snapshot(session_id)?.map(|s| s.token).as_deref() != Some(token)
             {
-                return Err(ProfileError::PendingChanged);
+                return Err(ProfileError::PendingChanged("대기 기록이 변경되었습니다. 내용을 다시 확인한 뒤 배정해 주세요."));
             }
             let rows = self.pending_rows(
                 "SELECT rowid,occurred_at,event_id,payload,assigned_profile_id FROM pending_profile_events
@@ -532,7 +534,7 @@ impl ProfileStore<'_> {
                 ],
             )?;
             let (processed, assigned) =
-                self.apply_pending_rows(&rows, profile_id, apply, Some(Instant::now() + PENDING_REPLAY_SLICE))?;
+                self.apply_pending_rows(&rows, profile_id, apply, self.replay_slice.get().map(|s| Instant::now() + s))?;
             let cursor = processed.checked_sub(1).map(|i| PendingCursor { time: rows[i].time, row_id: rows[i].row_id });
             Ok(BatchOutcome { cursor, processed, assigned, more: processed < rows.len() || rows.len() as i64 == limit })
         })

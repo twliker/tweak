@@ -12,8 +12,11 @@
 
 mod capture;
 pub mod keys;
+pub mod lifecycle;
+pub mod parser_events;
 mod pending_events;
 mod ranges;
+pub mod service;
 mod store;
 mod sync_model;
 pub mod validate;
@@ -145,9 +148,11 @@ pub enum ProfileError {
     InvalidPending,
     /// 같은 이벤트 ID에 서로 다른 대기 기록
     ConflictingPending,
-    /// 확인한 뒤 대기 기록이 바뀜
-    PendingChanged,
+    /// 확인한 뒤 대기 기록이 바뀜 (동작별 문구)
+    PendingChanged(&'static str),
     InvalidLogSource,
+    /// 기록 경로·소비자가 돌려준 문구 (기존 `new Error(message)`)
+    Message(String),
 }
 
 impl std::fmt::Display for ProfileError {
@@ -178,8 +183,9 @@ impl std::fmt::Display for ProfileError {
             DeletedCannotRestore => f.write_str("삭제된 항목은 복구할 수 없습니다. 새 프로필/숙제로 복사해 주세요."),
             InvalidPending => f.write_str("대기 기록 정보가 올바르지 않습니다."),
             ConflictingPending => f.write_str("같은 이벤트 ID에 서로 다른 대기 기록이 있습니다."),
-            PendingChanged => f.write_str("대기 기록이 변경되었습니다. 내용을 다시 확인해 주세요."),
+            PendingChanged(m) => f.write_str(m),
             InvalidLogSource => f.write_str("로그 원본 위치가 올바르지 않습니다."),
+            Message(m) => f.write_str(m),
         }
     }
 }
@@ -217,9 +223,16 @@ pub struct ProfileStore<'a> {
     /// 여러 구간을 한꺼번에 쓰는 동안 재사용하는 파일 핸들
     pub(crate) file_probe: std::cell::RefCell<Option<crate::logfiles::LogFileProbe>>,
     pub(crate) direct_live_depth: Cell<u32>,
+    /// 대기 배정 한 묶음의 시간 조각 (없으면 묶음 크기까지 다 한다)
+    pub(crate) replay_slice: Cell<Option<std::time::Duration>>,
 }
 
 impl<'a> ProfileStore<'a> {
+    /// 대기 배정 한 묶음의 시간 조각을 바꾼다. 기본 12ms. 골든 테스트는 끈다(실행 속도로 묶음 경계가 바뀌지 않게).
+    pub fn set_replay_slice(&self, slice: Option<std::time::Duration>) {
+        self.replay_slice.set(slice);
+    }
+
     /// 기존 앱이 마이그레이션을 마친 저장소를 연다. 다시 열 때 하는 일(이력 압축 표식 확인, 이 기기 확인,
     /// 빠진 기본 숙제 보충, 전송 대기 기록)을 기존 앱과 같게 한다.
     pub fn open(db: &'a DiaryDb, options: &'a ProfileOptions) -> Result<Self> {
@@ -231,6 +244,7 @@ impl<'a> ProfileStore<'a> {
             deferred: Default::default(),
             file_probe: Default::default(),
             direct_live_depth: Cell::new(0),
+            replay_slice: Cell::new(Some(pending_events::PENDING_REPLAY_SLICE)),
         };
         store.check_initialized()?;
         store.prepare_sync_schema()?;
@@ -366,5 +380,37 @@ impl<'a> ProfileStore<'a> {
         let result = f();
         self.automatic.set(before);
         result
+    }
+
+    /// 이 동안만 새 기록을 이 프로필·세션으로 귀속한다 (기존 `withRecordContext`).
+    pub fn with_record_context<T>(
+        &self,
+        profile_id: Option<&str>,
+        session_id: Option<&str>,
+        f: impl FnOnce() -> Result<T>,
+    ) -> Result<T> {
+        let previous = self.db.record_context();
+        self.set_record_context(profile_id, session_id)?;
+        let result = f();
+        self.db.set_record_context(previous);
+        result
+    }
+
+    /// 지금 귀속 프로필 (기존 `getRecordContext().profileId`).
+    pub fn record_profile(&self) -> Option<String> {
+        self.db.record_context().profile_id
+    }
+
+    /// 쓰기 묶음 안인지 (기존 `database.inTransaction`).
+    pub fn in_transaction(&self) -> bool {
+        !self.conn().is_autocommit()
+    }
+
+    /// 쓰기 묶음 (기존 `database.transaction(fn)()`). 안에 있으면 SAVEPOINT로 겹친다.
+    pub fn transaction<T, E: From<rusqlite::Error>>(
+        &self,
+        f: impl FnOnce() -> std::result::Result<T, E>,
+    ) -> std::result::Result<T, E> {
+        self.db.savepoint_with(f)
     }
 }
