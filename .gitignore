@@ -1,1 +1,5 @@
 /target
+
+# SQLite 부속 파일 (골든 시작 DB를 열면 생긴다)
+crates/tw-store/tests/fixtures/*.db-shm
+crates/tw-store/tests/fixtures/*.db-wal
