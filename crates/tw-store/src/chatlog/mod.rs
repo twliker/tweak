@@ -10,9 +10,16 @@
 //! - 회귀: `tests/chatlog_golden.rs` (기존 chatLogFileReader·watchLog를 같은 파일 작업으로 돌린 결과와 비교).
 
 mod live;
+mod pipeline;
 mod reader;
 
-pub use live::{LiveLineSink, LiveLogReader, LiveReadOptions, LiveReadOutcome, ReadLimit};
+pub use live::{
+    LiveLineSink, LiveLogReader, LiveReadOptions, LiveReadOutcome, ReadLimit, ReadPoint,
+};
+pub use pipeline::{
+    ChatLogWatch, HANDOFF_PREFIX, LineSource, LiveEnv, LivePipeline, LiveProcessed,
+    WATCH_CHECKPOINT_PREFIX, WatchReadOptions, commit_input_boundary, handoff_json, log_file_date,
+};
 pub use reader::{
     CHAT_LOG_HEADER_BYTES, InitialReadOptions, InitialSnapshot, MAX_FULL_CHAT_LOG_BYTES,
     MAX_RECENT_HISTORY_CHARS, RECENT_CHAT_LOG_BYTES, TARGET_RECENT_HISTORY_CHARS, TrimmedLines,

@@ -17,12 +17,40 @@ const READ_MAX_LINES: usize = 32;
 const READ_MAX_BYTES: u64 = 1024 * 1024;
 const MAX_ROW_BYTES: u64 = 1024 * 1024;
 
-/// 읽은 줄을 받는 쪽 (정규화·파서·프로필 기록).
+/// 읽기 한 번의 지점 (감시 북마크용).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReadPoint<'a> {
+    /// 마지막 완전한 줄의 끝
+    pub completed: u64,
+    pub identity: &'a str,
+    pub unassigned_until: u64,
+    pub encoding_confirmed: bool,
+    /// 나눠 읽어서 남은 것이 있다
+    pub yielded: bool,
+}
+
+/// 읽은 줄을 받는 쪽 (정규화·파서·프로필 기록·감시 북마크).
 pub trait LiveLineSink {
+    /// 파일을 열기 전 (밀린 정규화 줄을 먼저 처리한다).
+    fn start(&mut self) -> io::Result<()> {
+        Ok(())
+    }
     /// 디코딩한 물리 줄 (끝의 `\r` 하나는 뺀다)과 원본 위치 `[start, end)`(개행 포함).
     fn line(&mut self, line: &str, start: u64, end: u64, unassigned: bool);
+    /// 물리 줄 하나를 마친 뒤 (건너뛴 줄 포함). 여기서 실패하면 읽기를 멈춘다(위치는 이미 그 줄 뒤다).
+    fn row_done(&mut self) -> io::Result<()> {
+        Ok(())
+    }
     /// 파일이 바뀌어 처음부터 다시 읽는다. 정규화 대기와 이전 내용 기준의 읽은 범위를 버린다.
     fn replaced(&mut self) {}
+    /// 파일 확인 뒤, 줄을 읽기 전.
+    fn begin(&mut self, _file: &mut File, _point: &ReadPoint) -> io::Result<()> {
+        Ok(())
+    }
+    /// 읽기를 마친 뒤 (경계를 정한 다음).
+    fn finish(&mut self, _file: &mut File, _point: &ReadPoint) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 /// 이 크기까지만 읽는다 (과거 로그 동기화 인계). 그 사이 파일이 바뀌었으면 오류.
@@ -195,7 +223,12 @@ impl LiveLogReader {
         partial.extend_from_slice(bytes);
     }
 
-    fn finish_row(&mut self, bytes: &[u8], end: u64, sink: &mut dyn LiveLineSink) {
+    fn finish_row(
+        &mut self,
+        bytes: &[u8],
+        end: u64,
+        sink: &mut dyn LiveLineSink,
+    ) -> io::Result<()> {
         let size = self.position - self.completed + bytes.len() as u64;
         if size <= MAX_ROW_BYTES {
             if self.partial.is_some() {
@@ -215,6 +248,7 @@ impl LiveLogReader {
         self.partial = None;
         self.position = end;
         self.completed = end;
+        sink.row_done()
     }
 
     fn boundary_at(&self, file: &mut File, offset: u64, identity: &str) -> io::Result<LogBoundary> {
@@ -234,6 +268,7 @@ impl LiveLogReader {
         options: &LiveReadOptions,
         sink: &mut dyn LiveLineSink,
     ) -> io::Result<LiveReadOutcome> {
+        sink.start()?;
         let mut file = File::open(&self.path)?;
         let size = file.metadata()?.len();
         let identity = identity_source.identity(&file)?;
@@ -274,6 +309,16 @@ impl LiveLogReader {
             replaced = true;
             sink.replaced();
         }
+        sink.begin(
+            &mut file,
+            &ReadPoint {
+                completed: self.completed,
+                identity: &identity,
+                unassigned_until: self.unassigned_until,
+                encoding_confirmed: self.encoding_confirmed,
+                yielded: false,
+            },
+        )?;
         if options.unassigned {
             self.unassigned_until = self.unassigned_until.max(end);
         }
@@ -307,7 +352,7 @@ impl LiveLogReader {
                     &data[line_start..index],
                     chunk_start + index as u64 + 1,
                     sink,
-                );
+                )?;
                 line_start = index + 1;
                 if options.bounded {
                     lines_read += 1;
@@ -335,7 +380,7 @@ impl LiveLogReader {
             let row = &partial[..((self.position - self.completed) as usize).min(partial.len())];
             if ends_with_closed_row(&self.encoding.decode(row)) {
                 let position = self.position;
-                self.finish_row(&[], position, sink);
+                self.finish_row(&[], position, sink)?;
             }
         }
         if !yielded && options.protect_incomplete && self.position > self.completed {
@@ -350,6 +395,16 @@ impl LiveLogReader {
         self.boundary = Some(self.boundary_at(&mut file, self.position, &identity)?);
         let checkpoint = self.boundary_at(&mut file, self.completed, &identity)?;
         self.last_checkpoint = Some(checkpoint.clone());
+        sink.finish(
+            &mut file,
+            &ReadPoint {
+                completed: self.completed,
+                identity: &identity,
+                unassigned_until: self.unassigned_until,
+                encoding_confirmed: self.encoding_confirmed,
+                yielded,
+            },
+        )?;
         Ok(LiveReadOutcome {
             checkpoint,
             start,
