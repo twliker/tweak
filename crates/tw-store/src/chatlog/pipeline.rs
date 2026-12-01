@@ -91,9 +91,11 @@ pub trait LiveEnv {
         span: Option<&LiveReadSpan>,
     ) -> Result<(), String>;
     /// 원본 파일을 등록하고 내용 지문을 받는다 (기존 `prepareProfileLogSource`).
-    fn prepare_source(&mut self, file_path: &Path) -> Option<String>;
+    fn prepare_source(&mut self, file_path: &Path) -> Result<Option<String>, String>;
     /// 프로필 저장소가 연결돼 있는지 (없으면 북마크·미룬 구간을 건드리지 않는다).
     fn has_store(&self) -> bool;
+    /// 실시간 파서의 날짜를 맞춘다 (감시 시작, 파일 교체).
+    fn set_parser_date(&mut self, date: &str);
     fn has_deferred_range(&self) -> bool;
     fn flush_deferred_range(&mut self) -> Result<(), String>;
     fn discard_deferred_range(&mut self, fingerprint: &str);
@@ -148,6 +150,8 @@ pub struct LivePipeline {
     today_chars: usize,
     normalizer_timer: Option<u64>,
     retry_timer: bool,
+    /// 감시 재연결 시도 횟수 (읽기에 성공하면 0)
+    pub(crate) tail_retry_attempts: u32,
     source_fingerprint: Option<String>,
     source_log_date: Option<String>,
     source_file_path: Option<String>,
@@ -182,6 +186,7 @@ impl Default for LivePipeline {
             today_chars: 0,
             normalizer_timer: None,
             retry_timer: false,
+            tail_retry_attempts: 0,
             source_fingerprint: None,
             source_log_date: None,
             source_file_path: None,
@@ -271,6 +276,7 @@ impl LivePipeline {
     pub fn reset_watch_state(&mut self) {
         self.normalizer_timer = None;
         self.retry_timer = false;
+        self.tail_retry_attempts = 0;
         self.normalizer.reset();
         self.source_fingerprint = None;
         self.pending_source = None;
@@ -296,13 +302,14 @@ impl LivePipeline {
         file_path: &Path,
         start: u64,
         end: u64,
-    ) -> Option<LineSource> {
+    ) -> Result<Option<LineSource>, String> {
         if self.source_fingerprint.as_deref().is_none_or(str::is_empty) {
-            self.source_fingerprint = env.prepare_source(file_path);
+            self.source_fingerprint = env.prepare_source(file_path)?;
         }
         self.source_log_date = Some(log_file_date(file_path).unwrap_or_else(|| env.today()));
         self.source_file_path = Some(file_path.to_string_lossy().into_owned());
-        self.source_fingerprint
+        Ok(self
+            .source_fingerprint
             .clone()
             .filter(|f| !f.is_empty())
             .map(|fingerprint| LineSource {
@@ -310,7 +317,7 @@ impl LivePipeline {
                 start,
                 end,
                 unassigned: false,
-            })
+            }))
     }
 
     fn consume_decoded_line(&mut self, decoded: &str, source: Option<LineSource>) {
@@ -650,46 +657,107 @@ impl LivePipeline {
     }
 }
 
-/// 감시 북마크 값 (기존 `saveHandoff`의 JSON).
+/// 절대 경로의 소문자 (북마크·인계 키).
+pub(crate) fn path_key(path: &Path) -> String {
+    std::path::absolute(path)
+        .unwrap_or_else(|_| path.to_path_buf())
+        .to_string_lossy()
+        .to_lowercase()
+}
+
+impl LivePipeline {
+    pub(crate) fn has_joining_line(&self) -> bool {
+        self.pending_source.is_some() && self.normalizer.has_pending()
+    }
+
+    pub(crate) fn mark_joining_line_unassigned(&mut self) {
+        if let Some(s) = &mut self.pending_source {
+            s.unassigned = true;
+        }
+    }
+
+    pub(crate) fn normalizer_pending(&self) -> bool {
+        self.normalizer.has_pending()
+    }
+
+    pub(crate) fn set_normalizer_timer(&mut self, delay: Option<u64>) {
+        self.normalizer_timer = delay;
+    }
+
+    /// 아직 처리하지 못한 줄 중 가장 앞선 원본 위치.
+    pub(crate) fn buffered_start(&self) -> Option<u64> {
+        self.pending_source
+            .iter()
+            .chain(self.retry.iter().filter_map(|r| r.source.as_ref()))
+            .map(|s| s.start)
+            .chain(self.first_unpersisted_start())
+            .min()
+    }
+
+    /// 처리하지 못한 줄을 버린다 (그 앞으로 되감아 다시 읽을 때).
+    pub(crate) fn drop_buffered(&mut self) {
+        self.normalizer.reset();
+        self.pending_source = None;
+        self.pending_line = None;
+        self.retry.clear();
+        self.persist_retry.clear();
+        self.pinned_start = None;
+    }
+
+    pub(crate) fn take_pinned_start(&mut self) -> Option<u64> {
+        self.pinned_start.take()
+    }
+
+    pub(crate) fn set_source_fingerprint(&mut self, fingerprint: Option<String>) {
+        self.source_fingerprint = fingerprint;
+    }
+
+    /// 다음 날짜 파일로 넘어갈 때 (기존 `rotateDailyLog`의 이 부분).
+    pub(crate) fn rotate_file(&mut self) {
+        self.tail_retry_attempts = 0;
+        self.normalizer.reset();
+        self.source_fingerprint = None;
+        self.today_lines.clear();
+        self.today_chars = 0;
+    }
+}
+
+/// 감시 북마크·인계 값 (기존 `saveHandoff`·`StoredLogHandoff`의 JSON).
 pub fn handoff_json(
     file_path: &str,
     encoding: ChatLogEncoding,
-    boundary: &LogBoundary,
+    boundary: Option<&LogBoundary>,
     device_id: Option<&str>,
+    include_following_days: bool,
 ) -> String {
-    let mut b = Map::new();
-    b.insert("offset".into(), json!(boundary.offset));
-    b.insert("identity".into(), json!(boundary.identity));
-    b.insert(
-        "bytes".into(),
-        json!(
-            boundary
-                .bytes
-                .iter()
-                .map(|x| format!("{x:02x}"))
-                .collect::<String>()
-        ),
-    );
-    if let Some(u) = boundary.unassigned_until {
-        b.insert("unassignedUntil".into(), json!(u));
-    }
-    if let Some(c) = boundary.encoding_confirmed {
-        b.insert("encodingConfirmed".into(), json!(c));
-    }
     let mut m = Map::new();
     m.insert("filePath".into(), json!(file_path));
-    m.insert(
-        "encoding".into(),
-        json!(if encoding == ChatLogEncoding::Utf8 {
-            "utf8"
-        } else {
-            "euc-kr"
-        }),
-    );
+    let name = if encoding == ChatLogEncoding::Utf8 {
+        "utf8"
+    } else {
+        "euc-kr"
+    };
+    m.insert("encoding".into(), json!(name));
     if let Some(d) = device_id {
         m.insert("localDeviceId".into(), json!(d));
     }
-    m.insert("boundary".into(), Value::Object(b));
+    if include_following_days {
+        m.insert("includeFollowingDays".into(), json!(true));
+    }
+    if let Some(boundary) = boundary {
+        let mut b = Map::new();
+        b.insert("offset".into(), json!(boundary.offset));
+        b.insert("identity".into(), json!(boundary.identity));
+        let hex: String = boundary.bytes.iter().map(|x| format!("{x:02x}")).collect();
+        b.insert("bytes".into(), json!(hex));
+        if let Some(u) = boundary.unassigned_until {
+            b.insert("unassignedUntil".into(), json!(u));
+        }
+        if let Some(c) = boundary.encoding_confirmed {
+            b.insert("encodingConfirmed".into(), json!(c));
+        }
+        m.insert("boundary".into(), Value::Object(b));
+    }
     crate::js::stringify(&Value::Object(m))
 }
 
@@ -775,8 +843,9 @@ impl PipelineSink<'_> {
         let value = handoff_json(
             &self.watch.path.to_string_lossy(),
             self.pipe.encoding,
-            &boundary,
+            Some(&boundary),
             self.env.device_id().as_deref(),
+            false,
         );
         // 저장에 실패하면 위치를 그대로 두어 다음 읽기에서 다시 저장한다.
         if self.env.save_meta(self.watch.key, &value).is_ok() {
@@ -792,12 +861,16 @@ impl LiveLineSink for PipelineSink<'_> {
         self.pipe.drain(self.env).map_err(io::Error::other)
     }
 
-    fn line(&mut self, line: &str, start: u64, end: u64, unassigned: bool) {
-        let mut source = self.pipe.source(self.env, self.file_path, start, end);
+    fn line(&mut self, line: &str, start: u64, end: u64, unassigned: bool) -> io::Result<()> {
+        let mut source = self
+            .pipe
+            .source(self.env, self.file_path, start, end)
+            .map_err(io::Error::other)?;
         if let Some(s) = &mut source {
             s.unassigned = unassigned;
         }
         self.pipe.consume_decoded_line(line, source);
+        Ok(())
     }
 
     fn row_done(&mut self) -> io::Result<()> {
@@ -820,6 +893,8 @@ impl LiveLineSink for PipelineSink<'_> {
         self.pipe.pending_line = None;
         self.pipe.encoding = ChatLogEncoding::EucKr;
         *self.watch.last_saved_offset = None;
+        let date = log_file_date(self.file_path).unwrap_or_else(|| self.env.today());
+        self.env.set_parser_date(&date);
     }
 
     fn begin(&mut self, file: &mut File, point: &ReadPoint) -> io::Result<()> {
@@ -833,6 +908,7 @@ impl LiveLineSink for PipelineSink<'_> {
     fn finish(&mut self, file: &mut File, point: &ReadPoint) -> io::Result<()> {
         self.pipe.unassigned_read_pending = false;
         self.pipe.deferred_live_read = false;
+        self.pipe.tail_retry_attempts = 0;
         if !point.yielded
             && self.pipe.normalizer.has_pending()
             && self.pipe.normalizer_timer.is_none()
@@ -858,16 +934,18 @@ impl ChatLogWatch {
     ) -> Self {
         ChatLogWatch {
             reader: LiveLogReader::new(path, start_offset, flush_closed_line, previous, encoding),
-            bookmark_path: path.to_path_buf(),
-            bookmark_key: format!(
-                "{WATCH_CHECKPOINT_PREFIX}{}",
-                path.to_string_lossy().to_lowercase()
-            ),
+            bookmark_path: std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf()),
+            bookmark_key: format!("{WATCH_CHECKPOINT_PREFIX}{}", path_key(path)),
             last_saved_offset: None,
             last_saved_at: None,
             deferred_failed_at: None,
             last_identity: None,
         }
+    }
+
+    /// 한 번이라도 읽었는지.
+    pub fn has_read(&self) -> bool {
+        self.last_identity.is_some()
     }
 
     pub fn bookmark_key(&self) -> &str {
@@ -905,11 +983,12 @@ impl ChatLogWatch {
                 deferred_failed_at: &mut self.deferred_failed_at,
                 last_identity: &last_identity,
             };
+            let path = self.reader.path().to_path_buf();
             let mut sink = PipelineSink {
                 pipe: &mut *pipe,
                 watch: &mut bookmark,
                 env: &mut *env,
-                file_path: &self.bookmark_path,
+                file_path: &path,
             };
             let r = self.reader.read(ids, &read_options, &mut sink);
             sink.pipe.encoding = self.reader.encoding;

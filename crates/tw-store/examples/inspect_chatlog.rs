@@ -12,10 +12,11 @@ use tw_store::logfiles::ChatLogEncoding;
 #[derive(Default)]
 struct Hash(Sha256, usize);
 impl LiveLineSink for Hash {
-    fn line(&mut self, line: &str, start: u64, end: u64, _unassigned: bool) {
+    fn line(&mut self, line: &str, start: u64, end: u64, _unassigned: bool) -> std::io::Result<()> {
         self.0
             .update(format!("{line}\u{1f}{start}\u{1f}{end}\u{1e}").as_bytes());
         self.1 += 1;
+        Ok(())
     }
 }
 

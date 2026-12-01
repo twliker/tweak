@@ -92,7 +92,7 @@ const stubs = {
   './profileDiagnostics': { diagEvent: noop, diagTransition: noop, shortId: String },
   './chatParser': {
     chatParser: {
-      setCurrentDate: noop,
+      setCurrentDate: (d) => calls.push(['date', d]),
       on: noop,
       parseLine: (line) => {
         const c = parseContext || {};

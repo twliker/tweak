@@ -36,7 +36,8 @@ pub trait LiveLineSink {
         Ok(())
     }
     /// 디코딩한 물리 줄 (끝의 `\r` 하나는 뺀다)과 원본 위치 `[start, end)`(개행 포함).
-    fn line(&mut self, line: &str, start: u64, end: u64, unassigned: bool);
+    /// 실패하면 이 줄 앞에서 읽기를 멈춘다(다음 읽기가 이 줄부터 다시 읽는다).
+    fn line(&mut self, line: &str, start: u64, end: u64, unassigned: bool) -> io::Result<()>;
     /// 물리 줄 하나를 마친 뒤 (건너뛴 줄 포함). 여기서 실패하면 읽기를 멈춘다(위치는 이미 그 줄 뒤다).
     fn row_done(&mut self) -> io::Result<()> {
         Ok(())
@@ -155,6 +156,11 @@ impl LiveLogReader {
         (self.position, self.completed)
     }
 
+    /// 마지막으로 읽은 위치의 경계 (다시 연결할 때 확인한다).
+    pub fn boundary(&self) -> Option<&LogBoundary> {
+        self.boundary.as_ref()
+    }
+
     pub fn encoding_confirmed(&self) -> bool {
         self.encoding_confirmed
     }
@@ -173,7 +179,13 @@ impl LiveLogReader {
         }
     }
 
-    fn parse(&mut self, bytes: &[u8], start: u64, end: u64, sink: &mut dyn LiveLineSink) {
+    fn parse(
+        &mut self,
+        bytes: &[u8],
+        start: u64,
+        end: u64,
+        sink: &mut dyn LiveLineSink,
+    ) -> io::Result<()> {
         if !self.encoding_confirmed {
             // 빈 파일과 ASCII 머리글이 게임의 첫 한글 줄보다 먼저 올 수 있다.
             if start == self.encoding_header_length && start < CHAT_LOG_HEADER_BYTES {
@@ -207,7 +219,7 @@ impl LiveLogReader {
         }
         let text = self.encoding.decode(bytes);
         let line = text.strip_suffix('\r').unwrap_or(&text);
-        sink.line(line, start, end, start < self.unassigned_until);
+        sink.line(line, start, end, start < self.unassigned_until)
     }
 
     fn buffer_partial(&mut self, bytes: &[u8]) {
@@ -234,15 +246,16 @@ impl LiveLogReader {
             if self.partial.is_some() {
                 self.buffer_partial(bytes);
             }
-            let row = match self.partial.take() {
-                Some(mut p) => {
-                    p.truncate(size as usize);
-                    p
-                }
-                None => bytes.to_vec(),
-            };
+            let partial = self.partial.take();
             let start = self.completed;
-            self.parse(&row, start, end, sink);
+            let parsed = match &partial {
+                Some(p) => self.parse(&p[..size as usize], start, end, sink),
+                None => self.parse(bytes, start, end, sink),
+            };
+            if let Err(e) = parsed {
+                self.partial = partial;
+                return Err(e);
+            }
         }
         // 1MiB를 넘는 비정상 줄은 건너뛴다 (위치는 유지한다).
         self.partial = None;

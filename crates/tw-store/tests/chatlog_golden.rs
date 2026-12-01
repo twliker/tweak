@@ -77,9 +77,10 @@ impl Tokens {
 #[derive(Default)]
 struct Sink(Vec<Value>);
 impl LiveLineSink for Sink {
-    fn line(&mut self, line: &str, start: u64, end: u64, unassigned: bool) {
+    fn line(&mut self, line: &str, start: u64, end: u64, unassigned: bool) -> std::io::Result<()> {
         self.0
             .push(json!(["line", short(line), start, end, unassigned]));
+        Ok(())
     }
     fn replaced(&mut self) {
         self.0.push(json!(["reset"]));

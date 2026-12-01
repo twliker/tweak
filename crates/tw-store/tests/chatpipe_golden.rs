@@ -172,8 +172,11 @@ impl LiveEnv for Env {
         self.calls.push(json!(["batch", lines, span]));
         self.persist_result()
     }
-    fn prepare_source(&mut self, _file_path: &Path) -> Option<String> {
-        self.runtime.then(|| "fp-a".into())
+    fn prepare_source(&mut self, _file_path: &Path) -> Result<Option<String>, String> {
+        Ok(self.runtime.then(|| "fp-a".into()))
+    }
+    fn set_parser_date(&mut self, date: &str) {
+        self.calls.push(json!(["date", date]));
     }
     fn has_store(&self) -> bool {
         self.runtime
