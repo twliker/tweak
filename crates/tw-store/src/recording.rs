@@ -738,10 +738,10 @@ impl<'s> DiaryRecorder<'s> {
             }
         }
         // 한 줄에서 숙제 이벤트도 나올 수 있다. 기록하지 않은 일반 아이템이 그 줄을 먼저 차지하면 안 된다.
-        Ok(if !record && !(elso > 0.0) && !(gold > 0.0) {
-            ListenerOutcome::NotRecorded
-        } else {
+        Ok(if record || elso > 0.0 || gold > 0.0 {
             ListenerOutcome::Recorded
+        } else {
+            ListenerOutcome::NotRecorded
         })
     }
 
