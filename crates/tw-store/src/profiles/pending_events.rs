@@ -405,6 +405,64 @@ impl ProfileStore<'_> {
     }
 
     /// 삭제된 프로필에 배정된 미완료 행을 미배정으로 돌린다.
+    /// v3.3.5~v3.4.1이 줄마다 나눈 미배정 세션의 남은 행을 묶음·날짜 세션으로 합친다. 다시 실행해도 바뀌지 않는다.
+    pub(crate) fn merge_unassigned_line_sessions(&self) -> Result<()> {
+        static LINE: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+            let day = r"(?:[0-9]{4}-[0-9]{2}-[0-9]{2}|unknown)";
+            let batch = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+            regex::Regex::new(&format!(
+                "^(?:(unassigned:{day}:{batch})|(unassigned:legacy:{day})):.+$"
+            ))
+            .unwrap()
+        });
+        let sessions: Vec<String> = {
+            let mut stmt = self.conn().prepare(
+                "SELECT DISTINCT session_id FROM pending_profile_events WHERE session_id LIKE 'unassigned:%' AND resolved_at IS NULL",
+            )?;
+            stmt.query_map([], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?
+        };
+        for id in sessions {
+            if let Some(c) = LINE.captures(&id)
+                && let Some(merged) = c.get(1).or_else(|| c.get(2))
+            {
+                self.conn()
+                    .prepare_cached("UPDATE pending_profile_events SET session_id=? WHERE session_id=? AND resolved_at IS NULL")?
+                    .execute([merged.as_str(), &id])?;
+            }
+        }
+        Ok(())
+    }
+
+    /// 미배정 대기 중 `skip`이 참인 행을 처리 완료(배정 대상 없음)로 닫는다. 닫은 수.
+    /// 원문은 지우지 않고, 무시하기와 달리 복원 제외를 남기지 않는다.
+    pub fn resolve_unassigned_without_record(
+        &self,
+        skip: &mut dyn FnMut(&Value) -> bool,
+    ) -> Result<usize> {
+        self.db.savepoint_with(|| -> Result<usize> {
+            let rows: Vec<(String, String)> = {
+                let mut stmt = self.conn().prepare(
+                    "SELECT event_id,payload FROM pending_profile_events WHERE session_id LIKE 'unassigned:%' AND resolved_at IS NULL AND assigned_profile_id IS NULL",
+                )?;
+                stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+                    .collect::<rusqlite::Result<_>>()?
+            };
+            let now = self.options.clock.now_ms();
+            let mut changes = 0;
+            for (id, payload) in rows {
+                if js::parse(&payload).is_ok_and(|p| skip(&p)) {
+                    changes += self
+                        .conn()
+                        .prepare_cached("UPDATE pending_profile_events SET resolved_at=? WHERE event_id=? AND resolved_at IS NULL AND assigned_profile_id IS NULL")?
+                        .execute(params![now, id])?;
+                }
+            }
+            Ok(changes)
+        })
+    }
+
+    /// 삭제된 프로필에 연결된 기록을 미배정으로 돌린다.
     pub fn release_orphaned_pending_session(
         &self,
         session_id: &str,

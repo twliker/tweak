@@ -151,6 +151,8 @@ pub struct DiaryDb {
     /// 엘소·금화 버퍼 복구 기록을 두는 폴더. 없으면 복구 기록 없이 바로 저장한다(테스트용).
     recovery_dir: Option<PathBuf>,
     savepoint_depth: Cell<u32>,
+    /// 지금 반영 중인 실시간 줄의 원본 (내용 지문, 줄 시작). 자동 기록 행에 함께 남긴다.
+    activity_source: RefCell<Option<(String, i64)>>,
     /// PC 시간대 (기본 한국 표준시)
     local: Box<dyn LocalOffset>,
 }
@@ -243,6 +245,7 @@ impl DiaryDb {
             pending: RefCell::default(),
             recovery_dir: None,
             savepoint_depth: Cell::new(0),
+            activity_source: RefCell::new(None),
             local: Box::new(FixedOffset::KST),
         };
         db.reconcile_fees(None)?;
@@ -294,6 +297,18 @@ impl DiaryDb {
                 Err(e)
             }
         }
+    }
+
+    /// 이 동안 쓴 자동 기록에 원본 위치를 남긴다 (기존 `withDiaryActivitySource`).
+    pub fn with_activity_source<T>(
+        &self,
+        source: Option<(String, i64)>,
+        f: impl FnOnce() -> T,
+    ) -> T {
+        let before = self.activity_source.replace(source);
+        let result = f();
+        self.activity_source.replace(before);
+        result
     }
 
     pub fn set_record_context(&self, context: RecordContext) {

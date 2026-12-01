@@ -98,6 +98,7 @@ re! {
     ECLIPSE_BOSS = r"이클립스 보스전\((.*?)\) 클리어 횟수: \[([0-9]+)회/7회\]";
     MERCURIAL_BOSS = r"^(실반|샐리온|실라이론|샐레아나|루미너스|루미너스\s*\(EX\))\s*클리어 횟수: \[([0-9]+)회/7회\]";
     MERCURIAL_CORE = r"^(실반|샐리온|실라이론|샐레아나|루미너스)\s*코어\s*마스터\s*던전\s*클리어\s*횟수\s*:\s*\[([0-9]+)회/7회\]";
+    ECLIPSE_CORE = r"^(로카고스|에토스|체리아|마티아|라이코스|티로로스)\s*코어\s*마스터(?:\s*던전)?\s*클리어\s*횟수\s*:\s*\[([0-9]+)회/7회\]";
     ABYSS_CORE = r"^코어\s*마스터\s*-\s*(심층Ⅰ|심층Ⅱ|심층Ⅲ|심층\s*I|심층\s*II|심층\s*III)\s*클리어\s*횟수\s*:\s*\[([0-9]+)회/7회\]";
     RELIC_SANCTUARY = r"고대 렐릭의 성소.*?주간 무료 클리어 횟수\s*:\s*([0-9]+)";
     POWER_ROOT = r"수르트의 힘의 근원 클리어 횟수: \[([0-9]+)회/7회\]";
@@ -244,6 +245,12 @@ pub fn content_rules(ctx: &LineContext<'_>, emit: &mut dyn FnMut(ContentEvent)) 
         ("count", int(num(&c[2])))
     ]);
     stop_if!(MERCURIAL_CORE, "CORE_MASTER_CLEAR", |c| vec![
+        ("contentName", text(&c[1])),
+        ("count", int(num(&c[2]))),
+        ("isIncrement", Field::Bool(false))
+    ]);
+    // 머큐리얼과 달리 '던전'이 붙지 않지만, 붙는 표기도 받는다.
+    stop_if!(ECLIPSE_CORE, "CORE_MASTER_CLEAR", |c| vec![
         ("contentName", text(&c[1])),
         ("count", int(num(&c[2]))),
         ("isIncrement", Field::Bool(false))

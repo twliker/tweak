@@ -105,6 +105,18 @@ pub trait ProfileEventConsumers {
     fn elso_points(&self, message: &str) -> Option<f64>;
     /// 획득 줄이 지금 설정으로 일지에 남는지 (기존 `recordsLootLine`).
     fn records_loot_line(&self, data: &Value) -> bool;
+    /// 획득 줄을 어느 프로필에 배정하든 일지에 남을 수 있는지 (저장된 모든 프로필의 등록 아이템을 합쳐 본다).
+    fn records_loot_line_any(&self, data: &Value) -> bool {
+        self.records_loot_line(data)
+    }
+    /// 마정석을 어느 프로필에 배정하든 일지에 남을 수 있는지. 판단할 수 없으면 `None`.
+    fn records_magic_stone_any(&self, _grade: &str) -> Option<bool> {
+        None
+    }
+    /// 한 이벤트의 소비자를 부르기 전. [`Self::abort`]가 부르면 이때 상태로 돌린다 (기존 `withConfirmedWrites`).
+    fn begin(&mut self) {}
+    /// 소비자가 실패했거나 기록을 거부했다.
+    fn abort(&mut self) {}
     /// v3.3 이전 숙제 대기 기록 (기존 기록 경로의 `legacy-homework`).
     fn replay_legacy_homework(&mut self, _value: &Value, _event_id: &str) -> Result<Replayed> {
         Ok(Replayed::Skipped(
@@ -179,21 +191,46 @@ pub fn event_durable(
     }
 }
 
+/// 획득 줄의 모양인지.
+fn is_loot_line(data: &Value) -> bool {
+    data.get("itemName").is_some_and(Value::is_string)
+        && data.get("message").is_some_and(Value::is_string)
+        && data.get("isOwn").is_some_and(Value::is_boolean)
+        && data.get("count").is_some_and(Value::is_number)
+}
+
 /// 줄 귀속을 지금 남길지. 획득 줄은 지금 설정으로 일지에 실제 남는 줄만 남긴다.
 pub fn persists_line_owner(
     consumers: &dyn ProfileEventConsumers,
     event: &str,
     data: &Value,
 ) -> bool {
-    if event == "ITEM_LOOTED"
-        && data.get("itemName").is_some_and(Value::is_string)
-        && data.get("message").is_some_and(Value::is_string)
-        && data.get("isOwn").is_some_and(Value::is_boolean)
-        && data.get("count").is_some_and(Value::is_number)
-    {
+    if event == "ITEM_LOOTED" && is_loot_line(data) {
         return consumers.records_loot_line(data);
     }
     event_durable(consumers, event, Some(data)).unwrap_or(true)
+}
+
+/// 지금 설정으로 이 기록을 반영하면 일지·숙제에 무엇이든 남는지 (기존 `recordsProfileEventNow`).
+/// 등록 아이템처럼 설정이 바뀌면 남을 수 있는 줄도 지금 남지 않으면 거짓이다. 판단할 수 없으면 보관 범위를 따른다.
+pub fn records_event_now(consumers: &dyn ProfileEventConsumers, payload: &Value) -> bool {
+    let event = payload.get("event").and_then(Value::as_str);
+    let Some(event) = event
+        .filter(|_| payload.get("kind").and_then(Value::as_str) == Some("parsed-profile-event"))
+    else {
+        return true;
+    };
+    let data = payload.get("data");
+    let now = match (event, data) {
+        ("ITEM_LOOTED", Some(d)) if is_loot_line(d) => Some(consumers.records_loot_line_any(d)),
+        ("MAGIC_STONE_GAIN", Some(d)) => d
+            .get("grade")
+            .and_then(Value::as_str)
+            .and_then(|g| consumers.records_magic_stone_any(g)),
+        _ => None,
+    };
+    now.or_else(|| event_durable(consumers, event, data))
+        .unwrap_or(true)
 }
 
 /// 대기 정리용 판정 ([`EventDurability`]).
@@ -486,6 +523,23 @@ impl ParsedEventReplay<'_> {
             replaying: pending_assignment,
             source: event.source,
         };
+        self.consumers.begin();
+        let result = self.call_listeners(event, &listeners, &scope, current, has_progress);
+        if result.is_err() {
+            self.consumers.abort();
+        }
+        result.map(Replayed::Applied)
+    }
+
+    fn call_listeners(
+        &mut self,
+        event: &ParsedEvent,
+        listeners: &[ListenerKind],
+        scope: &RecordScope,
+        current: bool,
+        has_progress: bool,
+    ) -> std::result::Result<Vec<Effect>, RecordAbort> {
+        let pending_assignment = scope.replaying;
         let mut effects = Vec::new();
         let mut recorded = has_progress;
         for (index, kind) in listeners.iter().enumerate() {
@@ -495,7 +549,7 @@ impl ParsedEventReplay<'_> {
                         event.event,
                         index,
                         event.data,
-                        &scope,
+                        scope,
                         &mut effects,
                     )?;
                     if pending_assignment && let ListenerOutcome::Skipped(reason) = outcome {
@@ -506,7 +560,7 @@ impl ParsedEventReplay<'_> {
                 ListenerKind::Progress if current => {
                     let effect = self
                         .consumers
-                        .progress(event.event, index, event.data, &scope);
+                        .progress(event.event, index, event.data, scope);
                     effects.push(effect);
                 }
                 ListenerKind::Progress => {}
@@ -515,11 +569,15 @@ impl ParsedEventReplay<'_> {
         if pending_assignment && !recorded {
             return Err(RecordAbort::NoRecorded);
         }
-        Ok(Replayed::Applied(effects))
+        Ok(effects)
     }
 }
 
 impl ProfileReplay for ParsedEventReplay<'_> {
+    fn records_now(&self, payload: &Value) -> bool {
+        records_event_now(self.consumers, payload)
+    }
+
     fn replay(
         &mut self,
         store: &ProfileStore,

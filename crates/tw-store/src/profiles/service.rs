@@ -50,6 +50,10 @@ pub trait ProfileReplay {
         event_id: &str,
         pending_assignment: bool,
     ) -> Result<Replayed>;
+    /// 지금 설정으로 반영하면 일지·숙제에 무엇이든 남는 기록인지 (판단할 수 없으면 `true`).
+    fn records_now(&self, _payload: &Value) -> bool {
+        true
+    }
 }
 
 /// 입력 경계 종류 (기존 `ProfileInputBoundary`).
@@ -611,6 +615,10 @@ impl<'a> ProfileService<'a> {
         event_id: Option<&str>,
         unassigned: bool,
     ) -> Result<()> {
+        // 미배정 기록은 배정해도 HUD·알림을 재생하지 않으므로 일지·숙제에 남지 않는 것은 넣지 않는다.
+        if (unassigned || self.session_id.is_none()) && !apply.records_now(payload) {
+            return Ok(());
+        }
         let session = match (&self.session_id, unassigned) {
             (Some(s), false) => s.clone(),
             _ => self.unassigned_session(payload, occurred_at),
@@ -798,6 +806,14 @@ impl<'a> ProfileService<'a> {
                     if record.hud_only && record.unassigned {
                         continue;
                     }
+                    if (record.unassigned || session.is_none())
+                        && record
+                            .payload
+                            .as_ref()
+                            .is_some_and(|p| !apply.records_now(p))
+                    {
+                        continue;
+                    }
                     let assigned = if !record.unassigned && session.is_some() {
                         owner.clone()
                     } else {
@@ -968,6 +984,7 @@ impl<'a> ProfileService<'a> {
         }
     }
 
+    /// 미배정 기록 한 장의 단위: 같은 읽기 묶음(게임 세션 시작·종료 사이)의 같은 로그 날짜.
     fn unassigned_session(&self, payload: &Value, occurred_at: f64) -> String {
         let log_date = payload
             .pointer("/data/date")
@@ -981,21 +998,7 @@ impl<'a> ProfileService<'a> {
             }
             None => "unknown".into(),
         };
-        let line_group = match payload.get("source") {
-            Some(source) if js::truthy(source) => {
-                match source.get("lineKey").filter(|k| js::truthy(k)) {
-                    Some(k) => js_string(k),
-                    None => source.get("start").map_or("undefined".into(), js_string),
-                }
-            }
-            _ => String::new(),
-        };
-        let suffix = if line_group.is_empty() {
-            String::new()
-        } else {
-            format!(":{line_group}")
-        };
-        format!("unassigned:{day}:{}{suffix}", self.unassigned_batch_id)
+        format!("unassigned:{day}:{}", self.unassigned_batch_id)
     }
 
     /// 재읽기한 줄의 남은 기록을 다시 반영한다. 새 선택으로 소유자를 바꾸거나 미선택 기록을 배정하지 않는다.
@@ -1522,6 +1525,15 @@ impl<'a> ProfileService<'a> {
         }
     }
 
+    /// 이전 버전이 넣은, 지금 반영해도 일지·숙제에 남지 않는 미배정 기록을 정리한다. 미배정 목록을 열 때 부른다.
+    pub fn prune_unrecorded_unassigned(&mut self, apply: &dyn ProfileReplay) -> Result<usize> {
+        if self.busy || self.replay_progress.is_some() || self.storage_maintenance {
+            return Ok(0);
+        }
+        self.store
+            .resolve_unassigned_without_record(&mut |payload| !apply.records_now(payload))
+    }
+
     /// 무시는 선택 전에도 가능하지만 현재 플레이의 기록은 건드리지 않는다.
     pub fn ignore_session(
         &mut self,
@@ -1759,16 +1771,5 @@ fn iso_date(y: i64, m: i64, d: i64) -> String {
             if y < 0 { "-" } else { "+" },
             y.abs()
         )
-    }
-}
-
-/// JS `String(value)`.
-fn js_string(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Number(n) => js::number_text(n.as_f64().unwrap_or(f64::NAN)),
-        Value::Bool(b) => b.to_string(),
-        Value::Null => "null".into(),
-        other => js::stringify(other),
     }
 }

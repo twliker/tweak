@@ -273,6 +273,7 @@ impl<'a> ProfileStore<'a> {
                      json_extract(payload,'$.source.fingerprint') || ':' || json_extract(payload,'$.source.start'),CAST(rowid AS TEXT))
                  WHERE session_id='outside-game-unassigned' AND resolved_at IS NULL",
             )?;
+            store.merge_unassigned_line_sessions()?;
             // 이 표식 이전에 무시한 대기 기록도 과거 로그 복원에서 제외한다 (한 번).
             if !store.app_meta_exists("ignored_log_ranges_backfilled")? {
                 store.save_ignored_exclusions_resolved()?;

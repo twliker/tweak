@@ -21,6 +21,7 @@ pub fn js_stringify(v: &serde_json::Value) -> String {
 }
 pub mod logfiles;
 pub mod profiles;
+pub mod recording;
 
 use std::collections::BTreeMap;
 use std::fs;

@@ -191,13 +191,25 @@ impl DiaryDb {
             if kind == ActivityKind::Boss && self.is_activity_logged(date, content)? {
                 return Ok(None);
             }
-            // 실시간 줄의 원본 위치(source_file_id/source_offset)는 로그 처리 묶음에서 채운다.
+            // 실시간 줄에서 생긴 자동 기록은 원본 위치(log_files id, 줄 시작)를 함께 남긴다(다시 분석할 때의 기준).
+            let origin = self.activity_source.borrow().clone().filter(|_| {
+                source == "automatic" && matches!(kind, ActivityKind::Calc | ActivityKind::Loot)
+            });
+            let file: Option<i64> = match &origin {
+                Some((fingerprint, _)) => self
+                    .conn
+                    .prepare_cached("SELECT file_id FROM log_file_aliases WHERE fingerprint=?")?
+                    .query_row([fingerprint], |r| r.get(0))
+                    .optional()?,
+                None => None,
+            };
+            let offset = origin.map(|(_, start)| start);
             self.conn
                 .prepare_cached(
                     "INSERT INTO activity_logs (date, type, content, time, amount, source, source_file_id, source_offset)
-                     VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)",
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 )?
-                .execute(params![date, kind.as_str(), content, time, amount, source])?;
+                .execute(params![date, kind.as_str(), content, time, amount, source, file, offset])?;
             let id = self.conn.last_insert_rowid();
             if source == "automatic" && kind == ActivityKind::Calc && is_canonical_fee(content) {
                 self.reconcile_fees(Some(date))?;

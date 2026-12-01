@@ -191,6 +191,21 @@ impl ProfileStore<'_> {
             .optional()?)
     }
 
+    /// 삭제하지 않은 모든 프로필의 한 설정 값 (저장한 프로필만). 미배정 기록은 어느 프로필에 배정될지 몰라 합쳐서 본다.
+    pub fn setting_values(&self, k: &str) -> Result<Vec<Value>> {
+        let mut stmt = self.conn().prepare_cached(
+            "SELECT s.value FROM profile_settings s JOIN play_profiles p ON p.id=s.profile_id
+             WHERE s.key=? AND p.deleted_at IS NULL",
+        )?;
+        let rows: Vec<String> = stmt
+            .query_map([k], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        Ok(rows
+            .iter()
+            .map(|t| js::parse(t).unwrap_or(Value::Null))
+            .collect())
+    }
+
     /// 프로필 설정 값 (없으면 `null`).
     pub fn setting(&self, id: &str, k: &str) -> Result<Value> {
         Ok(match self.raw_setting(id, k)? {

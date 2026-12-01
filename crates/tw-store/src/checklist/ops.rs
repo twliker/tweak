@@ -1046,7 +1046,7 @@ impl Checklist {
             if let Some(p) = env.profile_id.clone()
                 && env.diary.is_homework_replay_excluded(&p, id, event_ts)
             {
-                return Ok(Some("이미 취소한 숙제 완료 이전의 기록입니다.".into()));
+                return Ok(Some("이 프로필에서 완료를 취소한 숙제 주기의 기록이라 반영하지 않았습니다. 필요 없는 기록이면 무시하기로 정리해 주세요.".into()));
             }
             let Some(target) = target.filter(|t| get(t, "isVisible") != Some(&Value::Bool(false))) else {
                 let exists = items.iter().any(|i| item_id(i) == id);
