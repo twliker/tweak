@@ -112,7 +112,7 @@ impl Hooks {
     }
 }
 impl ProfileServiceHooks for Hooks {
-    fn prepare_transition(&mut self, next: &str, op: TransitionOp) -> Result<bool, String> {
+    fn prepare_transition(&self, next: &str, op: TransitionOp) -> Result<bool, String> {
         self.push(json!([
             "prepare",
             next,
@@ -128,22 +128,22 @@ impl ProfileServiceHooks for Hooks {
             _ => Err("전환 확인 실패".into()),
         }
     }
-    fn assert_transition_current(&mut self) -> Result<(), String> {
+    fn assert_transition_current(&self) -> Result<(), String> {
         self.push(json!(["assertCurrent"]));
         Ok(())
     }
-    fn transition_finished(&mut self, committed: bool) -> Result<(), String> {
+    fn transition_finished(&self, committed: bool) -> Result<(), String> {
         self.push(json!(["finished", committed]));
         Ok(())
     }
-    fn assert_can_delete(&mut self, id: &str) -> Result<(), String> {
+    fn assert_can_delete(&self, id: &str) -> Result<(), String> {
         self.push(json!(["canDelete", id]));
         if id == "p2" && self.0.borrow().explode {
             return Err("측정 중인 프로필입니다.".into());
         }
         Ok(())
     }
-    fn before_transition(&mut self) -> Result<(), String> {
+    fn before_transition(&self) -> Result<(), String> {
         self.push(json!(["before"]));
         let mut w = self.0.borrow_mut();
         if w.fail_before > 0 {
@@ -153,9 +153,10 @@ impl ProfileServiceHooks for Hooks {
         Ok(())
     }
     fn after_transition(
-        &mut self,
+        &self,
         p: &ProfileSelection,
         n: &ProfileSelection,
+        _: Option<&str>,
     ) -> Result<(), String> {
         self.push(json!([
             "after",
@@ -166,14 +167,18 @@ impl ProfileServiceHooks for Hooks {
         ]));
         Ok(())
     }
-    fn pending_selection(&mut self) {
+    fn pending_selection(&self) {
         self.push(json!(["pendingSelection"]));
     }
-    fn flush_pending_input(&mut self, kind: InputBoundary) -> Result<(), String> {
+    fn flush_pending_input(
+        &self,
+        _: &mut ProfileService,
+        kind: InputBoundary,
+    ) -> Result<(), String> {
         self.push(json!(["flushInput", kind.as_str()]));
         Ok(())
     }
-    fn commit_input_boundary(&mut self) {
+    fn commit_input_boundary(&self) {
         self.push(json!(["commitBoundary"]));
     }
 }
@@ -207,7 +212,7 @@ impl ProfileEventConsumers for Consumers {
             .collect()
     }
     fn record(
-        &mut self,
+        &self,
         event: &str,
         index: usize,
         data: &Value,
@@ -255,7 +260,7 @@ impl ProfileEventConsumers for Consumers {
         }));
         Ok(ListenerOutcome::Recorded)
     }
-    fn progress(&mut self, event: &str, index: usize, data: &Value, scope: &RecordScope) -> Effect {
+    fn progress(&self, event: &str, index: usize, data: &Value, scope: &RecordScope) -> Effect {
         let log = self.1.clone();
         let entry = json!([
             "prog",
@@ -357,9 +362,9 @@ fn live_recording_matches_typescript() {
     let mut service = ProfileService::new(
         &store,
         Box::new(Config(world.clone(), log.clone())),
-        Box::new(Hooks(world.clone(), log.clone())),
+        Rc::new(Hooks(world.clone(), log.clone())),
     );
-    let mut consumers = Consumers(world.clone(), log.clone());
+    let consumers = Consumers(world.clone(), log.clone());
     let mut lifecycle = ProfileGameLifecycle::new();
     let mut cursor = ProfileLogCursor::new();
     let mut restore: Option<HistoricalRestore> = None;
@@ -398,7 +403,7 @@ fn live_recording_matches_typescript() {
                 let pid = a[1].as_u64().map(|p| p as u32);
                 let open_log = log.clone();
                 let auto_log = log.clone();
-                let consumers = &mut consumers;
+                let consumers = &consumers;
                 let r = lifecycle.observe(
                     &mut service,
                     state,
@@ -406,7 +411,7 @@ fn live_recording_matches_typescript() {
                     &mut || open_log.borrow_mut().push(json!(["openSelection"])),
                     &mut |svc| {
                         let mut replay = ParsedEventReplay {
-                            consumers: &mut *consumers,
+                            consumers,
                             local: &KST,
                         };
                         let r = auto_select_single(svc, &mut replay)?;
@@ -424,7 +429,7 @@ fn live_recording_matches_typescript() {
             }
             "select" => {
                 let mut replay = ParsedEventReplay {
-                    consumers: &mut consumers,
+                    consumers: &consumers,
                     local: &KST,
                 };
                 result_json(service.select(s(0).unwrap(), &mut replay))
@@ -447,7 +452,7 @@ fn live_recording_matches_typescript() {
                             for e in spec["events"].as_array().unwrap() {
                                 route_event(
                                     &mut service,
-                                    &mut consumers,
+                                    &consumers,
                                     &KST,
                                     c,
                                     e[0].as_str().unwrap(),
@@ -461,7 +466,7 @@ fn live_recording_matches_typescript() {
                         lines.push(records);
                     }
                     let mut replay = ParsedEventReplay {
-                        consumers: &mut consumers,
+                        consumers: &consumers,
                         local: &KST,
                     };
                     service.accept_live_lines(lines, &mut replay, span.as_ref())
@@ -476,7 +481,7 @@ fn live_recording_matches_typescript() {
                     for e in spec["events"].as_array().unwrap() {
                         route_event(
                             &mut service,
-                            &mut consumers,
+                            &consumers,
                             &KST,
                             c,
                             e[0].as_str().unwrap(),
@@ -491,7 +496,7 @@ fn live_recording_matches_typescript() {
             }
             "loose" => store_unit(route_event(
                 &mut service,
-                &mut consumers,
+                &consumers,
                 &KST,
                 &mut cursor,
                 s(0).unwrap(),
@@ -502,7 +507,7 @@ fn live_recording_matches_typescript() {
             "fireRetry" => {
                 if service.live_retry_pending() {
                     let mut replay = ParsedEventReplay {
-                        consumers: &mut consumers,
+                        consumers: &consumers,
                         local: &KST,
                     };
                     service.run_live_retry(&mut replay);
@@ -511,7 +516,7 @@ fn live_recording_matches_typescript() {
             }
             "assignSession" => {
                 let mut replay = ParsedEventReplay {
-                    consumers: &mut consumers,
+                    consumers: &consumers,
                     local: &KST,
                 };
                 result_json(service.assign_session(
@@ -540,14 +545,14 @@ fn live_recording_matches_typescript() {
             "beginMaintenance" => unit(service.begin_storage_maintenance()),
             "flushSelectionInput" => {
                 let mut replay = ParsedEventReplay {
-                    consumers: &mut consumers,
+                    consumers: &consumers,
                     local: &KST,
                 };
                 unit(service.flush_selection_input(&mut replay))
             }
             "finishMaintenance" => {
                 let mut replay = ParsedEventReplay {
-                    consumers: &mut consumers,
+                    consumers: &consumers,
                     local: &KST,
                 };
                 store_unit(service.finish_storage_maintenance(&mut replay))
@@ -563,7 +568,7 @@ fn live_recording_matches_typescript() {
             "finishRestore" => {
                 let r = restore.take().unwrap();
                 let mut replay = ParsedEventReplay {
-                    consumers: &mut consumers,
+                    consumers: &consumers,
                     local: &KST,
                 };
                 service
@@ -574,7 +579,7 @@ fn live_recording_matches_typescript() {
             "flushDeferred" => store_unit(store.flush_deferred_range()),
             "recover" => store_unit((|| {
                 for event in store.pending_runtime_events(s(0).unwrap())? {
-                    recover_progress(&mut consumers, &KST, &event, service.current_session_id())?;
+                    recover_progress(&consumers, &KST, &event, service.current_session_id())?;
                 }
                 Ok(())
             })()),

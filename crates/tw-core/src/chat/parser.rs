@@ -125,6 +125,11 @@ fn parse_character_xp(message: &str) -> Option<(String, bool)> {
     Some((c[1].to_string(), matches!(&c[2], "올랐" | "상승")))
 }
 
+/// 캐릭터 경험치 줄이면 처치로 세는지. 사냥은 "올랐", 콘텐츠 보상은 "상승"이다.
+pub fn xp_counts_as_kill(message: &str) -> Option<bool> {
+    Some(&XP_LOG.captures(message)?[2] == "올랐")
+}
+
 fn seed_amount(message: &str) -> Option<i64> {
     [&*SEED_AMOUNT_1, &*SEED_AMOUNT_2, &*SEED_AMOUNT_3]
         .iter()

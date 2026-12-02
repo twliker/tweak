@@ -19,7 +19,9 @@ mod js;
 pub fn js_stringify(v: &serde_json::Value) -> String {
     js::stringify(v)
 }
+pub mod hud;
 pub mod logfiles;
+pub mod profile_recording;
 pub mod profiles;
 pub mod recording;
 

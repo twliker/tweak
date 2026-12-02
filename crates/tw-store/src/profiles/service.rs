@@ -15,6 +15,7 @@
 //! - 회귀: `tests/live_golden.rs` (기존 profileService·profileParserEvents·profileGameLifecycle을 실제 SQLite로 돌린 결과와 비교).
 
 use std::collections::HashSet;
+use std::rc::Rc;
 
 use serde_json::Value;
 use tw_core::local_time::civil_from_days;
@@ -113,39 +114,44 @@ pub trait ProfileConfiguration {
 pub trait ProfileServiceHooks {
     /// 미저장 초안 확인. `false`면 전환하지 않는다.
     fn prepare_transition(
-        &mut self,
+        &self,
         _next: &str,
         _op: TransitionOp,
     ) -> std::result::Result<bool, String> {
         Ok(true)
     }
-    fn assert_transition_current(&mut self) -> std::result::Result<(), String> {
+    fn assert_transition_current(&self) -> std::result::Result<(), String> {
         Ok(())
     }
-    fn transition_finished(&mut self, _committed: bool) -> std::result::Result<(), String> {
+    fn transition_finished(&self, _committed: bool) -> std::result::Result<(), String> {
         Ok(())
     }
-    fn assert_can_delete(&mut self, _id: &str) -> std::result::Result<(), String> {
+    fn assert_can_delete(&self, _id: &str) -> std::result::Result<(), String> {
         Ok(())
     }
     /// 이전 프로필의 집계 버퍼를 확정한다.
-    fn before_transition(&mut self) -> std::result::Result<(), String> {
+    fn before_transition(&self) -> std::result::Result<(), String> {
         Ok(())
     }
     fn after_transition(
-        &mut self,
+        &self,
         _previous: &ProfileSelection,
         _next: &ProfileSelection,
+        _session: Option<&str>,
     ) -> std::result::Result<(), String> {
         Ok(())
     }
-    fn changed(&mut self) {}
-    fn pending_selection(&mut self) {}
+    fn changed(&self) {}
+    fn pending_selection(&self) {}
     /// 아직 읽지 않은 채팅 로그를 이 경계 앞에서 처리한다.
-    fn flush_pending_input(&mut self, _kind: InputBoundary) -> std::result::Result<(), String> {
+    fn flush_pending_input(
+        &self,
+        _service: &mut ProfileService,
+        _kind: InputBoundary,
+    ) -> std::result::Result<(), String> {
         Ok(())
     }
-    fn commit_input_boundary(&mut self) {}
+    fn commit_input_boundary(&self) {}
 }
 
 /// 상태 (기존 `PlayProfileStatus`).
@@ -242,7 +248,7 @@ pub fn run_effects(effects: Vec<Effect>) {
 pub struct ProfileService<'a> {
     pub store: &'a ProfileStore<'a>,
     config: Box<dyn ProfileConfiguration + 'a>,
-    hooks: Box<dyn ProfileServiceHooks + 'a>,
+    hooks: Rc<dyn ProfileServiceHooks + 'a>,
     busy: bool,
     historical_restore: Option<u64>,
     restore_tokens: u64,
@@ -265,7 +271,7 @@ impl<'a> ProfileService<'a> {
     pub fn new(
         store: &'a ProfileStore<'a>,
         config: Box<dyn ProfileConfiguration + 'a>,
-        hooks: Box<dyn ProfileServiceHooks + 'a>,
+        hooks: Rc<dyn ProfileServiceHooks + 'a>,
     ) -> Self {
         let unassigned_batch_id = store.options.ids.new_uuid();
         ProfileService {
@@ -347,7 +353,8 @@ impl<'a> ProfileService<'a> {
     pub fn refresh_after_sync(&mut self, previous: &ProfileSelection) -> Msg<()> {
         self.config.refresh_from_persistence();
         let next = self.config.selection();
-        self.hooks.after_transition(previous, &next)?;
+        self.hooks
+            .after_transition(previous, &next, self.session_id.as_deref())?;
         self.notify();
         Ok(())
     }
@@ -418,7 +425,9 @@ impl<'a> ProfileService<'a> {
         let owner = self.selected_profile_id();
         let session = self.session_id.clone();
         let revision = self.session_revision;
-        self.hooks.flush_pending_input(InputBoundary::Switch)?;
+        self.hooks
+            .clone()
+            .flush_pending_input(self, InputBoundary::Switch)?;
         if revision != self.session_revision
             || owner != self.selected_profile_id()
             || session != self.session_id
@@ -580,7 +589,7 @@ impl<'a> ProfileService<'a> {
     /// 게임 종료·교체. 경계 앞의 입력을 마저 처리한 뒤 세션을 닫는다(입력 실패는 무시하고 닫는다).
     pub fn end_session(&mut self, kind: InputBoundary) -> Msg<()> {
         self.session_revision += 1;
-        let _ = self.hooks.flush_pending_input(kind);
+        let _ = self.hooks.clone().flush_pending_input(self, kind);
         self.finish_session()
     }
 
@@ -1305,7 +1314,9 @@ impl<'a> ProfileService<'a> {
                     } else {
                         self.selection_pending = ctx.was_pending;
                         let now = self.config.selection();
-                        let _ = self.hooks.after_transition(&now, previous);
+                        let _ =
+                            self.hooks
+                                .after_transition(&now, previous, self.session_id.as_deref());
                     }
                 } else {
                     self.selection_pending = true;
@@ -1366,11 +1377,14 @@ impl<'a> ProfileService<'a> {
             }
             _ => 0,
         };
-        self.hooks.flush_pending_input(if switching {
-            InputBoundary::Switch
-        } else {
-            InputBoundary::Selection
-        })?;
+        self.hooks.clone().flush_pending_input(
+            self,
+            if switching {
+                InputBoundary::Switch
+            } else {
+                InputBoundary::Selection
+            },
+        )?;
         if ctx.session_revision != self.session_revision {
             return Err(CHANGED.into());
         }
@@ -1419,7 +1433,8 @@ impl<'a> ProfileService<'a> {
         msg(self
             .store
             .set_record_context(Some(id), self.session_id.as_deref()))?;
-        self.hooks.after_transition(&before, &next)?;
+        self.hooks
+            .after_transition(&before, &next, self.session_id.as_deref())?;
         self.selection_pending = false;
         if switching {
             self.hooks.commit_input_boundary();
@@ -1474,7 +1489,8 @@ impl<'a> ProfileService<'a> {
             self.config.refresh_from_persistence();
             if previous.active_profile_id.as_deref() == Some(id) {
                 let next = self.config.selection();
-                self.hooks.after_transition(&previous, &next)?;
+                self.hooks
+                    .after_transition(&previous, &next, self.session_id.as_deref())?;
             }
             Ok(())
         })();
@@ -1660,11 +1676,14 @@ impl<'a> ProfileService<'a> {
                 return Err(CHANGED.into());
             }
             let removing_active = self.selected_profile_id().as_deref() == Some(id);
-            self.hooks.flush_pending_input(if removing_active {
-                InputBoundary::Switch
-            } else {
-                InputBoundary::Selection
-            })?;
+            self.hooks.clone().flush_pending_input(
+                self,
+                if removing_active {
+                    InputBoundary::Switch
+                } else {
+                    InputBoundary::Selection
+                },
+            )?;
             if revision != self.session_revision {
                 return Err(CHANGED.into());
             }
@@ -1707,7 +1726,9 @@ impl<'a> ProfileService<'a> {
             if removing_active {
                 self.hooks.commit_input_boundary();
             }
-            let _ = self.hooks.after_transition(&previous, &committed);
+            let _ = self
+                .hooks
+                .after_transition(&previous, &committed, self.session_id.as_deref());
             Ok(())
         })();
         let _ = self.hooks.transition_finished(r.is_ok());

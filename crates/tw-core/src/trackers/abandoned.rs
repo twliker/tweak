@@ -115,6 +115,20 @@ pub enum AbandonedEffect {
     TenReached { region: String, count: i64 },
 }
 
+/// 프로필에 저장하는 상태 (기존 `captureProfileState`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AbandonedSnapshot {
+    /// 주기를 저장하지 않던 이전 버전은 `None` (복원할 때 비운다)
+    pub cycle_start: Option<i64>,
+    pub state: AbandonedState,
+    pub suppressed: bool,
+    /// 짝을 기다리는 입장료 (금액, 감지 시각)
+    pub pending_fee: Option<(i64, i64)>,
+    pub last_region: Option<String>,
+    pub last_entry_time: i64,
+    pub hide_deadline: i64,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Timer {
     at: i64,
@@ -127,7 +141,8 @@ pub struct AbandonedRoad {
     cycle_start: i64,
     suppressed: bool,
     pending_fee: Option<(i64, i64)>,
-    last_entry: Option<(String, i64)>,
+    last_region: Option<String>,
+    last_entry_time: i64,
     hide_deadline: i64,
     hide_timer: Option<Timer>,
     reset_timer: Option<Timer>,
@@ -153,7 +168,8 @@ impl AbandonedRoad {
             cycle_start: cycle_start(RESET_RULE, t.now),
             suppressed: false,
             pending_fee: None,
-            last_entry: None,
+            last_region: None,
+            last_entry_time: 0,
             hide_deadline: 0,
             hide_timer: None,
             reset_timer: None,
@@ -169,6 +185,72 @@ impl AbandonedRoad {
 
     pub fn state(&self) -> &AbandonedState {
         &self.state
+    }
+
+    /// 자동 숨김 설정(분)이 바뀌었다. 다음 활동부터 쓴다.
+    pub fn set_auto_hide_minutes(&mut self, minutes: Option<i64>) {
+        self.auto_hide_minutes = minutes.unwrap_or(10);
+    }
+
+    /// 프로필 저장용 상태 (`captureProfileState`). 주기가 바뀌었으면 먼저 비운다.
+    pub fn capture(&mut self, t: AbandonedTime) -> (AbandonedSnapshot, Vec<AbandonedEffect>) {
+        let mut out = Vec::new();
+        self.check_reset(t, &mut out);
+        let snapshot = AbandonedSnapshot {
+            cycle_start: Some(self.cycle_start),
+            state: self.state.clone(),
+            suppressed: self.suppressed,
+            pending_fee: self.pending_fee,
+            last_region: self.last_region.clone(),
+            last_entry_time: self.last_entry_time,
+            hide_deadline: self.hide_deadline,
+        };
+        (snapshot, out)
+    }
+
+    /// 프로필 복원 (`restoreProfileState`). 지난 주기의 통계는 비우고(누 공지는 유지) 사용 여부는 지금 설정을 따른다.
+    /// 표시는 원래 숨길 시각까지만 이어 간다.
+    pub fn restore(
+        &mut self,
+        snapshot: Option<&AbandonedSnapshot>,
+        enabled: bool,
+        t: AbandonedTime,
+    ) -> Vec<AbandonedEffect> {
+        let mut out = Vec::new();
+        let s = snapshot.cloned().unwrap_or_default();
+        self.hide_timer = None;
+        self.state = s.state;
+        self.suppressed = s.suppressed;
+        self.pending_fee = s.pending_fee;
+        self.last_region = s.last_region.filter(|r| !r.is_empty());
+        self.last_entry_time = s.last_entry_time;
+        self.hide_deadline = s.hide_deadline;
+        self.state.is_enabled = enabled;
+        match s.cycle_start {
+            Some(cycle) => {
+                self.cycle_start = cycle;
+                self.check_reset(t, &mut out);
+            }
+            None => {
+                let suppressed = self.suppressed;
+                self.reset_inner(t, &mut out);
+                self.suppressed = suppressed;
+            }
+        }
+        if !self.state.is_enabled {
+            self.state.is_active = false;
+        }
+        if self.state.is_active && self.hide_deadline > t.now {
+            let seq = self.next_seq();
+            self.hide_timer = Some(Timer {
+                at: self.hide_deadline,
+                seq,
+            });
+        } else {
+            self.state.is_active = false;
+        }
+        self.update(&mut out);
+        out
     }
 
     fn next_seq(&mut self) -> u64 {
@@ -199,7 +281,8 @@ impl AbandonedRoad {
         };
         self.pending_fee = None;
         self.suppressed = false;
-        self.last_entry = None;
+        self.last_region = None;
+        self.last_entry_time = 0;
         self.hide_timer = None;
         self.hide_deadline = 0;
         self.update(out);
@@ -283,17 +366,17 @@ impl AbandonedRoad {
             return out;
         }
         let now = t.event_at;
-        if let Some((region, at)) = self.last_entry.clone()
-            && fee_matches(at, now)
+        if let Some(region) = self.last_region.clone()
+            && fee_matches(self.last_entry_time, now)
         {
-            self.last_entry = None;
+            self.last_region = None;
             self.state.region_details.entry(&region).total_fee += amount;
             self.state.profit -= amount;
             self.state.total_fee += amount;
             self.activate_from_activity(t, &mut out);
             return out;
         }
-        self.last_entry = None;
+        self.last_region = None;
         self.state.profit -= amount;
         self.state.total_fee += amount;
         self.state.unassigned_fee += amount;
@@ -320,9 +403,10 @@ impl AbandonedRoad {
         };
         if fee > 0 {
             self.state.unassigned_fee = (self.state.unassigned_fee - fee).max(0);
-            self.last_entry = None;
+            self.last_region = None;
         } else {
-            self.last_entry = Some((region.to_string(), now));
+            self.last_region = Some(region.to_string());
+            self.last_entry_time = now;
         }
         *self.state.regions.entry(region) = count;
         self.state.current_region = region.to_string();
@@ -436,7 +520,8 @@ impl AbandonedRoad {
             self.state.is_active = false;
             self.hide_timer = None;
             self.pending_fee = None;
-            self.last_entry = None;
+            self.last_region = None;
+            self.last_entry_time = 0;
         }
         self.update(&mut out);
         out

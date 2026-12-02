@@ -25,6 +25,12 @@ pub enum QuestType {
 }
 
 impl QuestType {
+    /// [`Self::key`]의 반대.
+    pub fn from_key(key: &str) -> Option<Self> {
+        [QuestType::Forge, QuestType::Golgotha, QuestType::Void]
+            .into_iter()
+            .find(|q| q.key() == key)
+    }
     pub fn key(self) -> &'static str {
         match self {
             QuestType::Forge => "forge",
@@ -85,6 +91,10 @@ impl Default for XpSettings {
 }
 
 impl XpSettings {
+    /// 효율 경고 기준: (감소 %, 최소 획득량).
+    pub fn efficiency_thresholds(&self) -> (f64, f64) {
+        (self.drop(), self.min())
+    }
     fn pause_ms(&self) -> i64 {
         let s = self
             .auto_pause_seconds
@@ -180,6 +190,32 @@ struct Quest {
     deadline: i64,
 }
 
+/// 프로필에 저장하는 도전과제.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct XpQuestSnapshot {
+    pub kind: QuestType,
+    pub start_kills: i64,
+    pub start_time: i64,
+}
+
+/// 프로필에 저장하는 측정 상태 (기존 `XpProfileState`). 이전 버전에 없던 값은 `None`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct XpSnapshot {
+    pub total: i64,
+    pub hunting_xp: Option<i64>,
+    pub measured_xp: Option<i64>,
+    pub kills: i64,
+    pub elapsed_ms: i64,
+    pub active: bool,
+    pub auto_paused: bool,
+    pub history: Vec<i64>,
+    pub current_minute: i64,
+    pub minute_index: i64,
+    pub warning_xp: i64,
+    pub essences: i64,
+    pub quest: Option<XpQuestSnapshot>,
+}
+
 #[derive(Clone, Debug)]
 pub struct XpSession {
     session_xp: i64,
@@ -237,6 +273,83 @@ impl XpSession {
         } else {
             self.accumulated_time
         }
+    }
+
+    /// 자동 휴식 중인지.
+    pub fn is_auto_paused(&self) -> bool {
+        self.auto_paused
+    }
+
+    /// 프로필 저장용 상태 (`captureProfileState`).
+    pub fn capture(&self, now: i64) -> XpSnapshot {
+        XpSnapshot {
+            total: self.session_xp,
+            hunting_xp: Some(self.hunting_xp),
+            measured_xp: Some(self.measured_xp),
+            kills: self.kills,
+            elapsed_ms: self.elapsed_ms(now),
+            active: self.active,
+            auto_paused: self.auto_paused,
+            history: self.minute_history.clone(),
+            current_minute: self.current_minute_xp,
+            minute_index: self.last_minute,
+            warning_xp: self.warning_xp,
+            essences: self.essences,
+            quest: self.quest.map(|q| XpQuestSnapshot {
+                kind: q.kind,
+                start_kills: q.start_kills,
+                start_time: q.start_time,
+            }),
+        }
+    }
+
+    /// 프로필 복원 (`restoreProfileState`). 프로필에 없던 시간은 측정에 더하지 않고 도전과제의 마감 시각은 유지한다.
+    /// `selected`가 거짓이면 선택한 프로필이 없는 상태로 비운다. 저장된 상태가 없으면 `auto_start`로 시작한다.
+    pub fn restore(
+        &mut self,
+        state: Option<&XpSnapshot>,
+        selected: bool,
+        auto_start: bool,
+        now: i64,
+    ) -> Vec<XpEffect> {
+        let active = selected && state.map_or(auto_start, |s| s.active);
+        let empty = XpSnapshot::default();
+        let s = state.unwrap_or(&empty);
+        *self = Self {
+            session_xp: s.total,
+            // 예전 저장값은 사냥과 콘텐츠 보상을 나누지 않았다.
+            hunting_xp: s
+                .hunting_xp
+                .unwrap_or(if s.kills > 0 { s.total } else { 0 }),
+            measured_xp: s.measured_xp.unwrap_or(s.total),
+            kills: s.kills,
+            accumulated_time: s.elapsed_ms,
+            auto_paused: s.auto_paused,
+            minute_history: s.history.clone(),
+            current_minute_xp: s.current_minute,
+            last_minute: s.minute_index,
+            warning_xp: s.warning_xp,
+            essences: s.essences,
+            ..Self::new(active, now)
+        };
+        let mut effects = vec![XpEffect::QuestCancelled];
+        if let Some(q) = s.quest.filter(|_| selected) {
+            let deadline = q.start_time + QUEST_DURATION_MS;
+            if deadline > now {
+                self.quest = Some(Quest {
+                    kind: q.kind,
+                    start_kills: q.start_kills,
+                    start_time: q.start_time,
+                    deadline,
+                });
+                effects.push(XpEffect::QuestStarted {
+                    quest: q.kind,
+                    start_time: q.start_time,
+                    start_kills: q.start_kills,
+                });
+            }
+        }
+        effects
     }
 
     /// 도전과제 마감 등 시간이 지나 생기는 일을 처리한다. 매 틱(1초)마다 부른다.

@@ -75,9 +75,10 @@ impl ProfileConfiguration for Config<'_> {
 struct Hooks<'s>(&'s ProfileStore<'s>, Session<'s>);
 impl ProfileServiceHooks for Hooks<'_> {
     fn after_transition(
-        &mut self,
+        &self,
         _previous: &ProfileSelection,
         next: &ProfileSelection,
+        _: Option<&str>,
     ) -> Result<(), String> {
         if next.selection_required != Some(false) {
             return Ok(());
@@ -128,7 +129,7 @@ impl ProfileEventConsumers for Consumers<'_> {
         out
     }
     fn record(
-        &mut self,
+        &self,
         event: &str,
         _index: usize,
         data: &Value,
@@ -137,7 +138,7 @@ impl ProfileEventConsumers for Consumers<'_> {
     ) -> tw_store::profiles::Result<ListenerOutcome> {
         self.0.record(event, data, scope, effects)
     }
-    fn progress(&mut self, event: &str, _: usize, _: &Value, _: &RecordScope) -> Effect {
+    fn progress(&self, event: &str, _: usize, _: &Value, _: &RecordScope) -> Effect {
         let (log, event) = (self.1.clone(), event.to_string());
         Box::new(move || log.borrow_mut().push(json!(["prog", event])))
     }
@@ -153,10 +154,10 @@ impl ProfileEventConsumers for Consumers<'_> {
     fn records_magic_stone_any(&self, grade: &str) -> Option<bool> {
         Some(self.0.records_magic_stone_any(grade))
     }
-    fn begin(&mut self) {
+    fn begin(&self) {
         self.0.checklist.begin();
     }
-    fn abort(&mut self) {
+    fn abort(&self) {
         self.0.checklist.abort();
     }
 }
@@ -332,7 +333,7 @@ fn recording_matches_typescript() {
     let mut service = ProfileService::new(
         &store,
         Box::new(Config(selection.clone(), session.clone())),
-        Box::new(Hooks(&store, session.clone())),
+        Rc::new(Hooks(&store, session.clone())),
     );
     let recorder = DiaryRecorder::new(
         &store,
@@ -344,7 +345,7 @@ fn recording_matches_typescript() {
             Box::new(move || s.borrow().active_profile_id.clone())
         },
     );
-    let mut consumers = Consumers(recorder, log.clone());
+    let consumers = Consumers(recorder, log.clone());
     let mut cursor = ProfileLogCursor::new();
     let mut parser = ChatParser::new("2026-11-20");
     let conn = h.db.connection();
@@ -399,7 +400,7 @@ fn recording_matches_typescript() {
                 .map_or_else(|e| json!({"error": e}), |_| Value::Null),
             "select" => {
                 let mut replay = ParsedEventReplay {
-                    consumers: &mut consumers,
+                    consumers: &consumers,
                     local: &KST,
                 };
                 result_json(service.select(s("id"), &mut replay))
@@ -428,7 +429,7 @@ fn recording_matches_typescript() {
                                 let (name, data) = event_json(&e);
                                 route_event(
                                     &mut service,
-                                    &mut consumers,
+                                    &consumers,
                                     &KST,
                                     c,
                                     name,
@@ -448,7 +449,7 @@ fn recording_matches_typescript() {
                         file_path: Some(path.into()),
                     };
                     let mut replay = ParsedEventReplay {
-                        consumers: &mut consumers,
+                        consumers: &consumers,
                         local: &KST,
                     };
                     service.accept_live_lines(lines, &mut replay, Some(&span))
@@ -462,23 +463,14 @@ fn recording_matches_typescript() {
                 unit(cursor.with_source(Some(source), Some(text.clone()), |c| {
                     for e in parser.parse_line(&text) {
                         let (name, data) = event_json(&e);
-                        route_event(
-                            &mut service,
-                            &mut consumers,
-                            &KST,
-                            c,
-                            name,
-                            &data,
-                            now,
-                            None,
-                        )?;
+                        route_event(&mut service, &consumers, &KST, c, name, &data, now, None)?;
                     }
                     Ok(())
                 }))
             }
             "assign" => {
                 let mut replay = ParsedEventReplay {
-                    consumers: &mut consumers,
+                    consumers: &consumers,
                     local: &KST,
                 };
                 result_json(service.assign_session(s("sid"), s("profile"), s("token"), &mut replay))
@@ -513,7 +505,7 @@ fn recording_matches_typescript() {
             }
             "prune" => {
                 let replay = ParsedEventReplay {
-                    consumers: &mut consumers,
+                    consumers: &consumers,
                     local: &KST,
                 };
                 match service.prune_unrecorded_unassigned(&replay) {

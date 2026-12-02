@@ -92,7 +92,7 @@ pub trait ProfileEventConsumers {
     fn listeners(&self, event: &str) -> Vec<ListenerKind>;
     /// 기록 소비자를 부른다. commit 뒤 효과는 `effects`에 넣는다.
     fn record(
-        &mut self,
+        &self,
         event: &str,
         index: usize,
         data: &Value,
@@ -100,7 +100,7 @@ pub trait ProfileEventConsumers {
         effects: &mut Vec<Effect>,
     ) -> Result<ListenerOutcome>;
     /// 진행 소비자를 commit 뒤에 부르는 효과.
-    fn progress(&mut self, event: &str, index: usize, data: &Value, scope: &RecordScope) -> Effect;
+    fn progress(&self, event: &str, index: usize, data: &Value, scope: &RecordScope) -> Effect;
     /// 엘소 문구의 포인트 (기존 `parseElsoMessage`). 읽지 못하면 `None`.
     fn elso_points(&self, message: &str) -> Option<f64>;
     /// 획득 줄이 지금 설정으로 일지에 남는지 (기존 `recordsLootLine`).
@@ -114,11 +114,11 @@ pub trait ProfileEventConsumers {
         None
     }
     /// 한 이벤트의 소비자를 부르기 전. [`Self::abort`]가 부르면 이때 상태로 돌린다 (기존 `withConfirmedWrites`).
-    fn begin(&mut self) {}
+    fn begin(&self) {}
     /// 소비자가 실패했거나 기록을 거부했다.
-    fn abort(&mut self) {}
+    fn abort(&self) {}
     /// v3.3 이전 숙제 대기 기록 (기존 기록 경로의 `legacy-homework`).
-    fn replay_legacy_homework(&mut self, _value: &Value, _event_id: &str) -> Result<Replayed> {
+    fn replay_legacy_homework(&self, _value: &Value, _event_id: &str) -> Result<Replayed> {
         Ok(Replayed::Skipped(
             "이전 숙제 기록의 필수 정보가 누락되어 배정할 수 없습니다.".into(),
         ))
@@ -338,7 +338,7 @@ impl ProfileLogCursor {
     }
 }
 
-fn is_quest_command(data: &Value) -> bool {
+pub(crate) fn is_quest_command(data: &Value) -> bool {
     data.get("message")
         .and_then(Value::as_str)
         .is_some_and(|m| QUEST_COMMAND.is_match(m))
@@ -424,7 +424,7 @@ fn read_parsed_event<'v>(
 
 /// 파서 이벤트 반영 (기존 `replay`·`replayProfileParserEvent`).
 pub struct ParsedEventReplay<'c> {
-    pub consumers: &'c mut dyn ProfileEventConsumers,
+    pub consumers: &'c dyn ProfileEventConsumers,
     pub local: &'c dyn LocalOffset,
 }
 
@@ -618,7 +618,7 @@ impl ProfileReplay for ParsedEventReplay<'_> {
 
 /// 확정된 기록의 HUD만 재생한다. 새 게임에서는 이어 갈 수 있는 진행만 재생한다 (기존 `recoverProfileProgress`).
 pub fn recover_progress(
-    consumers: &mut dyn ProfileEventConsumers,
+    consumers: &dyn ProfileEventConsumers,
     local: &dyn LocalOffset,
     value: &Value,
     session_id: Option<&str>,
@@ -655,7 +655,7 @@ pub fn recover_progress(
 #[allow(clippy::too_many_arguments)]
 pub fn route_event(
     service: &mut ProfileService,
-    consumers: &mut dyn ProfileEventConsumers,
+    consumers: &dyn ProfileEventConsumers,
     local: &dyn LocalOffset,
     cursor: &mut ProfileLogCursor,
     event: &str,
