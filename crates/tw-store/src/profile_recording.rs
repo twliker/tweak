@@ -12,7 +12,7 @@
 //! - 기존 앱의 비동기 흐름(세션 종료 대기)은 동기 호출이다. 종료 저장이 실패하면 마지막 상태를 한 번 더 전달한다.
 //! - 회귀: `tests/hud_golden.rs`.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use serde_json::Value;
@@ -263,6 +263,7 @@ pub struct ProfileRecording<'s> {
     hooks: Rc<RecordingHooks<'s>>,
     ui: Rc<dyn RecordingUi + 's>,
     lifecycle: ProfileGameLifecycle,
+    process: Rc<Cell<Option<u32>>>,
     local: &'s dyn LocalOffset,
     paused: bool,
     deferred: Vec<(GameState, Option<u32>)>,
@@ -292,6 +293,7 @@ impl<'s> ProfileRecording<'s> {
             hooks,
             ui,
             lifecycle: ProfileGameLifecycle::new(),
+            process: Rc::default(),
             local,
             paused: false,
             deferred: Vec::new(),
@@ -305,6 +307,11 @@ impl<'s> ProfileRecording<'s> {
 
     pub fn current_process_id(&self) -> Option<u32> {
         self.lifecycle.current_process_id()
+    }
+
+    /// 지금 게임 프로세스 (실시간 읽기가 그 프로세스의 것인지 확인할 때 쓴다).
+    pub fn process_cell(&self) -> Rc<Cell<Option<u32>>> {
+        self.process.clone()
     }
 
     /// 프로필을 고른다.
@@ -372,6 +379,7 @@ impl<'s> ProfileRecording<'s> {
                 Some(r.is_ok_and(|r| r.success))
             },
         );
+        self.process.set(self.lifecycle.current_process_id());
         let input = self.hooks.input.borrow().clone();
         if let Some(input) = input {
             input.game_state_observed(&mut self.service);

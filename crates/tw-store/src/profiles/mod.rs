@@ -13,6 +13,7 @@
 mod capture;
 pub mod keys;
 pub mod lifecycle;
+mod log_source;
 pub mod parser_events;
 mod pending_events;
 mod ranges;
@@ -28,6 +29,7 @@ use serde_json::{Map, Value};
 use crate::diary::{DiaryDb, DiaryError};
 use crate::js;
 
+pub use log_source::{log_fingerprint, sync_state_key};
 pub use pending_events::{
     ApplyPending, BatchOutcome, EventDurability, EventRecordState, PendingCursor, PendingEvent,
     PendingSession, PendingSnapshot, UnassignedScope,

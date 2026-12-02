@@ -298,6 +298,21 @@ impl ProfileLogCursor {
         result
     }
 
+    /// 지금 줄의 원본 줄 키 (줄이 없으면 `None`). 처음 부르면 만든다.
+    pub fn line_key(&mut self, date: &str, timestamp: &str) -> Option<String> {
+        let current = self.current.as_mut()?;
+        let line = self.line.as_ref()?;
+        if !current.get("lineKey").is_some_and(js::truthy) {
+            let offset = current.get("start").map_or("undefined".into(), js_string);
+            js::set(
+                current,
+                "lineKey",
+                Value::String(chat_log_line_key(date, timestamp, line, &offset)),
+            );
+        }
+        current.get("lineKey").map(js_string)
+    }
+
     pub fn next(&mut self, event: &str, date: &str, timestamp: &str) -> EventOrigin {
         let Some(current) = self.current.as_mut() else {
             return EventOrigin::default();
