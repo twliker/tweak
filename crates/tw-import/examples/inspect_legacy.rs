@@ -8,15 +8,102 @@ use std::path::PathBuf;
 use rusqlite::Connection;
 use tw_core::local_time::FixedOffset;
 use tw_import::backup::backup_folder;
+use tw_import::install::{decide, fingerprint, install, read_device_id, summarize};
 use tw_import::snapshot::snapshot_database;
 use tw_import::sources::{SourceRoots, find_sources};
 use tw_import::{ProcessProbe, old_app_running};
+use tw_store::diary::DiaryDb;
+use tw_store::profiles::{
+    ClockStamp, ProfileClock, ProfileDefaults, ProfileOptions, ProfileStore, RandomIds,
+};
 
 struct Win32Probe;
 impl ProcessProbe for Win32Probe {
     fn running(&self) -> Option<Vec<String>> {
         tw_win32::running_process_names()
     }
+}
+
+struct Clock;
+impl ProfileClock for Clock {
+    fn stamp(&self) -> ClockStamp {
+        ClockStamp {
+            utc_ms: self.now_ms(),
+            source: "unverified".into(),
+            uncertainty_ms: None,
+        }
+    }
+    fn now_ms(&self) -> i64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64
+    }
+}
+
+/// TWeak 저장소로 열어 본다 (앱이 할 검증). 프로필 수.
+fn open_as_tweak(path: &std::path::Path, device: &str) -> Result<usize, String> {
+    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/data");
+    let homework = tw_store::checklist::load_default_items(&assets).map_err(|e| e.0)?;
+    let db = DiaryDb::open_existing(path).map_err(|e| e.to_string())?;
+    let options = ProfileOptions {
+        device_id: device.into(),
+        defaults: ProfileDefaults {
+            values: serde_json::Map::new(),
+            homework,
+        },
+        clock: Box::new(Clock),
+        ids: Box::new(RandomIds),
+    };
+    let store = ProfileStore::open(&db, &options).map_err(|e| e.to_string())?;
+    Ok(store.list(false).map_err(|e| e.to_string())?.len())
+}
+
+/// 스냅샷 → 지문 → 검증 → 요약 → 작업 폴더의 가짜 TWeak 폴더에 설치 → 다시 가져오기 판단.
+fn install_flow(
+    source: &tw_import::sources::LegacySource,
+    snap: &tw_import::snapshot::Snapshot,
+    work: &std::path::Path,
+) {
+    let fp = fingerprint(&snap.database).unwrap();
+    let device = read_device_id(&source.dir).unwrap();
+    println!("기기 ID 있음: {}", device.is_some());
+    let device_id = device.clone().unwrap_or_else(|| "import-check".into());
+    let start = std::time::Instant::now();
+    match open_as_tweak(&snap.database, &device_id) {
+        Ok(n) => println!(
+            "TWeak 저장소로 열기: 성공, 프로필 {n}개 ({} ms)",
+            start.elapsed().as_millis()
+        ),
+        Err(e) => {
+            println!("TWeak 저장소로 열기 실패: {e}");
+            return;
+        }
+    }
+    let s = summarize(&snap.database).unwrap();
+    println!(
+        "요약: 프로필 {}개(서버 있음 {}개), 일지 {}일, 활동 {}건, 배정 대기 세션 {}개",
+        s.profiles.len(),
+        s.profiles.iter().filter(|p| p.1.is_some()).count(),
+        s.diary_days,
+        s.activities,
+        s.pending_sessions
+    );
+    let target = work.join("TWeak");
+    println!("설치 판단: {:?}", decide(&target, &fp).unwrap());
+    let now = Clock.now_ms();
+    println!(
+        "설치: {:?}",
+        install(source, snap, &fp, device.as_deref(), &target, false, now).map(|_| "완료")
+    );
+    match open_as_tweak(&target.join("app-data.db"), &device_id) {
+        Ok(n) => println!("설치한 DB를 TWeak 저장소로 열기: 성공, 프로필 {n}개"),
+        Err(e) => println!("설치한 DB 열기 실패: {e}"),
+    }
+    println!(
+        "같은 원본 다시 가져오기 판단: {:?}",
+        decide(&target, &fp).unwrap()
+    );
 }
 
 fn main() {
@@ -51,6 +138,8 @@ fn main() {
                 count("SELECT COUNT(*) FROM activity_logs"),
                 start.elapsed().as_millis()
             );
+            drop(conn);
+            install_flow(source, &snap, &work);
         }
         Err(e) => println!("스냅샷 실패: {e}"),
     }

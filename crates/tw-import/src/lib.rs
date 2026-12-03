@@ -7,6 +7,7 @@
 //! - 원본은 기존 앱 3.4.x가 `app-data.db`로 옮긴 상태여야 한다.
 
 pub mod backup;
+pub mod install;
 pub mod snapshot;
 pub mod sources;
 
@@ -46,6 +47,8 @@ pub enum ImportError {
     Corrupt(String),
     /// ZIP에 담을 수 없는 크기·개수
     TooLarge(String),
+    /// TWeak에 다른 데이터가 있어 사용자 확인이 필요함
+    NeedsConfirmation,
 }
 
 impl fmt::Display for ImportError {
@@ -65,6 +68,9 @@ impl fmt::Display for ImportError {
             ),
             ImportError::Corrupt(m) => write!(f, "기존 데이터가 손상되었습니다: {m}"),
             ImportError::TooLarge(m) => write!(f, "백업 파일을 만들 수 없습니다: {m}"),
+            ImportError::NeedsConfirmation => f.write_str(
+                "TWeak에 이미 다른 데이터가 있습니다. 지금 데이터를 백업하고 바꿀지 확인해 주세요.",
+            ),
         }
     }
 }
