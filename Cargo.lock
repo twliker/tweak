@@ -8216,6 +8216,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tw-import"
+version = "0.0.1"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "rusqlite",
+ "tw-core",
+ "tw-win32",
+]
+
+[[package]]
 name = "tw-store"
 version = "0.0.1"
 dependencies = [

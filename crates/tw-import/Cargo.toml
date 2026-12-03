@@ -1,0 +1,15 @@
+[package]
+name = "tw-import"
+description = "기존 TW-Overlay 데이터 가져오기: 원본 찾기, 읽기 전용 스냅샷, 백업 ZIP, TWeak 데이터 설치."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tw-core.workspace = true
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+flate2 = "1.1.11"
+crc32fast = "1.5.6"
+
+[dev-dependencies]
+tw-win32.workspace = true

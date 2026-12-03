@@ -11,6 +11,8 @@ mod locator;
 #[cfg(windows)]
 mod overlay;
 #[cfg(windows)]
+mod process;
+#[cfg(windows)]
 mod screen;
 #[cfg(windows)]
 mod zorder;
@@ -23,6 +25,8 @@ pub use files::Win32FileIdentity;
 pub use locator::Win32GameLocator;
 #[cfg(windows)]
 pub use overlay::OverlayWindow;
+#[cfg(windows)]
+pub use process::running_process_names;
 #[cfg(windows)]
 pub use screen::{cursor_position, work_area};
 #[cfg(windows)]
