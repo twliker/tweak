@@ -13,6 +13,8 @@ mod overlay;
 #[cfg(windows)]
 mod process;
 #[cfg(windows)]
+mod registry;
+#[cfg(windows)]
 mod screen;
 #[cfg(windows)]
 mod zorder;
@@ -27,6 +29,8 @@ pub use locator::Win32GameLocator;
 pub use overlay::OverlayWindow;
 #[cfg(windows)]
 pub use process::running_process_names;
+#[cfg(windows)]
+pub use registry::{UninstallKey, delete_run_entry, run_entries, uninstall_keys};
 #[cfg(windows)]
 pub use screen::{cursor_position, work_area};
 #[cfg(windows)]

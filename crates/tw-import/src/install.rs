@@ -148,6 +148,15 @@ fn import_record(database: &Path) -> Result<Option<Value>> {
     Ok(text.and_then(|t| serde_json::from_str(&t).ok()))
 }
 
+/// TWeak 데이터 폴더에 남은 가져온 표시. DB가 없거나 표시가 없으면 `None`.
+pub fn decide_record(target: &Path) -> Result<Option<Value>> {
+    let database = target.join(DATABASE);
+    if !database.is_file() {
+        return Ok(None);
+    }
+    import_record(&database)
+}
+
 /// TWeak 데이터 폴더(`target`)에 이 지문의 스냅샷을 설치할지 정한다.
 pub fn decide(target: &Path, fingerprint: &str) -> Result<Decision> {
     let database = target.join(DATABASE);

@@ -7,10 +7,14 @@
 //! - 원본은 기존 앱 3.4.x가 `app-data.db`로 옮긴 상태여야 한다.
 
 pub mod backup;
+pub mod cleanup;
 pub mod install;
+pub mod renderer;
+pub mod report;
 pub mod settings;
 pub mod snapshot;
 pub mod sources;
+pub mod zip_read;
 
 use std::fmt;
 
@@ -50,6 +54,8 @@ pub enum ImportError {
     TooLarge(String),
     /// TWeak에 다른 데이터가 있어 사용자 확인이 필요함
     NeedsConfirmation,
+    /// 아직 가져오기에 성공하지 않음 (제거 도우미)
+    NotImported,
 }
 
 impl fmt::Display for ImportError {
@@ -69,6 +75,9 @@ impl fmt::Display for ImportError {
             ),
             ImportError::Corrupt(m) => write!(f, "기존 데이터가 손상되었습니다: {m}"),
             ImportError::TooLarge(m) => write!(f, "백업 파일을 만들 수 없습니다: {m}"),
+            ImportError::NotImported => f.write_str(
+                "TW-Overlay 데이터를 먼저 가져와 주세요. 가져오기에 성공한 뒤에 기존 앱을 정리할 수 있습니다.",
+            ),
             ImportError::NeedsConfirmation => f.write_str(
                 "TWeak에 이미 다른 데이터가 있습니다. 지금 데이터를 백업하고 바꿀지 확인해 주세요.",
             ),
