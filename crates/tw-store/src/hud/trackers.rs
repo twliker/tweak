@@ -218,6 +218,24 @@ impl HudTrackers {
         HudEvent::Buffs(self.buffs.states(env.now(), &self.warn_seconds))
     }
 
+    /// 버프 하나를 손으로 지운다 (기존 `deactivateBuff`). 있었을 때만 HUD를 새로 보낸다.
+    pub fn deactivate_buff(&mut self, buff_id: &str, env: &dyn HudEnv) -> Events {
+        if self.buffs.deactivate(buff_id) {
+            vec![self.buffs_event(env)]
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// 모든 버프를 지운다 (기존 `clearAllBuffs`, Ctrl+Shift+E). 있었을 때만 HUD를 새로 보낸다.
+    pub fn clear_all_buffs(&mut self, env: &dyn HudEnv) -> Events {
+        if self.buffs.clear_all() {
+            vec![self.buffs_event(env)]
+        } else {
+            Vec::new()
+        }
+    }
+
     /// 로그 이벤트 하나. 값이 깨져 반영하지 못하면 오류다.
     pub fn apply(
         &mut self,

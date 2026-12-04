@@ -16,6 +16,9 @@ pub enum Command {
     /// 경험치 측정 시작·정지 (위젯도 함께 보이기·숨기기)
     ToggleXpSession,
     ResetXpSession,
+    /// 버프 타이머 HUD 숨기기·보이기
+    ToggleBuffHud,
+    ClearAllBuffs,
     Quit,
 }
 
@@ -26,6 +29,8 @@ impl From<HotkeyAction> for Command {
             HotkeyAction::ToggleDock => Command::ToggleFeature(features::dock::ID),
             HotkeyAction::ToggleXpSession => Command::ToggleXpSession,
             HotkeyAction::ResetXpSession => Command::ResetXpSession,
+            HotkeyAction::ToggleBuffHud => Command::ToggleBuffHud,
+            HotkeyAction::ClearAllBuffs => Command::ClearAllBuffs,
         }
     }
 }
@@ -46,6 +51,14 @@ pub fn run(command: Command, cx: &mut App) {
         Command::ResetXpSession => {
             crate::recording::xp_command(crate::recording::XpCommand::Reset, cx)
                 .map(|_| ())
+                .map_err(|e| anyhow::anyhow!(e))
+        }
+        Command::ToggleBuffHud => {
+            crate::recording::toggle_buff_hud(cx);
+            Ok(())
+        }
+        Command::ClearAllBuffs => {
+            crate::recording::buff_command(crate::recording::BuffCommand::ClearAll, cx)
                 .map_err(|e| anyhow::anyhow!(e))
         }
         Command::Quit => {

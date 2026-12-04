@@ -1,0 +1,228 @@
+//! 알림 소리 (기존 `index.html`의 `onPlaySound`와 `audio-playback.ts`).
+//!
+//! 기능 계약
+//! - 기본 소리는 앱의 `assets/sound/`, `custom_`로 시작하는 사용자 소리는 데이터 폴더의 `custom_sounds/`에서 찾는다.
+//!   파일이 없으면 기본 알림음(`orb.mp3`)을 울린다.
+//! - 전체 음소거면 울리지 않고, 게임이 꺼져 있으면 "게임 종료 시에도 알림"이 켜져 있을 때만 울린다.
+//! - 같은 소리는 0.8초 안에 다시 울리지 않고, 서로 다른 소리는 하나가 끝난 뒤 0.5초 쉬고 차례로 울린다.
+//! - 전체 음소거·게임 종료 시 알림·기본 음량은 설정 묶음(8)에서 앱 설정으로 옮긴다. 그 전에는 꺼짐·꺼짐이다.
+
+use std::path::{Path, PathBuf};
+
+use gpui_kit::{App, BorrowAppContext as _, Global};
+use tw_core::sound_queue::{SoundQueue, SoundRequest, SoundThrottle, alert_sound_allowed};
+
+use crate::game_model::GameModel;
+
+/// 기본 알림음 (기존 `buffTimerSound` 기본값, 파일이 없을 때 대신 울린다)
+pub const DEFAULT_SOUND: &str = "orb.mp3";
+
+/// 실제로 소리를 내는 쪽. 테스트에서는 가짜로 바꾼다.
+pub trait SoundOutput {
+    fn play(&self, path: &Path, volume: u8) -> Result<(), String>;
+    fn playing(&self) -> bool;
+}
+
+pub struct SystemSound;
+impl SoundOutput for SystemSound {
+    fn play(&self, path: &Path, volume: u8) -> Result<(), String> {
+        tw_win32::play_sound(path, volume)
+    }
+    fn playing(&self) -> bool {
+        tw_win32::sound_playing()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SoundSettings {
+    pub master_mute: bool,
+    pub notify_when_game_closed: bool,
+}
+
+pub struct AlertSound {
+    output: Box<dyn SoundOutput>,
+    assets: PathBuf,
+    custom: PathBuf,
+    queue: SoundQueue,
+    throttle: SoundThrottle,
+    pub settings: SoundSettings,
+}
+impl Global for AlertSound {}
+
+/// 앱과 함께 배포하는 파일 폴더: `TWEAK_ASSETS_DIR`, 실행 파일 옆 `assets`, 개발 중이면 저장소의 `assets` 순서.
+pub fn assets_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("TWEAK_ASSETS_DIR") {
+        return PathBuf::from(dir);
+    }
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|p| p.join("assets")))
+        .filter(|d| d.is_dir())
+    {
+        return dir;
+    }
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
+}
+
+impl AlertSound {
+    pub fn new(output: Box<dyn SoundOutput>, assets: PathBuf, data_dir: &Path) -> Self {
+        Self {
+            output,
+            assets,
+            custom: data_dir.join("custom_sounds"),
+            queue: SoundQueue::default(),
+            throttle: SoundThrottle::default(),
+            settings: SoundSettings::default(),
+        }
+    }
+
+    pub fn init(data_dir: &Path, cx: &mut App) {
+        cx.set_global(Self::new(Box::new(SystemSound), assets_dir(), data_dir));
+    }
+
+    /// 울릴 파일 경로 (기존 `tw-sound` 프로토콜). 이름에 폴더가 섞여 있어도 파일 이름만 쓴다.
+    pub fn resolve(&self, file: &str) -> PathBuf {
+        let name = Path::new(file)
+            .file_name()
+            .map(|n| n.to_owned())
+            .unwrap_or_default();
+        let dir = if file.starts_with("custom_") {
+            self.custom.clone()
+        } else {
+            self.assets.join("sound")
+        };
+        let path = dir.join(name);
+        if path.is_file() {
+            path
+        } else {
+            self.assets.join("sound").join(DEFAULT_SOUND)
+        }
+    }
+
+    /// 실제 알림 소리를 차례에 넣는다. 울리지 않기로 했으면 false.
+    pub fn request(&mut self, sound: SoundRequest, game_on: bool, now: i64) -> bool {
+        if sound.file.is_empty()
+            || !alert_sound_allowed(
+                self.settings.master_mute,
+                game_on,
+                self.settings.notify_when_game_closed,
+            )
+            || !self.throttle.should_play(&sound.file, now)
+        {
+            return false;
+        }
+        if let Some(next) = self.queue.enqueue(sound) {
+            self.start(next);
+        }
+        true
+    }
+
+    /// 매 프레임: 앞 소리가 끝났으면 쉬었다가 다음을 울린다.
+    pub fn pump(&mut self, now: i64) {
+        let playing = self.output.playing();
+        if let Some(next) = self.queue.poll(now, playing) {
+            self.start(next);
+        }
+    }
+
+    fn start(&self, sound: SoundRequest) {
+        // 열지 못한 소리는 바로 끝난 것으로 보고 다음 프레임에 다음 소리로 넘어간다.
+        if let Err(e) = self.output.play(&self.resolve(&sound.file), sound.volume) {
+            eprintln!("[소리] {e}");
+        }
+    }
+}
+
+/// 실제 알림 소리 하나를 울린다 (게임 상태는 지금 게임 창으로 판단한다).
+pub fn play(file: &str, volume: u8, cx: &mut App) -> bool {
+    if !cx.has_global::<AlertSound>() {
+        return false;
+    }
+    let game_on = GameModel::global(cx).read(cx).game.is_some();
+    let now = crate::recording::now_ms();
+    cx.update_global::<AlertSound, _>(|s, _| {
+        s.request(
+            SoundRequest {
+                file: file.to_string(),
+                volume,
+            },
+            game_on,
+            now,
+        )
+    })
+}
+
+pub fn pump(cx: &mut App) {
+    if cx.has_global::<AlertSound>() {
+        let now = crate::recording::now_ms();
+        cx.update_global::<AlertSound, _>(|s, _| s.pump(now));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    use super::*;
+
+    #[derive(Clone, Default)]
+    struct Fake {
+        played: Rc<RefCell<Vec<(PathBuf, u8)>>>,
+        playing: Rc<RefCell<bool>>,
+    }
+    impl SoundOutput for Fake {
+        fn play(&self, path: &Path, volume: u8) -> Result<(), String> {
+            self.played.borrow_mut().push((path.to_path_buf(), volume));
+            *self.playing.borrow_mut() = true;
+            Ok(())
+        }
+        fn playing(&self) -> bool {
+            *self.playing.borrow()
+        }
+    }
+
+    fn req(file: &str) -> SoundRequest {
+        SoundRequest {
+            file: file.into(),
+            volume: 70,
+        }
+    }
+
+    #[test]
+    fn resolves_and_queues() {
+        let data = std::env::temp_dir().join("tweak-alert-sound-test");
+        let _ = std::fs::create_dir_all(data.join("custom_sounds"));
+        std::fs::write(data.join("custom_sounds/custom_a.mp3"), b"x").unwrap();
+        let fake = Fake::default();
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let mut s = AlertSound::new(Box::new(fake.clone()), assets.clone(), &data);
+        let orb = assets.join("sound").join(DEFAULT_SOUND);
+        assert_eq!(s.resolve("orb.mp3"), orb);
+        assert_eq!(s.resolve("없음.mp3"), orb);
+        assert_eq!(s.resolve("custom_없음.mp3"), orb);
+        assert_eq!(
+            s.resolve("custom_a.mp3"),
+            data.join("custom_sounds/custom_a.mp3")
+        );
+        assert_eq!(s.resolve("../custom_a.mp3"), orb);
+
+        // 게임이 꺼져 있으면 울리지 않는다
+        assert!(!s.request(req("orb.mp3"), false, 0));
+        assert!(s.request(req("orb.mp3"), true, 0));
+        // 같은 소리 0.8초 제한
+        assert!(!s.request(req("orb.mp3"), true, 500));
+        assert!(s.request(req("m3.mp3"), true, 500));
+        assert_eq!(fake.played.borrow().len(), 1);
+        // 첫 소리가 끝나고 0.5초 뒤 다음 소리
+        *fake.playing.borrow_mut() = false;
+        s.pump(1_000);
+        s.pump(1_400);
+        assert_eq!(fake.played.borrow().len(), 1);
+        s.pump(1_500);
+        assert_eq!(fake.played.borrow()[1].0, assets.join("sound/m3.mp3"));
+        s.settings.master_mute = true;
+        assert!(!s.request(req("voice_wow.wav"), true, 5_000));
+        let _ = std::fs::remove_dir_all(&data);
+    }
+}

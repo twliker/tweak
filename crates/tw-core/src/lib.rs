@@ -3,6 +3,7 @@
 //! 이 crate는 GPUI, `windows`, 네트워크·DB·직렬화 crate에 의존하지 않는다(문자열 처리용 `regex`, `unicode-normalization`만 쓴다). 플랫폼 구현은
 //! 바깥 crate(`tw-win32`, `tw-store` 등)가 여기의 trait를 구현하고, 조립은 `tw-app`의 `main`에서만 한다.
 
+pub mod buff_display;
 pub mod chat;
 pub mod files;
 pub mod game;
@@ -17,6 +18,7 @@ pub mod placement;
 pub mod position;
 pub mod settings;
 pub mod snap;
+pub mod sound_queue;
 pub mod tracker;
 pub mod trackers;
 pub mod xp_display;

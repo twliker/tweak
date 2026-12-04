@@ -3,7 +3,9 @@
 //! 이 파일은 조립(composition root)만 한다. 구체 구현(Win32, JSON 파일)을 고르는 곳은 여기뿐이고,
 //! 화면과 명령은 `tw-core`의 trait와 앱 내부 모듈만 본다.
 
+mod alert_sound;
 mod app_settings;
+mod buff_board;
 mod commands;
 mod feature;
 mod features;
@@ -60,6 +62,7 @@ fn main() {
             WindowRegistry::init(cx);
             GameModel::init(cx);
             recording::init(&data_dir(), cx);
+            alert_sound::AlertSound::init(&data_dir(), cx);
 
             let hotkeys = AppSettings::get(cx).hotkeys.clone();
             platform::start(

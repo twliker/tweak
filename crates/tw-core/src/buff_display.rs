@@ -1,0 +1,151 @@
+//! 버프 타이머 화면 표시 규칙 (기존 `game-overlay.html`의 버프 HUD, `buff-timer.html`의 활성 버프 목록,
+//! `buffTimerManager.ts`의 경고 문구).
+
+use crate::trackers::buff_timer::{BuffPhase, remaining_label};
+
+/// 게임 위 뱃지의 남은 시간: 1분 이상 `m:ss`, 미만 `Ns` (기존 `game-overlay.html`의 `formatMs`).
+pub fn badge_time(ms: i64) -> String {
+    let total = ceil_seconds(ms).max(0);
+    let (m, s) = (total / 60, total % 60);
+    if m > 0 {
+        format!("{m}:{s:02}")
+    } else {
+        format!("{s}s")
+    }
+}
+
+/// 버프 타이머 창의 남은 시간: `N시간 M분`, `M분 S초`, `S초`, 0 이하는 `0초` (기존 `buff-timer.html`의 `formatMs`).
+pub fn list_time(ms: i64) -> String {
+    if ms <= 0 {
+        return "0초".into();
+    }
+    let total = ceil_seconds(ms);
+    let (h, m, s) = (total / 3600, total % 3600 / 60, total % 60);
+    if h > 0 {
+        format!("{h}시간 {m}분")
+    } else if m > 0 {
+        format!("{m}분 {s}초")
+    } else {
+        format!("{s}초")
+    }
+}
+
+/// `Math.ceil(ms / 1000)` (음수는 0 쪽으로 올린다).
+fn ceil_seconds(ms: i64) -> i64 {
+    ms.div_euclid(1000) + i64::from(ms.rem_euclid(1000) != 0)
+}
+
+/// 이미지가 없을 때 뱃지에 쓰는 분류 (기존 `getCatClass`·`getCatLabel`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BuffCategory {
+    Exp,
+    Drop,
+    Stats,
+    Damage,
+    Utility,
+}
+
+impl BuffCategory {
+    pub fn of(buff_id: &str) -> Self {
+        if buff_id.starts_with("exp_") {
+            Self::Exp
+        } else if buff_id.starts_with("rare_") {
+            Self::Drop
+        } else if buff_id.starts_with("stat_") {
+            Self::Stats
+        } else if buff_id.starts_with("dmg_") {
+            Self::Damage
+        } else {
+            Self::Utility
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Exp => "E",
+            Self::Drop => "R",
+            Self::Stats => "S",
+            Self::Damage => "D",
+            Self::Utility => "U",
+        }
+    }
+
+    /// 글자 색 (기존 CSS `cat-*`의 color)
+    pub fn color(self) -> u32 {
+        match self {
+            Self::Exp => 0x4ade80,
+            Self::Drop => 0xc084fc,
+            Self::Stats => 0x60a5fa,
+            Self::Damage => 0xfb923c,
+            Self::Utility => 0x2dd4bf,
+        }
+    }
+}
+
+/// 링에 채울 비율 0~1 (기존 `remainingMs / durationMs`, 길이가 0이면 0).
+pub fn ring_fraction(remaining_ms: i64, duration_ms: i64) -> f32 {
+    if duration_ms > 0 {
+        (remaining_ms as f64 / duration_ms as f64).clamp(0., 1.) as f32
+    } else {
+        0.
+    }
+}
+
+/// 소리 알림과 알람 이력에 남기는 문구 (기존 `_triggerWarning`의 `label2`).
+pub fn warning_text(name: &str, warn_sec: i64, phase: BuffPhase) -> String {
+    if phase == BuffPhase::Warn2 {
+        format!("[임박] {name} 5초 전!")
+    } else {
+        format!("[경고] {name} {} 남음", remaining_label(warn_sec))
+    }
+}
+
+/// 화면 가운데 큰 알림은 "가운데 알림" 설정이 켜져 있고 5초 경고일 때만 띄운다.
+pub fn shows_center_alert(center_alert_enabled: bool, warn_sec: i64) -> bool {
+    center_alert_enabled && warn_sec == 5
+}
+
+/// 임박(warn2) 경고를 받은 뱃지의 깜빡임 투명도: 0~100ms 0.25, ~210ms 1, ~320ms 0.25, 그 뒤 1.
+pub fn flash_opacity(elapsed_ms: u128) -> f32 {
+    match elapsed_ms {
+        0..100 => 0.25,
+        100..210 => 1.,
+        210..320 => 0.25,
+        _ => 1.,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn times() {
+        assert_eq!(badge_time(61_000), "1:01");
+        assert_eq!(badge_time(59_001), "1:00");
+        assert_eq!(badge_time(4_200), "5s");
+        assert_eq!(badge_time(-10), "0s");
+        assert_eq!(list_time(3_600_000), "1시간 0분");
+        assert_eq!(list_time(61_500), "1분 2초");
+        assert_eq!(list_time(0), "0초");
+        assert_eq!(list_time(1), "1초");
+    }
+
+    #[test]
+    fn category_and_warning() {
+        assert_eq!(BuffCategory::of("rare_heart").label(), "R");
+        assert_eq!(BuffCategory::of("insight_elixir").label(), "U");
+        assert_eq!(
+            warning_text("경험의 심장", 60, BuffPhase::Warn1),
+            "[경고] 경험의 심장 1분 남음"
+        );
+        assert_eq!(
+            warning_text("경험의 심장", 5, BuffPhase::Warn2),
+            "[임박] 경험의 심장 5초 전!"
+        );
+        assert!(shows_center_alert(true, 5) && !shows_center_alert(true, 10));
+        assert_eq!(ring_fraction(30, 0), 0.);
+        assert_eq!(ring_fraction(50, 100), 0.5);
+        assert_eq!([0, 150, 250, 400].map(flash_opacity), [0.25, 1., 0.25, 1.]);
+    }
+}

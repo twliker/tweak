@@ -31,6 +31,17 @@ pub enum OverlayPlacement {
     Movable(RelativePosition),
 }
 
+/// 오버레이 창을 마우스가 통과하는지.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClickMode {
+    /// 전역 클릭 투과(Ctrl+Shift+T)를 따른다 (옮길 수 있는 HUD)
+    FollowsGlobal,
+    /// 늘 누를 수 있다 (Dock)
+    Never,
+    /// 늘 통과한다 (화면 가운데 알림처럼 게임 조작을 막으면 안 되는 것)
+    Always,
+}
+
 /// 오버레이 창 설정. 크기는 논리 픽셀이다.
 #[derive(Clone, Copy)]
 pub struct OverlaySpec {
@@ -38,8 +49,7 @@ pub struct OverlaySpec {
     pub width: f32,
     pub height: f32,
     pub placement: OverlayPlacement,
-    /// 전역 클릭 투과(Ctrl+Shift+T)를 따를지
-    pub follows_click_through: bool,
+    pub click: ClickMode,
 }
 
 /// 게임 창 기준 오버레이 영역 (물리 픽셀).
@@ -97,13 +107,17 @@ pub fn open<V: Render>(
         let model = GameModel::global(cx);
         if let Some(overlay) = overlay {
             overlay.prepare();
-            let click_through = spec.follows_click_through && model.read(cx).click_through;
+            let click_through = match spec.click {
+                ClickMode::FollowsGlobal => model.read(cx).click_through,
+                ClickMode::Never => false,
+                ClickMode::Always => true,
+            };
             overlay.set_click_through(click_through);
             cx.update_global::<WindowRegistry, _>(|reg, _| {
                 reg.register_overlay(OverlayEntry {
                     feature: spec.feature,
                     window: overlay,
-                    follows_click_through: spec.follows_click_through,
+                    follows_click_through: spec.click == ClickMode::FollowsGlobal,
                 })
             });
         }

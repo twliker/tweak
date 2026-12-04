@@ -1,0 +1,350 @@
+//! 게임 위 버프 타이머 HUD (기존 `game-overlay.html`의 `#buff-hud`).
+//!
+//! 기능 계약
+//! - 활성 버프마다 36×36 뱃지: 버프 그림(없으면 분류 글자 E·R·S·D·U), 아래쪽 남은 시간(`m:ss`·`Ns`),
+//!   둘레 링(남은 비율, 12시 방향에서 시계 방향). 남은 시간이 짧은 순서다.
+//! - 단계 색: 보통은 보라, 사용자 경고 시간 이내(warn1)는 노랑, 5초 이내(warn2)는 빨강으로 테두리가 맥박친다.
+//!   임박 경고를 받으면 뱃지가 0.32초 동안 깜빡인다.
+//! - 위쪽에 단축키 안내(C+S+B 숨기기, C+S+E 모두 지우기).
+//! - 버프가 있고 숨기지 않았을 때만 창이 있다(빈 창이 게임 클릭을 막지 않게). 기본 위치는 게임 창 왼쪽 아래에서
+//!   오른쪽으로 350(기존 `buffTimerHudPos`). 버프가 보일 때 끌어 옮길 수 있다.
+//! - 이름 풍선 도움말은 창이 작아 잘리므로 버프 타이머 창 목록으로 대신한다.
+
+use std::f32::consts::PI;
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use std::time::Instant;
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::buff_display::{BuffCategory, badge_time, flash_opacity, ring_fraction};
+use tw_core::trackers::buff_timer::{BuffPhase, BuffState};
+use tw_core::{GameCorner, RelativePosition};
+
+use crate::alert_sound::assets_dir;
+use crate::feature::{Feature, FeatureId};
+use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
+use crate::recording::RecordingModel;
+use crate::window_registry::WindowRegistry;
+
+pub const ID: FeatureId = FeatureId("buff-hud");
+const WIDTH: f32 = 340.;
+const HEIGHT: f32 = 124.;
+const BADGE: f32 = 36.;
+/// 링까지 포함한 칸 (기존 inset -3px)
+const CELL: f32 = 42.;
+const RING_R: f32 = 18.;
+
+pub struct BuffHud;
+
+impl Feature for BuffHud {
+    fn id(&self) -> FeatureId {
+        ID
+    }
+    fn title(&self) -> &'static str {
+        "버프 타이머 HUD"
+    }
+    fn show_in_dock(&self) -> bool {
+        false
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let spec = OverlaySpec {
+            feature: ID,
+            width: WIDTH,
+            height: HEIGHT,
+            placement: OverlayPlacement::Movable(RelativePosition::new(
+                GameCorner::BottomLeft,
+                350,
+                -(HEIGHT as i32),
+            )),
+            click: ClickMode::FollowsGlobal,
+        };
+        overlay::open(spec, cx, |_, cx| cx.new(BuffHudView::new))
+    }
+}
+
+/// 매 프레임: 버프 HUD·가운데 알림 창을 상태에 맞춰 열고 닫는다.
+pub fn sync(cx: &mut App) {
+    let (hud, alerts) = {
+        let b = &RecordingModel::global(cx).read(cx).buffs;
+        (b.wants_hud(), b.wants_alerts())
+    };
+    for (id, want) in [(ID, hud), (super::buff_alert::ID, alerts)] {
+        if want != cx.global::<WindowRegistry>().is_open(id) {
+            // 닫는 중인 창은 다음 프레임에 목록에서 빠진다. 그 사이 다시 닫으려는 실패는 무시한다.
+            let _ = WindowRegistry::toggle(id, cx);
+        }
+    }
+}
+
+/// `assets/img/buffs/…` 그림의 실제 경로. 없으면 분류 글자로 대신한다.
+pub fn buff_image(image: &str) -> Option<PathBuf> {
+    let rel = image.trim();
+    if rel.is_empty() {
+        return None;
+    }
+    let path = assets_dir().join(rel.strip_prefix("assets/").unwrap_or(rel));
+    path.is_file().then_some(path)
+}
+
+pub struct BuffHudView {
+    model: Entity<RecordingModel>,
+    _observe: Subscription,
+}
+
+impl BuffHudView {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        let model = RecordingModel::global(cx);
+        let observe = cx.observe(&model, |_, _, cx| cx.notify());
+        Self {
+            model,
+            _observe: observe,
+        }
+    }
+}
+
+fn rgba(hex: u32, a: f32) -> Rgba {
+    let mut c = gpui_kit::rgb(hex);
+    c.a = a;
+    c
+}
+
+/// 단계별 링·글자·테두리·물들임 색 (기존 CSS `phase-*`).
+struct PhaseColors {
+    ring: Rgba,
+    time: Rgba,
+    border: Rgba,
+    tint: Option<Rgba>,
+}
+
+fn phase_colors(phase: BuffPhase, pulse: f32) -> PhaseColors {
+    match phase {
+        BuffPhase::Normal => PhaseColors {
+            ring: rgba(0xa855f7, 0.75),
+            time: rgba(0xe2e8f0, 1.),
+            border: rgba(0xffffff, 0.08),
+            tint: None,
+        },
+        BuffPhase::Warn1 => PhaseColors {
+            ring: rgba(0xeab308, 0.9),
+            time: rgba(0xfbbf24, 1.),
+            border: rgba(0xeab308, 0.65),
+            tint: Some(rgba(0xeab308, 0.07)),
+        },
+        BuffPhase::Warn2 => PhaseColors {
+            ring: rgba(0xef4444, 1.),
+            time: rgba(0xf87171, 1.),
+            // 기존 badge-danger-pulse: 테두리 0.55 ↔ 1.0 (0.65초)
+            border: rgba(0xef4444, 0.55 + 0.45 * pulse),
+            tint: Some(rgba(0xef4444, 0.1)),
+        },
+    }
+}
+
+/// 0.65초 주기 0→1→0 (앱 시작부터 잰다).
+fn pulse(now: Instant) -> f32 {
+    static ORIGIN: OnceLock<Instant> = OnceLock::new();
+    let origin = *ORIGIN.get_or_init(Instant::now);
+    let t = now.saturating_duration_since(origin).as_secs_f32() / 0.65;
+    0.5 - 0.5 * (t * 2. * PI).cos()
+}
+
+/// 원 둘레 점들 (12시에서 시계 방향으로 `fraction`만큼).
+fn arc_points(center: Point<Pixels>, r: f32, fraction: f32) -> Vec<Point<Pixels>> {
+    let steps = ((48. * fraction).ceil() as usize).max(1);
+    (0..=steps)
+        .map(|i| {
+            let a = -PI / 2. + 2. * PI * fraction * i as f32 / steps as f32;
+            point(center.x + px(r * a.cos()), center.y + px(r * a.sin()))
+        })
+        .collect()
+}
+
+fn ring(fraction: f32, color: Rgba) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let center = bounds.center();
+            let mut track = PathBuilder::stroke(px(2.));
+            let full = arc_points(center, RING_R, 1.);
+            track.move_to(full[0]);
+            for p in &full[1..] {
+                track.line_to(*p);
+            }
+            if let Ok(path) = track.build() {
+                window.paint_path(path, rgba(0xffffff, 0.06));
+            }
+            if fraction > 0. {
+                let pts = arc_points(center, RING_R, fraction);
+                let mut fill = PathBuilder::stroke(px(2.));
+                fill.move_to(pts[0]);
+                for p in &pts[1..] {
+                    fill.line_to(*p);
+                }
+                if let Ok(path) = fill.build() {
+                    window.paint_path(path, color);
+                }
+            }
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size(px(CELL))
+}
+
+fn badge(state: &BuffState, opacity: f32, pulse: f32) -> Div {
+    let colors = phase_colors(state.phase, pulse);
+    let category = BuffCategory::of(&state.buff_id);
+    let icon = match buff_image(&state.image) {
+        Some(path) => div()
+            .absolute()
+            .inset_0()
+            .child(img(path).size_full().object_fit(ObjectFit::Cover)),
+        None => div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgba(category.color(), 0.22))
+            .text_color(rgba(category.color(), 1.))
+            .text_xs()
+            .font_weight(FontWeight::BLACK)
+            .child(category.label()),
+    };
+    div()
+        .relative()
+        .size(px(CELL))
+        .flex_shrink_0()
+        .opacity(opacity)
+        .child(
+            div()
+                .absolute()
+                .top(px(3.))
+                .left(px(3.))
+                .size(px(BADGE))
+                .rounded(px(9.))
+                .overflow_hidden()
+                .border_1()
+                .border_color(colors.border)
+                .bg(rgba(0x0f121e, 0.92))
+                .child(icon)
+                .when_some(colors.tint, |el, tint| {
+                    el.child(div().absolute().inset_0().bg(tint))
+                })
+                .child(
+                    div()
+                        .absolute()
+                        .bottom_0()
+                        .left_0()
+                        .right_0()
+                        .h(px(BADGE / 2.))
+                        .flex()
+                        .items_end()
+                        .justify_center()
+                        .pb(px(3.))
+                        .bg(linear_gradient(
+                            180.,
+                            linear_color_stop(rgba(0x05050f, 0.), 0.),
+                            linear_color_stop(rgba(0x05050f, 0.85), 1.),
+                        ))
+                        .child(
+                            div()
+                                .text_size(px(9.))
+                                .line_height(px(9.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(colors.time)
+                                .child(badge_time(state.remaining_ms)),
+                        ),
+                ),
+        )
+        .child(ring(
+            ring_fraction(state.remaining_ms, state.duration_ms),
+            colors.ring,
+        ))
+}
+
+fn shortcut(label: &'static str) -> Div {
+    div()
+        .px(px(4.5))
+        .py(px(1.))
+        .rounded(px(4.))
+        .text_size(px(10.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgba(0xe2e8f0, 0.85))
+        .bg(rgba(0x0f172a, 0.65))
+        .border_1()
+        .border_color(rgba(0xffffff, 0.16))
+        .child(label)
+}
+
+impl Render for BuffHudView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let board = &self.model.read(cx).buffs;
+        let now = Instant::now();
+        let p = pulse(now);
+        let animating =
+            !board.flashes.is_empty() || board.states.iter().any(|s| s.phase == BuffPhase::Warn2);
+        if animating {
+            window.request_animation_frame();
+        }
+        let badges: Vec<Div> = board
+            .states
+            .iter()
+            .map(|s| {
+                let opacity = board
+                    .flash_elapsed(&s.buff_id, now)
+                    .map_or(1., |e| flash_opacity(e.as_millis()));
+                badge(s, opacity, p)
+            })
+            .collect();
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .justify_end()
+            .gap_1()
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap_1()
+                    .child(shortcut("C+S+B"))
+                    .child(shortcut("C+S+E")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .flex_wrap()
+                    .items_start()
+                    .gap(px(10.))
+                    .children(badges),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::{point, px};
+
+    use super::{arc_points, buff_image};
+
+    #[test]
+    fn arc_starts_at_noon_and_goes_clockwise() {
+        let c = point(px(21.), px(21.));
+        let pts = arc_points(c, 18., 0.25);
+        let (first, last) = (pts[0], *pts.last().unwrap());
+        assert!((f32::from(first.x) - 21.).abs() < 1e-3 && (f32::from(first.y) - 3.).abs() < 1e-3);
+        // 4분의 1이면 3시 방향
+        assert!((f32::from(last.x) - 39.).abs() < 1e-3 && (f32::from(last.y) - 21.).abs() < 1e-3);
+    }
+
+    #[test]
+    fn images_resolve_from_assets() {
+        assert!(buff_image("assets/img/buffs/경험의심장.png").is_some());
+        assert!(buff_image("").is_none());
+        assert!(buff_image("assets/img/buffs/없음.png").is_none());
+    }
+}

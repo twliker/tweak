@@ -399,6 +399,15 @@ mod tests {
         let s = JsonSettingsFile::new(dir.file()).load().settings;
         let chords: Vec<_> = s.hotkeys.iter().map(|(_, c)| c.to_string()).collect();
         // 두 번째 동작은 저장값과 기본값이 모두 겹치므로 등록하지 않는다. 저장하지 않은 동작은 기본값이다.
-        assert_eq!(chords, vec!["Ctrl+Shift+D", "Ctrl+Shift+Z", "Ctrl+Shift+X"]);
+        assert_eq!(
+            chords,
+            vec![
+                "Ctrl+Shift+D",
+                "Ctrl+Shift+Z",
+                "Ctrl+Shift+X",
+                "Ctrl+Shift+B",
+                "Ctrl+Shift+E"
+            ]
+        );
     }
 }

@@ -6,7 +6,8 @@
 //! - 앱을 켤 때마다 프로필 선택 대기로 시작한다(기존 앱과 같다). 게임이 켜지면 선택 창을 연다.
 //! - 1초마다: 게임 상태 전달, 채팅 로그 주기 확인과 감시 타이머, 기록 다시 시도, HUD 틱. 1분마다 HUD 상태를 저장한다.
 //! - 저장소·엔진은 앱이 끝날 때까지 산다(`'static`). 화면은 [`RecordingModel`]만 구독하고, 동작은 [`with_engine`]으로 한다.
-//! - 이 단계에서 아직 하지 않는 것: 인터넷 시각 보정(PC 시계를 쓴다), 폴더 이벤트 감시(1초 주기 확인으로 대신), 소리·데스크톱 알림.
+//! - 버프 경고는 프로필의 버프 알림 설정에 따라 화면 알림·알람 이력·소리로 낸다([`crate::buff_board`]).
+//! - 이 단계에서 아직 하지 않는 것: 인터넷 시각 보정(PC 시계를 쓴다), 폴더 이벤트 감시(1초 주기 확인으로 대신), 버프 밖의 소리·데스크톱 알림.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -22,7 +23,7 @@ use tw_core::trackers::buff_timer::BuffSettings;
 use tw_core::trackers::efficiency::EfficiencyWarning;
 use tw_core::trackers::xp_session::{QuestType, XpEffect, XpSettings, XpStats};
 use tw_store::checklist::validate_default_items;
-use tw_store::diary::DiaryDb;
+use tw_store::diary::{AlarmMeta, DiaryDb};
 use tw_store::hud::{
     Hud, HudEnv, HudEvent, HudProgress, HudRuntime, HudSettings, HudSink, parse_buffs,
 };
@@ -38,8 +39,12 @@ use tw_store::profiles::{
 };
 use tw_store::recording::{ChecklistSession, DiaryRecorder, RecordNotifier};
 
+use crate::alert_sound::{self, DEFAULT_SOUND};
+use crate::buff_board::{BuffAlertSettings, BuffBoard, warning_actions};
 use crate::game_model::GameModel;
 
+/// 버프 알림음 음량 (기존 `buffTimerVolume` 기본값)
+const BUFF_SOUND_VOLUME: u8 = 70;
 const BUFFS_JSON: &str = include_str!("../../../assets/data/buffs.json");
 const CONTENTS_JSON: &str = include_str!("../../../assets/data/contents.json");
 const CONTENTS_META_JSON: &str = include_str!("../../../assets/data/contents.meta.json");
@@ -108,6 +113,8 @@ pub struct RecordingModel {
     pub essence_alert: Option<Instant>,
     /// 진행 중인 도전과제
     pub quest: Option<QuestView>,
+    /// 버프 타이머 HUD·알림
+    pub buffs: BuffBoard,
 }
 
 /// 진행 중인 도전과제.
@@ -146,6 +153,7 @@ impl RecordingModel {
             HudEvent::Xp(XpEffect::QuestComplete { .. } | XpEffect::QuestCancelled) => {
                 self.quest = None
             }
+            HudEvent::Buffs(states) => self.buffs.states = states,
             _ => {}
         }
     }
@@ -309,7 +317,9 @@ pub struct Engine {
     pub live: Rc<LiveChat<'static>>,
     pub hud: Rc<Hud>,
     pub store: &'static ProfileStore<'static>,
+    db: &'static DiaryDb,
     env: Rc<Env>,
+    buff_alerts: BuffAlertSettings,
     defaults: serde_json::Map<String, Value>,
     ui: Rc<UiQueue>,
     game_pid: Rc<Cell<Option<u32>>>,
@@ -414,7 +424,9 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         live,
         hud,
         store,
+        db,
         env,
+        buff_alerts: BuffAlertSettings::from_values(&options.defaults.values),
         defaults: options.defaults.values.clone(),
         ui,
         game_pid,
@@ -572,6 +584,8 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let (state, pid) = game_state(cx);
     let open_selection;
     let hud_events;
+    let mut warnings = Vec::new();
+    let mut sounds = 0;
     let mut errors: Vec<String> = Vec::new();
     let changed = {
         let handle = cx.global::<EngineHandle>();
@@ -659,6 +673,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                     .and_then(|id| engine.store.projection(id).ok())
                     .map_or_else(|| engine.defaults.clone(), |p| p.values);
                 *engine.env.settings.borrow_mut() = hud_settings(&values);
+                engine.buff_alerts = BuffAlertSettings::from_values(&values);
             }
             engine.hud.tick();
             if Instant::now() >= engine.next_checkpoint {
@@ -670,8 +685,29 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         }
         open_selection = engine.ui.open_selection.replace(false);
         hud_events = std::mem::take(&mut *engine.ui.hud.borrow_mut());
+        // 버프 경고: 소리 알림이면 알람 이력에 남기고 소리를 울린다 (기존 `_triggerWarning`).
+        for event in &hud_events {
+            if let HudEvent::BuffWarning(w) = event {
+                let actions = warning_actions(w, engine.buff_alerts);
+                if let Some(text) = &actions.sound {
+                    engine.db.add_alarm_log(
+                        "buff",
+                        "버프 타이머 알림",
+                        text,
+                        &AlarmMeta::default(),
+                        now_ms(),
+                    );
+                    sounds += 1;
+                }
+                warnings.push((w.clone(), actions));
+            }
+        }
         poll || engine.ui.changed.replace(false) || !hud_events.is_empty()
     };
+    for _ in 0..sounds {
+        // 버프 알림음·음량 설정(`buffTimerSound`·`buffTimerVolume`)은 설정 묶음(8)에서 옮긴다.
+        alert_sound::play(DEFAULT_SOUND, BUFF_SOUND_VOLUME, cx);
+    }
     for e in &errors {
         eprintln!("[기록] {e}");
     }
@@ -680,6 +716,10 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         model.update(cx, |m, _| {
             for event in hud_events {
                 m.apply(event);
+            }
+            let at = Instant::now();
+            for (w, actions) in &warnings {
+                m.buffs.show_warning(w, actions, at);
             }
         });
     }
@@ -739,6 +779,48 @@ pub fn xp_command(command: XpCommand, cx: &mut App) -> Result<bool, String> {
         active
     });
     result.ok_or_else(|| "기록 엔진이 준비되지 않았습니다.".to_string())
+}
+
+/// 버프 지우기 동작.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BuffCommand {
+    /// 모든 버프 (Ctrl+Shift+E, 기존 `clearAllBuffs`)
+    ClearAll,
+    /// 버프 하나 (버프 타이머 창의 지우기 단추, 기존 `deactivateBuff`)
+    Deactivate(String),
+}
+
+/// 버프를 지운다. 바뀐 목록은 다음 프레임에 화면에 반영된다.
+pub fn buff_command(command: BuffCommand, cx: &mut App) -> Result<(), String> {
+    with_engine(cx, |engine| {
+        engine.hud.update(|t, env| {
+            let events = match &command {
+                BuffCommand::ClearAll => t.clear_all_buffs(env),
+                BuffCommand::Deactivate(id) => t.deactivate_buff(id, env),
+            };
+            ((), events)
+        })
+    })
+    .ok_or_else(|| "기록 엔진이 준비되지 않았습니다.".to_string())
+}
+
+/// 버프 HUD 숨기기·보이기 (Ctrl+Shift+B). 켜짐·꺼짐 안내를 띄운다.
+pub fn toggle_buff_hud(cx: &mut App) {
+    RecordingModel::global(cx).update(cx, |m, cx| {
+        m.buffs.toggle_hidden(Instant::now());
+        cx.notify();
+    });
+}
+
+/// 매 프레임: 다 보인 버프 알림을 지운다.
+pub fn prune_buff_notices(cx: &mut App) {
+    let model = RecordingModel::global(cx);
+    let now = Instant::now();
+    model.update(cx, |m, cx| {
+        if m.buffs.prune(now) {
+            cx.notify();
+        }
+    });
 }
 
 /// 앱 종료 전: HUD 상태를 저장하고 감시를 멈춘다.

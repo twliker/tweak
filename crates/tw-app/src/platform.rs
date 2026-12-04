@@ -137,6 +137,9 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     if crate::recording::tick(poll, cx) {
         commands.push(Command::OpenFeature(crate::features::profile_select::ID));
     }
+    crate::recording::prune_buff_notices(cx);
+    crate::features::buff_hud::sync(cx);
+    crate::alert_sound::pump(cx);
     commands.extend(Tray::drain_commands(cx));
     for command in commands {
         commands::run(command, cx);

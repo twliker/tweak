@@ -6,7 +6,7 @@ use tw_core::{GameCorner, RelativePosition, ZOrderState};
 
 use crate::feature::{Feature, FeatureId};
 use crate::game_model::GameModel;
-use crate::overlay::{self, OverlayPlacement, OverlaySpec};
+use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::recording::RecordingModel;
 use crate::theme;
 
@@ -32,7 +32,7 @@ impl Feature for StatusHud {
                 -324,
                 48,
             )),
-            follows_click_through: true,
+            click: ClickMode::FollowsGlobal,
         };
         overlay::open(spec, cx, |_, cx| {
             let model = GameModel::global(cx);

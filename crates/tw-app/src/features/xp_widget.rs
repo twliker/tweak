@@ -12,7 +12,7 @@ use tw_core::{GameCorner, RelativePosition};
 
 use super::xp_view::{quest_text, widget_text};
 use crate::feature::{Feature, FeatureId};
-use crate::overlay::{self, OverlayPlacement, OverlaySpec};
+use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::recording::RecordingModel;
 use crate::theme;
 
@@ -42,7 +42,7 @@ impl Feature for XpWidget {
                 200,
                 -(HEIGHT as i32),
             )),
-            follows_click_through: true,
+            click: ClickMode::FollowsGlobal,
         };
         overlay::open(spec, cx, |_, cx| cx.new(XpWidgetView::new))
     }
