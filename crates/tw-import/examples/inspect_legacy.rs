@@ -9,6 +9,7 @@ use rusqlite::Connection;
 use tw_core::local_time::FixedOffset;
 use tw_import::backup::backup_folder;
 use tw_import::install::{decide, fingerprint, install, read_device_id, summarize};
+use tw_import::settings::{apply_hotkeys, import_settings, preserved_config};
 use tw_import::snapshot::snapshot_database;
 use tw_import::sources::{SourceRoots, find_sources};
 use tw_import::{ProcessProbe, old_app_running};
@@ -104,11 +105,50 @@ fn install_flow(
         "같은 원본 다시 가져오기 판단: {:?}",
         decide(&target, &fp).unwrap()
     );
+    settings_step(&source.dir, &target);
+    println!(
+        "설정 뒤 다시 가져오기 판단: {:?}",
+        decide(&target, &fp).unwrap()
+    );
+}
+
+/// 설정 보관·사운드·폰트·단축키 (원본 설정 파일은 읽기만 한다).
+fn settings_step(source: &std::path::Path, target: &std::path::Path) {
+    match import_settings(source, target, None) {
+        Ok(r) => println!(
+            "설정: 보관 {}개, 뺀 키 {}개, 읽지 못한 파일 {}개, 사운드 {}개, 폰트 {}개",
+            r.preserved.len(),
+            r.dropped_keys.len(),
+            r.unreadable.len(),
+            r.sounds,
+            r.fonts
+        ),
+        Err(e) => println!("설정 가져오기 실패: {e}"),
+    }
+    if let Some(config) = preserved_config(target) {
+        let keys = config.as_object().map_or(0, |m| m.len());
+        let (next, notes) = apply_hotkeys(&tw_core::default_bindings(), &config);
+        let changed = next
+            .iter()
+            .filter(|b| !tw_core::default_bindings().contains(b))
+            .count();
+        println!(
+            "보관한 설정 키 {keys}개, 단축키 기본값과 다른 것 {changed}개, 옮기지 못한 단축키 {}개",
+            notes.len()
+        );
+    }
 }
 
 fn main() {
     let work = PathBuf::from(std::env::args().nth(1).expect("작업 폴더를 넘겨 주세요"));
     let sources = find_sources(&SourceRoots::from_env());
+    if std::env::var_os("SETTINGS_ONLY").is_some() {
+        if let Some(source) = sources.iter().find(|s| s.has_config) {
+            settings_step(&source.dir, &work.join("TWeak"));
+            let _ = std::fs::remove_dir_all(work.join("TWeak"));
+        }
+        return;
+    }
     println!("후보 {}개", sources.len());
     for s in &sources {
         println!(

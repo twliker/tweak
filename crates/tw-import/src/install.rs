@@ -224,9 +224,12 @@ pub fn install(
                 fs::copy(&from, dir.join(&name))?;
             }
         }
-        let device = target.join("device-state.json");
-        if device.is_file() {
-            fs::copy(&device, dir.join("device-state.json"))?;
+        // 기기 ID와 TWeak 설정(단축키·위치)도 함께 남긴다. 설정 가져오기가 단축키를 바꿀 수 있다.
+        for name in ["device-state.json", "settings.json"] {
+            let file = target.join(name);
+            if file.is_file() {
+                fs::copy(&file, dir.join(name))?;
+            }
         }
         Some(dir)
     } else {
