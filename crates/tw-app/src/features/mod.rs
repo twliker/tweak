@@ -4,6 +4,7 @@
 pub mod dock;
 pub mod hud;
 pub mod lab;
+pub mod profile_select;
 pub mod settings;
 pub mod webview;
 
@@ -11,6 +12,7 @@ use crate::feature::FeatureRegistry;
 
 pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(hud::StatusHud);
+    registry.register(profile_select::ProfileSelect);
     registry.register(lab::Lab);
     registry.register(webview::GpuiKitPage);
     registry.register(settings::SettingsPanel);

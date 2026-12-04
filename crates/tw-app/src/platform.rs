@@ -64,6 +64,7 @@ pub fn start(mut platform: Platform, cx: &mut App) {
             }
             let quit = cx.update(|cx| tick(&mut platform, &model, poll, cx));
             if quit {
+                cx.update(crate::recording::shutdown);
                 platform.zorder.release();
                 drop(platform);
                 cx.update(|cx| cx.quit());
@@ -133,6 +134,9 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
         }
     }
 
+    if crate::recording::tick(poll, cx) {
+        commands.push(Command::OpenFeature(crate::features::profile_select::ID));
+    }
     commands.extend(Tray::drain_commands(cx));
     for command in commands {
         commands::run(command, cx);

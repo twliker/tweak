@@ -11,6 +11,8 @@
 //! - 회귀: `tests/profile_golden.rs` (기존 ApplicationData를 실제 SQLite로 돌린 결과와 비교).
 
 mod capture;
+pub mod create;
+pub mod device_selection;
 pub mod keys;
 pub mod lifecycle;
 mod log_source;
@@ -29,6 +31,7 @@ use serde_json::{Map, Value};
 use crate::diary::{DiaryDb, DiaryError};
 use crate::js;
 
+pub use create::{DEFAULT_PROFILE_ID, create_new_store, parse_profile_defaults};
 pub use log_source::{log_fingerprint, sync_state_key};
 pub use pending_events::{
     ApplyPending, BatchOutcome, EventDurability, EventRecordState, PendingCursor, PendingEvent,

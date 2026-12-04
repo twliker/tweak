@@ -10,6 +10,7 @@ mod features;
 mod game_model;
 mod overlay;
 mod platform;
+mod recording;
 mod theme;
 mod tray;
 mod window_registry;
@@ -29,6 +30,10 @@ use crate::window_registry::WindowRegistry;
 
 /// 사용자 데이터 폴더 (`%APPDATA%\TWeak`). 기존 TW-Overlay(`%APPDATA%\twOverlay`)와 겹치지 않는다.
 fn data_dir() -> PathBuf {
+    // 개발 확인용으로 `TWEAK_DATA_DIR`을 주면 그 폴더를 쓴다.
+    if let Some(dir) = std::env::var_os("TWEAK_DATA_DIR") {
+        return PathBuf::from(dir);
+    }
     std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(std::env::temp_dir)
@@ -54,6 +59,7 @@ fn main() {
             cx.set_global(features);
             WindowRegistry::init(cx);
             GameModel::init(cx);
+            recording::init(&data_dir(), cx);
 
             let hotkeys = AppSettings::get(cx).hotkeys.clone();
             platform::start(

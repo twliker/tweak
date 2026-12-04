@@ -7,6 +7,7 @@ use tw_core::{GameCorner, HotkeyAction, RelativePosition, ZOrderState};
 use crate::feature::{Feature, FeatureId};
 use crate::game_model::GameModel;
 use crate::overlay::{self, OverlayPlacement, OverlaySpec};
+use crate::recording::RecordingModel;
 use crate::theme;
 
 pub const ID: FeatureId = FeatureId("status-hud");
@@ -24,7 +25,7 @@ impl Feature for StatusHud {
         let spec = OverlaySpec {
             feature: ID,
             width: 300.,
-            height: 150.,
+            height: 230.,
             // 게임 오른쪽 위에서 HUD 너비 + 여백 24만큼 왼쪽, 48 아래 (기존 기본 위치)
             placement: OverlayPlacement::Movable(RelativePosition::new(
                 GameCorner::TopRight,
@@ -42,15 +43,21 @@ impl Feature for StatusHud {
 
 struct HudView {
     model: Entity<GameModel>,
+    recording: Entity<RecordingModel>,
     _observe: Subscription,
+    _recording: Subscription,
 }
 
 impl HudView {
     fn new(model: Entity<GameModel>, cx: &mut Context<Self>) -> Self {
         let observe = cx.observe(&model, |_, _, cx| cx.notify());
+        let recording = RecordingModel::global(cx);
+        let observe_recording = cx.observe(&recording, |_, _, cx| cx.notify());
         Self {
             model,
+            recording,
             _observe: observe,
+            _recording: observe_recording,
         }
     }
 }
@@ -90,6 +97,39 @@ impl Render for HudView {
             format!("{} 단축키를 다른 프로그램이 쓰고 있습니다", keys.join(", "))
         });
 
+        let r = self.recording.read(cx);
+        let record = if let Some(reason) = &r.unavailable {
+            format!("기록 꺼짐 · {reason}")
+        } else {
+            match (r.active_name(), r.selection_required) {
+                (Some(name), false) => format!(
+                    "기록 중 · {}",
+                    if name.is_empty() {
+                        "(이름 없음)"
+                    } else {
+                        name
+                    }
+                ),
+                _ => "프로필 선택 대기 · 게임이 켜지면 고릅니다".into(),
+            }
+        };
+        let log = match (&r.live_file, &r.chat_log_dir) {
+            (Some(file), _) => format!("채팅 로그 · {file}"),
+            (None, Some(dir)) => format!("채팅 로그 기다리는 중 · {}", dir.display()),
+            (None, None) => "채팅 로그 폴더를 찾지 못했습니다".into(),
+        };
+        let xp = r.xp.as_ref().map(|x| {
+            format!(
+                "경험치 {} · 분당 {} · 처치 {}{}",
+                x.total,
+                x.epm,
+                x.kills,
+                if x.is_active { "" } else { " · 측정 멈춤" }
+            )
+        });
+        let last = r.last_event.clone();
+        let record_error = r.error.clone();
+
         div()
             .size_full()
             .flex()
@@ -121,6 +161,27 @@ impl Render for HudView {
                     .text_color(theme::text_secondary())
                     .child(zorder_label(m.zorder)),
             )
+            .child(div().text_xs().text_color(theme::brand()).child(record))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme::text_secondary())
+                    .child(log),
+            )
+            .when_some(xp, |el, x| {
+                el.child(div().text_xs().text_color(theme::text_secondary()).child(x))
+            })
+            .when_some(last, |el, e| {
+                el.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme::text_secondary())
+                        .child(format!("마지막 로그 · {e}")),
+                )
+            })
+            .when_some(record_error, |el, e| {
+                el.child(div().text_xs().text_color(theme::danger()).child(e))
+            })
             .when_some(hotkey_error, |el, message| {
                 el.child(div().text_xs().text_color(theme::danger()).child(message))
             })

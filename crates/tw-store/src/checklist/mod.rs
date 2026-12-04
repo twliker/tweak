@@ -21,6 +21,8 @@ use tw_core::local_time::LocalOffset;
 pub use defaults::{
     DefaultsError, load_default_items, merge_with_defaults, validate_default_items,
 };
+/// JS `undefined` 자리를 뺀 값 (`JSON.stringify`와 같은 결과).
+pub(crate) use model::materialize;
 pub use model::{
     DiaryHomeworkStats, ResetEntry, calculate_diary_homework_stats, get_next_homework_reset_at,
     is_pending_homework_expired, merge_homework_completed_state, merge_pending_homework_event,

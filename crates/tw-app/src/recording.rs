@@ -1,0 +1,631 @@
+//! 기록 엔진: 프로필 저장소, 기록 경로, 실시간 채팅 로그 감시, HUD 추적기를 앱에 조립한다.
+//!
+//! 기능 계약
+//! - 저장소는 `%APPDATA%\TWeak\app-data.db`다. 없으면 새 사용자 저장소를 만든다(기존 앱 첫 실행과 같은 내용).
+//!   데이터 가져오기(3단계)로 기존 데이터를 넣었으면 그것을 그대로 연다.
+//! - 앱을 켤 때마다 프로필 선택 대기로 시작한다(기존 앱과 같다). 게임이 켜지면 선택 창을 연다.
+//! - 1초마다: 게임 상태 전달, 채팅 로그 주기 확인과 감시 타이머, 기록 다시 시도, HUD 틱. 1분마다 HUD 상태를 저장한다.
+//! - 저장소·엔진은 앱이 끝날 때까지 산다(`'static`). 화면은 [`RecordingModel`]만 구독하고, 동작은 [`with_engine`]으로 한다.
+//! - 이 단계에서 아직 하지 않는 것: 인터넷 시각 보정(PC 시계를 쓴다), 폴더 이벤트 감시(1초 주기 확인으로 대신), 소리·데스크톱 알림.
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use gpui_kit::*;
+use serde_json::Value;
+use tw_core::chat::ChatEvent;
+use tw_core::local_time::LocalOffset;
+use tw_core::trackers::buff_timer::BuffSettings;
+use tw_core::trackers::xp_session::{XpSettings, XpStats};
+use tw_store::checklist::validate_default_items;
+use tw_store::diary::DiaryDb;
+use tw_store::hud::{
+    Hud, HudEnv, HudEvent, HudProgress, HudRuntime, HudSettings, HudSink, parse_buffs,
+};
+use tw_store::live_chat::{ChatLogHost, LiveChat};
+use tw_store::profile_recording::{ProfileConsumers, ProfileRecording, RecordingUi};
+use tw_store::profiles::device_selection::{DEVICE_SELECTION_FILE, DeviceSelectionFile, device_id};
+use tw_store::profiles::lifecycle::GameState;
+use tw_store::profiles::parser_events::ParsedEventReplay;
+use tw_store::profiles::service::{ProfileConfiguration, SelectionPatch};
+use tw_store::profiles::{
+    ClockStamp, ProfileClock, ProfileDefaults, ProfileOptions, ProfileStore, RandomIds,
+    create_new_store, parse_profile_defaults,
+};
+use tw_store::recording::{ChecklistSession, DiaryRecorder, RecordNotifier};
+
+use crate::game_model::GameModel;
+
+const BUFFS_JSON: &str = include_str!("../../../assets/data/buffs.json");
+const CONTENTS_JSON: &str = include_str!("../../../assets/data/contents.json");
+const CONTENTS_META_JSON: &str = include_str!("../../../assets/data/contents.meta.json");
+const PROFILE_DEFAULTS_JSON: &str = include_str!("../../../assets/data/profile-defaults.json");
+const DEFAULT_CHAT_LOG_DIR: &str = r"C:\Nexon\TalesWeaver\ChatLog";
+const CHECKPOINT: Duration = Duration::from_secs(60);
+const GAME_STATE_REPEAT: Duration = Duration::from_secs(5);
+const LIVE_RETRY: Duration = Duration::from_secs(1);
+
+static LOCAL: tw_win32::SystemLocalOffset = tw_win32::SystemLocalOffset;
+
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as i64)
+}
+
+/// PC 시계 (인터넷 시각 보정은 아직 하지 않는다).
+struct PcClock;
+impl ProfileClock for PcClock {
+    fn stamp(&self) -> ClockStamp {
+        ClockStamp {
+            utc_ms: now_ms(),
+            source: "unverified".into(),
+            uncertainty_ms: None,
+        }
+    }
+    fn now_ms(&self) -> i64 {
+        now_ms()
+    }
+}
+
+/// 화면에 보이는 프로필 하나.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProfileRow {
+    pub id: String,
+    pub name: String,
+    /// 7: 하이아칸, 16: 네냐플
+    pub server: Option<i64>,
+}
+
+pub fn server_name(server: Option<i64>) -> &'static str {
+    match server {
+        Some(7) => "하이아칸",
+        Some(16) => "네냐플",
+        _ => "서버 선택 필요",
+    }
+}
+
+/// 화면이 구독하는 기록 상태.
+#[derive(Default)]
+pub struct RecordingModel {
+    pub profiles: Vec<ProfileRow>,
+    pub active: Option<String>,
+    pub selection_required: bool,
+    pub chat_log_dir: Option<PathBuf>,
+    pub live_file: Option<String>,
+    pub last_event: Option<String>,
+    pub error: Option<String>,
+    pub xp: Option<XpStats>,
+    /// 엔진을 만들지 못했을 때의 사유
+    pub unavailable: Option<String>,
+}
+
+pub struct RecordingModelHandle(pub Entity<RecordingModel>);
+impl Global for RecordingModelHandle {}
+
+impl RecordingModel {
+    pub fn global(cx: &App) -> Entity<RecordingModel> {
+        cx.global::<RecordingModelHandle>().0.clone()
+    }
+
+    pub fn active_name(&self) -> Option<&str> {
+        let id = self.active.as_deref()?;
+        self.profiles
+            .iter()
+            .find(|p| p.id == id)
+            .map(|p| p.name.as_str())
+    }
+}
+
+/// 화면 쪽 요청 (엔진 안에서 쌓고 틱에서 처리한다).
+#[derive(Default)]
+struct UiQueue {
+    open_selection: Cell<bool>,
+    changed: Cell<bool>,
+    hud: RefCell<Vec<HudEvent>>,
+    last_event: RefCell<Option<String>>,
+}
+
+struct Ui(Rc<UiQueue>);
+impl RecordingUi for Ui {
+    fn changed(&self) {
+        self.0.changed.set(true);
+    }
+    fn open_selection(&self) {
+        self.0.open_selection.set(true);
+    }
+    fn log(&self, message: &str) {
+        eprintln!("{message}");
+    }
+}
+
+struct Sink(Rc<UiQueue>);
+impl HudSink for Sink {
+    fn emit(&self, event: HudEvent) {
+        self.0.hud.borrow_mut().push(event);
+    }
+}
+
+struct Notifier;
+impl RecordNotifier for Notifier {
+    fn loot(&self, message: &str, _: &str, _: f64) {
+        eprintln!("[알림] 아이템 획득: {message}");
+    }
+    fn pitta(&self) {
+        eprintln!("[알림] 팔색조 언덕 SS 5회차");
+    }
+}
+
+/// 추적기 설정과 시계. 설정은 지금 프로필의 저장 값에서 읽어 둔다.
+struct Env {
+    settings: RefCell<HudSettings>,
+}
+impl HudEnv for Env {
+    fn now(&self) -> i64 {
+        now_ms()
+    }
+    fn corrected_now(&self) -> i64 {
+        now_ms()
+    }
+    fn to_corrected(&self, local_ms: i64) -> i64 {
+        local_ms
+    }
+    fn settings(&self) -> HudSettings {
+        self.settings.borrow().clone()
+    }
+}
+
+fn hud_settings(values: &serde_json::Map<String, Value>) -> HudSettings {
+    let b = |k: &str| values.get(k).and_then(Value::as_bool);
+    let n = |k: &str| values.get(k).and_then(Value::as_f64);
+    HudSettings {
+        xp_auto_start: b("xpAutoStart") == Some(true),
+        xp: XpSettings {
+            auto_pause_enabled: b("xpAutoPauseEnabled") != Some(false),
+            auto_pause_seconds: n("xpAutoPauseSeconds"),
+            efficiency_enabled: b("xpEfficiencyAlertEnabled") != Some(false),
+            drop_percent: n("xpEfficiencyDropPercent"),
+            min_amount: n("xpEfficiencyMinAmount"),
+            essence_alert_enabled: b("essenceAlertEnabled") != Some(false),
+        },
+        abandoned_enabled: b("abandonedEnabled"),
+        abandoned_auto_hide_minutes: n("abandonedAutoHideMinutes").map(|m| m as i64),
+        buffs: BuffSettings {
+            enabled: b("buffTimerEnabled") != Some(false),
+            per_buff: values
+                .get("buffTimerBuffs")
+                .and_then(Value::as_object)
+                .map(|m| {
+                    m.iter()
+                        .filter_map(|(k, v)| Some((k.clone(), v.as_bool()?)))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        },
+        buff_warn_seconds: values
+            .get("buffTimerWarnSeconds")
+            .and_then(Value::as_array)
+            .map(|l| l.iter().filter_map(Value::as_i64).collect()),
+    }
+}
+
+/// 채팅 로그 폴더·게임 프로세스 확인.
+struct Host {
+    dir: Option<PathBuf>,
+    started: Instant,
+    game_pid: Rc<Cell<Option<u32>>>,
+    last_event: Rc<UiQueue>,
+}
+impl ChatLogHost for Host {
+    fn chat_log_dir(&self) -> Option<PathBuf> {
+        self.dir.clone()
+    }
+    fn chat_event(&self, event: &ChatEvent, _: bool) {
+        *self.last_event.last_event.borrow_mut() =
+            Some(format!("{} {}", event.timestamp, event.kind.name()));
+    }
+    fn monotonic_ms(&self) -> f64 {
+        self.started.elapsed().as_secs_f64() * 1000.0
+    }
+    fn is_game_process_current(&self, pid: u32) -> Option<bool> {
+        Some(self.game_pid.get() == Some(pid))
+    }
+    fn log(&self, message: &str) {
+        eprintln!("{message}");
+    }
+}
+
+/// 채팅 로그 폴더: 가져온 기존 설정의 `chatLogPath`, 없으면 기본 설치 위치.
+fn chat_log_dir(data_dir: &Path) -> Option<PathBuf> {
+    let imported = std::fs::read_to_string(data_dir.join("imported/twOverlay/config.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| Some(PathBuf::from(v.get("chatLogPath")?.as_str()?.trim())))
+        .filter(|p| !p.as_os_str().is_empty());
+    imported.or_else(|| Some(PathBuf::from(DEFAULT_CHAT_LOG_DIR)).filter(|p| p.is_dir()))
+}
+
+pub struct Engine {
+    pub rec: ProfileRecording<'static>,
+    pub live: Rc<LiveChat<'static>>,
+    pub hud: Rc<Hud>,
+    pub store: &'static ProfileStore<'static>,
+    env: Rc<Env>,
+    defaults: serde_json::Map<String, Value>,
+    ui: Rc<UiQueue>,
+    game_pid: Rc<Cell<Option<u32>>>,
+    active: Rc<RefCell<Option<String>>>,
+    settings_for: Option<String>,
+    last_game: Option<(GameState, Option<u32>, Instant)>,
+    timers_seen: HashMap<&'static str, Instant>,
+    retry_since: Option<Instant>,
+    next_checkpoint: Instant,
+}
+
+pub struct EngineHandle(RefCell<Option<Engine>>);
+impl Global for EngineHandle {}
+
+fn leak<T>(value: T) -> &'static T {
+    Box::leak(Box::new(value))
+}
+
+fn build(data_dir: &Path) -> Result<Engine, String> {
+    let device = device_id(data_dir).map_err(|e| e.to_string())?;
+    let items: Value = serde_json::from_str(CONTENTS_JSON).map_err(|e| e.to_string())?;
+    let meta: Value = serde_json::from_str(CONTENTS_META_JSON).map_err(|e| e.to_string())?;
+    let homework = validate_default_items(&items, &meta).map_err(|e| e.0)?;
+    let values = parse_profile_defaults(PROFILE_DEFAULTS_JSON).map_err(|e| e.to_string())?;
+    let defaults = ProfileDefaults { values, homework };
+    let path = data_dir.join("app-data.db");
+    let db = if path.exists() {
+        DiaryDb::open_existing(&path).map_err(|e| e.to_string())?
+    } else {
+        std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
+        create_new_store(&path, &defaults, now_ms()).map_err(|e| e.to_string())?
+    };
+    let db: &'static DiaryDb = leak(db);
+    let options: &'static ProfileOptions = leak(ProfileOptions {
+        device_id: device,
+        defaults,
+        clock: Box::new(PcClock),
+        ids: Box::new(RandomIds),
+    });
+    let store: &'static ProfileStore<'static> =
+        leak(ProfileStore::open(db, options).map_err(|e| e.to_string())?);
+    let local: &'static dyn LocalOffset = &LOCAL;
+    let checklist = Rc::new(ChecklistSession::new(store, local));
+    let mut selection = DeviceSelectionFile::open(data_dir.join(DEVICE_SELECTION_FILE), {
+        let c = checklist.clone();
+        Box::new(move || c.refresh())
+    });
+    // 앱을 켤 때마다 선택 대기로 시작한다 (기존 앱과 같다).
+    selection.save_selection(&SelectionPatch {
+        selection_required: Some(Some(true)),
+        ..Default::default()
+    });
+    let ui = Rc::new(UiQueue::default());
+    let env = Rc::new(Env {
+        settings: RefCell::new(hud_settings(&options.defaults.values)),
+    });
+    let (defs, triggers) = parse_buffs(BUFFS_JSON).map_err(|e| e.to_string())?;
+    let hud = Hud::start(defs, env.clone(), Rc::new(Sink(ui.clone())), Rc::new(LOCAL));
+    let active: Rc<RefCell<Option<String>>> = Rc::default();
+    let recorder = DiaryRecorder::new(store, checklist.clone(), Rc::new(Notifier), local, {
+        let a = active.clone();
+        Box::new(move || a.borrow().clone())
+    });
+    let consumers = Rc::new(ProfileConsumers::new(
+        store,
+        recorder,
+        HudProgress(hud.clone()),
+    ));
+    let runtime = Rc::new(HudRuntime::new(
+        store,
+        checklist,
+        hud.clone(),
+        triggers.clone(),
+        local,
+    ));
+    let rec = ProfileRecording::new(
+        store,
+        Box::new(selection),
+        consumers.clone(),
+        runtime,
+        Rc::new(Ui(ui.clone())),
+        local,
+    );
+    let game_pid: Rc<Cell<Option<u32>>> = Rc::default();
+    let live = LiveChat::new(
+        store,
+        consumers,
+        triggers,
+        Rc::new(Host {
+            dir: chat_log_dir(data_dir),
+            started: Instant::now(),
+            game_pid: game_pid.clone(),
+            last_event: ui.clone(),
+        }),
+        Rc::new(tw_win32::Win32FileIdentity),
+        local,
+        rec.process_cell(),
+    );
+    rec.set_input(Some(live.clone()));
+    let mut engine = Engine {
+        rec,
+        live,
+        hud,
+        store,
+        env,
+        defaults: options.defaults.values.clone(),
+        ui,
+        game_pid,
+        active,
+        settings_for: None,
+        last_game: None,
+        timers_seen: HashMap::new(),
+        retry_since: None,
+        next_checkpoint: Instant::now() + CHECKPOINT,
+    };
+    let Engine { rec, live, .. } = &mut engine;
+    if let Err(e) = live.with_env(&mut rec.service, |m, env, ids| m.start(env, ids, true)) {
+        eprintln!("[기록] 채팅 로그 감시를 시작하지 못했습니다: {e}");
+    }
+    Ok(engine)
+}
+
+/// 앱 시작 때 한 번 부른다. 엔진을 만들지 못해도 앱은 계속 켜지고, 사유는 [`RecordingModel::unavailable`]에 남는다.
+pub fn init(data_dir: &Path, cx: &mut App) {
+    let model = cx.new(|_| RecordingModel {
+        chat_log_dir: chat_log_dir(data_dir),
+        selection_required: true,
+        ..Default::default()
+    });
+    cx.set_global(RecordingModelHandle(model.clone()));
+    let engine = match build(data_dir) {
+        Ok(e) => Some(e),
+        Err(e) => {
+            eprintln!("[기록] 기록 엔진을 준비하지 못했습니다: {e}");
+            model.update(cx, |m, cx| {
+                m.unavailable = Some(e);
+                cx.notify();
+            });
+            None
+        }
+    };
+    cx.set_global(EngineHandle(RefCell::new(engine)));
+    refresh_model(cx);
+}
+
+/// 엔진으로 동작을 한다. 엔진이 없거나 다른 동작 중이면 `None`.
+pub fn with_engine<T>(cx: &mut App, f: impl FnOnce(&mut Engine) -> T) -> Option<T> {
+    let result = {
+        let handle = cx.global::<EngineHandle>();
+        let mut engine = handle.0.try_borrow_mut().ok()?;
+        engine.as_mut().map(f)
+    };
+    refresh_model(cx);
+    result
+}
+
+fn refresh_model(cx: &mut App) {
+    let snapshot = {
+        let handle = cx.global::<EngineHandle>();
+        let Ok(mut engine) = handle.0.try_borrow_mut() else {
+            return;
+        };
+        let Some(engine) = engine.as_mut() else {
+            return;
+        };
+        let profiles = engine
+            .store
+            .list(false)
+            .map(|list| {
+                list.into_iter()
+                    .map(|p| ProfileRow {
+                        id: p.id,
+                        name: p.name,
+                        server: p.user_server.as_i64(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let selection = engine.rec.service.config().selection();
+        let live_file = engine.live.manager.try_borrow().ok().and_then(|m| {
+            m.current_file().map(|p| {
+                p.file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
+            })
+        });
+        let xp = engine.hud.update(|t, env| (t.xp_stats(env), Vec::new()));
+        (
+            profiles,
+            selection
+                .active_profile_id
+                .filter(|_| selection.selection_required != Some(true)),
+            selection.selection_required != Some(false),
+            live_file,
+            engine.ui.last_event.borrow().clone(),
+            xp,
+        )
+    };
+    let model = RecordingModel::global(cx);
+    model.update(cx, |m, cx| {
+        (
+            m.profiles,
+            m.active,
+            m.selection_required,
+            m.live_file,
+            m.last_event,
+            m.xp,
+        ) = (
+            snapshot.0,
+            snapshot.1,
+            snapshot.2,
+            snapshot.3,
+            snapshot.4,
+            Some(snapshot.5),
+        );
+        cx.notify();
+    });
+}
+
+fn game_state(cx: &App) -> (GameState, Option<u32>) {
+    match GameModel::global(cx).read(cx).game {
+        Some(g) if g.minimized => (GameState::Minimized, Some(g.pid)),
+        Some(g) => (GameState::Running, Some(g.pid)),
+        None => (GameState::NotRunning, None),
+    }
+}
+
+/// 감시 관리 타이머 하나가 울릴 때가 됐는지 (처음 본 시각부터 간격이 지났는지).
+fn due(
+    seen: &mut HashMap<&'static str, Instant>,
+    name: &'static str,
+    interval: Option<u64>,
+) -> bool {
+    let Some(ms) = interval else {
+        seen.remove(name);
+        return false;
+    };
+    let since = *seen.entry(name).or_insert_with(Instant::now);
+    if since.elapsed() >= Duration::from_millis(ms) {
+        seen.remove(name);
+        return true;
+    }
+    false
+}
+
+/// 플랫폼 pump가 매 프레임 부른다. `poll`이면 1초 처리도 한다. 선택 창을 열어야 하면 true.
+pub fn tick(poll: bool, cx: &mut App) -> bool {
+    let (state, pid) = game_state(cx);
+    let open_selection;
+    let mut errors: Vec<String> = Vec::new();
+    let changed = {
+        let handle = cx.global::<EngineHandle>();
+        let Ok(mut guard) = handle.0.try_borrow_mut() else {
+            return false;
+        };
+        let Some(engine) = guard.as_mut() else {
+            return false;
+        };
+        let Engine { rec, live, .. } = engine;
+        if live.manager.borrow().continuation_pending() {
+            live.with_env(&mut rec.service, |m, env, ids| m.on_continuation(env, ids));
+        }
+        if poll {
+            engine.game_pid.set(pid);
+            let repeat = engine.last_game.is_none_or(|(s, p, at)| {
+                s != state || p != pid || at.elapsed() >= GAME_STATE_REPEAT
+            });
+            if repeat {
+                engine.last_game = Some((state, pid, Instant::now()));
+                if let Err(e) = engine.rec.on_game_state(state, pid) {
+                    errors.push(format!("게임 상태: {e}"));
+                }
+            }
+            let Engine {
+                rec,
+                live,
+                timers_seen,
+                ..
+            } = engine;
+            let timers = live.manager.borrow().timers();
+            live.with_env(&mut rec.service, |m, env, ids| {
+                let mut push = |r: std::io::Result<()>| {
+                    if let Err(e) = r {
+                        errors.push(format!("채팅 로그: {e}"));
+                    }
+                };
+                push(m.on_poll(env, ids));
+                if due(timers_seen, "normalizer", timers.normalizer) {
+                    m.pipe.on_normalizer_timer(env);
+                }
+                if due(timers_seen, "persist", timers.persist_retry) {
+                    m.pipe.on_retry_timer(env);
+                }
+                if due(timers_seen, "tail", timers.tail_retry) {
+                    push(m.on_tail_retry(env, ids));
+                }
+                if due(timers_seen, "daily", timers.daily) {
+                    push(m.on_daily_timer(env, ids));
+                }
+                if due(timers_seen, "startup", timers.startup_retry) {
+                    push(m.on_startup_retry(env, ids));
+                }
+                if due(timers_seen, "path", timers.path_switch) {
+                    m.apply_configured_path(env, ids);
+                }
+                if due(timers_seen, "watch", timers.watch) {
+                    push(m.check_file_change(env, ids));
+                }
+            });
+            if engine.rec.service.live_retry_pending() {
+                let since = *engine.retry_since.get_or_insert_with(Instant::now);
+                if since.elapsed() >= LIVE_RETRY {
+                    engine.retry_since = None;
+                    let consumers = engine.rec.consumers.clone();
+                    let mut replay = ParsedEventReplay {
+                        consumers: &*consumers,
+                        local: &LOCAL,
+                    };
+                    engine.rec.service.run_live_retry(&mut replay);
+                }
+            } else {
+                engine.retry_since = None;
+            }
+            // 프로필이 바뀌면 그 프로필의 추적기 설정을 읽는다.
+            let selection = engine.rec.service.config().selection();
+            let active = selection
+                .active_profile_id
+                .filter(|_| selection.selection_required != Some(true));
+            *engine.active.borrow_mut() = active.clone();
+            if engine.settings_for != active {
+                engine.settings_for = active.clone();
+                let values = active
+                    .as_deref()
+                    .and_then(|id| engine.store.projection(id).ok())
+                    .map_or_else(|| engine.defaults.clone(), |p| p.values);
+                *engine.env.settings.borrow_mut() = hud_settings(&values);
+            }
+            engine.hud.tick();
+            if Instant::now() >= engine.next_checkpoint {
+                engine.next_checkpoint = Instant::now() + CHECKPOINT;
+                if let Err(e) = engine.rec.checkpoint() {
+                    errors.push(format!("HUD 저장: {e}"));
+                }
+            }
+        }
+        open_selection = engine.ui.open_selection.replace(false);
+        let hud_events = std::mem::take(&mut *engine.ui.hud.borrow_mut());
+        poll || engine.ui.changed.replace(false) || !hud_events.is_empty()
+    };
+    for e in &errors {
+        eprintln!("[기록] {e}");
+    }
+    if changed {
+        refresh_model(cx);
+        if let Some(e) = errors.pop() {
+            RecordingModel::global(cx).update(cx, |m, cx| {
+                m.error = Some(e);
+                cx.notify();
+            });
+        }
+    }
+    open_selection
+}
+
+/// 앱 종료 전: HUD 상태를 저장하고 감시를 멈춘다.
+pub fn shutdown(cx: &mut App) {
+    with_engine(cx, |engine| {
+        let Engine { rec, live, .. } = engine;
+        let _ = live.with_env(&mut rec.service, |m, env, ids| m.stop(env, ids, true, true));
+        if let Err(e) = rec.dispose() {
+            eprintln!("[기록] 종료 전 HUD 상태를 저장하지 못했습니다: {e}");
+        }
+    });
+}
