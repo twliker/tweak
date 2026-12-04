@@ -4,7 +4,7 @@
 //! - 기기 설정 JSON(`config.json`, `app-settings.json`)과 분석 식별자(`analytics.json`)는 원본 그대로 TWeak 데이터 폴더의
 //!   `imported/twOverlay`에 보관한다. 설정 화면을 옮길 때(4단계) 이 값을 읽어 TWeak 설정으로 바꾼다.
 //!   다시 로그인해야 하는 Google 동기화 상태와, 실행 중에만 쓰는 프로필 세션 값은 빼고 보관한다.
-//! - 지금 TWeak이 가진 설정(단축키 두 개)은 바로 바꾼다([`apply_hotkeys`]). 기존 형식(`CommandOrControl+Shift+T`)을 읽고,
+//! - 지금 TWeak이 가진 설정(단축키)은 바로 바꾼다([`apply_hotkeys`]). 기존 형식(`CommandOrControl+Shift+T`)을 읽고,
 //!   TWeak에서 쓸 수 없거나 다른 단축키와 겹치는 조합은 바꾸지 않고 사유를 남긴다.
 //! - 사용자 사운드(`custom_sounds`)·폰트(`custom_fonts`)는 최상위 파일을 같은 이름으로 복사한다.
 //! - 바꾸기(이미 TWeak에 데이터가 있을 때)면 덮어쓰기 전에 TWeak의 보관 설정·사운드·폰트를 백업 폴더에 남긴다.
@@ -121,6 +121,8 @@ pub fn preserved_config(target: &Path) -> Option<Value> {
 const HOTKEY_MAP: &[(&str, HotkeyAction)] = &[
     ("toggleClickThrough", HotkeyAction::ToggleClickThrough),
     ("toggleDock", HotkeyAction::ToggleDock),
+    ("toggleXpSession", HotkeyAction::ToggleXpSession),
+    ("resetXpSession", HotkeyAction::ResetXpSession),
 ];
 
 /// 기존 단축키 표기(Electron accelerator)를 키 조합으로. 읽지 못하면 `None`.

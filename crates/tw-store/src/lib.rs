@@ -173,6 +173,8 @@ impl SettingsFile {
                     let corner = match p.corner {
                         GameCorner::TopLeft => "top_left",
                         GameCorner::TopRight => "top_right",
+                        GameCorner::BottomLeft => "bottom_left",
+                        GameCorner::BottomRight => "bottom_right",
                     };
                     let dto = PositionDto {
                         corner: corner.into(),
@@ -198,6 +200,8 @@ impl SettingsFile {
                 let corner = match p.corner.as_str() {
                     "top_left" => GameCorner::TopLeft,
                     "top_right" => GameCorner::TopRight,
+                    "bottom_left" => GameCorner::BottomLeft,
+                    "bottom_right" => GameCorner::BottomRight,
                     _ => return None,
                 };
                 Some((id, RelativePosition::new(corner, p.x, p.y)))
@@ -394,7 +398,7 @@ mod tests {
         .unwrap();
         let s = JsonSettingsFile::new(dir.file()).load().settings;
         let chords: Vec<_> = s.hotkeys.iter().map(|(_, c)| c.to_string()).collect();
-        // 두 번째 동작은 저장값과 기본값이 모두 겹치므로 등록하지 않는다.
-        assert_eq!(chords, vec!["Ctrl+Shift+D"]);
+        // 두 번째 동작은 저장값과 기본값이 모두 겹치므로 등록하지 않는다. 저장하지 않은 동작은 기본값이다.
+        assert_eq!(chords, vec!["Ctrl+Shift+D", "Ctrl+Shift+Z", "Ctrl+Shift+X"]);
     }
 }

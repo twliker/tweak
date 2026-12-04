@@ -7,12 +7,17 @@ pub mod lab;
 pub mod profile_select;
 pub mod settings;
 pub mod webview;
+pub mod xp_detail;
+pub mod xp_view;
+pub mod xp_widget;
 
 use crate::feature::FeatureRegistry;
 
 pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(hud::StatusHud);
     registry.register(profile_select::ProfileSelect);
+    registry.register(xp_detail::XpDetail);
+    registry.register(xp_widget::XpWidget);
     registry.register(lab::Lab);
     registry.register(webview::GpuiKitPage);
     registry.register(settings::SettingsPanel);

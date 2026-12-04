@@ -13,6 +13,9 @@ pub enum Command {
     ToggleClickThrough,
     ToggleFeature(FeatureId),
     OpenFeature(FeatureId),
+    /// 경험치 측정 시작·정지 (위젯도 함께 보이기·숨기기)
+    ToggleXpSession,
+    ResetXpSession,
     Quit,
 }
 
@@ -21,6 +24,8 @@ impl From<HotkeyAction> for Command {
         match action {
             HotkeyAction::ToggleClickThrough => Command::ToggleClickThrough,
             HotkeyAction::ToggleDock => Command::ToggleFeature(features::dock::ID),
+            HotkeyAction::ToggleXpSession => Command::ToggleXpSession,
+            HotkeyAction::ResetXpSession => Command::ResetXpSession,
         }
     }
 }
@@ -37,6 +42,12 @@ pub fn run(command: Command, cx: &mut App) {
         }
         Command::ToggleFeature(id) => WindowRegistry::toggle(id, cx),
         Command::OpenFeature(id) => WindowRegistry::open(id, cx),
+        Command::ToggleXpSession => toggle_xp(cx),
+        Command::ResetXpSession => {
+            crate::recording::xp_command(crate::recording::XpCommand::Reset, cx)
+                .map(|_| ())
+                .map_err(|e| anyhow::anyhow!(e))
+        }
         Command::Quit => {
             cx.set_global(QuitRequested);
             Ok(())
@@ -45,6 +56,19 @@ pub fn run(command: Command, cx: &mut App) {
     if let Err(e) = result {
         eprintln!("[command] {command:?} 실패: {e:#}");
     }
+}
+
+/// 기존 단축키(Ctrl+Shift+Z) 계약: 측정을 시작하면 위젯을 보이고, 멈추면 숨긴다.
+fn toggle_xp(cx: &mut App) -> Result<()> {
+    let active = crate::recording::xp_command(crate::recording::XpCommand::Toggle, cx)
+        .map_err(|e| anyhow::anyhow!(e))?;
+    let open = cx
+        .global::<WindowRegistry>()
+        .is_open(features::xp_widget::ID);
+    if active != open {
+        WindowRegistry::toggle(features::xp_widget::ID, cx)?;
+    }
+    Ok(())
 }
 
 fn toggle_click_through(cx: &mut App) {

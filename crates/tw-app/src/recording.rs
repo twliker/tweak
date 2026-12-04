@@ -19,7 +19,8 @@ use serde_json::Value;
 use tw_core::chat::ChatEvent;
 use tw_core::local_time::LocalOffset;
 use tw_core::trackers::buff_timer::BuffSettings;
-use tw_core::trackers::xp_session::{XpSettings, XpStats};
+use tw_core::trackers::efficiency::EfficiencyWarning;
+use tw_core::trackers::xp_session::{QuestType, XpEffect, XpSettings, XpStats};
 use tw_store::checklist::validate_default_items;
 use tw_store::diary::DiaryDb;
 use tw_store::hud::{
@@ -50,7 +51,7 @@ const LIVE_RETRY: Duration = Duration::from_secs(1);
 
 static LOCAL: tw_win32::SystemLocalOffset = tw_win32::SystemLocalOffset;
 
-fn now_ms() -> i64 {
+pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64)
@@ -101,6 +102,61 @@ pub struct RecordingModel {
     pub xp: Option<XpStats>,
     /// 엔진을 만들지 못했을 때의 사유
     pub unavailable: Option<String>,
+    /// 마지막 경험치 감소 알림과 받은 시각 (게임 위에 12초 보인다)
+    pub efficiency_alert: Option<(EfficiencyWarning, Instant)>,
+    /// 경험의 정수 버프 미감지 알림을 받은 시각
+    pub essence_alert: Option<Instant>,
+    /// 진행 중인 도전과제
+    pub quest: Option<QuestView>,
+}
+
+/// 진행 중인 도전과제.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QuestView {
+    pub quest: QuestType,
+    pub start_time: i64,
+    pub current_kills: i64,
+}
+
+/// 게임 위 경험치 감소 알림을 보이는 시간 (기존 `alertUntil`).
+pub const EFFICIENCY_ALERT_VISIBLE: Duration = Duration::from_secs(12);
+
+impl RecordingModel {
+    /// 추적기가 낸 일을 화면 상태에 반영한다.
+    pub fn apply(&mut self, event: HudEvent) {
+        match event {
+            HudEvent::Xp(XpEffect::EfficiencyAlert(w)) => {
+                self.efficiency_alert = Some((w, Instant::now()))
+            }
+            HudEvent::Xp(XpEffect::EssenceAlert) => self.essence_alert = Some(Instant::now()),
+            HudEvent::Xp(XpEffect::QuestStarted {
+                quest, start_time, ..
+            }) => {
+                self.quest = Some(QuestView {
+                    quest,
+                    start_time,
+                    current_kills: 0,
+                })
+            }
+            HudEvent::Xp(XpEffect::QuestProgress { current_kills }) => {
+                if let Some(q) = &mut self.quest {
+                    q.current_kills = current_kills;
+                }
+            }
+            HudEvent::Xp(XpEffect::QuestComplete { .. } | XpEffect::QuestCancelled) => {
+                self.quest = None
+            }
+            _ => {}
+        }
+    }
+
+    /// 지금 보여야 하는 경험치 감소 알림.
+    pub fn visible_efficiency_alert(&self) -> Option<&EfficiencyWarning> {
+        self.efficiency_alert
+            .as_ref()
+            .filter(|(_, at)| at.elapsed() < EFFICIENCY_ALERT_VISIBLE)
+            .map(|(w, _)| w)
+    }
 }
 
 pub struct RecordingModelHandle(pub Entity<RecordingModel>);
@@ -399,6 +455,17 @@ pub fn init(data_dir: &Path, cx: &mut App) {
     refresh_model(cx);
 }
 
+/// 엔진 없이 화면 상태만 둔다 (화면 테스트용).
+#[cfg(test)]
+pub fn init_without_engine(cx: &mut App) {
+    let model = cx.new(|_| RecordingModel {
+        selection_required: true,
+        ..Default::default()
+    });
+    cx.set_global(RecordingModelHandle(model));
+    cx.set_global(EngineHandle(RefCell::new(None)));
+}
+
 /// 엔진으로 동작을 한다. 엔진이 없거나 다른 동작 중이면 `None`.
 pub fn with_engine<T>(cx: &mut App, f: impl FnOnce(&mut Engine) -> T) -> Option<T> {
     let result = {
@@ -504,6 +571,7 @@ fn due(
 pub fn tick(poll: bool, cx: &mut App) -> bool {
     let (state, pid) = game_state(cx);
     let open_selection;
+    let hud_events;
     let mut errors: Vec<String> = Vec::new();
     let changed = {
         let handle = cx.global::<EngineHandle>();
@@ -601,11 +669,19 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
             }
         }
         open_selection = engine.ui.open_selection.replace(false);
-        let hud_events = std::mem::take(&mut *engine.ui.hud.borrow_mut());
+        hud_events = std::mem::take(&mut *engine.ui.hud.borrow_mut());
         poll || engine.ui.changed.replace(false) || !hud_events.is_empty()
     };
     for e in &errors {
         eprintln!("[기록] {e}");
+    }
+    if !hud_events.is_empty() {
+        let model = RecordingModel::global(cx);
+        model.update(cx, |m, _| {
+            for event in hud_events {
+                m.apply(event);
+            }
+        });
     }
     if changed {
         refresh_model(cx);
@@ -617,6 +693,52 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         }
     }
     open_selection
+}
+
+/// 사용자가 누르는 경험치 측정 동작.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum XpCommand {
+    /// 측정 중이거나 자동 휴식이면 멈추고, 아니면 시작한다 (기존 `toggleSession`)
+    Toggle,
+    Reset,
+    /// 누적 기록은 두고 사냥 기준만 다시 잰다
+    ResetBaseline,
+}
+
+/// 경험치 측정 동작. 프로필을 고른 뒤에만 할 수 있고(기존 `canControlProfileXp`), 한 뒤 HUD 상태를 저장한다
+/// (기존 `checkpointManualProgress`). 측정 중인지 돌려준다.
+pub fn xp_command(command: XpCommand, cx: &mut App) -> Result<bool, String> {
+    let model = RecordingModel::global(cx);
+    let m = model.read(cx);
+    if m.selection_required || m.active.is_none() {
+        return Err("측정할 프로필을 먼저 선택해 주세요.".into());
+    }
+    let result = with_engine(cx, |engine| {
+        let now = now_ms();
+        let active = engine.hud.update(|t, env| {
+            let mut effects = Vec::new();
+            match command {
+                XpCommand::Toggle => {
+                    if t.xp.is_active() || t.xp.is_auto_paused() {
+                        t.xp.stop_session(now);
+                    } else {
+                        t.xp.start_session(now);
+                    }
+                }
+                XpCommand::Reset => effects = t.xp.reset(now),
+                XpCommand::ResetBaseline => t.xp.reset_efficiency_baseline(),
+            }
+            let _ = env;
+            let mut events: Vec<HudEvent> = effects.into_iter().map(HudEvent::Xp).collect();
+            events.push(HudEvent::XpChanged);
+            (t.xp.is_active(), events)
+        });
+        if let Err(e) = engine.rec.checkpoint() {
+            eprintln!("[기록] 수동 진행 상태 저장 실패: {e}");
+        }
+        active
+    });
+    result.ok_or_else(|| "기록 엔진이 준비되지 않았습니다.".to_string())
 }
 
 /// 앱 종료 전: HUD 상태를 저장하고 감시를 멈춘다.

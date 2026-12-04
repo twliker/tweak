@@ -2,7 +2,7 @@
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use tw_core::{GameCorner, HotkeyAction, RelativePosition, ZOrderState};
+use tw_core::{GameCorner, RelativePosition, ZOrderState};
 
 use crate::feature::{Feature, FeatureId};
 use crate::game_model::GameModel;
@@ -89,9 +89,12 @@ impl Render for HudView {
             let keys: Vec<_> = m
                 .unavailable_hotkeys
                 .iter()
-                .map(|a| match a {
-                    HotkeyAction::ToggleClickThrough => "Ctrl+Shift+T",
-                    HotkeyAction::ToggleDock => "Ctrl+Shift+D",
+                .filter_map(|a| {
+                    crate::app_settings::AppSettings::get(cx)
+                        .hotkeys
+                        .iter()
+                        .find(|(action, _)| action == a)
+                        .map(|(_, chord)| chord.to_string())
                 })
                 .collect();
             format!("{} 단축키를 다른 프로그램이 쓰고 있습니다", keys.join(", "))

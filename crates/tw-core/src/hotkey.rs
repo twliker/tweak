@@ -13,16 +13,27 @@ pub enum HotkeyAction {
     ToggleClickThrough,
     /// 하단 독(Dock) 보이기·숨기기
     ToggleDock,
+    /// 경험치 측정 시작·정지 (위젯도 함께 보이기·숨기기)
+    ToggleXpSession,
+    /// 경험치 측정 초기화
+    ResetXpSession,
 }
 
 impl HotkeyAction {
-    pub const ALL: [HotkeyAction; 2] = [HotkeyAction::ToggleClickThrough, HotkeyAction::ToggleDock];
+    pub const ALL: [HotkeyAction; 4] = [
+        HotkeyAction::ToggleClickThrough,
+        HotkeyAction::ToggleDock,
+        HotkeyAction::ToggleXpSession,
+        HotkeyAction::ResetXpSession,
+    ];
 
     /// 설정 파일에 저장하는 키. 한 번 정하면 바꾸지 않는다.
     pub fn key(self) -> &'static str {
         match self {
             HotkeyAction::ToggleClickThrough => "toggle_click_through",
             HotkeyAction::ToggleDock => "toggle_dock",
+            HotkeyAction::ToggleXpSession => "toggle_xp_session",
+            HotkeyAction::ResetXpSession => "reset_xp_session",
         }
     }
 
@@ -35,6 +46,8 @@ impl HotkeyAction {
         match self {
             HotkeyAction::ToggleClickThrough => "클릭 투과 모드 전환",
             HotkeyAction::ToggleDock => "하단 독(Dock) 보이기·숨기기",
+            HotkeyAction::ToggleXpSession => "경험치 측정 시작·정지",
+            HotkeyAction::ResetXpSession => "경험치 측정 초기화",
         }
     }
 }
@@ -132,6 +145,8 @@ pub fn default_bindings() -> Vec<(HotkeyAction, KeyChord)> {
     vec![
         (HotkeyAction::ToggleClickThrough, KeyChord::ctrl_shift('T')),
         (HotkeyAction::ToggleDock, KeyChord::ctrl_shift('D')),
+        (HotkeyAction::ToggleXpSession, KeyChord::ctrl_shift('Z')),
+        (HotkeyAction::ResetXpSession, KeyChord::ctrl_shift('X')),
     ]
 }
 
@@ -209,12 +224,12 @@ mod tests {
         let next = rebind(
             &b,
             HotkeyAction::ToggleClickThrough,
-            KeyChord::ctrl_shift('X'),
+            KeyChord::ctrl_shift('Q'),
         )
         .unwrap();
         assert_eq!(
             next[0],
-            (HotkeyAction::ToggleClickThrough, KeyChord::ctrl_shift('X'))
+            (HotkeyAction::ToggleClickThrough, KeyChord::ctrl_shift('Q'))
         );
         assert_eq!(
             next[1],

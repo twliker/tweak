@@ -14,6 +14,9 @@ use crate::geometry::Rect;
 pub enum GameCorner {
     TopLeft,
     TopRight,
+    /// 게임 창 왼쪽 아래 (경험치 위젯처럼 아래에 붙는 HUD)
+    BottomLeft,
+    BottomRight,
 }
 
 /// 게임 창 모서리에서 창 왼쪽 위까지의 거리.
@@ -37,6 +40,8 @@ impl RelativePosition {
         match corner {
             GameCorner::TopLeft => (game.x, game.y),
             GameCorner::TopRight => (game.right(), game.y),
+            GameCorner::BottomLeft => (game.x, game.bottom()),
+            GameCorner::BottomRight => (game.right(), game.bottom()),
         }
     }
 
@@ -69,7 +74,12 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        for corner in [GameCorner::TopLeft, GameCorner::TopRight] {
+        for corner in [
+            GameCorner::TopLeft,
+            GameCorner::TopRight,
+            GameCorner::BottomLeft,
+            GameCorner::BottomRight,
+        ] {
             let p = RelativePosition::from_screen(corner, GAME, 640, 400);
             assert_eq!(p.to_screen(GAME), (640, 400));
         }
