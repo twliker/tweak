@@ -9,6 +9,7 @@
 //!   기본값으로 채운다. 위치·단축키 값이 잘못된 항목은 그 항목만 버린다.
 //! - 회귀: 이 파일의 테스트.
 
+pub mod chat_settings;
 pub mod chatlog;
 pub mod checklist;
 pub mod diary;
@@ -25,6 +26,7 @@ pub mod logfiles;
 pub mod profile_recording;
 pub mod profiles;
 pub mod recording;
+pub mod today_summary;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -407,7 +409,9 @@ mod tests {
                 "Ctrl+Shift+X",
                 "Ctrl+Shift+B",
                 "Ctrl+Shift+E",
-                "Ctrl+Shift+A"
+                "Ctrl+Shift+A",
+                "Ctrl+Shift+Y",
+                "Ctrl+Shift+H"
             ]
         );
     }

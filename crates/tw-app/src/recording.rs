@@ -17,8 +17,10 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
 use serde_json::Value;
-use tw_core::chat::ChatEvent;
-use tw_core::local_time::LocalOffset;
+use tw_core::chat::line::parse_date_header;
+use tw_core::chat::{ChatEvent, ChatEventKind};
+use tw_core::chat_feed::{replay_today, shout_timestamp_sec};
+use tw_core::local_time::{LocalOffset, to_local};
 use tw_core::trackers::buff_timer::BuffSettings;
 use tw_core::trackers::efficiency::EfficiencyWarning;
 use tw_core::trackers::xp_session::{QuestType, XpEffect, XpSettings, XpStats};
@@ -38,11 +40,14 @@ use tw_store::profiles::{
     create_new_store, parse_profile_defaults,
 };
 use tw_store::recording::{ChecklistSession, DiaryRecorder, RecordNotifier};
+use tw_store::today_summary::load_today_summary;
 
 use crate::alert_sound::{self, DEFAULT_SOUND};
 use crate::buff_board::{BuffAlertSettings, BuffBoard, warning_actions};
+use crate::chat_board::ChatBoard;
 use crate::field_board::{FieldBoard, FieldSettings, TEN_SOUND, TEN_VOLUME, ten_log_message};
 use crate::game_model::GameModel;
+use crate::today_board::TodayBoard;
 use tw_core::trackers::abandoned::AbandonedEffect;
 
 /// 버프 알림음 음량 (기존 `buffTimerVolume` 기본값)
@@ -119,6 +124,8 @@ pub struct RecordingModel {
     pub buffs: BuffBoard,
     /// 어벤던로드·발굴지·보급품
     pub field: FieldBoard,
+    /// 오늘 요약
+    pub today: TodayBoard,
 }
 
 /// 진행 중인 도전과제.
@@ -200,6 +207,13 @@ struct UiQueue {
     changed: Cell<bool>,
     hud: RefCell<Vec<HudEvent>>,
     last_event: RefCell<Option<String>>,
+    /// 채팅 창에 넘길 파서 이벤트와 같은 원본 줄의 첫 알림인지
+    chat: RefCell<Vec<(ChatEvent, bool)>>,
+    /// 시작 때 채팅 이력을 채울 오늘 로그
+    replay: RefCell<Option<Vec<String>>>,
+    chat_cleared: Cell<bool>,
+    /// 일지에 남는 일이 있었다 (오늘 요약을 다시 읽는다)
+    diary_dirty: Cell<bool>,
 }
 
 struct Ui(Rc<UiQueue>);
@@ -296,9 +310,23 @@ impl ChatLogHost for Host {
     fn chat_log_dir(&self) -> Option<PathBuf> {
         self.dir.clone()
     }
-    fn chat_event(&self, event: &ChatEvent, _: bool) {
-        *self.last_event.last_event.borrow_mut() =
-            Some(format!("{} {}", event.timestamp, event.kind.name()));
+    fn chat_event(&self, event: &ChatEvent, first: bool) {
+        let ui = &self.last_event;
+        *ui.last_event.borrow_mut() = Some(format!("{} {}", event.timestamp, event.kind.name()));
+        match &event.kind {
+            ChatEventKind::NormalChat { .. }
+            | ChatEventKind::TradeShout { .. }
+            | ChatEventKind::RewardChat { .. } => {}
+            _ => ui.diary_dirty.set(true),
+        }
+        ui.chat.borrow_mut().push((event.clone(), first));
+    }
+    fn replay_history(&self, lines: &[String]) {
+        *self.last_event.replay.borrow_mut() = Some(lines.to_vec());
+    }
+    fn history_cleared(&self) {
+        self.last_event.chat_cleared.set(true);
+        self.last_event.replay.borrow_mut().take();
     }
     fn monotonic_ms(&self) -> f64 {
         self.started.elapsed().as_secs_f64() * 1000.0
@@ -323,6 +351,7 @@ fn chat_log_dir(data_dir: &Path) -> Option<PathBuf> {
 
 pub struct Engine {
     pub rec: ProfileRecording<'static>,
+    checklist: Rc<ChecklistSession<'static>>,
     pub live: Rc<LiveChat<'static>>,
     pub hud: Rc<Hud>,
     pub store: &'static ProfileStore<'static>,
@@ -375,6 +404,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         leak(ProfileStore::open(db, options).map_err(|e| e.to_string())?);
     let local: &'static dyn LocalOffset = &LOCAL;
     let checklist = Rc::new(ChecklistSession::new(store, local));
+    let checklist_for_summary = checklist.clone();
     let mut selection = DeviceSelectionFile::open(data_dir.join(DEVICE_SELECTION_FILE), {
         let c = checklist.clone();
         Box::new(move || c.refresh())
@@ -433,6 +463,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
     rec.set_input(Some(live.clone()));
     let mut engine = Engine {
         rec,
+        checklist: checklist_for_summary,
         live,
         hud,
         store,
@@ -460,6 +491,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
 
 /// 앱 시작 때 한 번 부른다. 엔진을 만들지 못해도 앱은 계속 켜지고, 사유는 [`RecordingModel::unavailable`]에 남는다.
 pub fn init(data_dir: &Path, cx: &mut App) {
+    ChatBoard::init(data_dir, cx);
     let model = cx.new(|_| RecordingModel {
         chat_log_dir: chat_log_dir(data_dir),
         selection_required: true,
@@ -484,6 +516,7 @@ pub fn init(data_dir: &Path, cx: &mut App) {
 /// 엔진 없이 화면 상태만 둔다 (화면 테스트용).
 #[cfg(test)]
 pub fn init_without_engine(cx: &mut App) {
+    ChatBoard::init(Path::new(""), cx);
     let model = cx.new(|_| RecordingModel {
         selection_required: true,
         ..Default::default()
@@ -781,6 +814,126 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     open_selection
 }
 
+/// 매 프레임: 채팅 창에 줄을 넘기고 외치기를 기록한다 (기존 `TRADE_SHOUT`의 `addShoutLog`, 시작 때 `replayTodayLog`).
+pub fn chat_tick(cx: &mut App) {
+    let (events, replay, cleared, dirty) = {
+        let handle = cx.global::<EngineHandle>();
+        let Ok(guard) = handle.0.try_borrow() else {
+            return;
+        };
+        let Some(engine) = guard.as_ref() else {
+            return;
+        };
+        let ui = &engine.ui;
+        let events = std::mem::take(&mut *ui.chat.borrow_mut());
+        let lines = ui.replay.borrow_mut().take();
+        let cleared = ui.chat_cleared.replace(false);
+        let dirty = ui.diary_dirty.replace(false);
+        let now = now_ms();
+        for (event, _) in &events {
+            if let ChatEventKind::TradeShout {
+                sender,
+                message,
+                kind,
+            } = &event.kind
+            {
+                let at = shout_timestamp_sec(&LOCAL, &event.date, &event.timestamp);
+                engine
+                    .db
+                    .add_shout_log(sender, message, at, Some(kind.key()), now);
+            }
+        }
+        let replay = lines.map(|lines| {
+            let items = replay_today(&lines);
+            let date = lines
+                .iter()
+                .take(20)
+                .find_map(|l| parse_date_header(l))
+                .unwrap_or_else(|| to_local(&LOCAL, now).date_key());
+            for (tab, item) in &items {
+                if *tab == "Shout" {
+                    let at = shout_timestamp_sec(&LOCAL, &date, &item.timestamp);
+                    let kind = item.shout_kind.map(|k| k.key());
+                    engine
+                        .db
+                        .add_shout_log(&item.sender, &item.message, at, kind, now);
+                }
+            }
+            items
+        });
+        (events, replay, cleared, dirty)
+    };
+    if dirty {
+        RecordingModel::global(cx).update(cx, |m, _| m.today.dirty = true);
+    }
+    if events.is_empty() && replay.is_none() && !cleared {
+        return;
+    }
+    let now = now_ms();
+    ChatBoard::global(cx).update(cx, |b, cx| {
+        if cleared {
+            b.history.clear();
+        }
+        if let Some(items) = replay {
+            b.replay(items, now);
+        }
+        let mut added = false;
+        for (event, first) in &events {
+            added |= b.publish(event, *first, now);
+        }
+        if cleared || added || !events.is_empty() {
+            cx.notify();
+        }
+    });
+}
+
+/// 매 1초: 오늘 요약을 다시 읽어야 하면 읽는다 (기존 `today-summary-get`).
+pub fn today_tick(cx: &mut App) {
+    let model = RecordingModel::global(cx);
+    let (active, needs) = {
+        let m = model.read(cx);
+        let active = m.active.clone().filter(|_| !m.selection_required);
+        let needs = m.today.needs_refresh(active.as_deref(), Instant::now());
+        (active, needs)
+    };
+    if !needs {
+        return;
+    }
+    let summary = active.as_deref().and_then(|profile| {
+        let handle = cx.global::<EngineHandle>();
+        let guard = handle.0.try_borrow().ok()?;
+        let engine = guard.as_ref()?;
+        let date = to_local(&LOCAL, now_ms()).date_key();
+        match load_today_summary(engine.store, &engine.checklist, profile, &date) {
+            Ok(s) => Some(s),
+            Err(e) => {
+                eprintln!("[오늘 요약] 불러오지 못했습니다: {e}");
+                None
+            }
+        }
+    });
+    model.update(cx, |m, cx| {
+        m.today.set(active, summary, Instant::now());
+        cx.notify();
+    });
+}
+
+/// 오늘 요약 접힘 → 펼침 → 숨김 (Ctrl+Shift+Y).
+pub fn cycle_today_summary(cx: &mut App) {
+    RecordingModel::global(cx).update(cx, |m, cx| {
+        m.today.cycle();
+        cx.notify();
+    });
+}
+
+/// 채팅 메인 창 보이기·숨기기 (Ctrl+Shift+H). 끄면 보조 창도 닫고, 켜면 켜 두었던 보조 창도 연다.
+pub fn toggle_chat_overlay(cx: &mut App) {
+    ChatBoard::global(cx).update(cx, |b, cx| {
+        b.toggle_main();
+        cx.notify();
+    });
+}
+
 /// 사용자가 누르는 경험치 측정 동작.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum XpCommand {
@@ -858,8 +1011,13 @@ pub fn toggle_buff_hud(cx: &mut App) {
     });
 }
 
-/// 매 프레임: 다 보인 버프·어벤던로드 알림을 지운다.
+/// 매 프레임: 다 보인 버프·어벤던로드 알림과 닉네임 복사 안내를 지운다.
 pub fn prune_notices(cx: &mut App) {
+    ChatBoard::global(cx).update(cx, |b, cx| {
+        if b.prune(Instant::now()) {
+            cx.notify();
+        }
+    });
     let model = RecordingModel::global(cx);
     let now = Instant::now();
     model.update(cx, |m, cx| {

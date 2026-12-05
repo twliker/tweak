@@ -21,6 +21,10 @@ pub enum Command {
     ClearAllBuffs,
     /// 어벤던로드 HUD 보이기·숨기기
     ToggleAbandonedHud,
+    /// 오늘 요약 접힘 → 펼침 → 숨김
+    CycleTodaySummary,
+    /// 채팅 메인 창 보이기·숨기기 (보조 창도 함께)
+    ToggleChatOverlay,
     Quit,
 }
 
@@ -34,6 +38,8 @@ impl From<HotkeyAction> for Command {
             HotkeyAction::ToggleBuffHud => Command::ToggleBuffHud,
             HotkeyAction::ClearAllBuffs => Command::ClearAllBuffs,
             HotkeyAction::ToggleAbandonedHud => Command::ToggleAbandonedHud,
+            HotkeyAction::ToggleTodaySummaryHud => Command::CycleTodaySummary,
+            HotkeyAction::ToggleChatOverlay => Command::ToggleChatOverlay,
         }
     }
 }
@@ -66,6 +72,14 @@ pub fn run(command: Command, cx: &mut App) {
         }
         Command::ToggleAbandonedHud => {
             crate::recording::toggle_abandoned_hud(cx).map_err(|e| anyhow::anyhow!(e))
+        }
+        Command::CycleTodaySummary => {
+            crate::recording::cycle_today_summary(cx);
+            Ok(())
+        }
+        Command::ToggleChatOverlay => {
+            crate::recording::toggle_chat_overlay(cx);
+            Ok(())
         }
         Command::Quit => {
             cx.set_global(QuitRequested);

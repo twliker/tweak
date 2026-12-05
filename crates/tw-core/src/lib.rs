@@ -5,6 +5,7 @@
 
 pub mod buff_display;
 pub mod chat;
+pub mod chat_feed;
 pub mod field_hud_display;
 pub mod files;
 pub mod game;
@@ -20,6 +21,7 @@ pub mod position;
 pub mod settings;
 pub mod snap;
 pub mod sound_queue;
+pub mod today_display;
 pub mod tracker;
 pub mod trackers;
 pub mod xp_display;

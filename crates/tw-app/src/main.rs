@@ -7,6 +7,7 @@ mod alert_sound;
 mod app_settings;
 mod assets;
 mod buff_board;
+mod chat_board;
 mod commands;
 mod feature;
 mod features;
@@ -16,6 +17,7 @@ mod overlay;
 mod platform;
 mod recording;
 mod theme;
+mod today_board;
 mod tray;
 mod window_registry;
 

@@ -484,6 +484,28 @@ impl<'s> ChecklistSession<'s> {
         Ok((value, effects))
     }
 
+    /// 오늘 요약용: 숙제 항목, 캐릭터(= 프로필), 최근 자동 감지 한 줄. 상태는 바꾸지 않는다.
+    pub fn summary_source(
+        &self,
+        profile: &str,
+    ) -> Result<(
+        Vec<Value>,
+        Character,
+        Option<crate::checklist::DetectedSummary>,
+    )> {
+        let detected = self.detected();
+        let (out, _) = self.edit(profile, move |c, env| {
+            c.latest_detected = detected;
+            let summary = c.latest_detected_summary(env, env.clock.now());
+            let character = c.state.presets.first().cloned().unwrap_or(Character {
+                id: profile.to_string(),
+                name: "기본 프로필".into(),
+            });
+            Ok((c.state.items.clone(), character, summary))
+        })?;
+        Ok(out)
+    }
+
     /// 지난 주기 숙제를 초기화한다 (프로필 선택 뒤, 주기 확인).
     pub fn check_reset(&self, profile: &str) -> Result<Vec<Effect>> {
         Ok(self.edit(profile, |c, env| c.check_reset(env))?.1)

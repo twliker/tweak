@@ -231,6 +231,8 @@ impl Render for SettingsView {
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.on_key(event, cx)))
             .size_full()
+            // 단축키가 늘어 창보다 길어질 수 있다
+            .overflow_y_scroll()
             .flex()
             .flex_col()
             .gap_4()
@@ -305,7 +307,8 @@ mod tests {
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds {
                     origin: Point::default(),
-                    size: size(px(820.), px(620.)),
+                    // 스크롤 없이 모든 단추가 보이는 높이
+                    size: size(px(820.), px(900.)),
                 })),
                 ..Default::default()
             };
