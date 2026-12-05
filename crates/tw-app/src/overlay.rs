@@ -53,9 +53,10 @@ pub struct OverlaySpec {
 }
 
 /// 게임 창 기준 오버레이 영역 (물리 픽셀).
-fn target_rect(spec: &OverlaySpec, size: Size, game: Rect, cx: &App) -> Rect {
+/// 고정 위치의 여백은 논리 픽셀이므로 화면 배율(`scale`)을 곱한다.
+fn target_rect(spec: &OverlaySpec, size: Size, game: Rect, scale: f32, cx: &App) -> Rect {
     match spec.placement {
-        OverlayPlacement::Pinned(anchor) => place_hud(game, size, anchor),
+        OverlayPlacement::Pinned(anchor) => place_hud(game, size, anchor.scaled(scale)),
         OverlayPlacement::Movable(default) => {
             let position = AppSettings::get(cx)
                 .positions
@@ -83,7 +84,7 @@ pub fn open<V: Render>(
         .read(cx)
         .game
         .map(|game| {
-            let target = target_rect(&spec, logical, game.bounds, cx);
+            let target = target_rect(&spec, logical, game.bounds, 1.0, cx);
             point(px(target.x as f32), px(target.y as f32))
         })
         .unwrap_or(point(px(0.), px(0.)));
@@ -208,7 +209,13 @@ impl<V: Render> OverlayFrame<V> {
         if self.drag.is_some() {
             return;
         }
-        let target = target_rect(&self.spec, self.physical_size(), game.bounds, cx);
+        let target = target_rect(
+            &self.spec,
+            self.physical_size(),
+            game.bounds,
+            self.scale,
+            cx,
+        );
         if self.placed != Some(target) {
             overlay.set_bounds(target);
             self.placed = Some(target);

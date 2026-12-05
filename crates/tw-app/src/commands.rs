@@ -25,6 +25,12 @@ pub enum Command {
     CycleTodaySummary,
     /// 채팅 메인 창 보이기·숨기기 (보조 창도 함께)
     ToggleChatOverlay,
+    /// 전체 음소거 켜기·끄기
+    ToggleMasterMute,
+    /// Dock 숨기기·보이기 (Dock 방식일 때만)
+    ToggleDock,
+    /// 실행 메뉴 하나 (트레이)
+    Menu(tw_core::launcher::MenuAction),
     Quit,
 }
 
@@ -32,7 +38,7 @@ impl From<HotkeyAction> for Command {
     fn from(action: HotkeyAction) -> Self {
         match action {
             HotkeyAction::ToggleClickThrough => Command::ToggleClickThrough,
-            HotkeyAction::ToggleDock => Command::ToggleFeature(features::dock::ID),
+            HotkeyAction::ToggleDock => Command::ToggleDock,
             HotkeyAction::ToggleXpSession => Command::ToggleXpSession,
             HotkeyAction::ResetXpSession => Command::ResetXpSession,
             HotkeyAction::ToggleBuffHud => Command::ToggleBuffHud,
@@ -79,6 +85,18 @@ pub fn run(command: Command, cx: &mut App) {
         }
         Command::ToggleChatOverlay => {
             crate::recording::toggle_chat_overlay(cx);
+            Ok(())
+        }
+        Command::ToggleMasterMute => {
+            crate::launcher_board::toggle_master_mute(cx);
+            Ok(())
+        }
+        Command::ToggleDock => {
+            crate::launcher_board::toggle_dock(cx);
+            Ok(())
+        }
+        Command::Menu(action) => {
+            crate::launcher_board::run_menu(action, cx);
             Ok(())
         }
         Command::Quit => {

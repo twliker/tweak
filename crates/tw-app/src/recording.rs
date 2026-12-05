@@ -633,7 +633,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let hud_events;
     let mut warnings = Vec::new();
     let mut sounds = 0;
-    let mut ten_sounds = 0;
+    let mut ten_regions: Vec<String> = Vec::new();
     let field_settings;
     let mut errors: Vec<String> = Vec::new();
     let changed = {
@@ -767,7 +767,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                     &AlarmMeta::default(),
                     now_ms(),
                 );
-                ten_sounds += 1;
+                ten_regions.push(region.clone());
             }
         }
         field_settings = engine.field_settings;
@@ -777,8 +777,11 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         // 버프 알림음·음량 설정(`buffTimerSound`·`buffTimerVolume`)은 설정 묶음(8)에서 옮긴다.
         alert_sound::play(DEFAULT_SOUND, BUFF_SOUND_VOLUME, cx);
     }
-    for _ in 0..ten_sounds {
-        // 어벤던로드 알림음·음량(`abandonedAlertSound`·`abandonedAlertVolume`)은 설정 묶음(8)에서 옮긴다.
+    for region in &ten_regions {
+        // 데스크톱 알림 다음에 소리 (기존 순서). 알림음·음량(`abandonedAlertSound`·`abandonedAlertVolume`)은
+        // 설정 묶음(8)에서 옮긴다.
+        let (title, body) = crate::notify::abandoned_ten(region);
+        crate::notify::show(title, &body, cx);
         alert_sound::play(TEN_SOUND, TEN_VOLUME, cx);
     }
     for e in &errors {

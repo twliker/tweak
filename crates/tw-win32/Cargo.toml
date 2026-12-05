@@ -25,6 +25,7 @@ features = [
   "Win32_Media",
   "Win32_Media_MediaFoundation",
   "Win32_System_Com",
+  "Win32_UI_Shell",
   "Foundation",
   "Media",
   "Media_Core",

@@ -11,7 +11,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use gpui_kit::{App, AppContext as _, Entity, Global};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tw_store::chat_settings::{overlay_filter, with_overlay_defaults};
 
 use tw_core::chat::channels::COLORS;
@@ -249,25 +249,13 @@ impl ChatBoard {
     }
 }
 
-/// 가져온 기존 설정 (`imported/twOverlay/config.json`). 없거나 읽지 못하면 빈 값.
-pub fn imported_config(data_dir: &Path) -> Map<String, Value> {
-    std::fs::read_to_string(data_dir.join("imported/twOverlay/config.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .and_then(|v| match v {
-            Value::Object(m) => Some(m),
-            _ => None,
-        })
-        .unwrap_or_default()
-}
-
 pub struct ChatBoardHandle(pub Entity<ChatBoard>);
 impl Global for ChatBoardHandle {}
 
 impl ChatBoard {
     /// 앱 시작 때: 가져온 기존 설정의 표시 조건과 창별 탭으로 만든다.
     pub fn init(data_dir: &Path, cx: &mut App) {
-        let values = imported_config(data_dir);
+        let values = crate::imported_config::imported_config(data_dir);
         let mut board = ChatBoard {
             filter: overlay_filter(&with_overlay_defaults(&values)),
             ..Default::default()

@@ -19,6 +19,8 @@ mod registry;
 #[cfg(windows)]
 mod screen;
 #[cfg(windows)]
+mod shell;
+#[cfg(windows)]
 mod sound;
 #[cfg(windows)]
 mod zorder;
@@ -39,6 +41,8 @@ pub use process::running_process_names;
 pub use registry::{UninstallKey, delete_run_entry, run_entries, uninstall_keys};
 #[cfg(windows)]
 pub use screen::{cursor_position, work_area};
+#[cfg(windows)]
+pub use shell::{open_url, tray_balloon};
 #[cfg(windows)]
 pub use sound::{init_com_for_tools, play_sound, probe_sound, sound_playing};
 #[cfg(windows)]

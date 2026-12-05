@@ -14,6 +14,7 @@ pub mod chatlog;
 pub mod checklist;
 pub mod diary;
 mod js;
+pub mod launcher_settings;
 
 /// 기존 앱 `JSON.stringify`와 같은 표기 (테스트·진단용).
 #[doc(hidden)]

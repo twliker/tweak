@@ -29,6 +29,62 @@ pub enum HudAnchor {
     TopCenterRatio {
         permille: i32,
     },
+    /// 가로 가운데에서 `shift_x`만큼 옮긴 위치. 위(`top`) 또는 아래에서 `margin_y` (Dock·Dock 메뉴)
+    CenterShift {
+        top: bool,
+        shift_x: i32,
+        margin_y: i32,
+    },
+    /// 게임 창 바깥 옆 (사이드바·사이드바 메뉴). 왼쪽(`left`) 또는 오른쪽 가장자리에서 `gap_x` 떨어지고,
+    /// 위에서 `top` 아래. 게임 창 안으로 끌어오지 않는다.
+    Beside {
+        left: bool,
+        gap_x: i32,
+        top: i32,
+    },
+}
+
+impl HudAnchor {
+    /// 논리 픽셀 여백을 화면 배율만큼 늘린다.
+    pub fn scaled(self, scale: f32) -> Self {
+        let s = |v: i32| (v as f32 * scale).round() as i32;
+        match self {
+            HudAnchor::TopLeft { margin_x, margin_y } => HudAnchor::TopLeft {
+                margin_x: s(margin_x),
+                margin_y: s(margin_y),
+            },
+            HudAnchor::TopRight { margin_x, margin_y } => HudAnchor::TopRight {
+                margin_x: s(margin_x),
+                margin_y: s(margin_y),
+            },
+            HudAnchor::BottomLeft { margin_x, margin_y } => HudAnchor::BottomLeft {
+                margin_x: s(margin_x),
+                margin_y: s(margin_y),
+            },
+            HudAnchor::BottomRight { margin_x, margin_y } => HudAnchor::BottomRight {
+                margin_x: s(margin_x),
+                margin_y: s(margin_y),
+            },
+            HudAnchor::BottomCenter { margin_y } => HudAnchor::BottomCenter {
+                margin_y: s(margin_y),
+            },
+            HudAnchor::TopCenterRatio { permille } => HudAnchor::TopCenterRatio { permille },
+            HudAnchor::CenterShift {
+                top,
+                shift_x,
+                margin_y,
+            } => HudAnchor::CenterShift {
+                top,
+                shift_x: s(shift_x),
+                margin_y: s(margin_y),
+            },
+            HudAnchor::Beside { left, gap_x, top } => HudAnchor::Beside {
+                left,
+                gap_x: s(gap_x),
+                top: s(top),
+            },
+        }
+    }
 }
 
 /// 게임 창 안쪽 모서리에 HUD를 붙인 위치를 돌려준다.
@@ -55,6 +111,26 @@ pub fn place_hud(game: Rect, hud: Size, anchor: HudAnchor) -> Rect {
             game.x + (game.width - hud.width) / 2,
             game.y + game.height * permille / 1000,
         ),
+        HudAnchor::CenterShift {
+            top,
+            shift_x,
+            margin_y,
+        } => (
+            game.x + (game.width - hud.width) / 2 + shift_x,
+            if top {
+                game.y + margin_y
+            } else {
+                game.bottom() - margin_y - hud.height
+            },
+        ),
+        HudAnchor::Beside { left, gap_x, top } => {
+            let x = if left {
+                game.x - gap_x - hud.width
+            } else {
+                game.right() + gap_x
+            };
+            return Rect::new(x, game.y + top, hud.width, hud.height);
+        }
     };
     Rect::new(x.max(game.x), y.max(game.y), hud.width, hud.height)
 }
@@ -106,6 +182,64 @@ mod tests {
         // 기존 가운데 알림: 위에서 32%
         let r = place_hud(GAME, HUD, HudAnchor::TopCenterRatio { permille: 320 });
         assert_eq!(r, Rect::new(100 + 490, 50 + 230, 300, 120));
+    }
+
+    #[test]
+    fn center_shift_and_beside() {
+        let r = place_hud(
+            GAME,
+            HUD,
+            HudAnchor::CenterShift {
+                top: false,
+                shift_x: -40,
+                margin_y: 80,
+            },
+        );
+        assert_eq!(r, Rect::new(100 + 490 - 40, 50 + 720 - 80 - 120, 300, 120));
+        let r = place_hud(
+            GAME,
+            HUD,
+            HudAnchor::CenterShift {
+                top: true,
+                shift_x: 10,
+                margin_y: 16,
+            },
+        );
+        assert_eq!((r.x, r.y), (600, 66));
+        // 게임 창 바깥: 오른쪽은 오른쪽 가장자리부터, 왼쪽은 HUD 폭만큼 왼쪽.
+        let r = place_hud(
+            GAME,
+            HUD,
+            HudAnchor::Beside {
+                left: false,
+                gap_x: 0,
+                top: 30,
+            },
+        );
+        assert_eq!((r.x, r.y), (1380, 80));
+        let r = place_hud(
+            GAME,
+            HUD,
+            HudAnchor::Beside {
+                left: true,
+                gap_x: 4,
+                top: 30,
+            },
+        );
+        assert_eq!((r.x, r.y), (100 - 4 - 300, 80));
+        assert_eq!(
+            HudAnchor::Beside {
+                left: true,
+                gap_x: 4,
+                top: 30
+            }
+            .scaled(1.5),
+            HudAnchor::Beside {
+                left: true,
+                gap_x: 6,
+                top: 45
+            }
+        );
     }
 
     #[test]

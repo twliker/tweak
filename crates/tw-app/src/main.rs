@@ -13,6 +13,9 @@ mod feature;
 mod features;
 mod field_board;
 mod game_model;
+mod imported_config;
+mod launcher_board;
+mod notify;
 mod overlay;
 mod platform;
 mod recording;
@@ -49,6 +52,8 @@ fn data_dir() -> PathBuf {
 fn main() {
     // 창을 모두 닫아도 트레이에 남는다. 종료는 트레이 메뉴의 "TWeak 종료"로만 한다.
     gpui_kit::application()
+        // 메뉴 아이콘은 Lucide 전체에서 이름으로 고른다 (사용자 사이트 아이콘도 이름으로 저장된다).
+        .with_assets(gpui_kit::assets::AllAssets)
         .with_quit_mode(QuitMode::Explicit)
         .run(|cx| {
             gpui_kit::init(cx);
@@ -67,6 +72,7 @@ fn main() {
             GameModel::init(cx);
             recording::init(&data_dir(), cx);
             alert_sound::AlertSound::init(&data_dir(), cx);
+            launcher_board::LauncherBoard::init(&data_dir(), cx);
 
             let hotkeys = AppSettings::get(cx).hotkeys.clone();
             platform::start(
@@ -82,7 +88,10 @@ fn main() {
                 eprintln!("[tray] 트레이 아이콘을 만들지 못했습니다: {e:#}");
             }
 
-            for id in [features::hud::ID, features::dock::ID] {
+            let launcher = launcher_board::LauncherBoard::global(cx)
+                .read(cx)
+                .launcher_id();
+            for id in [features::hud::ID, launcher] {
                 commands::run(Command::OpenFeature(id), cx);
             }
         });

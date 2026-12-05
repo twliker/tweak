@@ -13,6 +13,8 @@ pub mod geometry;
 pub mod homework_events;
 pub mod homework_ledger;
 pub mod hotkey;
+pub mod launcher;
+mod launcher_catalog;
 pub mod local_time;
 pub mod loot;
 pub mod loot_record;

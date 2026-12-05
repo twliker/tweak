@@ -11,8 +11,14 @@ pub mod dock;
 pub mod field_alert;
 pub mod hud;
 pub mod lab;
+pub mod launcher_flyout;
+pub mod launcher_hint;
+#[cfg(test)]
+mod launcher_tests;
+pub mod launcher_view;
 pub mod profile_select;
 pub mod settings;
+pub mod sidebar;
 pub mod today_summary;
 pub mod webview;
 pub mod xp_detail;
@@ -23,6 +29,7 @@ use gpui_kit::App;
 
 use crate::chat_board::{ChatBoard, ChatWindow};
 use crate::feature::{FeatureId, FeatureRegistry};
+use crate::launcher_board::LauncherBoard;
 use crate::recording::{RecordingModel, now_ms};
 use crate::window_registry::WindowRegistry;
 
@@ -45,6 +52,11 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(webview::GpuiKitPage);
     registry.register(settings::SettingsPanel);
     registry.register(dock::Dock);
+    registry.register(sidebar::Sidebar);
+    for index in 0..launcher_flyout::IDS.len() {
+        registry.register(launcher_flyout::LauncherFlyout(index));
+    }
+    registry.register(launcher_hint::LauncherHint);
 }
 
 /// 매 프레임: 게임 위 상태 창(버프·어벤던로드·발굴지·가운데 알림·오늘 요약·채팅)을 모델 상태에 맞춰 열고 닫는다.
@@ -70,5 +82,59 @@ pub fn sync_overlays(cx: &mut App) {
             // 닫는 중인 창은 다음 프레임에 목록에서 빠진다. 그 사이 다시 닫으려는 실패는 무시한다.
             let _ = WindowRegistry::toggle(id, cx);
         }
+    }
+    sync_launcher(cx);
+}
+
+/// 실행 창(사이드바·Dock)의 분류 메뉴 창과 사이드바 안내를 상태에 맞춘다. 사이드바 크기가 바뀌었으면 다시 만든다.
+fn sync_launcher(cx: &mut App) {
+    let Some(board) = cx
+        .try_global::<crate::launcher_board::LauncherBoardHandle>()
+        .map(|h| h.0.clone())
+    else {
+        return;
+    };
+    let (launcher, flyout, hint, reopen, sidebar) = {
+        let b = board.read(cx);
+        (
+            b.launcher_id(),
+            b.flyout,
+            b.hint.as_ref().map(|(row, _)| *row),
+            b.reopen,
+            !b.mode().is_dock(),
+        )
+    };
+    let is_open = |id: FeatureId, cx: &App| cx.global::<WindowRegistry>().is_open(id);
+    if reopen {
+        // 닫은 다음 프레임에 다시 연다.
+        if is_open(launcher, cx) {
+            let _ = WindowRegistry::toggle(launcher, cx);
+        } else {
+            if let Err(e) = WindowRegistry::open(launcher, cx) {
+                eprintln!("[실행 창] {e:#}");
+            }
+            board.update(cx, |b, _| b.reopen = false);
+        }
+    }
+    let shown = is_open(launcher, cx);
+    for (index, id) in launcher_flyout::IDS.into_iter().enumerate() {
+        let want = shown && flyout == Some(tw_core::launcher::CATEGORIES[index].id);
+        if want != is_open(id, cx) && WindowRegistry::toggle(id, cx).is_err() && want {
+            // 열 수 없는 분류(숨겨진 분류 등)는 접는다.
+            board.update(cx, |b: &mut LauncherBoard, cx| {
+                b.close_flyout();
+                cx.notify();
+            });
+        }
+    }
+    let want = shown && sidebar && hint.is_some();
+    let open = is_open(launcher_hint::ID, cx);
+    let moved = open
+        && hint.is_some_and(|row| {
+            cx.try_global::<launcher_hint::HintRow>()
+                .is_some_and(|placed| placed.0 != row)
+        });
+    if want != open || moved {
+        let _ = WindowRegistry::toggle(launcher_hint::ID, cx);
     }
 }

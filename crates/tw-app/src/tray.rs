@@ -1,16 +1,25 @@
-//! 작업 표시줄 트레이 아이콘과 메뉴.
+//! 작업 표시줄 트레이 아이콘과 메뉴 (기존 `modules/tray.ts`).
 //!
-//! 메뉴 항목은 등록된 기능 목록으로 만든다. 고를 때마다 [`Command`]로 바뀌어 pump가 실행한다.
-//! 트레이 아이콘은 메인(GPUI) 스레드에서 만들어야 그 스레드의 메시지 루프로 메뉴 이벤트가 온다.
+//! 메뉴는 사이드바·Dock과 같은 메뉴 표로 만든다(`tw_core::launcher::tray_layout`): 분류별 하위 메뉴, 시스템 메뉴,
+//! 전체 창 숨기기·환경 설정·앱 종료. 아직 옮기지 않은 메뉴는 흐리게(누를 수 없게) 보인다. 개발 확인용 화면은
+//! "TWeak 화면" 하위 메뉴에 둔다.
+//! 고를 때마다 [`Command`]로 바뀌어 pump가 실행한다. 트레이 아이콘은 메인(GPUI) 스레드에서 만들어야 그 스레드의
+//! 메시지 루프로 메뉴 이벤트가 온다. 데스크톱 알림도 이 아이콘의 풍선 알림으로 띄운다.
 
 use gpui_kit::*;
-use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
+use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
+use tw_core::launcher::{TrayEntry, tray_layout};
 
 use crate::commands::Command;
 use crate::feature::FeatureRegistry;
+use crate::features;
+use crate::launcher_board::{LauncherBoard, Target, menu_target};
+use crate::notify::{self, DesktopNotifier};
 
 const ICON_PNG: &[u8] = include_bytes!("../assets/icon.png");
+/// tray-icon 0.27은 아이콘 번호(uID)를 1부터 매긴다. TWeak은 트레이 아이콘을 하나만 만든다.
+const TRAY_UID: u32 = 1;
 
 pub struct Tray {
     _icon: TrayIcon,
@@ -19,25 +28,72 @@ pub struct Tray {
 
 impl Global for Tray {}
 
+struct TrayBalloon(isize);
+
+impl DesktopNotifier for TrayBalloon {
+    fn show(&self, title: &str, body: &str) -> Result<(), String> {
+        tw_win32::tray_balloon(self.0, TRAY_UID, title, body)
+    }
+}
+
 impl Tray {
     pub fn init(cx: &mut App) -> Result<()> {
         let menu = Menu::new();
         let mut items = Vec::new();
-        for feature in cx.global::<FeatureRegistry>().iter() {
-            let item = MenuItem::new(format!("{} 열기", feature.title()), true, None);
-            menu.append(&item)?;
-            items.push((item.id().clone(), Command::OpenFeature(feature.id())));
+        let hidden = LauncherBoard::global(cx).read(cx).settings.hidden.clone();
+        for entry in tray_layout(&hidden) {
+            match entry {
+                TrayEntry::Submenu(label, menus) => {
+                    let sub = Submenu::new(label, true);
+                    for m in menus {
+                        let item = MenuItem::new(m.label, ready(m.action), None);
+                        sub.append(&item)?;
+                        items.push((item.id().clone(), Command::Menu(m.action)));
+                    }
+                    menu.append(&sub)?;
+                }
+                TrayEntry::Item(m) => {
+                    let item = MenuItem::new(m.label, ready(m.action), None);
+                    menu.append(&item)?;
+                    items.push((item.id().clone(), Command::Menu(m.action)));
+                }
+                TrayEntry::Separator => menu.append(&PredefinedMenuItem::separator())?,
+                // 창 전체 숨기기·복원은 아직 옮기지 않았다.
+                TrayEntry::ToggleAllHidden => {
+                    menu.append(&MenuItem::new("전체 창 숨기기", false, None))?
+                }
+                TrayEntry::Settings => {
+                    let item = MenuItem::new("환경 설정", true, None);
+                    menu.append(&item)?;
+                    items.push((
+                        item.id().clone(),
+                        Command::OpenFeature(features::settings::ID),
+                    ));
+                }
+                TrayEntry::Quit => {
+                    let screens = Submenu::new("TWeak 화면", true);
+                    for feature in cx.global::<FeatureRegistry>().iter() {
+                        if !feature.show_in_dock() {
+                            continue;
+                        }
+                        let item = MenuItem::new(format!("{} 열기", feature.title()), true, None);
+                        screens.append(&item)?;
+                        items.push((item.id().clone(), Command::OpenFeature(feature.id())));
+                    }
+                    menu.append(&screens)?;
+                    let quit = MenuItem::new("앱 종료", true, None);
+                    menu.append(&quit)?;
+                    items.push((quit.id().clone(), Command::Quit));
+                }
+            }
         }
-        menu.append(&PredefinedMenuItem::separator())?;
-        let quit = MenuItem::new("TWeak 종료", true, None);
-        menu.append(&quit)?;
-        items.push((quit.id().clone(), Command::Quit));
 
         let icon = TrayIconBuilder::new()
             .with_tooltip("TWeak")
             .with_icon(load_icon()?)
             .with_menu(Box::new(menu))
             .build()?;
+        notify::install(Box::new(TrayBalloon(icon.window_handle() as isize)), cx);
         cx.set_global(Tray { _icon: icon, items });
         Ok(())
     }
@@ -57,6 +113,10 @@ impl Tray {
             })
             .collect()
     }
+}
+
+fn ready(action: tw_core::launcher::MenuAction) -> bool {
+    menu_target(action) != Target::Pending
 }
 
 fn load_icon() -> Result<Icon> {
