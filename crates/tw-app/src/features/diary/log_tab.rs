@@ -1,0 +1,1235 @@
+//! 활동 기록 탭: 달력과 오른쪽 상세(하루·주간 요약, 직접 기록, 타임라인).
+
+use gpui_kit::component::input::Input;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::diary_view::{
+    ActivitySummary, BadgeTone, CalendarCell, CalendarDay, CalendarWeek, ContentExtra,
+    ContentPiece, TimelineEntry, TimelineGroup, TimelineLog, auto_message, badge_tone,
+    calendar_loots, legacy_gold_text, level, locale_number, log_content_pieces, monster_image,
+    parse_auto_log_amount, parse_loot_item, resolve_loot_count, seed_short, seed_text,
+    timeline_extra,
+};
+
+use super::widgets::{chip, icon, picture, picture_or_icon, with_tooltip};
+use super::{Detail, DiaryView, Selection};
+use crate::recording::RecordingModel;
+use crate::theme::{alpha, tw};
+
+/// 달력 칸에 접어 두고 보이는 득템 수 (기존 높이 58px ≈ 3줄)
+const CELL_LOOTS: usize = 3;
+
+pub fn render(
+    view: &mut DiaryView,
+    window: &mut Window,
+    cx: &mut Context<DiaryView>,
+) -> AnyElement {
+    div()
+        .size_full()
+        .flex()
+        .overflow_hidden()
+        .child(calendar_area(view, cx))
+        .child(detail_panel(view, window, cx))
+        .into_any_element()
+}
+
+fn calendar_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElement {
+    let (y, m) = view.month;
+    let summary = view.summary.as_ref();
+    let nav =
+        |id: &'static str, icon_name: &'static str, offset: i64, cx: &mut Context<DiaryView>| {
+            div()
+                .id(id)
+                .p(px(6.))
+                .rounded(px(8.))
+                .cursor_pointer()
+                .hover(|s| s.bg(rgb(tw::SLATE_800)))
+                .child(icon(icon_name, 18., tw::SLATE_400))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.change_month(offset);
+                    cx.notify();
+                }))
+                .test_support()
+        };
+    let badge =
+        |icon_name: &'static str, color: u32, strong: u32, label: &'static str, value: String| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .px(px(12.))
+                .py(px(6.))
+                .rounded(px(12.))
+                .bg(alpha(color, 0.08))
+                .border_1()
+                .border_color(alpha(color, 0.2))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(color))
+                .child(icon(icon_name, 14., color))
+                .child(label)
+                .child(
+                    div()
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(strong))
+                        .child(value),
+                )
+        };
+    let loot_total = summary.map_or("0개".into(), |s| {
+        format!("{}개", locale_number(s.total_loots))
+    });
+    let seed_total = summary.map_or("0 시드".into(), |s| seed_text(s.total_seed));
+    let legacy = summary.and_then(|s| legacy_gold_text(s.legacy_gold_review_seed));
+    let toolbar = div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .justify_between()
+        .gap(px(12.))
+        .p(px(16.))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_800, 0.6))
+        .bg(alpha(tw::SLATE_900, 0.6))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(nav("month-prev", "chevron-left", -1, cx))
+                .child(
+                    div()
+                        .id("month-label")
+                        .px(px(8.))
+                        .text_size(px(16.))
+                        .font_weight(FontWeight::BLACK)
+                        .child(format!("{y}. {m:02}"))
+                        .test_support(),
+                )
+                .child(nav("month-next", "chevron-right", 1, cx)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(8.))
+                .child(badge(
+                    "sparkles",
+                    tw::AMBER_400,
+                    tw::AMBER_200,
+                    "이번 달 득템:",
+                    loot_total,
+                ))
+                .child(
+                    badge(
+                        "gem",
+                        tw::ORANGE_400,
+                        tw::ORANGE_200,
+                        "이번 달 수익:",
+                        seed_total,
+                    )
+                    .when_some(legacy, |d, t| {
+                        d.child(div().text_color(rgb(tw::SLATE_300)).child(t))
+                    }),
+                ),
+        );
+    let weekdays = div()
+        .flex()
+        .gap(px(8.))
+        .px(px(20.))
+        .py(px(10.))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_800, 0.4))
+        .children(
+            [
+                ("MON", tw::SLATE_500),
+                ("TUE", tw::SLATE_500),
+                ("WED", tw::SLATE_500),
+                ("THU", tw::SLATE_500),
+                ("FRI", tw::SLATE_500),
+                ("SAT", tw::BLUE_400),
+                ("SUN", tw::RED_400),
+                ("WEEK", tw::PURPLE_400),
+            ]
+            .map(|(t, c)| {
+                div()
+                    .flex_1()
+                    .text_center()
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(c))
+                    .child(t)
+            }),
+        );
+    let mut rows: Vec<Vec<&CalendarCell>> = Vec::new();
+    for cell in &view.cells {
+        let row = match cell {
+            CalendarCell::Day(d) => d.row,
+            CalendarCell::Week(w) => w.row,
+        };
+        if rows.len() < row {
+            rows.push(Vec::new());
+        }
+        if let Some(r) = rows.get_mut(row - 1) {
+            r.push(cell);
+        }
+    }
+    let grid = div()
+        .id("calendar-grid")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .p(px(20.))
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .children(rows.into_iter().map(|row| {
+            div()
+                .flex()
+                .gap(px(8.))
+                .items_start()
+                .children(row.into_iter().map(|cell| match cell {
+                    CalendarCell::Day(d) => day_cell(view, d, cx).into_any_element(),
+                    CalendarCell::Week(w) => week_cell(view, w, cx).into_any_element(),
+                }))
+        }));
+    div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .bg(alpha(tw::DIARY_DEEP, 0.3))
+        .child(toolbar)
+        .child(weekdays)
+        .child(grid)
+}
+
+fn level_colors(level: usize) -> Option<(u32, f32, f32)> {
+    match level {
+        1 => Some((tw::GREEN_500, 0.04, 0.2)),
+        2 => Some((tw::BLUE_500, 0.04, 0.2)),
+        3 => Some((tw::PURPLE_500, 0.04, 0.25)),
+        4 => Some((tw::ORANGE_500, 0.04, 0.25)),
+        _ => None,
+    }
+}
+
+fn badge_colors(tone: BadgeTone) -> (u32, f32, f32, u32) {
+    match tone {
+        BadgeTone::Essence => (tw::AMBER_500, 0.08, 0.2, tw::AMBER_300),
+        BadgeTone::Red => (tw::RED_500, 0.15, 0.25, tw::RED_300),
+        BadgeTone::Purple => (tw::PURPLE_500, 0.15, 0.25, tw::PURPLE_300),
+        BadgeTone::Slate => (tw::SLATE_500, 0.1, 0.2, tw::SLATE_300),
+    }
+}
+
+fn day_cell(view: &DiaryView, d: &CalendarDay, cx: &mut Context<DiaryView>) -> impl IntoElement {
+    let active = view.selection == Selection::Day(d.date.clone());
+    let today = d.date == view.today;
+    let expanded = view.open_cells.contains(&d.date);
+    let loots = view
+        .summary
+        .as_ref()
+        .map(|s| {
+            let list: Vec<_> = s
+                .calendar_loot_list
+                .iter()
+                .map(|l| tw_core::diary_view::DatedAmount {
+                    date: l.date.clone(),
+                    content: l.content.clone(),
+                    amount: l.amount,
+                })
+                .collect();
+            calendar_loots(&d.date, &list, view.items())
+        })
+        .unwrap_or_default();
+    let more = loots.len() > CELL_LOOTS;
+    let shown = if expanded {
+        loots.len()
+    } else {
+        loots.len().min(CELL_LOOTS)
+    };
+    let date = d.date.clone();
+    let toggle_date = d.date.clone();
+    let badges = loots.iter().take(shown).enumerate().map(|(i, l)| {
+        let (bg, a, b, text) = badge_colors(badge_tone(&l.name));
+        let count = if l.count > 1 {
+            format!(" {}", l.count)
+        } else {
+            String::new()
+        };
+        let tip = format!(
+            "{}{}",
+            l.name,
+            if l.count > 1 {
+                format!(" {}개", l.count)
+            } else {
+                String::new()
+            }
+        );
+        with_tooltip(
+            div()
+                .id(SharedString::from(format!("loot-{}-{i}", d.date)))
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .h(px(18.))
+                .px(px(4.))
+                .rounded(px(6.))
+                .bg(alpha(bg, a))
+                .border_1()
+                .border_color(alpha(bg, b))
+                .text_size(px(9.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(text))
+                .overflow_hidden()
+                .children(picture(&l.img, 14.))
+                .child(
+                    div()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .whitespace_nowrap()
+                        .child(format!("{}{count}", l.name)),
+                ),
+            tip,
+        )
+    });
+    let mut cell = div()
+        .id(SharedString::from(format!("day-{}", d.date)))
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .p(px(8.))
+        .rounded(px(12.))
+        .border_1()
+        .cursor_pointer()
+        .overflow_hidden()
+        .when(!expanded, |c| c.h(px(120.)))
+        .when(expanded, |c| c.min_h(px(120.)))
+        .bg(alpha(tw::SLATE_800, 0.35))
+        .border_color(alpha(tw::SLATE_700, 0.45));
+    if let Some((c, a, b)) = level_colors(d.level) {
+        cell = cell.bg(alpha(c, a)).border_color(alpha(c, b));
+    }
+    if active {
+        cell = cell
+            .bg(alpha(tw::TEAL_500, 0.08))
+            .border_color(rgb(tw::TEAL_500));
+    }
+    cell.when(d.other, |c| c.opacity(0.32))
+        .hover(|s| s.border_color(alpha(tw::TEAL_500, 0.6)))
+        .child(
+            div()
+                .flex()
+                .justify_between()
+                .items_center()
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .text_color(rgb(if today { tw::PURPLE_400 } else { tw::SLATE_500 }))
+                        .child(d.day.to_string()),
+                )
+                .child(div().size(px(24.)).when(d.score > 0, |m| {
+                    m.children(picture(&monster_image(d.level), 24.))
+                })),
+        )
+        .child(
+            div()
+                .mt(px(6.))
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .children(badges),
+        )
+        .when(more, |c| {
+            c.child(
+                div()
+                    .id(SharedString::from(format!("more-{}", d.date)))
+                    .mt_auto()
+                    .pt(px(4.))
+                    .border_t_1()
+                    .border_color(alpha(tw::SLATE_400, 0.12))
+                    .text_center()
+                    .text_size(px(10.))
+                    .font_weight(FontWeight::EXTRA_BOLD)
+                    .text_color(rgb(tw::SLATE_400))
+                    .hover(|s| s.text_color(rgb(tw::TEAL_300)))
+                    .child(if expanded { "접기" } else { "더보기" })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        if !this.open_cells.remove(&toggle_date) {
+                            this.open_cells.insert(toggle_date.clone());
+                        }
+                        cx.notify();
+                    }))
+                    .test_support(),
+            )
+        })
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.select_day(date.clone());
+            cx.notify();
+        }))
+        .test_support()
+}
+
+fn week_cell(view: &DiaryView, w: &CalendarWeek, cx: &mut Context<DiaryView>) -> impl IntoElement {
+    let active = matches!(&view.selection, Selection::Week { dates, .. } if *dates == w.dates);
+    let p = &w.progress;
+    let (row, dates, done, total) = (w.row, w.dates.clone(), p.done, p.total);
+    let label = if p.has_progress {
+        div()
+            .text_center()
+            .text_size(px(12.))
+            .font_weight(FontWeight::BLACK)
+            .text_color(rgb(if p.is_complete {
+                tw::PURPLE_400
+            } else {
+                tw::SLATE_400
+            }))
+            .child("주간")
+            .child(p.text.clone())
+    } else {
+        div()
+            .text_center()
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_600))
+            .child("주간")
+            .child("상세")
+    };
+    div()
+        .id(("week", w.row))
+        .flex_1()
+        .min_w_0()
+        .h(px(120.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(12.))
+        .border_1()
+        .cursor_pointer()
+        .bg(alpha(tw::PURPLE_500, if active { 0.16 } else { 0.04 }))
+        .border_color(if active {
+            rgb(tw::PURPLE_500)
+        } else {
+            alpha(tw::PURPLE_500, 0.25)
+        })
+        .hover(|s| s.bg(alpha(tw::PURPLE_500, 0.1)))
+        .child(label)
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.select_week(row, dates.clone(), done, total);
+            cx.notify();
+        }))
+        .test_support()
+}
+
+// ---------- 오른쪽 상세 ----------
+
+fn stat(label: &str, value: String, color: u32, extra: Option<String>) -> Div {
+    div()
+        .flex_1()
+        .flex()
+        .flex_col()
+        .items_center()
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_500))
+                .child(label.to_string()),
+        )
+        .child(
+            div()
+                .text_size(px(14.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(color))
+                .child(value),
+        )
+        .children(extra.map(|t| {
+            div()
+                .text_size(px(11.))
+                .text_color(rgb(tw::SLATE_300))
+                .child(t)
+        }))
+}
+
+fn day_summary(s: &ActivitySummary) -> Div {
+    div()
+        .flex()
+        .px(px(20.))
+        .py(px(12.))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_800, 0.5))
+        .bg(alpha(tw::TEAL_500, 0.05))
+        .child(stat(
+            "보스 처치",
+            format!("{}회", s.bosses),
+            tw::RED_400,
+            None,
+        ))
+        .child(stat(
+            "시드 합계",
+            seed_short(s.seed),
+            tw::ORANGE_400,
+            (s.legacy_gold != 0)
+                .then(|| format!("확인 필요 금화 {} (별도)", seed_short(s.legacy_gold))),
+        ))
+        .child(stat(
+            "엘소 획득",
+            format!("{} P", locale_number(s.elso)),
+            tw::FUCHSIA_400,
+            (s.legacy_elso != 0)
+                .then(|| format!("확인 필요 {} P (별도)", locale_number(s.legacy_elso))),
+        ))
+        .child(stat(
+            "정수",
+            format!("{}개", s.essences),
+            tw::EMERALD_400,
+            None,
+        ))
+}
+
+fn week_summary(w: &tw_core::diary_view::WeekSummary) -> Div {
+    let a = &w.activity;
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .px(px(20.))
+        .py(px(16.))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_800, 0.5))
+        .bg(alpha(tw::PURPLE_500, 0.05))
+        .child(
+            div()
+                .flex()
+                .child(stat(
+                    "주간 숙제",
+                    w.progress.text.clone(),
+                    tw::BLUE_400,
+                    None,
+                ))
+                .child(stat(
+                    "보스 처치",
+                    format!("{}회", a.bosses),
+                    tw::RED_400,
+                    None,
+                ))
+                .child(stat(
+                    "경험의 정수",
+                    format!("{}개", a.essences),
+                    tw::EMERALD_400,
+                    None,
+                )),
+        )
+        .child(
+            div()
+                .flex()
+                .pt(px(8.))
+                .border_t_1()
+                .border_color(alpha(tw::SLATE_800, 0.2))
+                .child(stat(
+                    "시드 수익",
+                    seed_short(a.seed),
+                    tw::ORANGE_400,
+                    (a.legacy_gold != 0)
+                        .then(|| format!("확인 필요 금화 {} (별도)", seed_short(a.legacy_gold))),
+                ))
+                .child(stat(
+                    "엘소 획득",
+                    format!("{} P", locale_number(a.elso)),
+                    tw::FUCHSIA_400,
+                    (a.legacy_elso != 0)
+                        .then(|| format!("확인 필요 {} P (별도)", locale_number(a.legacy_elso))),
+                )),
+        )
+}
+
+fn target_picker(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyElement> {
+    if !view.source.as_ref().is_some_and(|s| s.profiles_enabled()) {
+        return None;
+    }
+    let target = view.target(cx);
+    let profiles = RecordingModel::global(cx).read(cx).profiles.clone();
+    let can_record = |p: &crate::recording::ProfileRow| {
+        !p.name.trim().is_empty() && matches!(p.server, Some(7) | Some(16))
+    };
+    let unavailable = target
+        .as_ref()
+        .is_some_and(|t| !profiles.iter().any(|p| &p.id == t && can_record(p)));
+    let chips = profiles.iter().enumerate().map(|(i, p)| {
+        let id = p.id.clone();
+        let ok = can_record(p);
+        let mut c = chip(
+            ("target", i),
+            DiaryView::profile_label(&p.id, cx),
+            target.as_deref() == Some(p.id.as_str()),
+            !ok,
+        );
+        if ok {
+            c = c.on_click(cx.listener(move |this, _, _, cx| {
+                this.target_choice = Some(id.clone());
+                cx.notify();
+            }));
+        }
+        c.test_support()
+    });
+    let hint = if target.is_none() {
+        "기록할 프로필을 선택하세요."
+    } else if unavailable {
+        "대상 프로필을 사용할 수 없습니다. 다른 프로필을 선택해 주세요."
+    } else {
+        "조회 범위와 별도로 적용됩니다."
+    };
+    Some(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_400))
+                    .child("새 수동 기록을 저장할 프로필"),
+            )
+            .child(div().flex().flex_wrap().gap(px(4.)).children(chips))
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .text_color(rgb(tw::SLATE_500))
+                    .child(hint),
+            )
+            .into_any_element(),
+    )
+}
+
+fn small_button(
+    id: &'static str,
+    label: String,
+    hover: u32,
+    cx: &mut Context<DiaryView>,
+    run: impl Fn(&mut DiaryView, &mut Window, &mut Context<DiaryView>) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .px(px(16.))
+        .py(px(6.))
+        .rounded(px(12.))
+        .bg(rgb(tw::SLATE_800))
+        .text_size(px(11.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_300))
+        .cursor_pointer()
+        .hover(move |s| s.bg(rgb(hover)).text_color(rgb(tw::BLACK)))
+        .child(label)
+        .on_click(cx.listener(move |this, _, window, cx| run(this, window, cx)))
+        .test_support()
+}
+
+fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElement {
+    let expense = view.seed_expense;
+    let preview = view
+        .seed_magnitude(cx)
+        .map(|n| seed_text(if expense { -n } else { n }))
+        .unwrap_or_default();
+    let mode = |id: &'static str,
+                label: &'static str,
+                on: bool,
+                value: bool,
+                cx: &mut Context<DiaryView>| {
+        chip(id, label.to_string(), on, false)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.seed_expense = value;
+                cx.notify();
+            }))
+            .test_support()
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(14.))
+        .p(px(16.))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_800, 0.5))
+        .children(target_picker(view, cx))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(alpha(tw::AMBER_400, 0.8))
+                        .child(icon("sparkles", 12., tw::AMBER_400))
+                        .child("득템 기록"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(8.))
+                        .child(div().flex_1().child(Input::new(&view.loot_name)))
+                        .child(div().w(px(64.)).child(Input::new(&view.loot_count)))
+                        .child(small_button(
+                            "loot-add",
+                            "추가".into(),
+                            tw::AMBER_500,
+                            cx,
+                            |this, window, cx| this.save_loot(window, cx),
+                        )),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(alpha(tw::ORANGE_400, 0.8))
+                        .child(icon("gem", 12., tw::ORANGE_400))
+                        .child("SEED 기록 (수동)"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(6.))
+                        .child(mode("seed-income", "수익 (+)", !expense, false, cx))
+                        .child(mode("seed-expense", "지출 (-)", expense, true, cx)),
+                )
+                .child(Input::new(&view.seed_desc))
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(8.))
+                        .child(div().flex_1().child(Input::new(&view.seed_amount)))
+                        .child(small_button(
+                            "seed-add",
+                            "추가".into(),
+                            tw::ORANGE_500,
+                            cx,
+                            |this, window, cx| this.save_seed(window, cx),
+                        )),
+                )
+                .child(
+                    div()
+                        .id("seed-preview")
+                        .min_h(px(14.))
+                        .text_right()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(alpha(tw::ORANGE_500, 0.6))
+                        .child(preview)
+                        .test_support(),
+                ),
+        )
+}
+
+fn detail_panel(
+    view: &mut DiaryView,
+    _window: &mut Window,
+    cx: &mut Context<DiaryView>,
+) -> AnyElement {
+    let panel = div()
+        .w(px(400.))
+        .flex_none()
+        .h_full()
+        .flex()
+        .flex_col()
+        .bg(rgb(tw::DIARY_PANEL))
+        .border_l_1()
+        .border_color(rgb(tw::SLATE_800));
+    let Some(detail) = view.detail.clone() else {
+        return panel
+            .items_center()
+            .justify_center()
+            .gap(px(16.))
+            .text_color(rgb(tw::SLATE_500))
+            .child(icon("mouse-pointer-click", 48., tw::SLATE_600))
+            .child(
+                div()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child("달력에서 날짜를 선택하세요"),
+            )
+            .into_any_element();
+    };
+    let weekly = matches!(detail, Detail::Week { .. });
+    let (title, score, hw, monster): (String, i64, String, AnyElement) = match &detail {
+        Detail::Day {
+            date,
+            score,
+            daily_done,
+            daily_total,
+            ..
+        } => (
+            date.clone(),
+            *score,
+            format!("숙제 {daily_done}/{daily_total}"),
+            picture(&monster_image(level(*score)), 40.).unwrap_or_else(|| div().into_any_element()),
+        ),
+        Detail::Week { title, summary } => (
+            title.clone(),
+            summary.total_score,
+            format!("주간 숙제 {}", summary.progress.text),
+            icon("calendar-range", 32., tw::PURPLE_400).into_any_element(),
+        ),
+    };
+    let head = div()
+        .flex()
+        .justify_between()
+        .items_center()
+        .p(px(20.))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_800, 0.5))
+        .bg(alpha(tw::SLATE_900, 0.3))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .id("detail-title")
+                        .text_size(px(18.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::WHITE))
+                        .child(title)
+                        .test_support(),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .mt(px(4.))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(
+                            div()
+                                .px(px(8.))
+                                .py(px(2.))
+                                .rounded(px(4.))
+                                .bg(alpha(tw::EMERALD_400, 0.1))
+                                .text_color(rgb(tw::EMERALD_400))
+                                .child(format!("{score} pt")),
+                        )
+                        .child(hw),
+                ),
+        )
+        .child(
+            div()
+                .size(px(56.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(16.))
+                .bg(alpha(tw::WHITE, 0.03))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(monster),
+        );
+    let summary = match &detail {
+        Detail::Day { summary, .. } => day_summary(summary),
+        Detail::Week { summary, .. } => week_summary(summary),
+    };
+    let status = view.status.clone();
+    panel
+        .id("detail")
+        .overflow_y_scroll()
+        .child(head)
+        .child(summary)
+        .when(!weekly, |p| p.child(add_record_area(view, cx)))
+        .when_some(status.filter(|_| !weekly), |p, s| {
+            p.child(
+                div()
+                    .id("record-status")
+                    .mx(px(16.))
+                    .my(px(8.))
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::SLATE_300))
+                    .child(s)
+                    .test_support(),
+            )
+        })
+        .child(timeline(view, weekly, cx))
+        .into_any_element()
+}
+
+// ---------- 타임라인 ----------
+
+fn content_line(log: &TimelineLog) -> Div {
+    let mut line = div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(2.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(rgb(tw::SLATE_200));
+    for piece in log_content_pieces(&log.content) {
+        line = match piece {
+            ContentPiece::Text(t) => line.child(t),
+            ContentPiece::Badge(b) => line.child(
+                div()
+                    .px(px(6.))
+                    .py(px(1.))
+                    .mr(px(4.))
+                    .rounded(px(4.))
+                    .bg(alpha(tw::CYAN_400, 0.15))
+                    .border_1()
+                    .border_color(alpha(tw::CYAN_400, 0.3))
+                    .text_size(px(10.))
+                    .font_weight(FontWeight::EXTRA_BOLD)
+                    .text_color(rgb(tw::CYAN_400))
+                    .child(b),
+            ),
+        };
+    }
+    match timeline_extra(
+        &log.kind,
+        &log.content,
+        log.amount,
+        log.legacy_gold_review,
+        log.legacy_review,
+    ) {
+        ContentExtra::None => line,
+        ContentExtra::Review(t) => line.child(t),
+        ContentExtra::Count(n) => line.child(
+            div()
+                .ml(px(4.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_400))
+                .child(format!("{n}개")),
+        ),
+    }
+}
+
+fn delete_button(id: i64, cx: &mut Context<DiaryView>) -> impl IntoElement {
+    div()
+        .id(("delete", id as u64 as usize))
+        .size(px(20.))
+        .ml(px(8.))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(px(4.))
+        .bg(alpha(tw::SLATE_800, 0.5))
+        .cursor_pointer()
+        .hover(|s| s.bg(alpha(tw::RED_500, 0.2)))
+        .child(icon("x", 12., tw::SLATE_500))
+        .on_click(cx.listener(move |this, _, _, cx| this.delete_row(id, cx)))
+        .test_support()
+}
+
+fn log_icon(log: &TimelineLog, items: &[tw_core::diary_view::ContentItem]) -> AnyElement {
+    let (name, color) = match log.kind.as_str() {
+        "boss" => ("sword", tw::RED_400),
+        "calc" => ("gem", tw::ORANGE_400),
+        "homework" => ("square-check", tw::BLUE_400),
+        _ => ("sparkles", tw::AMBER_400),
+    };
+    if log.kind == "loot" {
+        let p = parse_loot_item(&log.content, log.amount.unwrap_or(0), items);
+        return picture_or_icon(&p.img, 14., name, color);
+    }
+    if log.content.contains("경험의 정수") {
+        return picture_or_icon("assets/img/경험의정수.png", 14., name, color);
+    }
+    icon(name, 12., color).into_any_element()
+}
+
+fn time_text(text: String, weekly: bool) -> Div {
+    div()
+        .w(px(if weekly { 96. } else { 40. }))
+        .flex_none()
+        .text_size(px(if weekly { 12. } else { 13. }))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_500))
+        .child(text)
+}
+
+fn row_frame(icon_el: AnyElement) -> Div {
+    div()
+        .flex()
+        .items_start()
+        .gap(px(6.))
+        .mb(px(12.))
+        .pr(px(8.))
+        .child(div().w(px(16.)).flex_none().pt(px(2.)).child(icon_el))
+}
+
+fn group_view(
+    g: &TimelineGroup,
+    stone: bool,
+    index: usize,
+    open: bool,
+    weekly: bool,
+    cx: &mut Context<DiaryView>,
+) -> AnyElement {
+    let many = g.items.len() > 1 || !stone;
+    let time = if stone {
+        if weekly {
+            if g.start.split(' ').nth(1).unwrap_or("") != g.end && g.start != g.end {
+                format!("{}~{}", g.start, g.end)
+            } else {
+                g.start.clone()
+            }
+        } else {
+            g.start.clone()
+        }
+    } else {
+        format!("{}~{}", g.start, g.end)
+    };
+    let icon_el = if stone {
+        picture_or_icon(
+            &format!("assets/items/magic_stone/{}마정석.png", g.grade),
+            14.,
+            "sparkles",
+            tw::AMBER_400,
+        )
+    } else {
+        icon("gem", 12., tw::ORANGE_400).into_any_element()
+    };
+    let (tag, title, total, total_color) = if stone {
+        (
+            "[마정석]",
+            format!(
+                "{} 마정석{}",
+                g.grade,
+                if many {
+                    format!(" ({}회 획득)", g.items.len())
+                } else {
+                    String::new()
+                }
+            ),
+            format!("{}개", locale_number(g.total)),
+            tw::AMBER_400,
+        )
+    } else {
+        (
+            "[Auto]",
+            format!("자동 수익 합계 ({}건)", g.items.len()),
+            seed_text(g.total).replace(" 시드", ""),
+            tw::ORANGE_400,
+        )
+    };
+    let single_delete = (stone && !many && !weekly)
+        .then(|| g.items.first().and_then(TimelineLog::deletable_in_group))
+        .flatten();
+    let header = div()
+        .id(("group", index))
+        .flex()
+        .flex_1()
+        .items_center()
+        .gap(px(8.))
+        .px(px(4.))
+        .rounded(px(4.))
+        .when(many, |h| {
+            h.cursor_pointer().hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+        })
+        .child(time_text(time, weekly))
+        .child(
+            div()
+                .text_size(px(11.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(if stone { tw::AMBER_400 } else { tw::SLATE_500 }))
+                .child(tag),
+        )
+        .child(
+            div()
+                .flex_1()
+                .text_size(px(11.))
+                .text_color(rgb(tw::SLATE_300))
+                .child(title),
+        )
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(total_color))
+                .child(total),
+        )
+        .when(many, |h| {
+            h.child(icon(
+                if open { "chevron-up" } else { "chevron-down" },
+                10.,
+                tw::SLATE_600,
+            ))
+        })
+        .when_some(single_delete, |h, id| h.child(delete_button(id, cx)))
+        .when(many, |h| {
+            h.on_click(cx.listener(move |this, _, _, cx| {
+                if !this.open_groups.remove(&index) {
+                    this.open_groups.insert(index);
+                }
+                cx.notify();
+            }))
+        })
+        .test_support();
+    let children = (many && open).then(|| {
+        div()
+            .ml(px(24.))
+            .mt(px(4.))
+            .rounded(px(4.))
+            .bg(alpha(tw::BLACK, 0.2))
+            .border_l_1()
+            .border_color(alpha(
+                if stone { tw::AMBER_500 } else { tw::ORANGE_500 },
+                0.2,
+            ))
+            .children(g.items.iter().map(|it| {
+                let t = if weekly {
+                    it.time.split(' ').nth(1).unwrap_or("").to_string()
+                } else {
+                    it.time.clone()
+                };
+                let (msg, value) = if stone {
+                    let cnt = match it.amount {
+                        Some(a) if a != 0 => a,
+                        a => resolve_loot_count(&it.content, a.map_or(f64::NAN, |v| v as f64)),
+                    };
+                    (
+                        it.content.replacen("[득템] ", "", 1).trim().to_string(),
+                        format!("{cnt}개"),
+                    )
+                } else {
+                    (
+                        auto_message(&it.content),
+                        seed_text(parse_auto_log_amount(&it.content, it.amount)),
+                    )
+                };
+                let del = (stone && !weekly)
+                    .then(|| it.deletable_in_group())
+                    .flatten();
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .px(px(8.))
+                    .py(px(4.))
+                    .text_size(px(12.))
+                    .child(div().text_color(rgb(tw::SLATE_500)).child(t))
+                    .child(
+                        div()
+                            .flex_1()
+                            .px(px(8.))
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .whitespace_nowrap()
+                            .text_color(rgb(tw::SLATE_400))
+                            .child(msg),
+                    )
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(alpha(
+                                if stone { tw::AMBER_300 } else { tw::ORANGE_300 },
+                                0.7,
+                            ))
+                            .child(value),
+                    )
+                    .when_some(del, |d, id| d.child(delete_button(id, cx)))
+            }))
+    });
+    div()
+        .flex()
+        .flex_col()
+        .mb(px(12.))
+        .pr(px(8.))
+        .child(
+            div()
+                .flex()
+                .items_start()
+                .gap(px(6.))
+                .child(div().w(px(16.)).flex_none().pt(px(2.)).child(icon_el))
+                .child(header),
+        )
+        .children(children)
+        .into_any_element()
+}
+
+fn timeline(view: &DiaryView, weekly: bool, cx: &mut Context<DiaryView>) -> impl IntoElement {
+    let shown = view.timeline.len().min(view.timeline_limit);
+    let rest = view.timeline.len() - shown;
+    let mut list = div().id("timeline").flex().flex_col().test_support();
+    if view.timeline.is_empty() {
+        list = list.child(
+            div()
+                .py(px(40.))
+                .text_center()
+                .text_size(px(12.))
+                .text_color(rgb(tw::SLATE_500))
+                .child("기록된 활동이 없습니다."),
+        );
+    }
+    for (i, entry) in view.timeline.iter().take(shown).enumerate() {
+        let el = match entry {
+            TimelineEntry::Log(log) => {
+                let del = (!weekly).then(|| log.deletable()).flatten();
+                row_frame(log_icon(log, view.items()))
+                    .child(time_text(log.time.clone(), weekly))
+                    .child(div().flex_1().min_w_0().child(content_line(log)))
+                    .when_some(del, |r, id| r.child(delete_button(id, cx)))
+                    .into_any_element()
+            }
+            TimelineEntry::Auto(g) => {
+                group_view(g, false, i, view.open_groups.contains(&i), weekly, cx)
+            }
+            TimelineEntry::Stone(g) => {
+                group_view(g, true, i, view.open_groups.contains(&i), weekly, cx)
+            }
+        };
+        list = list.child(el);
+    }
+    if rest > 0 {
+        list = list.child(
+            div()
+                .id("timeline-more")
+                .py(px(8.))
+                .text_center()
+                .rounded(px(8.))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_400))
+                .cursor_pointer()
+                .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+                .child(format!("더 보기 (남은 {}건)", locale_number(rest as i64)))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.timeline_limit += super::TIMELINE_CHUNK;
+                    cx.notify();
+                }))
+                .test_support(),
+        );
+    }
+    div()
+        .flex()
+        .flex_col()
+        .p(px(16.))
+        .min_h(px(220.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .mb(px(12.))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_400))
+                .child(icon("list-tree", 14., tw::SLATE_400))
+                .child("활동 타임라인"),
+        )
+        .child(list)
+}

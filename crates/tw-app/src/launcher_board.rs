@@ -119,6 +119,7 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleXpHud => Target::Feature(features::xp_widget::ID),
         MenuAction::ToggleBuffTimer => Target::Feature(features::buff_timer::ID),
         MenuAction::ToggleProfiles => Target::Feature(features::profile_select::ID),
+        MenuAction::ToggleDiary => Target::Feature(features::diary::ID),
         MenuAction::ToggleChatOverlay => Target::Command(Command::ToggleChatOverlay),
         MenuAction::ToggleClickThrough => Target::Command(Command::ToggleClickThrough),
         MenuAction::ToggleMasterMute => Target::Command(Command::ToggleMasterMute),
@@ -224,6 +225,7 @@ mod tests {
             ready,
             vec![
                 "xp-hud-btn",
+                "diary-btn",
                 "buff-timer-btn",
                 "profiles-btn",
                 "chat-overlay-toggle-btn",

@@ -50,6 +50,59 @@ pub fn revenue() -> Rgba {
     rgb(0xf97316)
 }
 
+/// 색에 투명도를 준다.
+pub fn alpha(hex: u32, a: f32) -> Rgba {
+    let mut c = rgb(hex);
+    c.a = a;
+    c
+}
+
+/// 기존 화면이 쓰던 Tailwind 색 (모험 일지·숙제 체크리스트 등 큰 창).
+pub mod tw {
+    pub const SLATE_200: u32 = 0xe2e8f0;
+    pub const SLATE_300: u32 = 0xcbd5e1;
+    pub const SLATE_400: u32 = 0x94a3b8;
+    pub const SLATE_500: u32 = 0x64748b;
+    pub const SLATE_600: u32 = 0x475569;
+    pub const SLATE_700: u32 = 0x334155;
+    pub const SLATE_800: u32 = 0x1e293b;
+    pub const SLATE_900: u32 = 0x0f172a;
+    pub const SLATE_950: u32 = 0x020617;
+    pub const TEAL_300: u32 = 0x5eead4;
+    pub const TEAL_400: u32 = 0x2dd4bf;
+    pub const TEAL_500: u32 = 0x14b8a6;
+    pub const TEAL_700: u32 = 0x0f766e;
+    pub const TEAL_900: u32 = 0x134e4a;
+    pub const AMBER_200: u32 = 0xfde68a;
+    pub const AMBER_300: u32 = 0xfcd34d;
+    pub const AMBER_400: u32 = 0xfbbf24;
+    pub const AMBER_500: u32 = 0xf59e0b;
+    pub const ORANGE_200: u32 = 0xfed7aa;
+    pub const ORANGE_300: u32 = 0xfdba74;
+    pub const ORANGE_400: u32 = 0xfb923c;
+    pub const ORANGE_500: u32 = 0xf97316;
+    pub const ORANGE_700: u32 = 0xc2410c;
+    pub const PURPLE_300: u32 = 0xd8b4fe;
+    pub const PURPLE_400: u32 = 0xc084fc;
+    pub const PURPLE_500: u32 = 0xa855f7;
+    pub const RED_300: u32 = 0xfca5a5;
+    pub const RED_400: u32 = 0xf87171;
+    pub const RED_500: u32 = 0xef4444;
+    pub const BLUE_400: u32 = 0x60a5fa;
+    pub const BLUE_500: u32 = 0x3b82f6;
+    pub const EMERALD_400: u32 = 0x34d399;
+    pub const GREEN_500: u32 = 0x22c55e;
+    pub const FUCHSIA_400: u32 = 0xe879f9;
+    pub const CYAN_400: u32 = 0x22d3ee;
+    pub const YELLOW_400: u32 = 0xfacc15;
+    pub const WHITE: u32 = 0xffffff;
+    pub const BLACK: u32 = 0x000000;
+    /// 모험 일지 바탕 `#0f172a`, 상세 판 `#131b2f`, 달력 `#0b0f19`
+    pub const DIARY_PANEL: u32 = 0x131b2f;
+    pub const DIARY_DEEP: u32 = 0x0b0f19;
+    pub const DIARY_HEADER: u32 = 0x111827;
+}
+
 /// TWeak 테마를 등록하고 다크 모드로 적용한다. 테마를 읽지 못하면 gpui-kit 기본 다크 테마로 둔다.
 pub fn apply(cx: &mut App) {
     let registry = ThemeRegistry::global_mut(cx);

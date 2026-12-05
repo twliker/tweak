@@ -117,7 +117,7 @@ fn dock_runs_menus(cx: &mut TestAppContext) {
     let flyout = window(cx, 600., 200., |cx| launcher_flyout::FlyoutView::new(0, cx));
     cx.update_window(flyout, |_, window, cx| {
         window.render_frame(cx);
-        window.click("diary-btn", cx);
+        window.click("stopwatch-btn", cx);
         assert_eq!(LauncherBoard::global(cx).read(cx).flyout, Some("records"));
         window.click("xp-hud-btn", cx);
         assert_eq!(LauncherBoard::global(cx).read(cx).flyout, None);

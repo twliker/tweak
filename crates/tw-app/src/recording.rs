@@ -126,6 +126,8 @@ pub struct RecordingModel {
     pub field: FieldBoard,
     /// 오늘 요약
     pub today: TodayBoard,
+    /// 일지에 새 기록이 생길 때마다 늘어난다 (모험 일지 창이 다시 읽는다. 기존 `diary-updated`)
+    pub diary_revision: u64,
 }
 
 /// 진행 중인 도전과제.
@@ -499,7 +501,16 @@ pub fn init(data_dir: &Path, cx: &mut App) {
     });
     cx.set_global(RecordingModelHandle(model.clone()));
     let engine = match build(data_dir) {
-        Ok(e) => Some(e),
+        Ok(e) => {
+            cx.set_global(crate::diary_source::DiarySourceHandle(Rc::new(
+                crate::diary_source::StoreDiary {
+                    db: e.db,
+                    store: Some(e.store),
+                    now_ms,
+                },
+            )));
+            Some(e)
+        }
         Err(e) => {
             eprintln!("[기록] 기록 엔진을 준비하지 못했습니다: {e}");
             model.update(cx, |m, cx| {
@@ -867,7 +878,11 @@ pub fn chat_tick(cx: &mut App) {
         (events, replay, cleared, dirty)
     };
     if dirty {
-        RecordingModel::global(cx).update(cx, |m, _| m.today.dirty = true);
+        RecordingModel::global(cx).update(cx, |m, cx| {
+            m.today.dirty = true;
+            m.diary_revision += 1;
+            cx.notify();
+        });
     }
     if events.is_empty() && replay.is_none() && !cleared {
         return;

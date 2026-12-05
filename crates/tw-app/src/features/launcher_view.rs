@@ -37,34 +37,8 @@ pub const CHIP_HEIGHT: f32 = 34.;
 pub const FLYOUT_PAD: f32 = 8.;
 pub const FLYOUT_TITLE: f32 = 20.;
 
-/// 기존 Lucide 이름 중 지금 Lucide에서 바뀐 것
-fn icon_alias(name: &str) -> &str {
-    match name {
-        "check-square" => "square-check",
-        "history" => "rotate-ccw-clock",
-        "home" => "house",
-        "layout" => "panels-top-left",
-        "help-circle" => "circle-question-mark",
-        "mouse-pointer-off" => "mouse-pointer-2-off",
-        other => other,
-    }
-}
-
-/// Lucide 아이콘 이름(`book-open`, `BookOpenCheck`) → 배포 아이콘 경로.
-pub fn icon_path(name: &str) -> SharedString {
-    let mut kebab = String::new();
-    for (i, c) in name.chars().enumerate() {
-        if c.is_ascii_uppercase() {
-            if i > 0 {
-                kebab.push('-');
-            }
-            kebab.push(c.to_ascii_lowercase());
-        } else {
-            kebab.push(c);
-        }
-    }
-    format!("icons/{}.svg", icon_alias(&kebab)).into()
-}
+pub use crate::icons::icon_path;
+pub use crate::theme::alpha as rgba;
 
 /// Tailwind 색 이름 → RGB (메뉴 표에 쓰인 것들)
 pub fn tw_color(name: &str) -> u32 {
@@ -88,12 +62,6 @@ pub fn tw_color(name: &str) -> u32 {
         "yellow-400" => 0xfacc15,
         _ => 0x94a3b8,
     }
-}
-
-pub fn rgba(hex: u32, a: f32) -> Rgba {
-    let mut c = rgb(hex);
-    c.a = a;
-    c
 }
 
 /// 아이콘 또는 그림.
