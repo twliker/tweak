@@ -191,7 +191,7 @@ pub fn render(
                         .on_click(cx.listener(|_, _, _, cx| {
                             crate::commands::run(
                                 crate::commands::Command::ToggleFeature(
-                                    crate::features::profile_select::ID,
+                                    crate::features::profiles::ID,
                                 ),
                                 cx,
                             );

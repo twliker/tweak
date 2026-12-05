@@ -63,6 +63,11 @@ const LIVE_RETRY: Duration = Duration::from_secs(1);
 
 static LOCAL: tw_win32::SystemLocalOffset = tw_win32::SystemLocalOffset;
 
+/// PC 지역 시각.
+pub fn local() -> &'static dyn tw_core::local_time::LocalOffset {
+    &LOCAL
+}
+
 pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -518,6 +523,9 @@ pub fn init(data_dir: &Path, cx: &mut App) {
             )));
             cx.set_global(crate::checklist_source::ChecklistSourceHandle(Rc::new(
                 crate::checklist_source::EngineChecklist,
+            )));
+            cx.set_global(crate::profiles_source::ProfilesSourceHandle(Rc::new(
+                crate::profiles_source::EngineProfiles,
             )));
             Some(e)
         }

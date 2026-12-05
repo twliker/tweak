@@ -19,6 +19,7 @@ pub mod launcher_hint;
 mod launcher_tests;
 pub mod launcher_view;
 pub mod profile_select;
+pub mod profiles;
 pub mod settings;
 pub mod sidebar;
 pub mod today_summary;
@@ -51,6 +52,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
         registry.register(chat_overlay::ChatOverlay(window));
     }
     registry.register(checklist::ContentsChecker);
+    registry.register(profiles::Profiles);
     registry.register(diary::Diary);
     registry.register(lab::Lab);
     registry.register(webview::GpuiKitPage);

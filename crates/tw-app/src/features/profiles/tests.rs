@@ -1,0 +1,490 @@
+//! 프로필 창 UI 테스트 (가짜 프로필 저장소).
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{
+    App, AppContext as _, Bounds, Entity, Point, TestAppContext, WindowBounds, WindowHandle,
+    WindowOptions, px, size,
+};
+use serde_json::json;
+use tw_store::profile_overview::{
+    HomeworkProgress, HomeworkSnapshot, PendingBadge, PendingCategory, PendingDetails,
+    PendingSample, Progress, RecordSummary,
+};
+use tw_store::profiles::{PendingSession, PendingSnapshot};
+
+use super::{Pending, ProfilesView};
+use crate::profiles_source::{
+    Outcome, ProfileAction, ProfileEntry, ProfilesSnapshot, ProfilesSource, ProfilesSourceHandle,
+};
+use crate::recording;
+
+const AT: f64 = 1_796_439_600_000.0;
+const TOKEN: &str = "abc";
+
+#[derive(Default)]
+struct Fake {
+    state: RefCell<ProfilesSnapshot>,
+    actions: RefCell<Vec<ProfileAction>>,
+    /// 다음 확인 때 바뀐 건수
+    stale: RefCell<bool>,
+}
+
+fn entry(id: &str, name: &str, server: Option<i64>) -> ProfileEntry {
+    ProfileEntry {
+        id: id.into(),
+        name: name.into(),
+        server,
+    }
+}
+
+fn session(id: &str, count: i64) -> PendingSession {
+    PendingSession {
+        session_id: id.into(),
+        count,
+        first_occurred_at: json!(AT),
+        last_occurred_at: json!(AT + 1000.0),
+    }
+}
+
+fn details(count: i64, orphaned: i64) -> PendingDetails {
+    PendingDetails {
+        count,
+        first_occurred_at: json!(AT),
+        last_occurred_at: json!(AT + 1000.0),
+        categories: vec![PendingCategory {
+            label: "아이템 획득".into(),
+            count,
+            bundle: false,
+        }],
+        samples: vec![
+            PendingSample {
+                occurred_at: AT,
+                text: "검을 얻었습니다.".into(),
+                badge: PendingBadge::Loot,
+            },
+            PendingSample {
+                occurred_at: AT + 1000.0,
+                text: "SEED 수익 · +5,000 SEED".into(),
+                badge: PendingBadge::Income,
+            },
+        ],
+        unassignable_count: 0,
+        orphaned_count: orphaned,
+        record_summary: RecordSummary {
+            income: 5000.0,
+            loot: vec![("검".into(), 1.0)],
+            ..Default::default()
+        },
+    }
+}
+
+impl ProfilesSource for Fake {
+    fn snapshot(&self, _: usize, _: &mut App) -> Result<Option<ProfilesSnapshot>, String> {
+        Ok(Some(self.state.borrow().clone()))
+    }
+
+    fn review(&self, id: &str, _: &mut App) -> Result<Option<PendingSnapshot>, String> {
+        let s = self.state.borrow();
+        let Some(found) = s.sessions.iter().find(|x| x.session_id == id) else {
+            return Ok(None);
+        };
+        let stale = std::mem::take(&mut *self.stale.borrow_mut());
+        Ok(Some(PendingSnapshot {
+            token: TOKEN.into(),
+            count: found.count + i64::from(stale),
+            first_occurred_at: AT,
+            last_occurred_at: AT + 1000.0,
+        }))
+    }
+
+    fn run(&self, action: ProfileAction, _: &mut App) -> Result<Outcome, String> {
+        self.actions.borrow_mut().push(action.clone());
+        let mut s = self.state.borrow_mut();
+        let mut out = Outcome {
+            success: true,
+            ..Default::default()
+        };
+        match action {
+            ProfileAction::Select(id) => {
+                s.active = id;
+                s.selection_required = false;
+            }
+            ProfileAction::Create { name, server, .. } => {
+                let id = format!("p{}", s.profiles.len() + 1);
+                s.profiles.push(entry(&id, &name, Some(server)));
+                out.profile_id = Some(id);
+            }
+            ProfileAction::Update { id, name, server } => {
+                let p = s.profiles.iter_mut().find(|p| p.id == id).unwrap();
+                if let Some(n) = name {
+                    p.name = n;
+                }
+                if server.is_some() {
+                    p.server = server;
+                }
+            }
+            ProfileAction::Reorder(ids) => {
+                let old = std::mem::take(&mut s.profiles);
+                s.profiles = ids
+                    .iter()
+                    .map(|id| old.iter().find(|p| &p.id == id).unwrap().clone())
+                    .collect();
+            }
+            ProfileAction::Remove(id) => s.profiles.retain(|p| p.id != id),
+            ProfileAction::Assign { session, .. }
+            | ProfileAction::Ignore { session, .. }
+            | ProfileAction::Release { session, .. } => {
+                s.sessions.retain(|x| x.session_id != session);
+            }
+        }
+        Ok(out)
+    }
+}
+
+fn setup(cx: &mut TestAppContext) -> Rc<Fake> {
+    let fake = Rc::new(Fake::default());
+    *fake.state.borrow_mut() = ProfilesSnapshot {
+        profiles: vec![
+            entry("p1", "사냥용", Some(7)),
+            entry("p2", "부캐", Some(16)),
+        ],
+        active: "p1".into(),
+        selection_required: false,
+        busy: false,
+        sessions: vec![session("s1", 2), session("s2", 3)],
+        homework: Some(HomeworkSnapshot {
+            profiles: HashMap::from([(
+                "p1".to_string(),
+                HomeworkProgress {
+                    daily: Progress { done: 1, total: 4 },
+                    weekly: Progress { done: 0, total: 0 },
+                },
+            )]),
+            next_reset_at: None,
+        }),
+        details: Some(HashMap::from([
+            ("s1".to_string(), details(2, 0)),
+            ("s2".to_string(), details(3, 3)),
+        ])),
+    };
+    let source = fake.clone();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        recording::init_without_engine(cx);
+        cx.set_global(ProfilesSourceHandle(source));
+    });
+    fake
+}
+
+fn open(cx: &mut TestAppContext) -> (WindowHandle<ProfilesView>, Entity<ProfilesView>) {
+    let handle = cx.update(|cx| {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: Point::default(),
+                size: size(px(1000.), px(2000.)),
+            })),
+            ..Default::default()
+        };
+        cx.open_window(options, |window, cx| {
+            cx.new(|cx| ProfilesView::new(window, cx))
+        })
+        .unwrap()
+    });
+    let view = handle.update(cx, |_, _, cx| cx.entity()).unwrap();
+    (handle, view)
+}
+
+#[gpui_kit::test]
+fn lists_profiles_with_progress(cx: &mut TestAppContext) {
+    setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        for id in [
+            "notice",
+            "profile-p1",
+            "profile-p2",
+            "active-badge-p1",
+            "progress-p1-daily",
+            "progress-p1-weekly",
+            "use-p2",
+            "edit-p2",
+            "btn-order",
+            "pending-section",
+            "pending-s1",
+            "summary-s1",
+        ] {
+            assert!(window.try_find(id).is_some(), "{id}");
+        }
+        // 이름·서버가 있는 지금 프로필이면 편집 칸을 열지 않는다.
+        assert!(window.try_find("editor").is_none());
+        assert!(window.try_find("active-badge-p2").is_none());
+        // 순서 변경 모드에서는 ↑·↓만 보인다.
+        window.click("btn-order", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("use-p1").is_none());
+        window.click("down-p1", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        let s = v.snapshot.as_ref().unwrap();
+        assert_eq!(s.profiles[0].id, "p2");
+        assert_eq!(
+            v.status,
+            Some(("프로필 순서를 저장했습니다.".into(), false))
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn creates_profile_and_uses_it(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("btn-new", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("editor").is_some());
+        assert!(window.try_find("copy-none").is_some());
+        assert!(window.try_find("delete").is_none());
+        // 이름이 없으면 저장하지 않는다.
+        window.click("save", cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(
+            v.status,
+            Some(("프로필 이름은 1~100자로 입력하세요.".into(), true))
+        );
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.name.update(cx, |s, cx| s.set_value("계정 2", window, cx));
+        });
+        window.render_frame(cx);
+        window.click("save", cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.status, Some(("서버를 선택하세요.".into(), true)));
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("server-16", cx);
+        window.click("copy-p1", cx);
+        window.render_frame(cx);
+        window.click("save", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    assert_eq!(
+        fake.actions.borrow()[0],
+        ProfileAction::Create {
+            name: "계정 2".into(),
+            server: 16,
+            copy_from: Some("p1".into()),
+        }
+    );
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.editing.as_deref(), Some("p3"));
+        assert_eq!(v.status, Some(("프로필을 저장했습니다.".into(), false)));
+    });
+}
+
+#[gpui_kit::test]
+fn asks_before_discarding_and_deletes(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("edit-p2", cx);
+        window.render_frame(cx);
+        window.click("server-7", cx);
+        // 바꾼 서버를 저장하지 않고 다른 프로필로 옮기면 묻는다.
+        window.click("edit-p1", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("dialog").is_some());
+        window.click("dialog-ok", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.editing.as_deref(), Some("p1"));
+        assert_eq!(v.server, Some(7));
+        assert!(v.dialog.is_none());
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("delete", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        let d = v.dialog.as_ref().unwrap();
+        assert_eq!(d.action, Pending::Delete("p1".into()));
+        assert!(
+            d.body
+                .contains("사냥용 · 하이아칸 프로필의 숙제와 설정을 삭제합니다.")
+        );
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("dialog-ok", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    assert_eq!(
+        fake.actions.borrow().last(),
+        Some(&ProfileAction::Remove("p1".into()))
+    );
+}
+
+#[gpui_kit::test]
+fn unusable_profile_opens_editor(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    fake.state.borrow_mut().profiles.push(entry("p3", "", None));
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("use-p3", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("editor").is_some());
+    })
+    .unwrap();
+    assert!(fake.actions.borrow().is_empty());
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.editing.as_deref(), Some("p3"));
+        assert_eq!(
+            v.status,
+            Some((
+                "프로필 이름과 서버를 저장한 뒤 사용해 주세요.".into(),
+                false
+            ))
+        );
+    });
+}
+
+#[gpui_kit::test]
+fn assigns_pending_after_switching(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        // 펼치면 배정하면 남는 내용과 최근 감지 내용이 보인다.
+        window.click("record-s1", cx);
+        window.click("samples-s1", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("record-list-s1").is_some());
+        assert!(window.try_find("samples-list-s1").is_some());
+        // 삭제된 프로필 기록은 이동만 한다.
+        assert!(window.try_find("release-s2").is_some());
+        assert!(window.try_find("assign-s2").is_none());
+        window.click("target-s1-p2", cx);
+        window.click("assign-s1", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        let d = v.dialog.as_ref().unwrap();
+        assert_eq!(
+            d.action,
+            Pending::Assign {
+                session: "s1".into(),
+                target: "p2".into(),
+                token: TOKEN.into(),
+                switching: true,
+            }
+        );
+        assert!(
+            d.body
+                .contains("감지 기록 2건을 부캐 · 네냐플 프로필에 배정할까요?")
+        );
+        assert!(
+            d.body
+                .contains("사용 중인 프로필을 부캐 · 네냐플(으)로 바꾼 뒤 배정합니다.")
+        );
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("dialog-ok", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    assert_eq!(
+        *fake.actions.borrow(),
+        vec![
+            ProfileAction::Select("p2".into()),
+            ProfileAction::Assign {
+                session: "s1".into(),
+                profile: "p2".into(),
+                token: TOKEN.into(),
+            },
+        ]
+    );
+    view.read_with(cx, |v, _| {
+        assert_eq!(
+            v.status,
+            Some(("미배정 기록을 반영했습니다.".into(), false))
+        );
+        assert_eq!(v.snapshot.as_ref().unwrap().sessions.len(), 1);
+    });
+}
+
+#[gpui_kit::test]
+fn ignore_and_release_check_snapshot(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    // 원본이 바뀌었으면 묻지 않고 다시 읽는다.
+    *fake.stale.borrow_mut() = true;
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("ignore-s1", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert!(v.dialog.is_none());
+        assert_eq!(
+            v.status,
+            Some((
+                "보관 기록이 바뀌었습니다. 갱신된 내용을 다시 확인해 주세요.".into(),
+                true
+            ))
+        );
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("ignore-s1", cx);
+        window.render_frame(cx);
+        window.click("dialog-ok", cx);
+        window.render_frame(cx);
+        window.click("release-s2", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(
+            v.dialog.as_ref().unwrap().title,
+            "삭제된 프로필의 기록을 이동할까요?"
+        );
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("dialog-ok", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("pending-section").is_none());
+    })
+    .unwrap();
+    assert_eq!(
+        *fake.actions.borrow(),
+        vec![
+            ProfileAction::Ignore {
+                session: "s1".into(),
+                token: TOKEN.into(),
+            },
+            ProfileAction::Release {
+                session: "s2".into(),
+                token: TOKEN.into(),
+            },
+        ]
+    );
+}

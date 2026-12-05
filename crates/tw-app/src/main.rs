@@ -21,6 +21,7 @@ mod launcher_board;
 mod notify;
 mod overlay;
 mod platform;
+mod profiles_source;
 mod recording;
 mod theme;
 mod today_board;

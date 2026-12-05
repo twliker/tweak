@@ -47,7 +47,7 @@ impl<'s> ProfileConsumers<'s> {
 }
 
 /// 구형 숙제 대기 항목 (기존 `readLegacyPendingHomework`). 숙제 ID나 반영 방식이 없으면 추측하지 않는다.
-fn read_legacy(value: &Value) -> Option<(&str, f64, bool, f64)> {
+pub(crate) fn read_legacy(value: &Value) -> Option<(&str, f64, bool, f64)> {
     let o = value.as_object()?;
     let id = o
         .get("id")?
@@ -338,6 +338,16 @@ impl<'s> ProfileRecording<'s> {
         };
         self.service
             .assign_session(session, profile, token, &mut replay)
+    }
+
+    /// 배정해도 일지·숙제에 남지 않는 미배정 기록을 정리한다 (프로필 화면을 열 때). 정리한 수를 돌려준다.
+    pub fn prune_unrecorded(&mut self) -> Result<usize> {
+        let consumers = self.consumers.clone();
+        let replay = ParsedEventReplay {
+            consumers: &*consumers,
+            local: self.local,
+        };
+        self.service.prune_unrecorded_unassigned(&replay)
     }
 
     /// 지금 HUD 상태를 저장한다 (1분마다, 수동 초기화·중지 뒤, 종료 전).

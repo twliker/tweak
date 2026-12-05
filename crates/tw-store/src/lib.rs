@@ -25,6 +25,7 @@ pub fn js_stringify(v: &serde_json::Value) -> String {
 pub mod hud;
 pub mod live_chat;
 pub mod logfiles;
+pub mod profile_overview;
 pub mod profile_recording;
 pub mod profiles;
 pub mod recording;

@@ -118,7 +118,7 @@ pub fn menu_target(action: MenuAction) -> Target {
     match action {
         MenuAction::ToggleXpHud => Target::Feature(features::xp_widget::ID),
         MenuAction::ToggleBuffTimer => Target::Feature(features::buff_timer::ID),
-        MenuAction::ToggleProfiles => Target::Feature(features::profile_select::ID),
+        MenuAction::ToggleProfiles => Target::Feature(features::profiles::ID),
         MenuAction::ToggleContentsChecker => Target::Feature(features::checklist::ID),
         MenuAction::ToggleDiary => Target::Feature(features::diary::ID),
         MenuAction::ToggleChatOverlay => Target::Command(Command::ToggleChatOverlay),
