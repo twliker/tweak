@@ -227,7 +227,7 @@ mod tests {
             cx.set_global(registry);
             gpui_kit::open_window(Default::default(), cx, |_, cx| cx.new(BuffTimerView::new))
                 .expect("버프 타이머 창");
-            buff_hud::sync(cx);
+            features::sync_overlays(cx);
         });
         cx.run_until_parked();
         // 버프가 없으면 게임 위 창을 만들지 않는다.
@@ -251,7 +251,7 @@ mod tests {
                 m.buffs.show_warning(&warning, &a, Instant::now());
                 cx.notify();
             });
-            buff_hud::sync(cx);
+            features::sync_overlays(cx);
         });
         cx.run_until_parked();
         assert!(open(cx, buff_hud::ID), "버프 HUD");
@@ -263,7 +263,7 @@ mod tests {
                 assert!(m.buffs.prune(Instant::now() + Duration::from_secs(3)));
             });
             recording::toggle_buff_hud(cx);
-            buff_hud::sync(cx);
+            features::sync_overlays(cx);
         });
         cx.run_until_parked();
         assert!(!open(cx, buff_hud::ID), "숨긴 HUD");
@@ -271,7 +271,7 @@ mod tests {
         assert!(open(cx, buff_alert::ID), "안내");
         cx.update(|cx| {
             recording::toggle_buff_hud(cx);
-            buff_hud::sync(cx);
+            features::sync_overlays(cx);
         });
         cx.run_until_parked();
         assert!(open(cx, buff_hud::ID), "다시 보인 HUD");

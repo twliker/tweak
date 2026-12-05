@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use gpui_kit::{App, BorrowAppContext as _, Global};
 use tw_core::sound_queue::{SoundQueue, SoundRequest, SoundThrottle, alert_sound_allowed};
 
+use crate::assets::assets_dir;
 use crate::game_model::GameModel;
 
 /// 기본 알림음 (기존 `buffTimerSound` 기본값, 파일이 없을 때 대신 울린다)
@@ -48,21 +49,6 @@ pub struct AlertSound {
     pub settings: SoundSettings,
 }
 impl Global for AlertSound {}
-
-/// 앱과 함께 배포하는 파일 폴더: `TWEAK_ASSETS_DIR`, 실행 파일 옆 `assets`, 개발 중이면 저장소의 `assets` 순서.
-pub fn assets_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os("TWEAK_ASSETS_DIR") {
-        return PathBuf::from(dir);
-    }
-    if let Some(dir) = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|p| p.join("assets")))
-        .filter(|d| d.is_dir())
-    {
-        return dir;
-    }
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
-}
 
 impl AlertSound {
     pub fn new(output: Box<dyn SoundOutput>, assets: PathBuf, data_dir: &Path) -> Self {

@@ -227,6 +227,25 @@ impl HudTrackers {
         }
     }
 
+    /// 어벤던로드 HUD 보이기·숨기기 (Ctrl+Shift+A, 기존 `toggleVisibility`).
+    pub fn toggle_abandoned(&mut self, env: &dyn HudEnv) -> Events {
+        let effects = self.abandoned.toggle_visibility(Self::at(env));
+        effects.into_iter().map(HudEvent::Abandoned).collect()
+    }
+
+    /// 새 게임 프로세스 (기존 `pollingLoop`의 `isNewGameSession`): 어벤던로드 숨김 의도를 풀고 발굴지 현황을 비운다.
+    pub fn begin_game_session(&mut self, env: &dyn HudEnv) -> Events {
+        let mut out: Events = self
+            .abandoned
+            .begin_game_session(Self::at(env))
+            .into_iter()
+            .map(HudEvent::Abandoned)
+            .collect();
+        self.digsite.reset();
+        out.push(HudEvent::Digsite(*self.digsite.board()));
+        out
+    }
+
     /// 모든 버프를 지운다 (기존 `clearAllBuffs`, Ctrl+Shift+E). 있었을 때만 HUD를 새로 보낸다.
     pub fn clear_all_buffs(&mut self, env: &dyn HudEnv) -> Events {
         if self.buffs.clear_all() {

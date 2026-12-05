@@ -41,7 +41,9 @@ use tw_store::recording::{ChecklistSession, DiaryRecorder, RecordNotifier};
 
 use crate::alert_sound::{self, DEFAULT_SOUND};
 use crate::buff_board::{BuffAlertSettings, BuffBoard, warning_actions};
+use crate::field_board::{FieldBoard, FieldSettings, TEN_SOUND, TEN_VOLUME, ten_log_message};
 use crate::game_model::GameModel;
+use tw_core::trackers::abandoned::AbandonedEffect;
 
 /// 버프 알림음 음량 (기존 `buffTimerVolume` 기본값)
 const BUFF_SOUND_VOLUME: u8 = 70;
@@ -115,6 +117,8 @@ pub struct RecordingModel {
     pub quest: Option<QuestView>,
     /// 버프 타이머 HUD·알림
     pub buffs: BuffBoard,
+    /// 어벤던로드·발굴지·보급품
+    pub field: FieldBoard,
 }
 
 /// 진행 중인 도전과제.
@@ -154,6 +158,11 @@ impl RecordingModel {
                 self.quest = None
             }
             HudEvent::Buffs(states) => self.buffs.states = states,
+            HudEvent::Abandoned(effect) => {
+                self.field.apply_abandoned(effect, Instant::now());
+            }
+            HudEvent::Digsite(board) => self.field.digsite = board,
+            HudEvent::Supply(run) => self.field.supply = run,
             _ => {}
         }
     }
@@ -320,6 +329,9 @@ pub struct Engine {
     db: &'static DiaryDb,
     env: Rc<Env>,
     buff_alerts: BuffAlertSettings,
+    field_settings: FieldSettings,
+    /// 마지막으로 본 게임 프로세스 (새 게임 세션 판단)
+    session_pid: Option<u32>,
     defaults: serde_json::Map<String, Value>,
     ui: Rc<UiQueue>,
     game_pid: Rc<Cell<Option<u32>>>,
@@ -427,6 +439,8 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         db,
         env,
         buff_alerts: BuffAlertSettings::from_values(&options.defaults.values),
+        field_settings: FieldSettings::from_values(&options.defaults.values),
+        session_pid: None,
         defaults: options.defaults.values.clone(),
         ui,
         game_pid,
@@ -586,6 +600,8 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let hud_events;
     let mut warnings = Vec::new();
     let mut sounds = 0;
+    let mut ten_sounds = 0;
+    let field_settings;
     let mut errors: Vec<String> = Vec::new();
     let changed = {
         let handle = cx.global::<EngineHandle>();
@@ -601,6 +617,11 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         }
         if poll {
             engine.game_pid.set(pid);
+            // 새 게임 프로세스: 어벤던로드 숨김 의도를 풀고 발굴지 현황을 비운다 (기존 `isNewGameSession`).
+            if pid.is_some() && pid != engine.session_pid {
+                engine.session_pid = pid;
+                engine.hud.update(|t, env| ((), t.begin_game_session(env)));
+            }
             let repeat = engine.last_game.is_none_or(|(s, p, at)| {
                 s != state || p != pid || at.elapsed() >= GAME_STATE_REPEAT
             });
@@ -674,6 +695,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                     .map_or_else(|| engine.defaults.clone(), |p| p.values);
                 *engine.env.settings.borrow_mut() = hud_settings(&values);
                 engine.buff_alerts = BuffAlertSettings::from_values(&values);
+                engine.field_settings = FieldSettings::from_values(&values);
             }
             engine.hud.tick();
             if Instant::now() >= engine.next_checkpoint {
@@ -701,18 +723,42 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                 }
                 warnings.push((w.clone(), actions));
             }
+            // 어벤던로드 10회: 알림이 켜져 있으면 알람 이력에 남기고 소리를 울린다 (기존 `sendPlaySound`의 커스텀 알림).
+            if let HudEvent::Abandoned(AbandonedEffect::TenReached { region, .. }) = event
+                && engine.field_settings.abandoned_alert
+            {
+                engine.db.add_alarm_log(
+                    "custom",
+                    "커스텀 알림",
+                    &ten_log_message(region),
+                    &AlarmMeta::default(),
+                    now_ms(),
+                );
+                ten_sounds += 1;
+            }
         }
+        field_settings = engine.field_settings;
         poll || engine.ui.changed.replace(false) || !hud_events.is_empty()
     };
     for _ in 0..sounds {
         // 버프 알림음·음량 설정(`buffTimerSound`·`buffTimerVolume`)은 설정 묶음(8)에서 옮긴다.
         alert_sound::play(DEFAULT_SOUND, BUFF_SOUND_VOLUME, cx);
     }
+    for _ in 0..ten_sounds {
+        // 어벤던로드 알림음·음량(`abandonedAlertSound`·`abandonedAlertVolume`)은 설정 묶음(8)에서 옮긴다.
+        alert_sound::play(TEN_SOUND, TEN_VOLUME, cx);
+    }
     for e in &errors {
         eprintln!("[기록] {e}");
     }
+    let model = RecordingModel::global(cx);
+    if model.read(cx).field.settings != field_settings {
+        model.update(cx, |m, cx| {
+            m.field.settings = field_settings;
+            cx.notify();
+        });
+    }
     if !hud_events.is_empty() {
-        let model = RecordingModel::global(cx);
         model.update(cx, |m, _| {
             for event in hud_events {
                 m.apply(event);
@@ -812,15 +858,27 @@ pub fn toggle_buff_hud(cx: &mut App) {
     });
 }
 
-/// 매 프레임: 다 보인 버프 알림을 지운다.
-pub fn prune_buff_notices(cx: &mut App) {
+/// 매 프레임: 다 보인 버프·어벤던로드 알림을 지운다.
+pub fn prune_notices(cx: &mut App) {
     let model = RecordingModel::global(cx);
     let now = Instant::now();
     model.update(cx, |m, cx| {
-        if m.buffs.prune(now) {
+        let buffs = m.buffs.prune(now);
+        if buffs | m.field.prune(now) {
             cx.notify();
         }
     });
+}
+
+/// 어벤던로드 HUD 보이기·숨기기 (Ctrl+Shift+A). 한 뒤 HUD 상태를 저장한다 (기존 `checkpointManualProgress`).
+pub fn toggle_abandoned_hud(cx: &mut App) -> Result<(), String> {
+    with_engine(cx, |engine| {
+        engine.hud.update(|t, env| ((), t.toggle_abandoned(env)));
+        if let Err(e) = engine.rec.checkpoint() {
+            eprintln!("[기록] 수동 진행 상태 저장 실패: {e}");
+        }
+    })
+    .ok_or_else(|| "기록 엔진이 준비되지 않았습니다.".to_string())
 }
 
 /// 앱 종료 전: HUD 상태를 저장하고 감시를 멈춘다.

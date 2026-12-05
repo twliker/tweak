@@ -21,16 +21,19 @@ pub enum HotkeyAction {
     ToggleBuffHud,
     /// 활성 버프 모두 지우기
     ClearAllBuffs,
+    /// 어벤던로드 HUD 보이기·숨기기
+    ToggleAbandonedHud,
 }
 
 impl HotkeyAction {
-    pub const ALL: [HotkeyAction; 6] = [
+    pub const ALL: [HotkeyAction; 7] = [
         HotkeyAction::ToggleClickThrough,
         HotkeyAction::ToggleDock,
         HotkeyAction::ToggleXpSession,
         HotkeyAction::ResetXpSession,
         HotkeyAction::ToggleBuffHud,
         HotkeyAction::ClearAllBuffs,
+        HotkeyAction::ToggleAbandonedHud,
     ];
 
     /// 설정 파일에 저장하는 키. 한 번 정하면 바꾸지 않는다.
@@ -42,6 +45,7 @@ impl HotkeyAction {
             HotkeyAction::ResetXpSession => "reset_xp_session",
             HotkeyAction::ToggleBuffHud => "toggle_buff_hud",
             HotkeyAction::ClearAllBuffs => "clear_all_buffs",
+            HotkeyAction::ToggleAbandonedHud => "toggle_abandoned_hud",
         }
     }
 
@@ -58,6 +62,7 @@ impl HotkeyAction {
             HotkeyAction::ResetXpSession => "경험치 측정 초기화",
             HotkeyAction::ToggleBuffHud => "버프 타이머 HUD 보이기·숨기기",
             HotkeyAction::ClearAllBuffs => "활성 버프 모두 지우기",
+            HotkeyAction::ToggleAbandonedHud => "어벤던로드 HUD 보이기·숨기기",
         }
     }
 }
@@ -159,6 +164,7 @@ pub fn default_bindings() -> Vec<(HotkeyAction, KeyChord)> {
         (HotkeyAction::ResetXpSession, KeyChord::ctrl_shift('X')),
         (HotkeyAction::ToggleBuffHud, KeyChord::ctrl_shift('B')),
         (HotkeyAction::ClearAllBuffs, KeyChord::ctrl_shift('E')),
+        (HotkeyAction::ToggleAbandonedHud, KeyChord::ctrl_shift('A')),
     ]
 }
 

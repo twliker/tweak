@@ -21,11 +21,10 @@ use tw_core::buff_display::{BuffCategory, badge_time, flash_opacity, ring_fracti
 use tw_core::trackers::buff_timer::{BuffPhase, BuffState};
 use tw_core::{GameCorner, RelativePosition};
 
-use crate::alert_sound::assets_dir;
+use crate::assets::asset_file;
 use crate::feature::{Feature, FeatureId};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::recording::RecordingModel;
-use crate::window_registry::WindowRegistry;
 
 pub const ID: FeatureId = FeatureId("buff-hud");
 const WIDTH: f32 = 340.;
@@ -63,28 +62,9 @@ impl Feature for BuffHud {
     }
 }
 
-/// 매 프레임: 버프 HUD·가운데 알림 창을 상태에 맞춰 열고 닫는다.
-pub fn sync(cx: &mut App) {
-    let (hud, alerts) = {
-        let b = &RecordingModel::global(cx).read(cx).buffs;
-        (b.wants_hud(), b.wants_alerts())
-    };
-    for (id, want) in [(ID, hud), (super::buff_alert::ID, alerts)] {
-        if want != cx.global::<WindowRegistry>().is_open(id) {
-            // 닫는 중인 창은 다음 프레임에 목록에서 빠진다. 그 사이 다시 닫으려는 실패는 무시한다.
-            let _ = WindowRegistry::toggle(id, cx);
-        }
-    }
-}
-
 /// `assets/img/buffs/…` 그림의 실제 경로. 없으면 분류 글자로 대신한다.
 pub fn buff_image(image: &str) -> Option<PathBuf> {
-    let rel = image.trim();
-    if rel.is_empty() {
-        return None;
-    }
-    let path = assets_dir().join(rel.strip_prefix("assets/").unwrap_or(rel));
-    path.is_file().then_some(path)
+    asset_file(image)
 }
 
 pub struct BuffHudView {

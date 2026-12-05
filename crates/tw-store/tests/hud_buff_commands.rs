@@ -56,3 +56,21 @@ fn deactivate_and_clear_all() {
     assert_eq!(ids(&t.clear_all_buffs(&env)), Some(vec![]));
     assert_eq!(ids(&t.clear_all_buffs(&env)), None);
 }
+
+#[test]
+fn abandoned_toggle_and_new_game_session() {
+    use tw_core::trackers::abandoned::AbandonedEffect;
+    let (defs, _) = parse_buffs(include_str!("../../../assets/data/buffs.json")).unwrap();
+    let env = Env;
+    let (mut t, _) = HudTrackers::start(defs, &env);
+    let shown = |events: &[HudEvent]| {
+        events.iter().rev().find_map(|e| match e {
+            HudEvent::Abandoned(AbandonedEffect::Update(s)) => Some(s.is_active),
+            _ => None,
+        })
+    };
+    assert_eq!(shown(&t.toggle_abandoned(&env)), Some(true));
+    assert_eq!(shown(&t.toggle_abandoned(&env)), Some(false));
+    let events = t.begin_game_session(&env);
+    assert!(matches!(events.last(), Some(HudEvent::Digsite(b)) if !b.is_active));
+}

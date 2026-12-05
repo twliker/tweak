@@ -1,0 +1,262 @@
+//! 게임 위 어벤던로드 현황 (기존 `game-overlay.html`의 `#abandoned-widget`).
+//!
+//! 기능 계약
+//! - 제목 "어벤던로드"와 단축키 안내(C+S+A), 지역별 `n/10`(10회 이상 노랑), 마정석 순획득(그림·`+n`/`-n`),
+//!   누 조우 `n회`와 잃은 마정석, 누 전체 공지 경과(색 구분), 실시간 수익(양수 초록·음수 빨강).
+//! - 추적기가 활성(`isActive`)일 때만 창이 있다. Ctrl+Shift+A로 숨기고 보인다.
+//! - 기본 위치는 게임 창 왼쪽 아래에서 오른쪽 200, 위로 63(기존 위치). 끌어 옮길 수 있다.
+//! - 공지 경과는 1초마다 다시 그린다.
+
+use std::time::Duration;
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::field_hud_display::{
+    Tone, broadcast_age, net_stones, nu_row, profit_text, region_rows, stone_image,
+};
+use tw_core::trackers::abandoned::AbandonedState;
+use tw_core::{GameCorner, RelativePosition};
+
+use crate::assets::asset_file;
+use crate::feature::{Feature, FeatureId};
+use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
+use crate::recording::{RecordingModel, now_ms};
+
+pub const ID: FeatureId = FeatureId("abandoned-hud");
+const WIDTH: f32 = 220.;
+const HEIGHT: f32 = 260.;
+/// 기존 위치: 왼쪽 200, 아래 63
+const LEFT: i32 = 200;
+const BOTTOM: i32 = 63;
+
+pub struct AbandonedHud;
+
+impl Feature for AbandonedHud {
+    fn id(&self) -> FeatureId {
+        ID
+    }
+    fn title(&self) -> &'static str {
+        "어벤던로드 HUD"
+    }
+    fn show_in_dock(&self) -> bool {
+        false
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let spec = OverlaySpec {
+            feature: ID,
+            width: WIDTH,
+            height: HEIGHT,
+            placement: OverlayPlacement::Movable(RelativePosition::new(
+                GameCorner::BottomLeft,
+                LEFT,
+                -(BOTTOM + HEIGHT as i32),
+            )),
+            click: ClickMode::FollowsGlobal,
+        };
+        overlay::open(spec, cx, |_, cx| cx.new(AbandonedHudView::new))
+    }
+}
+
+/// 1초마다 다시 그리게 한다 (경과 시간·남은 시간 글자).
+pub(crate) fn every_second<V: 'static>(cx: &mut Context<V>) -> Task<()> {
+    cx.spawn(async move |this, cx| {
+        loop {
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            if this.update(cx, |_, cx| cx.notify()).is_err() {
+                break;
+            }
+        }
+    })
+}
+
+pub(crate) fn rgba(hex: u32, a: f32) -> Rgba {
+    let mut c = gpui_kit::rgb(hex);
+    c.a = a;
+    c
+}
+
+pub struct AbandonedHudView {
+    model: Entity<RecordingModel>,
+    _observe: Subscription,
+    _tick: Task<()>,
+}
+
+impl AbandonedHudView {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        let model = RecordingModel::global(cx);
+        let observe = cx.observe(&model, |_, _, cx| cx.notify());
+        Self {
+            model,
+            _observe: observe,
+            _tick: every_second(cx),
+        }
+    }
+}
+
+fn tone_color(tone: Tone) -> Rgba {
+    rgb(match tone {
+        Tone::Rose => 0xfb7185,
+        Tone::Amber => 0xfbbf24,
+        Tone::Emerald => 0x34d399,
+        Tone::Slate => 0x94a3b8,
+        Tone::Muted => 0x64748b,
+    })
+}
+
+fn stone_icon(grade: &str) -> Div {
+    match asset_file(&stone_image(grade)) {
+        Some(path) => div()
+            .size(px(14.))
+            .child(img(path).size_full().object_fit(ObjectFit::Contain)),
+        None => div().text_size(px(10.)).child(grade.to_string()),
+    }
+}
+
+fn label_row(label: &'static str, value: Div) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_2()
+        .child(
+            div()
+                .text_size(px(10.))
+                .text_color(rgb(0x94a3b8))
+                .child(label),
+        )
+        .child(value)
+}
+
+/// 화면 내용 (테스트에서 글자를 확인하려고 따로 둔다).
+pub fn body(state: &AbandonedState, now: i64) -> Div {
+    let age = broadcast_age(state, now);
+    let (profit, positive) = profit_text(state.profit);
+    let stones = net_stones(state);
+    let regions = region_rows(state);
+    div()
+        .min_w(px(160.))
+        .px(px(16.))
+        .py(px(10.))
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .rounded(px(10.))
+        .bg(rgba(0x0f121e, 0.8))
+        .border_1()
+        .border_color(rgba(0xfbbf24, 0.3))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(0xfbbf24))
+                        .child("어벤던로드"),
+                )
+                .child(
+                    div()
+                        .text_size(px(9.))
+                        .text_color(rgb(0x64748b))
+                        .child("C+S+A"),
+                ),
+        )
+        .children(regions.into_iter().map(|r| {
+            div().flex().justify_between().gap_2().children([
+                div()
+                    .text_size(px(11.))
+                    .text_color(rgb(0xcbd5e1))
+                    .child(r.region),
+                div()
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(if r.max { rgb(0xfbbf24) } else { rgb(0xffffff) })
+                    .child(r.count),
+            ])
+        }))
+        .when(!stones.is_empty(), |el| {
+            el.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_2()
+                    .children(stones.into_iter().map(|(g, text, gain)| {
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(2.))
+                            .child(stone_icon(g))
+                            .child(
+                                div()
+                                    .text_size(px(10.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(if gain { rgb(0x34d399) } else { rgb(0xfb7185) })
+                                    .child(text),
+                            )
+                    })),
+            )
+        })
+        .when_some(nu_row(state), |el, (count, lost)| {
+            el.child(label_row(
+                "누 조우",
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_size(px(10.))
+                            .text_color(rgb(0xfb7185))
+                            .child(count),
+                    )
+                    .children(lost.into_iter().map(|(g, text)| {
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(2.))
+                            .child(stone_icon(g))
+                            .child(
+                                div()
+                                    .text_size(px(10.))
+                                    .text_color(rgb(0xfb7185))
+                                    .child(text),
+                            )
+                    })),
+            ))
+        })
+        .child(label_row(
+            "누 전체 알림",
+            div()
+                .text_size(px(10.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(tone_color(age.tone))
+                .child(age.text),
+        ))
+        .child(label_row(
+            "실시간 수익",
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(if positive {
+                    rgb(0x34d399)
+                } else {
+                    rgb(0xfb7185)
+                })
+                .child(profit),
+        ))
+}
+
+impl Render for AbandonedHudView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let state = &self.model.read(cx).field.abandoned;
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .justify_end()
+            .items_start()
+            .child(body(state, now_ms()))
+    }
+}

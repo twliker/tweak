@@ -406,7 +406,8 @@ mod tests {
                 "Ctrl+Shift+Z",
                 "Ctrl+Shift+X",
                 "Ctrl+Shift+B",
-                "Ctrl+Shift+E"
+                "Ctrl+Shift+E",
+                "Ctrl+Shift+A"
             ]
         );
     }

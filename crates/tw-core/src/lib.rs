@@ -5,6 +5,7 @@
 
 pub mod buff_display;
 pub mod chat;
+pub mod field_hud_display;
 pub mod files;
 pub mod game;
 pub mod geometry;

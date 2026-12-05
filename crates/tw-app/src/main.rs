@@ -5,10 +5,12 @@
 
 mod alert_sound;
 mod app_settings;
+mod assets;
 mod buff_board;
 mod commands;
 mod feature;
 mod features;
+mod field_board;
 mod game_model;
 mod overlay;
 mod platform;

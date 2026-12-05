@@ -19,6 +19,8 @@ pub enum Command {
     /// 버프 타이머 HUD 숨기기·보이기
     ToggleBuffHud,
     ClearAllBuffs,
+    /// 어벤던로드 HUD 보이기·숨기기
+    ToggleAbandonedHud,
     Quit,
 }
 
@@ -31,6 +33,7 @@ impl From<HotkeyAction> for Command {
             HotkeyAction::ResetXpSession => Command::ResetXpSession,
             HotkeyAction::ToggleBuffHud => Command::ToggleBuffHud,
             HotkeyAction::ClearAllBuffs => Command::ClearAllBuffs,
+            HotkeyAction::ToggleAbandonedHud => Command::ToggleAbandonedHud,
         }
     }
 }
@@ -60,6 +63,9 @@ pub fn run(command: Command, cx: &mut App) {
         Command::ClearAllBuffs => {
             crate::recording::buff_command(crate::recording::BuffCommand::ClearAll, cx)
                 .map_err(|e| anyhow::anyhow!(e))
+        }
+        Command::ToggleAbandonedHud => {
+            crate::recording::toggle_abandoned_hud(cx).map_err(|e| anyhow::anyhow!(e))
         }
         Command::Quit => {
             cx.set_global(QuitRequested);

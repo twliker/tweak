@@ -125,6 +125,7 @@ const HOTKEY_MAP: &[(&str, HotkeyAction)] = &[
     ("resetXpSession", HotkeyAction::ResetXpSession),
     ("toggleBuffHud", HotkeyAction::ToggleBuffHud),
     ("clearAllBuffs", HotkeyAction::ClearAllBuffs),
+    ("toggleAbandonedHud", HotkeyAction::ToggleAbandonedHud),
 ];
 
 /// 기존 단축키 표기(Electron accelerator)를 키 조합으로. 읽지 못하면 `None`.
