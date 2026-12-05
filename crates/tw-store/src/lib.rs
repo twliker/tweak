@@ -12,6 +12,7 @@
 pub mod chat_settings;
 pub mod chatlog;
 pub mod checklist;
+pub mod checklist_mutation;
 pub mod diary;
 mod js;
 pub mod launcher_settings;

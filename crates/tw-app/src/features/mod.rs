@@ -6,6 +6,7 @@ pub mod buff_alert;
 pub mod buff_hud;
 pub mod buff_timer;
 pub mod chat_overlay;
+pub mod checklist;
 pub mod diary;
 pub mod digsite_hud;
 pub mod dock;
@@ -49,6 +50,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     for window in ChatWindow::ALL {
         registry.register(chat_overlay::ChatOverlay(window));
     }
+    registry.register(checklist::ContentsChecker);
     registry.register(diary::Diary);
     registry.register(lab::Lab);
     registry.register(webview::GpuiKitPage);

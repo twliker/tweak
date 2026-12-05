@@ -59,6 +59,12 @@ pub fn alpha(hex: u32, a: f32) -> Rgba {
 
 /// 기존 화면이 쓰던 Tailwind 색 (모험 일지·숙제 체크리스트 등 큰 창).
 pub mod tw {
+    pub const VIOLET_300: u32 = 0xc4b5fd;
+    pub const VIOLET_400: u32 = 0xa78bfa;
+    pub const VIOLET_500: u32 = 0x8b5cf6;
+    pub const VIOLET_600: u32 = 0x7c3aed;
+    pub const SKY_400: u32 = 0x38bdf8;
+    pub const BLUE_600: u32 = 0x2563eb;
     pub const SLATE_200: u32 = 0xe2e8f0;
     pub const SLATE_300: u32 = 0xcbd5e1;
     pub const SLATE_400: u32 = 0x94a3b8;

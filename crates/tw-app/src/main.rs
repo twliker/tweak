@@ -8,6 +8,7 @@ mod app_settings;
 mod assets;
 mod buff_board;
 mod chat_board;
+mod checklist_source;
 mod commands;
 mod diary_source;
 mod feature;

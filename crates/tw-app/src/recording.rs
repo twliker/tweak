@@ -374,6 +374,13 @@ pub struct Engine {
     next_checkpoint: Instant,
 }
 
+impl Engine {
+    /// 지금 프로필의 숙제 세션 (기록 소비자와 같은 것)
+    pub fn checklist(&self) -> &ChecklistSession<'static> {
+        &self.checklist
+    }
+}
+
 pub struct EngineHandle(RefCell<Option<Engine>>);
 impl Global for EngineHandle {}
 
@@ -508,6 +515,9 @@ pub fn init(data_dir: &Path, cx: &mut App) {
                     store: Some(e.store),
                     now_ms,
                 },
+            )));
+            cx.set_global(crate::checklist_source::ChecklistSourceHandle(Rc::new(
+                crate::checklist_source::EngineChecklist,
             )));
             Some(e)
         }

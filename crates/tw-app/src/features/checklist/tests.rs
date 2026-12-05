@@ -1,0 +1,473 @@
+//! 숙제 체크리스트 창 UI 테스트 (가짜 숙제 저장소).
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{
+    App, AppContext as _, Bounds, Entity, Point, TestAppContext, WindowBounds, WindowHandle,
+    WindowOptions, px, size,
+};
+use serde_json::{Value, json};
+use tw_store::checklist::EditValues;
+use tw_store::checklist_mutation::{ChecklistAction, MutationError};
+
+use super::model::{Feedback, SectionKind};
+use super::{ChecklistView, Confirm};
+use crate::checklist_source::{ChecklistSnapshot, ChecklistSource, ChecklistSourceHandle};
+use crate::recording::{self, RecordingModel};
+
+const P: &str = "p1";
+
+#[derive(Default)]
+struct Fake {
+    items: RefCell<Vec<Value>>,
+    actions: RefCell<Vec<ChecklistAction>>,
+    fail_next: RefCell<Option<String>>,
+    no_profile: RefCell<bool>,
+}
+
+fn state(item: &mut Value) -> &mut serde_json::Map<String, Value> {
+    let s = item
+        .as_object_mut()
+        .unwrap()
+        .entry("completedState")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .unwrap()
+        .entry(P)
+        .or_insert_with(|| json!({}));
+    s.as_object_mut().unwrap()
+}
+
+fn flip(m: &mut serde_json::Map<String, Value>, key: &str) {
+    let v = m.get(key).and_then(Value::as_bool).unwrap_or(false);
+    m.insert(key.into(), json!(!v));
+}
+
+impl ChecklistSource for Fake {
+    fn snapshot(&self, _: &mut App) -> Result<Option<ChecklistSnapshot>, String> {
+        if *self.no_profile.borrow() {
+            return Ok(None);
+        }
+        Ok(Some(ChecklistSnapshot {
+            profile_id: P.into(),
+            items: self.items.borrow().clone(),
+        }))
+    }
+
+    fn mutate(
+        &self,
+        profile: &str,
+        action: ChecklistAction,
+        _: &mut App,
+    ) -> Result<Option<String>, MutationError> {
+        assert_eq!(profile, P);
+        if let Some(message) = self.fail_next.borrow_mut().take() {
+            return Err(MutationError {
+                message,
+                conflict: None,
+            });
+        }
+        self.actions.borrow_mut().push(action.clone());
+        let mut items = self.items.borrow_mut();
+        let find =
+            |items: &mut Vec<Value>, id: &str| items.iter().position(|i| i["id"] == id).unwrap();
+        match action {
+            ChecklistAction::ToggleItem { id } => {
+                let i = find(&mut items, &id);
+                flip(state(&mut items[i]), "isCompleted");
+            }
+            ChecklistAction::UpdateCount { id, count } => {
+                let i = find(&mut items, &id);
+                let max = items[i]["maxCount"].as_f64().unwrap_or(1.0);
+                let s = state(&mut items[i]);
+                s.insert("currentCount".into(), json!(count));
+                s.insert("isCompleted".into(), json!(count >= max));
+            }
+            ChecklistAction::ToggleExclude { id } => {
+                let i = find(&mut items, &id);
+                flip(state(&mut items[i]), "isExcluded");
+            }
+            ChecklistAction::ToggleVisibility { id } => {
+                let i = find(&mut items, &id);
+                let v = items[i]["isVisible"].as_bool().unwrap_or(true);
+                items[i]["isVisible"] = json!(!v);
+            }
+            ChecklistAction::AddCustom { values } => {
+                let id = format!("custom-{}", items.len());
+                items.push(
+                    json!({"id": id, "name": values.name, "category": values.category,
+                    "resetRule": values.rule, "maxCount": values.max_count, "isCustom": true}),
+                );
+                return Ok(Some(id));
+            }
+            ChecklistAction::Edit { id, before, after } => {
+                let i = find(&mut items, &id);
+                if items[i]["name"] != json!(before.name) {
+                    let current = EditValues {
+                        name: items[i]["name"].as_str().unwrap().into(),
+                        ..before
+                    };
+                    return Err(MutationError {
+                        message: "다른 곳에서 숙제를 수정했습니다.".into(),
+                        conflict: Some(Box::new((vec![0], current))),
+                    });
+                }
+                items[i]["name"] = json!(after.name);
+                items[i]["category"] = json!(after.category);
+            }
+            ChecklistAction::Remove { id } => {
+                let i = find(&mut items, &id);
+                items.remove(i);
+            }
+            _ => {}
+        }
+        Ok(None)
+    }
+}
+
+fn daily(id: &str, name: &str, category: &str) -> Value {
+    json!({"id": id, "name": name, "category": category, "resetRule": {"type": "daily", "hour": 6}, "auto": true})
+}
+
+fn setup(cx: &mut TestAppContext) -> Rc<Fake> {
+    let fake = Rc::new(Fake::default());
+    *fake.items.borrow_mut() = vec![
+        daily("d1", "골고다", "던전"),
+        daily("d2", "필드 보스", "보스"),
+        json!({"id": "w1", "name": "주간 토벌", "category": "보스", "maxCount": 3,
+            "resetRule": {"type": "weekly", "hour": 6, "dayOfWeek": 1}}),
+    ];
+    let source = fake.clone();
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        recording::init_without_engine(cx);
+        cx.set_global(ChecklistSourceHandle(source));
+    });
+    fake
+}
+
+fn open(cx: &mut TestAppContext) -> (WindowHandle<ChecklistView>, Entity<ChecklistView>) {
+    let handle = cx.update(|cx| {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: Point::default(),
+                size: size(px(420.), px(1400.)),
+            })),
+            ..Default::default()
+        };
+        cx.open_window(options, |window, cx| {
+            cx.new(|cx| ChecklistView::new(window, cx))
+        })
+        .unwrap()
+    });
+    let view = handle.update(cx, |_, _, cx| cx.entity()).unwrap();
+    (handle, view)
+}
+
+#[gpui_kit::test]
+fn shows_sections_and_checks_items(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        for id in [
+            "section-Daily",
+            "section-Weekly",
+            "item-d1",
+            "check-d1",
+            "count-w1",
+            "done-w1",
+            "profile-target",
+        ] {
+            assert!(window.try_find(id).is_some(), "{id}");
+        }
+        assert!(window.try_find("section-Completed").is_none());
+        assert!(window.try_find("add-form").is_none());
+        window.click("check-d1", cx);
+        window.render_frame(cx);
+        // 완료한 숙제는 완료됨으로 옮긴다.
+        assert!(window.try_find("section-Completed").is_some());
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.last_feedback, Some(Feedback::Tick));
+        assert_eq!(v.status, Some(("저장했습니다.".into(), true)));
+        assert!(v.items.iter().find(|i| i.id == "d1").unwrap().completed);
+    });
+    // 마지막 일일 숙제는 완료음
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("check-d2", cx);
+        // 횟수: 좌클릭 +1, 우클릭 -1
+        window.render_frame(cx);
+        window.click("count-w1", cx);
+        window.click("count-w1", cx);
+        window.render_frame(cx);
+        window.right_click("count-w1", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    let actions = fake.actions.borrow().clone();
+    assert_eq!(
+        actions[1..],
+        [
+            ChecklistAction::ToggleItem { id: "d2".into() },
+            ChecklistAction::UpdateCount {
+                id: "w1".into(),
+                count: 1.0
+            },
+            ChecklistAction::UpdateCount {
+                id: "w1".into(),
+                count: 2.0
+            },
+            ChecklistAction::UpdateCount {
+                id: "w1".into(),
+                count: 1.0
+            },
+        ]
+    );
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.last_feedback, Some(Feedback::Tick));
+        assert_eq!(v.items.iter().find(|i| i.id == "w1").unwrap().count, 1);
+    });
+}
+
+#[gpui_kit::test]
+fn completion_sound_for_last_item(cx: &mut TestAppContext) {
+    setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("check-d1", cx);
+        window.render_frame(cx);
+        window.click("check-d2", cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.last_feedback, Some(Feedback::Complete { weekly: false }))
+    });
+}
+
+#[gpui_kit::test]
+fn collapse_search_and_errors(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("section-Daily", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("item-d1").is_none());
+        window.click("section-Daily", cx);
+        window.click("cat-일일 숙제-던전", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("item-d1").is_none());
+        assert!(window.try_find("item-d2").is_some());
+        view.update(cx, |v, cx| {
+            v.query.update(cx, |s, cx| s.set_value("토벌", window, cx))
+        });
+        window.render_frame(cx);
+        assert!(window.try_find("item-d2").is_none());
+        assert!(window.try_find("item-w1").is_some());
+    })
+    .unwrap();
+    // 저장 실패는 프로필 줄에 보이고 다시 확인할 수 있다.
+    *fake.fail_next.borrow_mut() = Some("숙제를 저장하지 못했습니다.".into());
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("done-w1", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("profile-retry").is_some());
+        window.click("profile-retry", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("profile-retry").is_none());
+    })
+    .unwrap();
+    assert_eq!(
+        *fake.actions.borrow(),
+        vec![ChecklistAction::ToggleItem { id: "w1".into() }]
+    );
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.status, Some(("저장했습니다.".into(), true)))
+    });
+}
+
+#[gpui_kit::test]
+fn edit_mode_excludes_hides_moves_and_resets(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("btn-edit", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("mode-badge").is_some());
+        assert!(window.try_find("add-form").is_some());
+        window.click("check-d1", cx);
+        window.render_frame(cx);
+        window.click("eye-d2", cx);
+        window.render_frame(cx);
+        window.click("up-d2", cx);
+        window.click("cat-down-일일 숙제-던전", cx);
+        window.click("btn-reset", cx);
+        window.render_frame(cx);
+        window.click("confirm-ok", cx);
+        window.render_frame(cx);
+        // 관리 모드를 끄면 제외한 숙제는 맨 아래, 숨긴 숙제는 안 보인다.
+        window.click("btn-edit", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("section-Excluded").is_some());
+        assert!(window.try_find("item-d2").is_none());
+    })
+    .unwrap();
+    assert_eq!(
+        *fake.actions.borrow(),
+        vec![
+            ChecklistAction::ToggleExclude { id: "d1".into() },
+            ChecklistAction::ToggleVisibility { id: "d2".into() },
+            ChecklistAction::MoveItem {
+                id: "d2".into(),
+                up: true
+            },
+            ChecklistAction::MoveCategory {
+                kind: "daily".into(),
+                category: "던전".into(),
+                up: false
+            },
+            ChecklistAction::CheckReset,
+        ]
+    );
+    view.read_with(cx, |v, _| assert!(v.confirm.is_none()));
+}
+
+#[gpui_kit::test]
+fn adds_edits_and_removes_custom_items(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("btn-edit", cx);
+        window.render_frame(cx);
+        window.click("add-submit", cx);
+        window.render_frame(cx);
+        assert_eq!(
+            view.read(cx).notice.as_ref().map(|n| n.message.as_str()),
+            Some("숙제 이름을 입력해 주세요.")
+        );
+        view.update(cx, |v, cx| {
+            v.name
+                .update(cx, |s, cx| s.set_value("  내 숙제 ", window, cx));
+            v.max_count
+                .update(cx, |s, cx| s.set_value("99999", window, cx));
+        });
+        window.click("type-weekly", cx);
+        window.render_frame(cx);
+        window.click(("day", 4usize), cx);
+        window.click("hour-dec", cx);
+        window.render_frame(cx);
+        window.click("add-submit", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("item-custom-3").is_some());
+    })
+    .unwrap();
+    {
+        let actions = fake.actions.borrow();
+        let ChecklistAction::AddCustom { values } = &actions[0] else {
+            panic!("{actions:?}");
+        };
+        assert_eq!(values.name, "내 숙제");
+        assert_eq!(values.category, "기타");
+        assert_eq!(
+            values.rule,
+            json!({"type": "weekly", "hour": 23, "dayOfWeek": 4})
+        );
+        assert_eq!(values.max_count, 10_000.0);
+    }
+    view.read_with(cx, |v, _| {
+        assert_eq!(
+            v.notice.as_ref().unwrap().message,
+            "추가 완료 · ‘내 숙제’ 숙제를 저장했습니다."
+        );
+        assert!(v.editing.is_none());
+    });
+
+    // 수정: 다른 곳에서 이름이 바뀌었으면 충돌을 보이고 고른다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("edit-custom-3", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    fake.items.borrow_mut()[3]["name"] = json!("다른 PC 이름");
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.name
+                .update(cx, |s, cx| s.set_value("새 이름", window, cx))
+        });
+        window.click("add-submit", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("conflict-latest").is_some());
+        window.click("conflict-mine", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    assert_eq!(fake.items.borrow()[3]["name"], "새 이름");
+    view.read_with(cx, |v, _| {
+        assert!(v.conflict.is_none());
+        assert_eq!(
+            v.notice.as_ref().unwrap().message,
+            "수정 완료 · ‘새 이름’ 숙제를 저장했습니다."
+        );
+    });
+
+    // 삭제는 확인 뒤에
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("remove-custom-3", cx);
+        window.render_frame(cx);
+        assert_eq!(
+            view.read(cx).confirm,
+            Some(Confirm::Remove("custom-3".into()))
+        );
+        window.click("confirm-cancel", cx);
+        window.render_frame(cx);
+        window.click("remove-custom-3", cx);
+        window.render_frame(cx);
+        window.click("confirm-ok", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("item-custom-3").is_none());
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn reloads_on_new_records_and_without_profile(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    fake.items.borrow_mut()[0]["completedState"] = json!({P: {"isCompleted": true}});
+    cx.update(|cx| {
+        RecordingModel::global(cx).update(cx, |m, cx| {
+            m.diary_revision += 1;
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |v, _| assert!(v.items[0].completed));
+    *fake.no_profile.borrow_mut() = true;
+    cx.update(|cx| {
+        RecordingModel::global(cx).update(cx, |m, cx| {
+            m.active = Some("other".into());
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("section-Daily").is_none());
+        window.click("btn-help", cx);
+        window.render_frame(cx);
+        window.click("help-close", cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert!(v.profile.is_none());
+        assert!(!v.help_open);
+        let _ = SectionKind::Daily;
+    });
+}

@@ -1,0 +1,607 @@
+//! 숙제 체크리스트 창 (기존 `contents-checker.html`, 프로필 화면).
+//!
+//! 기능 계약
+//! - 지금 프로필의 숙제를 일일·주간·완료됨·참여 안함으로 묶어 보이고(표시 규칙은 [`model`]), 검색·접기를 한다.
+//! - 체크(횟수 숙제는 좌클릭 +1, 우클릭 -1, 완료 칸은 바로 완료 토글)를 하면 바로 저장하고,
+//!   같은 주기의 마지막 숙제를 끝내면 완료음, 아니면 획득음을 낸다(저장에 성공한 뒤).
+//! - 관리 모드: 체크 칸을 누르면 제외(N/A) 토글, 숨기기, 순서 올리기·내리기(숙제·카테고리, 검색 중 아님),
+//!   사용자 숙제 추가·수정(편집 충돌이면 "최신 값 사용"·"내 입력으로 저장")·삭제(확인).
+//! - 새로 고침 단추는 확인 뒤 지금 프로필의 초기화 시간을 다시 확인한다.
+//! - 다른 곳(게임 자동 감지·다른 창)에서 숙제가 바뀌거나 프로필이 바뀌면 다시 읽는다.
+//! - 옮기지 않은 것: 자동 접기(창을 제목줄로 접기), 클라우드 동기화 표시(5단계), 소리 설정 바로가기(설정 묶음 8),
+//!   끌어서 순서 바꾸기(올리기·내리기 단추로 대신).
+
+pub mod model;
+mod view;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashSet;
+use std::rc::Rc;
+
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::*;
+use serde_json::{Value, json};
+use tw_store::checklist::EditValues;
+use tw_store::checklist_mutation::{ChecklistAction, MutationError};
+
+use crate::checklist_source::{self, ChecklistSource};
+use crate::feature::{Feature, FeatureId};
+use crate::recording::RecordingModel;
+use model::{Feedback, ItemView, SectionKind};
+
+pub const ID: FeatureId = FeatureId("contents-checker");
+pub const NAME_MAX: usize = 200;
+pub const CATEGORY_MAX: usize = 100;
+pub const COUNT_MAX: i64 = 10_000;
+/// 숙제 효과음 크기 (기존 기본값 50, 설정 묶음 8에서 설정과 잇는다)
+const FEEDBACK_VOLUME: u8 = 50;
+
+pub struct ContentsChecker;
+
+impl Feature for ContentsChecker {
+    fn id(&self) -> FeatureId {
+        ID
+    }
+    fn title(&self) -> &'static str {
+        "숙제 체크리스트"
+    }
+    fn show_in_dock(&self) -> bool {
+        true
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: point(px(160.), px(60.)),
+                size: size(px(420.), px(900.)),
+            })),
+            titlebar: Some(TitlebarOptions {
+                title: Some("TWeak 숙제 체크리스트".into()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+            cx.new(|cx| ChecklistView::new(window, cx))
+        })?;
+        Ok(handle)
+    }
+}
+
+/// 확인을 받는 동작.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Confirm {
+    Remove(String),
+    Reset,
+}
+
+/// 추가·수정 칸 알림.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FormNotice {
+    pub message: String,
+    pub success: bool,
+}
+
+pub struct ChecklistView {
+    source: Option<Rc<dyn ChecklistSource>>,
+    pub profile: Option<String>,
+    raw: Vec<Value>,
+    pub items: Vec<ItemView>,
+    pub load_error: Option<String>,
+    pub edit_mode: bool,
+    pub help_open: bool,
+    pub confirm: Option<Confirm>,
+    pub query: Entity<InputState>,
+    pub collapsed_sections: HashSet<SectionKind>,
+    pub collapsed_categories: HashSet<String>,
+    /// 프로필 줄 저장 상태 (문구, 성공)
+    pub status: Option<(String, bool)>,
+    /// 실패해서 다시 확인할 수 있는 변경
+    pub failed: Option<ChecklistAction>,
+    // 추가·수정 칸
+    pub name: Entity<InputState>,
+    pub category: Entity<InputState>,
+    pub max_count: Entity<InputState>,
+    pub weekly: bool,
+    pub hour: i64,
+    pub day: i64,
+    /// 수정 중인 숙제와 열었을 때 값
+    pub editing: Option<(String, EditValues)>,
+    pub notice: Option<FormNotice>,
+    /// 편집 충돌: (바뀐 칸, 지금 값)
+    pub conflict: Option<(Vec<usize>, EditValues)>,
+    /// 마지막으로 낸 효과음 (테스트 확인용)
+    pub last_feedback: Option<Feedback>,
+    seen: (Option<String>, u64),
+    _subscriptions: Vec<Subscription>,
+}
+
+impl ChecklistView {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let input = |placeholder: &'static str,
+                     value: &'static str,
+                     window: &mut Window,
+                     cx: &mut Context<Self>| {
+            cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(placeholder)
+                    .default_value(value)
+            })
+        };
+        let query = input("숙제 이름이나 카테고리 검색...", "", window, cx);
+        let model = RecordingModel::global(cx);
+        let seen = {
+            let m = model.read(cx);
+            (m.active.clone(), m.diary_revision)
+        };
+        let subscriptions = vec![
+            cx.observe(&model, |this: &mut Self, model, cx| {
+                let now = {
+                    let m = model.read(cx);
+                    (m.active.clone(), m.diary_revision)
+                };
+                if now != this.seen {
+                    if now.0 != this.seen.0 {
+                        this.status = None;
+                        this.failed = None;
+                    }
+                    this.seen = now;
+                    this.reload(cx);
+                }
+                cx.notify();
+            }),
+            cx.subscribe(&query, |_, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            }),
+        ];
+        let mut view = Self {
+            source: checklist_source::source(cx),
+            profile: None,
+            raw: Vec::new(),
+            items: Vec::new(),
+            load_error: None,
+            edit_mode: false,
+            help_open: false,
+            confirm: None,
+            query,
+            collapsed_sections: HashSet::new(),
+            collapsed_categories: HashSet::new(),
+            status: None,
+            failed: None,
+            name: input("숙제 이름", "", window, cx),
+            category: input("카테고리", "", window, cx),
+            max_count: input("횟수", "1", window, cx),
+            weekly: false,
+            hour: 0,
+            day: 1,
+            editing: None,
+            notice: None,
+            conflict: None,
+            last_feedback: None,
+            seen,
+            _subscriptions: subscriptions,
+        };
+        view.reload(cx);
+        view
+    }
+
+    pub fn reload(&mut self, cx: &mut App) {
+        let Some(source) = self.source.clone() else {
+            return;
+        };
+        match source.snapshot(cx) {
+            Ok(Some(s)) => {
+                self.items = s
+                    .items
+                    .iter()
+                    .filter_map(|i| ItemView::parse(i, &s.profile_id))
+                    .collect();
+                self.raw = s.items;
+                self.profile = Some(s.profile_id);
+                self.load_error = None;
+            }
+            Ok(None) => {
+                self.profile = None;
+                self.items.clear();
+                self.raw.clear();
+                self.load_error = None;
+            }
+            Err(e) => self.load_error = Some(e),
+        }
+    }
+
+    pub fn query_text(&self, cx: &App) -> String {
+        self.query.read(cx).value().to_string()
+    }
+
+    fn item(&self, id: &str) -> Option<&ItemView> {
+        self.items.iter().find(|i| i.id == id)
+    }
+
+    /// 변경을 저장한다. 성공하면 효과음을 내고 다시 읽는다.
+    fn run(
+        &mut self,
+        action: ChecklistAction,
+        feedback: Option<Feedback>,
+        cx: &mut Context<Self>,
+    ) -> Result<Option<String>, MutationError> {
+        let (Some(source), Some(profile)) = (self.source.clone(), self.profile.clone()) else {
+            let e = MutationError {
+                message: "숙제 프로필을 먼저 선택해 주세요.".into(),
+                conflict: None,
+            };
+            self.status = Some((e.message.clone(), false));
+            return Err(e);
+        };
+        let result = source.mutate(&profile, action.clone(), cx);
+        match &result {
+            Ok(_) => {
+                self.failed = None;
+                self.status = Some(("저장했습니다.".into(), true));
+                if let Some(f) = feedback {
+                    self.last_feedback = Some(f);
+                    crate::alert_sound::play_feedback(f.file(), FEEDBACK_VOLUME, cx);
+                }
+            }
+            Err(e) if e.conflict.is_some() => self.status = None,
+            Err(e) => {
+                self.failed = Some(action);
+                self.status = Some((e.message.clone(), false));
+            }
+        }
+        self.reload(cx);
+        cx.notify();
+        result
+    }
+
+    pub fn retry(&mut self, cx: &mut Context<Self>) {
+        if let Some(action) = self.failed.clone() {
+            let _ = self.run(action, None, cx);
+        }
+    }
+
+    /// 체크 칸 (관리 모드면 제외 토글).
+    pub fn toggle(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(item) = self.item(id).cloned() else {
+            return;
+        };
+        if self.edit_mode {
+            let _ = self.run(ChecklistAction::ToggleExclude { id: item.id }, None, cx);
+            return;
+        }
+        if item.excluded {
+            return;
+        }
+        let feedback = model::toggle_feedback(&self.items, &item);
+        let _ = self.run(ChecklistAction::ToggleItem { id: item.id }, feedback, cx);
+    }
+
+    /// 횟수 칸 (+1 / -1, 관리 모드면 제외 토글).
+    pub fn step(&mut self, id: &str, delta: i64, cx: &mut Context<Self>) {
+        let Some(item) = self.item(id).cloned() else {
+            return;
+        };
+        if self.edit_mode {
+            let _ = self.run(ChecklistAction::ToggleExclude { id: item.id }, None, cx);
+            return;
+        }
+        if item.excluded {
+            return;
+        }
+        let (count, feedback) = model::count_step(&item, delta);
+        let _ = self.run(
+            ChecklistAction::UpdateCount {
+                id: item.id,
+                count: count as f64,
+            },
+            feedback,
+            cx,
+        );
+    }
+
+    pub fn toggle_visibility(&mut self, id: &str, cx: &mut Context<Self>) {
+        let _ = self.run(
+            ChecklistAction::ToggleVisibility { id: id.into() },
+            None,
+            cx,
+        );
+    }
+
+    pub fn move_item(&mut self, id: &str, up: bool, cx: &mut Context<Self>) {
+        let _ = self.run(ChecklistAction::MoveItem { id: id.into(), up }, None, cx);
+    }
+
+    pub fn move_category(
+        &mut self,
+        kind: SectionKind,
+        category: &str,
+        up: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let _ = self.run(
+            ChecklistAction::MoveCategory {
+                kind: kind.reset_type().into(),
+                category: category.into(),
+                up,
+            },
+            None,
+            cx,
+        );
+    }
+
+    pub fn confirm_ok(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.confirm.take() {
+            Some(Confirm::Remove(id)) => {
+                if self
+                    .run(ChecklistAction::Remove { id: id.clone() }, None, cx)
+                    .is_ok()
+                    && self.editing.as_ref().is_some_and(|(e, _)| *e == id)
+                {
+                    self.reset_form(window, cx);
+                }
+            }
+            Some(Confirm::Reset) => {
+                let _ = self.run(ChecklistAction::CheckReset, None, cx);
+            }
+            None => {}
+        }
+        cx.notify();
+    }
+
+    pub fn toggle_edit_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.edit_mode = !self.edit_mode;
+        if !self.edit_mode {
+            self.reset_form(window, cx);
+        }
+        cx.notify();
+    }
+
+    // ---------- 추가·수정 칸 ----------
+
+    pub fn reset_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.editing = None;
+        self.conflict = None;
+        self.name.update(cx, |s, cx| s.set_value("", window, cx));
+        self.category
+            .update(cx, |s, cx| s.set_value("", window, cx));
+        self.max_count
+            .update(cx, |s, cx| s.set_value("1", window, cx));
+    }
+
+    fn fill_form(&mut self, v: &EditValues, window: &mut Window, cx: &mut Context<Self>) {
+        let (name, category, max) = (
+            v.name.clone(),
+            v.category.clone(),
+            format!("{}", v.max_count as i64),
+        );
+        self.name.update(cx, |s, cx| s.set_value(name, window, cx));
+        self.category
+            .update(cx, |s, cx| s.set_value(category, window, cx));
+        self.max_count
+            .update(cx, |s, cx| s.set_value(max, window, cx));
+        self.weekly = v.rule.get("type").and_then(Value::as_str) == Some("weekly");
+        self.hour = v.rule.get("hour").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+        self.day = v
+            .rule
+            .get("dayOfWeek")
+            .and_then(Value::as_f64)
+            .unwrap_or(1.0) as i64;
+    }
+
+    /// 숙제 하나의 지금 값 (편집 시작 값).
+    fn values_of(&self, id: &str) -> Option<EditValues> {
+        let raw = self
+            .raw
+            .iter()
+            .find(|i| i.get("id").and_then(Value::as_str) == Some(id))?;
+        let item = self.item(id)?;
+        let rule = if item.weekly {
+            json!({"type": "weekly", "hour": item.hour, "dayOfWeek": item.day})
+        } else {
+            json!({"type": "daily", "hour": item.hour})
+        };
+        Some(EditValues {
+            name: item.name.clone(),
+            category: raw
+                .get("category")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string(),
+            rule,
+            max_count: item.max as f64,
+        })
+    }
+
+    pub fn start_edit(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(values) = self.values_of(id) else {
+            return;
+        };
+        self.fill_form(&values, window, cx);
+        self.editing = Some((id.to_string(), values));
+        self.notice = None;
+        self.conflict = None;
+        self.edit_mode = true;
+        cx.notify();
+    }
+
+    /// 입력한 값 (이름 앞뒤 공백 제거, 빈 카테고리는 기타, 주간 횟수 1~10000).
+    pub fn form_values(&self, cx: &App) -> EditValues {
+        let max = if self.weekly {
+            self.max_count
+                .read(cx)
+                .value()
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite())
+                .map_or(1, |v| v.trunc() as i64)
+                .clamp(1, COUNT_MAX)
+        } else {
+            1
+        };
+        let category = self.category.read(cx).value().trim().to_string();
+        let rule = if self.weekly {
+            json!({"type": "weekly", "hour": self.hour, "dayOfWeek": self.day})
+        } else {
+            json!({"type": "daily", "hour": self.hour})
+        };
+        EditValues {
+            name: self.name.read(cx).value().trim().to_string(),
+            category: if category.is_empty() {
+                "기타".into()
+            } else {
+                category
+            },
+            rule,
+            max_count: max as f64,
+        }
+    }
+
+    fn form_error(&mut self, message: String) {
+        self.notice = Some(FormNotice {
+            message,
+            success: false,
+        });
+    }
+
+    pub fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let values = self.form_values(cx);
+        if values.name.is_empty() {
+            return self.form_error("숙제 이름을 입력해 주세요.".into());
+        }
+        if values.name.chars().count() > NAME_MAX {
+            return self.form_error(format!("숙제 이름은 {NAME_MAX}자까지 입력할 수 있습니다."));
+        }
+        if values.category.chars().count() > CATEGORY_MAX {
+            return self.form_error(format!(
+                "카테고리는 {CATEGORY_MAX}자까지 입력할 수 있습니다."
+            ));
+        }
+        self.conflict = None;
+        let editing = self.editing.clone();
+        let action = match &editing {
+            Some((id, before)) => ChecklistAction::Edit {
+                id: id.clone(),
+                before: before.clone(),
+                after: values.clone(),
+            },
+            None => ChecklistAction::AddCustom {
+                values: values.clone(),
+            },
+        };
+        let verb = if editing.is_some() {
+            "수정"
+        } else {
+            "추가"
+        };
+        match self.run(action, None, cx) {
+            Ok(added) => {
+                self.notice = Some(FormNotice {
+                    message: format!("{verb} 완료 · ‘{}’ 숙제를 저장했습니다.", values.name),
+                    success: true,
+                });
+                self.status = Some((format!("✓ {verb} 완료"), true));
+                self.reset_form(window, cx);
+                if let Some(id) = added.or(editing.map(|(id, _)| id)) {
+                    self.reveal(&id, cx);
+                }
+            }
+            Err(e) => {
+                self.form_error(e.message.clone());
+                self.conflict = e.conflict.map(|c| *c);
+            }
+        }
+        cx.notify();
+    }
+
+    /// 편집 충돌 고르기: 최신 값 사용이면 바뀐 칸을 지금 값으로 채우고, 아니면 입력을 둔 채 다시 저장한다.
+    pub fn resolve_conflict(
+        &mut self,
+        use_latest: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((fields, current)) = self.conflict.take() else {
+            return;
+        };
+        let Some((_, start)) = self.editing.as_mut() else {
+            return;
+        };
+        if fields.contains(&0) {
+            start.name = current.name.clone();
+        }
+        if fields.contains(&1) {
+            start.category = current.category.clone();
+        }
+        if fields.contains(&2) {
+            start.rule = current.rule.clone();
+            start.max_count = current.max_count;
+        }
+        if use_latest {
+            let mut fill = self.form_values(cx);
+            if fields.contains(&0) {
+                fill.name = current.name.clone();
+            }
+            if fields.contains(&1) {
+                fill.category = current.category.clone();
+            }
+            if fields.contains(&2) {
+                fill.rule = current.rule.clone();
+                fill.max_count = current.max_count;
+            }
+            self.fill_form(&fill, window, cx);
+        }
+        self.submit(window, cx);
+    }
+
+    /// 새로 넣거나 고친 숙제가 보이도록 묶음을 편다.
+    fn reveal(&mut self, id: &str, cx: &App) {
+        let Some(item) = self.item(id).cloned() else {
+            return;
+        };
+        if !model::matches(&item, &self.query_text(cx)) {
+            self.notice = Some(FormNotice {
+                message: format!(
+                    "추가 완료 · ‘{}’ (현재 검색 조건에서는 표시되지 않습니다.)",
+                    item.name
+                ),
+                success: true,
+            });
+            return;
+        }
+        let kind = if item.weekly {
+            SectionKind::Weekly
+        } else {
+            SectionKind::Daily
+        };
+        self.collapsed_sections.remove(&kind);
+        let category = if item.category.is_empty() {
+            "기타".to_string()
+        } else {
+            item.category
+        };
+        self.collapsed_categories
+            .remove(&format!("{}-{category}", kind.title()));
+    }
+
+    pub fn toggle_section(&mut self, kind: SectionKind) {
+        if !self.collapsed_sections.remove(&kind) {
+            self.collapsed_sections.insert(kind);
+        }
+    }
+
+    pub fn toggle_category(&mut self, key: String) {
+        if !self.collapsed_categories.remove(&key) {
+            self.collapsed_categories.insert(key);
+        }
+    }
+}
+
+impl Render for ChecklistView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        view::render(self, window, cx)
+    }
+}

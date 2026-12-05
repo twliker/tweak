@@ -1,0 +1,1082 @@
+//! 숙제 체크리스트 창 그리기.
+
+use gpui_kit::component::input::Input;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::model::{self, ItemView, SectionKind};
+use super::{ChecklistView, Confirm};
+use crate::icons::icon_path;
+use crate::recording::{RecordingModel, server_name};
+use crate::theme::{alpha, tw};
+
+fn icon(name: &str, size: f32, color: u32) -> Svg {
+    svg()
+        .path(icon_path(name))
+        .size(px(size))
+        .flex_none()
+        .text_color(rgb(color))
+}
+
+fn tip(el: Stateful<Div>, text: String) -> Stateful<Div> {
+    el.tooltip(move |window, cx| {
+        gpui_kit::component::tooltip::Tooltip::new(text.clone()).build(window, cx)
+    })
+}
+
+fn head_button(
+    id: &'static str,
+    icon_name: &'static str,
+    title: &'static str,
+    accent: bool,
+) -> Stateful<Div> {
+    tip(
+        div()
+            .id(id)
+            .size(px(30.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(8.))
+            .cursor_pointer()
+            .when(accent, |d| {
+                d.bg(alpha(tw::VIOLET_500, 0.15))
+                    .border_1()
+                    .border_color(alpha(tw::VIOLET_500, 0.3))
+            })
+            .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
+            .child(icon(
+                icon_name,
+                16.,
+                if accent {
+                    tw::VIOLET_400
+                } else {
+                    tw::SLATE_400
+                },
+            )),
+        title.into(),
+    )
+}
+
+fn small_icon_button(
+    id: SharedString,
+    icon_name: &'static str,
+    hover: u32,
+    title: &'static str,
+) -> Stateful<Div> {
+    tip(
+        div()
+            .id(id)
+            .p(px(3.))
+            .rounded(px(4.))
+            .cursor_pointer()
+            .hover(move |s| s.bg(alpha(hover, 0.15)))
+            .child(icon(icon_name, 14., tw::SLATE_400)),
+        title.into(),
+    )
+}
+
+fn badge(text: &'static str, color: u32) -> Div {
+    div()
+        .px(px(4.))
+        .py(px(1.))
+        .rounded(px(3.))
+        .flex_none()
+        .bg(alpha(color, 0.2))
+        .border_1()
+        .border_color(alpha(color, 0.3))
+        .text_size(px(8.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(color))
+        .child(text)
+}
+
+pub fn render(
+    view: &mut ChecklistView,
+    window: &mut Window,
+    cx: &mut Context<ChecklistView>,
+) -> AnyElement {
+    let (done, total, pct) = model::progress(&view.items);
+    let subtitle = if view.source.is_none() {
+        let reason = RecordingModel::global(cx)
+            .read(cx)
+            .unavailable
+            .clone()
+            .unwrap_or_else(|| "기록 엔진이 준비되지 않았습니다.".into());
+        format!("숙제를 읽을 수 없습니다: {reason}")
+    } else if view.profile.is_none() {
+        "숙제 프로필을 먼저 선택해 주세요.".into()
+    } else {
+        format!("숙제 진행: {pct}% ({done}/{total})")
+    };
+    let header = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .px(px(16.))
+        .py(px(12.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .child(
+                    div()
+                        .size(px(36.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(10.))
+                        .bg(alpha(tw::VIOLET_500, 0.1))
+                        .border_1()
+                        .border_color(alpha(tw::VIOLET_500, 0.2))
+                        .child(icon("square-check", 20., tw::VIOLET_400)),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .child(
+                                    div()
+                                        .text_size(px(14.))
+                                        .font_weight(FontWeight::BLACK)
+                                        .child("숙제 체크리스트"),
+                                )
+                                .when(view.edit_mode, |d| {
+                                    d.child(
+                                        div()
+                                            .id("mode-badge")
+                                            .px(px(6.))
+                                            .py(px(1.))
+                                            .rounded(px(4.))
+                                            .bg(alpha(tw::VIOLET_500, 0.2))
+                                            .text_size(px(10.))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(rgb(tw::VIOLET_300))
+                                            .child("관리 모드")
+                                            .test_support(),
+                                    )
+                                }),
+                        )
+                        .child(
+                            div()
+                                .id("progress-text")
+                                .text_size(px(11.))
+                                .text_color(rgb(tw::SLATE_400))
+                                .child(subtitle)
+                                .test_support(),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .child(
+                    head_button("btn-help", "circle-help", "사용 가이드", false)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.help_open = true;
+                            cx.notify();
+                        }))
+                        .test_support(),
+                )
+                .child(
+                    head_button("btn-profiles", "users", "프로필 관리", true)
+                        .on_click(cx.listener(|_, _, _, cx| {
+                            crate::commands::run(
+                                crate::commands::Command::ToggleFeature(
+                                    crate::features::profile_select::ID,
+                                ),
+                                cx,
+                            );
+                        }))
+                        .test_support(),
+                )
+                .child(
+                    head_button("btn-reset", "refresh-cw", "전체 상태 동기화", false)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if this.profile.is_some() {
+                                this.confirm = Some(Confirm::Reset);
+                                cx.notify();
+                            }
+                        }))
+                        .test_support(),
+                )
+                .child(
+                    head_button(
+                        "btn-edit",
+                        if view.edit_mode { "check" } else { "settings" },
+                        "환경설정",
+                        false,
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_edit_mode(window, cx)))
+                    .test_support(),
+                ),
+        );
+    let bar = div().h(px(3.)).w_full().bg(alpha(tw::WHITE, 0.05)).child(
+        div()
+            .h_full()
+            .w(relative(pct as f32 / 100.))
+            .bg(rgb(tw::VIOLET_500)),
+    );
+
+    let context = view.profile.as_ref().map(|id| {
+        let (name, server) = {
+            let m = RecordingModel::global(cx).read(cx);
+            m.profiles
+                .iter()
+                .find(|p| &p.id == id)
+                .map(|p| {
+                    (
+                        if p.name.trim().is_empty() {
+                            "기본 프로필".to_string()
+                        } else {
+                            p.name.clone()
+                        },
+                        match p.server {
+                            Some(7) | Some(16) => server_name(p.server),
+                            _ => "서버 선택 필요",
+                        },
+                    )
+                })
+                .unwrap_or(("기본 프로필".into(), "서버 선택 필요"))
+        };
+        div()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .px(px(16.))
+            .py(px(6.))
+            .border_b_1()
+            .border_color(alpha(tw::WHITE, 0.1))
+            .text_size(px(12.))
+            .child(
+                div()
+                    .id("profile-target")
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .whitespace_nowrap()
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_200))
+                    .child(format!("숙제 프로필: {name} · {server}"))
+                    .test_support(),
+            )
+            .when_some(view.status.clone(), |d, (text, ok)| {
+                d.child(
+                    div()
+                        .id("profile-status")
+                        .max_w(px(200.))
+                        .text_color(rgb(if ok { tw::EMERALD_400 } else { tw::AMBER_300 }))
+                        .child(text)
+                        .test_support(),
+                )
+            })
+            .when(view.failed.is_some(), |d| {
+                d.child(
+                    div()
+                        .id("profile-retry")
+                        .px(px(8.))
+                        .py(px(2.))
+                        .rounded(px(6.))
+                        .border_1()
+                        .border_color(alpha(tw::WHITE, 0.2))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
+                        .child("다시 확인")
+                        .on_click(cx.listener(|this, _, _, cx| this.retry(cx)))
+                        .test_support(),
+                )
+            })
+    });
+
+    let search = div()
+        .px(px(16.))
+        .py(px(10.))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(icon("search", 14., tw::SLATE_400))
+                .child(div().flex_1().child(Input::new(&view.query))),
+        );
+
+    let mut body = div()
+        .id("matrix")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col();
+    if let Some(e) = &view.load_error {
+        body = body.child(
+            div()
+                .p(px(16.))
+                .text_size(px(12.))
+                .text_color(rgb(tw::RED_400))
+                .child(format!("숙제를 불러오지 못했습니다: {e}")),
+        );
+    }
+    let query = view.query_text(cx);
+    for section in model::sections(&view.items, &query, view.edit_mode) {
+        body = section_rows(body, view, &section, query.trim().is_empty(), cx);
+    }
+
+    let root = div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .bg(rgb(tw::SLATE_900))
+        .text_color(rgb(tw::SLATE_200))
+        .child(header)
+        .child(bar)
+        .children(context)
+        .child(search)
+        .child(body.test_support())
+        .when(view.edit_mode && view.profile.is_some(), |d| {
+            d.child(add_form(view, window, cx))
+        });
+    div()
+        .size_full()
+        .relative()
+        .child(root)
+        .when(view.help_open, |d| d.child(help(cx)))
+        .when_some(view.confirm.clone(), |d, c| d.child(confirm(c, cx)))
+        .into_any_element()
+}
+
+fn section_rows(
+    mut body: Stateful<Div>,
+    view: &ChecklistView,
+    section: &model::Section,
+    no_search: bool,
+    cx: &mut Context<ChecklistView>,
+) -> Stateful<Div> {
+    let kind = section.kind;
+    let collapsed = view.collapsed_sections.contains(&kind);
+    let color = match kind {
+        SectionKind::Daily => tw::BLUE_400,
+        SectionKind::Weekly => tw::PURPLE_400,
+        SectionKind::Completed => tw::EMERALD_400,
+        SectionKind::Excluded => tw::SLATE_500,
+    };
+    body = body.child(
+        div()
+            .id(SharedString::from(format!("section-{kind:?}")))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .px(px(16.))
+            .py(px(8.))
+            .bg(alpha(color, 0.08))
+            .border_b_1()
+            .border_color(alpha(color, 0.2))
+            .text_size(px(12.))
+            .font_weight(FontWeight::BLACK)
+            .text_color(rgb(color))
+            .cursor_pointer()
+            .child(icon(kind.icon(), 16., color))
+            .child(div().flex_1().child(kind.title()))
+            .child(icon(
+                if collapsed {
+                    "chevron-right"
+                } else {
+                    "chevron-down"
+                },
+                16.,
+                color,
+            ))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.toggle_section(kind);
+                cx.notify();
+            }))
+            .test_support(),
+    );
+    if collapsed {
+        return body;
+    }
+    let ordered = view.edit_mode && no_search && kind != SectionKind::Completed;
+    for (category, items) in &section.categories {
+        let key = format!("{}-{category}", kind.title());
+        let cat_collapsed = view.collapsed_categories.contains(&key);
+        let toggle_key = key.clone();
+        let mut row = div()
+            .id(SharedString::from(format!("cat-{key}")))
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .px(px(16.))
+            .py(px(6.))
+            .bg(alpha(tw::WHITE, 0.02))
+            .border_b_1()
+            .border_color(alpha(tw::WHITE, 0.05))
+            .text_size(px(11.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_400))
+            .cursor_pointer()
+            .child(icon(
+                if cat_collapsed {
+                    "chevron-right"
+                } else {
+                    "chevron-down"
+                },
+                14.,
+                tw::SLATE_500,
+            ))
+            .child(
+                div()
+                    .flex_1()
+                    .child(format!("{category} ({})", items.len())),
+            );
+        if ordered {
+            for (up, name) in [(true, "chevron-up"), (false, "chevron-down")] {
+                let cat = category.clone();
+                row = row.child(
+                    small_icon_button(
+                        SharedString::from(format!("cat-{}-{key}", if up { "up" } else { "down" })),
+                        name,
+                        tw::VIOLET_400,
+                        if up {
+                            "카테고리 위로"
+                        } else {
+                            "카테고리 아래로"
+                        },
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.move_category(kind, &cat, up, cx);
+                    }))
+                    .test_support(),
+                );
+            }
+        }
+        body = body.child(
+            row.on_click(cx.listener(move |this, _, _, cx| {
+                this.toggle_category(toggle_key.clone());
+                cx.notify();
+            }))
+            .test_support(),
+        );
+        if !cat_collapsed {
+            for item in items {
+                body = body.child(item_row(view, item, ordered, cx));
+            }
+        }
+    }
+    body
+}
+
+fn item_row(
+    view: &ChecklistView,
+    item: &ItemView,
+    ordered: bool,
+    cx: &mut Context<ChecklistView>,
+) -> impl IntoElement {
+    let id = item.id.clone();
+    let mut title = div().flex().items_center().gap(px(4.)).min_w_0().child(
+        div()
+            .overflow_hidden()
+            .text_ellipsis()
+            .whitespace_nowrap()
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_200))
+            .child(item.name.clone()),
+    );
+    if item.custom {
+        title = title.child(badge("CUSTOM", tw::SKY_400));
+    }
+    if let Some((label, _)) = &item.auto {
+        title = title.child(badge(
+            label,
+            if *label == "SEMI" {
+                tw::AMBER_300
+            } else {
+                tw::VIOLET_400
+            },
+        ));
+    }
+    let info = tip(
+        div()
+            .id(SharedString::from(format!("item-{id}")))
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .child(title)
+            .child(
+                div()
+                    .text_size(px(9.))
+                    .text_color(rgb(tw::SLATE_500))
+                    .child(item.reset_info()),
+            ),
+        item.tooltip(),
+    )
+    .test_support();
+    let mut actions = div().flex().items_center().gap(px(2.));
+    if view.edit_mode {
+        if ordered {
+            for (up, name) in [(true, "chevron-up"), (false, "chevron-down")] {
+                let id = id.clone();
+                actions = actions.child(
+                    small_icon_button(
+                        SharedString::from(format!(
+                            "{}-{}",
+                            if up { "up" } else { "down" },
+                            item.id
+                        )),
+                        name,
+                        tw::VIOLET_400,
+                        if up { "위로" } else { "아래로" },
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| this.move_item(&id, up, cx)))
+                    .test_support(),
+                );
+            }
+        }
+        let eye_id = id.clone();
+        actions = actions.child(
+            small_icon_button(
+                SharedString::from(format!("eye-{}", item.id)),
+                if item.visible { "eye" } else { "eye-off" },
+                tw::VIOLET_400,
+                if item.visible {
+                    "숨기기"
+                } else {
+                    "보이기"
+                },
+            )
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_visibility(&eye_id, cx)))
+            .test_support(),
+        );
+        if item.custom {
+            let edit_id = id.clone();
+            let remove_id = id.clone();
+            actions =
+                actions
+                    .child(
+                        small_icon_button(
+                            SharedString::from(format!("edit-{}", item.id)),
+                            "pencil",
+                            tw::VIOLET_400,
+                            "수정",
+                        )
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.start_edit(&edit_id, window, cx)
+                        }))
+                        .test_support(),
+                    )
+                    .child(
+                        small_icon_button(
+                            SharedString::from(format!("remove-{}", item.id)),
+                            "trash-2",
+                            tw::RED_400,
+                            "삭제",
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.confirm = Some(Confirm::Remove(remove_id.clone()));
+                            cx.notify();
+                        }))
+                        .test_support(),
+                    );
+        }
+    }
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .px(px(16.))
+        .py(px(6.))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.04))
+        .when(!item.visible, |d| d.opacity(0.4))
+        .child(info)
+        .child(actions)
+        .child(check_cell(view, item, cx))
+}
+
+fn check_box(id: SharedString, checked: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .size(px(26.))
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(px(6.))
+        .border_1()
+        .cursor_pointer()
+        .when(checked, |d| {
+            d.bg(rgb(tw::VIOLET_600)).border_color(rgb(tw::VIOLET_500))
+        })
+        .when(!checked, |d| {
+            d.bg(alpha(tw::BLACK, 0.2))
+                .border_color(alpha(tw::WHITE, 0.15))
+                .hover(|s| s.border_color(alpha(tw::VIOLET_500, 0.6)))
+        })
+        .when(checked, |d| d.child(icon("check", 16., tw::WHITE)))
+}
+
+fn check_cell(
+    view: &ChecklistView,
+    item: &ItemView,
+    cx: &mut Context<ChecklistView>,
+) -> AnyElement {
+    let id = item.id.clone();
+    if item.excluded {
+        return tip(
+            div()
+                .id(SharedString::from(format!("check-{id}")))
+                .size(px(26.))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(px(6.))
+                .border_1()
+                .border_color(alpha(tw::SLATE_600, 0.6))
+                .bg(alpha(tw::SLATE_800, 0.6))
+                .text_size(px(9.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_500))
+                .when(view.edit_mode, |d| d.cursor_pointer())
+                .child("N/A")
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle(&id, cx))),
+            "참여 안함 (N/A)".into(),
+        )
+        .test_support()
+        .into_any_element();
+    }
+    if item.max > 1 {
+        let color = if item.count == item.max {
+            tw::EMERALD_400
+        } else if item.count > 0 {
+            tw::VIOLET_400
+        } else {
+            tw::SLATE_400
+        };
+        let (plus, minus, done) = (id.clone(), id.clone(), id.clone());
+        return div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .child(
+                tip(
+                    div()
+                        .id(SharedString::from(format!("count-{id}")))
+                        .h(px(26.))
+                        .min_w(px(44.))
+                        .px(px(4.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(6.))
+                        .border_1()
+                        .border_color(alpha(color, 0.5))
+                        .bg(alpha(tw::BLACK, 0.2))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(color))
+                        .when(item.count == 0, |d| d.opacity(0.6))
+                        .cursor_pointer()
+                        .child(format!("{}/{}", item.count, item.max))
+                        .on_click(cx.listener(move |this, _, _, cx| this.step(&plus, 1, cx)))
+                        .on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(move |this, _, _, cx| this.step(&minus, -1, cx)),
+                        ),
+                    "좌클릭: +1 | 우클릭: -1".into(),
+                )
+                .test_support(),
+            )
+            .child(
+                tip(
+                    check_box(SharedString::from(format!("done-{id}")), item.completed),
+                    "즉시 완료 토글".into(),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle(&done, cx)))
+                .test_support(),
+            )
+            .into_any_element();
+    }
+    check_box(SharedString::from(format!("check-{id}")), item.completed)
+        .on_click(cx.listener(move |this, _, _, cx| this.toggle(&id, cx)))
+        .test_support()
+        .into_any_element()
+}
+
+fn chip(id: impl Into<ElementId>, label: String, on: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(8.))
+        .py(px(4.))
+        .rounded(px(6.))
+        .border_1()
+        .text_size(px(11.))
+        .font_weight(FontWeight::BOLD)
+        .cursor_pointer()
+        .when(on, |d| {
+            d.bg(alpha(tw::VIOLET_500, 0.2))
+                .border_color(alpha(tw::VIOLET_500, 0.5))
+                .text_color(rgb(tw::VIOLET_300))
+        })
+        .when(!on, |d| {
+            d.border_color(alpha(tw::WHITE, 0.1))
+                .text_color(rgb(tw::SLATE_400))
+                .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+        })
+        .child(label)
+}
+
+fn add_form(
+    view: &ChecklistView,
+    _window: &mut Window,
+    cx: &mut Context<ChecklistView>,
+) -> impl IntoElement {
+    let editing = view.editing.is_some();
+    let type_chip =
+        |id: &'static str, label: &'static str, weekly: bool, cx: &mut Context<ChecklistView>| {
+            chip(id, label.into(), view.weekly == weekly)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.weekly = weekly;
+                    cx.notify();
+                }))
+                .test_support()
+        };
+    let hour_button =
+        |id: &'static str, icon_name: &'static str, delta: i64, cx: &mut Context<ChecklistView>| {
+            div()
+                .id(id)
+                .p(px(4.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
+                .child(icon(icon_name, 14., tw::SLATE_400))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.hour = (this.hour + delta).rem_euclid(24);
+                    cx.notify();
+                }))
+                .test_support()
+        };
+    let days = [
+        (1, "월"),
+        (2, "화"),
+        (3, "수"),
+        (4, "목"),
+        (5, "금"),
+        (6, "토"),
+        (0, "일"),
+    ];
+    div()
+        .id("add-form")
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .p(px(16.))
+        .border_t_1()
+        .border_color(alpha(tw::VIOLET_500, 0.3))
+        .bg(alpha(tw::BLACK, 0.3))
+        .child(
+            div()
+                .text_size(px(11.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::VIOLET_400))
+                .child(if editing {
+                    "숙제 정보 수정"
+                } else {
+                    "새로운 숙제 추가"
+                }),
+        )
+        .child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .child(div().flex_1().child(Input::new(&view.name)))
+                .child(div().flex_1().child(Input::new(&view.category))),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(type_chip("type-daily", "매일 초기화", false, cx))
+                .child(type_chip("type-weekly", "매주 초기화", true, cx))
+                .child(div().flex_1())
+                .child(hour_button("hour-dec", "minus", -1, cx))
+                .child(
+                    div()
+                        .id("hour")
+                        .min_w(px(44.))
+                        .text_center()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(format!("{:02}:00", view.hour))
+                        .test_support(),
+                )
+                .child(hour_button("hour-inc", "plus", 1, cx)),
+        )
+        .when(view.weekly, |d| {
+            d.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(4.))
+                    .children(days.map(|(n, label)| {
+                        chip(("day", n as usize), label.into(), view.day == n)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.day = n;
+                                cx.notify();
+                            }))
+                            .test_support()
+                    }))
+                    .child(div().flex_1())
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(rgb(tw::SLATE_400))
+                            .child("주간 횟수"),
+                    )
+                    .child(div().w(px(64.)).child(Input::new(&view.max_count))),
+            )
+        })
+        .child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .id("add-submit")
+                        .flex_1()
+                        .py(px(8.))
+                        .rounded(px(10.))
+                        .text_center()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::WHITE))
+                        .bg(rgb(if editing {
+                            tw::BLUE_600
+                        } else {
+                            tw::VIOLET_600
+                        }))
+                        .cursor_pointer()
+                        .hover(|s| s.opacity(0.9))
+                        .child(if editing {
+                            "수정 완료"
+                        } else {
+                            "목록에 추가하기"
+                        })
+                        .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
+                        .test_support(),
+                )
+                .when(editing, |d| {
+                    d.child(
+                        div()
+                            .id("edit-cancel")
+                            .px(px(12.))
+                            .py(px(8.))
+                            .rounded(px(10.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BOLD)
+                            .bg(rgb(tw::SLATE_800))
+                            .cursor_pointer()
+                            .child("취소")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.reset_form(window, cx);
+                                this.notice = None;
+                                cx.notify();
+                            }))
+                            .test_support(),
+                    )
+                }),
+        )
+        .when_some(view.notice.clone(), |d, n| {
+            d.child(
+                div()
+                    .id("form-notice")
+                    .px(px(12.))
+                    .py(px(8.))
+                    .rounded(px(10.))
+                    .border_1()
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
+                    .when(n.success, |d| {
+                        d.bg(alpha(tw::GREEN_500, 0.15))
+                            .border_color(alpha(tw::GREEN_500, 0.4))
+                    })
+                    .when(!n.success, |d| {
+                        d.bg(alpha(tw::AMBER_500, 0.15))
+                            .border_color(alpha(tw::AMBER_500, 0.4))
+                    })
+                    .child(format!(
+                        "{}  {}",
+                        if n.success { "✓" } else { "⚠" },
+                        n.message
+                    ))
+                    .test_support(),
+            )
+        })
+        .when(view.conflict.is_some(), |d| {
+            d.child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .child(
+                        chip("conflict-latest", "최신 값 사용".into(), false)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.resolve_conflict(true, window, cx)
+                            }))
+                            .test_support(),
+                    )
+                    .child(
+                        chip("conflict-mine", "내 입력으로 저장".into(), false)
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.resolve_conflict(false, window, cx)
+                            }))
+                            .test_support(),
+                    ),
+            )
+        })
+        .test_support()
+}
+
+fn modal(content: Div) -> Div {
+    div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(alpha(tw::BLACK, 0.8))
+        .child(
+            content
+                .w(px(340.))
+                .p(px(24.))
+                .rounded(px(16.))
+                .bg(rgb(tw::SLATE_900))
+                .border_1()
+                .border_color(alpha(tw::VIOLET_500, 0.3)),
+        )
+}
+
+fn confirm(c: Confirm, cx: &mut Context<ChecklistView>) -> impl IntoElement {
+    let text = match c {
+        Confirm::Remove(_) => "이 숙제를 삭제할까요?",
+        Confirm::Reset => "현재 프로필의 숙제 초기화 시간을 다시 확인할까요?",
+    };
+    modal(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(20.))
+            .child(
+                div()
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(text),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .child(
+                        chip("confirm-cancel", "취소".into(), false)
+                            .flex_1()
+                            .text_center()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.confirm = None;
+                                cx.notify();
+                            }))
+                            .test_support(),
+                    )
+                    .child(
+                        chip("confirm-ok", "확인".into(), true)
+                            .flex_1()
+                            .text_center()
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.confirm_ok(window, cx)),
+                            )
+                            .test_support(),
+                    ),
+            ),
+    )
+}
+
+fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
+    let card = |title: &'static str, body: &'static str, color: u32| {
+        div()
+            .p(px(12.))
+            .rounded(px(10.))
+            .bg(alpha(color, 0.08))
+            .border_1()
+            .border_color(alpha(color, 0.2))
+            .child(
+                div()
+                    .mb(px(4.))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(color))
+                    .child(title),
+            )
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .text_color(rgb(tw::SLATE_400))
+                    .child(body),
+            )
+    };
+    modal(
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .items_center()
+                    .child(div().text_size(px(13.)).font_weight(FontWeight::BLACK).child("체크리스트 활용 가이드"))
+                    .child(
+                        div()
+                            .id("help-close")
+                            .cursor_pointer()
+                            .child(icon("x", 18., tw::SLATE_500))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.help_open = false;
+                                cx.notify();
+                            }))
+                            .test_support(),
+                    ),
+            )
+            .child(card(
+                "프로필별 숙제",
+                "현재 프로필의 숙제와 완료·제외 상태를 표시합니다. 다른 프로필의 숙제는 프로필 관리에서 전환해 확인하세요.",
+                tw::BLUE_400,
+            ))
+            .child(card(
+                "프로필 관리",
+                "상단 보라색 버튼에서 프로필을 추가하거나 선택할 수 있습니다. 프로필 이름은 자유롭게 정합니다.",
+                tw::PURPLE_400,
+            ))
+            .child(card(
+                "숙제 제외 (N/A 설정)",
+                "관리 모드에서 클릭하면 현재 프로필을 해당 숙제에서 제외합니다. 제외한 숙제는 목록 맨 아래에 표시됩니다.",
+                tw::AMBER_400,
+            ))
+            .child(card(
+                "지능형 완료 정렬",
+                "현재 프로필이 수행을 끝낸 숙제는 완료됨 섹션으로 이동합니다.",
+                tw::EMERALD_400,
+            )),
+    )
+}

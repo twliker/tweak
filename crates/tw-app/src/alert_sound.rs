@@ -138,6 +138,22 @@ pub fn play(file: &str, volume: u8, cx: &mut App) -> bool {
     })
 }
 
+/// 화면 조작 효과음 (숙제 체크 등). 게임 상태·차례와 관계없이 바로 울린다. 전체 음소거면 울리지 않는다.
+pub fn play_feedback(file: &str, volume: u8, cx: &mut App) -> bool {
+    if volume == 0 || !cx.has_global::<AlertSound>() {
+        return false;
+    }
+    let s = cx.global::<AlertSound>();
+    if s.settings.master_mute {
+        return false;
+    }
+    if let Err(e) = s.output.play(&s.resolve(file), volume) {
+        eprintln!("[소리] {e}");
+        return false;
+    }
+    true
+}
+
 pub fn pump(cx: &mut App) {
     if cx.has_global::<AlertSound>() {
         let now = crate::recording::now_ms();
