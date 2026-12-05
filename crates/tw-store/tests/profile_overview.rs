@@ -197,3 +197,71 @@ fn reads_progress_and_pending_summary() {
     assert_eq!(s.first_logged_at, s.last_logged_at);
     assert!(s.first_logged_at.is_some());
 }
+
+#[test]
+fn saves_one_setting_without_touching_others() {
+    let (_fixture, db, options) = open();
+    let store = ProfileStore::open(db, options).unwrap();
+    let a = store.list(false).unwrap()[0].id.clone();
+    let b = store.create("둘째", 16, None).unwrap().id;
+    let homework_before = store.homework(&a).unwrap();
+    let changes = |field: &str| -> i64 {
+        db.connection()
+            .query_row(
+                "SELECT COUNT(*) FROM profile_change_log WHERE field=?",
+                [field],
+                |r| r.get(0),
+            )
+            .unwrap()
+    };
+
+    // 프로필 설정은 그 프로필에만 쓴다.
+    store
+        .save_setting(&a, "xpAutoPauseSeconds", Some(&json!(90)))
+        .unwrap();
+    assert_eq!(store.setting(&a, "xpAutoPauseSeconds").unwrap(), json!(90));
+    assert_ne!(store.setting(&b, "xpAutoPauseSeconds").unwrap(), json!(90));
+    assert_eq!(
+        store.projection(&a).unwrap().values["xpAutoPauseSeconds"],
+        json!(90)
+    );
+    assert_eq!(changes("xpAutoPauseSeconds"), 1);
+    // 같은 값이면 이력을 남기지 않는다.
+    store
+        .save_setting(&a, "xpAutoPauseSeconds", Some(&json!(90)))
+        .unwrap();
+    assert_eq!(changes("xpAutoPauseSeconds"), 1);
+    assert_eq!(store.homework(&a).unwrap(), homework_before);
+
+    // 공통 설정은 모든 프로필에 보인다.
+    store
+        .save_setting(&a, "tradeKeywords", Some(&json!(["불꽃"])))
+        .unwrap();
+    assert_eq!(
+        store.projection(&b).unwrap().values["tradeKeywords"],
+        json!(["불꽃"])
+    );
+    // 지우면 기본값으로 돌아간다.
+    store.save_setting(&a, "xpAutoPauseSeconds", None).unwrap();
+    assert_eq!(
+        store.setting(&a, "xpAutoPauseSeconds").unwrap(),
+        Value::Null
+    );
+
+    // 서버 값 검사와 모르는 키 거절.
+    assert!(
+        store
+            .save_setting(&a, "userServer", Some(&json!(3)))
+            .is_err()
+    );
+    assert!(
+        store
+            .save_setting(&a, "chatLogPath", Some(&json!("x")))
+            .is_err()
+    );
+    assert!(
+        store
+            .save_setting("없는-프로필", "xpAutoStart", Some(&json!(true)))
+            .is_err()
+    );
+}

@@ -747,53 +747,92 @@ impl ProfileStore<'_> {
     }
 
     /// 프로필 설정·공통 설정·숙제·대기 숙제를 저장한다. 바뀐 값에만 변경 이력을 남긴다 (기존 `saveProjection`).
+    /// 설정 한 값을 저장한다 (`None`이면 지운다). 프로필 설정이면 그 프로필에, 공통 설정이면 모든 프로필에 쓴다.
+    /// 설정 창이 값 하나씩 바꿀 때 쓴다. 숙제 목록은 건드리지 않는다.
+    pub fn save_setting(&self, id: &str, k: &str, value: Option<&Value>) -> Result<()> {
+        self.sync_transaction(Some(id), || {
+            self.require_profile(id)?;
+            if PROFILE_SETTING_KEYS.contains(&k) {
+                self.write_profile_setting(id, k, value)
+            } else if SHARED_SETTING_KEYS.contains(&k) {
+                self.write_shared_setting(k, value)
+            } else {
+                Err(ProfileError::Message(format!(
+                    "프로필 설정이 아닌 값입니다: {k}"
+                )))
+            }
+        })
+    }
+
+    fn write_profile_setting(&self, id: &str, k: &str, value: Option<&Value>) -> Result<()> {
+        if k == "userServer" && value.is_some_and(|v| !is_profile_server(v)) {
+            return Err(ProfileError::InvalidServer);
+        }
+        let prior = self.setting(id, k)?;
+        let next = value.cloned().unwrap_or(Value::Null);
+        if json_text(&prior) == json_text(&next) {
+            return Ok(());
+        }
+        match value {
+            None => {
+                self.conn()
+                    .prepare_cached("DELETE FROM profile_settings WHERE profile_id=? AND key=?")?
+                    .execute([id, k])?;
+            }
+            Some(v) => {
+                self.conn()
+                    .prepare_cached("INSERT INTO profile_settings VALUES(?,?,?) ON CONFLICT(profile_id,key) DO UPDATE SET value=excluded.value")?
+                    .execute([id, k, &json_text(v)])?;
+            }
+        }
+        self.change(
+            Some(id),
+            "profile",
+            k,
+            if value.is_none() { "delete" } else { "set" },
+            &next,
+        )
+    }
+
+    fn write_shared_setting(&self, k: &str, value: Option<&Value>) -> Result<()> {
+        let prior: Option<String> = self
+            .conn()
+            .prepare_cached("SELECT value FROM shared_settings WHERE key=?")?
+            .query_row([k], |r| r.get(0))
+            .optional()?;
+        let next = value.cloned().unwrap_or(Value::Null);
+        if prior.as_deref().unwrap_or("null") == json_text(&next) {
+            return Ok(());
+        }
+        match value {
+            None => {
+                self.conn()
+                    .prepare_cached("DELETE FROM shared_settings WHERE key=?")?
+                    .execute([k])?;
+            }
+            Some(v) => {
+                self.conn()
+                    .prepare_cached("INSERT INTO shared_settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")?
+                    .execute([k, &json_text(v)])?;
+            }
+        }
+        self.change(
+            None,
+            "shared",
+            k,
+            if value.is_none() { "delete" } else { "set" },
+            &next,
+        )
+    }
+
     pub fn save_projection(&self, id: &str, update: &ProfileUpdate) -> Result<()> {
         self.sync_transaction(Some(id), || {
             self.require_profile(id)?;
             for k in PROFILE_SETTING_KEYS {
-                let value = update.settings.get(k);
-                if k == "userServer" && value.as_ref().is_some_and(|v| !is_profile_server(v)) {
-                    return Err(ProfileError::InvalidServer);
-                }
-                let prior = self.setting(id, k)?;
-                let next = value.cloned().unwrap_or(Value::Null);
-                if json_text(&prior) == json_text(&next) {
-                    continue;
-                }
-                match value {
-                    None => {
-                        self.conn().prepare_cached("DELETE FROM profile_settings WHERE profile_id=? AND key=?")?.execute([id, k])?;
-                    }
-                    Some(v) => {
-                        self.conn()
-                            .prepare_cached("INSERT INTO profile_settings VALUES(?,?,?) ON CONFLICT(profile_id,key) DO UPDATE SET value=excluded.value")?
-                            .execute([id, k, &json_text(v)])?;
-                    }
-                }
-                self.change(Some(id), "profile", k, if value.is_none() { "delete" } else { "set" }, &next)?;
+                self.write_profile_setting(id, k, update.settings.get(k))?;
             }
             for k in SHARED_SETTING_KEYS {
-                let value = update.shared.get(k);
-                let prior: Option<String> = self
-                    .conn()
-                    .prepare_cached("SELECT value FROM shared_settings WHERE key=?")?
-                    .query_row([k], |r| r.get(0))
-                    .optional()?;
-                let next = value.cloned().unwrap_or(Value::Null);
-                if prior.as_deref().unwrap_or("null") == json_text(&next) {
-                    continue;
-                }
-                match value {
-                    None => {
-                        self.conn().prepare_cached("DELETE FROM shared_settings WHERE key=?")?.execute([k])?;
-                    }
-                    Some(v) => {
-                        self.conn()
-                            .prepare_cached("INSERT INTO shared_settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")?
-                            .execute([k, &json_text(v)])?;
-                    }
-                }
-                self.change(None, "shared", k, if value.is_none() { "delete" } else { "set" }, &next)?;
+                self.write_shared_setting(k, update.shared.get(k))?;
             }
             let previous = self.homework(id)?;
             let items = &update.homework;

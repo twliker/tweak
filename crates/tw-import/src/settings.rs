@@ -2,7 +2,7 @@
 //!
 //! 기능 계약
 //! - 기기 설정 JSON(`config.json`, `app-settings.json`)과 분석 식별자(`analytics.json`)는 원본 그대로 TWeak 데이터 폴더의
-//!   `imported/twOverlay`에 보관한다. 설정 화면을 옮길 때(4단계) 이 값을 읽어 TWeak 설정으로 바꾼다.
+//!   `imported/twOverlay`에 보관한다. TWeak은 이 PC 설정(`tw_store::device_config`)을 처음 만들 때 여기서 기기 키를 고른다.
 //!   다시 로그인해야 하는 Google 동기화 상태와, 실행 중에만 쓰는 프로필 세션 값은 빼고 보관한다.
 //! - 지금 TWeak이 가진 설정(단축키)은 바로 바꾼다([`apply_hotkeys`]). 기존 형식(`CommandOrControl+Shift+T`)을 읽고,
 //!   TWeak에서 쓸 수 없거나 다른 단축키와 겹치는 조합은 바꾸지 않고 사유를 남긴다.

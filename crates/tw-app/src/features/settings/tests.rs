@@ -1,0 +1,352 @@
+//! 환경 설정 창 UI 테스트 (임시 데이터 폴더, 가짜 프로필 설정, 메모리 단축키 저장소).
+
+use std::cell::RefCell;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{
+    App, AppContext as _, Bounds, Entity, Point, TestAppContext, WindowBounds, WindowHandle,
+    WindowOptions, px, size,
+};
+use serde_json::{Map, Value, json};
+use tw_core::HotkeyAction;
+
+use super::{SettingsView, Tab};
+use crate::app_settings::AppSettings;
+use crate::app_settings::memory::MemorySettings;
+use crate::chat_board::ChatBoard;
+use crate::device_settings::DeviceSettings;
+use crate::feature::FeatureRegistry;
+use crate::recording;
+use crate::settings_source::{ProfileSettings, SettingsSource, SettingsSourceHandle};
+use crate::window_registry::WindowRegistry;
+
+struct Temp(PathBuf);
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn temp(name: &str) -> Temp {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let dir =
+        std::env::temp_dir().join(format!("tw-settings-{name}-{}-{nanos}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    Temp(dir)
+}
+
+#[derive(Default)]
+struct Fake {
+    profile: RefCell<Option<ProfileSettings>>,
+    saved: RefCell<Vec<(String, String, Option<Value>)>>,
+}
+
+impl SettingsSource for Fake {
+    fn current(&self, _: &mut App) -> Result<Option<ProfileSettings>, String> {
+        Ok(self.profile.borrow().clone())
+    }
+    fn save(&self, id: &str, key: &str, value: Option<Value>, _: &mut App) -> Result<(), String> {
+        self.saved
+            .borrow_mut()
+            .push((id.into(), key.into(), value.clone()));
+        if let Some(p) = self.profile.borrow_mut().as_mut() {
+            match value {
+                Some(v) => p.values.insert(key.into(), v),
+                None => p.values.shift_remove(key),
+            };
+        }
+        Ok(())
+    }
+}
+
+struct Setup {
+    fake: Rc<Fake>,
+    hotkeys: MemorySettings,
+    _dir: Temp,
+}
+
+fn setup(cx: &mut TestAppContext, name: &str) -> Setup {
+    let dir = temp(name);
+    let fake = Rc::new(Fake::default());
+    let hotkeys = MemorySettings::default();
+    let (source, repo, data) = (fake.clone(), hotkeys.clone(), dir.0.clone());
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        AppSettings::init(Box::new(repo), cx);
+        DeviceSettings::init(&data, cx);
+        recording::init_without_engine(cx);
+        cx.set_global(SettingsSourceHandle(source));
+        let mut features = FeatureRegistry::default();
+        crate::features::register_all(&mut features);
+        cx.set_global(features);
+        WindowRegistry::init(cx);
+    });
+    Setup {
+        fake,
+        hotkeys,
+        _dir: dir,
+    }
+}
+
+fn open(cx: &mut TestAppContext) -> (WindowHandle<SettingsView>, Entity<SettingsView>) {
+    let handle = cx.update(|cx| {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: Point::default(),
+                size: size(px(860.), px(1600.)),
+            })),
+            ..Default::default()
+        };
+        cx.open_window(options, |window, cx| {
+            cx.new(|cx| SettingsView::new(window, cx))
+        })
+        .unwrap()
+    });
+    let view = handle.update(cx, |_, _, cx| cx.entity()).unwrap();
+    (handle, view)
+}
+
+fn click(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, ids: &[&str]) {
+    cx.update_window(handle.into(), |_, window, cx| {
+        for id in ids {
+            window.render_frame(cx);
+            window.click(gpui_kit::SharedString::from(id.to_string()), cx);
+        }
+        window.render_frame(cx);
+    })
+    .unwrap();
+}
+
+fn visible(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, id: &'static str) -> bool {
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.try_find(id).is_some()
+    })
+    .unwrap()
+}
+
+fn device(cx: &mut TestAppContext) -> Map<String, Value> {
+    cx.update(|cx| DeviceSettings::values(cx))
+}
+
+fn message(cx: &mut TestAppContext, view: &Entity<SettingsView>) -> Option<(String, bool)> {
+    view.read_with(cx, |v, _| {
+        v.message.as_ref().map(|(t, e)| (t.to_string(), *e))
+    })
+}
+
+#[gpui_kit::test]
+fn device_settings_save_at_once_and_reach_consumers(cx: &mut TestAppContext) {
+    let s = setup(cx, "device");
+    let (handle, view) = open(cx);
+    view.read_with(cx, |v, _| assert_eq!(v.tab, Tab::General));
+    click(
+        cx,
+        handle,
+        &["choice-sidebarPosition-left", "toggle-masterMute"],
+    );
+    assert_eq!(
+        Value::Object(device(cx)),
+        json!({"sidebarPosition": "left", "masterMute": true})
+    );
+    // 파일에도 바로 저장한다.
+    let saved: Value = serde_json::from_str(
+        &std::fs::read_to_string(s._dir.0.join("device-config.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved["masterMute"], json!(true));
+
+    // 채팅 표시 조건은 채팅 창 상태에 바로 반영한다 (기본은 경험치 줄 숨김).
+    let shown = |cx: &mut TestAppContext| {
+        cx.update(|cx| ChatBoard::global(cx).read(cx).filter.show_xp_gain)
+    };
+    assert!(!shown(cx));
+    click(cx, handle, &["tab-chat", "toggle-chatOverlayShowXpGain"]);
+    assert!(shown(cx));
+    // 기본값으로 돌리면 그 묶음 값만 지운다.
+    click(cx, handle, &["reset-tab"]);
+    assert!(!shown(cx));
+    assert_eq!(
+        Value::Object(device(cx)),
+        json!({"sidebarPosition": "left", "masterMute": true})
+    );
+    assert_eq!(
+        message(cx, &view),
+        Some(("'채팅' 설정을 기본값으로 되돌렸습니다.".into(), false))
+    );
+}
+
+#[gpui_kit::test]
+fn profile_settings_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
+    let s = setup(cx, "profile");
+    let (handle, view) = open(cx);
+    click(
+        cx,
+        handle,
+        &["tab-hud", "toggle-xpAutoStart", "inc-xpAutoPauseSeconds"],
+    );
+    assert!(visible(cx, handle, "profile-notice"));
+    assert!(
+        s.fake.saved.borrow().is_empty(),
+        "프로필이 없으면 바꾸지 않는다"
+    );
+
+    *s.fake.profile.borrow_mut() = Some(ProfileSettings {
+        id: "p1".into(),
+        name: "사냥용".into(),
+        values: Map::new(),
+    });
+    click(
+        cx,
+        handle,
+        &[
+            "tab-general",
+            "tab-hud",
+            "toggle-xpAutoStart",
+            "inc-xpAutoPauseSeconds",
+            "inc-xpAutoPauseSeconds",
+            "dec-xpEfficiencyDropPercent",
+        ],
+    );
+    assert_eq!(
+        *s.fake.saved.borrow(),
+        vec![
+            ("p1".into(), "xpAutoStart".into(), Some(json!(true))),
+            ("p1".into(), "xpAutoPauseSeconds".into(), Some(json!(70))),
+            ("p1".into(), "xpAutoPauseSeconds".into(), Some(json!(80))),
+            (
+                "p1".into(),
+                "xpEfficiencyDropPercent".into(),
+                Some(json!(15))
+            ),
+        ]
+    );
+    view.read_with(cx, |v, _| {
+        let p = v.profile.as_ref().unwrap().as_ref().unwrap();
+        assert_eq!(p.values["xpAutoPauseSeconds"], json!(80));
+    });
+    // 프로필 설정은 기기 설정 파일에 쓰지 않는다.
+    assert!(device(cx).is_empty());
+    s.fake.saved.borrow_mut().clear();
+    click(cx, handle, &["reset-tab"]);
+    let saved = s.fake.saved.borrow();
+    assert!(saved.iter().all(|(_, _, v)| v.is_none()));
+    assert!(saved.iter().any(|(_, k, _)| k == "supplyHelperEnabled"));
+}
+
+#[gpui_kit::test]
+fn chat_log_folder_is_checked_before_saving(cx: &mut TestAppContext) {
+    let s = setup(cx, "logs");
+    let (handle, view) = open(cx);
+    click(cx, handle, &["tab-logs"]);
+    let set = |cx: &mut TestAppContext, text: String| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |v, cx| {
+                v.log_path.update(cx, |s, cx| s.set_value(text, window, cx))
+            });
+        })
+        .unwrap();
+    };
+    set(cx, s._dir.0.join("없는 폴더").display().to_string());
+    click(cx, handle, &["log-path-save"]);
+    assert!(message(cx, &view).unwrap().1, "없는 폴더는 오류");
+    assert!(device(cx).get("chatLogPath").is_none());
+
+    let folder = s._dir.0.display().to_string();
+    set(cx, format!("  {folder}  "));
+    click(cx, handle, &["log-path-save"]);
+    assert_eq!(device(cx)["chatLogPath"], json!(folder));
+    assert!(!message(cx, &view).unwrap().1);
+    click(cx, handle, &["log-path-default"]);
+    assert!(device(cx).get("chatLogPath").is_none());
+    view.read_with(cx, |v, cx| assert_eq!(v.log_path.read(cx).value(), ""));
+}
+
+#[gpui_kit::test]
+fn data_tab_opens_import_and_profiles(cx: &mut TestAppContext) {
+    let _s = setup(cx, "data");
+    let (handle, _) = open(cx);
+    click(cx, handle, &["tab-data"]);
+    assert!(visible(cx, handle, "config-source"));
+    click(cx, handle, &["open-import"]);
+    let open =
+        |cx: &mut TestAppContext, id| cx.update(|cx| cx.global::<WindowRegistry>().is_open(id));
+    assert!(open(cx, crate::features::import_wizard::ID));
+    click(cx, handle, &["open-profiles"]);
+    assert!(open(cx, crate::features::profiles::ID));
+    click(cx, handle, &["tab-about"]);
+    assert!(visible(cx, handle, "app-version"));
+}
+
+// ---- 단축키 (이전 설정 화면에서 옮긴 테스트) ----
+
+fn saved_dock(store: &MemorySettings) -> Option<String> {
+    store.0.borrow().as_ref().and_then(|s| {
+        s.hotkeys
+            .iter()
+            .find(|(a, _)| *a == HotkeyAction::ToggleDock)
+            .map(|(_, c)| c.to_string())
+    })
+}
+
+#[gpui_kit::test]
+fn changes_a_hotkey_through_the_ui(cx: &mut TestAppContext) {
+    let s = setup(cx, "hotkey");
+    let (handle, _) = open(cx);
+    click(cx, handle, &["tab-hotkeys"]);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("change-toggle_dock", cx);
+        assert!(
+            cx.global::<AppSettings>().capturing_hotkey,
+            "입력 대기 중에는 전역 단축키를 해제"
+        );
+        window.press("ctrl-shift-k", cx);
+        assert!(!cx.global::<AppSettings>().capturing_hotkey);
+    })
+    .unwrap();
+    assert_eq!(saved_dock(&s.hotkeys).as_deref(), Some("Ctrl+Shift+K"));
+}
+
+#[gpui_kit::test]
+fn rejects_duplicate_and_unsafe_chords(cx: &mut TestAppContext) {
+    let s = setup(cx, "reject");
+    let (handle, _) = open(cx);
+    click(cx, handle, &["tab-hotkeys"]);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("change-toggle_dock", cx);
+        window.press("ctrl-shift-t", cx); // 클릭 투과와 겹침
+        window.press("shift-k", cx); // Ctrl/Alt 없음
+        // 받지 않았으므로 계속 입력 대기 중이다.
+        assert!(cx.global::<AppSettings>().capturing_hotkey);
+        window.press("escape", cx);
+        assert!(!cx.global::<AppSettings>().capturing_hotkey);
+    })
+    .unwrap();
+    assert_eq!(saved_dock(&s.hotkeys), None, "저장하지 않음");
+    // 입력 대기 중에 다른 묶음으로 가면 단축키를 다시 등록한다.
+    click(cx, handle, &["change-toggle_dock", "tab-general"]);
+    assert!(!cx.update(|cx| cx.global::<AppSettings>().capturing_hotkey));
+}
+
+#[gpui_kit::test]
+fn resets_overlay_positions(cx: &mut TestAppContext) {
+    let s = setup(cx, "positions");
+    let (handle, _) = open(cx);
+    cx.update(|cx| {
+        AppSettings::update(cx, |st| {
+            st.positions.insert(
+                "status-hud".into(),
+                tw_core::RelativePosition::new(tw_core::GameCorner::TopRight, -10, 10),
+            );
+        })
+    });
+    click(cx, handle, &["tab-data", "reset-positions"]);
+    assert!(s.hotkeys.0.borrow().as_ref().unwrap().positions.is_empty());
+}

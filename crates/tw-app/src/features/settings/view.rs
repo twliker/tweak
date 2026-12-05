@@ -1,0 +1,560 @@
+//! 환경 설정 창 그리기.
+
+use gpui_kit::component::input::Input;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use serde_json::Value;
+use tw_core::HotkeyAction;
+use tw_store::device_config::ConfigSource;
+
+use super::schema::{self, Field, Kind, Scope, Tab, format_number};
+use super::{DEFAULT_LOG_DIR, SettingsView};
+use crate::app_settings::AppSettings;
+use crate::device_settings::DeviceSettings;
+use crate::game_model::GameModelHandle;
+use crate::icons::icon_path;
+use crate::theme::{alpha, tw};
+
+type Cx<'a> = Context<'a, SettingsView>;
+
+fn icon(name: &str, size: f32, color: u32) -> Svg {
+    svg()
+        .path(icon_path(name))
+        .size(px(size))
+        .flex_none()
+        .text_color(rgb(color))
+}
+
+fn button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    primary: bool,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(10.))
+        .py(px(5.))
+        .rounded(px(6.))
+        .border_1()
+        .flex_none()
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .cursor_pointer()
+        .when(primary, |d| {
+            d.bg(alpha(tw::VIOLET_500, 0.25))
+                .border_color(alpha(tw::VIOLET_500, 0.55))
+                .text_color(rgb(tw::VIOLET_300))
+                .hover(|s| s.bg(alpha(tw::VIOLET_500, 0.35)))
+        })
+        .when(!primary, |d| {
+            d.border_color(alpha(tw::WHITE, 0.12))
+                .text_color(rgb(tw::SLATE_300))
+                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+        })
+        .child(label.into())
+}
+
+fn card() -> Div {
+    div()
+        .p(px(14.))
+        .rounded(px(12.))
+        .bg(alpha(tw::WHITE, 0.03))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+}
+
+fn heading(text: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(px(13.))
+        .font_weight(FontWeight::BLACK)
+        .text_color(rgb(tw::VIOLET_300))
+        .child(text.into())
+}
+
+fn note(text: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(px(11.))
+        .text_color(rgb(tw::SLATE_400))
+        .child(text.into())
+}
+
+/// 켜기·끄기 칸.
+fn switch(id: SharedString, on: bool, enabled: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .w(px(38.))
+        .h(px(20.))
+        .rounded(px(10.))
+        .p(px(2.))
+        .flex()
+        .when(on, |d| d.justify_end().bg(alpha(tw::VIOLET_500, 0.8)))
+        .when(!on, |d| d.bg(alpha(tw::WHITE, 0.15)))
+        .when(enabled, |d| d.cursor_pointer())
+        .when(!enabled, |d| d.opacity(0.4))
+        .child(div().size(px(16.)).rounded(px(8.)).bg(rgb(tw::WHITE)))
+}
+
+pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+    let mut nav = div()
+        .w(px(180.))
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .p(px(10.))
+        .border_r_1()
+        .border_color(alpha(tw::WHITE, 0.08));
+    for tab in Tab::ALL {
+        let selected = view.tab == tab;
+        nav = nav.child(
+            div()
+                .id(SharedString::from(format!("tab-{}", tab.key())))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .px(px(10.))
+                .py(px(7.))
+                .rounded(px(8.))
+                .cursor_pointer()
+                .text_size(px(13.))
+                .when(selected, |d| {
+                    d.bg(alpha(tw::VIOLET_500, 0.2))
+                        .text_color(rgb(tw::VIOLET_300))
+                        .font_weight(FontWeight::BOLD)
+                })
+                .when(!selected, |d| {
+                    d.text_color(rgb(tw::SLATE_300))
+                        .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+                })
+                .child(icon(
+                    tab.icon(),
+                    15.,
+                    if selected {
+                        tw::VIOLET_300
+                    } else {
+                        tw::SLATE_400
+                    },
+                ))
+                .child(tab.label())
+                .on_click(cx.listener(move |this, _, _, cx| this.select_tab(tab, cx)))
+                .test_support(),
+        );
+    }
+
+    let mut body = div()
+        .id("settings-body")
+        .flex_1()
+        .min_w_0()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .p(px(18.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_size(px(17.))
+                        .font_weight(FontWeight::BLACK)
+                        .child(view.tab.label()),
+                )
+                .when(schema::fields(view.tab).next().is_some(), |d| {
+                    d.child(
+                        button("reset-tab", "기본값으로", false)
+                            .on_click(cx.listener(|this, _, _, cx| this.reset_tab(cx)))
+                            .test_support(),
+                    )
+                }),
+        );
+    if let Some(notice) = profile_notice(view) {
+        body = body.child(notice);
+    }
+    body = body.children(field_sections(view, cx));
+    body = match view.tab {
+        Tab::ChatLog => body.child(chat_log(view, cx)),
+        Tab::Hotkeys => body.child(hotkeys(view, cx)),
+        Tab::Data => body.child(data(view, cx)),
+        Tab::About => body.child(about(view)),
+        _ => body,
+    };
+    if let Some((text, error)) = view.message.clone() {
+        body = body.child(
+            div()
+                .id("settings-message")
+                .text_size(px(12.))
+                .text_color(rgb(if error { tw::RED_400 } else { tw::EMERALD_400 }))
+                .child(text)
+                .test_support(),
+        );
+    }
+    let _ = window;
+
+    div()
+        .id("settings")
+        .track_focus(&view.focus)
+        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.on_key(event, cx)))
+        .size_full()
+        .flex()
+        .bg(crate::theme::panel_glass())
+        .text_color(crate::theme::text_primary())
+        .child(nav)
+        .child(body)
+}
+
+/// 프로필 설정 묶음이면 어느 프로필에 저장하는지.
+fn profile_notice(view: &SettingsView) -> Option<impl IntoElement> {
+    if !schema::fields(view.tab).any(|f| f.scope == Scope::Profile) {
+        return None;
+    }
+    let (text, color) = match &view.profile {
+        Ok(Some(p)) => (
+            format!(
+                "'{}' 프로필 설정입니다. 다른 프로필은 따로 정합니다.",
+                if p.name.is_empty() {
+                    "이름 없음"
+                } else {
+                    &p.name
+                }
+            ),
+            tw::SLATE_300,
+        ),
+        Ok(None) => (
+            "프로필을 고른 뒤 바꿀 수 있습니다. 이 PC 설정은 바로 바꿀 수 있습니다.".into(),
+            tw::AMBER_400,
+        ),
+        Err(e) => (format!("프로필 설정을 읽지 못했습니다: {e}"), tw::RED_400),
+    };
+    Some(
+        div()
+            .id("profile-notice")
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .px(px(10.))
+            .py(px(7.))
+            .rounded(px(8.))
+            .bg(alpha(tw::WHITE, 0.04))
+            .text_size(px(12.))
+            .text_color(rgb(color))
+            .child(icon("user-round", 14., color))
+            .child(text)
+            .test_support(),
+    )
+}
+
+fn field_sections(view: &SettingsView, cx: &mut Cx) -> Vec<Div> {
+    let mut sections: Vec<(&'static str, Vec<&'static Field>)> = Vec::new();
+    for f in schema::fields(view.tab) {
+        match sections.iter_mut().find(|(s, _)| *s == f.section) {
+            Some((_, list)) => list.push(f),
+            None => sections.push((f.section, vec![f])),
+        }
+    }
+    sections
+        .into_iter()
+        .map(|(title, fields)| {
+            let mut c = card().child(heading(title));
+            for f in fields {
+                c = c.child(field_row(view, f, cx));
+            }
+            c
+        })
+        .collect()
+}
+
+fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
+    let values = view.values_for(f.scope, cx);
+    let enabled = values.is_some();
+    let values = values.unwrap_or_default();
+    let key = f.key;
+    let control: AnyElement = match f.kind {
+        Kind::Toggle { .. } => {
+            let mut s = switch(
+                SharedString::from(format!("toggle-{key}")),
+                f.is_on(&values),
+                enabled,
+            );
+            if enabled {
+                s = s.on_click(cx.listener(move |this, _, _, cx| this.toggle(key, cx)));
+            }
+            s.test_support().into_any_element()
+        }
+        Kind::Number { unit, .. } => {
+            let current = f.current(&values);
+            let mut dec = button(SharedString::from(format!("dec-{key}")), "−", false);
+            let mut inc = button(SharedString::from(format!("inc-{key}")), "+", false);
+            if enabled {
+                dec = dec.on_click(cx.listener(move |this, _, _, cx| this.step(key, false, cx)));
+                inc = inc.on_click(cx.listener(move |this, _, _, cx| this.step(key, true, cx)));
+            }
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .when(!enabled, |d| d.opacity(0.4))
+                .child(dec.test_support())
+                .child(
+                    div()
+                        .id(SharedString::from(format!("value-{key}")))
+                        .min_w(px(90.))
+                        .text_center()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(format_number(&current, unit)),
+                )
+                .child(inc.test_support())
+                .into_any_element()
+        }
+        Kind::Choice { options, .. } => {
+            let current = f.current(&values);
+            let mut list = div().flex().flex_wrap().gap(px(6.));
+            for (value, label) in options {
+                let value: &'static str = value;
+                let mut b = button(
+                    SharedString::from(format!("choice-{key}-{value}")),
+                    *label,
+                    current.as_str() == Some(value),
+                );
+                if enabled {
+                    b = b.on_click(cx.listener(move |this, _, _, cx| this.choose(key, value, cx)));
+                }
+                list = list.child(b.test_support());
+            }
+            list.into_any_element()
+        }
+    };
+    let vertical = matches!(f.kind, Kind::Choice { .. });
+    let text = div()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .min_w_0()
+        .flex_1()
+        .child(div().text_size(px(13.)).child(f.label))
+        .when(!f.help.is_empty(), |d| d.child(note(f.help)))
+        .when(
+            f.scope == Scope::Device && view.tab_has_both_scopes(),
+            |d| d.child(note("이 PC에만 적용")),
+        );
+    if vertical {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .child(text)
+            .child(control)
+    } else {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .child(text)
+            .child(control)
+    }
+}
+
+impl SettingsView {
+    fn tab_has_both_scopes(&self) -> bool {
+        let mut fields = schema::fields(self.tab);
+        let first = fields.next().map(|f| f.scope);
+        fields.any(|f| Some(f.scope) != first)
+    }
+}
+
+fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
+    let saved = DeviceSettings::values(cx)
+        .get("chatLogPath")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .filter(|s| !s.trim().is_empty());
+    card()
+        .child(heading("채팅 로그 폴더"))
+        .child(note(
+            "테일즈위버 채팅 로그(TWChatLog_*.html)가 쌓이는 폴더입니다. 비워 두면 기본 설치 위치를 읽습니다.",
+        ))
+        .child(Input::new(&view.log_path))
+        .child(
+            div()
+                .flex()
+                .gap(px(6.))
+                .child(
+                    button("log-path-save", "적용", true)
+                        .on_click(cx.listener(|this, _, _, cx| this.save_log_path(cx)))
+                        .test_support(),
+                )
+                .child(
+                    button("log-path-default", "기본 위치로", false)
+                        .on_click(
+                            cx.listener(|this, _, window, cx| this.default_log_path(window, cx)),
+                        )
+                        .test_support(),
+                ),
+        )
+        .child(
+            div().id("log-path-current").child(note(format!(
+                "지금 저장된 폴더: {}",
+                saved.unwrap_or_else(|| format!("기본 위치 ({DEFAULT_LOG_DIR})"))
+            ))),
+        )
+        .child(note("바꾼 폴더는 다음에 TWeak을 켤 때부터 읽습니다."))
+}
+
+fn hotkeys(view: &SettingsView, cx: &mut Cx) -> Div {
+    let settings = AppSettings::get(cx);
+    let unavailable = cx
+        .try_global::<GameModelHandle>()
+        .map(|h| h.0.read(cx).unavailable_hotkeys.clone())
+        .unwrap_or_default();
+    let mut c = card().child(heading("전역 단축키")).child(note(
+        "Ctrl 또는 Alt를 함께 누르는 조합만 쓸 수 있습니다. 게임 중에도 동작합니다.",
+    ));
+    for action in HotkeyAction::ALL {
+        let chord = settings
+            .hotkeys
+            .iter()
+            .find(|(a, _)| *a == action)
+            .map(|(_, c)| c.to_string());
+        let capturing = view.capturing == Some(action);
+        let status = if capturing {
+            Some(("입력 대기 중", tw::VIOLET_300))
+        } else if unavailable.contains(&action) {
+            Some(("다른 프로그램이 사용 중", tw::RED_400))
+        } else {
+            None
+        };
+        c = c.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .child(div().w(px(250.)).text_size(px(13.)).child(action.label()))
+                .child(
+                    div()
+                        .id(SharedString::from(format!("chord-{}", action.key())))
+                        .w(px(140.))
+                        .text_size(px(13.))
+                        .text_color(rgb(tw::SLATE_300))
+                        .child(chord.unwrap_or_else(|| "등록 안 됨".into())),
+                )
+                .child(
+                    button(
+                        SharedString::from(format!("change-{}", action.key())),
+                        "변경",
+                        capturing,
+                    )
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.start_capture(action, window, cx)
+                    }))
+                    .test_support(),
+                )
+                .when_some(status, |el, (text, color)| {
+                    el.child(div().text_size(px(11.)).text_color(rgb(color)).child(text))
+                }),
+        );
+    }
+    let mut c = c.child(
+        div().flex().child(
+            button("reset-hotkeys", "단축키 기본값으로", false)
+                .on_click(cx.listener(|this, _, _, cx| this.reset_hotkeys(cx)))
+                .test_support(),
+        ),
+    );
+    if let Some(text) = AppSettings::load_notice(cx) {
+        c = c.child(note(text.to_string()).text_color(rgb(tw::RED_400)));
+    }
+    if let Some(text) = AppSettings::last_save_error(cx) {
+        c = c.child(note(text.to_string()).text_color(rgb(tw::RED_400)));
+    }
+    c
+}
+
+fn data(_view: &SettingsView, cx: &mut Cx) -> Div {
+    let source = match DeviceSettings::source(cx) {
+        Some(ConfigSource::Imported) => {
+            "이 PC 설정은 기존 TW-Overlay 설정에서 가져와 시작했습니다.".to_string()
+        }
+        Some(ConfigSource::Recovered {
+            kept_as: Some(kept),
+        }) => format!("이 PC 설정 파일이 깨져 {kept}(으)로 옮겨 두고 기본값으로 시작했습니다."),
+        Some(ConfigSource::Recovered { kept_as: None }) => {
+            "이 PC 설정 파일을 읽지 못해 기본값으로 시작했습니다.".to_string()
+        }
+        _ => "이 PC 설정은 TWeak에 저장되어 있습니다.".to_string(),
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .child(
+            card()
+                .child(heading("기존 TW-Overlay 데이터"))
+                .child(note(
+                    "모험일지·프로필·숙제·설정을 TWeak으로 옮깁니다. 옮기기 전 원본을 백업 ZIP으로 남깁니다.",
+                ))
+                .child(
+                    div().flex().gap(px(6.)).child(
+                        button("open-import", "데이터 가져오기", true)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.open_feature(crate::features::import_wizard::ID, cx)
+                            }))
+                            .test_support(),
+                    ),
+                )
+                .child(div().id("config-source").child(note(source)).test_support()),
+        )
+        .child(
+            card()
+                .child(heading("프로필"))
+                .child(note(
+                    "프로필 추가·이름과 서버 바꾸기·순서·삭제, 미배정 기록 배정은 프로필 창에서 합니다.",
+                ))
+                .child(
+                    div().flex().child(
+                        button("open-profiles", "프로필 관리", false)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.open_feature(crate::features::profiles::ID, cx)
+                            }))
+                            .test_support(),
+                    ),
+                ),
+        )
+        .child(
+            card()
+                .child(heading("오버레이 위치"))
+                .child(note(
+                    "클릭 투과를 끄면 HUD를 끌어서 옮길 수 있습니다. 옮긴 위치는 게임 창을 기준으로 기억합니다.",
+                ))
+                .child(
+                    div().flex().child(
+                        button("reset-positions", "위치 초기화", false)
+                            .on_click(cx.listener(|this, _, _, cx| this.reset_positions(cx)))
+                            .test_support(),
+                    ),
+                ),
+        )
+}
+
+fn about(view: &SettingsView) -> Div {
+    card()
+        .child(heading("TWeak"))
+        .child(
+            div()
+                .id("app-version")
+                .text_size(px(13.))
+                .child(format!("버전 {}", env!("CARGO_PKG_VERSION")))
+                .test_support(),
+        )
+        .when_some(view.data_dir.clone(), |c, dir| {
+            c.child(note(format!("데이터 폴더: {}", dir.display())))
+        })
+        .child(note(
+            "테일즈위버 채팅 로그를 읽어 경험치·버프·숙제·모험일지를 정리해 보여 주는 도우미입니다.",
+        ))
+}

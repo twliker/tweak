@@ -10,6 +10,7 @@ mod buff_board;
 mod chat_board;
 mod checklist_source;
 mod commands;
+mod device_settings;
 mod diary_source;
 mod feature;
 mod features;
@@ -18,13 +19,13 @@ mod game_model;
 mod icons;
 mod import_flow;
 mod import_host;
-mod imported_config;
 mod launcher_board;
 mod notify;
 mod overlay;
 mod platform;
 mod profiles_source;
 mod recording;
+mod settings_source;
 mod theme;
 mod today_board;
 mod tray;
@@ -97,9 +98,10 @@ fn main() {
             cx.set_global(features);
             WindowRegistry::init(cx);
             GameModel::init(cx);
+            device_settings::DeviceSettings::init(&data_dir(), cx);
             recording::init(&data_dir(), cx);
             alert_sound::AlertSound::init(&data_dir(), cx);
-            launcher_board::LauncherBoard::init(&data_dir(), cx);
+            launcher_board::LauncherBoard::init(cx);
 
             let hotkeys = AppSettings::get(cx).hotkeys.clone();
             platform::start(

@@ -7,14 +7,13 @@
 //! - 아직 옮기지 않은 메뉴는 흐리게 보이고 "준비 중"으로 안내하며, 눌러도 아무것도 하지 않는다.
 //! - 사이드바 접기는 사이드바를 맨 위 단추 하나로 줄인다(크기가 바뀌므로 창을 다시 만든다).
 
-use std::path::Path;
-
 use gpui_kit::{App, AppContext as _, BorrowAppContext as _, Entity, Global};
 use tw_core::launcher::{LauncherMode, MenuAction};
 use tw_store::launcher_settings::{LauncherSettings, launcher_settings};
 
 use crate::alert_sound::AlertSound;
 use crate::commands::Command;
+use crate::device_settings::DeviceSettings;
 use crate::feature::FeatureId;
 use crate::features;
 use crate::game_model::GameModel;
@@ -33,6 +32,7 @@ pub struct LauncherBoard {
 }
 
 impl LauncherBoard {
+    #[cfg(test)]
     pub fn new(settings: LauncherSettings) -> Self {
         Self {
             settings,
@@ -87,12 +87,36 @@ pub struct LauncherBoardHandle(pub Entity<LauncherBoard>);
 impl Global for LauncherBoardHandle {}
 
 impl LauncherBoard {
-    /// 앱 시작 때: 가져온 기존 설정으로 만든다. 전체 음소거를 알림 소리에도 반영한다.
-    pub fn init(data_dir: &Path, cx: &mut App) {
-        let settings = launcher_settings(&crate::imported_config::imported_config(data_dir));
-        let mute = settings.master_mute;
-        let entity = cx.new(|_| LauncherBoard::new(settings));
+    /// 앱 시작 때: 기기 설정으로 만든다. 전체 음소거를 알림 소리에도 반영한다.
+    /// 설정 창에서 기기 설정이 바뀌면 다시 읽는다.
+    pub fn init(cx: &mut App) {
+        let entity = cx.new(|_| LauncherBoard::default());
         cx.set_global(LauncherBoardHandle(entity));
+        Self::apply_device_settings(cx);
+        cx.observe_global::<DeviceSettings>(Self::apply_device_settings)
+            .detach();
+    }
+
+    fn apply_device_settings(cx: &mut App) {
+        let settings = launcher_settings(&DeviceSettings::values(cx));
+        let mute = settings.master_mute;
+        let board = Self::global(cx);
+        let before = board.read(cx).launcher_id();
+        board.update(cx, |board, cx| {
+            if board.settings != settings {
+                // 배치가 바뀌면 실행 창을 다시 만든다.
+                board.reopen |= board.settings.mode != settings.mode;
+                board.settings = settings;
+                cx.notify();
+            }
+        });
+        // 사이드바와 Dock 사이를 바꾸면 이전 창을 닫는다.
+        if before != board.read(cx).launcher_id()
+            && cx.has_global::<WindowRegistry>()
+            && cx.global::<WindowRegistry>().is_open(before)
+        {
+            let _ = WindowRegistry::toggle(before, cx);
+        }
         if cx.has_global::<AlertSound>() {
             cx.update_global::<AlertSound, _>(|s, _| s.settings.master_mute = mute);
         }

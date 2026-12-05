@@ -1,7 +1,6 @@
 //! 실행 창(Dock·사이드바)과 분류 메뉴 창 UI 테스트.
 
 use std::cell::RefCell;
-use std::path::Path;
 use std::rc::Rc;
 
 use gpui_kit::test::TestWindowExt;
@@ -27,7 +26,7 @@ fn setup(cx: &mut TestAppContext, mode: LauncherMode) {
         recording::init_without_engine(cx);
         GameModel::init(cx);
         WindowRegistry::init(cx);
-        LauncherBoard::init(Path::new(""), cx);
+        LauncherBoard::init(cx);
         LauncherBoard::global(cx).update(cx, |b, _| b.settings.mode = mode);
         let mut registry = FeatureRegistry::default();
         features::register_all(&mut registry);
@@ -232,4 +231,37 @@ fn desktop_notification(cx: &mut TestAppContext) {
             "카디프 지역 10회 도달! 최고 효율 구간입니다.".to_string()
         )]
     );
+}
+
+#[gpui_kit::test]
+fn follows_device_settings_from_the_settings_window(cx: &mut TestAppContext) {
+    let dir = std::env::temp_dir().join(format!(
+        "tw-launcher-device-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    cx.update(|cx| crate::device_settings::DeviceSettings::init(&dir, cx));
+    setup(cx, LauncherMode::SidebarRight);
+    cx.update(|cx| WindowRegistry::open(sidebar::ID, cx))
+        .unwrap();
+    sync(cx);
+    assert!(is_open(cx, sidebar::ID));
+    // Dock으로 바꾸면 사이드바를 닫고 Dock을 연다.
+    cx.update(|cx| {
+        crate::device_settings::DeviceSettings::set(cx, "sidebarPosition", Some("dock".into()))
+    })
+    .unwrap();
+    sync(cx);
+    sync(cx);
+    assert_eq!(
+        cx.update(|cx| LauncherBoard::global(cx).read(cx).mode()),
+        LauncherMode::DockBottom
+    );
+    assert!(!is_open(cx, sidebar::ID));
+    assert!(is_open(cx, features::dock::ID));
+    let _ = std::fs::remove_dir_all(&dir);
 }

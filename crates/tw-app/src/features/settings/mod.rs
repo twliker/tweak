@@ -1,0 +1,354 @@
+//! 환경 설정 창 (기존 TW-Overlay 설정 창의 묶음 구성).
+//!
+//! 기능 계약
+//! - 왼쪽 묶음(런처·소리, HUD, 알림, 채팅, 채팅 로그, 단축키, 데이터, 앱 정보)을 고르면 오른쪽에 그 설정을 보인다.
+//! - 항목은 [`schema::FIELDS`] 표로 정한다. 켜기·끄기, 숫자(한 칸씩 올리고 내림, 범위 안), 고르기 세 가지다.
+//!   값을 바꾸면 바로 저장하고 바로 쓴다. 따로 "저장" 단추는 없다.
+//! - 저장 위치: 이 PC 설정은 `device-config.json`([`crate::device_settings`]), 프로필 설정은 지금 프로필
+//!   ([`crate::settings_source`]). 프로필 설정 묶음은 어느 프로필에 저장하는지 보이고, 프로필을 고르기 전이면 바꿀 수 없다.
+//! - 묶음마다 "기본값으로"는 그 묶음의 표 항목만 기본값으로 돌린다.
+//! - 채팅 로그 폴더: 경로를 적고 "적용"하면 있는 폴더인지 확인해 저장한다. 다음에 TWeak을 켤 때부터 읽는다.
+//!   "기본 위치로"는 기본 설치 위치(`C:\Nexon\TalesWeaver\ChatLog`)로 돌린다.
+//! - 단축키 변경: "변경"을 누르면 다음 키 입력을 새 단축키로 받는다. Esc는 취소다.
+//!   받는 동안에는 전역 단축키를 잠시 모두 해제한다. 등록된 단축키는 창보다 먼저 가로채여서
+//!   지금 쓰는 조합을 다시 입력할 수 없기 때문이다. 끝나면(성공·취소·창 닫기) 다시 등록한다.
+//!   Ctrl 또는 Alt가 없는 조합, 영문자·숫자가 아닌 키, 다른 동작과 겹치는 조합은 받지 않고
+//!   이유를 보여 준 뒤 계속 입력을 기다린다(`tw_core::rebind`). 저장은 `AppSettings::update`가 바로 한다.
+//! - 데이터: 기존 TW-Overlay 데이터 가져오기·프로필 관리 창 열기, 오버레이 위치 초기화, 이 PC 설정을 어디서 시작했는지.
+//! - 옮기지 않은 것(뒤 묶음): 알림음 고르기·볼륨, 자동 실행·업데이트, 창 투명도·글꼴, 채팅 사용자 탭·차단어 편집, Google 동기화.
+
+mod schema;
+mod view;
+
+#[cfg(test)]
+mod tests;
+
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use gpui_kit::component::input::InputState;
+use gpui_kit::*;
+use serde_json::{Map, Value};
+use tw_core::{BindingError, HotkeyAction, KeyChord, default_bindings, rebind};
+
+pub use schema::Tab;
+use schema::{Field, Scope};
+
+use crate::app_settings::AppSettings;
+use crate::commands::{self, Command};
+use crate::device_settings::DeviceSettings;
+use crate::feature::{Feature, FeatureId};
+use crate::settings_source::{self, ProfileSettings, SettingsSource};
+
+pub const ID: FeatureId = FeatureId("settings");
+/// 기본 채팅 로그 위치 (기존 앱과 같다)
+pub const DEFAULT_LOG_DIR: &str = r"C:\Nexon\TalesWeaver\ChatLog";
+
+pub struct SettingsPanel;
+
+impl Feature for SettingsPanel {
+    fn id(&self) -> FeatureId {
+        ID
+    }
+    fn title(&self) -> &'static str {
+        "환경 설정"
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: point(px(160.), px(120.)),
+                size: size(px(860.), px(680.)),
+            })),
+            titlebar: Some(TitlebarOptions {
+                title: Some("TWeak 환경 설정".into()),
+                ..Default::default()
+            }),
+            window_min_size: Some(size(px(760.), px(560.))),
+            ..Default::default()
+        };
+        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+            // 입력을 받는 중에 창을 닫아도 단축키가 다시 등록되게 한다.
+            window.on_window_should_close(cx, |_, cx| {
+                AppSettings::set_capturing_hotkey(cx, false);
+                true
+            });
+            cx.new(|cx| SettingsView::new(window, cx))
+        })?;
+        Ok(handle)
+    }
+}
+
+pub struct SettingsView {
+    focus: FocusHandle,
+    pub tab: Tab,
+    pub capturing: Option<HotkeyAction>,
+    /// 상태 문구 (문구, 오류인가)
+    pub message: Option<(SharedString, bool)>,
+    source: Option<Rc<dyn SettingsSource>>,
+    /// 지금 프로필 (읽지 못했으면 오류 문구)
+    pub profile: Result<Option<ProfileSettings>, String>,
+    pub log_path: Entity<InputState>,
+    data_dir: Option<PathBuf>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl SettingsView {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let current = DeviceSettings::values(cx)
+            .get("chatLogPath")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        let log_path = cx.new(|cx| {
+            let mut s = InputState::new(window, cx).placeholder(DEFAULT_LOG_DIR);
+            s.set_value(current, window, cx);
+            s
+        });
+        let mut subscriptions = vec![
+            cx.observe_global::<AppSettings>(|_, cx| cx.notify()),
+            cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
+        ];
+        // 프로필을 바꾸면 그 프로필의 설정을 다시 읽는다.
+        if let Some(h) = cx.try_global::<crate::recording::RecordingModelHandle>() {
+            let model = h.0.clone();
+            subscriptions.push(cx.observe(&model, |this, model, cx| {
+                let active = model.read(cx).active.clone();
+                let shown = this.current_profile().map(|p| p.id.clone());
+                if active != shown {
+                    this.reload_profile(cx);
+                }
+            }));
+        }
+        let mut view = Self {
+            focus: cx.focus_handle(),
+            tab: Tab::General,
+            capturing: None,
+            message: None,
+            source: settings_source::source(cx),
+            profile: Ok(None),
+            log_path,
+            data_dir: crate::import_host::host(cx).map(|h| h.data_dir()),
+            _subscriptions: subscriptions,
+        };
+        view.reload_profile(cx);
+        view
+    }
+
+    pub fn current_profile(&self) -> Option<&ProfileSettings> {
+        self.profile.as_ref().ok().and_then(Option::as_ref)
+    }
+
+    pub fn reload_profile(&mut self, cx: &mut Context<Self>) {
+        self.profile = match &self.source {
+            Some(s) => s.current(cx),
+            None => Ok(None),
+        };
+        cx.notify();
+    }
+
+    pub fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        if self.capturing.is_some() {
+            self.stop_capture(cx);
+        }
+        self.tab = tab;
+        self.message = None;
+        self.reload_profile(cx);
+    }
+
+    /// 항목의 지금 값을 읽을 곳 (프로필 항목인데 프로필이 없으면 `None`).
+    pub fn values_for(&self, scope: Scope, cx: &App) -> Option<Map<String, Value>> {
+        match scope {
+            Scope::Device => Some(DeviceSettings::values(cx)),
+            Scope::Profile => self.current_profile().map(|p| p.values.clone()),
+        }
+    }
+
+    fn store(&mut self, field: &Field, value: Option<Value>, cx: &mut Context<Self>) {
+        let result = match field.scope {
+            Scope::Device => DeviceSettings::set(cx, field.key, value),
+            Scope::Profile => {
+                match (
+                    self.source.clone(),
+                    self.current_profile().map(|p| p.id.clone()),
+                ) {
+                    (Some(source), Some(id)) => source.save(&id, field.key, value, cx),
+                    _ => Err("프로필을 고른 뒤 바꿀 수 있습니다.".into()),
+                }
+            }
+        };
+        if field.scope == Scope::Profile {
+            self.reload_profile(cx);
+        }
+        self.message = result.err().map(|e| (e.into(), true));
+        cx.notify();
+    }
+
+    pub fn toggle(&mut self, key: &str, cx: &mut Context<Self>) {
+        let Some(field) = schema::field(key) else {
+            return;
+        };
+        let Some(values) = self.values_for(field.scope, cx) else {
+            return;
+        };
+        let next = !field.is_on(&values);
+        self.store(field, Some(Value::Bool(next)), cx);
+    }
+
+    pub fn step(&mut self, key: &str, up: bool, cx: &mut Context<Self>) {
+        let Some(field) = schema::field(key) else {
+            return;
+        };
+        let Some(next) = self
+            .values_for(field.scope, cx)
+            .and_then(|v| field.stepped(&v, up))
+        else {
+            return;
+        };
+        self.store(field, Some(next), cx);
+    }
+
+    pub fn choose(&mut self, key: &str, value: &str, cx: &mut Context<Self>) {
+        if let Some(field) = schema::field(key) {
+            self.store(field, Some(Value::String(value.into())), cx);
+        }
+    }
+
+    /// 지금 묶음의 표 항목을 기본값으로 돌린다.
+    pub fn reset_tab(&mut self, cx: &mut Context<Self>) {
+        let mut error = None;
+        for field in schema::fields(self.tab) {
+            if field.scope == Scope::Profile && self.values_for(Scope::Profile, cx).is_none() {
+                continue;
+            }
+            self.store(field, None, cx);
+            if let Some(e) = self.message.take() {
+                error.get_or_insert(e);
+            }
+        }
+        self.message = Some(error.unwrap_or_else(|| {
+            (
+                format!("'{}' 설정을 기본값으로 되돌렸습니다.", self.tab.label()).into(),
+                false,
+            )
+        }));
+        cx.notify();
+    }
+
+    /// 적은 채팅 로그 폴더를 저장한다. 비우면 기본 위치를 쓴다.
+    pub fn save_log_path(&mut self, cx: &mut Context<Self>) {
+        let text = self.log_path.read(cx).value().trim().to_string();
+        let result = if text.is_empty() {
+            DeviceSettings::set(cx, "chatLogPath", None)
+        } else if !std::path::Path::new(&text).is_dir() {
+            Err(format!("폴더를 찾을 수 없습니다: {text}"))
+        } else {
+            DeviceSettings::set(cx, "chatLogPath", Some(Value::String(text)))
+        };
+        self.message = Some(match result {
+            Ok(()) => (
+                "채팅 로그 폴더를 저장했습니다. 다음에 TWeak을 켤 때부터 이 폴더를 읽습니다."
+                    .into(),
+                false,
+            ),
+            Err(e) => (e.into(), true),
+        });
+        cx.notify();
+    }
+
+    pub fn default_log_path(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.log_path
+            .update(cx, |s, cx| s.set_value("", window, cx));
+        self.save_log_path(cx);
+    }
+
+    pub fn open_feature(&mut self, id: FeatureId, cx: &mut Context<Self>) {
+        commands::run(Command::OpenFeature(id), cx);
+    }
+
+    // ---- 단축키 ----
+
+    fn start_capture(&mut self, action: HotkeyAction, window: &mut Window, cx: &mut Context<Self>) {
+        self.capturing = Some(action);
+        self.message = Some((
+            format!(
+                "'{}'에 쓸 새 단축키를 누르세요. 취소는 Esc입니다.",
+                action.label()
+            )
+            .into(),
+            false,
+        ));
+        AppSettings::set_capturing_hotkey(cx, true);
+        window.focus(&self.focus, cx);
+        cx.notify();
+    }
+
+    fn stop_capture(&mut self, cx: &mut Context<Self>) {
+        self.capturing = None;
+        AppSettings::set_capturing_hotkey(cx, false);
+    }
+
+    fn on_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
+        let Some(action) = self.capturing else {
+            return;
+        };
+        let keystroke = &event.keystroke;
+        let key = keystroke.key.as_str();
+        if key == "escape" {
+            self.stop_capture(cx);
+            self.message = None;
+            cx.notify();
+            return;
+        }
+        // 보조키만 누른 상태는 아직 조합이 끝나지 않은 것이다.
+        if matches!(
+            key,
+            "shift" | "control" | "alt" | "platform" | "function" | ""
+        ) {
+            return;
+        }
+        let mut chars = key.chars();
+        let result = match (chars.next(), chars.next()) {
+            (Some(c), None) => {
+                let chord = KeyChord {
+                    ctrl: keystroke.modifiers.control,
+                    shift: keystroke.modifiers.shift,
+                    alt: keystroke.modifiers.alt,
+                    key: c.to_ascii_uppercase(),
+                };
+                rebind(&AppSettings::get(cx).hotkeys, action, chord).map(|next| (chord, next))
+            }
+            _ => Err(BindingError::UnsupportedKey),
+        };
+        match result {
+            Ok((chord, next)) => {
+                AppSettings::update(cx, |s| s.hotkeys = next);
+                self.stop_capture(cx);
+                self.message = Some((
+                    format!("'{}' 단축키를 {chord}로 바꿨습니다.", action.label()).into(),
+                    false,
+                ));
+            }
+            Err(e) => self.message = Some((e.to_string().into(), true)),
+        }
+        cx.notify();
+    }
+
+    fn reset_hotkeys(&mut self, cx: &mut Context<Self>) {
+        self.stop_capture(cx);
+        AppSettings::update(cx, |s| s.hotkeys = default_bindings());
+        self.message = Some(("단축키를 기본값으로 되돌렸습니다.".into(), false));
+        cx.notify();
+    }
+
+    fn reset_positions(&mut self, cx: &mut Context<Self>) {
+        AppSettings::update(cx, |s| s.positions.clear());
+        self.message = Some(("오버레이 위치를 기본 위치로 되돌렸습니다.".into(), false));
+        cx.notify();
+    }
+}
+
+impl Render for SettingsView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        view::render(self, window, cx)
+    }
+}

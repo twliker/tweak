@@ -346,14 +346,15 @@ impl ChatLogHost for Host {
     }
 }
 
-/// 채팅 로그 폴더: 가져온 기존 설정의 `chatLogPath`, 없으면 기본 설치 위치.
+/// 채팅 로그 폴더: 기기 설정의 `chatLogPath`, 없으면 기본 설치 위치. 바꾸면 다음에 켤 때 적용한다.
 fn chat_log_dir(data_dir: &Path) -> Option<PathBuf> {
-    let imported = std::fs::read_to_string(data_dir.join("imported/twOverlay/config.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .and_then(|v| Some(PathBuf::from(v.get("chatLogPath")?.as_str()?.trim())))
+    let config = tw_store::device_config::DeviceConfig::open(data_dir);
+    let chosen = config
+        .get("chatLogPath")
+        .and_then(Value::as_str)
+        .map(|p| PathBuf::from(p.trim()))
         .filter(|p| !p.as_os_str().is_empty());
-    imported.or_else(|| Some(PathBuf::from(DEFAULT_CHAT_LOG_DIR)).filter(|p| p.is_dir()))
+    chosen.or_else(|| Some(PathBuf::from(DEFAULT_CHAT_LOG_DIR)).filter(|p| p.is_dir()))
 }
 
 pub struct Engine {
@@ -383,6 +384,23 @@ impl Engine {
     /// 지금 프로필의 숙제 세션 (기록 소비자와 같은 것)
     pub fn checklist(&self) -> &ChecklistSession<'static> {
         &self.checklist
+    }
+
+    /// 지금 쓰는 프로필 (선택 대기 중이면 `None`)
+    pub fn active_profile(&self) -> Option<String> {
+        self.active.borrow().clone()
+    }
+
+    /// 프로필의 추적기·알림 설정을 읽어 바로 쓴다 (프로필이 바뀌었거나 설정 창에서 값을 바꿨을 때).
+    pub fn apply_profile_settings(&mut self, active: Option<String>) {
+        let values = active
+            .as_deref()
+            .and_then(|id| self.store.projection(id).ok())
+            .map_or_else(|| self.defaults.clone(), |p| p.values);
+        self.settings_for = active;
+        *self.env.settings.borrow_mut() = hud_settings(&values);
+        self.buff_alerts = BuffAlertSettings::from_values(&values);
+        self.field_settings = FieldSettings::from_values(&values);
     }
 }
 
@@ -523,7 +541,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
 
 /// 앱 시작 때 한 번 부른다. 엔진을 만들지 못해도 앱은 계속 켜지고, 사유는 [`RecordingModel::unavailable`]에 남는다.
 pub fn init(data_dir: &Path, cx: &mut App) {
-    ChatBoard::init(data_dir, cx);
+    ChatBoard::init(cx);
     let model = cx.new(|_| RecordingModel {
         chat_log_dir: chat_log_dir(data_dir),
         selection_required: true,
@@ -545,6 +563,9 @@ pub fn init(data_dir: &Path, cx: &mut App) {
             cx.set_global(crate::profiles_source::ProfilesSourceHandle(Rc::new(
                 crate::profiles_source::EngineProfiles,
             )));
+            cx.set_global(crate::settings_source::SettingsSourceHandle(Rc::new(
+                crate::settings_source::EngineSettings,
+            )));
             Some(e)
         }
         Err(e) => {
@@ -563,7 +584,7 @@ pub fn init(data_dir: &Path, cx: &mut App) {
 /// 엔진 없이 화면 상태만 둔다 (화면 테스트용).
 #[cfg(test)]
 pub fn init_without_engine(cx: &mut App) {
-    ChatBoard::init(Path::new(""), cx);
+    ChatBoard::init(cx);
     let model = cx.new(|_| RecordingModel {
         selection_required: true,
         ..Default::default()
@@ -768,14 +789,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                 .filter(|_| selection.selection_required != Some(true));
             *engine.active.borrow_mut() = active.clone();
             if engine.settings_for != active {
-                engine.settings_for = active.clone();
-                let values = active
-                    .as_deref()
-                    .and_then(|id| engine.store.projection(id).ok())
-                    .map_or_else(|| engine.defaults.clone(), |p| p.values);
-                *engine.env.settings.borrow_mut() = hud_settings(&values);
-                engine.buff_alerts = BuffAlertSettings::from_values(&values);
-                engine.field_settings = FieldSettings::from_values(&values);
+                engine.apply_profile_settings(active);
             }
             engine.hud.tick();
             if Instant::now() >= engine.next_checkpoint {

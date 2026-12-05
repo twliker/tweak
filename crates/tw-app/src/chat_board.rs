@@ -7,12 +7,13 @@
 //!   메인을 다시 켜면 켜 두었던 보조 창도 다시 연다.
 //! - 표시 조건·사용자 탭은 가져온 기존 설정(`chatOverlay*`)을 쓴다. 설정 화면은 설정 묶음(8)에서 옮긴다.
 
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use gpui_kit::{App, AppContext as _, Entity, Global};
 use serde_json::Value;
 use tw_store::chat_settings::{overlay_filter, with_overlay_defaults};
+
+use crate::device_settings::DeviceSettings;
 
 use tw_core::chat::channels::COLORS;
 use tw_core::chat::{ChatEvent, ChatEventKind};
@@ -253,9 +254,9 @@ pub struct ChatBoardHandle(pub Entity<ChatBoard>);
 impl Global for ChatBoardHandle {}
 
 impl ChatBoard {
-    /// 앱 시작 때: 가져온 기존 설정의 표시 조건과 창별 탭으로 만든다.
-    pub fn init(data_dir: &Path, cx: &mut App) {
-        let values = crate::imported_config::imported_config(data_dir);
+    /// 앱 시작 때: 기기 설정의 표시 조건과 창별 탭으로 만든다. 설정 창에서 바뀌면 표시 조건을 다시 읽는다.
+    pub fn init(cx: &mut App) {
+        let values = DeviceSettings::values(cx);
         let mut board = ChatBoard {
             filter: overlay_filter(&with_overlay_defaults(&values)),
             ..Default::default()
@@ -270,6 +271,16 @@ impl ChatBoard {
         }
         let entity = cx.new(|_| board);
         cx.set_global(ChatBoardHandle(entity));
+        cx.observe_global::<DeviceSettings>(|cx| {
+            let filter = overlay_filter(&with_overlay_defaults(&DeviceSettings::values(cx)));
+            Self::global(cx).update(cx, |board, cx| {
+                if board.filter != filter {
+                    board.filter = filter;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
     }
 
     pub fn global(cx: &App) -> Entity<ChatBoard> {
