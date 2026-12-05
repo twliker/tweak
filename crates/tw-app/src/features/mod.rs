@@ -12,6 +12,7 @@ pub mod digsite_hud;
 pub mod dock;
 pub mod field_alert;
 pub mod hud;
+pub mod import_wizard;
 pub mod lab;
 pub mod launcher_flyout;
 pub mod launcher_hint;
@@ -53,6 +54,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     }
     registry.register(checklist::ContentsChecker);
     registry.register(profiles::Profiles);
+    registry.register(import_wizard::ImportWizard);
     registry.register(diary::Diary);
     registry.register(lab::Lab);
     registry.register(webview::GpuiKitPage);

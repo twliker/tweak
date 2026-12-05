@@ -16,6 +16,8 @@ mod features;
 mod field_board;
 mod game_model;
 mod icons;
+mod import_flow;
+mod import_host;
 mod imported_config;
 mod launcher_board;
 mod notify;
@@ -69,6 +71,27 @@ fn main() {
                 )),
                 cx,
             );
+            // 준비한 데이터 가져오기는 기록 엔진이 DB를 열기 전에 적용한다.
+            let data = data_dir();
+            if let Some(result) = import_flow::apply_pending(
+                &data,
+                &AppSettings::get(cx).hotkeys,
+                recording::now_ms(),
+            ) {
+                match result {
+                    Ok(applied) => {
+                        if let Some(next) = applied.hotkeys {
+                            AppSettings::update(cx, |s| s.hotkeys = next);
+                        }
+                    }
+                    Err(e) => eprintln!("[가져오기] 적용하지 못했습니다: {e}"),
+                }
+            }
+            let fresh = !data.join("app-data.db").exists();
+            let import_host = std::rc::Rc::new(import_host::Win32Import {
+                data_dir: data.clone(),
+            });
+            cx.set_global(import_host::ImportHostHandle(import_host.clone()));
             let mut features = FeatureRegistry::default();
             features::register_all(&mut features);
             cx.set_global(features);
@@ -97,6 +120,16 @@ fn main() {
                 .launcher_id();
             for id in [features::hud::ID, launcher] {
                 commands::run(Command::OpenFeature(id), cx);
+            }
+            // 가져오기 결과를 아직 보지 않았거나, 처음 쓰는데 기존 앱 데이터가 있으면 마법사를 연다.
+            let unseen = import_flow::load_result(&data).is_some_and(|r| !r.seen);
+            if unseen
+                || (fresh
+                    && import_host::ImportHost::sources(&*import_host)
+                        .iter()
+                        .any(|s| s.has_database))
+            {
+                commands::run(Command::OpenFeature(features::import_wizard::ID), cx);
             }
         });
 }

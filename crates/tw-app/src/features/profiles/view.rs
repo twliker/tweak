@@ -203,9 +203,28 @@ pub fn render(view: &mut ProfilesView, _window: &mut Window, cx: &mut Cx) -> Any
         if !s.sessions.is_empty() {
             body = body.child(pending_section(view, &s, disabled, cx));
         }
-        body = body.child(note(
-            "모험일지는 이 PC에 보관됩니다. 프로필·숙제·환경설정의 Google 동기화는 이후 지원합니다.",
-        ));
+        body = body.child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(8.))
+                .child(note(
+                    "모험일지는 이 PC에 보관됩니다. 프로필·숙제·환경설정의 Google 동기화는 이후 지원합니다.",
+                ))
+                .child(
+                    button("btn-import", "TW-Overlay 데이터 가져오기", false)
+                        .on_click(cx.listener(|_, _, _, cx| {
+                            crate::commands::run(
+                                crate::commands::Command::OpenFeature(
+                                    crate::features::import_wizard::ID,
+                                ),
+                                cx,
+                            );
+                        }))
+                        .test_support(),
+                ),
+        );
     }
 
     let footer = div()

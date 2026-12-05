@@ -393,13 +393,31 @@ fn leak<T>(value: T) -> &'static T {
     Box::leak(Box::new(value))
 }
 
-fn build(data_dir: &Path) -> Result<Engine, String> {
-    let device = device_id(data_dir).map_err(|e| e.to_string())?;
+/// 기본 숙제·설정.
+fn profile_defaults() -> Result<ProfileDefaults, String> {
     let items: Value = serde_json::from_str(CONTENTS_JSON).map_err(|e| e.to_string())?;
     let meta: Value = serde_json::from_str(CONTENTS_META_JSON).map_err(|e| e.to_string())?;
     let homework = validate_default_items(&items, &meta).map_err(|e| e.0)?;
     let values = parse_profile_defaults(PROFILE_DEFAULTS_JSON).map_err(|e| e.to_string())?;
-    let defaults = ProfileDefaults { values, homework };
+    Ok(ProfileDefaults { values, homework })
+}
+
+/// 가져올 DB를 TWeak 저장소로 열어 본다 (가져오기 검증). 프로필 수.
+pub fn validate_store(path: &Path, device: &str) -> Result<usize, String> {
+    let db = DiaryDb::open_existing(path).map_err(|e| e.to_string())?;
+    let options = ProfileOptions {
+        device_id: device.to_string(),
+        defaults: profile_defaults()?,
+        clock: Box::new(PcClock),
+        ids: Box::new(RandomIds),
+    };
+    let store = ProfileStore::open(&db, &options).map_err(|e| e.to_string())?;
+    Ok(store.list(false).map_err(|e| e.to_string())?.len())
+}
+
+fn build(data_dir: &Path) -> Result<Engine, String> {
+    let device = device_id(data_dir).map_err(|e| e.to_string())?;
+    let defaults = profile_defaults()?;
     let path = data_dir.join("app-data.db");
     let db = if path.exists() {
         DiaryDb::open_existing(&path).map_err(|e| e.to_string())?
