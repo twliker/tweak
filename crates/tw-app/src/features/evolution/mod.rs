@@ -14,7 +14,7 @@
 //! - 계산 이력: 제목(비우면 "시작 → 목표")과 함께 지금 선택·단가·입력값·결과를 저장한다. 최근 바꾼 순서로 보인다.
 //!   "수정"은 그 이력의 값으로 화면을 채우고(지금 상태는 기억), "변경 저장" 또는 "수정 취소"를 하면 기억한 상태로 돌아간다.
 //!   "삭제"는 확인을 받는다.
-//! - 장비 시뮬레이터에서 넘긴 장비는 [`EvolutionView::auto_select`]로 받는다(장비 이름에 든 단계부터 마지막 단계까지).
+//! - 장비 사전(진화 비용 계산)에서 넘긴 장비는 [`EvolutionView::auto_select`]로 받는다(장비 이름에 든 단계부터 마지막 단계까지).
 //! - 저장하지 못하면 창 아래에 알린다.
 
 mod view;
@@ -398,9 +398,7 @@ impl EvolutionView {
         cx.notify();
     }
 
-    /// 장비 시뮬레이터에서 넘긴 장비 (`handleAutoSelect`).
-    // 장비 시뮬레이터를 옮길 때 연결한다.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// 장비 사전에서 넘긴 장비 (`handleAutoSelect`).
     pub fn auto_select(
         &mut self,
         category: Category,

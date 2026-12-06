@@ -1,0 +1,905 @@
+//! 장비 사전 창 그리기.
+
+use std::ops::Range;
+
+use gpui_kit::component::input::Input;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::tools::equipment_dic::{self as core, DetailBody, Item, NO_STATS, Pane};
+
+use super::EquipmentDicView;
+use crate::assets::asset_file;
+use crate::theme::{alpha, tw};
+use crate::widgets::{icon, note};
+
+type Cx<'a> = Context<'a, EquipmentDicView>;
+
+/// 목록 줄 높이
+const ROW_HEIGHT: f32 = 54.;
+
+fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
+    SharedString::from(format!("{prefix}-{id}"))
+}
+
+fn picture(image: &str, size: f32, fallback: &str) -> AnyElement {
+    let file = (!image.is_empty())
+        .then(|| asset_file(&format!("img/equipment/{image}")))
+        .flatten();
+    let inner = match file {
+        Some(path) => img(path)
+            .size(px(size * 0.85))
+            .object_fit(ObjectFit::Contain)
+            .into_any_element(),
+        None => icon(fallback, size * 0.4, tw::SLATE_500).into_any_element(),
+    };
+    div()
+        .size(px(size))
+        .flex_none()
+        .rounded(px(8.))
+        .bg(alpha(tw::BLACK, 0.4))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.06))
+        .flex()
+        .items_center()
+        .justify_center()
+        .overflow_hidden()
+        .child(inner)
+        .into_any_element()
+}
+
+fn small_button(id: SharedString, icon_name: &str, label: &str, color: u32) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(5.))
+        .px(px(10.))
+        .py(px(6.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(alpha(color, 0.4))
+        .bg(alpha(color, 0.12))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(color))
+        .cursor_pointer()
+        .hover(|s| s.bg(alpha(color, 0.22)))
+        .child(icon(icon_name, 13., color))
+        .child(label.to_string())
+}
+
+fn remove_button(id: SharedString) -> Stateful<Div> {
+    div()
+        .id(id)
+        .p(px(2.))
+        .rounded(px(4.))
+        .cursor_pointer()
+        .hover(|s| s.bg(alpha(tw::RED_500, 0.2)))
+        .child(icon("x", 12., tw::SLATE_400))
+}
+
+fn header() -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .px(px(16.))
+        .py(px(12.))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .child(icon("shield", 18., tw::FUCHSIA_400))
+        .child(
+            div()
+                .text_size(px(16.))
+                .font_weight(FontWeight::BLACK)
+                .child("장비 사전"),
+        )
+        .child(note("Equipment Dictionary"))
+}
+
+// ---------- 왼쪽 ----------
+
+fn group_chips(view: &EquipmentDicView, cx: &mut Cx) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .gap(px(5.))
+        .children(core::GROUPS.iter().enumerate().map(|(n, &g)| {
+            let active = view.dict.group == g;
+            div()
+                .id(sid("group", n))
+                .px(px(10.))
+                .py(px(4.))
+                .rounded(px(7.))
+                .border_1()
+                .text_size(px(11.5))
+                .font_weight(FontWeight::BOLD)
+                .cursor_pointer()
+                .when(active, |d| {
+                    d.bg(alpha(tw::FUCHSIA_400, 0.2))
+                        .border_color(alpha(tw::FUCHSIA_400, 0.55))
+                        .text_color(rgb(tw::FUCHSIA_400))
+                })
+                .when(!active, |d| {
+                    d.border_color(alpha(tw::WHITE, 0.1))
+                        .text_color(rgb(tw::SLATE_400))
+                        .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+                })
+                .on_click(cx.listener(move |this, _, _, cx| this.set_group(g, cx)))
+                .child(g)
+                .test_support()
+                .into_any_element()
+        }))
+}
+
+fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
+    let subs = view.dict.sub_options();
+    if subs.is_empty() {
+        return None;
+    }
+    let trigger = div()
+        .id("sub-trigger")
+        .flex()
+        .items_center()
+        .justify_between()
+        .px(px(10.))
+        .py(px(6.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.1))
+        .bg(alpha(tw::BLACK, 0.25))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .cursor_pointer()
+        .on_click(cx.listener(|this, _, window, cx| this.toggle_dropdown(window, cx)))
+        .child(view.dict.sub.clone())
+        .child(icon("chevron-down", 14., tw::SLATE_400))
+        .test_support();
+    let mut d = div()
+        .flex()
+        .flex_col()
+        .gap(px(5.))
+        .child(
+            div()
+                .text_size(px(10.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_500))
+                .child("세부 카테고리 필터"),
+        )
+        .child(trigger);
+    if view.dict.dropdown_open {
+        let options = std::iter::once(core::ALL.to_string())
+            .chain(subs)
+            .enumerate()
+            .filter(|(_, o)| core::sub_option_visible(o, &view.dict.sub_query))
+            .map(|(n, o)| {
+                let active = o == view.dict.sub;
+                let pick = o.clone();
+                div()
+                    .id(sid("sub-opt", n))
+                    .px(px(10.))
+                    .py(px(5.))
+                    .rounded(px(6.))
+                    .text_size(px(12.))
+                    .cursor_pointer()
+                    .when(active, |d| {
+                        d.bg(alpha(tw::FUCHSIA_400, 0.18))
+                            .text_color(rgb(tw::FUCHSIA_400))
+                    })
+                    .when(!active, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.06))))
+                    .on_click(cx.listener(move |this, _, _, cx| this.pick_sub(&pick, cx)))
+                    .child(o)
+                    .test_support()
+                    .into_any_element()
+            });
+        d = d.child(
+            div()
+                .id("sub-layer")
+                .p(px(6.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.12))
+                .bg(rgb(tw::SLATE_900))
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_dropdown(cx)))
+                .child(Input::new(&view.sub_search))
+                .child(
+                    div()
+                        .id("sub-options")
+                        .max_h(px(220.))
+                        .overflow_y_scroll()
+                        .flex()
+                        .flex_col()
+                        .children(options),
+                )
+                .test_support(),
+        );
+    }
+    Some(d)
+}
+
+fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
+    let item = &view.dict.items[index];
+    let active = view.dict.selected == Some(index);
+    div()
+        .id(sid("item", index))
+        .h(px(ROW_HEIGHT))
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .px(px(10.))
+        .rounded(px(10.))
+        .border_1()
+        .cursor_pointer()
+        .when(active, |d| {
+            d.bg(alpha(tw::FUCHSIA_400, 0.12))
+                .border_color(alpha(tw::FUCHSIA_400, 0.45))
+        })
+        .when(!active, |d| {
+            d.border_color(alpha(tw::WHITE, 0.0))
+                .hover(|s| s.bg(alpha(tw::WHITE, 0.04)))
+        })
+        .on_click(cx.listener(move |this, _, _, cx| this.select(index, cx)))
+        .child(picture(
+            &item.image,
+            40.,
+            if item.is_ability() { "zap" } else { "shield" },
+        ))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_200))
+                        .truncate()
+                        .child(item.name.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(px(9.5))
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .text_color(rgb(tw::SLATE_500))
+                        .truncate()
+                        .child(item.category.clone()),
+                ),
+        )
+        .child(
+            div()
+                .flex_none()
+                .px(px(6.))
+                .py(px(2.))
+                .rounded(px(4.))
+                .bg(alpha(tw::WHITE, 0.05))
+                .text_size(px(9.5))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_400))
+                .child(item.group.clone()),
+        )
+        .test_support()
+        .into_any_element()
+}
+
+fn left_pane(view: &EquipmentDicView, visible: Vec<usize>, cx: &mut Cx) -> Div {
+    let count = visible.len();
+    let list: AnyElement = if visible.is_empty() {
+        div()
+            .id("list-empty")
+            .flex_1()
+            .flex()
+            .flex_col()
+            .items_center()
+            .pt(px(48.))
+            .gap(px(8.))
+            .child(icon("search-x", 30., tw::SLATE_600))
+            .child(
+                div()
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_600))
+                    .child("검색 결과 없음"),
+            )
+            .test_support()
+            .into_any_element()
+    } else {
+        uniform_list(
+            "item-list",
+            count,
+            cx.processor(move |this, range: Range<usize>, _, cx| {
+                range
+                    .map(|n| list_row(this, visible[n], cx))
+                    .collect::<Vec<_>>()
+            }),
+        )
+        .flex_1()
+        .into_any_element()
+    };
+    div()
+        .w(px(380.))
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .p(px(14.))
+        .border_r_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .child(Input::new(&view.search).prefix(icon("search", 14., tw::SLATE_500)))
+        .child(group_chips(view, cx))
+        .children(sub_dropdown(view, cx))
+        .child(
+            div()
+                .flex()
+                .justify_between()
+                .text_size(px(10.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_500))
+                .child("아이템 목록")
+                .child(
+                    div()
+                        .id("item-count")
+                        .child(view.dict.count_text())
+                        .test_support(),
+                ),
+        )
+        .child(list)
+}
+
+// ---------- 오른쪽 ----------
+
+fn compare_bar(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
+    let basket = view.dict.basket_items();
+    if basket.is_empty() {
+        return None;
+    }
+    let badges = basket.iter().enumerate().map(|(n, item)| {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(3.))
+            .px(px(7.))
+            .py(px(2.))
+            .rounded(px(7.))
+            .bg(alpha(tw::WHITE, 0.05))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.1))
+            .text_size(px(11.))
+            .font_weight(FontWeight::BOLD)
+            .child(div().max_w(px(110.)).truncate().child(item.name.clone()))
+            .child(
+                remove_button(sid("badge-remove", n))
+                    .on_click(cx.listener(move |this, _, _, cx| this.remove_compare(n, cx)))
+                    .test_support(),
+            )
+            .into_any_element()
+    });
+    Some(
+        div()
+            .flex()
+            .items_center()
+            .gap(px(10.))
+            .px(px(12.))
+            .py(px(8.))
+            .rounded(px(10.))
+            .bg(alpha(tw::BLUE_500, 0.08))
+            .border_1()
+            .border_color(alpha(tw::BLUE_500, 0.25))
+            .child(icon("git-compare", 15., tw::BLUE_400))
+            .child(
+                div()
+                    .id("compare-count")
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(format!("비교함: {}/{}", basket.len(), core::BASKET_MAX))
+                    .test_support(),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(5.))
+                    .children(badges),
+            )
+            .child(
+                small_button("show-compare".into(), "table", "비교표 보기", tw::BLUE_400)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_compare(cx)))
+                    .test_support(),
+            )
+            .child(
+                small_button("clear-compare".into(), "trash-2", "비우기", tw::SLATE_400)
+                    .on_click(cx.listener(|this, _, _, cx| this.clear_basket(cx)))
+                    .test_support(),
+            ),
+    )
+}
+
+fn meta_cell(n: usize, label: &str, value: String) -> AnyElement {
+    div()
+        .id(sid("meta", n))
+        .flex_1()
+        .min_w(px(120.))
+        .p(px(10.))
+        .rounded(px(10.))
+        .bg(alpha(tw::WHITE, 0.03))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.07))
+        .flex()
+        .flex_col()
+        .gap(px(3.))
+        .child(
+            div()
+                .text_size(px(10.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_500))
+                .child(label.to_string()),
+        )
+        .child(
+            div()
+                .text_size(px(13.))
+                .font_weight(FontWeight::BLACK)
+                .child(value),
+        )
+        .test_support()
+        .into_any_element()
+}
+
+fn table_row(cells: Vec<(String, u32)>, label_w: f32, highlight: bool) -> Div {
+    let mut row = div()
+        .flex()
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+        .when(highlight, |d| d.bg(alpha(tw::BLUE_500, 0.05)));
+    for (i, (text, color)) in cells.into_iter().enumerate() {
+        row = row.child(
+            div()
+                .when(i == 0, |d| d.w(px(label_w)).flex_none())
+                .when(i > 0, |d| d.flex_1().flex().justify_center())
+                .px(px(12.))
+                .py(px(8.))
+                .text_size(px(13.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(color))
+                .child(text),
+        );
+    }
+    row
+}
+
+fn stats_block(item: &Item) -> Div {
+    let body = match item.detail() {
+        DetailBody::Ability {
+            slots,
+            main,
+            effects,
+        } => div()
+            .id("ability")
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(table_row(
+                vec![("슬롯".into(), tw::SLATE_400), (slots, tw::SLATE_200)],
+                130.,
+                false,
+            ))
+            .child(table_row(
+                vec![("기본 효과".into(), tw::SLATE_400), (main, tw::AMBER_300)],
+                130.,
+                false,
+            ))
+            .child(table_row(
+                vec![
+                    ("추가 효과".into(), tw::SLATE_400),
+                    (effects, tw::SLATE_200),
+                ],
+                130.,
+                false,
+            ))
+            .test_support()
+            .into_any_element(),
+        DetailBody::Stats(rows) if rows.is_empty() => div()
+            .id("no-stats")
+            .py(px(20.))
+            .flex()
+            .justify_center()
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_500))
+            .child(NO_STATS)
+            .test_support()
+            .into_any_element(),
+        DetailBody::Stats(rows) => div()
+            .flex()
+            .flex_col()
+            .child(table_row(
+                vec![
+                    ("능력치".into(), tw::SLATE_500),
+                    ("기본 범위 (최소 - 최대)".into(), tw::SLATE_500),
+                    ("최대 강화 수치".into(), tw::SLATE_500),
+                ],
+                170.,
+                false,
+            ))
+            .children(rows.into_iter().enumerate().map(|(n, r)| {
+                let (label, value) = if r.special {
+                    (tw::BLUE_400, tw::BLUE_400)
+                } else {
+                    (tw::SLATE_400, tw::SLATE_300)
+                };
+                div()
+                    .id(sid("stat-row", n))
+                    .child(table_row(
+                        vec![(r.label, label), (r.base, value), (r.max, tw::EMERALD_400)],
+                        170.,
+                        r.special,
+                    ))
+                    .test_support()
+                    .into_any_element()
+            }))
+            .into_any_element(),
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .text_size(px(13.))
+                .font_weight(FontWeight::BLACK)
+                .child(icon("sliders-horizontal", 14., tw::FUCHSIA_400))
+                .child("능력치 상세"),
+        )
+        .child(
+            div()
+                .rounded(px(10.))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.08))
+                .overflow_hidden()
+                .child(body),
+        )
+}
+
+fn detail(item: &Item, cx: &mut Cx) -> impl IntoElement + use<> {
+    let badge = |text: &str, color: u32| {
+        div()
+            .px(px(7.))
+            .py(px(2.))
+            .rounded(px(5.))
+            .bg(alpha(color, 0.12))
+            .text_size(px(10.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(color))
+            .child(text.to_string())
+    };
+    let mut buttons = div().flex().flex_wrap().gap(px(6.)).child(
+        small_button(
+            "add-compare".into(),
+            "git-compare",
+            "비교 추가",
+            tw::BLUE_400,
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.add_to_compare(cx)))
+        .test_support(),
+    );
+    if item.shows_evolution() {
+        buttons = buttons.child(
+            small_button(
+                "calc-evolution".into(),
+                "trending-up",
+                "진화 비용 계산",
+                tw::EMERALD_400,
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.send_to_evolution(cx)))
+            .test_support(),
+        );
+    }
+    if item.shows_coefficient() {
+        buttons = buttons.child(
+            small_button(
+                "send-coefficient".into(),
+                "calculator",
+                "계수 계산기 입력",
+                tw::AMBER_400,
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.send_to_coefficient(cx)))
+            .test_support(),
+        );
+    }
+    let meta = item.meta();
+    div()
+        .id("detail")
+        .flex()
+        .flex_col()
+        .gap(px(14.))
+        .child(
+            div()
+                .flex()
+                .gap(px(14.))
+                .items_center()
+                .child(picture(&item.image, 84., "shield"))
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap(px(5.))
+                        .child(
+                            div()
+                                .flex()
+                                .gap(px(5.))
+                                .child(badge(&item.category, tw::FUCHSIA_400))
+                                .child(badge(&item.group, tw::SLATE_400)),
+                        )
+                        .child(
+                            div()
+                                .id("detail-name")
+                                .text_size(px(20.))
+                                .font_weight(FontWeight::BLACK)
+                                .child(item.name.clone())
+                                .test_support(),
+                        )
+                        .children(item.sub_category_text().map(|t| {
+                            div()
+                                .text_size(px(11.))
+                                .text_color(rgb(tw::SLATE_400))
+                                .child(t)
+                        })),
+                ),
+        )
+        .child(buttons)
+        .child(
+            div().flex().flex_wrap().gap(px(8.)).children(
+                core::META_LABELS
+                    .iter()
+                    .zip(meta)
+                    .enumerate()
+                    .map(|(n, (label, value))| meta_cell(n, label, value)),
+            ),
+        )
+        .child(stats_block(item))
+        .test_support()
+}
+
+fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<> {
+    let basket = view.dict.basket_items();
+    let table = view.dict.compare();
+    let head = div()
+        .flex()
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.1))
+        .child(
+            div()
+                .w(px(130.))
+                .flex_none()
+                .px(px(12.))
+                .py(px(10.))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_400))
+                .child("비교 항목"),
+        )
+        .children(basket.iter().enumerate().map(|(n, item)| {
+            div()
+                .flex_1()
+                .relative()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(6.))
+                .py(px(10.))
+                .border_l_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(
+                    div().absolute().top(px(4.)).right(px(4.)).child(
+                        remove_button(sid("head-remove", n))
+                            .on_click(cx.listener(move |this, _, _, cx| this.remove_compare(n, cx)))
+                            .test_support(),
+                    ),
+                )
+                .child(picture(&item.image, 46., "shield"))
+                .child(
+                    div()
+                        .max_w(px(110.))
+                        .truncate()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BLACK)
+                        .child(item.name.clone()),
+                )
+                .into_any_element()
+        }));
+    let stat_rows = table
+        .stats
+        .into_iter()
+        .enumerate()
+        .map(|(r, (label, cells))| {
+            let mut row = div()
+                .flex()
+                .border_b_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(
+                    div()
+                        .w(px(130.))
+                        .flex_none()
+                        .px(px(12.))
+                        .py(px(8.))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(label),
+                );
+            for (c, cell) in cells.into_iter().enumerate() {
+                row = row.child(
+                    div()
+                        .id(sid(&format!("cmp-{r}"), c))
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .py(px(8.))
+                        .border_l_1()
+                        .border_color(alpha(tw::WHITE, 0.05))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .when(cell.winner, |d| {
+                            d.bg(alpha(tw::BLUE_500, 0.1))
+                                .text_color(rgb(tw::YELLOW_400))
+                                .font_weight(FontWeight::BLACK)
+                        })
+                        .when(!cell.winner, |d| d.text_color(rgb(tw::SLATE_300)))
+                        .child(cell.base)
+                        .children(cell.limit.map(|l| {
+                            div()
+                                .text_size(px(10.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(tw::EMERALD_400))
+                                .child(format!("(맥스 {l})"))
+                        }))
+                        .test_support()
+                        .into_any_element(),
+                );
+            }
+            row.into_any_element()
+        });
+    let meta_rows = table.meta.into_iter().map(|(label, cells)| {
+        let mut v = vec![(label.to_string(), tw::SLATE_500)];
+        v.extend(cells.into_iter().map(|c| (c, tw::SLATE_400)));
+        table_row(v, 130., false)
+            .bg(alpha(tw::SLATE_900, 0.2))
+            .into_any_element()
+    });
+    div()
+        .id("compare-table")
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BLACK)
+                        .child(icon("git-compare", 15., tw::BLUE_400))
+                        .child("장비 비교표"),
+                )
+                .child(
+                    small_button("close-compare".into(), "x", "닫기", tw::SLATE_400)
+                        .on_click(cx.listener(|this, _, _, cx| this.close_compare(cx)))
+                        .test_support(),
+                ),
+        )
+        .child(
+            div()
+                .rounded(px(10.))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.08))
+                .overflow_hidden()
+                .child(head)
+                .children(stat_rows)
+                .children(meta_rows),
+        )
+        .test_support()
+}
+
+fn empty_state() -> impl IntoElement + use<> {
+    div()
+        .id("empty-state")
+        .flex_1()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(10.))
+        .pt(px(120.))
+        .child(icon("info", 34., tw::SLATE_600))
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_600))
+                .child("목록에서 장비를 고르면 상세 정보가 나옵니다"),
+        )
+        .test_support()
+}
+
+fn message(text: SharedString, cx: &mut Cx) -> impl IntoElement + use<> {
+    div()
+        .id("message")
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .px(px(12.))
+        .py(px(8.))
+        .rounded(px(10.))
+        .bg(alpha(tw::AMBER_500, 0.12))
+        .border_1()
+        .border_color(alpha(tw::AMBER_500, 0.4))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::AMBER_300))
+        .child(icon("triangle-alert", 14., tw::AMBER_400))
+        .child(div().flex_1().child(text))
+        .child(
+            remove_button("message-close".into())
+                .on_click(cx.listener(|this, _, _, cx| this.dismiss_message(cx)))
+                .test_support(),
+        )
+        .test_support()
+}
+
+pub fn render(
+    view: &mut EquipmentDicView,
+    _window: &mut Window,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    let visible = view.dict.visible();
+    let left = left_pane(view, visible, cx);
+    let body: AnyElement = match view.dict.pane() {
+        Pane::Empty => empty_state().into_any_element(),
+        Pane::Detail => match view.dict.selected_item() {
+            Some(item) => detail(&item.clone(), cx).into_any_element(),
+            None => empty_state().into_any_element(),
+        },
+        Pane::Compare => compare_view(view, cx).into_any_element(),
+    };
+    let right = div()
+        .id("detail-pane")
+        .flex_1()
+        .min_w_0()
+        .overflow_y_scroll()
+        .p(px(16.))
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .children(view.message.clone().map(|m| message(m, cx)))
+        .children(compare_bar(view, cx))
+        .child(body);
+    div()
+        .track_focus(&view.focus)
+        .size_full()
+        .flex()
+        .flex_col()
+        .bg(rgb(tw::SLATE_950))
+        .text_color(rgb(tw::SLATE_200))
+        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
+            if e.keystroke.key == "escape" {
+                window.remove_window();
+            }
+        }))
+        .child(header())
+        .child(div().flex_1().min_h_0().flex().child(left).child(right))
+}

@@ -16,6 +16,7 @@ pub mod checklist_mutation;
 pub mod coefficient_storage;
 pub mod device_config;
 pub mod diary;
+pub mod equipment_dic;
 pub mod evolution_storage;
 mod js;
 mod json_file;

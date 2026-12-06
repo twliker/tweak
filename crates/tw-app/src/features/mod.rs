@@ -11,6 +11,7 @@ pub mod coefficient;
 pub mod diary;
 pub mod digsite_hud;
 pub mod dock;
+pub mod equipment_dic;
 pub mod equipment_sim;
 pub mod evolution;
 pub mod field_alert;
@@ -76,6 +77,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(coefficient::CoefficientCalculator);
     registry.register(lumina::LuminaCorridor);
     registry.register(siena::SienaAura);
+    registry.register(equipment_dic::EquipmentDictionary);
     registry.register(equipment_sim::EquipmentSimulator);
     registry.register(qte::QteChallenge);
     registry.register(magic_stone::MagicStoneCalculator);

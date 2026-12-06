@@ -86,6 +86,29 @@ impl WindowRegistry {
         Ok(())
     }
 
+    /// 기능 창을 열고(열려 있으면 앞으로 가져온다) 그 창의 화면 `V`에 일을 맡긴다.
+    /// 기능 창은 [`gpui_kit::open_window`]로 열어 `Root` 안에 화면이 있다.
+    pub fn open_with<V: 'static>(
+        feature: FeatureId,
+        cx: &mut App,
+        work: impl FnOnce(&mut V, &mut Window, &mut Context<V>),
+    ) -> Result<()> {
+        Self::open(feature, cx)?;
+        let Some(handle) = Self::handle_of(feature, cx) else {
+            anyhow::bail!("열린 창이 없음: {feature:?}");
+        };
+        let Some(root) = handle.downcast::<gpui_kit::base::Root>() else {
+            anyhow::bail!("Root 창이 아님: {feature:?}");
+        };
+        root.update(cx, |root, window, cx| {
+            let Ok(view) = root.view().clone().downcast::<V>() else {
+                anyhow::bail!("화면 종류가 다름: {feature:?}");
+            };
+            view.update(cx, |v, cx| work(v, window, cx));
+            Ok(())
+        })?
+    }
+
     /// 열려 있으면 닫고, 닫혀 있으면 연다.
     pub fn toggle(feature: FeatureId, cx: &mut App) -> Result<()> {
         match Self::handle_of(feature, cx) {

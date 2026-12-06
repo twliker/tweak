@@ -10,7 +10,7 @@
 //! - 숫자 칸은 기존 숫자 입력처럼 올바른 숫자만 값으로 쓴다(그 밖은 빈 칸으로 저장·계산).
 //! - 계산 프리셋: 고르기·추가(이름 입력)·이름 변경·삭제(확인, 하나는 남긴다). 입력은 바뀔 때마다 지금 프리셋에 저장한다.
 //!   저장 값은 지금 플레이 프로필의 도구 값([`crate::profile_tools`])이고, 프로필을 바꾸면 그 프로필의 프리셋으로 다시 연다.
-//! - 장비 사전에서 넘긴 장비는 [`CoefficientView::apply_dictionary_item`]으로 해당 부위에 넣는다(장비 사전을 옮기면 연결).
+//! - 장비 사전에서 넘긴 장비는 [`CoefficientView::apply_dictionary_item`]으로 해당 부위에 넣는다([`crate::features::equipment_dic`]의 계수 계산기 입력).
 //! - 기존 화면과 다른 점: 창을 열 때 장비 기본 칸을 계열 값으로 다시 채운 뒤 계산한다(기존은 채우기 전 값으로 계산해
 //!   첫 결과가 칸과 어긋났다). 버프 백과가 다른 창에서 도핑 프리셋을 바꾸면 이 창을 다시 열거나 프로필을 바꿀 때 반영한다.
 
@@ -332,7 +332,6 @@ impl CoefficientView {
     }
 
     /// 장비 사전에서 넘긴 장비를 넣는다 (`applyEquipmentFromDic`).
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn apply_dictionary_item(
         &mut self,
         item: &Value,
