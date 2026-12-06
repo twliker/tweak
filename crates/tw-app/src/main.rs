@@ -28,6 +28,7 @@ mod recording;
 mod settings_source;
 mod theme;
 mod today_board;
+mod tool_store;
 mod tray;
 mod widgets;
 mod window_registry;
@@ -100,6 +101,7 @@ fn main() {
             WindowRegistry::init(cx);
             GameModel::init(cx);
             device_settings::DeviceSettings::init(&data_dir(), cx);
+            tool_store::init(&data_dir(), cx);
             recording::init(&data_dir(), cx);
             alert_sound::AlertSound::init(&data_dir(), cx);
             launcher_board::LauncherBoard::init(cx);

@@ -9,12 +9,11 @@
 //! - 회귀: 이 파일의 테스트.
 
 use std::fs;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value};
 
+use crate::json_file::{keep_corrupt, read_object, write_atomic};
 use crate::profiles::keys::{PROFILE_SETTING_KEYS, SHARED_SETTING_KEYS};
 
 pub const FILE: &str = "device-config.json";
@@ -150,18 +149,7 @@ impl DeviceConfig {
     }
 
     fn write(&self) -> std::io::Result<()> {
-        if let Some(dir) = self.path.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        let json = serde_json::to_vec_pretty(&Value::Object(self.values.clone()))
-            .map_err(std::io::Error::other)?;
-        let temp = with_suffix(&self.path, ".tmp");
-        {
-            let mut file = fs::File::create(&temp)?;
-            file.write_all(&json)?;
-            file.sync_all()?;
-        }
-        fs::rename(&temp, &self.path)
+        write_atomic(&self.path, &Value::Object(self.values.clone()))
     }
 }
 
@@ -170,31 +158,10 @@ pub fn forget(data_dir: &Path) {
     let _ = fs::remove_file(data_dir.join(FILE));
 }
 
-fn read_object(path: &Path) -> Option<Map<String, Value>> {
-    match serde_json::from_str::<Value>(&fs::read_to_string(path).ok()?).ok()? {
-        Value::Object(m) => Some(m),
-        _ => None,
-    }
-}
-
-fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(suffix);
-    path.with_file_name(name)
-}
-
-fn keep_corrupt(path: &Path) -> Option<String> {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let kept = with_suffix(path, &format!(".corrupt-{stamp}"));
-    fs::rename(path, &kept).ok()?;
-    kept.file_name().map(|n| n.to_string_lossy().into_owned())
-}
-
 #[cfg(test)]
 mod tests {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
     use serde_json::json;
 
     use super::*;

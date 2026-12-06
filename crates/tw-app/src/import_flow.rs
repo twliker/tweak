@@ -341,8 +341,9 @@ pub fn apply_pending(
     let result = read_pending(&value).and_then(|p| apply(&p, data_dir, bindings, now_ms));
     match &result {
         Ok(a) => {
-            // 기기 설정은 새로 가져온 기존 설정에서 다시 고른다.
+            // 기기 설정·도구 저장소는 새로 가져온 기존 값에서 다시 고른다.
             tw_store::device_config::forget(data_dir);
+            tw_store::tool_storage::forget(data_dir);
             write_result(data_dir, kind, &dir, true, &a.imported, &a.not_imported)
         }
         Err(e) => write_result(
@@ -514,11 +515,13 @@ mod tests {
         assert!(has_pending(&data));
 
         fs::write(data.join("device-config.json"), r#"{"masterMute":true}"#).unwrap();
+        fs::write(data.join("tool-storage.json"), "{}").unwrap();
         let bindings = tw_core::default_bindings();
         let applied = apply_pending(&data, &bindings, NOW).unwrap().unwrap();
         assert!(applied.imported[0].starts_with("프로필 "));
         // 기기 설정은 새로 가져온 설정에서 다시 고른다.
         assert!(!data.join("device-config.json").exists());
+        assert!(!data.join("tool-storage.json").exists());
         assert!(
             applied
                 .not_imported

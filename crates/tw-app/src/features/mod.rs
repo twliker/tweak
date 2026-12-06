@@ -10,6 +10,7 @@ pub mod checklist;
 pub mod diary;
 pub mod digsite_hud;
 pub mod dock;
+pub mod evolution;
 pub mod field_alert;
 pub mod hud;
 pub mod hunting_exp;
@@ -63,6 +64,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(settings::SettingsPanel);
     registry.register(relic::RelicCalculator);
     registry.register(hunting_exp::HuntingExpCalculator);
+    registry.register(evolution::EvolutionCalculator);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {

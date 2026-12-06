@@ -52,7 +52,7 @@ pub fn number_text(f: f64) -> String {
         if f.fract() == 0.0 && abs < 9.007_199_254_740_992e15 {
             return format!("{}", f as i64);
         }
-        return format!("{f}");
+        return shortest_even(f);
     }
     // 지수 표기: 1e+21, 1.5e-7
     let s = format!("{f:e}");
@@ -63,6 +63,38 @@ pub fn number_text(f: f64) -> String {
         if exp >= 0 { "+" } else { "-" },
         exp.abs()
     )
+}
+
+/// 가장 짧은 소수 표기. 같은 거리의 두 표기가 있으면 JS처럼 끝자리가 짝수인 쪽을 고른다
+/// (Rust 표기는 그런 경우 다른 쪽을 고를 수 있다).
+fn shortest_even(f: f64) -> String {
+    let abs = f.abs();
+    let sign = if f < 0.0 { "-" } else { "" };
+    let s = format!("{abs}");
+    let Some(last) = s.chars().last().and_then(|c| c.to_digit(10)) else {
+        return format!("{sign}{s}");
+    };
+    if !s.contains('.') || last % 2 == 0 {
+        return format!("{sign}{s}");
+    }
+    let head = &s[..s.len() - 1];
+    // 정확한 십진 값 (끝 0 제거)
+    let exact = format!("{abs:.1100}");
+    let exact = exact.trim_end_matches('0');
+    for alt in [last - 1, last + 1] {
+        if alt > 9 {
+            continue;
+        }
+        let candidate = format!("{head}{alt}");
+        if candidate.parse::<f64>().map(f64::to_bits) != Ok(abs.to_bits()) {
+            continue;
+        }
+        let lower = format!("{head}{}", last.min(alt));
+        if exact == format!("{lower}5") {
+            return format!("{sign}{candidate}");
+        }
+    }
+    format!("{sign}{s}")
 }
 
 fn number_value(n: &Number) -> String {
@@ -177,9 +209,47 @@ pub fn length(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
+/// JS `Number(value)` (문자열은 JS 숫자 문법, 빈 배열·`null`은 0, 원소 하나인 배열은 그 원소, 객체는 NaN).
+pub fn number(v: Option<&Value>) -> f64 {
+    match v {
+        None => f64::NAN,
+        Some(Value::Null) => 0.0,
+        Some(Value::Bool(b)) => f64::from(u8::from(*b)),
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+        Some(Value::String(s)) => tw_core::diary_view::js_number(s),
+        Some(Value::Array(a)) => match a.as_slice() {
+            [] => 0.0,
+            [one] if !one.is_array() && !one.is_object() => number(Some(one)),
+            _ => f64::NAN,
+        },
+        Some(Value::Object(_)) => f64::NAN,
+    }
+}
+
+/// JS `s.slice(0, n)` (UTF-16 단위, 잘린 대리 쌍은 뺀다)
+pub fn slice(s: &str, n: usize) -> String {
+    let mut used = 0;
+    s.chars()
+        .take_while(|c| {
+            used += c.len_utf16();
+            used <= n
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ties_pick_even_last_digit_like_js() {
+        // 1160690308026898.25 (.2와 .3 사이 한가운데)
+        let tie = f64::from_bits(4832501561773279305);
+        assert_eq!(number_text(tie), "1160690308026898.2");
+        assert_eq!(number_text(-tie), "-1160690308026898.2");
+        assert_eq!(number_text(0.1 + 0.2), "0.30000000000000004");
+        assert_eq!(number_text(2.5), "2.5");
+    }
 
     #[test]
     fn js_order_numbers_and_equality() {

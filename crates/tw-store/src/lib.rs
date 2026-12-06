@@ -15,7 +15,9 @@ pub mod checklist;
 pub mod checklist_mutation;
 pub mod device_config;
 pub mod diary;
+pub mod evolution_storage;
 mod js;
+mod json_file;
 pub mod launcher_settings;
 
 /// 기존 앱 `JSON.stringify`와 같은 표기 (테스트·진단용).
@@ -32,6 +34,7 @@ pub mod profile_recording;
 pub mod profiles;
 pub mod recording;
 pub mod today_summary;
+pub mod tool_storage;
 
 use std::collections::BTreeMap;
 use std::fs;
