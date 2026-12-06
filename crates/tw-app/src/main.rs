@@ -3,6 +3,7 @@
 //! 이 파일은 조립(composition root)만 한다. 구체 구현(Win32, JSON 파일)을 고르는 곳은 여기뿐이고,
 //! 화면과 명령은 `tw-core`의 trait와 앱 내부 모듈만 본다.
 
+mod abandoned_control;
 mod alert_sound;
 mod app_settings;
 mod assets;
@@ -12,6 +13,7 @@ mod checklist_source;
 mod commands;
 mod device_settings;
 mod diary_source;
+mod diary_target;
 mod feature;
 mod features;
 mod field_board;

@@ -32,7 +32,7 @@ use tw_store::diary::{ActivityKind, DiaryData, MonthlyStatistics, MonthlySummary
 
 use crate::diary_source::{self, DiarySource};
 use crate::feature::{Feature, FeatureId};
-use crate::recording::{RecordingModel, now_ms, server_name};
+use crate::recording::{RecordingModel, now_ms};
 
 pub const ID: FeatureId = FeatureId("diary");
 
@@ -505,31 +505,11 @@ impl DiaryView {
 
     /// 지금 저장 대상 프로필 (프로필 기능이 없으면 `None`).
     pub fn target(&self, cx: &App) -> Option<String> {
-        if let Some(id) = &self.target_choice {
-            return Some(id.clone());
-        }
-        let m = RecordingModel::global(cx).read(cx);
-        m.active.clone().filter(|_| !m.selection_required)
+        crate::diary_target::target(self.target_choice.as_deref(), cx)
     }
 
     pub fn profile_label(id: &str, cx: &App) -> String {
-        let m = RecordingModel::global(cx).read(cx);
-        m.profiles
-            .iter()
-            .find(|p| p.id == id)
-            .map(|p| {
-                let name = if p.name.trim().is_empty() {
-                    "기본 프로필".to_string()
-                } else {
-                    p.name.clone()
-                };
-                let server = match p.server {
-                    Some(7) | Some(16) => server_name(p.server),
-                    _ => "서버 미설정",
-                };
-                format!("{name} · {server}")
-            })
-            .unwrap_or_else(|| id.to_string())
+        crate::diary_target::profile_label(id, cx)
     }
 
     fn record_time(&self) -> String {

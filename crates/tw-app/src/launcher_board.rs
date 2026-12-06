@@ -146,6 +146,8 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleRelicCalculator => Target::Feature(features::relic::ID),
         MenuAction::ToggleHuntingExpCalculator => Target::Feature(features::hunting_exp::ID),
         MenuAction::ToggleEvolutionCalculator => Target::Feature(features::evolution::ID),
+        MenuAction::ToggleThesisCoreCalculator => Target::Feature(features::thesis_core::ID),
+        MenuAction::ToggleMagicStoneCalculator => Target::Feature(features::magic_stone::ID),
         MenuAction::ToggleContentsChecker => Target::Feature(features::checklist::ID),
         MenuAction::ToggleDiary => Target::Feature(features::diary::ID),
         MenuAction::ToggleChatOverlay => Target::Command(Command::ToggleChatOverlay),
@@ -253,6 +255,8 @@ mod tests {
             ready,
             vec![
                 "evolution-calculator-btn",
+                "thesis-core-calculator-btn",
+                "magic-stone-calculator-btn",
                 "hunting-exp-calculator-btn",
                 "relic-calculator-btn",
                 "xp-hud-btn",

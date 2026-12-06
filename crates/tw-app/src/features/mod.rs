@@ -21,11 +21,13 @@ pub mod launcher_hint;
 #[cfg(test)]
 mod launcher_tests;
 pub mod launcher_view;
+pub mod magic_stone;
 pub mod profile_select;
 pub mod profiles;
 pub mod relic;
 pub mod settings;
 pub mod sidebar;
+pub mod thesis_core;
 pub mod today_summary;
 pub mod webview;
 pub mod xp_detail;
@@ -65,6 +67,8 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(relic::RelicCalculator);
     registry.register(hunting_exp::HuntingExpCalculator);
     registry.register(evolution::EvolutionCalculator);
+    registry.register(thesis_core::ThesisCoreCalculator);
+    registry.register(magic_stone::MagicStoneCalculator);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {

@@ -233,6 +233,18 @@ impl HudTrackers {
         effects.into_iter().map(HudEvent::Abandoned).collect()
     }
 
+    /// 어벤던로드 HUD 바로 보이기·숨기기 (마정석 계산기 "즉시 표시"·"즉시 숨김", 기존 `forceVisible`).
+    pub fn force_abandoned(&mut self, visible: bool, env: &dyn HudEnv) -> Events {
+        let effects = self.abandoned.force_visible(visible, Self::at(env));
+        effects.into_iter().map(HudEvent::Abandoned).collect()
+    }
+
+    /// 어벤던로드 통계 초기화 (마정석 계산기 "현황 초기화", 기존 `resetAbandoned`).
+    pub fn reset_abandoned(&mut self, env: &dyn HudEnv) -> Events {
+        let effects = self.abandoned.reset(Self::at(env));
+        effects.into_iter().map(HudEvent::Abandoned).collect()
+    }
+
     /// 새 게임 프로세스 (기존 `pollingLoop`의 `isNewGameSession`): 어벤던로드 숨김 의도를 풀고 발굴지 현황을 비운다.
     pub fn begin_game_session(&mut self, env: &dyn HudEnv) -> Events {
         let mut out: Events = self

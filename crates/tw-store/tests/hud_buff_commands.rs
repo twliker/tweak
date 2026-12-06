@@ -74,3 +74,23 @@ fn abandoned_toggle_and_new_game_session() {
     let events = t.begin_game_session(&env);
     assert!(matches!(events.last(), Some(HudEvent::Digsite(b)) if !b.is_active));
 }
+
+#[test]
+fn abandoned_force_visible_and_reset() {
+    use tw_core::trackers::abandoned::AbandonedEffect;
+    let (defs, _) = parse_buffs(include_str!("../../../assets/data/buffs.json")).unwrap();
+    let env = Env;
+    let (mut t, _) = HudTrackers::start(defs, &env);
+    let last = |events: &[HudEvent]| {
+        events.iter().rev().find_map(|e| match e {
+            HudEvent::Abandoned(AbandonedEffect::Update(s)) => Some(s.clone()),
+            _ => None,
+        })
+    };
+    assert!(last(&t.force_abandoned(true, &env)).unwrap().is_active);
+    assert!(last(&t.force_abandoned(true, &env)).unwrap().is_active);
+    assert!(!last(&t.force_abandoned(false, &env)).unwrap().is_active);
+    let after = last(&t.reset_abandoned(&env)).expect("초기화하면 HUD를 새로 보낸다");
+    assert_eq!(after.profit, 0);
+    assert!(after.region_details.0.is_empty());
+}

@@ -173,7 +173,8 @@ pub fn abandoned_state_json(s: &AbandonedState) -> Value {
     out
 }
 
-fn abandoned_state_from(v: &Value) -> AbandonedState {
+/// 화면에 보낸 어벤던로드 상태를 다시 읽는다 (골든 비교에도 쓴다).
+pub fn abandoned_state_from(v: &Value) -> AbandonedState {
     AbandonedState {
         regions: counts_from(v, "regions"),
         profit: int(v, "profit"),

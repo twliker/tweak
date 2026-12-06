@@ -1107,6 +1107,27 @@ pub fn toggle_abandoned_hud(cx: &mut App) -> Result<(), String> {
     .ok_or_else(|| "기록 엔진이 준비되지 않았습니다.".to_string())
 }
 
+/// 어벤던로드 HUD 바로 보이기·숨기기 (기존 `abandoned-force-visible`·`abandoned-hide-now`).
+pub fn force_abandoned(visible: bool, cx: &mut App) -> Result<(), String> {
+    with_engine(cx, |engine| {
+        engine
+            .hud
+            .update(|t, env| ((), t.force_abandoned(visible, env)));
+    })
+    .ok_or_else(|| "기록 엔진이 준비되지 않았습니다.".to_string())
+}
+
+/// 어벤던로드 현황 초기화. 한 뒤 HUD 상태를 저장한다 (기존 `abandoned-reset`의 `checkpointManualProgress`).
+pub fn reset_abandoned(cx: &mut App) -> Result<(), String> {
+    with_engine(cx, |engine| {
+        engine.hud.update(|t, env| ((), t.reset_abandoned(env)));
+        if let Err(e) = engine.rec.checkpoint() {
+            eprintln!("[기록] 수동 진행 상태 저장 실패: {e}");
+        }
+    })
+    .ok_or_else(|| "기록 엔진이 준비되지 않았습니다.".to_string())
+}
+
 /// 앱 종료 전: HUD 상태를 저장하고 감시를 멈춘다.
 pub fn shutdown(cx: &mut App) {
     with_engine(cx, |engine| {

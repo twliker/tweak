@@ -552,9 +552,7 @@ fn target_picker(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyEle
     }
     let target = view.target(cx);
     let profiles = RecordingModel::global(cx).read(cx).profiles.clone();
-    let can_record = |p: &crate::recording::ProfileRow| {
-        !p.name.trim().is_empty() && matches!(p.server, Some(7) | Some(16))
-    };
+    let can_record = crate::diary_target::can_record;
     let unavailable = target
         .as_ref()
         .is_some_and(|t| !profiles.iter().any(|p| &p.id == t && can_record(p)));
