@@ -29,6 +29,7 @@ pub mod profiles;
 pub mod relic;
 pub mod settings;
 pub mod sidebar;
+pub mod siena;
 pub mod thesis_core;
 pub mod today_summary;
 pub mod webview;
@@ -72,6 +73,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(thesis_core::ThesisCoreCalculator);
     registry.register(coefficient::CoefficientCalculator);
     registry.register(lumina::LuminaCorridor);
+    registry.register(siena::SienaAura);
     registry.register(magic_stone::MagicStoneCalculator);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);

@@ -7,6 +7,7 @@ pub mod lumina;
 pub mod lumina_vision;
 pub mod magic_stone;
 pub mod relic;
+pub mod siena;
 pub mod thesis_core;
 
 /// JS `parseInt(text, 10)` (앞 공백·부호 다음 숫자까지, 숫자가 없으면 `None`).
