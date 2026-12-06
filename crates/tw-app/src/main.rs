@@ -29,6 +29,7 @@ mod settings_source;
 mod theme;
 mod today_board;
 mod tray;
+mod widgets;
 mod window_registry;
 
 use std::path::PathBuf;

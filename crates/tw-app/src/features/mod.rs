@@ -12,6 +12,7 @@ pub mod digsite_hud;
 pub mod dock;
 pub mod field_alert;
 pub mod hud;
+pub mod hunting_exp;
 pub mod import_wizard;
 pub mod lab;
 pub mod launcher_flyout;
@@ -21,6 +22,7 @@ mod launcher_tests;
 pub mod launcher_view;
 pub mod profile_select;
 pub mod profiles;
+pub mod relic;
 pub mod settings;
 pub mod sidebar;
 pub mod today_summary;
@@ -59,6 +61,8 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(lab::Lab);
     registry.register(webview::GpuiKitPage);
     registry.register(settings::SettingsPanel);
+    registry.register(relic::RelicCalculator);
+    registry.register(hunting_exp::HuntingExpCalculator);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {

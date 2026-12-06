@@ -143,6 +143,8 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleXpHud => Target::Feature(features::xp_widget::ID),
         MenuAction::ToggleBuffTimer => Target::Feature(features::buff_timer::ID),
         MenuAction::ToggleProfiles => Target::Feature(features::profiles::ID),
+        MenuAction::ToggleRelicCalculator => Target::Feature(features::relic::ID),
+        MenuAction::ToggleHuntingExpCalculator => Target::Feature(features::hunting_exp::ID),
         MenuAction::ToggleContentsChecker => Target::Feature(features::checklist::ID),
         MenuAction::ToggleDiary => Target::Feature(features::diary::ID),
         MenuAction::ToggleChatOverlay => Target::Command(Command::ToggleChatOverlay),
@@ -249,6 +251,8 @@ mod tests {
         assert_eq!(
             ready,
             vec![
+                "hunting-exp-calculator-btn",
+                "relic-calculator-btn",
                 "xp-hud-btn",
                 "contents-checker-btn",
                 "diary-btn",

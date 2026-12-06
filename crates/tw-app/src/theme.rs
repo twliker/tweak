@@ -65,6 +65,7 @@ pub mod tw {
     pub const VIOLET_600: u32 = 0x7c3aed;
     pub const SKY_400: u32 = 0x38bdf8;
     pub const BLUE_600: u32 = 0x2563eb;
+    pub const SLATE_100: u32 = 0xf1f5f9;
     pub const SLATE_200: u32 = 0xe2e8f0;
     pub const SLATE_300: u32 = 0xcbd5e1;
     pub const SLATE_400: u32 = 0x94a3b8;
@@ -91,6 +92,9 @@ pub mod tw {
     pub const PURPLE_300: u32 = 0xd8b4fe;
     pub const PURPLE_400: u32 = 0xc084fc;
     pub const PURPLE_500: u32 = 0xa855f7;
+    pub const INDIGO_300: u32 = 0xa5b4fc;
+    pub const INDIGO_400: u32 = 0x818cf8;
+    pub const ROSE_300: u32 = 0xfda4af;
     pub const RED_300: u32 = 0xfca5a5;
     pub const RED_400: u32 = 0xf87171;
     pub const RED_500: u32 = 0xef4444;

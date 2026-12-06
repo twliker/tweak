@@ -25,6 +25,7 @@ pub mod settings;
 pub mod snap;
 pub mod sound_queue;
 pub mod today_display;
+pub mod tools;
 pub mod tracker;
 pub mod trackers;
 pub mod xp_display;

@@ -44,6 +44,11 @@ fn group(int: &str) -> String {
 /// JS `n.toLocaleString()` (en-US·ko-KR 같은 결과: 천 단위 쉼표, 소수 셋째 자리까지).
 /// 소수가 있는 값은 유효 숫자 14자리 이하에서 같다(그보다 길면 ICU가 근사 경로를 써서 끝자리가 다를 수 있다).
 pub fn js_locale_number(n: f64) -> String {
+    js_locale_digits(n, 3)
+}
+
+/// JS `n.toLocaleString('ko-KR', { maximumFractionDigits: max })`.
+pub fn js_locale_digits(n: f64, max: usize) -> String {
     if !n.is_finite() {
         return if n.is_nan() {
             "NaN".into()
@@ -53,12 +58,12 @@ pub fn js_locale_number(n: f64) -> String {
             "-∞".into()
         };
     }
-    // ICU는 가장 짧은 십진 표기를 기준으로 소수 셋째 자리에서 반올림한다(딱 중간이면 올림).
+    // ICU는 가장 짧은 십진 표기를 기준으로 소수 `max`째 자리에서 반올림한다(딱 중간이면 올림).
     let shortest = format!("{}", n.abs());
     let (int, frac) = shortest.split_once('.').unwrap_or((&shortest, ""));
-    let (int, frac) = if frac.len() > 3 {
-        let mut digits: Vec<u8> = format!("{int}{}", &frac[..3]).into_bytes();
-        if frac.as_bytes()[3] >= b'5' {
+    let (int, frac) = if frac.len() > max {
+        let mut digits: Vec<u8> = format!("{int}{}", &frac[..max]).into_bytes();
+        if frac.as_bytes()[max] >= b'5' {
             let mut i = digits.len();
             loop {
                 if i == 0 {
@@ -75,7 +80,7 @@ pub fn js_locale_number(n: f64) -> String {
             }
         }
         let text = String::from_utf8(digits).unwrap_or_default();
-        let split = text.len() - 3;
+        let split = text.len() - max;
         (text[..split].to_string(), text[split..].to_string())
     } else {
         (int.to_string(), frac.to_string())

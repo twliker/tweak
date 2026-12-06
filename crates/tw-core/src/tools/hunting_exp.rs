@@ -1,0 +1,306 @@
+//! 사냥 도핑 & 예상 경험치 (기존 `shared/huntingExpCalculator.ts`, 표기는 `renderer/hunting-exp-calculator.ts`).
+//!
+//! 기능 계약
+//! - 기본 도핑 28개·기본 사냥터 3개는 원본 표 그대로다(이름·증가율·지속시간·기본 적용·메모).
+//! - 계산: 적용한 도핑 증가율을 더하고(음수·NaN은 0), 1마리 경험치 = 반올림(기본 경험치 × (1 + 합계/100) × 해피아워 1.5),
+//!   시간당 = 반올림(1마리 × 시간당 처치 수), 경험의 정수 = 시간당 ÷ 100억. 지속시간은 계산에 넣지 않는다.
+//! - 회귀: `tests/tools_golden.rs`.
+
+use crate::xp_display::js_locale_digits;
+
+pub const ESSENCE_XP: f64 = 10_000_000_000.0;
+pub const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
+/// 시오칸 코어는 증가율을 목록에서 바로 적는다.
+pub const EDITABLE_PERCENT_ID: &str = "core-siokan";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Doping {
+    pub id: String,
+    pub name: String,
+    pub percent: f64,
+    pub duration: String,
+    pub enabled: bool,
+    pub note: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Ground {
+    pub id: String,
+    pub name: String,
+    pub base_xp: f64,
+}
+
+const DOPINGS: &[(&str, &str, f64, &str, bool, &str)] = &[
+    (
+        "stray-cat-1-exp",
+        "길고양이1 경험치 버프",
+        30.,
+        "60분",
+        true,
+        "1일 1회",
+    ),
+    (
+        "pass-rune-garden",
+        "패스 룬 정원 경험치",
+        200.,
+        "120분",
+        true,
+        "1일 2회",
+    ),
+    (
+        "izabel-secret-exp",
+        "이자벨의 비법 (경험)",
+        100.,
+        "30분",
+        true,
+        "",
+    ),
+    (
+        "izabel-special-exp",
+        "이자벨의 특선 묘약 (경험)",
+        500.,
+        "30분",
+        true,
+        "",
+    ),
+    (
+        "izabel-elixir-exp",
+        "이자벨의 선약 (경험)",
+        1000.,
+        "30분",
+        false,
+        "",
+    ),
+    (
+        "club-buff-e2",
+        "클럽 상점 버프 (E-2)",
+        200.,
+        "30분",
+        true,
+        "클럽 포인트 1,000",
+    ),
+    ("exp-heart", "경험의 심장", 400., "20분", true, ""),
+    (
+        "supreme-eos",
+        "최상급 에오스의 파편",
+        500.,
+        "30분",
+        true,
+        "",
+    ),
+    (
+        "earlybird-exp",
+        "얼리버드 경험치 부스터",
+        300.,
+        "30분",
+        true,
+        "",
+    ),
+    ("legend-potato", "전설의 군고구마", 1000., "30분", true, ""),
+    (
+        "exp-potato",
+        "경험의 군고구마",
+        900.,
+        "30분",
+        false,
+        "재사용 40분 · 공백 10분",
+    ),
+    (
+        "challenge-stamp",
+        "도전 과제 완료 도장",
+        400.,
+        "60분",
+        true,
+        "500개",
+    ),
+    (
+        "good-job-150",
+        "참 잘했어요 도장",
+        150.,
+        "60분",
+        true,
+        "50개",
+    ),
+    (
+        "good-job-100",
+        "참 잘했어요 도장 (100%)",
+        100.,
+        "120분",
+        false,
+        "20개",
+    ),
+    ("advice-flower", "조언의 꽃", 50., "30일", true, "캐시"),
+    ("shol-book", "스홀책", 100., "60분", true, ""),
+    ("helm-boogie", "헬름부기", 50., "무제한", true, ""),
+    ("title-moon-rabbit", "칭호 (달토끼)", 150., "상시", true, ""),
+    ("title-23rd", "칭호 (23주년)", 50., "상시", false, ""),
+    ("core-siokan", "코어 (시오칸)", 380., "상시", true, ""),
+    ("exploration-30", "탐험 포인트 30분", 100., "30분", true, ""),
+    (
+        "exploration-60",
+        "탐험 포인트 1시간",
+        100.,
+        "60분",
+        true,
+        "",
+    ),
+    (
+        "illumination",
+        "일루미네이션 축제 음료",
+        15.,
+        "120분",
+        true,
+        "",
+    ),
+    ("blue-coral", "블루 코럴", 50., "120분", true, ""),
+    ("pet-exp", "펫 경험치", 50., "30일", true, ""),
+    (
+        "teacher-advanced",
+        "스승의 증표 (고급)",
+        80.,
+        "3시간 36분",
+        false,
+        "따뜻한 에오스와 세트",
+    ),
+    (
+        "warm-eos",
+        "따뜻한 에오스의 파편",
+        100.,
+        "60분",
+        false,
+        "클럽 버프 미사용 시",
+    ),
+    (
+        "snowman-potion",
+        "눈사람족 특제 포션",
+        100.,
+        "60분",
+        false,
+        "따뜻한 에오스·일루미네이션과 중첩 불가",
+    ),
+];
+
+pub fn default_dopings() -> Vec<Doping> {
+    DOPINGS
+        .iter()
+        .map(|(id, name, percent, duration, enabled, note)| Doping {
+            id: (*id).into(),
+            name: (*name).into(),
+            percent: *percent,
+            duration: (*duration).into(),
+            enabled: *enabled,
+            note: (*note).into(),
+        })
+        .collect()
+}
+
+pub fn default_grounds() -> Vec<Ground> {
+    [
+        ("forge", "대장간", 200_000.),
+        ("golgotha", "골고다", 720_000.),
+        ("void", "공허", 980_000.),
+    ]
+    .into_iter()
+    .map(|(id, name, base_xp)| Ground {
+        id: id.into(),
+        name: name.into(),
+        base_xp,
+    })
+    .collect()
+}
+
+/// 기존 `doping-icon`에 그림이 있는 도핑 (배포 그림 이름).
+pub fn doping_image(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "legend-potato" => "전설의_군고구마.png",
+        "exp-heart" => "경험의심장.png",
+        "supreme-eos" => "최상급_에오스의_파편.png",
+        "earlybird-exp" => "얼리버드_경험치_부스터.png",
+        "illumination" => "일루미네이션축체음료.png",
+        _ => return None,
+    })
+}
+
+fn non_negative(v: f64) -> f64 {
+    if !v.is_finite() || v < 0.0 {
+        0.0
+    } else {
+        v.min(MAX_SAFE)
+    }
+}
+
+/// JS `Math.round` (0.5는 올림).
+fn js_round(v: f64) -> f64 {
+    let f = v.floor();
+    if v - f >= 0.5 { f + 1.0 } else { f }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Result {
+    pub applied_percent: f64,
+    pub per_kill: f64,
+    pub per_hour: f64,
+    pub essence_per_hour: f64,
+}
+
+pub fn calculate(
+    dopings: &[Doping],
+    base_xp: f64,
+    kills_per_hour: f64,
+    happy_hour: bool,
+) -> Result {
+    let applied_percent = dopings
+        .iter()
+        .filter(|d| d.enabled)
+        .fold(0.0, |total, d| total + non_negative(d.percent));
+    let multiplier = 1.0 + applied_percent / 100.0;
+    let happy = if happy_hour { 1.5 } else { 1.0 };
+    let per_kill = js_round(non_negative(non_negative(base_xp) * multiplier * happy));
+    let per_hour = js_round(non_negative(per_kill * non_negative(kills_per_hour)));
+    Result {
+        applied_percent,
+        per_kill,
+        per_hour,
+        essence_per_hour: per_hour / ESSENCE_XP,
+    }
+}
+
+/// `12.34억`
+pub fn format_eok(value: f64) -> String {
+    format!("{}억", js_locale_digits(value / 100_000_000.0, 2))
+}
+
+/// `약 1.23개`
+pub fn format_essence(value: f64) -> String {
+    format!("약 {}개", js_locale_digits(value, 2))
+}
+
+/// `200,000 × (1 + 5,180 ÷ 100) × 1.5`
+pub fn formula(base_xp: f64, applied_percent: f64, happy_hour: bool) -> String {
+    format!(
+        "{} × (1 + {} ÷ 100){}",
+        js_locale_digits(base_xp, 3),
+        js_locale_digits(applied_percent, 3),
+        if happy_hour { " × 1.5" } else { "" }
+    )
+}
+
+/// 목록 줄의 부가 정보 (`30분 · 1일 1회`)
+pub fn meta(d: &Doping) -> String {
+    let duration = if d.duration.is_empty() {
+        "미정"
+    } else {
+        &d.duration
+    };
+    [duration, d.note.as_str()]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+/// 검색 (`이름` 또는 `메모`에 포함, 대소문자 무시)
+pub fn matches(d: &Doping, query: &str) -> bool {
+    let q = query.trim().to_lowercase();
+    q.is_empty() || d.name.to_lowercase().contains(&q) || d.note.to_lowercase().contains(&q)
+}
