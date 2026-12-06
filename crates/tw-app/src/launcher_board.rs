@@ -145,6 +145,7 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleProfiles => Target::Feature(features::profiles::ID),
         MenuAction::ToggleRelicCalculator => Target::Feature(features::relic::ID),
         MenuAction::ToggleHuntingExpCalculator => Target::Feature(features::hunting_exp::ID),
+        MenuAction::ToggleCoefficientCalculator => Target::Feature(features::coefficient::ID),
         MenuAction::ToggleEvolutionCalculator => Target::Feature(features::evolution::ID),
         MenuAction::ToggleThesisCoreCalculator => Target::Feature(features::thesis_core::ID),
         MenuAction::ToggleMagicStoneCalculator => Target::Feature(features::magic_stone::ID),
@@ -254,6 +255,7 @@ mod tests {
         assert_eq!(
             ready,
             vec![
+                "coefficient-calculator-btn",
                 "evolution-calculator-btn",
                 "thesis-core-calculator-btn",
                 "magic-stone-calculator-btn",

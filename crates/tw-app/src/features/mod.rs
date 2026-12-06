@@ -7,6 +7,7 @@ pub mod buff_hud;
 pub mod buff_timer;
 pub mod chat_overlay;
 pub mod checklist;
+pub mod coefficient;
 pub mod diary;
 pub mod digsite_hud;
 pub mod dock;
@@ -68,6 +69,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(hunting_exp::HuntingExpCalculator);
     registry.register(evolution::EvolutionCalculator);
     registry.register(thesis_core::ThesisCoreCalculator);
+    registry.register(coefficient::CoefficientCalculator);
     registry.register(magic_stone::MagicStoneCalculator);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);

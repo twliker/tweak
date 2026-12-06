@@ -1,0 +1,437 @@
+//! 계수 및 명중 계산기 창 (기존 `coefficient-calculator.html`, 계산은 [`tw_core::tools::coefficient`],
+//! 저장 값은 [`tw_store::coefficient_storage`]).
+//!
+//! 기능 계약
+//! - 계열 6가지(찌르기·베기·물리복합·마법공격·마법베기·마법방어)를 고르면 스탯 이름·장비 기본 칸·공식이 그 계열로 바뀐다.
+//! - 캐릭터 스탯 5칸, 도핑(없음·기본 도핑 세트·버프 백과 사용자 프리셋), 지역 코어, 장비 9부위(장비 고르기·기본·강화·어빌),
+//!   아바타·커프·효과·렐릭·칭호·코어 보너스로 총합 계수, 주스탯(캐릭터 / 장비), 명중, 줄별 계수 기여, 콘텐츠 가이드를 바로 보인다.
+//!   "툴팁" 단추는 고른 도핑의 스탯별 상세를 보이거나 숨긴다.
+//! - 장비 고르기는 부위별 목록(장비 사전, 묶음별)을 검색(초성 가능)해서 고른다. 고르면 기본 칸을 지금 계열의 장비 값으로 채운다.
+//! - 숫자 칸은 기존 숫자 입력처럼 올바른 숫자만 값으로 쓴다(그 밖은 빈 칸으로 저장·계산).
+//! - 계산 프리셋: 고르기·추가(이름 입력)·이름 변경·삭제(확인, 하나는 남긴다). 입력은 바뀔 때마다 지금 프리셋에 저장한다.
+//!   저장 값은 지금 플레이 프로필의 도구 값([`crate::profile_tools`])이고, 프로필을 바꾸면 그 프로필의 프리셋으로 다시 연다.
+//! - 장비 사전에서 넘긴 장비는 [`CoefficientView::apply_dictionary_item`]으로 해당 부위에 넣는다(장비 사전을 옮기면 연결).
+//! - 기존 화면과 다른 점: 창을 열 때 장비 기본 칸을 계열 값으로 다시 채운 뒤 계산한다(기존은 채우기 전 값으로 계산해
+//!   첫 결과가 칸과 어긋났다). 버프 백과가 다른 창에서 도핑 프리셋을 바꾸면 이 창을 다시 열거나 프로필을 바꿀 때 반영한다.
+
+mod view;
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::*;
+use serde_json::Value;
+use tw_core::tools::coefficient::{self as core, AttackType, Form, Gear, Output, PARTS};
+use tw_core::tools::sanitize_number;
+use tw_store::coefficient_storage::{self as st, Catalog, Presets};
+
+use crate::feature::{Feature, FeatureId};
+use crate::profile_tools::{self, ProfileTools};
+use crate::recording::{RecordingModel, now_ms};
+
+pub const ID: FeatureId = FeatureId("coefficient-calculator");
+
+const DICTIONARY_JSON: &str = include_str!("../../../../../assets/data/equipment_dic.json");
+const BUFFS_JSON: &str = include_str!("../../../../../assets/data/buffs.json");
+
+pub struct CoefficientCalculator;
+
+impl Feature for CoefficientCalculator {
+    fn id(&self) -> FeatureId {
+        ID
+    }
+    fn title(&self) -> &'static str {
+        "계수 및 명중 계산기"
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: point(px(120.), px(80.)),
+                size: size(px(1280.), px(900.)),
+            })),
+            titlebar: Some(TitlebarOptions {
+                title: Some("계수 및 명중 계산기".into()),
+                ..Default::default()
+            }),
+            window_min_size: Some(size(px(960.), px(560.))),
+            ..Default::default()
+        };
+        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+            cx.new(|cx| CoefficientView::new(window, cx))
+        })?;
+        Ok(handle)
+    }
+}
+
+/// 이름 입력·확인 창
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Modal {
+    Add,
+    Rename,
+    Delete,
+    /// "최소 1개는 유지해야 합니다."
+    KeepOne,
+}
+
+#[derive(Clone, Copy)]
+enum Slot {
+    Stat(usize),
+    Bonus(usize),
+    Row(usize, usize),
+    Search,
+}
+
+pub struct CoefficientView {
+    tools: Rc<dyn ProfileTools>,
+    catalog: Rc<Catalog>,
+    effects: HashMap<String, (f64, f64)>,
+    buff_presets: Option<String>,
+    /// 도핑 선택지 (값, 이름)
+    pub buffs: Vec<(String, String)>,
+    pub presets: Presets,
+    /// 프리셋을 읽은 플레이 프로필
+    profile: Option<String>,
+    pub form: Form,
+    pub stats: [Entity<InputState>; 5],
+    pub bonuses: [Entity<InputState>; 21],
+    pub rows: [[Entity<InputState>; 7]; 9],
+    /// 장비 고르기를 연 부위
+    pub picker: Option<usize>,
+    pub search: Entity<InputState>,
+    pub show_buff_info: bool,
+    pub modal: Option<Modal>,
+    pub modal_input: Entity<InputState>,
+    pub message: Option<String>,
+    _observe: Subscription,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl CoefficientView {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let mut subscriptions = Vec::new();
+        let mut input = |slot: Slot, window: &mut Window, cx: &mut Context<Self>| {
+            let state = cx.new(|cx| InputState::new(window, cx));
+            subscriptions.push(cx.subscribe_in(
+                &state,
+                window,
+                move |this, _, e: &InputEvent, _, cx| {
+                    if matches!(e, InputEvent::Change) {
+                        this.on_input(slot, cx);
+                    }
+                },
+            ));
+            state
+        };
+        let stats = std::array::from_fn(|i| input(Slot::Stat(i), window, cx));
+        let bonuses = std::array::from_fn(|i| input(Slot::Bonus(i), window, cx));
+        let rows =
+            std::array::from_fn(|p| std::array::from_fn(|f| input(Slot::Row(p, f), window, cx)));
+        let search = input(Slot::Search, window, cx);
+        let modal_input = cx.new(|cx| InputState::new(window, cx));
+        let model = RecordingModel::global(cx);
+        let observe = cx.observe_in(&model, window, |this, model, window, cx| {
+            let active = model.read(cx).active.clone();
+            if active != this.profile {
+                this.reload(window, cx);
+            }
+        });
+        let mut view = Self {
+            tools: profile_tools::tools(cx),
+            catalog: Rc::new(st::catalog(DICTIONARY_JSON)),
+            effects: st::buff_effects(BUFFS_JSON),
+            buff_presets: None,
+            buffs: Vec::new(),
+            presets: Presets::load(|_| None),
+            profile: None,
+            form: Form::default(),
+            stats,
+            bonuses,
+            rows,
+            picker: None,
+            search,
+            show_buff_info: true,
+            modal: None,
+            modal_input,
+            message: None,
+            _observe: observe,
+            _subscriptions: subscriptions,
+        };
+        view.reload(window, cx);
+        view
+    }
+
+    /// 지금 프로필의 프리셋으로 다시 연다 (`initBuffPresets` + `initProfiles`).
+    pub fn reload(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let tools = self.tools.clone();
+        self.profile = tools.profile(cx);
+        self.buff_presets = tools.get(st::BUFF_PRESETS_KEY, cx);
+        self.buffs = st::buff_options(self.buff_presets.as_deref());
+        let stored: HashMap<&str, Option<String>> = [st::PROFILES_KEY, st::LAST_KEY, st::SAVE_KEY]
+            .into_iter()
+            .map(|k| (k, tools.get(k, cx)))
+            .collect();
+        self.presets = Presets::load(|k| stored.get(k).cloned().flatten());
+        self.form = self.presets.open(&self.catalog, &self.buffs);
+        self.picker = None;
+        self.modal = None;
+        self.sync_inputs(window, cx);
+        cx.notify();
+    }
+
+    fn sync_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for (state, v) in self.stats.iter().zip(&self.form.stats) {
+            let v = v.clone();
+            state.update(cx, |s, cx| s.set_value(v, window, cx));
+        }
+        for (state, v) in self.bonuses.iter().zip(&self.form.bonuses) {
+            let v = v.clone();
+            state.update(cx, |s, cx| s.set_value(v, window, cx));
+        }
+        for p in 0..PARTS.len() {
+            self.sync_row(p, window, cx);
+        }
+    }
+
+    fn sync_row(&mut self, p: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let r = &self.form.rows[p];
+        let values = [
+            &r.base_main,
+            &r.base_sub,
+            &r.base_dex,
+            &r.upg_main,
+            &r.upg_sub,
+            &r.abil_stat,
+            &r.abil_hit,
+        ]
+        .map(|v| v.clone());
+        for (state, v) in self.rows[p].iter().zip(values) {
+            state.update(cx, |s, cx| s.set_value(v, window, cx));
+        }
+    }
+
+    fn on_input(&mut self, slot: Slot, cx: &mut Context<Self>) {
+        let read = |s: &Entity<InputState>, cx: &App| sanitize_number(&s.read(cx).value());
+        match slot {
+            Slot::Stat(i) => self.form.stats[i] = read(&self.stats[i], cx),
+            Slot::Bonus(i) => self.form.bonuses[i] = read(&self.bonuses[i], cx),
+            Slot::Row(p, f) => {
+                let v = read(&self.rows[p][f], cx);
+                let r = &mut self.form.rows[p];
+                *[
+                    &mut r.base_main,
+                    &mut r.base_sub,
+                    &mut r.base_dex,
+                    &mut r.upg_main,
+                    &mut r.upg_sub,
+                    &mut r.abil_stat,
+                    &mut r.abil_hit,
+                ][f] = v;
+            }
+            Slot::Search => {
+                cx.notify();
+                return;
+            }
+        }
+        self.save(cx);
+    }
+
+    fn apply(&mut self, changes: Vec<st::Change>, cx: &mut Context<Self>) {
+        if changes.is_empty() {
+            return;
+        }
+        let tools = self.tools.clone();
+        self.message = tools.apply(&changes, cx).err();
+    }
+
+    /// 지금 입력을 지금 프리셋에 저장한다.
+    fn save(&mut self, cx: &mut Context<Self>) {
+        let changes = self.presets.save_current(&st::capture(&self.form));
+        self.apply(changes, cx);
+        cx.notify();
+    }
+
+    pub fn output(&self) -> Output {
+        let ids = st::buff_ids(self.buff_presets.as_deref(), &self.form.buff_preset);
+        let totals = core::buff_totals(ids.iter().map(String::as_str), |id| {
+            self.effects.get(id).copied()
+        });
+        core::calculate(&self.form, &totals)
+    }
+
+    pub fn set_attack(&mut self, t: AttackType, window: &mut Window, cx: &mut Context<Self>) {
+        self.form.set_attack(t);
+        for p in 0..PARTS.len() {
+            self.sync_row(p, window, cx);
+        }
+        self.save(cx);
+    }
+
+    pub fn set_buff_preset(&mut self, id: String, cx: &mut Context<Self>) {
+        self.form.buff_preset = id;
+        self.save(cx);
+    }
+
+    pub fn set_core(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.form.main_core = id.to_string();
+        self.save(cx);
+    }
+
+    pub fn toggle_buff_info(&mut self, cx: &mut Context<Self>) {
+        self.show_buff_info = !self.show_buff_info;
+        cx.notify();
+    }
+
+    // ---------- 장비 ----------
+
+    pub fn open_picker(&mut self, part: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.picker = (self.picker != Some(part)).then_some(part);
+        self.search.update(cx, |s, cx| s.set_value("", window, cx));
+        cx.notify();
+    }
+
+    /// 고르기 목록: (묶음, 장비 번호, 장비). 검색어로 거른다.
+    pub fn choices(&self, part: usize, cx: &App) -> Vec<(&str, usize, &Gear)> {
+        let query = self.search.read(cx).value().to_string();
+        self.catalog.parts[part]
+            .iter()
+            .flat_map(|(group, gears)| gears.iter().map(move |g| (group.as_str(), g)))
+            .enumerate()
+            .filter(|(_, (group, g))| core::matches_search(&g.item.name, group, &query))
+            .map(|(i, (group, g))| (group, i, g))
+            .collect()
+    }
+
+    /// 장비를 고른다 (`None`이면 장착 안함). `index`는 [`Self::choices`]의 장비 번호.
+    pub fn pick_gear(
+        &mut self,
+        part: usize,
+        index: Option<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let gear = index.and_then(|i| self.catalog.options(part).nth(i).cloned());
+        self.set_gear(part, gear, window, cx);
+        self.picker = None;
+    }
+
+    fn set_gear(
+        &mut self,
+        part: usize,
+        gear: Option<Gear>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let t = self.form.attack;
+        self.form.rows[part].set_gear(gear, t);
+        self.sync_row(part, window, cx);
+        self.save(cx);
+    }
+
+    /// 장비 사전에서 넘긴 장비를 넣는다 (`applyEquipmentFromDic`).
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub fn apply_dictionary_item(
+        &mut self,
+        item: &Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some((part, gear)) = st::dictionary_pick(&self.catalog, item) {
+            self.set_gear(part, Some(gear), window, cx);
+        }
+    }
+
+    // ---------- 계산 프리셋 ----------
+
+    fn after_switch(&mut self, ok: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if ok {
+            let id = self.presets.current.clone();
+            self.form = st::restore(
+                self.presets.data(&id),
+                self.form.attack,
+                &self.catalog,
+                &self.buffs,
+            );
+            self.presets.mark_rendered(&st::capture(&self.form));
+            self.sync_inputs(window, cx);
+        }
+        cx.notify();
+    }
+
+    pub fn switch_preset(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let (ok, changes) = self.presets.switch(id, &st::capture(&self.form));
+        self.apply(changes, cx);
+        self.after_switch(ok, window, cx);
+    }
+
+    pub fn ask(&mut self, modal: Modal, window: &mut Window, cx: &mut Context<Self>) {
+        let modal = match modal {
+            Modal::Delete if self.presets.profiles.len() <= 1 => Modal::KeepOne,
+            m => m,
+        };
+        let text = match modal {
+            Modal::Rename => self
+                .presets
+                .entries()
+                .into_iter()
+                .find(|(id, _)| *id == self.presets.current)
+                .map(|(_, n)| n)
+                .unwrap_or_default(),
+            _ => String::new(),
+        };
+        self.modal_input
+            .update(cx, |s, cx| s.set_value(text, window, cx));
+        self.modal = Some(modal);
+        cx.notify();
+    }
+
+    pub fn cancel_modal(&mut self, cx: &mut Context<Self>) {
+        self.modal = None;
+        cx.notify();
+    }
+
+    pub fn confirm_modal(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(modal) = self.modal.take() else {
+            return;
+        };
+        let name = self.modal_input.read(cx).value().trim().to_string();
+        let data = st::capture(&self.form);
+        match modal {
+            Modal::Add if !name.is_empty() => {
+                let changes = self.presets.add(&name, now_ms(), &data);
+                self.apply(changes, cx);
+                self.after_switch(true, window, cx);
+            }
+            Modal::Rename if !name.is_empty() => {
+                let id = self.presets.current.clone();
+                let same = self
+                    .presets
+                    .entries()
+                    .iter()
+                    .any(|(i, n)| *i == id && *n == name);
+                if !same {
+                    let changes = self.presets.rename(&id, &name);
+                    self.apply(changes, cx);
+                }
+            }
+            Modal::Delete => {
+                let id = self.presets.current.clone();
+                let changes = self.presets.delete(&id, &data);
+                let ok = !changes.is_empty();
+                self.apply(changes, cx);
+                self.after_switch(ok, window, cx);
+            }
+            _ => {}
+        }
+        cx.notify();
+    }
+}
+
+impl Render for CoefficientView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        view::render(self, window, cx)
+    }
+}

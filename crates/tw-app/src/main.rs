@@ -25,6 +25,7 @@ mod launcher_board;
 mod notify;
 mod overlay;
 mod platform;
+mod profile_tools;
 mod profiles_source;
 mod recording;
 mod settings_source;

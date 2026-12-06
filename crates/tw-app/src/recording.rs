@@ -566,6 +566,9 @@ pub fn init(data_dir: &Path, cx: &mut App) {
             cx.set_global(crate::settings_source::SettingsSourceHandle(Rc::new(
                 crate::settings_source::EngineSettings,
             )));
+            cx.set_global(crate::profile_tools::ProfileToolsHandle(Rc::new(
+                crate::profile_tools::EngineTools,
+            )));
             Some(e)
         }
         Err(e) => {

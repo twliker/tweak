@@ -13,6 +13,7 @@ pub mod chat_settings;
 pub mod chatlog;
 pub mod checklist;
 pub mod checklist_mutation;
+pub mod coefficient_storage;
 pub mod device_config;
 pub mod diary;
 pub mod evolution_storage;
