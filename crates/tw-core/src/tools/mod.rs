@@ -3,6 +3,8 @@
 pub mod coefficient;
 pub mod evolution;
 pub mod hunting_exp;
+pub mod lumina;
+pub mod lumina_vision;
 pub mod magic_stone;
 pub mod relic;
 pub mod thesis_core;

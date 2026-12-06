@@ -8211,6 +8211,7 @@ dependencies = [
 name = "tw-core"
 version = "0.0.1"
 dependencies = [
+ "image",
  "regex",
  "serde_json",
  "unicode-normalization",

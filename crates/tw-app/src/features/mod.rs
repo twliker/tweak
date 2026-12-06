@@ -22,6 +22,7 @@ pub mod launcher_hint;
 #[cfg(test)]
 mod launcher_tests;
 pub mod launcher_view;
+pub mod lumina;
 pub mod magic_stone;
 pub mod profile_select;
 pub mod profiles;
@@ -70,6 +71,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(evolution::EvolutionCalculator);
     registry.register(thesis_core::ThesisCoreCalculator);
     registry.register(coefficient::CoefficientCalculator);
+    registry.register(lumina::LuminaCorridor);
     registry.register(magic_stone::MagicStoneCalculator);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
