@@ -27,6 +27,7 @@ pub mod lumina;
 pub mod magic_stone;
 pub mod profile_select;
 pub mod profiles;
+pub mod qte;
 pub mod relic;
 pub mod settings;
 pub mod sidebar;
@@ -76,6 +77,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(lumina::LuminaCorridor);
     registry.register(siena::SienaAura);
     registry.register(equipment_sim::EquipmentSimulator);
+    registry.register(qte::QteChallenge);
     registry.register(magic_stone::MagicStoneCalculator);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);

@@ -1,0 +1,650 @@
+//! QTE 챌린지 창 그리기.
+
+use std::f32::consts::PI;
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::tools::qte::{ACHIEVEMENTS, Hit, Mode, Overlay, PRACTICE_SPEEDS, Round};
+
+use super::QteView;
+use crate::theme::{alpha, tw};
+use crate::widgets::icon;
+
+type Cx<'a> = Context<'a, QteView>;
+
+/// 판 크기 (기존 240 단위 그림을 1.25배)
+const STAGE: f32 = 300.;
+const SCALE: f32 = STAGE / 240.;
+
+fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
+    SharedString::from(format!("{prefix}-{id}"))
+}
+
+fn panel() -> Div {
+    div()
+        .p(px(12.))
+        .rounded(px(12.))
+        .bg(alpha(tw::WHITE, 0.03))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+}
+
+fn small_label(text: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(px(9.5))
+        .font_weight(FontWeight::BLACK)
+        .text_color(rgb(tw::SLATE_500))
+        .child(text.into())
+}
+
+fn side_title(title: &str, sub: &str) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .child(
+            div()
+                .text_size(px(13.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_200))
+                .child(title.to_string()),
+        )
+        .child(small_label(sub.to_string()))
+}
+
+/// 12시를 0도로 시계 방향
+fn at(center: Point<Pixels>, r: f32, deg: f32) -> Point<Pixels> {
+    let a = deg * PI / 180.;
+    point(center.x + px(r * a.sin()), center.y - px(r * a.cos()))
+}
+
+fn arc_path(center: Point<Pixels>, r: f32, start: f32, sweep: f32, width: f32) -> Option<Path> {
+    if sweep <= 0. {
+        return None;
+    }
+    let steps = ((sweep / 2.).ceil() as usize).max(2);
+    let mut b = PathBuilder::stroke(px(width));
+    b.move_to(at(center, r, start));
+    for i in 1..=steps {
+        b.line_to(at(center, r, start + sweep * i as f32 / steps as f32));
+    }
+    b.build().ok()
+}
+
+/// 판 그림 (바탕 고리, 안내 고리, 파란색·노란색 구간, 바늘)
+fn dial(round: Option<Round>, needle: f32) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let c = bounds.center();
+            if let Some(p) = arc_path(c, 98. * SCALE, 0., 360., 18. * SCALE) {
+                window.paint_path(p, alpha(tw::SLATE_800, 0.95));
+            }
+            if let Some(p) = arc_path(c, 82. * SCALE, 0., 360., 3. * SCALE) {
+                window.paint_path(p, alpha(tw::CYAN_400, 0.15));
+            }
+            if let Some(r) = round {
+                if let Some(p) = arc_path(
+                    c,
+                    98. * SCALE,
+                    r.blue_start as f32,
+                    r.blue_sweep as f32,
+                    18. * SCALE,
+                ) {
+                    window.paint_path(p, rgb(tw::CYAN_400));
+                }
+                if let Some(p) = arc_path(
+                    c,
+                    98. * SCALE,
+                    r.yellow_start as f32,
+                    r.yellow_sweep as f32,
+                    18. * SCALE,
+                ) {
+                    window.paint_path(p, rgb(tw::YELLOW_400));
+                }
+            }
+            let mut b = PathBuilder::stroke(px(4. * SCALE));
+            b.move_to(at(c, 12. * SCALE, needle));
+            b.line_to(at(c, 106. * SCALE, needle));
+            if let Ok(p) = b.build() {
+                window.paint_path(p, rgb(tw::SLATE_100));
+            }
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size(px(STAGE))
+}
+
+fn hud_cell(id: &'static str, label: &str, value: String, color: u32) -> impl IntoElement + use<> {
+    div()
+        .flex_1()
+        .px(px(10.))
+        .py(px(6.))
+        .rounded(px(9.))
+        .bg(alpha(tw::SLATE_900, 0.7))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.06))
+        .child(small_label(label.to_string()))
+        .child(
+            div()
+                .id(id)
+                .text_size(px(17.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(color))
+                .child(value)
+                .test_support(),
+        )
+}
+
+fn header(view: &QteView, cx: &mut Cx) -> Div {
+    let mode = view.game.mode;
+    let tab = |id: &'static str, label: &'static str, m: Mode, cx: &mut Cx| {
+        let active = mode == m;
+        div()
+            .id(id)
+            .px(px(12.))
+            .py(px(5.))
+            .rounded(px(7.))
+            .cursor_pointer()
+            .text_size(px(12.))
+            .font_weight(FontWeight::BLACK)
+            .when(active, |d| {
+                d.bg(alpha(tw::CYAN_400, 0.14))
+                    .text_color(rgb(tw::CYAN_400))
+            })
+            .when(!active, |d| {
+                d.text_color(rgb(tw::SLATE_500))
+                    .hover(|s| s.bg(alpha(tw::WHITE, 0.04)).text_color(rgb(tw::SLATE_300)))
+            })
+            .child(label)
+            .on_click(cx.listener(move |this, _, _, cx| this.switch_mode(m, cx)))
+            .test_support()
+    };
+    let sound_on = view.game.records.sound_enabled;
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .px(px(16.))
+        .py(px(10.))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .child(icon("crosshair", 20., tw::CYAN_400))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .text_size(px(15.))
+                                .font_weight(FontWeight::BLACK)
+                                .child("QTE 챌린지"),
+                        )
+                        .child(small_label("ONE ROTATION · LEFT CLICK")),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap(px(4.))
+                        .ml(px(10.))
+                        .p(px(3.))
+                        .rounded(px(9.))
+                        .bg(alpha(tw::SLATE_900, 0.8))
+                        .child(tab("practice-tab", "실전 연습", Mode::Practice, cx))
+                        .child(tab("challenge-tab", "챌린지", Mode::Challenge, cx)),
+                ),
+        )
+        .child(
+            div()
+                .id("sound-toggle")
+                .p(px(6.))
+                .rounded(px(8.))
+                .border_1()
+                .cursor_pointer()
+                .border_color(if sound_on {
+                    alpha(tw::CYAN_400, 0.3)
+                } else {
+                    alpha(tw::WHITE, 0.1)
+                })
+                .child(icon(
+                    if sound_on { "volume-2" } else { "volume-x" },
+                    16.,
+                    if sound_on {
+                        tw::CYAN_400
+                    } else {
+                        tw::SLATE_400
+                    },
+                ))
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_sound(cx)))
+                .test_support(),
+        )
+}
+
+fn overlay_color(o: Option<Overlay>) -> u32 {
+    match o {
+        Some(Overlay::Success) => tw::CYAN_400,
+        Some(Overlay::Great) => tw::AMBER_300,
+        Some(Overlay::Fail) => tw::ROSE_300,
+        Some(Overlay::Ready) | None => tw::VIOLET_300,
+    }
+}
+
+fn hit_colors(h: Hit) -> (u32, u32) {
+    match h {
+        Hit::Success => (tw::CYAN_400, tw::CYAN_400),
+        Hit::Great => (tw::AMBER_200, tw::AMBER_500),
+        Hit::Fail => (tw::ROSE_300, tw::RED_500),
+    }
+}
+
+fn play_area(view: &QteView, cx: &mut Cx) -> Div {
+    let g = &view.game;
+    let hud = g.hud();
+    let fever_on = g.fever_glow;
+    let needle = view.needle(cx) as f32;
+    let (overlay_text, overlay_style) = g.overlay.clone();
+    let border = if g.stage_failed {
+        alpha(tw::RED_500, 0.6)
+    } else if g.stage_active {
+        alpha(tw::CYAN_400, 0.45)
+    } else {
+        alpha(tw::WHITE, 0.08)
+    };
+    let stage = div()
+        .id("qte-stage")
+        .relative()
+        .size(px(STAGE))
+        .rounded_full()
+        .border_2()
+        .border_color(border)
+        .cursor_pointer()
+        .child(dial(g.round, needle))
+        .child(
+            div()
+                .absolute()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .when(overlay_style.is_some(), |d| {
+                    d.child(
+                        div()
+                            .id("round-overlay")
+                            .text_size(px(match overlay_style {
+                                Some(Overlay::Great) => 27.,
+                                Some(Overlay::Ready) => 22.,
+                                _ => 24.,
+                            }))
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(overlay_color(overlay_style)))
+                            .child(overlay_text)
+                            .test_support(),
+                    )
+                }),
+        )
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| this.press(cx)),
+        )
+        .test_support();
+    let running = g.session;
+    let mut controls = div().flex().items_center().gap(px(8.)).w(px(STAGE + 120.));
+    if g.mode == Mode::Practice {
+        let enabled = g.speed_enabled();
+        controls = controls.child(
+            div()
+                .flex()
+                .gap(px(4.))
+                .children(PRACTICE_SPEEDS.iter().map(|&(ms, label)| {
+                    let active = g.practice_speed == ms;
+                    div()
+                        .id(sid("speed", ms as u32))
+                        .px(px(8.))
+                        .py(px(6.))
+                        .rounded(px(7.))
+                        .border_1()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .when(active, |d| {
+                            d.border_color(alpha(tw::CYAN_400, 0.4))
+                                .text_color(rgb(tw::CYAN_400))
+                                .bg(alpha(tw::CYAN_400, 0.08))
+                        })
+                        .when(!active, |d| {
+                            d.border_color(alpha(tw::WHITE, 0.1))
+                                .text_color(rgb(tw::SLATE_400))
+                        })
+                        .when(!enabled, |d| d.opacity(0.45))
+                        .when(enabled, |d| {
+                            d.cursor_pointer()
+                                .on_click(cx.listener(move |this, _, _, cx| this.set_speed(ms, cx)))
+                        })
+                        .child(label)
+                        .test_support()
+                })),
+        );
+    }
+    controls = controls.child(if running {
+        div()
+            .id("stop-button")
+            .flex_1()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(6.))
+            .py(px(8.))
+            .rounded(px(9.))
+            .border_1()
+            .border_color(alpha(tw::SLATE_400, 0.15))
+            .bg(alpha(tw::SLATE_800, 0.75))
+            .text_color(rgb(tw::SLATE_400))
+            .text_size(px(12.5))
+            .font_weight(FontWeight::BLACK)
+            .cursor_pointer()
+            .child(icon("square", 13., tw::SLATE_400))
+            .child("중지")
+            .on_click(cx.listener(|this, _, _, cx| this.stop(cx)))
+            .test_support()
+    } else {
+        div()
+            .id("start-button")
+            .flex_1()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(6.))
+            .py(px(8.))
+            .rounded(px(9.))
+            .bg(rgb(tw::BLUE_600))
+            .text_color(rgb(tw::WHITE))
+            .text_size(px(12.5))
+            .font_weight(FontWeight::BLACK)
+            .cursor_pointer()
+            .child(icon("play", 14., tw::WHITE))
+            .child(g.start_label())
+            .on_click(cx.listener(|this, _, _, cx| this.start(cx)))
+            .test_support()
+    });
+    let history = g.history_labels();
+    let history_row = div()
+        .id("recent-history")
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .flex_wrap()
+        .child(small_label("최근 판정"))
+        .when(history.is_empty(), |d| {
+            d.child(
+                div()
+                    .text_size(px(10.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_600))
+                    .child("아직 판정 기록이 없습니다."),
+            )
+        })
+        .children(history.into_iter().enumerate().map(|(i, (h, label))| {
+            let (fg, bg) = hit_colors(h);
+            div()
+                .id(sid("history", i))
+                .px(px(6.))
+                .py(px(2.))
+                .rounded(px(6.))
+                .bg(alpha(bg, 0.13))
+                .text_color(rgb(fg))
+                .text_size(px(10.))
+                .font_weight(FontWeight::BLACK)
+                .child(label)
+                .test_support()
+        }))
+        .test_support();
+    panel()
+        .flex_1()
+        .items_center()
+        .gap(px(12.))
+        .when(fever_on, |d| d.border_color(alpha(tw::AMBER_400, 0.45)))
+        .child(
+            div()
+                .flex()
+                .gap(px(6.))
+                .w_full()
+                .child(hud_cell("score-value", "SCORE", hud.score, tw::CYAN_400))
+                .child(hud_cell("combo-value", "COMBO", hud.combo, tw::AMBER_400))
+                .child(hud_cell("life-value", "LIFE", hud.life, tw::ROSE_300))
+                .child(hud_cell("stage-value", "STAGE", hud.stage, tw::SLATE_100))
+                .child(hud_cell("round-value", "ROUND", hud.round, tw::SLATE_100)),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .w(px(STAGE + 120.))
+                .child(
+                    div()
+                        .w(px(44.))
+                        .text_size(px(9.5))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::AMBER_400))
+                        .child("FEVER"),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .h(px(6.))
+                        .rounded_full()
+                        .bg(alpha(tw::SLATE_950, 0.72))
+                        .child(
+                            div()
+                                .id("fever-fill")
+                                .h_full()
+                                .rounded_full()
+                                .bg(rgb(tw::AMBER_400))
+                                .w(relative((hud.fever_fill / 100.) as f32))
+                                .test_support(),
+                        ),
+                )
+                .child(
+                    div()
+                        .id("fever-rounds")
+                        .min_w(px(48.))
+                        .text_size(px(10.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::AMBER_300))
+                        .child(hud.fever_text)
+                        .test_support(),
+                ),
+        )
+        .child(stage)
+        .child(
+            div()
+                .id("round-caption")
+                .flex()
+                .flex_col()
+                .items_center()
+                .min_h(px(40.))
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::SLATE_200))
+                        .child(g.caption.0.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.5))
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(g.caption.1.clone()),
+                )
+                .test_support(),
+        )
+        .child(controls)
+        .child(history_row)
+        .when_some(view.message.clone(), |d, m| {
+            d.child(
+                div()
+                    .id("save-error")
+                    .text_size(px(11.))
+                    .text_color(rgb(tw::RED_400))
+                    .child(m)
+                    .test_support(),
+            )
+        })
+}
+
+fn aside(view: &QteView) -> Div {
+    let r = &view.game.records;
+    let texts = r.texts();
+    let unlocked = r.achievements();
+    let record = |id: &'static str, label: &str, value: String| {
+        div()
+            .flex_1()
+            .min_w(px(110.))
+            .p(px(8.))
+            .rounded(px(9.))
+            .bg(alpha(tw::SLATE_900, 0.7))
+            .child(small_label(label.to_string()))
+            .child(
+                div()
+                    .id(id)
+                    .text_size(px(18.))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(tw::SLATE_100))
+                    .child(value)
+                    .test_support(),
+            )
+    };
+    let [best, combo, stage, rate] = texts;
+    let (guide_title, strong, rest) = view.game.guide();
+    let rule = |color: u32, text: &'static str| {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .text_size(px(10.5))
+            .text_color(rgb(tw::SLATE_400))
+            .child(div().size(px(8.)).rounded_full().bg(rgb(color)))
+            .child(text)
+    };
+    div()
+        .w(px(300.))
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .child(
+            panel()
+                .child(side_title("개인 기록", "LOCAL RECORD"))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(6.))
+                        .child(record("best-score", "최고 점수", best))
+                        .child(record("best-combo", "최대 콤보", combo))
+                        .child(record("best-stage", "최고 스테이지", stage))
+                        .child(record("great-rate", "대성공률", rate)),
+                ),
+        )
+        .child(
+            panel()
+                .child(side_title("도전과제", "ACHIEVEMENTS"))
+                .children(ACHIEVEMENTS.iter().zip(unlocked).enumerate().map(
+                    |(i, (&(name, desc, ic), on))| {
+                        div()
+                            .id(sid("achievement", i))
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .p(px(7.))
+                            .rounded(px(9.))
+                            .border_1()
+                            .when(on, |d| {
+                                d.border_color(alpha(tw::YELLOW_400, 0.18))
+                                    .bg(alpha(tw::AMBER_500, 0.07))
+                            })
+                            .when(!on, |d| d.border_color(alpha(tw::WHITE, 0.05)))
+                            .child(icon(
+                                ic,
+                                16.,
+                                if on { tw::YELLOW_400 } else { tw::SLATE_600 },
+                            ))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .child(
+                                        div()
+                                            .text_size(px(11.5))
+                                            .font_weight(FontWeight::BLACK)
+                                            .text_color(rgb(if on {
+                                                tw::SLATE_300
+                                            } else {
+                                                tw::SLATE_600
+                                            }))
+                                            .child(name),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_size(px(10.))
+                                            .text_color(rgb(tw::SLATE_500))
+                                            .child(desc),
+                                    ),
+                            )
+                            .test_support()
+                    },
+                )),
+        )
+        .child(
+            panel()
+                .child(side_title(guide_title, "HOW TO PLAY"))
+                .child(rule(tw::CYAN_400, "파란색 영역 좌클릭: 일반 성공"))
+                .child(rule(tw::YELLOW_400, "노란색 영역 좌클릭: 대성공"))
+                .child(rule(tw::RED_400, "영역 밖 클릭 또는 한 바퀴 초과: 실패"))
+                .child(
+                    div()
+                        .id("mode-description")
+                        .text_size(px(10.5))
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(tw::SLATE_300))
+                                .child(strong),
+                        )
+                        .child(rest)
+                        .test_support(),
+                ),
+        )
+}
+
+pub fn render(view: &mut QteView, _window: &mut Window, cx: &mut Cx) -> impl IntoElement + use<> {
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .bg(rgb(0x0b1020))
+        .text_color(rgb(tw::SLATE_200))
+        .child(header(view, cx))
+        .child(
+            div()
+                .id("qte-body")
+                .flex_1()
+                .overflow_y_scroll()
+                .p(px(14.))
+                .flex()
+                .gap(px(12.))
+                .items_start()
+                .child(play_area(view, cx))
+                .child(aside(view)),
+        )
+}

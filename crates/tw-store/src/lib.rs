@@ -20,6 +20,7 @@ pub mod evolution_storage;
 mod js;
 mod json_file;
 pub mod launcher_settings;
+pub mod qte_storage;
 
 /// 기존 앱 `JSON.stringify`와 같은 표기 (테스트·진단용).
 #[doc(hidden)]
