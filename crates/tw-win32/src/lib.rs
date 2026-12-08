@@ -7,6 +7,8 @@ mod events;
 #[cfg(windows)]
 mod files;
 #[cfg(windows)]
+mod http;
+#[cfg(windows)]
 mod local_time;
 #[cfg(windows)]
 mod locator;
@@ -29,6 +31,8 @@ mod zorder;
 pub use events::{PlatformEvent, PlatformEvents};
 #[cfg(windows)]
 pub use files::Win32FileIdentity;
+#[cfg(windows)]
+pub use http::{HttpResponse, http_get};
 #[cfg(windows)]
 pub use local_time::SystemLocalOffset;
 #[cfg(windows)]

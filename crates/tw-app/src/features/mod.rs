@@ -14,6 +14,7 @@ pub mod digsite_hud;
 pub mod dock;
 pub mod equipment_dic;
 pub mod equipment_sim;
+pub mod eta_ranking;
 pub mod evolution;
 pub mod field_alert;
 pub mod hud;
@@ -86,6 +87,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     }
     registry.register(equipment_sim::EquipmentSimulator);
     registry.register(qte::QteChallenge);
+    registry.register(eta_ranking::EtaRanking);
     registry.register(magic_stone::MagicStoneCalculator);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);

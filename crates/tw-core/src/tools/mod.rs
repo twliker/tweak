@@ -4,6 +4,7 @@ pub mod buff_book;
 pub mod coefficient;
 pub mod equipment_dic;
 pub mod equipment_sim;
+pub mod eta_ranking;
 pub mod evolution;
 pub mod hunting_exp;
 pub mod lumina;
