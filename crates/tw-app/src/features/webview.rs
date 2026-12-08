@@ -10,13 +10,11 @@
 use std::num::NonZeroIsize;
 
 use gpui_kit::*;
-use raw_window_handle::{
-    HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle,
-};
 use wry::dpi::{LogicalPosition, LogicalSize};
 use wry::{Rect, WebView, WebViewBuilder};
 
 use crate::feature::{Feature, FeatureId};
+use crate::features::web_tool::ParentHwnd;
 use crate::{platform, theme};
 
 pub const ID: FeatureId = FeatureId("gpui-kit-page");
@@ -92,17 +90,6 @@ pub fn open(url: &str, cx: &mut App) -> Result<AnyWindowHandle> {
     })
     .detach();
     Ok(handle)
-}
-
-/// 이미 만든 GPUI 창의 HWND를 wry에 부모로 넘기기 위한 래퍼.
-struct ParentHwnd(NonZeroIsize);
-
-impl HasWindowHandle for ParentHwnd {
-    fn window_handle(&self) -> std::result::Result<WindowHandle<'_>, HandleError> {
-        let raw = RawWindowHandle::Win32(Win32WindowHandle::new(self.0));
-        // SAFETY: 이 HWND의 창은 WebView를 소유한 WebPage보다 오래 산다.
-        Ok(unsafe { WindowHandle::borrow_raw(raw) })
-    }
 }
 
 struct WebPage {

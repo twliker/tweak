@@ -150,6 +150,12 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleEquipmentDic => Target::Feature(features::equipment_dic::ID),
         MenuAction::ToggleBuffs => Target::Feature(features::buff_book::ID),
         MenuAction::ToggleEquipmentSimulator => Target::Feature(features::equipment_sim::ID),
+        MenuAction::ToggleUniformColor => {
+            Target::Feature(FeatureId(tw_core::tools::web_tool::UNIFORM_COLOR.id))
+        }
+        MenuAction::ToggleSwordEnhance => {
+            Target::Feature(FeatureId(tw_core::tools::web_tool::SWORD_ENHANCE.id))
+        }
         MenuAction::ToggleQteChallenge => Target::Feature(features::qte::ID),
         MenuAction::ToggleCoefficientCalculator => Target::Feature(features::coefficient::ID),
         MenuAction::ToggleEvolutionCalculator => Target::Feature(features::evolution::ID),
@@ -271,6 +277,8 @@ mod tests {
                 "relic-calculator-btn",
                 "equipment-simulator-btn",
                 "siena-aura-btn",
+                "uniform-color-btn",
+                "sword-enhance-btn",
                 "qte-challenge-btn",
                 "lumina-corridor-btn",
                 "xp-hud-btn",

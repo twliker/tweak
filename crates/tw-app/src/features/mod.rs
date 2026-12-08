@@ -36,6 +36,7 @@ pub mod sidebar;
 pub mod siena;
 pub mod thesis_core;
 pub mod today_summary;
+pub mod web_tool;
 pub mod webview;
 pub mod xp_detail;
 pub mod xp_view;
@@ -80,6 +81,9 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(siena::SienaAura);
     registry.register(equipment_dic::EquipmentDictionary);
     registry.register(buff_book::BuffBook);
+    for tool in tw_core::tools::web_tool::TOOLS {
+        registry.register(web_tool::WebToolFeature(tool));
+    }
     registry.register(equipment_sim::EquipmentSimulator);
     registry.register(qte::QteChallenge);
     registry.register(magic_stone::MagicStoneCalculator);
