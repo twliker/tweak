@@ -159,6 +159,7 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleQteChallenge => Target::Feature(features::qte::ID),
         MenuAction::ToggleEtaRanking => Target::Feature(features::eta_ranking::ID),
         MenuAction::ToggleHuntingPathSimulator => Target::Feature(features::hunting_path::ID),
+        MenuAction::ToggleWelcomeGuide => Target::Feature(features::docs::GUIDE_ID),
         MenuAction::ToggleCoefficientCalculator => Target::Feature(features::coefficient::ID),
         MenuAction::ToggleEvolutionCalculator => Target::Feature(features::evolution::ID),
         MenuAction::ToggleThesisCoreCalculator => Target::Feature(features::thesis_core::ID),
@@ -292,7 +293,8 @@ mod tests {
                 "profiles-btn",
                 "chat-overlay-toggle-btn",
                 "click-through-btn",
-                "master-mute-btn"
+                "master-mute-btn",
+                "welcome-guide-btn"
             ]
         );
     }

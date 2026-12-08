@@ -22,6 +22,7 @@ mod icons;
 mod import_flow;
 mod import_host;
 mod launcher_board;
+mod links;
 mod notify;
 mod overlay;
 mod platform;
@@ -132,13 +133,15 @@ fn main() {
             }
             // 가져오기 결과를 아직 보지 않았거나, 처음 쓰는데 기존 앱 데이터가 있으면 마법사를 연다.
             let unseen = import_flow::load_result(&data).is_some_and(|r| !r.seen);
-            if unseen
+            let wizard = unseen
                 || (fresh
                     && import_host::ImportHost::sources(&*import_host)
                         .iter()
-                        .any(|s| s.has_database))
-            {
+                        .any(|s| s.has_database));
+            if wizard {
                 commands::run(Command::OpenFeature(features::import_wizard::ID), cx);
             }
+            // 처음이면 사용 가이드, 아니면 확인하지 않은 업데이트 안내 (마법사와 겹치면 다음에)
+            features::docs::open_on_startup(wizard, cx);
         });
 }

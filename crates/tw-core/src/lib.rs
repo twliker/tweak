@@ -7,6 +7,7 @@ pub mod buff_display;
 pub mod chat;
 pub mod chat_feed;
 pub mod diary_view;
+pub mod docs;
 pub mod field_hud_display;
 pub mod files;
 pub mod game;

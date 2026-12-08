@@ -49,6 +49,13 @@ impl AppSettings {
         &cx.global::<AppSettings>().settings
     }
 
+    /// 지금 단축키. 설정을 아직 열지 않았으면(화면 테스트) 기본값.
+    pub fn hotkeys(cx: &App) -> Vec<(tw_core::hotkey::HotkeyAction, tw_core::hotkey::KeyChord)> {
+        cx.try_global::<AppSettings>()
+            .map(|s| s.settings.hotkeys.clone())
+            .unwrap_or_else(tw_core::hotkey::default_bindings)
+    }
+
     pub fn load_notice(cx: &App) -> Option<&str> {
         cx.global::<AppSettings>().load_notice.as_deref()
     }

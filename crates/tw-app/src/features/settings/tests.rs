@@ -281,6 +281,10 @@ fn data_tab_opens_import_and_profiles(cx: &mut TestAppContext) {
     assert!(open(cx, crate::features::profiles::ID));
     click(cx, handle, &["tab-about"]);
     assert!(visible(cx, handle, "app-version"));
+    click(cx, handle, &["open-guide"]);
+    assert!(open(cx, crate::features::docs::GUIDE_ID));
+    click(cx, handle, &["open-notice"]);
+    assert!(open(cx, crate::features::docs::NOTICE_ID));
 }
 
 // ---- 단축키 (이전 설정 화면에서 옮긴 테스트) ----

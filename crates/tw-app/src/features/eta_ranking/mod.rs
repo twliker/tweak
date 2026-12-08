@@ -18,7 +18,6 @@ mod view;
 mod tests;
 
 use std::path::Path;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -27,6 +26,7 @@ use tw_core::tools::eta_ranking::{self as core, Board, Loaded, Snapshot};
 use tw_store::eta_ranking::{self as store, CacheFile};
 
 use crate::feature::{Feature, FeatureId};
+use crate::links::open_link;
 
 pub const ID: FeatureId = FeatureId("eta-ranking");
 
@@ -176,31 +176,6 @@ fn data(cx: &App) -> Arc<dyn EtaData> {
     cx.try_global::<EtaDataHandle>()
         .map(|h| h.0.clone())
         .unwrap_or_else(|| Arc::new(WebData::new(None)))
-}
-
-/// 링크 열기
-pub type OpenLink = Rc<dyn Fn(&str) -> Result<(), String>>;
-
-/// 링크를 여는 길 (없으면 기본 브라우저)
-pub struct LinkOpenerHandle(pub OpenLink);
-
-impl Global for LinkOpenerHandle {}
-
-fn open_link(url: &str, cx: &App) -> Result<(), String> {
-    match cx.try_global::<LinkOpenerHandle>() {
-        Some(h) => (h.0)(url),
-        None => system_open(url),
-    }
-}
-
-#[cfg(windows)]
-fn system_open(url: &str) -> Result<(), String> {
-    tw_win32::open_url(url)
-}
-
-#[cfg(not(windows))]
-fn system_open(_: &str) -> Result<(), String> {
-    Err("이 운영체제에서는 열 수 없습니다".into())
 }
 
 pub struct EtaRankingView {

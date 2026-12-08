@@ -93,6 +93,14 @@ pub struct SettingsView {
 }
 
 impl SettingsView {
+    /// 앱 정보의 문서 창 (사용 가이드·업데이트 안내)
+    pub fn open_doc(&mut self, id: crate::feature::FeatureId, cx: &mut Context<Self>) {
+        if let Err(e) = crate::window_registry::WindowRegistry::open(id, cx) {
+            self.message = Some((format!("창을 열지 못했습니다. {e}").into(), true));
+            cx.notify();
+        }
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let current = DeviceSettings::values(cx)
             .get("chatLogPath")

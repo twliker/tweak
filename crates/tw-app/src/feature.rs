@@ -48,6 +48,11 @@ impl FeatureRegistry {
         self.features.iter().find(|f| f.id() == id).cloned()
     }
 
+    /// 글로 된 기능 id (문서 링크 등)
+    pub fn find(&self, id: &str) -> Option<FeatureId> {
+        self.features.iter().map(|f| f.id()).find(|f| f.0 == id)
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &Rc<dyn Feature>> {
         self.features.iter()
     }

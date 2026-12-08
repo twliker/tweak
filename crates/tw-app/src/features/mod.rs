@@ -12,6 +12,7 @@ pub mod coefficient;
 pub mod diary;
 pub mod digsite_hud;
 pub mod dock;
+pub mod docs;
 pub mod equipment_dic;
 pub mod equipment_sim;
 pub mod eta_ranking;
@@ -90,6 +91,8 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(qte::QteChallenge);
     registry.register(eta_ranking::EtaRanking);
     registry.register(hunting_path::HuntingPath);
+    registry.register(docs::Guide);
+    registry.register(docs::UpdateNotice);
     registry.register(magic_stone::MagicStoneCalculator);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);

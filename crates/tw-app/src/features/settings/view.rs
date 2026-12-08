@@ -100,7 +100,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
         Tab::ChatLog => body.child(chat_log(view, cx)),
         Tab::Hotkeys => body.child(hotkeys(view, cx)),
         Tab::Data => body.child(data(view, cx)),
-        Tab::About => body.child(about(view)),
+        Tab::About => body.child(about(view, cx)),
         _ => body,
     };
     if let Some((text, error)) = view.message.clone() {
@@ -460,7 +460,7 @@ fn data(_view: &SettingsView, cx: &mut Cx) -> Div {
         )
 }
 
-fn about(view: &SettingsView) -> Div {
+fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
     card()
         .child(heading("TWeak"))
         .child(
@@ -476,4 +476,23 @@ fn about(view: &SettingsView) -> Div {
         .child(note(
             "테일즈위버 채팅 로그를 읽어 경험치·버프·숙제·모험일지를 정리해 보여 주는 도우미입니다.",
         ))
+        .child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .child(
+                    button("open-guide", "사용 가이드", false)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_doc(crate::features::docs::GUIDE_ID, cx)
+                        }))
+                        .test_support(),
+                )
+                .child(
+                    button("open-notice", "업데이트 안내", false)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_doc(crate::features::docs::NOTICE_ID, cx)
+                        }))
+                        .test_support(),
+                ),
+        )
 }

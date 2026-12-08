@@ -9,10 +9,11 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, AppContext as _, Entity, SharedString, TestAppContext};
 use tw_core::tools::eta_ranking::{self as core, Entry, List, Snapshot};
 
-use super::{EtaData, EtaDataHandle, EtaRankingView, LinkOpenerHandle, WebData, load};
+use super::{EtaData, EtaDataHandle, EtaRankingView, WebData, load};
 use crate::feature::{Feature as _, FeatureRegistry};
 use crate::features;
 use crate::launcher_board::{Target, menu_target};
+use crate::links::LinkOpenerHandle;
 
 const TODAY: &str = "2026-12-08";
 
