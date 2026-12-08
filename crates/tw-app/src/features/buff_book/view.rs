@@ -1,0 +1,840 @@
+//! 버프 백과 창 그리기.
+
+use gpui_kit::component::input::Input;
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::tools::buff_book::{self as core, Buff, CATEGORIES};
+use tw_store::buff_book::{CardKind, CreationMode, PresetCard};
+
+use super::{BuffBookView, Modal};
+use crate::assets::asset_file;
+use crate::theme::{alpha, tw};
+use crate::widgets::{button, card, icon, note};
+
+type Cx<'a> = Context<'a, BuffBookView>;
+
+fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
+    SharedString::from(format!("{prefix}-{id}"))
+}
+
+/// 합산 줄 색 (기존 `text-X-300`)
+fn total_color(name: &str) -> u32 {
+    match name {
+        "orange" => tw::ORANGE_300,
+        "blue" => tw::BLUE_400,
+        "cyan" => tw::CYAN_400,
+        "green" => tw::GREEN_500,
+        "emerald" => tw::EMERALD_400,
+        "purple" => tw::PURPLE_300,
+        _ => tw::SLATE_100,
+    }
+}
+
+/// 누를 수 없으면 흐리게 하고 누름을 붙이지 않는다.
+fn action(
+    id: SharedString,
+    icon_name: Option<&str>,
+    label: impl Into<SharedString>,
+    color: u32,
+    enabled: bool,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .gap(px(5.))
+        .px(px(10.))
+        .py(px(6.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(alpha(color, 0.4))
+        .bg(alpha(color, 0.12))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(color))
+        .when(enabled, |d| {
+            d.cursor_pointer().hover(|s| s.bg(alpha(color, 0.22)))
+        })
+        .when(!enabled, |d| d.opacity(0.4))
+        .children(icon_name.map(|n| icon(n, 13., color)))
+        .child(label.into())
+}
+
+fn header(cx: &mut Cx) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .px(px(16.))
+        .py(px(12.))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .child(icon("zap", 18., tw::AMBER_400))
+        .child(
+            div()
+                .text_size(px(16.))
+                .font_weight(FontWeight::BLACK)
+                .child("버프 백과 & 계산기"),
+        )
+        .child(note("Buff Encyclopedia"))
+        .child(div().flex_1())
+        .child(
+            div()
+                .id("close")
+                .p(px(4.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
+                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
+                .child(icon("x", 16., tw::SLATE_400)),
+        )
+}
+
+// ---------- 왼쪽: 버프 백과 ----------
+
+fn picture(buff: &Buff) -> AnyElement {
+    let inner = match asset_file(&buff.image) {
+        Some(path) => img(path)
+            .size(px(34.))
+            .object_fit(ObjectFit::Contain)
+            .into_any_element(),
+        None => icon("sparkles", 16., tw::AMBER_300).into_any_element(),
+    };
+    div()
+        .size(px(40.))
+        .flex_none()
+        .rounded(px(8.))
+        .bg(alpha(tw::BLACK, 0.4))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.06))
+        .flex()
+        .items_center()
+        .justify_center()
+        .overflow_hidden()
+        .child(inner)
+        .into_any_element()
+}
+
+fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> AnyElement {
+    let buff = &view.book.buffs[i];
+    let state = core::card_state(buff, &view.book.selected, groups);
+    let inspected = view.book.inspected.as_deref() == Some(buff.id.as_str());
+    let border = if state.selected {
+        alpha(tw::AMBER_400, 0.55)
+    } else if state.conflicting {
+        alpha(tw::SKY_400, 0.35)
+    } else {
+        alpha(tw::WHITE, 0.08)
+    };
+    let (pick_icon, pick_color) = if state.selected {
+        ("check", tw::AMBER_400)
+    } else if state.conflicting {
+        ("refresh-cw", tw::SKY_400)
+    } else {
+        ("plus", tw::SLATE_300)
+    };
+    let id = buff.id.clone();
+    let inspect_id = buff.id.clone();
+    let main = div()
+        .id(sid("buff", i))
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .cursor_pointer()
+        .on_click(
+            cx.listener(move |this, _, window, cx| this.inspect(inspect_id.clone(), window, cx)),
+        )
+        .child(picture(buff))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_100))
+                        .truncate()
+                        .child(buff.name.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.5))
+                        .text_color(rgb(tw::SLATE_400))
+                        .truncate()
+                        .child(buff.effect.clone()),
+                ),
+        )
+        .child(
+            div()
+                .flex_none()
+                .text_size(px(11.))
+                .text_color(rgb(tw::SLATE_500))
+                .child(buff.duration.clone()),
+        )
+        .child(icon(
+            if inspected {
+                "chevron-up"
+            } else {
+                "chevron-down"
+            },
+            14.,
+            tw::SLATE_500,
+        ))
+        .test_support();
+    let pick = action(
+        sid("pick", i),
+        Some(pick_icon),
+        state.action_label(),
+        pick_color,
+        true,
+    )
+    .on_click(cx.listener(move |this, _, window, cx| this.toggle(id.clone(), window, cx)))
+    .test_support();
+    div()
+        .p(px(10.))
+        .rounded(px(10.))
+        .border_1()
+        .border_color(border)
+        .bg(if state.selected {
+            alpha(tw::AMBER_400, 0.06)
+        } else {
+            alpha(tw::WHITE, 0.03)
+        })
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .child(main)
+                .child(pick),
+        )
+        .when(inspected, |d| {
+            d.child(
+                div()
+                    .id(sid("detail", i))
+                    .pt(px(8.))
+                    .border_t_1()
+                    .border_color(alpha(tw::WHITE, 0.06))
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(rgb(tw::SLATE_300))
+                            .child(buff.description_text().to_string()),
+                    )
+                    .child(div().flex().flex_wrap().gap(px(5.)).children(
+                        buff.detail_tags(state.conflicting).into_iter().map(|t| {
+                            div()
+                                .px(px(7.))
+                                .py(px(2.))
+                                .rounded(px(6.))
+                                .bg(alpha(tw::WHITE, 0.06))
+                                .text_size(px(11.))
+                                .text_color(rgb(tw::SLATE_400))
+                                .child(t)
+                        }),
+                    ))
+                    .test_support(),
+            )
+        })
+        .into_any_element()
+}
+
+fn summary(view: &BuffBookView) -> AnyElement {
+    let n = view.book.selected.len();
+    let rows = core::totals(&view.book.selected_buffs());
+    let body: AnyElement = if n == 0 {
+        note("버프를 선택하면 합산 수치가 여기에 표시됩니다.").into_any_element()
+    } else if rows.is_empty() {
+        note(format!("{n}개 선택 · 합산 가능한 수치 없음")).into_any_element()
+    } else {
+        div()
+            .flex()
+            .flex_wrap()
+            .gap(px(6.))
+            .children(rows.into_iter().map(|(label, value, color)| {
+                div()
+                    .px(px(10.))
+                    .py(px(6.))
+                    .rounded(px(8.))
+                    .bg(alpha(tw::WHITE, 0.05))
+                    .flex()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(rgb(tw::SLATE_400))
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(total_color(color)))
+                            .child(value),
+                    )
+            }))
+            .into_any_element()
+    };
+    div()
+        .id("summary")
+        .p(px(12.))
+        .border_t_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .bg(alpha(tw::BLACK, 0.25))
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .child(
+                    div()
+                        .flex_1()
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(tw::AMBER_300))
+                                .child("TOTAL BUFF EFFECT"),
+                        )
+                        .child(note("선택한 버프의 합산 효과를 실시간으로 계산합니다.")),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(format!("{n}개 선택")),
+                ),
+        )
+        .child(body)
+        .test_support()
+        .into_any_element()
+}
+
+fn left_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
+    let visible = view.book.visible();
+    let groups = core::active_groups(&view.book.buffs, &view.book.selected);
+    let cards: Vec<AnyElement> = visible
+        .iter()
+        .map(|&i| buff_card(view, i, &groups, cx))
+        .collect();
+    let empty = visible.is_empty().then(|| {
+        div()
+            .id("buff-empty")
+            .py(px(60.))
+            .flex()
+            .justify_center()
+            .text_size(px(13.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_300))
+            .child(core::empty_text(
+                view.book.selected_only,
+                view.book.selected.len(),
+            ))
+            .test_support()
+    });
+    let chips = div()
+        .flex()
+        .flex_wrap()
+        .gap(px(5.))
+        .children(CATEGORIES.iter().enumerate().map(|(n, &(key, label))| {
+            let active = view.book.category == key;
+            div()
+                .id(sid("category", n))
+                .px(px(10.))
+                .py(px(4.))
+                .rounded(px(7.))
+                .border_1()
+                .text_size(px(11.5))
+                .font_weight(FontWeight::BOLD)
+                .cursor_pointer()
+                .when(active, |d| {
+                    d.bg(alpha(tw::AMBER_400, 0.18))
+                        .border_color(alpha(tw::AMBER_400, 0.55))
+                        .text_color(rgb(tw::AMBER_300))
+                })
+                .when(!active, |d| {
+                    d.border_color(alpha(tw::WHITE, 0.1))
+                        .text_color(rgb(tw::SLATE_400))
+                        .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+                })
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.set_category(key, window, cx)),
+                )
+                .child(label)
+                .test_support()
+                .into_any_element()
+        }));
+    let only_color = if view.book.selected_only {
+        tw::AMBER_400
+    } else {
+        tw::SLATE_400
+    };
+    div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .border_r_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .child(
+            div()
+                .p(px(14.))
+                .flex()
+                .flex_col()
+                .gap(px(10.))
+                .child(
+                    div()
+                        .flex()
+                        .items_start()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .flex_1()
+                                .child(
+                                    div()
+                                        .text_size(px(14.))
+                                        .font_weight(FontWeight::BLACK)
+                                        .child("버프 백과"),
+                                )
+                                .child(note(
+                                    "카드를 눌러 설명을 보고, 오른쪽 선택 버튼으로 조합에 추가하세요.",
+                                )),
+                        )
+                        .child(
+                            action("official".into(), Some("external-link"), "공식 안내", tw::SLATE_300, true)
+                                .on_click(cx.listener(|this, _, _, cx| this.open_official(cx)))
+                                .test_support(),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(icon("search", 14., tw::SLATE_500))
+                        .child(div().flex_1().child(Input::new(&view.search))),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(div().flex_1().child(chips))
+                        .child(
+                            action(
+                                "selected-only".into(),
+                                Some("list-checks"),
+                                "선택만",
+                                only_color,
+                                true,
+                            )
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.toggle_selected_only(window, cx)
+                            }))
+                            .test_support(),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .justify_between()
+                        .text_size(px(11.))
+                        .text_color(rgb(tw::SLATE_500))
+                        .child(
+                            div()
+                                .id("result-count")
+                                .child(core::count_text(visible.len(), view.book.buffs.len()))
+                                .test_support(),
+                        )
+                        .child("같은 종류는 새 선택으로 자동 교체"),
+                ),
+        )
+        .child(
+            div()
+                .id("buff-list")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .px(px(14.))
+                .pb(px(14.))
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .children(cards)
+                .children(empty),
+        )
+        .child(summary(view))
+}
+
+// ---------- 오른쪽: 계산 조합과 프리셋 ----------
+
+fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
+    let border = if c.editing || c.creating {
+        alpha(tw::VIOLET_400, 0.6)
+    } else if c.modified {
+        alpha(tw::AMBER_400, 0.5)
+    } else if c.active {
+        alpha(tw::TEAL_400, 0.55)
+    } else {
+        alpha(tw::WHITE, 0.08)
+    };
+    let kind = c.kind.clone();
+    let main = div()
+        .id(sid("preset", n))
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .cursor_pointer()
+        .on_click(cx.listener(move |this, _, window, cx| this.apply_card(kind.clone(), window, cx)))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_100))
+                        .child(c.name.clone()),
+                )
+                .when(!c.badge.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .flex_none()
+                            .px(px(6.))
+                            .py(px(1.))
+                            .rounded(px(5.))
+                            .bg(alpha(tw::VIOLET_500, 0.2))
+                            .text_size(px(10.5))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::VIOLET_300))
+                            .child(c.badge.clone()),
+                    )
+                }),
+        )
+        .child(note(c.meta.clone()))
+        .test_support();
+    let actions = match &c.kind {
+        CardKind::User(id) => {
+            let (edit_id, delete_id) = (id.clone(), id.clone());
+            let editable = !c.editing;
+            Some(
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap(px(4.))
+                    .child(
+                        action(sid("edit", n), None, "수정", tw::SLATE_300, editable)
+                            .when(editable, |d| {
+                                d.on_click(cx.listener(move |this, _, window, cx| {
+                                    this.begin_editing(edit_id.clone(), window, cx)
+                                }))
+                            })
+                            .test_support(),
+                    )
+                    .child(
+                        action(sid("delete", n), None, "삭제", tw::RED_400, true)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.ask_delete(delete_id.clone(), cx)
+                            }))
+                            .test_support(),
+                    ),
+            )
+        }
+        _ => None,
+    };
+    div()
+        .p(px(10.))
+        .rounded(px(10.))
+        .border_1()
+        .border_color(border)
+        .bg(if c.active {
+            alpha(tw::TEAL_400, 0.06)
+        } else {
+            alpha(tw::WHITE, 0.03)
+        })
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .child(main)
+        .children(actions)
+        .into_any_element()
+}
+
+fn footer(view: &BuffBookView, cx: &mut Cx) -> AnyElement {
+    let f = &view.book.footer;
+    let can_save = view.book.creation.2 > 0;
+    div()
+        .id("preset-footer")
+        .p(px(12.))
+        .border_t_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .bg(alpha(tw::BLACK, 0.25))
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(
+            div()
+                .text_size(px(13.))
+                .font_weight(FontWeight::BLACK)
+                .child(f.title.clone()),
+        )
+        .child(note(f.description.clone()))
+        .children(f.status.clone().map(|(name, mode)| {
+            div()
+                .id("editing-status")
+                .flex()
+                .gap(px(4.))
+                .text_size(px(12.))
+                .text_color(rgb(tw::VIOLET_300))
+                .child(div().font_weight(FontWeight::BOLD).child(name))
+                .child(mode)
+                .test_support()
+        }))
+        .when(f.fields, |d| {
+            d.child(Input::new(&view.name)).child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(6.))
+                    .child(
+                        button("cancel-edit", f.cancel_label.clone(), false)
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.cancel_editing(window, cx)),
+                            )
+                            .test_support(),
+                    )
+                    .child(
+                        action(
+                            "save-preset".into(),
+                            None,
+                            f.save_label.clone(),
+                            tw::VIOLET_300,
+                            can_save,
+                        )
+                        .when(can_save, |d| {
+                            d.on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
+                        })
+                        .test_support(),
+                    ),
+            )
+        })
+        .test_support()
+        .into_any_element()
+}
+
+fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
+    let n = view.book.selected.len();
+    let (empty_ok, selected_ok) = view.book.creation_enabled();
+    let source = view.book.creation.2;
+    let cards: Vec<AnyElement> = view
+        .book
+        .cards
+        .iter()
+        .enumerate()
+        .map(|(i, c)| preset_card(i, c, cx))
+        .collect();
+    div()
+        .w(px(380.))
+        .flex_none()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .p(px(14.))
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                .border_b_1()
+                .border_color(alpha(tw::WHITE, 0.08))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_size(px(14.))
+                                .font_weight(FontWeight::BLACK)
+                                .child("계산 조합"),
+                        )
+                        .child(
+                            div()
+                                .id("selection-count")
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(tw::AMBER_300))
+                                .child(format!("{n}개"))
+                                .test_support(),
+                        )
+                        .child(
+                            action("clear-selection".into(), None, "전체 해제", tw::SLATE_300, n > 0)
+                                .when(n > 0, |d| {
+                                    d.on_click(cx.listener(|this, _, _, cx| this.ask_clear(cx)))
+                                })
+                                .test_support(),
+                        ),
+                )
+                .child(
+                    div()
+                        .id("preset-label")
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(view.book.label.clone())
+                        .test_support(),
+                ),
+        )
+        .child(
+            div()
+                .id("preset-section")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .p(px(14.))
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .child(
+                            div()
+                                .flex_1()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::BLACK)
+                                .child("프리셋 선택 및 관리"),
+                        )
+                        .child(note(format!("사용자 프리셋 {}개", view.book.user_count))),
+                )
+                .child(note(
+                    "프리셋 없이 계산하거나, 저장된 조합을 적용·수정·삭제할 수 있습니다. 선택한 버프는 왼쪽의 ‘선택만’에서 확인하세요.",
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(5.))
+                        .child(
+                            action("begin-empty".into(), Some("file-plus-2"), "빈 프리셋 만들기", tw::TEAL_300, empty_ok)
+                                .when(empty_ok, |d| {
+                                    d.on_click(cx.listener(|this, _, window, cx| {
+                                        this.begin_creation(CreationMode::Empty, window, cx)
+                                    }))
+                                })
+                                .test_support(),
+                        )
+                        .child(
+                            action(
+                                "begin-selected".into(),
+                                Some("copy-plus"),
+                                format!("선택된 버프로 프리셋 만들기 ({source})"),
+                                tw::TEAL_300,
+                                selected_ok,
+                            )
+                            .when(selected_ok, |d| {
+                                d.on_click(cx.listener(|this, _, window, cx| {
+                                    this.begin_creation(CreationMode::Selected, window, cx)
+                                }))
+                            })
+                            .test_support(),
+                        ),
+                )
+                .children(cards),
+        )
+        .child(footer(view, cx))
+}
+
+fn dialog(view: &BuffBookView, cx: &mut Cx) -> Option<impl IntoElement + use<>> {
+    let modal = view.modal.clone()?;
+    let confirm = !matches!(modal, Modal::Alert(_));
+    let mut buttons = div().flex().justify_end().gap(px(6.));
+    if confirm {
+        buttons = buttons.child(
+            button("dialog-cancel", "취소", false)
+                .on_click(cx.listener(|this, _, _, cx| this.cancel_modal(cx)))
+                .test_support(),
+        );
+    }
+    buttons = buttons.child(
+        button("dialog-ok", "확인", true)
+            .on_click(cx.listener(|this, _, window, cx| this.confirm_modal(window, cx)))
+            .test_support(),
+    );
+    Some(
+        div()
+            .id("dialog")
+            .absolute()
+            .inset_0()
+            .bg(alpha(tw::SLATE_950, 0.6))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                card()
+                    .w(px(380.))
+                    .bg(rgb(tw::DIARY_HEADER))
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::BLACK)
+                            .child(if confirm { "확인" } else { "알림" }),
+                    )
+                    .child(div().text_size(px(12.)).child(modal.text()))
+                    .child(buttons),
+            )
+            .test_support(),
+    )
+}
+
+pub fn render(
+    view: &mut BuffBookView,
+    _window: &mut Window,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    let left = left_pane(view, cx);
+    let right = right_pane(view, cx);
+    div()
+        .track_focus(&view.focus)
+        .relative()
+        .size_full()
+        .flex()
+        .flex_col()
+        .bg(rgb(tw::SLATE_950))
+        .text_color(rgb(tw::SLATE_200))
+        .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+            if e.keystroke.key == "escape" {
+                // 확인 글이 떠 있으면 글만 닫는다 (기존 확인 창의 Esc)
+                if this.modal.is_some() {
+                    this.cancel_modal(cx);
+                } else {
+                    window.remove_window();
+                }
+            }
+        }))
+        .child(header(cx))
+        .child(div().flex_1().min_h_0().flex().child(left).child(right))
+        .children(dialog(view, cx))
+}

@@ -11,6 +11,7 @@ fn icon_alias(name: &str) -> &str {
         "layout" => "panels-top-left",
         "help-circle" => "circle-question-mark",
         "mouse-pointer-off" => "mouse-pointer-2-off",
+        "file-plus-2" => "file-plus-corner",
         other => other,
     }
 }

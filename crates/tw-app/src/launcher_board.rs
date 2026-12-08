@@ -148,6 +148,7 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleLuminaCorridor => Target::Feature(features::lumina::ID),
         MenuAction::ToggleSienaAura => Target::Feature(features::siena::ID),
         MenuAction::ToggleEquipmentDic => Target::Feature(features::equipment_dic::ID),
+        MenuAction::ToggleBuffs => Target::Feature(features::buff_book::ID),
         MenuAction::ToggleEquipmentSimulator => Target::Feature(features::equipment_sim::ID),
         MenuAction::ToggleQteChallenge => Target::Feature(features::qte::ID),
         MenuAction::ToggleCoefficientCalculator => Target::Feature(features::coefficient::ID),
@@ -261,6 +262,7 @@ mod tests {
             ready,
             vec![
                 "equipment-dic-btn",
+                "buffs-btn",
                 "coefficient-calculator-btn",
                 "evolution-calculator-btn",
                 "thesis-core-calculator-btn",

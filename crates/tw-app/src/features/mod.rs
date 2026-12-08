@@ -3,6 +3,7 @@
 
 pub mod abandoned_hud;
 pub mod buff_alert;
+pub mod buff_book;
 pub mod buff_hud;
 pub mod buff_timer;
 pub mod chat_overlay;
@@ -78,6 +79,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(lumina::LuminaCorridor);
     registry.register(siena::SienaAura);
     registry.register(equipment_dic::EquipmentDictionary);
+    registry.register(buff_book::BuffBook);
     registry.register(equipment_sim::EquipmentSimulator);
     registry.register(qte::QteChallenge);
     registry.register(magic_stone::MagicStoneCalculator);
