@@ -7,6 +7,7 @@ pub mod equipment_sim;
 pub mod eta_ranking;
 pub mod evolution;
 pub mod hunting_exp;
+pub mod hunting_path;
 pub mod lumina;
 pub mod lumina_vision;
 pub mod magic_stone;

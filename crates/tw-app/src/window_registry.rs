@@ -109,6 +109,15 @@ impl WindowRegistry {
         })?
     }
 
+    /// 기능의 창을 다른 창으로 바꿔 단다 (편집 창 ↔ 오버레이 창처럼 한 기능이 창을 갈아탈 때).
+    /// 이전 창은 부르는 쪽이 닫는다. 닫힌 창 처리는 창 번호로 찾으므로 바꾼 창에는 영향이 없다.
+    pub fn replace(feature: FeatureId, handle: AnyWindowHandle, cx: &mut App) {
+        cx.update_global::<WindowRegistry, _>(|reg, _| {
+            reg.windows.retain(|w| w.feature != feature);
+            reg.windows.push(OpenWindow { feature, handle });
+        });
+    }
+
     /// 열려 있으면 닫고, 닫혀 있으면 연다.
     pub fn toggle(feature: FeatureId, cx: &mut App) -> Result<()> {
         match Self::handle_of(feature, cx) {

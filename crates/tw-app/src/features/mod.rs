@@ -19,6 +19,7 @@ pub mod evolution;
 pub mod field_alert;
 pub mod hud;
 pub mod hunting_exp;
+pub mod hunting_path;
 pub mod import_wizard;
 pub mod lab;
 pub mod launcher_flyout;
@@ -88,6 +89,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(equipment_sim::EquipmentSimulator);
     registry.register(qte::QteChallenge);
     registry.register(eta_ranking::EtaRanking);
+    registry.register(hunting_path::HuntingPath);
     registry.register(magic_stone::MagicStoneCalculator);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);

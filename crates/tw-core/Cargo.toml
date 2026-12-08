@@ -11,4 +11,4 @@ unicode-normalization = "0.1.26"
 
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["png"] }
-serde_json = { version = "1.0.154", features = ["preserve_order"] }
+serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtrip"] }

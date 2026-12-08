@@ -44,7 +44,7 @@ pub use process::running_process_names;
 #[cfg(windows)]
 pub use registry::{UninstallKey, delete_run_entry, run_entries, uninstall_keys};
 #[cfg(windows)]
-pub use screen::{cursor_position, work_area};
+pub use screen::{cursor_position, left_button_down, work_area};
 #[cfg(windows)]
 pub use shell::{open_url, tray_balloon};
 #[cfg(windows)]

@@ -557,6 +557,9 @@ pub fn init(data_dir: &Path, cx: &mut App) {
                     now_ms,
                 },
             )));
+            cx.set_global(crate::features::hunting_path::PathSourceHandle(Rc::new(
+                crate::features::hunting_path::StorePaths { db: e.db },
+            )));
             cx.set_global(crate::checklist_source::ChecklistSourceHandle(Rc::new(
                 crate::checklist_source::EngineChecklist,
             )));
