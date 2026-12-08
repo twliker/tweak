@@ -1,4 +1,4 @@
-//! 에타 랭킹 창 UI 테스트 (가짜 랭킹 받기·링크 열기).
+//! 에타 랭킹 창 UI 테스트 (가짜 자료 받기·저장, 가짜 링크 열기).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -7,65 +7,190 @@ use std::sync::{Arc, Mutex};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, AppContext as _, Entity, SharedString, TestAppContext};
-use tw_core::tools::eta_ranking::{self as core, Entry, List, Outcome, Params, Ranking};
+use tw_core::tools::eta_ranking::{self as core, Entry, List, Snapshot};
 
-use super::{EtaRankingView, LinkOpenerHandle, RankingSource, RankingSourceHandle};
+use super::{EtaData, EtaDataHandle, EtaRankingView, LinkOpenerHandle, WebData, load};
 use crate::feature::{Feature as _, FeatureRegistry};
 use crate::features;
 use crate::launcher_board::{Target, menu_target};
 
-/// 부른 조회 값을 적고, 정해 둔 결과를 차례로 돌린다 (다 쓰면 기본 결과).
+const TODAY: &str = "2026-12-08";
+
+fn json(date: &str, rows: &[(u32, i64, &str, u32, u32)]) -> String {
+    let rows: Vec<String> = rows
+        .iter()
+        .map(|(s, c, n, l, e)| {
+            format!(
+                r#"{{"ServerCode":{s},"CharacterCode":{c},"UserId":"{n}","Level":{l},"Essence":{e}}}"#
+            )
+        })
+        .collect();
+    format!(
+        r#"{{"CollectDate":"{date}","Rankings":[{}]}}"#,
+        rows.join(",")
+    )
+}
+
+fn fresh_json() -> String {
+    json(
+        "2026-12-08 08:17:18",
+        &[
+            (7, 18, "9범", 100, 46058),
+            (7, 1, "백원만", 100, 12221),
+            (7, 0, "트윅트윅", 95, 10),
+            (7, 0, "트윅", 90, 500),
+            (16, 4, "할리퀸", 100, 2218),
+        ],
+    )
+}
+
+fn old_json() -> String {
+    json("2026-12-07 08:18:34", &[(7, 2, "어제", 50, 1)])
+}
+
+/// 정해 둔 받기 결과를 차례로 돌리고(다 쓰면 실패), 저장한 글을 기억한다.
 #[derive(Default)]
 struct Fake {
-    calls: Mutex<Vec<Params>>,
-    outcomes: Mutex<Vec<Outcome>>,
+    stored: Mutex<Option<String>>,
+    downloads: Mutex<Vec<Result<String, String>>>,
+    calls: Mutex<usize>,
+    save_fails: bool,
 }
 
-fn ranking(update: &str, names: &[&str]) -> Ranking {
-    Ranking {
-        last_update: update.into(),
-        entries: names
-            .iter()
-            .enumerate()
-            .map(|(i, n)| Entry {
-                rank: (i + 1) as f64,
-                character: format!("{n}캐릭"),
-                nickname: (*n).into(),
-                level: 300.0 - i as f64,
-                point: 1_234_567.0,
-            })
-            .collect(),
+impl EtaData for Fake {
+    fn today(&self) -> String {
+        TODAY.into()
     }
-}
-
-impl RankingSource for Fake {
-    fn fetch(&self, params: &Params) -> Outcome {
-        self.calls.lock().unwrap().push(params.clone());
-        let mut queue = self.outcomes.lock().unwrap();
+    fn cached(&self) -> Option<Snapshot> {
+        let text = self.stored.lock().unwrap().clone()?;
+        tw_store::eta_ranking::parse(&text).ok()
+    }
+    fn download(&self) -> Result<String, String> {
+        *self.calls.lock().unwrap() += 1;
+        let mut queue = self.downloads.lock().unwrap();
         if queue.is_empty() {
-            Ok(Some(ranking("2026.12.08 09:00", &["가", "나", "다", "라"])))
+            Err("연결 끊김".into())
         } else {
             queue.remove(0)
         }
     }
+    fn save(&self, text: &str) -> Result<(), String> {
+        if self.save_fails {
+            return Err("디스크 가득".into());
+        }
+        *self.stored.lock().unwrap() = Some(text.to_string());
+        Ok(())
+    }
 }
+
+fn fake(stored: Option<String>, downloads: Vec<Result<String, String>>) -> Fake {
+    Fake {
+        stored: Mutex::new(stored),
+        downloads: Mutex::new(downloads),
+        ..Default::default()
+    }
+}
+
+fn calls(f: &Fake) -> usize {
+    *f.calls.lock().unwrap()
+}
+
+// ---------- 자료 마련 ----------
+
+#[test]
+fn uses_todays_cache_without_download() {
+    let f = fake(Some(fresh_json()), vec![]);
+    let loaded = load(&f, false);
+    assert!(loaded.error.is_none());
+    assert_eq!(loaded.snapshot.unwrap().records.len(), 5);
+    assert_eq!(calls(&f), 0);
+}
+
+#[test]
+fn downloads_when_cache_is_old_and_saves() {
+    let f = fake(Some(old_json()), vec![Ok(fresh_json())]);
+    let loaded = load(&f, false);
+    assert!(loaded.error.is_none());
+    assert_eq!(
+        loaded.snapshot.unwrap().collect_date.as_deref(),
+        Some("2026-12-08 08:17:18")
+    );
+    assert_eq!(calls(&f), 1);
+    assert_eq!(
+        f.stored.lock().unwrap().as_deref(),
+        Some(fresh_json().as_str())
+    );
+}
+
+#[test]
+fn falls_back_to_old_cache_on_failure() {
+    let f = fake(Some(old_json()), vec![Ok("<html>".into())]);
+    let loaded = load(&f, false);
+    assert_eq!(loaded.snapshot.unwrap().records[0].nickname, "어제");
+    assert!(
+        loaded
+            .error
+            .unwrap()
+            .contains("랭킹 자료를 읽지 못했습니다")
+    );
+    // 잘못된 글은 저장하지 않는다
+    assert_eq!(
+        f.stored.lock().unwrap().as_deref(),
+        Some(old_json().as_str())
+    );
+}
+
+#[test]
+fn force_always_downloads() {
+    let f = fake(Some(fresh_json()), vec![]);
+    let loaded = load(&f, true);
+    assert_eq!(calls(&f), 1);
+    assert!(loaded.snapshot.is_none());
+    assert_eq!(loaded.error.as_deref(), Some("연결 끊김"));
+}
+
+#[test]
+fn save_failure_still_shows_download() {
+    let f = Fake {
+        save_fails: true,
+        ..fake(None, vec![Ok(fresh_json())])
+    };
+    let loaded = load(&f, false);
+    assert!(loaded.error.is_none());
+    assert!(loaded.snapshot.is_some());
+}
+
+#[test]
+fn web_data_uses_cache_file() {
+    let dir = std::env::temp_dir().join(format!("tweak-eta-app-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let data = WebData::new(Some(&dir));
+    assert!(data.cached().is_none());
+    data.save(&fresh_json()).unwrap();
+    assert_eq!(data.cached().unwrap().records.len(), 5);
+    assert_eq!(data.today().len(), 10);
+    std::fs::remove_dir_all(&dir).unwrap();
+    // 데이터 폴더가 없으면 저장하지 않는다
+    let none = WebData::new(None);
+    none.save("x").unwrap();
+    assert!(none.cached().is_none());
+}
+
+// ---------- 창 ----------
 
 struct Setup {
     fake: Arc<Fake>,
     links: Rc<RefCell<Vec<String>>>,
 }
 
-fn setup(cx: &mut TestAppContext, outcomes: Vec<Outcome>, link_fails: bool) -> Setup {
-    let fake = Arc::new(Fake {
-        outcomes: Mutex::new(outcomes),
-        ..Default::default()
-    });
+fn setup(cx: &mut TestAppContext, f: Fake, link_fails: bool) -> Setup {
+    let fake = Arc::new(f);
     let links = Rc::new(RefCell::new(Vec::new()));
-    let source: Arc<dyn RankingSource> = fake.clone();
+    let data: Arc<dyn EtaData> = fake.clone();
     let seen = links.clone();
     cx.update(|cx| {
         gpui_kit::init(cx);
-        cx.set_global(RankingSourceHandle(source));
+        cx.set_global(EtaDataHandle(data));
         cx.set_global(LinkOpenerHandle(Rc::new(move |url: &str| {
             seen.borrow_mut().push(url.to_string());
             if link_fails {
@@ -78,7 +203,7 @@ fn setup(cx: &mut TestAppContext, outcomes: Vec<Outcome>, link_fails: bool) -> S
     Setup { fake, links }
 }
 
-/// 창을 연다 (받기는 아직 끝나지 않은 상태).
+/// 창을 연다 (자료 마련은 아직 끝나지 않은 상태).
 fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<EtaRankingView>) {
     let handle = cx.update(|cx| super::EtaRanking.open(cx)).unwrap();
     let root = handle.downcast::<gpui_kit::base::Root>().unwrap();
@@ -149,20 +274,24 @@ fn input_text(cx: &mut TestAppContext, view: &Entity<EtaRankingView>) -> String 
     view.read_with(cx, |v, cx| v.search.read(cx).value().to_string())
 }
 
-fn params(server: u32, search: &str) -> Params {
-    Params {
-        sc: f64::from(server),
-        cc: 99.0,
-        page: 1.0,
-        search: search.into(),
-    }
+fn rows(cx: &mut TestAppContext, view: &Entity<EtaRankingView>) -> Vec<(usize, String)> {
+    view.read_with(cx, |v, _| match &v.board.list {
+        List::Rows(r) => r
+            .iter()
+            .map(|e: &Entry| (e.rank, e.nickname.clone()))
+            .collect(),
+        _ => vec![],
+    })
+}
+
+fn ranked(list: &[(usize, &str)]) -> Vec<(usize, String)> {
+    list.iter().map(|(r, n)| (*r, n.to_string())).collect()
 }
 
 #[gpui_kit::test]
 fn opens_with_top_ranking_of_default_server(cx: &mut TestAppContext) {
-    let s = setup(cx, vec![], false);
+    let s = setup(cx, fake(None, vec![Ok(fresh_json())]), false);
     let (handle, view) = open(cx);
-    // 받는 중
     view.read_with(cx, |v, _| {
         assert!(v.board.loading);
         assert_eq!(v.board.update, core::LOADING_UPDATE);
@@ -170,44 +299,36 @@ fn opens_with_top_ranking_of_default_server(cx: &mut TestAppContext) {
     });
     assert!(visible(cx, handle, "ranking-message"));
     cx.run_until_parked();
-    assert_eq!(*s.fake.calls.lock().unwrap(), vec![params(7, "")]);
+    assert_eq!(calls(&s.fake), 1);
     view.read_with(cx, |v, _| {
-        assert!(!v.board.loading);
-        assert_eq!(v.board.update, "2026.12.08 09:00");
+        assert!(!v.board.loading && !v.board.stale);
+        assert_eq!(v.board.update, "기준 2026-12-08 08:17:18");
         assert_eq!(v.board.title, core::TITLE_TOP);
-        assert!(matches!(&v.board.list, List::Rows(r) if r.len() == 4));
     });
+    assert_eq!(
+        rows(cx, &view),
+        ranked(&[(1, "9범"), (2, "백원만"), (3, "트윅트윅"), (4, "트윅")])
+    );
     for i in 0..4 {
         assert!(visible(cx, handle, &format!("rank-row-{i}")));
     }
     assert!(!visible(cx, handle, "ranking-message"));
+    assert!(!visible(cx, handle, "stale-note"));
 }
 
 #[gpui_kit::test]
-fn search_trims_keyword_by_button_and_enter(cx: &mut TestAppContext) {
-    let s = setup(
-        cx,
-        vec![
-            Ok(Some(ranking("a", &["가"]))),
-            Ok(Some(ranking("b", &["트윅"]))),
-            Ok(Some(ranking("", &[]))),
-        ],
-        false,
-    );
+fn search_by_button_and_enter(cx: &mut TestAppContext) {
+    setup(cx, fake(Some(fresh_json()), vec![]), false);
     let (handle, view) = open(cx);
     cx.run_until_parked();
 
     type_into(cx, handle, &view, "  트윅 ");
     click(cx, handle, "search-btn");
-    cx.run_until_parked();
-    view.read_with(cx, |v, _| {
-        assert_eq!(v.board.title, core::TITLE_SEARCH);
-        assert_eq!(v.board.update, "b");
-    });
+    view.read_with(cx, |v, _| assert_eq!(v.board.title, core::TITLE_SEARCH));
+    assert_eq!(rows(cx, &view), ranked(&[(4, "트윅"), (3, "트윅트윅")]));
     // 검색해도 칸 글은 그대로
     assert_eq!(input_text(cx, &view), "  트윅 ");
 
-    // Enter로 검색, 결과가 비었다
     type_into(cx, handle, &view, "없는이름");
     let state = view.read_with(cx, |v, _| v.search.clone());
     emit(
@@ -220,115 +341,81 @@ fn search_trims_keyword_by_button_and_enter(cx: &mut TestAppContext) {
             shift: false,
         },
     );
-    cx.run_until_parked();
-    assert_eq!(
-        *s.fake.calls.lock().unwrap(),
-        vec![params(7, ""), params(7, "트윅"), params(7, "없는이름")]
-    );
-    view.read_with(cx, |v, _| {
-        assert_eq!(v.board.list, List::Empty);
-        assert_eq!(v.board.update, core::NO_UPDATE);
-        assert_eq!(v.board.title, core::TITLE_SEARCH);
-    });
+    view.read_with(cx, |v, _| assert_eq!(v.board.list, List::Empty));
     assert!(visible(cx, handle, "ranking-message"));
 }
 
 #[gpui_kit::test]
 fn server_switch_and_refresh_clear_search(cx: &mut TestAppContext) {
-    let s = setup(cx, vec![], false);
+    let s = setup(cx, fake(Some(fresh_json()), vec![Ok(fresh_json())]), false);
     let (handle, view) = open(cx);
     cx.run_until_parked();
+    assert_eq!(calls(&s.fake), 0);
 
     type_into(cx, handle, &view, "트윅");
+    click(cx, handle, "search-btn");
     click(cx, handle, "server-16");
     assert_eq!(input_text(cx, &view), "");
-    cx.run_until_parked();
     view.read_with(cx, |v, _| {
         assert_eq!(v.board.server, 16);
         assert_eq!(v.board.title, core::TITLE_TOP);
     });
-
-    // 이미 고른 서버는 다시 조회하지 않는다
-    click(cx, handle, "server-16");
-    cx.run_until_parked();
+    assert_eq!(rows(cx, &view), ranked(&[(1, "할리퀸")]));
 
     type_into(cx, handle, &view, "트윅");
     click(cx, handle, "refresh");
     assert_eq!(input_text(cx, &view), "");
+    // 받는 동안에도 있던 자료를 보이고, 새로고침은 막는다
+    view.read_with(cx, |v, _| assert!(v.board.loading));
+    assert_eq!(rows(cx, &view), ranked(&[(1, "할리퀸")]));
+    click(cx, handle, "refresh");
     cx.run_until_parked();
-    assert_eq!(
-        *s.fake.calls.lock().unwrap(),
-        vec![params(7, ""), params(16, ""), params(16, "")]
-    );
+    assert_eq!(calls(&s.fake), 1);
+    view.read_with(cx, |v, _| assert!(!v.board.loading && !v.board.stale));
 }
 
 #[gpui_kit::test]
-fn loading_blocks_server_and_search(cx: &mut TestAppContext) {
-    let s = setup(cx, vec![], false);
+fn shows_old_cache_when_download_fails(cx: &mut TestAppContext) {
+    setup(cx, fake(Some(old_json()), vec![]), false);
     let (handle, view) = open(cx);
-    // 첫 조회가 끝나기 전
-    click(cx, handle, "server-16");
-    type_into(cx, handle, &view, "트윅");
-    click(cx, handle, "search-btn");
-    view.read_with(cx, |v, _| {
-        assert_eq!(v.board.server, 7);
-        assert_eq!(v.board.title, core::TITLE_TOP);
-    });
     cx.run_until_parked();
-    assert_eq!(*s.fake.calls.lock().unwrap(), vec![params(7, "")]);
+    view.read_with(cx, |v, _| {
+        assert!(v.board.stale);
+        assert_eq!(v.board.update, "기준 2026-12-07 08:18:34");
+    });
+    assert_eq!(rows(cx, &view), ranked(&[(1, "어제")]));
+    assert!(visible(cx, handle, "stale-note"));
 }
 
 #[gpui_kit::test]
-fn failures_show_message(cx: &mut TestAppContext) {
-    setup(
-        cx,
-        vec![
-            Err(core::status_error(503, "Service Unavailable")),
-            Ok(None),
-        ],
-        false,
-    );
+fn failure_without_cache_shows_message(cx: &mut TestAppContext) {
+    setup(cx, fake(None, vec![]), false);
     let (handle, view) = open(cx);
     cx.run_until_parked();
     view.read_with(cx, |v, _| {
         assert_eq!(v.board.update, core::FAILED_UPDATE);
         assert_eq!(v.board.list, List::Failed);
+        assert!(!v.board.loading && !v.board.stale);
     });
     assert!(visible(cx, handle, "ranking-message"));
-
-    // 기존 IPC가 빈 결과를 돌린 경우도 실패
-    click(cx, handle, "refresh");
-    cx.run_until_parked();
-    view.read_with(cx, |v, _| {
-        assert_eq!(v.board.update, core::FAILED_UPDATE);
-        assert_eq!(v.board.list, List::Failed);
-        assert!(!v.board.loading);
-    });
+    assert!(!visible(cx, handle, "stale-note"));
 }
 
 #[gpui_kit::test]
-fn refresh_while_loading_keeps_only_latest(cx: &mut TestAppContext) {
-    let s = setup(
-        cx,
-        vec![
-            Ok(Some(ranking("first", &["가"]))),
-            Ok(Some(ranking("second", &["나", "다"]))),
-        ],
-        false,
-    );
+fn refresh_failure_keeps_rows(cx: &mut TestAppContext) {
+    setup(cx, fake(Some(fresh_json()), vec![]), false);
     let (handle, view) = open(cx);
+    cx.run_until_parked();
     click(cx, handle, "refresh");
     cx.run_until_parked();
-    assert_eq!(s.fake.calls.lock().unwrap().len(), 2);
-    view.read_with(cx, |v, _| {
-        assert_eq!(v.board.update, "second");
-        assert!(matches!(&v.board.list, List::Rows(r) if r.len() == 2));
-    });
+    view.read_with(cx, |v, _| assert!(v.board.stale));
+    assert_eq!(rows(cx, &view).len(), 4);
+    assert!(visible(cx, handle, "stale-note"));
 }
 
 #[gpui_kit::test]
 fn safety_links_open_in_browser(cx: &mut TestAppContext) {
-    let s = setup(cx, vec![], false);
+    let s = setup(cx, fake(Some(fresh_json()), vec![]), false);
     let (handle, _view) = open(cx);
     cx.run_until_parked();
     click(cx, handle, "safety-link-0");
@@ -342,7 +429,7 @@ fn safety_links_open_in_browser(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn link_failure_shows_message(cx: &mut TestAppContext) {
-    setup(cx, vec![], true);
+    setup(cx, fake(Some(fresh_json()), vec![]), true);
     let (handle, view) = open(cx);
     cx.run_until_parked();
     click(cx, handle, "safety-link-1");
@@ -357,7 +444,7 @@ fn link_failure_shows_message(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn escape_and_close_button_close_window(cx: &mut TestAppContext) {
-    setup(cx, vec![], false);
+    setup(cx, fake(Some(fresh_json()), vec![]), false);
     let (handle, _) = open(cx);
     cx.run_until_parked();
     cx.update_window(handle, |_, window, cx| {
@@ -377,7 +464,7 @@ fn escape_and_close_button_close_window(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn menu_opens_eta_ranking(cx: &mut TestAppContext) {
-    setup(cx, vec![], false);
+    setup(cx, fake(None, vec![]), false);
     assert_eq!(
         menu_target(tw_core::launcher::MenuAction::ToggleEtaRanking),
         Target::Feature(super::ID)

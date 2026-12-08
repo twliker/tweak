@@ -1,4 +1,4 @@
-//! 웹 페이지 받기 (WinHTTP). 기존 Electron `net.fetch`의 GET 대신 쓴다.
+//! 웹 페이지 받기 (WinHTTP). 기존 Electron `net.fetch`의 GET 대신 쓴다(에타 랭킹 자료 받기).
 //!
 //! - `https://`만 받는다. 시스템 프록시 설정을 따르고, gzip·deflate 압축은 WinHTTP가 푼다.
 //! - 응답 상태와 본문을 그대로 돌려준다(상태 판단은 부르는 쪽). 이 함수는 끝날 때까지 멈추므로 백그라운드에서 부른다.
@@ -199,11 +199,11 @@ mod tests {
     #[test]
     fn splits_https_urls() {
         assert_eq!(
-            split("https://tales.nexon.com/Community/Ranking/EtaRank?sc=7").unwrap(),
+            split("https://raw.githubusercontent.com/twliker/tw-overlay-data/main/eta_ranking.json?a=1").unwrap(),
             (
-                "tales.nexon.com".into(),
+                "raw.githubusercontent.com".into(),
                 443,
-                "/Community/Ranking/EtaRank?sc=7".into()
+                "/twliker/tw-overlay-data/main/eta_ranking.json?a=1".into()
             )
         );
         assert_eq!(

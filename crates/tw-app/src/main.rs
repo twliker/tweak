@@ -105,6 +105,7 @@ fn main() {
             GameModel::init(cx);
             device_settings::DeviceSettings::init(&data_dir(), cx);
             tool_store::init(&data_dir(), cx);
+            features::eta_ranking::init(&data_dir(), cx);
             recording::init(&data_dir(), cx);
             alert_sound::AlertSound::init(&data_dir(), cx);
             launcher_board::LauncherBoard::init(cx);

@@ -75,9 +75,18 @@ fn header(view: &EtaRankingView, cx: &mut Cx) -> Div {
         )
         .child(div().flex_1())
         .child(
-            header_button("refresh", "refresh-cw", 15.)
-                .on_click(cx.listener(|this, _, window, cx| this.refresh(window, cx)))
-                .test_support(),
+            header_button(
+                "refresh",
+                if view.board.loading {
+                    "loader-circle"
+                } else {
+                    "refresh-cw"
+                },
+                15.,
+            )
+            .when(view.board.loading, |d| d.opacity(0.5))
+            .on_click(cx.listener(|this, _, window, cx| this.refresh(window, cx)))
+            .test_support(),
         )
         .child(
             header_button("close", "x", 17.)
@@ -87,7 +96,6 @@ fn header(view: &EtaRankingView, cx: &mut Cx) -> Div {
 }
 
 fn servers(view: &EtaRankingView, cx: &mut Cx) -> Div {
-    let loading = view.board.loading;
     div()
         .flex()
         .items_center()
@@ -113,8 +121,7 @@ fn servers(view: &EtaRankingView, cx: &mut Cx) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(6.))
-                .when(!loading, |d| d.cursor_pointer())
-                .when(loading, |d| d.opacity(0.5))
+                .cursor_pointer()
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.choose_server(code, window, cx)),
                 )
@@ -143,7 +150,6 @@ fn servers(view: &EtaRankingView, cx: &mut Cx) -> Div {
 }
 
 fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
-    let loading = view.board.loading;
     let button = div()
         .id("search-btn")
         .w(px(64.))
@@ -157,15 +163,10 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .text_size(px(12.))
         .font_weight(FontWeight::BLACK)
         .text_color(rgb(tw::WHITE))
-        .when(!loading, |d| {
-            d.cursor_pointer()
-                .hover(|s| s.bg(rgb(tw::YELLOW_400)))
-                .on_click(cx.listener(|this, _, window, cx| this.search(window, cx)))
-                .child("검색")
-        })
-        .when(loading, |d| {
-            d.opacity(0.7).child(icon("loader-circle", 15., tw::WHITE))
-        })
+        .cursor_pointer()
+        .hover(|s| s.bg(rgb(tw::YELLOW_400)))
+        .on_click(cx.listener(|this, _, window, cx| this.search(window, cx)))
+        .child("검색")
         .test_support();
     div()
         .flex()
@@ -180,7 +181,7 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .child(
             div()
                 .flex_1()
-                .child(Input::new(&view.search).appearance(false).disabled(loading)),
+                .child(Input::new(&view.search).appearance(false)),
         )
         .child(button)
 }
@@ -260,7 +261,7 @@ fn row(i: usize, e: &Entry) -> Stateful<Div> {
                 .text_size(px(14.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(medal_color(core::medal(e.rank))))
-                .child(core::number_text(e.rank)),
+                .child(e.rank.to_string()),
         )
         .child(
             div()
@@ -282,7 +283,7 @@ fn row(i: usize, e: &Entry) -> Stateful<Div> {
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
-                        .child(e.character.clone()),
+                        .child(e.character),
                 ),
         )
         .child(
@@ -402,6 +403,17 @@ pub fn render(view: &EtaRankingView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .child(servers(view, cx))
                 .child(search_bar(view, cx))
                 .child(safety(cx))
+                .when(view.board.stale, |d| {
+                    d.child(
+                        div()
+                            .id("stale-note")
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::AMBER_300))
+                            .child(core::STALE_NOTE)
+                            .test_support(),
+                    )
+                })
                 .children(view.message.clone().map(|m| {
                     div()
                         .id("link-message")

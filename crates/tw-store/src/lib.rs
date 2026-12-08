@@ -18,6 +18,7 @@ pub mod coefficient_storage;
 pub mod device_config;
 pub mod diary;
 pub mod equipment_dic;
+pub mod eta_ranking;
 pub mod evolution_storage;
 mod js;
 mod json_file;
