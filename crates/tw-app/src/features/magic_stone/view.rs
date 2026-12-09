@@ -448,6 +448,8 @@ fn dialog(view: &MagicStoneView, cx: &mut Cx) -> Option<impl IntoElement + use<>
             .id("dialog")
             .absolute()
             .inset_0()
+            // 아래 화면으로 누르기가 새지 않게 막는다.
+            .occlude()
             .bg(alpha(tw::SLATE_950, 0.6))
             .flex()
             .items_center()

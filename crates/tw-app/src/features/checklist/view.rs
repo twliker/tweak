@@ -954,6 +954,8 @@ fn modal(content: Div) -> Div {
     div()
         .absolute()
         .inset_0()
+        // 아래 화면으로 누르기가 새지 않게 막는다.
+        .occlude()
         .flex()
         .items_center()
         .justify_center()
