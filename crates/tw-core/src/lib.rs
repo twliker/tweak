@@ -7,6 +7,7 @@ pub mod browser_overlay;
 pub mod buff_display;
 pub mod chat;
 pub mod chat_feed;
+pub mod custom_alert;
 pub mod diary_view;
 pub mod docs;
 pub mod field_hud_display;

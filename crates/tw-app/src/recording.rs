@@ -373,6 +373,9 @@ pub struct Engine {
     buff_alerts: BuffAlertSettings,
     field_settings: FieldSettings,
     word_settings: WordAlarmSettings,
+    custom_alerts: Vec<tw_core::custom_alert::CustomAlert>,
+    /// 사용자 지정 알림의 분 검사 (마지막 분, 울린 알림)
+    custom_runner: RefCell<tw_core::custom_alert::Runner>,
     /// 지정 단어 감지 (최근 5분 대화, 이어 모으는 알림)
     word: RefCell<word_alarm::Watcher>,
     /// 마지막으로 본 게임 프로세스 (새 게임 세션 판단)
@@ -410,6 +413,7 @@ impl Engine {
         self.buff_alerts = BuffAlertSettings::from_values(&values);
         self.field_settings = FieldSettings::from_values(&values);
         self.word_settings = crate::features::word_alarm::settings_from(&values);
+        self.custom_alerts = crate::features::custom_alert::alerts_from(&values);
     }
 }
 
@@ -532,6 +536,8 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         field_settings: FieldSettings::from_values(&options.defaults.values),
         word_settings: crate::features::word_alarm::settings_from(&options.defaults.values),
         word: RefCell::default(),
+        custom_alerts: crate::features::custom_alert::alerts_from(&options.defaults.values),
+        custom_runner: RefCell::default(),
         session_pid: None,
         defaults: options.defaults.values.clone(),
         ui,
@@ -1014,6 +1020,67 @@ pub fn chat_tick(cx: &mut App) {
             cx.notify();
         }
     });
+}
+
+/// 1초쯤마다: 분이 바뀌면 사용자 지정 알림을 검사한다 (기존 `customNotifier`의 `checkAlerts`·`recordMissedAlerts`).
+/// 울릴 알림은 알람 이력 "커스텀 알림"에 남기고, 게임이 최소화돼 있거나(꺼져 있으면 "게임 종료 시에도 알림"일 때)
+/// 데스크톱 알림을 띄운 뒤 소리를 울린다. 앱이 멈춰 있던 동안 지나간 분은 "절전 중 놓친 알람"으로만 남긴다.
+pub fn custom_alert_tick(cx: &mut App) {
+    use tw_core::custom_alert::{ALARM_TITLE, MISSED_TITLE, NOTIFY_TITLE};
+    let fire = {
+        let handle = cx.global::<EngineHandle>();
+        let Ok(guard) = handle.0.try_borrow() else {
+            return;
+        };
+        let Some(engine) = guard.as_ref() else {
+            return;
+        };
+        let now = now_ms();
+        let check = engine
+            .custom_runner
+            .borrow_mut()
+            .check(&engine.custom_alerts, now, &LOCAL);
+        for m in &check.missed {
+            let meta = AlarmMeta {
+                scheduled_at: Some(m.scheduled_ms),
+                recorded_at: Some(now),
+                delivery_status: Some("missed-sleep".into()),
+                dedupe_key: Some(m.dedupe_key()),
+            };
+            engine
+                .db
+                .add_alarm_log("custom", MISSED_TITLE, &m.log_message(), &meta, now);
+        }
+        for due in &check.fire {
+            engine.db.add_alarm_log(
+                "custom",
+                ALARM_TITLE,
+                &due.message,
+                &AlarmMeta::default(),
+                now,
+            );
+        }
+        check.fire
+    };
+    if fire.is_empty() {
+        return;
+    }
+    let game = cx
+        .try_global::<crate::game_model::GameModelHandle>()
+        .and_then(|h| h.0.read(cx).game);
+    let closed_ok = cx
+        .try_global::<alert_sound::AlertSound>()
+        .is_some_and(|s| s.settings.notify_when_game_closed);
+    let desktop = match game {
+        Some(g) => g.minimized,
+        None => closed_ok,
+    };
+    for due in fire {
+        if desktop {
+            crate::notify::show(NOTIFY_TITLE, &due.message, cx);
+        }
+        alert_sound::play(&due.sound, due.volume, cx);
+    }
 }
 
 /// 실시간 일반 대화에서 지정 단어를 찾아 이력·전후 대화·알람 이력을 남긴다 (기존 `NORMAL_CHAT`의 지정 단어 처리).

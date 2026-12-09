@@ -11,6 +11,7 @@ pub mod buff_timer;
 pub mod chat_overlay;
 pub mod checklist;
 pub mod coefficient;
+pub mod custom_alert;
 pub mod diary;
 pub mod digsite_hud;
 pub mod dock;
@@ -104,6 +105,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(shout_history::ShoutHistory);
     registry.register(focused_chat::FocusedChatRoom);
     registry.register(word_alarm::WordAlarm);
+    registry.register(custom_alert::CustomAlertFeature);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {

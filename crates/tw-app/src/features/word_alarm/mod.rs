@@ -242,10 +242,16 @@ impl WordAlarmView {
                     this.add_keyword(window, cx);
                 }
             }),
-            cx.subscribe(&volume_slider, |this, _, e: &SliderEvent, cx| {
-                if let SliderEvent::Change(SliderValue::Single(v)) = e {
+            // 끄는 동안은 숫자만 바꾸고, 놓을 때 기기 설정에 저장한다.
+            cx.subscribe(&volume_slider, |this, _, e: &SliderEvent, cx| match e {
+                SliderEvent::Change(SliderValue::Single(v)) => {
+                    this.volume = v.round().clamp(0., 100.) as u8;
+                    cx.notify();
+                }
+                SliderEvent::Release(SliderValue::Single(v)) => {
                     this.set_volume(v.round().clamp(0., 100.) as u8, cx);
                 }
+                _ => {}
             }),
             cx.observe(&model, |this, model, cx| {
                 let revision = model.read(cx).word_alarm_revision;
@@ -377,9 +383,6 @@ impl WordAlarmView {
     }
 
     pub fn set_volume(&mut self, volume: u8, cx: &mut Context<Self>) {
-        if volume == self.volume {
-            return;
-        }
         self.volume = volume;
         self.set_device(VOLUME_KEY, Value::from(volume), cx);
         cx.notify();
