@@ -37,6 +37,7 @@ pub mod profiles;
 pub mod qte;
 pub mod relic;
 pub mod settings;
+pub mod shout_history;
 pub mod sidebar;
 pub mod siena;
 pub mod thesis_core;
@@ -98,6 +99,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(magic_stone::MagicStoneCalculator);
     registry.register(browser_overlay::BrowserOverlay);
     registry.register(abbreviation::Abbreviation);
+    registry.register(shout_history::ShoutHistory);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {

@@ -9,6 +9,7 @@ mod app_settings;
 mod assets;
 mod buff_board;
 mod chat_board;
+mod chat_log_status;
 mod checklist_source;
 mod commands;
 mod device_settings;

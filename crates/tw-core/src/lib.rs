@@ -24,6 +24,7 @@ pub mod loot_record;
 pub mod placement;
 pub mod position;
 pub mod settings;
+pub mod shout_history;
 pub mod snap;
 pub mod sound_queue;
 pub mod today_display;

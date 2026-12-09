@@ -133,6 +133,8 @@ pub struct RecordingModel {
     pub today: TodayBoard,
     /// 일지에 새 기록이 생길 때마다 늘어난다 (모험 일지 창이 다시 읽는다. 기존 `diary-updated`)
     pub diary_revision: u64,
+    /// 외치기를 기록할 때마다 늘어난다 (외치기 히스토리 창이 다시 읽는다)
+    pub shout_revision: u64,
 }
 
 /// 진행 중인 도전과제.
@@ -557,6 +559,9 @@ pub fn init(data_dir: &Path, cx: &mut App) {
                     now_ms,
                 },
             )));
+            cx.set_global(crate::features::shout_history::ShoutSourceHandle(Rc::new(
+                crate::features::shout_history::StoreShouts { db: e.db },
+            )));
             cx.set_global(crate::features::hunting_path::PathSourceHandle(Rc::new(
                 crate::features::hunting_path::StorePaths { db: e.db },
             )));
@@ -886,7 +891,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
 
 /// 매 프레임: 채팅 창에 줄을 넘기고 외치기를 기록한다 (기존 `TRADE_SHOUT`의 `addShoutLog`, 시작 때 `replayTodayLog`).
 pub fn chat_tick(cx: &mut App) {
-    let (events, replay, cleared, dirty) = {
+    let (events, replay, cleared, dirty, shouts) = {
         let handle = cx.global::<EngineHandle>();
         let Ok(guard) = handle.0.try_borrow() else {
             return;
@@ -900,6 +905,7 @@ pub fn chat_tick(cx: &mut App) {
         let cleared = ui.chat_cleared.replace(false);
         let dirty = ui.diary_dirty.replace(false);
         let now = now_ms();
+        let mut shouts = 0usize;
         for (event, _) in &events {
             if let ChatEventKind::TradeShout {
                 sender,
@@ -911,6 +917,7 @@ pub fn chat_tick(cx: &mut App) {
                 engine
                     .db
                     .add_shout_log(sender, message, at, Some(kind.key()), now);
+                shouts += 1;
             }
         }
         let replay = lines.map(|lines| {
@@ -927,12 +934,20 @@ pub fn chat_tick(cx: &mut App) {
                     engine
                         .db
                         .add_shout_log(&item.sender, &item.message, at, kind, now);
+                    shouts += 1;
                 }
             }
             items
         });
-        (events, replay, cleared, dirty)
+        (events, replay, cleared, dirty, shouts)
     };
+    if shouts > 0 {
+        // 외치기 히스토리 창이 다시 읽는다 (기존 `shout-history-updated`).
+        RecordingModel::global(cx).update(cx, |m, cx| {
+            m.shout_revision += 1;
+            cx.notify();
+        });
+    }
     if dirty {
         RecordingModel::global(cx).update(cx, |m, cx| {
             m.today.dirty = true;
