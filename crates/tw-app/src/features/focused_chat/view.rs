@@ -1,0 +1,540 @@
+//! 집중 대화방 그리기.
+
+use gpui_kit::component::input::{self, Input};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::chat_feed::{Channel, ChatItem, format_timestamp};
+use tw_core::focused_chat::{NO_TARGET_HELP, channel_label, empty_state};
+
+use super::{Field, FocusedChatView};
+use crate::theme::{alpha, tw};
+use crate::widgets::icon;
+
+type Cx<'a> = Context<'a, FocusedChatView>;
+
+fn icon_button(id: &'static str, name: &str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .size(px(34.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(12.))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.1))
+        .bg(alpha(tw::WHITE, 0.04))
+        .cursor_pointer()
+        .hover(|s| s.bg(alpha(tw::WHITE, 0.1)))
+        .child(icon(name, 18., tw::SLATE_300))
+}
+
+fn header(view: &FocusedChatView, cx: &mut Cx) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .px(px(14.))
+        .py(px(12.))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .child(
+            div()
+                .size(px(38.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(12.))
+                .bg(alpha(tw::EMERALD_400, 0.1))
+                .border_1()
+                .border_color(alpha(tw::EMERALD_400, 0.25))
+                .child(icon("messages-square", 20., tw::EMERALD_400)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .text_color(rgb(tw::WHITE))
+                        .child("집중 대화방"),
+                )
+                .child(
+                    div()
+                        .id("room-status")
+                        .mt(px(3.))
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::SLATE_400))
+                        .truncate()
+                        .child(view.room.status())
+                        .test_support(),
+                ),
+        )
+        .child(
+            icon_button(
+                "panel-toggle",
+                if view.collapsed {
+                    "chevron-down"
+                } else {
+                    "chevron-up"
+                },
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.toggle_panel(cx)))
+            .test_support(),
+        )
+        .child(
+            icon_button("close", "x")
+                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
+                .test_support(),
+        )
+}
+
+/// 자동 완성 목록
+fn suggestions(
+    view: &FocusedChatView,
+    field: Field,
+    cx: &mut Cx,
+) -> Option<impl IntoElement + use<>> {
+    let list = view.suggestions(field, cx);
+    let picker = match field {
+        Field::Me => view.me_picker,
+        Field::Target => view.target_picker,
+    };
+    if !picker.visible(list.len()) {
+        return None;
+    }
+    let active = picker.chosen(list.len());
+    let name = match field {
+        Field::Me => "me-suggestions",
+        Field::Target => "target-suggestions",
+    };
+    Some(
+        div()
+            .id(name)
+            .absolute()
+            .top(px(46.))
+            .left_0()
+            .right_0()
+            .max_h(px(180.))
+            .overflow_y_scroll()
+            .p(px(5.))
+            .rounded(px(12.))
+            .border_1()
+            .border_color(alpha(tw::PURPLE_500, 0.35))
+            .bg(rgb(0x111421))
+            .shadow_lg()
+            .children(list.into_iter().enumerate().map(move |(i, value)| {
+                let on = active == Some(i);
+                div()
+                    .id((name, i))
+                    .px(px(10.))
+                    .py(px(9.))
+                    .rounded(px(8.))
+                    .text_size(px(13.))
+                    .cursor_pointer()
+                    .text_color(rgb(if on { tw::WHITE } else { tw::SLATE_300 }))
+                    .when(on, |d| d.bg(rgb(tw::VIOLET_600)))
+                    .when(!on, |d| d.hover(|s| s.bg(alpha(tw::PURPLE_500, 0.18))))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, window, cx| {
+                            cx.stop_propagation();
+                            this.choose(field, i, window, cx);
+                        }),
+                    )
+                    .child(value)
+                    .test_support()
+            }))
+            .test_support(),
+    )
+}
+
+fn field_group(
+    view: &FocusedChatView,
+    field: Field,
+    label: &'static str,
+    hint: &'static str,
+    button: &'static str,
+    cx: &mut Cx,
+) -> Div {
+    let (input, button_id) = match field {
+        Field::Me => (&view.me, "save-self"),
+        Field::Target => (&view.target, "add-target"),
+    };
+    div()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .mb(px(7.))
+                .ml(px(2.))
+                .flex()
+                .gap(px(4.))
+                .text_size(px(12.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .text_color(rgb(tw::SLATE_300))
+                        .child(label),
+                )
+                .child(div().text_color(rgb(tw::SLATE_400)).child(hint)),
+        )
+        .child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .relative()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .h(px(40.))
+                                .px(px(12.))
+                                .flex()
+                                .items_center()
+                                .rounded(px(12.))
+                                .border_1()
+                                .border_color(alpha(tw::WHITE, 0.1))
+                                .bg(alpha(tw::BLACK, 0.4))
+                                .text_size(px(14.))
+                                .child(Input::new(input).appearance(false)),
+                        )
+                        .children(suggestions(view, field, cx)),
+                )
+                .child(
+                    div()
+                        .id(button_id)
+                        .h(px(40.))
+                        .px(px(16.))
+                        .flex()
+                        .items_center()
+                        .rounded(px(12.))
+                        .bg(rgb(tw::VIOLET_600))
+                        .hover(|s| s.bg(rgb(tw::PURPLE_500)))
+                        .cursor_pointer()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .text_color(rgb(tw::WHITE))
+                        .on_click(
+                            cx.listener(move |this, _, window, cx| this.submit(field, window, cx)),
+                        )
+                        .child(button)
+                        .test_support(),
+                ),
+        )
+}
+
+fn target_chips(view: &FocusedChatView, cx: &mut Cx) -> Div {
+    let row = div()
+        .mt(px(10.))
+        .min_h(px(30.))
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(7.));
+    if view.room.targets.is_empty() {
+        return row.child(
+            div()
+                .text_size(px(12.))
+                .text_color(rgb(tw::SLATE_400))
+                .child(NO_TARGET_HELP),
+        );
+    }
+    row.children(view.room.targets.iter().enumerate().map(|(i, target)| {
+        let name = target.clone();
+        div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .pl(px(11.))
+            .pr(px(9.))
+            .py(px(6.))
+            .rounded_full()
+            .border_1()
+            .border_color(alpha(tw::EMERALD_400, 0.25))
+            .bg(alpha(tw::EMERALD_400, 0.1))
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::EMERALD_300))
+            .child(div().truncate().child(target.clone()))
+            .child(
+                div()
+                    .id(("remove-target", i))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| this.remove_target(&name, cx)))
+                    .child(icon("x", 14., tw::EMERALD_300))
+                    .test_support(),
+            )
+    }))
+}
+
+fn settings_panel(view: &FocusedChatView, cx: &mut Cx) -> Div {
+    div()
+        .p(px(14.))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .bg(alpha(0x141423, 0.75))
+        .child(field_group(
+            view,
+            Field::Me,
+            "내 닉네임",
+            "· 오른쪽 노란 말풍선",
+            "저장",
+            cx,
+        ))
+        .child(
+            div()
+                .mt(px(12.))
+                .pt(px(12.))
+                .border_t_1()
+                .border_color(alpha(tw::WHITE, 0.08))
+                .child(field_group(
+                    view,
+                    Field::Target,
+                    "대화 상대",
+                    "· 여러 명 등록 가능",
+                    "추가",
+                    cx,
+                ))
+                .child(target_chips(view, cx)),
+        )
+}
+
+fn channel_color(channel: Channel) -> u32 {
+    match channel {
+        Channel::Team => tw::BLUE_400,
+        Channel::Club => tw::GREEN_500,
+        Channel::Whisper => tw::FUCHSIA_400,
+        _ => tw::SLATE_300,
+    }
+}
+
+fn bubble(index: usize, item: &ChatItem, mine: bool) -> impl IntoElement + use<> {
+    let color = channel_color(item.channel);
+    let meta = div()
+        .flex()
+        .items_center()
+        .gap(px(5.))
+        .mb(px(3.))
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::EXTRA_BOLD)
+                .truncate()
+                .text_color(rgb(if mine { tw::YELLOW_400 } else { tw::SLATE_200 }))
+                .child(item.sender.clone()),
+        )
+        .child(
+            div()
+                .h(px(18.))
+                .px(px(6.))
+                .flex()
+                .items_center()
+                .rounded(px(5.))
+                .border_1()
+                .border_color(alpha(color, 0.25))
+                .bg(alpha(color, 0.12))
+                .text_size(px(10.))
+                .font_weight(FontWeight::EXTRA_BOLD)
+                .text_color(rgb(color))
+                .child(channel_label(item.channel)),
+        );
+    let body = div()
+        .min_w_0()
+        .px(px(10.))
+        .py(px(8.))
+        .border_1()
+        .text_size(px(14.))
+        .line_height(rems(1.4))
+        .when(mine, |d| {
+            d.bg(rgb(tw::YELLOW_400))
+                .border_color(alpha(tw::YELLOW_400, 0.65))
+                .text_color(rgb(0x1f2937))
+                .rounded_tl(px(13.))
+                .rounded_tr(px(4.))
+                .rounded_b(px(13.))
+        })
+        .when(!mine, |d| {
+            d.bg(alpha(0x1e233c, 0.78))
+                .border_color(alpha(tw::WHITE, 0.08))
+                .text_color(rgb(0xf8fafc))
+                .rounded_tl(px(4.))
+                .rounded_tr(px(13.))
+                .rounded_b(px(13.))
+        })
+        .child(item.message.clone());
+    let time = div()
+        .flex_none()
+        .pb(px(1.))
+        .text_size(px(11.))
+        .text_color(rgb(tw::SLATE_500))
+        .child(format_timestamp(&item.timestamp));
+    let line = div()
+        .flex()
+        .items_end()
+        .gap(px(6.))
+        .min_w_0()
+        .when(mine, |d| d.flex_row_reverse())
+        .child(body)
+        .child(time);
+    div()
+        .id(("message", index))
+        .flex()
+        .py(px(6.))
+        .px(px(2.))
+        .when(mine, |d| d.justify_end())
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .max_w(relative(0.82))
+                .when(mine, |d| d.items_end())
+                .when(!mine, |d| d.items_start())
+                .child(meta)
+                .child(line),
+        )
+        .test_support()
+}
+
+fn empty(has_targets: bool) -> impl IntoElement + use<> {
+    let (name, title, text) = empty_state(has_targets);
+    div()
+        .id("empty")
+        .size_full()
+        .min_h(px(260.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .p(px(30.))
+        .child(
+            div()
+                .max_w(px(300.))
+                .p(px(24.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .rounded(px(24.))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.08))
+                .bg(alpha(tw::WHITE, 0.03))
+                .child(
+                    div()
+                        .size(px(48.))
+                        .mb(px(14.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(16.))
+                        .bg(alpha(tw::EMERALD_400, 0.1))
+                        .child(icon(name, 22., tw::EMERALD_400)),
+                )
+                .child(
+                    div()
+                        .mb(px(8.))
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .text_color(rgb(tw::WHITE))
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_center()
+                        .line_height(rems(1.6))
+                        .text_color(rgb(tw::SLATE_300))
+                        .child(text),
+                ),
+        )
+        .test_support()
+}
+
+/// 지금 키가 들어가는 칸
+fn focused_field(view: &FocusedChatView, window: &Window, cx: &App) -> Option<Field> {
+    if view.me.read(cx).focus_handle(cx).is_focused(window) {
+        Some(Field::Me)
+    } else if view.target.read(cx).focus_handle(cx).is_focused(window) {
+        Some(Field::Target)
+    } else {
+        None
+    }
+}
+
+fn picker_action(this: &mut FocusedChatView, key: &str, window: &mut Window, cx: &mut Cx) {
+    if let Some(field) = focused_field(this, window, cx)
+        && this.picker_key(field, key, window, cx)
+    {
+        cx.stop_propagation();
+    }
+}
+
+pub fn render(
+    view: &mut FocusedChatView,
+    window: &mut Window,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    let _ = window;
+    let items = view.visible(cx);
+    let has_targets = !view.room.targets.is_empty();
+    let messages = div()
+        .id("message-list")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .track_scroll(&view.scroll)
+        .px(px(12.))
+        .pt(px(6.))
+        .pb(px(20.))
+        .flex()
+        .flex_col()
+        .when(items.is_empty(), |d| d.child(empty(has_targets)))
+        .children(
+            items
+                .iter()
+                .enumerate()
+                .map(|(i, item)| bubble(i, item, view.room.is_self(&item.sender, &item.color))),
+        )
+        .test_support();
+    div()
+        .id("focused-chat")
+        .track_focus(&view.focus)
+        .size_full()
+        .flex()
+        .flex_col()
+        .bg(alpha(0x0f121e, 0.96))
+        .text_color(rgb(tw::SLATE_200))
+        // 입력칸의 Enter·↑↓·Esc 동작은 키보다 먼저 돈다. 자동 완성이 쓰면 칸으로 넘기지 않는다.
+        .capture_action(cx.listener(|this, a: &input::Enter, window, cx| {
+            if !a.secondary {
+                picker_action(this, "enter", window, cx);
+            }
+        }))
+        .capture_action(
+            cx.listener(|this, _: &input::MoveUp, window, cx| {
+                picker_action(this, "up", window, cx)
+            }),
+        )
+        .capture_action(cx.listener(|this, _: &input::MoveDown, window, cx| {
+            picker_action(this, "down", window, cx)
+        }))
+        .capture_action(cx.listener(|this, _: &input::Escape, window, cx| {
+            picker_action(this, "escape", window, cx)
+        }))
+        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
+            if e.keystroke.key == "escape" {
+                window.remove_window();
+            }
+        }))
+        .child(header(view, cx))
+        .when(!view.chat_log_ok, |d| {
+            d.child(crate::chat_log_status::banner())
+        })
+        .when(!view.collapsed, |d| d.child(settings_panel(view, cx)))
+        .child(messages)
+        .test_support()
+}

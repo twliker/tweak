@@ -11,6 +11,7 @@ pub mod diary_view;
 pub mod docs;
 pub mod field_hud_display;
 pub mod files;
+pub mod focused_chat;
 pub mod game;
 pub mod geometry;
 pub mod homework_events;
