@@ -376,6 +376,8 @@ pub struct Engine {
     custom_alerts: Vec<tw_core::custom_alert::CustomAlert>,
     /// 사용자 지정 알림의 분 검사 (마지막 분, 울린 알림)
     custom_runner: RefCell<tw_core::custom_alert::Runner>,
+    boss_settings: tw_core::field_boss::FieldBossSettings,
+    boss_runner: RefCell<tw_core::field_boss::Runner>,
     /// 지정 단어 감지 (최근 5분 대화, 이어 모으는 알림)
     word: RefCell<word_alarm::Watcher>,
     /// 마지막으로 본 게임 프로세스 (새 게임 세션 판단)
@@ -414,6 +416,7 @@ impl Engine {
         self.field_settings = FieldSettings::from_values(&values);
         self.word_settings = crate::features::word_alarm::settings_from(&values);
         self.custom_alerts = crate::features::custom_alert::alerts_from(&values);
+        self.boss_settings = crate::features::field_boss::settings_from(&values);
     }
 }
 
@@ -538,6 +541,8 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         word: RefCell::default(),
         custom_alerts: crate::features::custom_alert::alerts_from(&options.defaults.values),
         custom_runner: RefCell::default(),
+        boss_settings: crate::features::field_boss::settings_from(&options.defaults.values),
+        boss_runner: RefCell::default(),
         session_pid: None,
         defaults: options.defaults.values.clone(),
         ui,
@@ -1065,21 +1070,80 @@ pub fn custom_alert_tick(cx: &mut App) {
     if fire.is_empty() {
         return;
     }
-    let game = cx
-        .try_global::<crate::game_model::GameModelHandle>()
-        .and_then(|h| h.0.read(cx).game);
-    let closed_ok = cx
-        .try_global::<alert_sound::AlertSound>()
-        .is_some_and(|s| s.settings.notify_when_game_closed);
-    let desktop = match game {
-        Some(g) => g.minimized,
-        None => closed_ok,
-    };
+    let desktop = desktop_alert_allowed(cx);
     for due in fire {
         if desktop {
             crate::notify::show(NOTIFY_TITLE, &due.message, cx);
         }
         alert_sound::play(&due.sound, due.volume, cx);
+    }
+}
+
+/// 알림을 데스크톱 알림으로도 띄울지: 게임이 최소화돼 있거나, 꺼져 있고 "게임 종료 시에도 알림"이 켜져 있을 때.
+fn desktop_alert_allowed(cx: &App) -> bool {
+    let game = cx
+        .try_global::<crate::game_model::GameModelHandle>()
+        .and_then(|h| h.0.read(cx).game);
+    match game {
+        Some(g) => g.minimized,
+        None => cx
+            .try_global::<alert_sound::AlertSound>()
+            .is_some_and(|s| s.settings.notify_when_game_closed),
+    }
+}
+
+/// 1초쯤마다: 분이 바뀌면 필드보스 출현 알림을 검사한다 (기존 `bossNotifier`의 `checkBossTime`·`recordMissedBossAlerts`).
+/// 울릴 알림은 알람 이력 "필드보스 출현 알림"에 남기고, 데스크톱 알림 조건이면 알림을 띄운 뒤
+/// 보스의 소리를 필드보스 음량(기기 설정)으로 울린다. 앱이 멈춰 있던 동안 지나간 분은 "절전 중 놓친 알람"으로만 남긴다.
+pub fn field_boss_tick(cx: &mut App) {
+    use tw_core::field_boss::{ALARM_TITLE, MISSED_TITLE, NOTIFY_TITLE};
+    let fire = {
+        let handle = cx.global::<EngineHandle>();
+        let Ok(guard) = handle.0.try_borrow() else {
+            return;
+        };
+        let Some(engine) = guard.as_ref() else {
+            return;
+        };
+        let now = now_ms();
+        let check = engine
+            .boss_runner
+            .borrow_mut()
+            .check(&engine.boss_settings, now, &LOCAL);
+        for (due, at) in &check.missed {
+            let meta = AlarmMeta {
+                scheduled_at: Some(*at),
+                recorded_at: Some(now),
+                delivery_status: Some("missed-sleep".into()),
+                dedupe_key: Some(due.dedupe_key()),
+            };
+            engine
+                .db
+                .add_alarm_log("boss", MISSED_TITLE, &due.missed_message(), &meta, now);
+        }
+        for due in &check.fire {
+            engine.db.add_alarm_log(
+                "boss",
+                ALARM_TITLE,
+                &due.log_message(),
+                &AlarmMeta::default(),
+                now,
+            );
+        }
+        check.fire
+    };
+    if fire.is_empty() {
+        return;
+    }
+    let desktop = desktop_alert_allowed(cx);
+    let volume = crate::features::field_boss::volume_from(
+        &crate::device_settings::DeviceSettings::values(cx),
+    );
+    for due in fire {
+        if desktop {
+            crate::notify::show(NOTIFY_TITLE, &due.notification(), cx);
+        }
+        alert_sound::play(&due.sound, volume, cx);
     }
 }
 

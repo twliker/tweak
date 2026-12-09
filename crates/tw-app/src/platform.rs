@@ -141,6 +141,7 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     if poll {
         crate::recording::today_tick(cx);
         crate::recording::custom_alert_tick(cx);
+        crate::recording::field_boss_tick(cx);
     }
     crate::recording::prune_notices(cx);
     crate::features::sync_overlays(cx);

@@ -21,6 +21,7 @@ pub mod equipment_sim;
 pub mod eta_ranking;
 pub mod evolution;
 pub mod field_alert;
+pub mod field_boss;
 pub mod focused_chat;
 pub mod hud;
 pub mod hunting_exp;
@@ -106,6 +107,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(focused_chat::FocusedChatRoom);
     registry.register(word_alarm::WordAlarm);
     registry.register(custom_alert::CustomAlertFeature);
+    registry.register(field_boss::BossSettingsFeature);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {

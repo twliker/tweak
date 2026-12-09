@@ -10,9 +10,8 @@
 //! - 편집 칸: 메시지 30자, 시점 하나 이상, 매시 분은 0~59, 매일 시각은 `HH:MM`.
 //! - 회귀: 이 파일의 테스트.
 
-use std::collections::HashMap;
-
 use crate::local_time::{LocalDateTime, LocalOffset, to_local};
+use crate::minute_clock::{MinuteClock, minute_key};
 
 pub const SETTING_KEY: &str = "customAlerts";
 /// 고를 수 있는 알림 시점 (분 전, 화면 순서)
@@ -23,9 +22,6 @@ pub const MAX_MESSAGE: usize = 30;
 pub const ALARM_TITLE: &str = "커스텀 알림";
 pub const MISSED_TITLE: &str = "절전 중 놓친 알람";
 pub const NOTIFY_TITLE: &str = "🔔 커스텀 알림";
-const MINUTE_MS: i64 = 60_000;
-/// 놓친 분을 돌아보는 길이
-const LOOKBACK_MINUTES: i64 = 24 * 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -111,13 +107,6 @@ pub struct Due {
     pub volume: u8,
 }
 
-fn minute_key(t: &LocalDateTime) -> String {
-    format!(
-        "{:04}-{:02}-{:02} {:02}:{:02}",
-        t.year, t.month, t.day, t.hour, t.minute
-    )
-}
-
 /// 이 분에 울릴 알림 (`getDueCustomAlertsAt`)
 pub fn due_at(alerts: &[CustomAlert], now: &LocalDateTime) -> Vec<Due> {
     let mut due = Vec::new();
@@ -177,23 +166,13 @@ pub struct Check {
     pub missed: Vec<Missed>,
 }
 
-/// 분 단위 검사 상태 (마지막으로 본 분, 울린 알림)
+/// 분 단위 검사 상태
 #[derive(Debug, Default)]
 pub struct Runner {
-    last_minute: Option<i64>,
-    fired: HashMap<String, String>,
+    clock: MinuteClock,
 }
 
 impl Runner {
-    fn first(&mut self, due: &Due) -> bool {
-        if self.fired.get(&due.dedupe_id) == Some(&due.fired_key) {
-            return false;
-        }
-        self.fired
-            .insert(due.dedupe_id.clone(), due.fired_key.clone());
-        true
-    }
-
     /// 자주(1초쯤마다) 부른다. 분이 바뀌었을 때만 검사한다.
     pub fn check(
         &mut self,
@@ -201,34 +180,25 @@ impl Runner {
         now_ms: i64,
         offset: &dyn LocalOffset,
     ) -> Check {
-        let minute = now_ms.div_euclid(MINUTE_MS);
-        let mut check = Check::default();
-        let last = match self.last_minute {
-            Some(last) if minute <= last => return check,
-            last => last,
+        let Some(minutes) = self.clock.tick(now_ms) else {
+            return Check::default();
         };
-        self.last_minute = Some(minute);
-        if let Some(last) = last {
-            // 사이에 통째로 지나간 분 (지금 분 제외, 최근 24시간)
-            let from = (last + 1).max(minute - LOOKBACK_MINUTES);
-            for m in from..minute {
-                let at = m * MINUTE_MS;
-                for due in due_at(alerts, &to_local(offset, at)) {
-                    if self.first(&due) {
-                        check.missed.push(Missed {
-                            due,
-                            scheduled_ms: at,
-                        });
-                    }
-                }
-            }
+        let missed = minutes
+            .missed
+            .iter()
+            .flat_map(|&at| {
+                due_at(alerts, &to_local(offset, at))
+                    .into_iter()
+                    .map(move |due| Missed {
+                        due,
+                        scheduled_ms: at,
+                    })
+            })
+            .collect();
+        Check {
+            fire: due_at(alerts, &to_local(offset, minutes.now)),
+            missed,
         }
-        for due in due_at(alerts, &to_local(offset, now_ms)) {
-            if self.first(&due) {
-                check.fire.push(due);
-            }
-        }
-        check
     }
 }
 
@@ -332,6 +302,7 @@ impl Draft {
 mod tests {
     use super::*;
     use crate::local_time::FixedOffset;
+    use crate::minute_clock::MINUTE_MS;
 
     const UTC: FixedOffset = FixedOffset(0);
 
