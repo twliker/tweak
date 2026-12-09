@@ -3,6 +3,7 @@
 
 pub mod abandoned_hud;
 pub mod abbreviation;
+pub mod alarm_history;
 pub mod browser_overlay;
 pub mod buff_alert;
 pub mod buff_book;
@@ -108,6 +109,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(word_alarm::WordAlarm);
     registry.register(custom_alert::CustomAlertFeature);
     registry.register(field_boss::BossSettingsFeature);
+    registry.register(alarm_history::AlarmHistoryFeature);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {

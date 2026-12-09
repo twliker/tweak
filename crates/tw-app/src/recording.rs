@@ -138,6 +138,8 @@ pub struct RecordingModel {
     pub shout_revision: u64,
     /// 지정 단어 알림 이력이 바뀔 때마다 늘어난다 (지정 단어 알림 창이 다시 읽는다)
     pub word_alarm_revision: u64,
+    /// 알람 이력이 늘 때마다 늘어난다 (알람 이력 창이 다시 읽는다)
+    pub alarm_revision: u64,
 }
 
 /// 진행 중인 도전과제.
@@ -363,6 +365,8 @@ fn chat_log_dir(data_dir: &Path) -> Option<PathBuf> {
 }
 
 pub struct Engine {
+    /// 이번 주기에 알람 이력을 남겼는지 ([`publish_alarm_changes`]가 창에 알린다)
+    alarm_added: Cell<bool>,
     pub rec: ProfileRecording<'static>,
     checklist: Rc<ChecklistSession<'static>>,
     pub live: Rc<LiveChat<'static>>,
@@ -417,6 +421,33 @@ impl Engine {
         self.word_settings = crate::features::word_alarm::settings_from(&values);
         self.custom_alerts = crate::features::custom_alert::alerts_from(&values);
         self.boss_settings = crate::features::field_boss::settings_from(&values);
+    }
+}
+
+impl Engine {
+    /// 알람 이력 한 건 (`addAlarmLog`). 남기면 알람 이력 창이 다시 읽도록 표시한다.
+    fn add_alarm(&self, kind: &str, title: &str, message: &str, meta: &AlarmMeta, now: i64) {
+        if self.db.add_alarm_log(kind, title, message, meta, now) {
+            self.alarm_added.set(true);
+        }
+    }
+}
+
+/// 주기마다: 엔진이 알람 이력을 남겼으면 `alarm_revision`을 올린다.
+pub fn publish_alarm_changes(cx: &mut App) {
+    let added = cx
+        .try_global::<EngineHandle>()
+        .and_then(|h| {
+            h.0.try_borrow()
+                .ok()
+                .map(|g| g.as_ref().is_some_and(|e| e.alarm_added.replace(false)))
+        })
+        .unwrap_or(false);
+    if added {
+        RecordingModel::global(cx).update(cx, |m, cx| {
+            m.alarm_revision += 1;
+            cx.notify();
+        });
     }
 }
 
@@ -541,6 +572,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         word: RefCell::default(),
         custom_alerts: crate::features::custom_alert::alerts_from(&options.defaults.values),
         custom_runner: RefCell::default(),
+        alarm_added: Cell::new(false),
         boss_settings: crate::features::field_boss::settings_from(&options.defaults.values),
         boss_runner: RefCell::default(),
         session_pid: None,
@@ -582,6 +614,9 @@ pub fn init(data_dir: &Path, cx: &mut App) {
             cx.set_global(crate::features::word_alarm::WordAlarmSourceHandle(Rc::new(
                 crate::features::word_alarm::StoreWordAlarms { db: e.db },
             )));
+            cx.set_global(crate::features::alarm_history::AlarmHistorySourceHandle(
+                Rc::new(crate::features::alarm_history::StoreAlarmHistory { db: e.db }),
+            ));
             cx.set_global(crate::features::shout_history::ShoutSourceHandle(Rc::new(
                 crate::features::shout_history::StoreShouts { db: e.db },
             )));
@@ -840,7 +875,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
             if let HudEvent::BuffWarning(w) = event {
                 let actions = warning_actions(w, engine.buff_alerts);
                 if let Some(text) = &actions.sound {
-                    engine.db.add_alarm_log(
+                    engine.add_alarm(
                         "buff",
                         "버프 타이머 알림",
                         text,
@@ -855,7 +890,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
             if let HudEvent::Abandoned(AbandonedEffect::TenReached { region, .. }) = event
                 && engine.field_settings.abandoned_alert
             {
-                engine.db.add_alarm_log(
+                engine.add_alarm(
                     "custom",
                     "커스텀 알림",
                     &ten_log_message(region),
@@ -1052,12 +1087,10 @@ pub fn custom_alert_tick(cx: &mut App) {
                 delivery_status: Some("missed-sleep".into()),
                 dedupe_key: Some(m.dedupe_key()),
             };
-            engine
-                .db
-                .add_alarm_log("custom", MISSED_TITLE, &m.log_message(), &meta, now);
+            engine.add_alarm("custom", MISSED_TITLE, &m.log_message(), &meta, now);
         }
         for due in &check.fire {
-            engine.db.add_alarm_log(
+            engine.add_alarm(
                 "custom",
                 ALARM_TITLE,
                 &due.message,
@@ -1117,12 +1150,10 @@ pub fn field_boss_tick(cx: &mut App) {
                 delivery_status: Some("missed-sleep".into()),
                 dedupe_key: Some(due.dedupe_key()),
             };
-            engine
-                .db
-                .add_alarm_log("boss", MISSED_TITLE, &due.missed_message(), &meta, now);
+            engine.add_alarm("boss", MISSED_TITLE, &due.missed_message(), &meta, now);
         }
         for due in &check.fire {
-            engine.db.add_alarm_log(
+            engine.add_alarm(
                 "boss",
                 ALARM_TITLE,
                 &due.log_message(),
@@ -1205,7 +1236,7 @@ fn watch_words(
         if hit.track {
             engine.word.borrow_mut().track(id, now);
         }
-        engine.db.add_alarm_log(
+        engine.add_alarm(
             "word",
             word_alarm::ALARM_TITLE,
             &word_alarm::log_message(&hit.keyword, &hit.sender, &hit.message),
