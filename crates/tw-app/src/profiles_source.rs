@@ -204,6 +204,9 @@ impl ProfilesSource for EngineProfiles {
                 | ProfileAction::Ignore { .. }
                 | ProfileAction::Release { .. }
         );
+        if let ProfileAction::Remove(id) = &action {
+            crate::features::stopwatch::check_deletable(id, cx)?;
+        }
         let result = recording::with_engine(cx, |e| {
             let s = &mut e.rec.service;
             match &action {

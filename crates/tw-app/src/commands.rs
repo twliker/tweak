@@ -25,6 +25,8 @@ pub enum Command {
     CycleTodaySummary,
     /// 채팅 메인 창 보이기·숨기기 (보조 창도 함께)
     ToggleChatOverlay,
+    /// 시간 측정 시작·종료 (지금 프로필)
+    ToggleStopwatch,
     /// 전체 음소거 켜기·끄기
     ToggleMasterMute,
     /// 브라우저 오버레이를 홈 주소로 연다
@@ -48,6 +50,7 @@ impl From<HotkeyAction> for Command {
             HotkeyAction::ToggleAbandonedHud => Command::ToggleAbandonedHud,
             HotkeyAction::ToggleTodaySummaryHud => Command::CycleTodaySummary,
             HotkeyAction::ToggleChatOverlay => Command::ToggleChatOverlay,
+            HotkeyAction::ToggleStopwatch => Command::ToggleStopwatch,
         }
     }
 }
@@ -85,6 +88,7 @@ pub fn run(command: Command, cx: &mut App) {
             crate::recording::cycle_today_summary(cx);
             Ok(())
         }
+        Command::ToggleStopwatch => features::stopwatch::toggle(cx).map_err(|e| anyhow::anyhow!(e)),
         Command::ToggleChatOverlay => {
             crate::recording::toggle_chat_overlay(cx);
             Ok(())

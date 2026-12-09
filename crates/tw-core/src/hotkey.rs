@@ -27,10 +27,12 @@ pub enum HotkeyAction {
     ToggleTodaySummaryHud,
     /// 채팅 창 보이기·숨기기
     ToggleChatOverlay,
+    /// 시간 측정 시작·종료
+    ToggleStopwatch,
 }
 
 impl HotkeyAction {
-    pub const ALL: [HotkeyAction; 9] = [
+    pub const ALL: [HotkeyAction; 10] = [
         HotkeyAction::ToggleClickThrough,
         HotkeyAction::ToggleDock,
         HotkeyAction::ToggleXpSession,
@@ -40,6 +42,7 @@ impl HotkeyAction {
         HotkeyAction::ToggleAbandonedHud,
         HotkeyAction::ToggleTodaySummaryHud,
         HotkeyAction::ToggleChatOverlay,
+        HotkeyAction::ToggleStopwatch,
     ];
 
     /// 설정 파일에 저장하는 키. 한 번 정하면 바꾸지 않는다.
@@ -54,6 +57,7 @@ impl HotkeyAction {
             HotkeyAction::ToggleAbandonedHud => "toggle_abandoned_hud",
             HotkeyAction::ToggleTodaySummaryHud => "toggle_today_summary_hud",
             HotkeyAction::ToggleChatOverlay => "toggle_chat_overlay",
+            HotkeyAction::ToggleStopwatch => "toggle_stopwatch",
         }
     }
 
@@ -73,6 +77,7 @@ impl HotkeyAction {
             HotkeyAction::ToggleAbandonedHud => "어벤던로드 HUD 보이기·숨기기",
             HotkeyAction::ToggleTodaySummaryHud => "오늘 요약 접기·펼치기·숨기기",
             HotkeyAction::ToggleChatOverlay => "채팅 오버레이 보이기·숨기기",
+            HotkeyAction::ToggleStopwatch => "시간 측정 시작·종료",
         }
     }
 }
@@ -180,6 +185,7 @@ pub fn default_bindings() -> Vec<(HotkeyAction, KeyChord)> {
             KeyChord::ctrl_shift('Y'),
         ),
         (HotkeyAction::ToggleChatOverlay, KeyChord::ctrl_shift('H')),
+        (HotkeyAction::ToggleStopwatch, KeyChord::ctrl_shift('S')),
     ]
 }
 

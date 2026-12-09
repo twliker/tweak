@@ -39,6 +39,7 @@ pub mod profile_overview;
 pub mod profile_recording;
 pub mod profiles;
 pub mod recording;
+pub mod stopwatch;
 pub mod today_summary;
 pub mod tool_storage;
 
@@ -425,7 +426,8 @@ mod tests {
                 "Ctrl+Shift+E",
                 "Ctrl+Shift+A",
                 "Ctrl+Shift+Y",
-                "Ctrl+Shift+H"
+                "Ctrl+Shift+H",
+                "Ctrl+Shift+S"
             ]
         );
     }

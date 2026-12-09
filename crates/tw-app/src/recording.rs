@@ -617,6 +617,12 @@ pub fn init(data_dir: &Path, cx: &mut App) {
             cx.set_global(crate::features::alarm_history::AlarmHistorySourceHandle(
                 Rc::new(crate::features::alarm_history::StoreAlarmHistory { db: e.db }),
             ));
+            cx.set_global(crate::features::stopwatch::StopwatchSourceHandle(Rc::new(
+                crate::features::stopwatch::StoreStopwatch {
+                    db: e.db,
+                    store: e.store,
+                },
+            )));
             cx.set_global(crate::features::shout_history::ShoutSourceHandle(Rc::new(
                 crate::features::shout_history::StoreShouts { db: e.db },
             )));
@@ -660,6 +666,14 @@ pub fn init_without_engine(cx: &mut App) {
     });
     cx.set_global(RecordingModelHandle(model));
     cx.set_global(EngineHandle(RefCell::new(None)));
+}
+
+/// 지금 기록 세션 (엔진이 없으면 `None`)
+pub fn current_session_id(cx: &mut App) -> Option<String> {
+    if !cx.has_global::<EngineHandle>() {
+        return None;
+    }
+    with_engine(cx, |e| e.rec.service.current_session_id().map(String::from)).flatten()
 }
 
 /// 엔진으로 동작을 한다. 엔진이 없거나 다른 동작 중이면 `None`.

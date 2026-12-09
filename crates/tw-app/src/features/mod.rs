@@ -44,6 +44,7 @@ pub mod settings;
 pub mod shout_history;
 pub mod sidebar;
 pub mod siena;
+pub mod stopwatch;
 pub mod thesis_core;
 pub mod today_summary;
 pub mod web_tool;
@@ -110,6 +111,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(custom_alert::CustomAlertFeature);
     registry.register(field_boss::BossSettingsFeature);
     registry.register(alarm_history::AlarmHistoryFeature);
+    registry.register(stopwatch::StopwatchFeature);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {

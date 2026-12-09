@@ -128,6 +128,7 @@ const HOTKEY_MAP: &[(&str, HotkeyAction)] = &[
     ("toggleAbandonedHud", HotkeyAction::ToggleAbandonedHud),
     ("toggleTodaySummaryHud", HotkeyAction::ToggleTodaySummaryHud),
     ("toggleChatOverlaySync", HotkeyAction::ToggleChatOverlay),
+    ("toggleTimer", HotkeyAction::ToggleStopwatch),
 ];
 
 /// 기존 단축키 표기(Electron accelerator)를 키 조합으로. 읽지 못하면 `None`.
