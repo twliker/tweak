@@ -114,6 +114,7 @@ fn suggestions(
     Some(
         div()
             .id(name)
+            .occlude()
             .absolute()
             .top(px(46.))
             .left_0()
@@ -204,7 +205,10 @@ fn field_group(
                                 .text_size(px(14.))
                                 .child(Input::new(input).appearance(false)),
                         )
-                        .children(suggestions(view, field, cx)),
+                        // 아래 말풍선 목록보다 위에 그리고 누르게 한다.
+                        .children(
+                            suggestions(view, field, cx).map(|m| deferred(m).with_priority(1)),
+                        ),
                 )
                 .child(
                     div()

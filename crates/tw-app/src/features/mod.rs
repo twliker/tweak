@@ -45,6 +45,7 @@ pub mod thesis_core;
 pub mod today_summary;
 pub mod web_tool;
 pub mod webview;
+pub mod word_alarm;
 pub mod xp_detail;
 pub mod xp_view;
 pub mod xp_widget;
@@ -102,6 +103,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(abbreviation::Abbreviation);
     registry.register(shout_history::ShoutHistory);
     registry.register(focused_chat::FocusedChatRoom);
+    registry.register(word_alarm::WordAlarm);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {

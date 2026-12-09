@@ -19,13 +19,14 @@ use gpui_kit::*;
 use serde_json::Value;
 use tw_core::chat::line::parse_date_header;
 use tw_core::chat::{ChatEvent, ChatEventKind};
-use tw_core::chat_feed::{replay_today, shout_timestamp_sec};
+use tw_core::chat_feed::{normal_chat_channel, replay_today, shout_timestamp_sec};
 use tw_core::local_time::{LocalOffset, to_local};
 use tw_core::trackers::buff_timer::BuffSettings;
 use tw_core::trackers::efficiency::EfficiencyWarning;
 use tw_core::trackers::xp_session::{QuestType, XpEffect, XpSettings, XpStats};
+use tw_core::word_alarm::{self, WordAlarmSettings};
 use tw_store::checklist::validate_default_items;
-use tw_store::diary::{AlarmMeta, DiaryDb};
+use tw_store::diary::{AlarmMeta, ContextLine, DiaryDb};
 use tw_store::hud::{
     Hud, HudEnv, HudEvent, HudProgress, HudRuntime, HudSettings, HudSink, parse_buffs,
 };
@@ -135,6 +136,8 @@ pub struct RecordingModel {
     pub diary_revision: u64,
     /// 외치기를 기록할 때마다 늘어난다 (외치기 히스토리 창이 다시 읽는다)
     pub shout_revision: u64,
+    /// 지정 단어 알림 이력이 바뀔 때마다 늘어난다 (지정 단어 알림 창이 다시 읽는다)
+    pub word_alarm_revision: u64,
 }
 
 /// 진행 중인 도전과제.
@@ -369,6 +372,9 @@ pub struct Engine {
     env: Rc<Env>,
     buff_alerts: BuffAlertSettings,
     field_settings: FieldSettings,
+    word_settings: WordAlarmSettings,
+    /// 지정 단어 감지 (최근 5분 대화, 이어 모으는 알림)
+    word: RefCell<word_alarm::Watcher>,
     /// 마지막으로 본 게임 프로세스 (새 게임 세션 판단)
     session_pid: Option<u32>,
     defaults: serde_json::Map<String, Value>,
@@ -403,6 +409,7 @@ impl Engine {
         *self.env.settings.borrow_mut() = hud_settings(&values);
         self.buff_alerts = BuffAlertSettings::from_values(&values);
         self.field_settings = FieldSettings::from_values(&values);
+        self.word_settings = crate::features::word_alarm::settings_from(&values);
     }
 }
 
@@ -523,6 +530,8 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         env,
         buff_alerts: BuffAlertSettings::from_values(&options.defaults.values),
         field_settings: FieldSettings::from_values(&options.defaults.values),
+        word_settings: crate::features::word_alarm::settings_from(&options.defaults.values),
+        word: RefCell::default(),
         session_pid: None,
         defaults: options.defaults.values.clone(),
         ui,
@@ -558,6 +567,9 @@ pub fn init(data_dir: &Path, cx: &mut App) {
                     store: Some(e.store),
                     now_ms,
                 },
+            )));
+            cx.set_global(crate::features::word_alarm::WordAlarmSourceHandle(Rc::new(
+                crate::features::word_alarm::StoreWordAlarms { db: e.db },
             )));
             cx.set_global(crate::features::shout_history::ShoutSourceHandle(Rc::new(
                 crate::features::shout_history::StoreShouts { db: e.db },
@@ -891,7 +903,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
 
 /// 매 프레임: 채팅 창에 줄을 넘기고 외치기를 기록한다 (기존 `TRADE_SHOUT`의 `addShoutLog`, 시작 때 `replayTodayLog`).
 pub fn chat_tick(cx: &mut App) {
-    let (events, replay, cleared, dirty, shouts) = {
+    let (events, replay, cleared, dirty, shouts, word_hits, word_changed) = {
         let handle = cx.global::<EngineHandle>();
         let Ok(guard) = handle.0.try_borrow() else {
             return;
@@ -906,6 +918,7 @@ pub fn chat_tick(cx: &mut App) {
         let dirty = ui.diary_dirty.replace(false);
         let now = now_ms();
         let mut shouts = 0usize;
+        let (word_hits, word_changed) = watch_words(engine, &events, now);
         for (event, _) in &events {
             if let ChatEventKind::TradeShout {
                 sender,
@@ -939,8 +952,35 @@ pub fn chat_tick(cx: &mut App) {
             }
             items
         });
-        (events, replay, cleared, dirty, shouts)
+        (
+            events,
+            replay,
+            cleared,
+            dirty,
+            shouts,
+            word_hits,
+            word_changed,
+        )
     };
+    if !word_hits.is_empty() {
+        let (file, volume) = crate::features::word_alarm::sound_from(
+            &crate::device_settings::DeviceSettings::values(cx),
+        );
+        for hit in &word_hits {
+            // 데스크톱 알림 다음에 소리 (기존 순서). `none`이면 소리 없이 알람 이력만 남는다.
+            let (title, body) = word_alarm::notification(&hit.sender, &hit.message);
+            crate::notify::show(&title, &body, cx);
+            if file != word_alarm::NO_SOUND {
+                alert_sound::play(&file, volume, cx);
+            }
+        }
+    }
+    if word_changed {
+        RecordingModel::global(cx).update(cx, |m, cx| {
+            m.word_alarm_revision += 1;
+            cx.notify();
+        });
+    }
     if shouts > 0 {
         // 외치기 히스토리 창이 다시 읽는다 (기존 `shout-history-updated`).
         RecordingModel::global(cx).update(cx, |m, cx| {
@@ -974,6 +1014,77 @@ pub fn chat_tick(cx: &mut App) {
             cx.notify();
         }
     });
+}
+
+/// 실시간 일반 대화에서 지정 단어를 찾아 이력·전후 대화·알람 이력을 남긴다 (기존 `NORMAL_CHAT`의 지정 단어 처리).
+/// 알릴 감지와 이력이 바뀌었는지를 돌려준다.
+fn watch_words(
+    engine: &Engine,
+    events: &[(ChatEvent, bool)],
+    now: i64,
+) -> (Vec<word_alarm::Hit>, bool) {
+    let mut hits = Vec::new();
+    let mut changed = false;
+    for (event, first) in events {
+        let ChatEventKind::NormalChat {
+            sender,
+            message,
+            color,
+        } = &event.kind
+        else {
+            continue;
+        };
+        if !first {
+            continue;
+        }
+        let channel = normal_chat_channel(sender, color);
+        let step = engine.word.borrow_mut().chat(
+            &engine.word_settings,
+            channel,
+            sender,
+            message,
+            color,
+            now,
+        );
+        for id in &step.follow {
+            changed |= engine
+                .db
+                .add_word_alarm_context_line(*id, now, sender, message, color);
+        }
+        let Some(hit) = step.hit else {
+            continue;
+        };
+        let context: Vec<ContextLine> = hit
+            .context
+            .iter()
+            .map(|l| ContextLine {
+                timestamp_ms: l.at_ms,
+                sender: l.sender.clone(),
+                message: l.message.clone(),
+                color: l.color.clone(),
+            })
+            .collect();
+        let id = engine.db.add_word_alarm_history(
+            &hit.keyword,
+            &hit.sender,
+            &hit.message,
+            &context,
+            now,
+        );
+        if hit.track {
+            engine.word.borrow_mut().track(id, now);
+        }
+        engine.db.add_alarm_log(
+            "word",
+            word_alarm::ALARM_TITLE,
+            &word_alarm::log_message(&hit.keyword, &hit.sender, &hit.message),
+            &AlarmMeta::default(),
+            now,
+        );
+        changed = true;
+        hits.push(hit);
+    }
+    (hits, changed)
 }
 
 /// 매 1초: 오늘 요약을 다시 읽어야 하면 읽는다 (기존 `today-summary-get`).

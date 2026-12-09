@@ -32,6 +32,7 @@ pub mod today_display;
 pub mod tools;
 pub mod tracker;
 pub mod trackers;
+pub mod word_alarm;
 pub mod xp_display;
 pub mod zorder;
 

@@ -142,6 +142,7 @@ pub fn menu_target(action: MenuAction) -> Target {
     match action {
         MenuAction::ToggleShoutHistory => Target::Feature(features::shout_history::ID),
         MenuAction::ToggleFocusedChat => Target::Feature(features::focused_chat::ID),
+        MenuAction::ToggleWordAlarm => Target::Feature(features::word_alarm::ID),
         MenuAction::ToggleAbbreviation => Target::Feature(features::abbreviation::ID),
         MenuAction::GoHome => Target::Command(Command::BrowserHome),
         MenuAction::ToggleOverlay => Target::Feature(features::browser_overlay::ID),
@@ -277,6 +278,7 @@ mod tests {
             vec![
                 "shout-history-btn",
                 "focused-chat-btn",
+                "word-alarm-btn",
                 "abbreviation-btn",
                 "equipment-dic-btn",
                 "buffs-btn",
