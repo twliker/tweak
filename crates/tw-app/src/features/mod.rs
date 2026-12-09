@@ -2,6 +2,7 @@
 //! 등록 순서가 Dock 버튼 순서와 z-order(먼저 연 오버레이가 위) 기준이 된다.
 
 pub mod abandoned_hud;
+pub mod browser_overlay;
 pub mod buff_alert;
 pub mod buff_book;
 pub mod buff_hud;
@@ -94,6 +95,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(docs::Guide);
     registry.register(docs::UpdateNotice);
     registry.register(magic_stone::MagicStoneCalculator);
+    registry.register(browser_overlay::BrowserOverlay);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {

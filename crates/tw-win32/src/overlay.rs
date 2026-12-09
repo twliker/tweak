@@ -78,6 +78,28 @@ impl OverlayWindow {
         self.apply_frame_change();
     }
 
+    /// 눌렀을 때 포커스를 가져올 수 있게 한다 (글 입력이 필요한 브라우저 오버레이). `prepare` 뒤에 부른다.
+    pub fn set_activatable(&self, enabled: bool) {
+        let mut style = self.ex_style();
+        if enabled {
+            style &= !(WS_EX_NOACTIVATE.0 as isize);
+        } else {
+            style |= WS_EX_NOACTIVATE.0 as isize;
+        }
+        unsafe {
+            SetWindowLongPtrW(self.hwnd(), GWL_EXSTYLE, style);
+        }
+        self.apply_frame_change();
+    }
+
+    /// 창 전체 불투명도 (0.0~1.0). 레이어 창 속성이라 `prepare` 뒤에 부른다.
+    pub fn set_opacity(&self, opacity: f64) {
+        let alpha = (opacity.clamp(0., 1.) * 255.).round() as u8;
+        unsafe {
+            let _ = SetLayeredWindowAttributes(self.hwnd(), COLORREF(0), alpha, LWA_ALPHA);
+        }
+    }
+
     /// 클릭이 창을 지나 아래(게임)로 가게 한다. 끄면 오버레이를 직접 조작할 수 있다.
     pub fn set_click_through(&self, enabled: bool) {
         // 레이어 창 속성은 prepare에서 이미 붙였다. 투과 여부만 바꾼다.

@@ -143,5 +143,7 @@ fn main() {
             }
             // 처음이면 사용 가이드, 아니면 확인하지 않은 업데이트 안내 (마법사와 겹치면 다음에)
             features::docs::open_on_startup(wizard, cx);
+            // 지난번에 브라우저 오버레이를 열어 둔 채 끝냈으면 다시 연다.
+            features::browser_overlay::restore(cx);
         });
 }

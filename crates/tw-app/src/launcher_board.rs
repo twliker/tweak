@@ -140,6 +140,8 @@ pub enum Target {
 /// 메뉴 동작 → TWeak에서 할 일. 옮긴 화면만 연결하고 나머지는 [`Target::Pending`].
 pub fn menu_target(action: MenuAction) -> Target {
     match action {
+        MenuAction::GoHome => Target::Command(Command::BrowserHome),
+        MenuAction::ToggleOverlay => Target::Feature(features::browser_overlay::ID),
         MenuAction::ToggleXpHud => Target::Feature(features::xp_widget::ID),
         MenuAction::ToggleBuffTimer => Target::Feature(features::buff_timer::ID),
         MenuAction::ToggleProfiles => Target::Feature(features::profiles::ID),
@@ -291,6 +293,8 @@ mod tests {
                 "diary-btn",
                 "buff-timer-btn",
                 "profiles-btn",
+                "home-btn",
+                "overlay-toggle-btn",
                 "chat-overlay-toggle-btn",
                 "click-through-btn",
                 "master-mute-btn",

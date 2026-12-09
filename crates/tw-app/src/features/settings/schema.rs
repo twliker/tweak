@@ -187,6 +187,36 @@ pub const FIELDS: &[Field] = &[
         "모든 소리 음소거",
         "버프·어벤던로드·숙제 효과음 등 모든 알림음을 끕니다. 화면 알림은 그대로 보입니다.",
     ),
+    Field {
+        key: "width",
+        tab: General,
+        section: "브라우저 오버레이",
+        label: "창 너비",
+        help: "브라우저 오버레이 창의 너비입니다. 다음에 열 때부터 적용됩니다.",
+        scope: Device,
+        kind: Kind::Number {
+            default: 800.,
+            min: 400.,
+            max: 16_384.,
+            step: 10.,
+            unit: "px",
+        },
+    },
+    Field {
+        key: "height",
+        tab: General,
+        section: "브라우저 오버레이",
+        label: "창 높이",
+        help: "브라우저 오버레이 창의 높이입니다. 다음에 열 때부터 적용됩니다.",
+        scope: Device,
+        kind: Kind::Number {
+            default: 600.,
+            min: 300.,
+            max: 16_384.,
+            step: 10.,
+            unit: "px",
+        },
+    },
     // HUD — 경험치
     toggle(
         Hud,

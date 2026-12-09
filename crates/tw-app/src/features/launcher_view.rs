@@ -268,10 +268,18 @@ pub fn activate(item: &LauncherItem, board: Entity<LauncherBoard>, cx: &mut App)
             crate::launcher_board::run_menu(menu.action, cx)
         }
         LauncherItem::QuickSlot(i) => {
-            // 브라우저 오버레이(9묶음) 전까지는 모든 사이트를 기본 브라우저로 연다.
-            let url = board.read(cx).settings.quick_slots[*i].url.clone();
-            if let Err(e) = open_url(&url) {
-                eprintln!("[사이트] {e}");
+            // 외부 브라우저로 열도록 한 사이트만 기본 브라우저로, 나머지는 브라우저 오버레이에서 연다.
+            let slot = board.read(cx).settings.quick_slots[*i].clone();
+            if slot.external {
+                if let Err(e) = crate::links::open_link(&slot.url, cx) {
+                    eprintln!("[사이트] {e}");
+                }
+            } else {
+                board.update(cx, |b, cx| {
+                    b.close_flyout();
+                    cx.notify();
+                });
+                crate::features::browser_overlay::show(Some(slot.url), cx);
             }
         }
         LauncherItem::Settings => {
@@ -283,16 +291,6 @@ pub fn activate(item: &LauncherItem, board: Entity<LauncherBoard>, cx: &mut App)
         }
         LauncherItem::Quit => run(Command::Quit, cx),
     }
-}
-
-#[cfg(windows)]
-fn open_url(url: &str) -> Result<(), String> {
-    tw_win32::open_url(url)
-}
-
-#[cfg(not(windows))]
-fn open_url(_: &str) -> Result<(), String> {
-    Err("이 플랫폼에서는 주소를 열 수 없습니다".into())
 }
 
 /// Dock 줄 (빈 줄 제외)

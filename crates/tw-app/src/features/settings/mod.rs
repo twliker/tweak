@@ -88,6 +88,8 @@ pub struct SettingsView {
     /// 지금 프로필 (읽지 못했으면 오류 문구)
     pub profile: Result<Option<ProfileSettings>, String>,
     pub log_path: Entity<InputState>,
+    /// 브라우저 오버레이 홈 주소
+    pub home_url: Entity<InputState>,
     data_dir: Option<PathBuf>,
     _subscriptions: Vec<Subscription>,
 }
@@ -110,6 +112,13 @@ impl SettingsView {
         let log_path = cx.new(|cx| {
             let mut s = InputState::new(window, cx).placeholder(DEFAULT_LOG_DIR);
             s.set_value(current, window, cx);
+            s
+        });
+        let home = crate::features::browser_overlay::config(cx).home_url;
+        let home_url = cx.new(|cx| {
+            let mut s =
+                InputState::new(window, cx).placeholder(tw_core::browser_overlay::DEFAULT_URL);
+            s.set_value(home, window, cx);
             s
         });
         let mut subscriptions = vec![
@@ -135,6 +144,7 @@ impl SettingsView {
             source: settings_source::source(cx),
             profile: Ok(None),
             log_path,
+            home_url,
             data_dir: crate::import_host::host(cx).map(|h| h.data_dir()),
             _subscriptions: subscriptions,
         };
@@ -258,6 +268,29 @@ impl SettingsView {
                     .into(),
                 false,
             ),
+            Err(e) => (e.into(), true),
+        });
+        cx.notify();
+    }
+
+    /// 브라우저 오버레이 홈 주소 저장 (`https://`가 없으면 붙인다, 기존 설정 창과 같다)
+    pub fn save_home_url(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.home_url.read(cx).value().to_string();
+        let result = match tw_core::browser_overlay::fix_url(&text) {
+            Some(url) => {
+                self.home_url
+                    .update(cx, |s, cx| s.set_value(url.clone(), window, cx));
+                DeviceSettings::set(
+                    cx,
+                    tw_core::browser_overlay::keys::HOME_URL,
+                    Some(Value::String(url)),
+                )
+                .map(|()| "홈 주소를 저장했습니다.".to_string())
+            }
+            None => Err(format!("열 수 없는 주소입니다: {}", text.trim())),
+        };
+        self.message = Some(match result {
+            Ok(m) => (m.into(), false),
             Err(e) => (e.into(), true),
         });
         cx.notify();

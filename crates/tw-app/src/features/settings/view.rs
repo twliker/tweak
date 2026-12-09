@@ -97,6 +97,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
     }
     body = body.children(field_sections(view, cx));
     body = match view.tab {
+        Tab::General => body.child(browser_home(view, cx)),
         Tab::ChatLog => body.child(chat_log(view, cx)),
         Tab::Hotkeys => body.child(hotkeys(view, cx)),
         Tab::Data => body.child(data(view, cx)),
@@ -285,6 +286,22 @@ impl SettingsView {
         let first = fields.next().map(|f| f.scope);
         fields.any(|f| Some(f.scope) != first)
     }
+}
+
+fn browser_home(view: &SettingsView, cx: &mut Cx) -> Div {
+    card()
+        .child(heading("브라우저 오버레이 홈 주소"))
+        .child(note(
+            "메뉴의 홈 단추와 처음 여는 브라우저 오버레이가 보여 줄 주소입니다. https://를 빼고 적어도 됩니다.",
+        ))
+        .child(Input::new(&view.home_url))
+        .child(
+            div().flex().child(
+                button("home-url-save", "적용", true)
+                    .on_click(cx.listener(|this, _, window, cx| this.save_home_url(window, cx)))
+                    .test_support(),
+            ),
+        )
 }
 
 fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {

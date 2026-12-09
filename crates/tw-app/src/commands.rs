@@ -27,6 +27,8 @@ pub enum Command {
     ToggleChatOverlay,
     /// 전체 음소거 켜기·끄기
     ToggleMasterMute,
+    /// 브라우저 오버레이를 홈 주소로 연다
+    BrowserHome,
     /// Dock 숨기기·보이기 (Dock 방식일 때만)
     ToggleDock,
     /// 실행 메뉴 하나 (트레이)
@@ -89,6 +91,10 @@ pub fn run(command: Command, cx: &mut App) {
         }
         Command::ToggleMasterMute => {
             crate::launcher_board::toggle_master_mute(cx);
+            Ok(())
+        }
+        Command::BrowserHome => {
+            features::browser_overlay::go_home(cx);
             Ok(())
         }
         Command::ToggleDock => {
