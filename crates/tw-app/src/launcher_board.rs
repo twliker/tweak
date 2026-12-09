@@ -140,6 +140,7 @@ pub enum Target {
 /// 메뉴 동작 → TWeak에서 할 일. 옮긴 화면만 연결하고 나머지는 [`Target::Pending`].
 pub fn menu_target(action: MenuAction) -> Target {
     match action {
+        MenuAction::ToggleAbbreviation => Target::Feature(features::abbreviation::ID),
         MenuAction::GoHome => Target::Command(Command::BrowserHome),
         MenuAction::ToggleOverlay => Target::Feature(features::browser_overlay::ID),
         MenuAction::ToggleXpHud => Target::Feature(features::xp_widget::ID),
@@ -272,6 +273,7 @@ mod tests {
         assert_eq!(
             ready,
             vec![
+                "abbreviation-btn",
                 "equipment-dic-btn",
                 "buffs-btn",
                 "coefficient-calculator-btn",

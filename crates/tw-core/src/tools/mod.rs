@@ -1,5 +1,6 @@
 //! 계산기·시뮬레이터 도구의 순수 계산 (기존 `shared/*Calculator.ts`와 도구 화면 스크립트).
 
+pub mod abbreviation;
 pub mod buff_book;
 pub mod coefficient;
 pub mod equipment_dic;
