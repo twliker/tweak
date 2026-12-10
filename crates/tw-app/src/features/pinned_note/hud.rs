@@ -1,0 +1,136 @@
+//! 게임 화면 고정 메모 (기존 `game-overlay.html`의 `#pinned-note-hud`).
+//!
+//! - 본문은 지금 프로필의 메모([`RecordingModel::pinned_note`]), 모양은 기기 설정([`super::Style`])을 따른다.
+//! - 기본 위치는 게임 창 왼쪽 위에서 오른쪽 24, 아래 390(기존 위치). 클릭 투과를 끄면 끌어 옮길 수 있다.
+//! - 배경을 끄면 제목 줄과 판 없이 글자만 보인다. 본문이 창보다 길면 아래에 안내를 붙인다.
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::pinned_note::{
+    HUD_HEIGHT, HUD_WIDTH, OVERFLOW_HINT, color_value, display_text, overflows,
+};
+use tw_core::{GameCorner, RelativePosition};
+
+use super::Style;
+use crate::device_settings::DeviceSettings;
+use crate::feature::{Feature, FeatureId};
+use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
+use crate::recording::RecordingModel;
+use crate::theme::{alpha, tw};
+use crate::widgets::icon;
+
+pub const HUD_ID: FeatureId = FeatureId("pinned-note-hud");
+
+pub struct PinnedNoteHud;
+
+impl Feature for PinnedNoteHud {
+    fn id(&self) -> FeatureId {
+        HUD_ID
+    }
+    fn title(&self) -> &'static str {
+        "고정 메모 HUD"
+    }
+    fn show_in_dock(&self) -> bool {
+        false
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let spec = OverlaySpec {
+            feature: HUD_ID,
+            width: HUD_WIDTH,
+            height: HUD_HEIGHT,
+            placement: OverlayPlacement::Movable(RelativePosition::new(
+                GameCorner::TopLeft,
+                24,
+                390,
+            )),
+            click: ClickMode::FollowsGlobal,
+        };
+        overlay::open(spec, cx, |_, cx| cx.new(PinnedNoteHudView::new))
+    }
+}
+
+pub struct PinnedNoteHudView {
+    _observe: Vec<Subscription>,
+}
+
+impl PinnedNoteHudView {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        let model = RecordingModel::global(cx);
+        Self {
+            _observe: vec![
+                cx.observe(&model, |_, _, cx| cx.notify()),
+                cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
+            ],
+        }
+    }
+}
+
+/// 메모 판 (편집 창 미리보기도 같은 모양을 쓴다)
+pub fn card(text: &str, style: &Style, max_height: Option<f32>) -> Stateful<Div> {
+    let body = div()
+        .id("note-text")
+        .min_h_0()
+        .text_size(px(f32::from(style.font)))
+        .line_height(relative(1.5))
+        .text_color(rgb(color_value(&style.color)))
+        .whitespace_normal()
+        .child(display_text(text))
+        .test_support();
+    let hint = (max_height.is_some() && overflows(text, style.font, style.background)).then(|| {
+        div()
+            .id("note-overflow")
+            .mt(px(8.))
+            .flex_none()
+            .text_size(px(11.))
+            .text_color(rgb(tw::SLATE_400))
+            .children(OVERFLOW_HINT.lines().map(|l| div().child(l.to_string())))
+            .test_support()
+    });
+    div()
+        .id("note-card")
+        .w_full()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .when_some(max_height, |d, h| d.max_h(px(h)))
+        .when(style.background, |d| {
+            d.p(px(12.))
+                .rounded(px(12.))
+                .bg(alpha(0x0f121e, 0.82))
+                .border_1()
+                .border_color(alpha(tw::AMBER_400, 0.3))
+                .child(
+                    div()
+                        .id("note-heading")
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .mb(px(8.))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::AMBER_400))
+                        .child(icon("sticky-note", 14., tw::AMBER_400))
+                        .child("고정 메모")
+                        .test_support(),
+                )
+        })
+        .when(!style.background, |d| d.p(px(4.)))
+        .child(div().flex_1().min_h_0().overflow_hidden().child(body))
+        .children(hint)
+}
+
+impl Render for PinnedNoteHudView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let text = RecordingModel::global(cx).read(cx).pinned_note.clone();
+        let style = Style::read(cx);
+        div()
+            .id("pinned-note-hud")
+            .size_full()
+            .flex()
+            .flex_col()
+            .items_start()
+            .child(card(&text, &style, Some(HUD_HEIGHT)))
+            .test_support()
+    }
+}

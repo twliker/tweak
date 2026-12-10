@@ -26,6 +26,7 @@ pub mod local_time;
 pub mod loot;
 pub mod loot_record;
 pub mod minute_clock;
+pub mod pinned_note;
 pub mod placement;
 pub mod position;
 pub mod settings;

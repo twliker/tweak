@@ -140,6 +140,8 @@ pub struct RecordingModel {
     pub word_alarm_revision: u64,
     /// 알람 이력이 늘 때마다 늘어난다 (알람 이력 창이 다시 읽는다)
     pub alarm_revision: u64,
+    /// 지금 프로필의 고정 메모 본문 (`pinnedNoteText`)
+    pub pinned_note: String,
 }
 
 /// 진행 중인 도전과제.
@@ -382,6 +384,8 @@ pub struct Engine {
     custom_runner: RefCell<tw_core::custom_alert::Runner>,
     boss_settings: tw_core::field_boss::FieldBossSettings,
     boss_runner: RefCell<tw_core::field_boss::Runner>,
+    /// 지금 프로필의 고정 메모 본문
+    pinned_note: String,
     /// 지정 단어 감지 (최근 5분 대화, 이어 모으는 알림)
     word: RefCell<word_alarm::Watcher>,
     /// 마지막으로 본 게임 프로세스 (새 게임 세션 판단)
@@ -421,7 +425,16 @@ impl Engine {
         self.word_settings = crate::features::word_alarm::settings_from(&values);
         self.custom_alerts = crate::features::custom_alert::alerts_from(&values);
         self.boss_settings = crate::features::field_boss::settings_from(&values);
+        self.pinned_note = pinned_note_from(&values);
     }
+}
+
+fn pinned_note_from(values: &serde_json::Map<String, Value>) -> String {
+    values
+        .get(tw_core::pinned_note::TEXT_KEY)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string()
 }
 
 impl Engine {
@@ -575,6 +588,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         alarm_added: Cell::new(false),
         boss_settings: crate::features::field_boss::settings_from(&options.defaults.values),
         boss_runner: RefCell::default(),
+        pinned_note: pinned_note_from(&options.defaults.values),
         session_pid: None,
         defaults: options.defaults.values.clone(),
         ui,
@@ -786,6 +800,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let mut sounds = 0;
     let mut ten_regions: Vec<String> = Vec::new();
     let field_settings;
+    let pinned_note;
     let mut errors: Vec<String> = Vec::new();
     let changed = {
         let handle = cx.global::<EngineHandle>();
@@ -915,6 +930,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
             }
         }
         field_settings = engine.field_settings;
+        pinned_note = engine.pinned_note.clone();
         poll || engine.ui.changed.replace(false) || !hud_events.is_empty()
     };
     for _ in 0..sounds {
@@ -932,6 +948,12 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         eprintln!("[기록] {e}");
     }
     let model = RecordingModel::global(cx);
+    if model.read(cx).pinned_note != pinned_note {
+        model.update(cx, |m, cx| {
+            m.pinned_note = pinned_note;
+            cx.notify();
+        });
+    }
     if model.read(cx).field.settings != field_settings {
         model.update(cx, |m, cx| {
             m.field.settings = field_settings;

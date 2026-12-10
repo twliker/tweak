@@ -33,6 +33,12 @@ impl DeviceSettings {
         cx.try_global::<Self>().map(|s| s.config.source.clone())
     }
 
+    /// 값 하나 (없으면 `None`)
+    pub fn get(cx: &App, key: &str) -> Option<Value> {
+        cx.try_global::<Self>()
+            .and_then(|s| s.config.values().get(key).cloned())
+    }
+
     /// 값 하나를 바꿔 저장하고 읽는 곳에 알린다 (`None`이면 기본값으로).
     pub fn set(cx: &mut App, key: &str, value: Option<Value>) -> Result<(), String> {
         if !cx.has_global::<Self>() {

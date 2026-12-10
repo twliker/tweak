@@ -36,6 +36,7 @@ mod launcher_tests;
 pub mod launcher_view;
 pub mod lumina;
 pub mod magic_stone;
+pub mod pinned_note;
 pub mod profile_select;
 pub mod profiles;
 pub mod qte;
@@ -112,6 +113,8 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(field_boss::BossSettingsFeature);
     registry.register(alarm_history::AlarmHistoryFeature);
     registry.register(stopwatch::StopwatchFeature);
+    registry.register(pinned_note::PinnedNoteFeature);
+    registry.register(pinned_note::PinnedNoteHud);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {
@@ -123,7 +126,8 @@ pub fn register_all(registry: &mut FeatureRegistry) {
 /// 매 프레임: 게임 위 상태 창(버프·어벤던로드·발굴지·가운데 알림·오늘 요약·채팅)을 모델 상태에 맞춰 열고 닫는다.
 pub fn sync_overlays(cx: &mut App) {
     let chat = ChatBoard::global(cx).read(cx).open;
-    let wanted: [(FeatureId, bool); 9] = {
+    let note = pinned_note::hud_wanted(cx);
+    let wanted: [(FeatureId, bool); 10] = {
         let m = RecordingModel::global(cx).read(cx);
         let now = now_ms();
         [
@@ -136,6 +140,7 @@ pub fn sync_overlays(cx: &mut App) {
             (chat_overlay::MAIN_ID, chat[0]),
             (chat_overlay::SUB1_ID, chat[1]),
             (chat_overlay::SUB2_ID, chat[2]),
+            (pinned_note::HUD_ID, note),
         ]
     };
     for (id, want) in wanted {
