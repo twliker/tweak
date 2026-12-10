@@ -33,10 +33,6 @@ pub struct GalleryBoard {
 pub struct GalleryBoardHandle(pub Entity<GalleryBoard>);
 impl Global for GalleryBoardHandle {}
 
-/// 요청 사이 쉬는 시간 (테스트는 0)
-pub struct GalleryPace(pub u64, pub u64);
-impl Global for GalleryPace {}
-
 impl GalleryBoard {
     pub fn try_global(cx: &App) -> Option<Entity<GalleryBoard>> {
         cx.try_global::<GalleryBoardHandle>().map(|h| h.0.clone())
@@ -86,31 +82,8 @@ pub fn check(cx: &mut App) -> Task<()> {
     cx.spawn(async move |cx| run_check(cx).await)
 }
 
-async fn pause(cx: &AsyncApp) {
-    let (min, max) = cx.update(|cx| {
-        cx.try_global::<GalleryPace>().map_or(
-            (web_monitor::MIN_DELAY_MS, web_monitor::MAX_DELAY_MS),
-            |p| (p.0, p.1),
-        )
-    });
-    let ms = web_monitor::delay_ms(min, max, crate::recording::now_ms() as u64);
-    if ms > 0 {
-        cx.background_executor()
-            .timer(Duration::from_millis(ms))
-            .await;
-    }
-}
-
 async fn get(cx: &AsyncApp, url: String) -> Result<String, String> {
-    let web = cx.update(|cx| crate::web::web(cx));
-    cx.background_spawn(async move {
-        let res = web.get(&url, &PAGE_HEADERS)?;
-        if res.status != 200 {
-            return Err(format!("HTTP {}", res.status));
-        }
-        Ok(String::from_utf8_lossy(&res.body).into_owned())
-    })
-    .await
+    crate::board_fetch::get_text(cx, url, &PAGE_HEADERS).await
 }
 
 async fn comment_count(cx: &AsyncApp, no: i64, esno: String) -> Result<i64, String> {
@@ -205,10 +178,10 @@ async fn run_check(cx: &mut AsyncApp) {
         Err(e) => eprintln!("[GALLERY] 목록 체크 실패: {e}"),
     }
     if ok {
-        pause(cx).await;
+        crate::board_fetch::pause(cx).await;
         let checks = cx.update(|cx| board.update(cx, |b, _| b.monitor.next_comment_checks()));
         for no in checks {
-            pause(cx).await;
+            crate::board_fetch::pause(cx).await;
             let Some(esno) = cx.update(|cx| board.read(cx).monitor.esno.clone()) else {
                 break;
             };
@@ -263,7 +236,7 @@ pub fn add_watch(no: i64, cx: &mut App) -> Task<()> {
                     .or_else(|| cx.update(|cx| board.read(cx).monitor.esno.clone()));
                 if let Some(esno) = esno {
                     cx.update(|cx| board.update(cx, |b, _| b.monitor.esno = Some(esno.clone())));
-                    pause(cx).await;
+                    crate::board_fetch::pause(cx).await;
                     match comment_count(cx, no, esno).await {
                         Ok(c) => watched.comment_count = c,
                         Err(e) => eprintln!("[GALLERY] 감시 추가 댓글 수 실패 #{no}: {e}"),

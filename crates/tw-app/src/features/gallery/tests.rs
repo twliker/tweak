@@ -16,10 +16,11 @@ use tw_core::gallery::{BAD_INPUT, KEYWORDS_KEY, LAST_SEEN_KEY, NOTIFY_KEY, WATCH
 use tw_core::launcher::MenuAction;
 
 use super::{GalleryView, ID};
+use crate::board_fetch::MonitorPace;
 use crate::device_settings::DeviceSettings;
 use crate::feature::FeatureRegistry;
 use crate::features;
-use crate::gallery_board::{self, GalleryBoard, GalleryPace};
+use crate::gallery_board::{self, GalleryBoard};
 use crate::launcher_board::{LauncherBoard, Target, menu_target};
 use crate::links::LinkOpenerHandle;
 use crate::notify::{self, DesktopNotifier};
@@ -109,7 +110,7 @@ fn setup(cx: &mut TestAppContext, notify_on: bool) -> Setup {
         cx.set_global(registry);
         cx.set_global(SettingsSourceHandle(p));
         cx.set_global(WebHandle(w));
-        cx.set_global(GalleryPace(0, 0));
+        cx.set_global(MonitorPace(0, 0));
         cx.set_global(LinkOpenerHandle(Rc::new(move |url: &str| {
             l.borrow_mut().push(url.into());
             Ok(())

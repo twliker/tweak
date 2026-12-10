@@ -8,6 +8,7 @@ mod alert_sound;
 mod alert_toast;
 mod app_settings;
 mod assets;
+mod board_fetch;
 mod buff_board;
 mod chat_board;
 mod chat_log_status;
@@ -38,6 +39,7 @@ mod settings_source;
 mod theme;
 mod today_board;
 mod tool_store;
+mod trade_board;
 mod tray;
 mod web;
 mod widgets;
@@ -116,6 +118,7 @@ fn main() {
             features::eta_ranking::init(&data_dir(), cx);
             recording::init(&data_dir(), cx);
             gallery_board::init(true, cx);
+            trade_board::init(true, cx);
             alert_sound::AlertSound::init(&data_dir(), cx);
             launcher_board::LauncherBoard::init(cx);
 

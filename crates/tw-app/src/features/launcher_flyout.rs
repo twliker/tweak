@@ -96,6 +96,10 @@ impl FlyoutView {
         if let Some(gallery) = crate::gallery_board::GalleryBoard::try_global(cx) {
             subscriptions.push(cx.observe(&gallery, |_, _, cx| cx.notify()));
         }
+        // 거래 새 활동 점
+        if let Some(trade) = crate::trade_board::TradeBoard::try_global(cx) {
+            subscriptions.push(cx.observe(&trade, |_, _, cx| cx.notify()));
+        }
         Self {
             index,
             board,
@@ -111,6 +115,8 @@ impl Render for FlyoutView {
         let color = tw_color(category.color);
         let gallery_unseen =
             crate::gallery_board::GalleryBoard::try_global(cx).is_some_and(|g| g.read(cx).unseen);
+        let trade_unseen =
+            crate::trade_board::TradeBoard::try_global(cx).is_some_and(|t| t.read(cx).unseen);
         let chips: Vec<AnyElement> = menus(&board, category.id)
             .into_iter()
             .map(|menu| {
@@ -158,19 +164,23 @@ impl Render for FlyoutView {
                                 .child("준비 중"),
                         )
                     })
-                    .when(menu.id == "gallery-btn" && gallery_unseen, |el| {
-                        el.relative().child(
-                            div()
-                                .id("noti-badge")
-                                .absolute()
-                                .top(px(4.))
-                                .right(px(4.))
-                                .size(px(8.))
-                                .rounded_full()
-                                .bg(rgb(0xef4444))
-                                .test_support(),
-                        )
-                    })
+                    .when(
+                        (menu.id == "gallery-btn" && gallery_unseen)
+                            || (menu.id == "trade-btn" && trade_unseen),
+                        |el| {
+                            el.relative().child(
+                                div()
+                                    .id("noti-badge")
+                                    .absolute()
+                                    .top(px(4.))
+                                    .right(px(4.))
+                                    .size(px(8.))
+                                    .rounded_full()
+                                    .bg(rgb(0xef4444))
+                                    .test_support(),
+                            )
+                        },
+                    )
                     .test_support()
                     .into_any_element()
             })

@@ -141,6 +141,7 @@ pub enum Target {
 pub fn menu_target(action: MenuAction) -> Target {
     match action {
         MenuAction::OpenGallery => Target::Feature(features::gallery::ID),
+        MenuAction::ToggleTrade => Target::Feature(features::trade::ID),
         MenuAction::ToggleShoutHistory => Target::Feature(features::shout_history::ID),
         MenuAction::ToggleFocusedChat => Target::Feature(features::focused_chat::ID),
         MenuAction::ToggleWordAlarm => Target::Feature(features::word_alarm::ID),
@@ -284,6 +285,7 @@ mod tests {
             ready,
             vec![
                 "gallery-btn",
+                "trade-btn",
                 "shout-history-btn",
                 "focused-chat-btn",
                 "word-alarm-btn",

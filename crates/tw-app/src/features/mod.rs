@@ -52,6 +52,7 @@ pub mod siena;
 pub mod stopwatch;
 pub mod thesis_core;
 pub mod today_summary;
+pub mod trade;
 pub mod web_tool;
 pub mod webview;
 pub mod word_alarm;
@@ -119,6 +120,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(word_alarm::WordAlarm);
     registry.register(discord_alarm::DiscordAlarm);
     registry.register(gallery::Gallery);
+    registry.register(trade::Trade);
     registry.register(custom_alert::CustomAlertFeature);
     registry.register(field_boss::BossSettingsFeature);
     registry.register(alarm_history::AlarmHistoryFeature);
