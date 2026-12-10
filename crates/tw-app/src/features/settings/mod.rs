@@ -109,6 +109,8 @@ pub enum Jump {
     WordAlarm,
     /// 사용자 지정 알림 창을 연다
     CustomAlert,
+    /// Discord 알림 창을 연다
+    DiscordAlarm,
     /// 이 창의 탭으로 옮겨 그 설정 묶음을 깜빡인다
     Section(Tab, &'static str),
 }
@@ -122,8 +124,8 @@ pub struct Shortcut {
     pub jump: Jump,
 }
 
-/// 기존 설정 "기능별 상세 설정" (Discord 알림은 옮기지 않아 빠진다)
-pub const SHORTCUTS: [Shortcut; 6] = [
+/// 기존 설정 "기능별 상세 설정"
+pub const SHORTCUTS: [Shortcut; 7] = [
     Shortcut {
         key: "boss",
         icon: "alarm-clock",
@@ -171,6 +173,14 @@ pub const SHORTCUTS: [Shortcut; 6] = [
         title: "게임 진행 알림",
         detail: "어벤던로드 10회 알림 등",
         jump: Jump::Section(Tab::Alerts, "필드 알림"),
+    },
+    Shortcut {
+        key: "discord",
+        icon: "send",
+        color: crate::theme::tw::CYAN_400,
+        title: "Discord 알림",
+        detail: "웹훅과 채팅 감지 규칙 설정",
+        jump: Jump::DiscordAlarm,
     },
 ];
 
@@ -263,6 +273,7 @@ impl SettingsView {
                 |v, _, cx| v.highlight(cx),
             ),
             Jump::CustomAlert => WindowRegistry::open(super::custom_alert::ID, cx),
+            Jump::DiscordAlarm => WindowRegistry::open(super::discord_alarm::ID, cx),
             Jump::Section(tab, section) => {
                 self.select_tab(tab, cx);
                 self.flash_section = Some(section);

@@ -10,7 +10,7 @@
 //! - 결과: 1~3등은 금·은·동 색, 닉네임·캐릭터, "Lv." 레벨, 정수. 비면 "검색 결과가 없습니다.".
 //! - 받는 동안 새로고침은 막는다. 자료가 있으면 받는 동안에도 서버·검색을 쓸 수 있다.
 //! - 사기 거래 주의 글의 링크 두 개는 브라우저로 연다. Esc는 창을 닫는다.
-//! - 자료 받기·저장은 [`EtaData`]로 바꿀 수 있다(테스트는 가짜, 실제는 [`WebData`] = WinHTTP + 데이터 폴더 파일).
+//! - 자료 받기·저장은 [`EtaData`]로 바꿀 수 있다(테스트는 가짜, 실제는 [`WebData`] = [`crate::web`] + 데이터 폴더 파일).
 
 mod view;
 
@@ -105,12 +105,14 @@ pub fn load(data: &dyn EtaData, force: bool) -> Loaded {
 /// 실제 받기(WinHTTP)와 데이터 폴더 파일
 pub struct WebData {
     cache: Option<CacheFile>,
+    web: Arc<dyn crate::web::Web>,
 }
 
 impl WebData {
-    pub fn new(data_dir: Option<&Path>) -> Self {
+    pub fn new(data_dir: Option<&Path>, web: Arc<dyn crate::web::Web>) -> Self {
         Self {
             cache: data_dir.map(CacheFile::new),
+            web,
         }
     }
 }
@@ -123,7 +125,11 @@ impl EtaData for WebData {
         self.cache.as_ref()?.load()
     }
     fn download(&self) -> Result<String, String> {
-        download()
+        let res = self.web.get(core::DATA_URL, &core::DATA_HEADERS)?;
+        if !res.ok() {
+            return Err(format!("HTTP error! status: {}", res.status));
+        }
+        String::from_utf8(res.body).map_err(|e| format!("랭킹 자료 글이 잘못됐습니다: {e}"))
     }
     fn save(&self, text: &str) -> Result<(), String> {
         match &self.cache {
@@ -148,20 +154,6 @@ fn today() -> String {
     .date_key()
 }
 
-#[cfg(windows)]
-fn download() -> Result<String, String> {
-    let res = tw_win32::http_get(core::DATA_URL, &core::DATA_HEADERS)?;
-    if !(200..300).contains(&res.status) {
-        return Err(format!("HTTP error! status: {}", res.status));
-    }
-    String::from_utf8(res.body).map_err(|e| format!("랭킹 자료 글이 잘못됐습니다: {e}"))
-}
-
-#[cfg(not(windows))]
-fn download() -> Result<String, String> {
-    Err("이 운영체제에서는 받을 수 없습니다".into())
-}
-
 /// 랭킹 자료 받기·저장 (없으면 저장하지 않는 [`WebData`])
 pub struct EtaDataHandle(pub Arc<dyn EtaData>);
 
@@ -169,13 +161,14 @@ impl Global for EtaDataHandle {}
 
 /// 데이터 폴더에 저장하는 실제 받기를 쓴다.
 pub fn init(data_dir: &Path, cx: &mut App) {
-    cx.set_global(EtaDataHandle(Arc::new(WebData::new(Some(data_dir)))));
+    let web = crate::web::web(cx);
+    cx.set_global(EtaDataHandle(Arc::new(WebData::new(Some(data_dir), web))));
 }
 
 fn data(cx: &App) -> Arc<dyn EtaData> {
     cx.try_global::<EtaDataHandle>()
         .map(|h| h.0.clone())
-        .unwrap_or_else(|| Arc::new(WebData::new(None)))
+        .unwrap_or_else(|| Arc::new(WebData::new(None, crate::web::web(cx))))
 }
 
 pub struct EtaRankingView {

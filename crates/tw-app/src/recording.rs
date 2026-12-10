@@ -385,6 +385,8 @@ pub struct Engine {
     buff_alerts: BuffAlertSettings,
     field_settings: FieldSettings,
     word_settings: WordAlarmSettings,
+    /// Discord 웹훅 감지 조건
+    discord_rules: Vec<tw_core::discord::Rule>,
     custom_alerts: Vec<tw_core::custom_alert::CustomAlert>,
     /// 사용자 지정 알림의 분 검사 (마지막 분, 울린 알림)
     custom_runner: RefCell<tw_core::custom_alert::Runner>,
@@ -431,6 +433,7 @@ impl Engine {
         self.buff_alerts = BuffAlertSettings::from_values(&values);
         self.field_settings = FieldSettings::from_values(&values);
         self.word_settings = crate::features::word_alarm::settings_from(&values);
+        self.discord_rules = tw_core::discord::rules_from(&values);
         self.custom_alerts = crate::features::custom_alert::alerts_from(&values);
         self.boss_settings = crate::features::field_boss::settings_from(&values);
         self.pinned_note = pinned_note_from(&values);
@@ -590,6 +593,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         buff_alerts: BuffAlertSettings::from_values(&options.defaults.values),
         field_settings: FieldSettings::from_values(&options.defaults.values),
         word_settings: crate::features::word_alarm::settings_from(&options.defaults.values),
+        discord_rules: tw_core::discord::rules_from(&options.defaults.values),
         word: RefCell::default(),
         custom_alerts: crate::features::custom_alert::alerts_from(&options.defaults.values),
         custom_runner: RefCell::default(),
@@ -996,7 +1000,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
 
 /// 매 프레임: 채팅 창에 줄을 넘기고 외치기를 기록한다 (기존 `TRADE_SHOUT`의 `addShoutLog`, 시작 때 `replayTodayLog`).
 pub fn chat_tick(cx: &mut App) {
-    let (events, replay, cleared, dirty, shouts, word_hits, word_changed) = {
+    let (events, replay, cleared, dirty, shouts, word_hits, word_changed, discord_hits) = {
         let handle = cx.global::<EngineHandle>();
         let Ok(guard) = handle.0.try_borrow() else {
             return;
@@ -1012,6 +1016,7 @@ pub fn chat_tick(cx: &mut App) {
         let now = now_ms();
         let mut shouts = 0usize;
         let (word_hits, word_changed) = watch_words(engine, &events, now);
+        let discord_hits = watch_discord(&engine.discord_rules, &events);
         for (event, _) in &events {
             // 파멸의 기원 참여 로그: 이번 회차 입장 안내를 숨긴다 (기존 `dismissOriginOfDoomEntry`).
             if let ChatEventKind::Content(e) = &event.kind
@@ -1064,8 +1069,12 @@ pub fn chat_tick(cx: &mut App) {
             shouts,
             word_hits,
             word_changed,
+            discord_hits,
         )
     };
+    for (sender, message, keyword) in &discord_hits {
+        crate::discord::send_word(sender, message, keyword, cx);
+    }
     if !word_hits.is_empty() {
         let (file, volume) = crate::features::word_alarm::sound_from(
             &crate::device_settings::DeviceSettings::values(cx),
@@ -1287,6 +1296,42 @@ pub fn field_boss_tick(cx: &mut App) {
             cx,
         );
     }
+}
+
+/// 실시간 대화에서 Discord 감지 조건에 맞는 줄 (발신자, 내용, 단어). 한 줄에 한 번 (기존 `NORMAL_CHAT`·`TRADE_SHOUT`의 디스코드 처리).
+pub(crate) fn watch_discord(
+    rules: &[tw_core::discord::Rule],
+    events: &[(ChatEvent, bool)],
+) -> Vec<(String, String, String)> {
+    use tw_core::discord::{Source, matched};
+    if rules.is_empty() {
+        return Vec::new();
+    }
+    events
+        .iter()
+        .filter(|(_, first)| *first)
+        .filter_map(|(event, _)| {
+            let (source, sender, message) = match &event.kind {
+                ChatEventKind::NormalChat {
+                    sender,
+                    message,
+                    color,
+                } => (
+                    Source::Normal(normal_chat_channel(sender, color)),
+                    sender,
+                    message,
+                ),
+                ChatEventKind::TradeShout {
+                    sender,
+                    message,
+                    kind,
+                } if *kind != tw_core::chat::ShoutKind::Notice => (Source::Shout, sender, message),
+                _ => return None,
+            };
+            let keyword = matched(rules, source, sender, message)?;
+            Some((sender.clone(), message.clone(), keyword.to_string()))
+        })
+        .collect()
 }
 
 /// 실시간 일반 대화에서 지정 단어를 찾아 이력·전후 대화·알람 이력을 남긴다 (기존 `NORMAL_CHAT`의 지정 단어 처리).

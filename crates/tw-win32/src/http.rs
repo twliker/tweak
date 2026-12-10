@@ -1,4 +1,4 @@
-//! 웹 페이지 받기 (WinHTTP). 기존 Electron `net.fetch`의 GET 대신 쓴다(에타 랭킹 자료 받기).
+//! 웹 요청 (WinHTTP). 기존 Electron `net.fetch`·Node `https`의 GET·POST 대신 쓴다(에타 랭킹 자료, Discord 웹훅, 게시판 감시).
 //!
 //! - `https://`만 받는다. 시스템 프록시 설정을 따르고, gzip·deflate 압축은 WinHTTP가 푼다.
 //! - 응답 상태와 본문을 그대로 돌려준다(상태 판단은 부르는 쪽). 이 함수는 끝날 때까지 멈추므로 백그라운드에서 부른다.
@@ -13,7 +13,7 @@ use windows::Win32::Networking::WinHttp::{
     WinHttpQueryDataAvailable, WinHttpQueryHeaders, WinHttpReadData, WinHttpReceiveResponse,
     WinHttpSendRequest, WinHttpSetOption, WinHttpSetTimeouts,
 };
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::{HSTRING, PCWSTR};
 
 /// gzip | deflate
 const DECOMPRESSION_ALL: u32 = 3;
@@ -82,6 +82,20 @@ fn wide(s: &str) -> Vec<u16> {
 
 /// GET 요청을 보내고 응답을 받는다.
 pub fn http_get(url: &str, headers: &[(&str, &str)]) -> Result<HttpResponse, String> {
+    http_request("GET", url, headers, None)
+}
+
+/// POST 요청을 보내고 응답을 받는다 (Discord 웹훅, 게시판 댓글 수).
+pub fn http_post(url: &str, headers: &[(&str, &str)], body: &[u8]) -> Result<HttpResponse, String> {
+    http_request("POST", url, headers, Some(body))
+}
+
+fn http_request(
+    method: &str,
+    url: &str,
+    headers: &[(&str, &str)],
+    body: Option<&[u8]>,
+) -> Result<HttpResponse, String> {
     let (host, port, path) = split(url)?;
     let agent = headers
         .iter()
@@ -108,7 +122,7 @@ pub fn http_get(url: &str, headers: &[(&str, &str)]) -> Result<HttpResponse, Str
         let request = Handle::new(
             WinHttpOpenRequest(
                 connect.0,
-                w!("GET"),
+                &HSTRING::from(method),
                 &HSTRING::from(path.as_str()),
                 PCWSTR::null(),
                 PCWSTR::null(),
@@ -134,7 +148,11 @@ pub fn http_get(url: &str, headers: &[(&str, &str)]) -> Result<HttpResponse, Str
             )
             .map_err(|e| e.to_string())?;
         }
-        WinHttpSendRequest(request.0, None, None, 0, 0, 0).map_err(|e| e.to_string())?;
+        let (data, len) = match body {
+            Some(b) => (Some(b.as_ptr().cast::<c_void>()), b.len() as u32),
+            None => (None, 0),
+        };
+        WinHttpSendRequest(request.0, None, data, len, len, 0).map_err(|e| e.to_string())?;
         WinHttpReceiveResponse(request.0, std::ptr::null_mut()).map_err(|e| e.to_string())?;
 
         let mut status: u32 = 0;

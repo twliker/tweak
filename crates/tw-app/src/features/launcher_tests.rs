@@ -132,8 +132,6 @@ fn dock_runs_menus(cx: &mut TestAppContext) {
     let alarms = window(cx, 600., 200., |cx| launcher_flyout::FlyoutView::new(2, cx));
     cx.update_window(alarms, |_, window, cx| {
         window.render_frame(cx);
-        window.click("discord-alarm-btn", cx);
-        assert_eq!(LauncherBoard::global(cx).read(cx).flyout, Some("alarms"));
         window.click("buff-timer-btn", cx);
     })
     .unwrap();

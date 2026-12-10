@@ -32,7 +32,7 @@ pub use events::{PlatformEvent, PlatformEvents};
 #[cfg(windows)]
 pub use files::Win32FileIdentity;
 #[cfg(windows)]
-pub use http::{HttpResponse, http_get};
+pub use http::{HttpResponse, http_get, http_post};
 #[cfg(windows)]
 pub use local_time::SystemLocalOffset;
 #[cfg(windows)]

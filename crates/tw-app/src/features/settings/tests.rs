@@ -377,7 +377,7 @@ fn shortcuts_open_and_highlight(cx: &mut TestAppContext) {
     let _s = setup(cx, "shortcuts");
     let (handle, view) = open(cx);
     click(cx, handle, &["tab-alerts"]);
-    for key in ["boss", "word", "custom", "buff", "xp", "gimmick"] {
+    for key in ["boss", "word", "custom", "buff", "xp", "gimmick", "discord"] {
         let id: &'static str = Box::leak(format!("shortcut-{key}").into_boxed_str());
         assert!(visible(cx, handle, id), "{id}");
     }
@@ -398,6 +398,8 @@ fn shortcuts_open_and_highlight(cx: &mut TestAppContext) {
     );
     click(cx, handle, &["shortcut-custom"]);
     assert!(is_open(cx, crate::features::custom_alert::ID));
+    click(cx, handle, &["shortcut-discord"]);
+    assert!(is_open(cx, crate::features::discord_alarm::ID));
 
     // 이 창의 묶음: 탭을 옮기고 그 묶음을 깜빡인다
     click(cx, handle, &["shortcut-buff"]);

@@ -17,6 +17,7 @@ pub mod coefficient;
 pub mod custom_alert;
 pub mod diary;
 pub mod digsite_hud;
+pub mod discord_alarm;
 pub mod dock;
 pub mod docs;
 pub mod equipment_dic;
@@ -115,6 +116,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(shout_history::ShoutHistory);
     registry.register(focused_chat::FocusedChatRoom);
     registry.register(word_alarm::WordAlarm);
+    registry.register(discord_alarm::DiscordAlarm);
     registry.register(custom_alert::CustomAlertFeature);
     registry.register(field_boss::BossSettingsFeature);
     registry.register(alarm_history::AlarmHistoryFeature);

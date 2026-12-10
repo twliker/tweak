@@ -165,16 +165,22 @@ fn save_failure_still_shows_download() {
 fn web_data_uses_cache_file() {
     let dir = std::env::temp_dir().join(format!("tweak-eta-app-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let data = WebData::new(Some(&dir));
+    let web = Arc::new(crate::web::fake::FakeWeb::default());
+    web.reply("", 503, "");
+    let data = WebData::new(Some(&dir), web.clone());
     assert!(data.cached().is_none());
     data.save(&fresh_json()).unwrap();
     assert_eq!(data.cached().unwrap().records.len(), 5);
     assert_eq!(data.today().len(), 10);
     std::fs::remove_dir_all(&dir).unwrap();
     // 데이터 폴더가 없으면 저장하지 않는다
-    let none = WebData::new(None);
+    let none = WebData::new(None, web.clone());
     none.save("x").unwrap();
     assert!(none.cached().is_none());
+    // 받기는 웹 요청 포트로 나간다
+    assert_eq!(none.download(), Err("HTTP error! status: 503".into()));
+    assert_eq!(web.sent().len(), 1);
+    assert_eq!(web.sent()[0].method, "GET");
 }
 
 // ---------- 창 ----------

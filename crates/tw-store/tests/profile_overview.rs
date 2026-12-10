@@ -61,9 +61,12 @@ fn open() -> (Fixture, &'static DiaryDb, &'static ProfileOptions) {
     .unwrap();
     let homework = load_default_items(std::path::Path::new(ASSETS)).unwrap();
     let defaults = ProfileDefaults { values, homework };
+    // 같은 프로세스에서 나란히 도는 테스트가 같은 폴더를 쓰지 않게 차례 번호를 붙인다.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "tw-checklist-mutation-{}-{}",
+        "tw-profile-overview-{}-{}-{}",
         std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()

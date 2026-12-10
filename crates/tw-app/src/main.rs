@@ -16,6 +16,7 @@ mod commands;
 mod device_settings;
 mod diary_source;
 mod diary_target;
+mod discord;
 mod feature;
 mod features;
 mod field_board;
@@ -37,6 +38,7 @@ mod theme;
 mod today_board;
 mod tool_store;
 mod tray;
+mod web;
 mod widgets;
 mod window_registry;
 
@@ -109,6 +111,7 @@ fn main() {
             GameModel::init(cx);
             device_settings::DeviceSettings::init(&data_dir(), cx);
             tool_store::init(&data_dir(), cx);
+            web::init(cx);
             features::eta_ranking::init(&data_dir(), cx);
             recording::init(&data_dir(), cx);
             alert_sound::AlertSound::init(&data_dir(), cx);
