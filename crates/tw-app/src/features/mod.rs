@@ -5,6 +5,7 @@ pub mod abandoned_hud;
 pub mod abbreviation;
 pub mod alarm_history;
 pub mod alert_toast;
+pub mod boss_entry_hud;
 pub mod browser_overlay;
 pub mod buff_alert;
 pub mod buff_book;
@@ -77,6 +78,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(field_alert::FieldAlert);
     registry.register(alert_toast::SideToasts);
     registry.register(alert_toast::OverlayToasts);
+    registry.register(boss_entry_hud::BossEntryHud);
     registry.register(today_summary::TodaySummaryHud);
     for window in ChatWindow::ALL {
         registry.register(chat_overlay::ChatOverlay(window));
@@ -131,7 +133,8 @@ pub fn sync_overlays(cx: &mut App) {
     let chat = ChatBoard::global(cx).read(cx).open;
     let note = pinned_note::hud_wanted(cx);
     let (side_toast, overlay_toast) = alert_toast::wanted(cx);
-    let wanted: [(FeatureId, bool); 12] = {
+    let entry = boss_entry_hud::wanted(cx);
+    let wanted: [(FeatureId, bool); 13] = {
         let m = RecordingModel::global(cx).read(cx);
         let now = now_ms();
         [
@@ -147,6 +150,7 @@ pub fn sync_overlays(cx: &mut App) {
             (pinned_note::HUD_ID, note),
             (alert_toast::SIDE_ID, side_toast),
             (alert_toast::OVERLAY_ID, overlay_toast),
+            (boss_entry_hud::ID, entry),
         ]
     };
     for (id, want) in wanted {

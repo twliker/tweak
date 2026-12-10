@@ -145,6 +145,9 @@ pub struct RecordingModel {
     pub alarm_revision: u64,
     /// 지금 프로필의 고정 메모 본문 (`pinnedNoteText`)
     pub pinned_note: String,
+    /// 지금 보일 보스 입장 마감 안내와 그 계산 시각
+    pub boss_entry: Vec<tw_core::boss_entry::EntryWindow>,
+    pub boss_entry_at: i64,
 }
 
 /// 진행 중인 도전과제.
@@ -389,6 +392,8 @@ pub struct Engine {
     boss_runner: RefCell<tw_core::field_boss::Runner>,
     /// 지금 프로필의 고정 메모 본문
     pinned_note: String,
+    /// 파멸의 기원 참여 로그로 숨긴 입장 회차 (앱을 다시 켜면 잊는다)
+    boss_dismissed: RefCell<tw_core::boss_entry::Dismissed>,
     /// 지정 단어 감지 (최근 5분 대화, 이어 모으는 알림)
     word: RefCell<word_alarm::Watcher>,
     /// 마지막으로 본 게임 프로세스 (새 게임 세션 판단)
@@ -591,6 +596,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         alarm_added: Cell::new(false),
         boss_settings: crate::features::field_boss::settings_from(&options.defaults.values),
         boss_runner: RefCell::default(),
+        boss_dismissed: RefCell::default(),
         pinned_note: pinned_note_from(&options.defaults.values),
         session_pid: None,
         defaults: options.defaults.values.clone(),
@@ -1007,6 +1013,17 @@ pub fn chat_tick(cx: &mut App) {
         let mut shouts = 0usize;
         let (word_hits, word_changed) = watch_words(engine, &events, now);
         for (event, _) in &events {
+            // 파멸의 기원 참여 로그: 이번 회차 입장 안내를 숨긴다 (기존 `dismissOriginOfDoomEntry`).
+            if let ChatEventKind::Content(e) = &event.kind
+                && e.name == "ORIGIN_OF_DOOM_ACTIVITY"
+            {
+                engine.boss_dismissed.borrow_mut().origin_activity(
+                    &event.date,
+                    &event.timestamp,
+                    now,
+                    &LOCAL,
+                );
+            }
             if let ChatEventKind::TradeShout {
                 sender,
                 message,
@@ -1167,6 +1184,40 @@ fn desktop_alert_allowed(cx: &App) -> bool {
             .try_global::<alert_sound::AlertSound>()
             .is_some_and(|s| s.settings.notify_when_game_closed),
     }
+}
+
+/// 1초쯤마다: 보스 입장 마감 안내를 다시 셈한다 (기존 `publishEntryWindows`와 1초 갱신).
+/// 보일 안내가 있거나 바뀌었을 때만 화면에 알린다.
+pub fn boss_entry_tick(cx: &mut App) {
+    let windows = {
+        let handle = cx.global::<EngineHandle>();
+        let Ok(guard) = handle.0.try_borrow() else {
+            return;
+        };
+        let Some(engine) = guard.as_ref() else {
+            return;
+        };
+        let now = now_ms();
+        let mut dismissed = engine.boss_dismissed.borrow_mut();
+        dismissed.prune(now);
+        (
+            tw_core::boss_entry::active(&engine.boss_settings, &dismissed, now, &LOCAL),
+            now,
+        )
+    };
+    set_boss_entry(windows.0, windows.1, cx);
+}
+
+/// 입장 마감 안내를 화면 상태에 둔다.
+pub fn set_boss_entry(windows: Vec<tw_core::boss_entry::EntryWindow>, now: i64, cx: &mut App) {
+    RecordingModel::global(cx).update(cx, |m, cx| {
+        if windows.is_empty() && m.boss_entry.is_empty() {
+            return;
+        }
+        m.boss_entry = windows;
+        m.boss_entry_at = now;
+        cx.notify();
+    });
 }
 
 /// 1초쯤마다: 분이 바뀌면 필드보스 출현 알림을 검사한다 (기존 `bossNotifier`의 `checkBossTime`·`recordMissedBossAlerts`).
