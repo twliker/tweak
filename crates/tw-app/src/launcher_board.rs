@@ -142,6 +142,7 @@ pub fn menu_target(action: MenuAction) -> Target {
     match action {
         MenuAction::OpenGallery => Target::Feature(features::gallery::ID),
         MenuAction::ToggleTrade => Target::Feature(features::trade::ID),
+        MenuAction::ToggleScamDetector => Target::Feature(features::scam_detector::ID),
         MenuAction::ToggleShoutHistory => Target::Feature(features::shout_history::ID),
         MenuAction::ToggleFocusedChat => Target::Feature(features::focused_chat::ID),
         MenuAction::ToggleWordAlarm => Target::Feature(features::word_alarm::ID),
@@ -183,7 +184,6 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleChatOverlay => Target::Command(Command::ToggleChatOverlay),
         MenuAction::ToggleClickThrough => Target::Command(Command::ToggleClickThrough),
         MenuAction::ToggleMasterMute => Target::Command(Command::ToggleMasterMute),
-        _ => Target::Pending,
     }
 }
 
@@ -305,6 +305,7 @@ mod tests {
                 "uniform-color-btn",
                 "sword-enhance-btn",
                 "qte-challenge-btn",
+                "scam-detector-btn",
                 "eta-ranking-btn",
                 "hunting-path-simulator-btn",
                 "lumina-corridor-btn",

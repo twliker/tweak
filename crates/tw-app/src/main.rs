@@ -35,6 +35,7 @@ mod platform;
 mod profile_tools;
 mod profiles_source;
 mod recording;
+mod scam_board;
 mod settings_source;
 mod theme;
 mod today_board;
@@ -119,6 +120,7 @@ fn main() {
             recording::init(&data_dir(), cx);
             gallery_board::init(true, cx);
             trade_board::init(true, cx);
+            scam_board::init(true, cx);
             alert_sound::AlertSound::init(&data_dir(), cx);
             launcher_board::LauncherBoard::init(cx);
 

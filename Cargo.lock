@@ -8195,6 +8195,7 @@ name = "tw-app"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "encoding_rs",
  "gpui-kit",
  "image",
  "raw-window-handle",

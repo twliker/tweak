@@ -34,6 +34,7 @@ pub mod minute_clock;
 pub mod pinned_note;
 pub mod placement;
 pub mod position;
+pub mod scam;
 pub mod settings;
 pub mod shout_history;
 pub mod snap;

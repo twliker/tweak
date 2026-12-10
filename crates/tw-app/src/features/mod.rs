@@ -45,6 +45,7 @@ pub mod profile_select;
 pub mod profiles;
 pub mod qte;
 pub mod relic;
+pub mod scam_detector;
 pub mod settings;
 pub mod shout_history;
 pub mod sidebar;
@@ -121,6 +122,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(discord_alarm::DiscordAlarm);
     registry.register(gallery::Gallery);
     registry.register(trade::Trade);
+    registry.register(scam_detector::ScamDetector);
     registry.register(custom_alert::CustomAlertFeature);
     registry.register(field_boss::BossSettingsFeature);
     registry.register(alarm_history::AlarmHistoryFeature);

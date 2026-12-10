@@ -165,7 +165,7 @@ pub fn init(data_dir: &Path, cx: &mut App) {
     cx.set_global(EtaDataHandle(Arc::new(WebData::new(Some(data_dir), web))));
 }
 
-fn data(cx: &App) -> Arc<dyn EtaData> {
+pub(crate) fn data(cx: &App) -> Arc<dyn EtaData> {
     cx.try_global::<EtaDataHandle>()
         .map(|h| h.0.clone())
         .unwrap_or_else(|| Arc::new(WebData::new(None, crate::web::web(cx))))
