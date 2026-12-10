@@ -113,6 +113,7 @@ pub mod tw {
     pub const PINK_300: u32 = 0xf9a8d4;
     pub const PINK_400: u32 = 0xf472b6;
     pub const PINK_500: u32 = 0xec4899;
+    pub const ROSE_400: u32 = 0xfb7185;
     pub const WHITE: u32 = 0xffffff;
     pub const BLACK: u32 = 0x000000;
     /// 모험 일지 바탕 `#0f172a`, 상세 판 `#131b2f`, 달력 `#0b0f19`

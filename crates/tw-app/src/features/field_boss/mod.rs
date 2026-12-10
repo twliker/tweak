@@ -148,6 +148,8 @@ pub struct FieldBossView {
     pub clock: Rc<dyn Fn() -> i64>,
     pub local: Rc<dyn LocalOffset>,
     source: Option<Rc<dyn SettingsSource>>,
+    /// 설정의 "기능별 상세 설정"에서 가리킨 공통 설정 칸 깜빡임
+    pub flash: crate::highlight::Flash,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -196,6 +198,7 @@ impl FieldBossView {
             clock: Rc::new(crate::recording::now_ms),
             local: Rc::new(PcLocal),
             source: settings_source::source(cx),
+            flash: Default::default(),
             focus,
             _subscriptions: subscriptions,
         };
@@ -311,6 +314,12 @@ impl FieldBossView {
         let sound = self.settings.boss(name).sound;
         crate::alert_sound::play_feedback(&sound, self.volume, cx);
         crate::alert_toast::show(tw_core::alert_toast::Request::preview(name), cx);
+    }
+
+    /// 공통 설정 칸을 깜빡인다 (기존 `highlight-alarm-settings`).
+    pub fn highlight(&mut self, cx: &mut Context<Self>) {
+        self.flash.start();
+        cx.notify();
     }
 
     /// 일지 기록 대상 (프로필 기능을 쓰지 않으면 `None`)

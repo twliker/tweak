@@ -18,6 +18,10 @@ use crate::widgets::{button, card, heading, icon, note, switch};
 type Cx<'a> = Context<'a, SettingsView>;
 
 pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+    let lit = view.flash.lit(window);
+    if !view.flash.active() {
+        view.flash_section = None;
+    }
     let mut nav = div()
         .w(px(180.))
         .flex_none()
@@ -66,6 +70,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
 
     let mut body = div()
         .id("settings-body")
+        .track_scroll(&view.scroll)
         .flex_1()
         .min_w_0()
         .overflow_y_scroll()
@@ -92,12 +97,22 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
                     )
                 }),
         );
-    if let Some(notice) = profile_notice(view) {
+    let pending = view.pending_scroll.take();
+    let notice = profile_notice(view);
+    if let Some(section) = pending
+        && let Some(pos) = section_titles(view.tab).iter().position(|t| *t == section)
+    {
+        // 본문 순서: 제목 줄, (프로필 안내), 설정 묶음들
+        view.scroll
+            .scroll_to_item(1 + usize::from(notice.is_some()) + pos);
+    }
+    if let Some(notice) = notice {
         body = body.child(notice);
     }
-    body = body.children(field_sections(view, cx));
+    body = body.children(field_sections(view, lit, cx));
     body = match view.tab {
         Tab::General => body.child(browser_home(view, cx)),
+        Tab::Alerts => body.child(shortcuts(cx)),
         Tab::ChatLog => body.child(chat_log(view, cx)),
         Tab::Hotkeys => body.child(hotkeys(view, cx)),
         Tab::Data => body.child(data(view, cx)),
@@ -169,7 +184,68 @@ fn profile_notice(view: &SettingsView) -> Option<impl IntoElement> {
     )
 }
 
-fn field_sections(view: &SettingsView, cx: &mut Cx) -> Vec<Div> {
+/// 탭의 설정 묶음 제목 (보이는 순서)
+fn section_titles(tab: Tab) -> Vec<&'static str> {
+    let mut titles: Vec<&'static str> = Vec::new();
+    for f in schema::fields(tab) {
+        if !titles.contains(&f.section) {
+            titles.push(f.section);
+        }
+    }
+    titles
+}
+
+/// 기능별 상세 설정 (기존 `#sound-shortcuts-grid`)
+fn shortcuts(cx: &mut Cx) -> Div {
+    let mut grid = div().flex().flex_wrap().gap(px(10.));
+    for s in &super::SHORTCUTS {
+        let jump = s.jump;
+        grid = grid.child(
+            div()
+                .id(SharedString::from(format!("shortcut-{}", s.key)))
+                .w(px(220.))
+                .p(px(12.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(8.))
+                .rounded(px(12.))
+                .bg(alpha(tw::WHITE, 0.05))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .cursor_pointer()
+                .hover(|st| st.border_color(alpha(tw::VIOLET_500, 0.3)))
+                .on_click(cx.listener(move |this, _, _, cx| this.jump(jump, cx)))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(3.))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BOLD)
+                                .child(icon(s.icon, 14., s.color))
+                                .child(s.title),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(rgb(tw::SLATE_500))
+                                .child(s.detail),
+                        ),
+                )
+                .child(icon("chevron-right", 15., tw::SLATE_500))
+                .test_support(),
+        );
+    }
+    card().child(heading("기능별 상세 설정")).child(grid)
+}
+
+fn field_sections(view: &SettingsView, lit: bool, cx: &mut Cx) -> Vec<Div> {
     let mut sections: Vec<(&'static str, Vec<&'static Field>)> = Vec::new();
     for f in schema::fields(view.tab) {
         match sections.iter_mut().find(|(s, _)| *s == f.section) {
@@ -180,7 +256,9 @@ fn field_sections(view: &SettingsView, cx: &mut Cx) -> Vec<Div> {
     sections
         .into_iter()
         .map(|(title, fields)| {
-            let mut c = card().child(heading(title));
+            let flash = lit && view.flash_section == Some(title);
+            let mut c =
+                crate::highlight::paint(card(), flash, tw::VIOLET_500).child(heading(title));
             for f in fields {
                 c = c.child(field_row(view, f, cx));
             }

@@ -670,9 +670,15 @@ fn confirm(c: Confirm, cx: &mut Cx) -> impl IntoElement + use<> {
         .test_support()
 }
 
-pub fn render(view: &mut WordAlarmView, _: &mut Window, cx: &mut Cx) -> impl IntoElement + use<> {
+pub fn render(
+    view: &mut WordAlarmView,
+    window: &mut Window,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    let lit = view.flash.lit(window);
     let body = div()
         .id("main-scroll")
+        .track_scroll(&view.scroll)
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
@@ -698,7 +704,11 @@ pub fn render(view: &mut WordAlarmView, _: &mut Window, cx: &mut Cx) -> impl Int
         })
         .child(toggles(view, cx))
         .child(keywords(view, cx))
-        .child(sound(view, cx))
+        .child(crate::highlight::paint(
+            sound(view, cx),
+            lit,
+            tw::INDIGO_500,
+        ))
         .child(history(view, cx))
         .test_support();
     let confirm = view.confirm.map(|c| confirm(c, cx));

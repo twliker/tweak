@@ -354,3 +354,62 @@ fn resets_overlay_positions(cx: &mut TestAppContext) {
     click(cx, handle, &["tab-data", "reset-positions"]);
     assert!(s.hotkeys.0.borrow().as_ref().unwrap().positions.is_empty());
 }
+
+/// 열린 기능 창의 화면 `V`에서 값을 읽는다.
+fn read_view<V: 'static, T>(cx: &mut TestAppContext, f: impl Fn(&V) -> T) -> Option<T> {
+    let windows = cx.update(|cx| cx.windows());
+    windows.into_iter().find_map(|h| {
+        let root = h.downcast::<gpui_kit::base::Root>()?;
+        root.update(cx, |root, _, cx| {
+            root.view()
+                .clone()
+                .downcast::<V>()
+                .ok()
+                .map(|v| f(v.read(cx)))
+        })
+        .ok()
+        .flatten()
+    })
+}
+
+#[gpui_kit::test]
+fn shortcuts_open_and_highlight(cx: &mut TestAppContext) {
+    let _s = setup(cx, "shortcuts");
+    let (handle, view) = open(cx);
+    click(cx, handle, &["tab-alerts"]);
+    for key in ["boss", "word", "custom", "buff", "xp", "gimmick"] {
+        let id: &'static str = Box::leak(format!("shortcut-{key}").into_boxed_str());
+        assert!(visible(cx, handle, id), "{id}");
+    }
+    // 다른 창: 열고 그 칸을 깜빡인다
+    click(cx, handle, &["shortcut-boss"]);
+    let is_open =
+        |cx: &mut TestAppContext, id| cx.update(|cx| cx.global::<WindowRegistry>().is_open(id));
+    assert!(is_open(cx, crate::features::field_boss::ID));
+    assert_eq!(
+        read_view::<crate::features::field_boss::FieldBossView, _>(cx, |v| v.flash.active()),
+        Some(true)
+    );
+    click(cx, handle, &["shortcut-word"]);
+    assert!(is_open(cx, crate::features::word_alarm::ID));
+    assert_eq!(
+        read_view::<crate::features::word_alarm::WordAlarmView, _>(cx, |v| v.flash.active()),
+        Some(true)
+    );
+    click(cx, handle, &["shortcut-custom"]);
+    assert!(is_open(cx, crate::features::custom_alert::ID));
+
+    // 이 창의 묶음: 탭을 옮기고 그 묶음을 깜빡인다
+    click(cx, handle, &["shortcut-buff"]);
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.tab, Tab::Hud);
+        assert_eq!(v.flash_section, Some("버프 타이머"));
+        assert!(v.flash.active());
+        assert_eq!(v.pending_scroll, None);
+    });
+    click(cx, handle, &["tab-alerts", "shortcut-gimmick"]);
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.tab, Tab::Alerts);
+        assert_eq!(v.flash_section, Some("필드 알림"));
+    });
+}

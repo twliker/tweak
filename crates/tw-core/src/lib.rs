@@ -19,6 +19,7 @@ pub mod files;
 pub mod focused_chat;
 pub mod game;
 pub mod geometry;
+pub mod highlight;
 pub mod homework_events;
 pub mod homework_ledger;
 pub mod hotkey;

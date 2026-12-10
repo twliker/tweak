@@ -517,7 +517,12 @@ fn boss_card(
         .test_support()
 }
 
-pub fn render(view: &mut FieldBossView, _: &mut Window, cx: &mut Cx) -> impl IntoElement + use<> {
+pub fn render(
+    view: &mut FieldBossView,
+    window: &mut Window,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    let lit = view.flash.lit(window);
     let cards: Vec<_> = BOSSES
         .iter()
         .enumerate()
@@ -569,7 +574,7 @@ pub fn render(view: &mut FieldBossView, _: &mut Window, cx: &mut Cx) -> impl Int
                             .test_support(),
                     )
                 })
-                .child(global(view, cx))
+                .child(crate::highlight::paint(global(view, cx), lit, tw::RED_500))
                 .child(guide(view, cx))
                 .children(cards)
                 .test_support(),

@@ -20,6 +20,7 @@ mod feature;
 mod features;
 mod field_board;
 mod game_model;
+mod highlight;
 mod icons;
 mod import_flow;
 mod import_host;

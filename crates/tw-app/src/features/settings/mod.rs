@@ -91,8 +91,88 @@ pub struct SettingsView {
     /// 브라우저 오버레이 홈 주소
     pub home_url: Entity<InputState>,
     data_dir: Option<PathBuf>,
+    /// 본문 스크롤 (기능별 상세 설정에서 묶음으로 옮길 때)
+    pub scroll: ScrollHandle,
+    /// 깜빡일 설정 묶음과 다음 그리기 때 옮겨 갈 묶음
+    pub flash: crate::highlight::Flash,
+    pub flash_section: Option<&'static str>,
+    pub pending_scroll: Option<&'static str>,
     _subscriptions: Vec<Subscription>,
 }
+
+/// "기능별 상세 설정" 바로가기가 하는 일
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Jump {
+    /// 필드보스 알림 창을 열고 공통 설정 칸을 깜빡인다
+    BossSettings,
+    /// 지정 단어 알림 창을 열고 알림음 칸을 깜빡인다
+    WordAlarm,
+    /// 사용자 지정 알림 창을 연다
+    CustomAlert,
+    /// 이 창의 탭으로 옮겨 그 설정 묶음을 깜빡인다
+    Section(Tab, &'static str),
+}
+
+pub struct Shortcut {
+    pub key: &'static str,
+    pub icon: &'static str,
+    pub color: u32,
+    pub title: &'static str,
+    pub detail: &'static str,
+    pub jump: Jump,
+}
+
+/// 기존 설정 "기능별 상세 설정" (Discord 알림은 옮기지 않아 빠진다)
+pub const SHORTCUTS: [Shortcut; 6] = [
+    Shortcut {
+        key: "boss",
+        icon: "alarm-clock",
+        color: crate::theme::tw::RED_400,
+        title: "필드보스 알림 설정",
+        detail: "각 필드 보스 출현 알림음 변경",
+        jump: Jump::BossSettings,
+    },
+    Shortcut {
+        key: "word",
+        icon: "bell-ring",
+        color: crate::theme::tw::INDIGO_400,
+        title: "지정 단어 알림 설정",
+        detail: "채팅 키워드 감지 알림음 변경",
+        jump: Jump::WordAlarm,
+    },
+    Shortcut {
+        key: "custom",
+        icon: "megaphone",
+        color: crate::theme::tw::PINK_400,
+        title: "커스텀 알림",
+        detail: "시간별/매일 반복 알림음 변경",
+        jump: Jump::CustomAlert,
+    },
+    Shortcut {
+        key: "buff",
+        icon: "timer",
+        color: crate::theme::tw::ORANGE_400,
+        title: "버프 타이머 알림",
+        detail: "버프 경고 알림 방식 변경",
+        jump: Jump::Section(Tab::Hud, "버프 타이머"),
+    },
+    Shortcut {
+        key: "xp",
+        icon: "trending-up",
+        color: crate::theme::tw::BLUE_400,
+        title: "경험치 HUD 설정",
+        detail: "HUD와 경험의 정수 알림 설정",
+        jump: Jump::Section(Tab::Hud, "경험치 HUD"),
+    },
+    Shortcut {
+        key: "gimmick",
+        icon: "shield-alert",
+        color: crate::theme::tw::ROSE_400,
+        title: "게임 진행 알림",
+        detail: "어벤던로드 10회 알림 등",
+        jump: Jump::Section(Tab::Alerts, "필드 알림"),
+    },
+];
 
 impl SettingsView {
     /// 앱 정보의 문서 창 (사용 가이드·업데이트 안내)
@@ -146,6 +226,10 @@ impl SettingsView {
             log_path,
             home_url,
             data_dir: crate::import_host::host(cx).map(|h| h.data_dir()),
+            scroll: ScrollHandle::new(),
+            flash: Default::default(),
+            flash_section: None,
+            pending_scroll: None,
             _subscriptions: subscriptions,
         };
         view.reload_profile(cx);
@@ -162,6 +246,36 @@ impl SettingsView {
             None => Ok(None),
         };
         cx.notify();
+    }
+
+    /// "기능별 상세 설정" 바로가기 (기존 `openAndHighlight`·`jumpToGimmickSettings`)
+    pub fn jump(&mut self, jump: Jump, cx: &mut Context<Self>) {
+        use crate::window_registry::WindowRegistry;
+        let result = match jump {
+            Jump::BossSettings => WindowRegistry::open_with::<super::field_boss::FieldBossView>(
+                super::field_boss::ID,
+                cx,
+                |v, _, cx| v.highlight(cx),
+            ),
+            Jump::WordAlarm => WindowRegistry::open_with::<super::word_alarm::WordAlarmView>(
+                super::word_alarm::ID,
+                cx,
+                |v, _, cx| v.highlight(cx),
+            ),
+            Jump::CustomAlert => WindowRegistry::open(super::custom_alert::ID, cx),
+            Jump::Section(tab, section) => {
+                self.select_tab(tab, cx);
+                self.flash_section = Some(section);
+                self.pending_scroll = Some(section);
+                self.flash.start();
+                cx.notify();
+                Ok(())
+            }
+        };
+        if let Err(e) = result {
+            self.message = Some((format!("창을 열지 못했습니다. {e}").into(), true));
+            cx.notify();
+        }
     }
 
     pub fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {

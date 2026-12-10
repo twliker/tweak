@@ -199,6 +199,9 @@ pub enum Confirm {
 }
 
 pub struct WordAlarmView {
+    /// 설정의 "기능별 상세 설정"에서 가리킨 알림음 칸 깜빡임
+    pub flash: crate::highlight::Flash,
+    pub scroll: ScrollHandle,
     /// 설정을 저장할 프로필 (고르기 전이면 `None`)
     pub profile: Option<String>,
     pub settings: WordAlarmSettings,
@@ -264,6 +267,8 @@ impl WordAlarmView {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut view = Self {
+            flash: Default::default(),
+            scroll: ScrollHandle::new(),
             profile: None,
             settings: WordAlarmSettings::default(),
             sound,
@@ -385,6 +390,15 @@ impl WordAlarmView {
     pub fn set_volume(&mut self, volume: u8, cx: &mut Context<Self>) {
         self.volume = volume;
         self.set_device(VOLUME_KEY, Value::from(volume), cx);
+        cx.notify();
+    }
+
+    /// 알림음 칸으로 옮겨 깜빡인다 (기존 `highlight-alarm-settings`).
+    pub fn highlight(&mut self, cx: &mut Context<Self>) {
+        // 본문 순서: 안내, (안내 문구), 켜기, 단어, 알림음
+        let index = 3 + usize::from(self.message.is_some());
+        self.scroll.scroll_to_item(index);
+        self.flash.start();
         cx.notify();
     }
 
