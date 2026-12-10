@@ -140,6 +140,7 @@ pub enum Target {
 /// 메뉴 동작 → TWeak에서 할 일. 옮긴 화면만 연결하고 나머지는 [`Target::Pending`].
 pub fn menu_target(action: MenuAction) -> Target {
     match action {
+        MenuAction::OpenGallery => Target::Feature(features::gallery::ID),
         MenuAction::ToggleShoutHistory => Target::Feature(features::shout_history::ID),
         MenuAction::ToggleFocusedChat => Target::Feature(features::focused_chat::ID),
         MenuAction::ToggleWordAlarm => Target::Feature(features::word_alarm::ID),
@@ -282,6 +283,7 @@ mod tests {
         assert_eq!(
             ready,
             vec![
+                "gallery-btn",
                 "shout-history-btn",
                 "focused-chat-btn",
                 "word-alarm-btn",

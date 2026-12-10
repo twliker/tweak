@@ -109,26 +109,29 @@ pub mod fake {
     #[derive(Default)]
     pub struct FakeWeb {
         pub sent: Mutex<Vec<Sent>>,
-        /// 주소에 이 글이 들어 있으면 이 응답 (앞에서부터 찾는다). 없으면 200 빈 본문.
+        /// 주소에 이 글이 들어 있으면 이 응답 (나중에 넣은 것부터 찾는다). 없으면 200 빈 본문.
         pub replies: Mutex<Vec<(String, Result<WebResponse, String>)>>,
     }
 
     impl FakeWeb {
         pub fn reply(&self, url_part: &str, status: u16, body: &str) {
-            self.replies.lock().unwrap().push((
-                url_part.into(),
-                Ok(WebResponse {
-                    status,
-                    body: body.as_bytes().to_vec(),
-                }),
-            ));
+            self.replies.lock().unwrap().insert(
+                0,
+                (
+                    url_part.into(),
+                    Ok(WebResponse {
+                        status,
+                        body: body.as_bytes().to_vec(),
+                    }),
+                ),
+            );
         }
 
         pub fn fail(&self, url_part: &str, error: &str) {
             self.replies
                 .lock()
                 .unwrap()
-                .push((url_part.into(), Err(error.into())));
+                .insert(0, (url_part.into(), Err(error.into())));
         }
 
         pub fn sent(&self) -> Vec<Sent> {

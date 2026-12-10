@@ -27,6 +27,7 @@ pub mod evolution;
 pub mod field_alert;
 pub mod field_boss;
 pub mod focused_chat;
+pub mod gallery;
 pub mod hud;
 pub mod hunting_exp;
 pub mod hunting_path;
@@ -117,6 +118,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(focused_chat::FocusedChatRoom);
     registry.register(word_alarm::WordAlarm);
     registry.register(discord_alarm::DiscordAlarm);
+    registry.register(gallery::Gallery);
     registry.register(custom_alert::CustomAlertFeature);
     registry.register(field_boss::BossSettingsFeature);
     registry.register(alarm_history::AlarmHistoryFeature);

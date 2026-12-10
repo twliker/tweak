@@ -92,6 +92,7 @@ pub mod tw {
     pub const PURPLE_300: u32 = 0xd8b4fe;
     pub const PURPLE_400: u32 = 0xc084fc;
     pub const PURPLE_500: u32 = 0xa855f7;
+    pub const PURPLE_600: u32 = 0x9333ea;
     pub const INDIGO_300: u32 = 0xa5b4fc;
     pub const INDIGO_400: u32 = 0x818cf8;
     pub const INDIGO_500: u32 = 0x6366f1;

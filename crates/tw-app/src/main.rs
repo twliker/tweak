@@ -20,6 +20,7 @@ mod discord;
 mod feature;
 mod features;
 mod field_board;
+mod gallery_board;
 mod game_model;
 mod highlight;
 mod icons;
@@ -114,6 +115,7 @@ fn main() {
             web::init(cx);
             features::eta_ranking::init(&data_dir(), cx);
             recording::init(&data_dir(), cx);
+            gallery_board::init(true, cx);
             alert_sound::AlertSound::init(&data_dir(), cx);
             launcher_board::LauncherBoard::init(cx);
 

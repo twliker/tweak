@@ -82,16 +82,20 @@ impl Feature for LauncherFlyout {
 pub struct FlyoutView {
     index: usize,
     board: Entity<LauncherBoard>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: Vec<Subscription>,
 }
 
 impl FlyoutView {
     pub fn new(index: usize, cx: &mut Context<Self>) -> Self {
         let board = LauncherBoard::global(cx);
-        let subscriptions = [
+        let mut subscriptions = vec![
             cx.observe(&board, |_, _, cx| cx.notify()),
             cx.observe_global::<WindowRegistry>(|_, cx| cx.notify()),
         ];
+        // 갤러리 새 활동 점
+        if let Some(gallery) = crate::gallery_board::GalleryBoard::try_global(cx) {
+            subscriptions.push(cx.observe(&gallery, |_, _, cx| cx.notify()));
+        }
         Self {
             index,
             board,
@@ -105,6 +109,8 @@ impl Render for FlyoutView {
         let category = category_at(self.index);
         let board = self.board.read(cx).clone();
         let color = tw_color(category.color);
+        let gallery_unseen =
+            crate::gallery_board::GalleryBoard::try_global(cx).is_some_and(|g| g.read(cx).unseen);
         let chips: Vec<AnyElement> = menus(&board, category.id)
             .into_iter()
             .map(|menu| {
@@ -150,6 +156,19 @@ impl Render for FlyoutView {
                                 .text_size(px(9.))
                                 .text_color(rgb(0x94a3b8))
                                 .child("준비 중"),
+                        )
+                    })
+                    .when(menu.id == "gallery-btn" && gallery_unseen, |el| {
+                        el.relative().child(
+                            div()
+                                .id("noti-badge")
+                                .absolute()
+                                .top(px(4.))
+                                .right(px(4.))
+                                .size(px(8.))
+                                .rounded_full()
+                                .bg(rgb(0xef4444))
+                                .test_support(),
                         )
                     })
                     .test_support()
