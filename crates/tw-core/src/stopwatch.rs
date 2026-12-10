@@ -194,9 +194,73 @@ pub fn status_text(running: bool, selection_required: bool) -> &'static str {
     }
 }
 
+/// 끝낸 뒤 게임 화면 측정 HUD를 남겨 두는 시간 (기존 `HOLDING (10s)`)
+pub const HOLD_MS: i64 = 10_000;
+pub const HUD_TITLE: &str = "STOPWATCH";
+
+/// 게임 화면 측정 HUD (기존 `#timer-hud`)
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HudState {
+    /// 측정 중: 걸린 시간을 계속 센다
+    Running { elapsed: i64 },
+    /// 끝난 뒤 10초: 걸린 시간을 멈춰 두고 남은 초를 보인다
+    Holding { duration: i64, seconds_left: i64 },
+}
+
+impl HudState {
+    /// 지금 프로필의 측정(시작 시각)과 그 프로필의 마지막 종료(걸린 시간, 끝낸 시각)로 정한다.
+    pub fn of(running: Option<i64>, last_stop: Option<(i64, i64)>, now: i64) -> Option<Self> {
+        if let Some(started) = running {
+            return Some(HudState::Running {
+                elapsed: (now - started).max(0),
+            });
+        }
+        let (duration, stopped_at) = last_stop?;
+        let left = stopped_at + HOLD_MS - now;
+        (left > 0).then(|| HudState::Holding {
+            duration,
+            seconds_left: (left + 999) / 1000,
+        })
+    }
+
+    pub fn time_text(&self) -> String {
+        match self {
+            HudState::Running { elapsed } => format_duration(*elapsed),
+            HudState::Holding { duration, .. } => format_duration(*duration),
+        }
+    }
+
+    pub fn holding_text(&self) -> Option<String> {
+        match self {
+            HudState::Holding { seconds_left, .. } => Some(format!("HOLDING ({seconds_left}s)")),
+            HudState::Running { .. } => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hud_state() {
+        assert_eq!(HudState::of(None, None, 0), None);
+        let run = HudState::of(Some(1_000), Some((5_000, 0)), 66_230).unwrap();
+        assert_eq!(run, HudState::Running { elapsed: 65_230 });
+        assert_eq!(run.time_text(), "01:05.23");
+        assert_eq!(run.holding_text(), None);
+        let hold = HudState::of(None, Some((65_230, 100_000)), 100_001).unwrap();
+        assert_eq!(hold.time_text(), "01:05.23");
+        assert_eq!(hold.holding_text().as_deref(), Some("HOLDING (10s)"));
+        assert_eq!(
+            HudState::of(None, Some((1, 100_000)), 109_000)
+                .unwrap()
+                .holding_text()
+                .as_deref(),
+            Some("HOLDING (1s)")
+        );
+        assert_eq!(HudState::of(None, Some((1, 100_000)), 110_000), None);
+    }
 
     #[test]
     fn labels_and_formats() {

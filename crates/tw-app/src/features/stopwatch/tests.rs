@@ -506,3 +506,41 @@ fn title_saves_on_blur_and_limits(cx: &mut TestAppContext) {
         Err(NOT_FOUND.to_string())
     );
 }
+
+#[gpui_kit::test]
+fn game_hud_follows_measurement(cx: &mut TestAppContext) {
+    use super::hud::{HUD_ID, state};
+    use tw_core::stopwatch::HudState;
+    let s = setup(cx);
+    cx.update(crate::game_model::GameModel::init);
+    let hud_open = |cx: &mut TestAppContext| {
+        cx.update(features::sync_overlays);
+        cx.run_until_parked();
+        cx.update(|cx| cx.global::<WindowRegistry>().is_open(HUD_ID))
+    };
+    activate(cx, Some("p1"));
+    assert!(!hud_open(cx));
+    cx.update(super::toggle).unwrap();
+    assert!(hud_open(cx));
+    s.clock.set(START + 65_230);
+    assert_eq!(
+        cx.update(|cx| state(cx)),
+        Some((HudState::Running { elapsed: 65_230 }, "본캐".into()))
+    );
+    // 다른 프로필로 바꾸면 그 프로필 상태(측정 없음)를 따른다
+    activate(cx, Some("p2"));
+    assert!(!hud_open(cx));
+    activate(cx, None);
+    assert!(!hud_open(cx));
+    activate(cx, Some("p1"));
+    assert!(hud_open(cx));
+    // 끝내면 10초 동안 멈춘 시간과 HOLDING을 보인다
+    cx.update(super::toggle).unwrap();
+    s.clock.set(START + 65_230 + 9_001);
+    let (hold, _) = cx.update(|cx| state(cx)).unwrap();
+    assert_eq!(hold.time_text(), "01:05.23");
+    assert_eq!(hold.holding_text().as_deref(), Some("HOLDING (1s)"));
+    assert!(hud_open(cx));
+    s.clock.set(START + 65_230 + 10_000);
+    assert!(!hud_open(cx));
+}

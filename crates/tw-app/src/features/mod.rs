@@ -79,6 +79,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(alert_toast::SideToasts);
     registry.register(alert_toast::OverlayToasts);
     registry.register(boss_entry_hud::BossEntryHud);
+    registry.register(stopwatch::hud::StopwatchHud);
     registry.register(today_summary::TodaySummaryHud);
     for window in ChatWindow::ALL {
         registry.register(chat_overlay::ChatOverlay(window));
@@ -134,7 +135,8 @@ pub fn sync_overlays(cx: &mut App) {
     let note = pinned_note::hud_wanted(cx);
     let (side_toast, overlay_toast) = alert_toast::wanted(cx);
     let entry = boss_entry_hud::wanted(cx);
-    let wanted: [(FeatureId, bool); 13] = {
+    let timer = stopwatch::hud::wanted(cx);
+    let wanted: [(FeatureId, bool); 14] = {
         let m = RecordingModel::global(cx).read(cx);
         let now = now_ms();
         [
@@ -151,6 +153,7 @@ pub fn sync_overlays(cx: &mut App) {
             (alert_toast::SIDE_ID, side_toast),
             (alert_toast::OVERLAY_ID, overlay_toast),
             (boss_entry_hud::ID, entry),
+            (stopwatch::hud::HUD_ID, timer),
         ]
     };
     for (id, want) in wanted {

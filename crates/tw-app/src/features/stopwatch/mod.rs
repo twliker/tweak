@@ -10,6 +10,7 @@
 //!   기록 주인의 도핑 프리셋을 읽고, 주인이 지워졌으면 거절한다.
 //! - 창은 [`StopwatchSourceHandle`]만 쓴다. 앱은 일지 DB를, 화면 테스트는 가짜를 넣는다.
 
+pub mod hud;
 mod view;
 
 #[cfg(test)]
@@ -126,6 +127,8 @@ pub struct StopwatchModel {
     pub records_revision: u64,
     pub clock: Rc<dyn Fn() -> i64>,
     pub local: Rc<dyn LocalOffset>,
+    /// 프로필별 마지막 종료 (걸린 시간, 끝낸 시각). 게임 화면 HUD가 10초 남겨 둔다.
+    pub last_stop: HashMap<String, (i64, i64)>,
 }
 
 struct StopwatchModelHandle(Entity<StopwatchModel>);
@@ -139,6 +142,11 @@ impl LocalOffset for PcLocal {
 }
 
 impl StopwatchModel {
+    /// 이미 있을 때만
+    pub fn try_global(cx: &App) -> Option<Entity<StopwatchModel>> {
+        cx.try_global::<StopwatchModelHandle>().map(|h| h.0.clone())
+    }
+
     pub fn global(cx: &mut App) -> Entity<StopwatchModel> {
         if let Some(h) = cx.try_global::<StopwatchModelHandle>() {
             return h.0.clone();
@@ -148,6 +156,7 @@ impl StopwatchModel {
             records_revision: 0,
             clock: Rc::new(crate::recording::now_ms),
             local: Rc::new(PcLocal),
+            last_stop: HashMap::new(),
         });
         cx.set_global(StopwatchModelHandle(model.clone()));
         model
@@ -231,6 +240,8 @@ pub fn stop(cx: &mut App) -> Result<(), String> {
         .map_err(|_| SAVE_FAILED.to_string())?;
     model.update(cx, |m, cx| {
         m.sessions.finish(&id);
+        let now = (m.clock)();
+        m.last_stop.insert(id.clone(), (duration, now));
         m.records_revision += 1;
         cx.notify();
     });
