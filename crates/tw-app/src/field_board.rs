@@ -20,6 +20,8 @@ pub const TEN_ALERT: Duration = Duration::from_millis(4_500);
 /// 10회 알림음 (설정 묶음 전 기본값)
 pub const TEN_SOUND: &str = "orb.mp3";
 pub const TEN_VOLUME: u8 = 40;
+/// 10회 알림 토스트 문구 (기존 `label`)
+pub const TEN_TOAST: &str = "어벤던로드 10회 완료";
 
 /// 프로필별 설정 (없으면 모두 켜짐).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

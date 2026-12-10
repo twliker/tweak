@@ -5,6 +5,7 @@
 
 mod abandoned_control;
 mod alert_sound;
+mod alert_toast;
 mod app_settings;
 mod assets;
 mod buff_board;

@@ -46,9 +46,12 @@ use tw_store::today_summary::load_today_summary;
 use crate::alert_sound::{self, DEFAULT_SOUND};
 use crate::buff_board::{BuffAlertSettings, BuffBoard, warning_actions};
 use crate::chat_board::ChatBoard;
-use crate::field_board::{FieldBoard, FieldSettings, TEN_SOUND, TEN_VOLUME, ten_log_message};
+use crate::field_board::{
+    FieldBoard, FieldSettings, TEN_SOUND, TEN_TOAST, TEN_VOLUME, ten_log_message,
+};
 use crate::game_model::GameModel;
 use crate::today_board::TodayBoard;
+use tw_core::alert_toast::Request as ToastRequest;
 use tw_core::trackers::abandoned::AbandonedEffect;
 
 /// 버프 알림음 음량 (기존 `buffTimerVolume` 기본값)
@@ -797,7 +800,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let open_selection;
     let hud_events;
     let mut warnings = Vec::new();
-    let mut sounds = 0;
+    let mut sounds: Vec<String> = Vec::new();
     let mut ten_regions: Vec<String> = Vec::new();
     let field_settings;
     let pinned_note;
@@ -911,7 +914,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                         &AlarmMeta::default(),
                         now_ms(),
                     );
-                    sounds += 1;
+                    sounds.push(text.clone());
                 }
                 warnings.push((w.clone(), actions));
             }
@@ -933,9 +936,10 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         pinned_note = engine.pinned_note.clone();
         poll || engine.ui.changed.replace(false) || !hud_events.is_empty()
     };
-    for _ in 0..sounds {
+    for text in sounds {
         // 버프 알림음·음량 설정(`buffTimerSound`·`buffTimerVolume`)은 설정 묶음(8)에서 옮긴다.
         alert_sound::play(DEFAULT_SOUND, BUFF_SOUND_VOLUME, cx);
+        crate::alert_toast::show(ToastRequest::message(text), cx);
     }
     for region in &ten_regions {
         // 데스크톱 알림 다음에 소리 (기존 순서). 알림음·음량(`abandonedAlertSound`·`abandonedAlertVolume`)은
@@ -943,6 +947,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         let (title, body) = crate::notify::abandoned_ten(region);
         crate::notify::show(title, &body, cx);
         alert_sound::play(TEN_SOUND, TEN_VOLUME, cx);
+        crate::alert_toast::show(ToastRequest::message(TEN_TOAST), cx);
     }
     for e in &errors {
         eprintln!("[기록] {e}");
@@ -1055,6 +1060,8 @@ pub fn chat_tick(cx: &mut App) {
             if file != word_alarm::NO_SOUND {
                 alert_sound::play(&file, volume, cx);
             }
+            // 소리가 `none`이어도 토스트는 띄운다 (기존 `allowNone`).
+            crate::alert_toast::show(ToastRequest::message(word_alarm::TOAST_LABEL), cx);
         }
     }
     if word_changed {
@@ -1145,6 +1152,7 @@ pub fn custom_alert_tick(cx: &mut App) {
             crate::notify::show(NOTIFY_TITLE, &due.message, cx);
         }
         alert_sound::play(&due.sound, due.volume, cx);
+        crate::alert_toast::show(ToastRequest::message(due.message), cx);
     }
 }
 
@@ -1188,6 +1196,7 @@ pub fn field_boss_tick(cx: &mut App) {
             };
             engine.add_alarm("boss", MISSED_TITLE, &due.missed_message(), &meta, now);
         }
+        let today = to_local(&LOCAL, now).date_key();
         for due in &check.fire {
             engine.add_alarm(
                 "boss",
@@ -1197,7 +1206,18 @@ pub fn field_boss_tick(cx: &mut App) {
                 now,
             );
         }
-        check.fire
+        check
+            .fire
+            .into_iter()
+            .map(|due| {
+                let content = tw_core::field_boss::kill_content(&due.name, &due.time);
+                let recorded = engine
+                    .db
+                    .is_activity_logged(&today, &content)
+                    .unwrap_or(false);
+                (due, recorded)
+            })
+            .collect::<Vec<_>>()
     };
     if fire.is_empty() {
         return;
@@ -1206,11 +1226,15 @@ pub fn field_boss_tick(cx: &mut App) {
     let volume = crate::features::field_boss::volume_from(
         &crate::device_settings::DeviceSettings::values(cx),
     );
-    for due in fire {
+    for (due, recorded) in fire {
         if desktop {
             crate::notify::show(NOTIFY_TITLE, &due.notification(), cx);
         }
         alert_sound::play(&due.sound, volume, cx);
+        crate::alert_toast::show(
+            ToastRequest::boss(&due.name, &due.time, due.offset, recorded),
+            cx,
+        );
     }
 }
 

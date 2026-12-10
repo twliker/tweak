@@ -304,6 +304,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
     };
     let volume = draft.volume;
     let preview_sound = draft.sound.clone();
+    let preview_label = view.message_input.read(cx).value().trim().to_string();
     let sound_row = div()
         .flex()
         .gap(px(6.))
@@ -316,9 +317,9 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
         ))
         .child(
             play_button("form-preview")
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.preview(&preview_sound, volume, cx)),
-                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.preview(&preview_sound, volume, &preview_label, cx)
+                }))
                 .test_support(),
         );
     let volume_box = div()
@@ -530,6 +531,7 @@ fn card(
     let volume = view.card_volume(&id, cx).unwrap_or(alert.volume());
     let sound = alert.sound().to_string();
     let preview_sound = sound.clone();
+    let preview_label = alert.message.clone();
     let slider = view.card_volumes.get(&id).map(|(s, _)| s.clone());
     let actions = div()
         .flex()
@@ -616,7 +618,7 @@ fn card(
                 .child(
                     play_button(("card-preview", index))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.preview(&preview_sound, volume, cx)
+                            this.preview(&preview_sound, volume, &preview_label, cx)
                         }))
                         .test_support(),
                 ),

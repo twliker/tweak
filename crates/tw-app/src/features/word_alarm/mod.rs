@@ -393,6 +393,10 @@ impl WordAlarmView {
         if self.sound != word_alarm::NO_SOUND {
             crate::alert_sound::play_feedback(&self.sound, self.volume, cx);
         }
+        crate::alert_toast::show(
+            tw_core::alert_toast::Request::preview(tw_core::alert_toast::PREVIEW_LABEL),
+            cx,
+        );
     }
 
     pub fn toggle_context(&mut self, id: i64, cx: &mut Context<Self>) {

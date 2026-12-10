@@ -23,6 +23,8 @@ pub const DEFAULT_SOUND: &str = "orb.mp3";
 pub const DEFAULT_VOLUME: u8 = 40;
 /// 소리 없이 이력만 남기는 알림음 값
 pub const NO_SOUND: &str = "none";
+/// 알림 토스트 문구 (기존 `label`)
+pub const TOAST_LABEL: &str = "지정 단어 알림";
 pub const MAX_KEYWORDS: usize = 200;
 pub const MAX_KEYWORD_LEN: usize = 100;
 /// 감지 전후로 모으는 대화 길이

@@ -1,0 +1,212 @@
+//! 토스트 카드 그리기 (기존 `.boss-toast`).
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::alert_toast::Toast;
+
+use crate::alert_toast::ToastBoard;
+use crate::widgets::icon;
+
+const BOSS_COLOR: u32 = 0xa855f7;
+const BELL_COLOR: u32 = 0xfbbf24;
+
+fn rgba(hex: u32, a: f32) -> Rgba {
+    let mut c = gpui_kit::rgb(hex);
+    c.a = a;
+    c
+}
+
+pub struct ToastView {
+    /// 닫기·일지 기록 단추를 보일지 (사이드바 쪽)
+    interactive: bool,
+    /// 왼쪽 사이드바면 오른쪽 정렬
+    align_end: bool,
+    board: Option<Entity<ToastBoard>>,
+    _observe: Option<Subscription>,
+}
+
+impl ToastView {
+    pub fn new(interactive: bool, left: bool, cx: &mut Context<Self>) -> Self {
+        let board = ToastBoard::try_global(cx);
+        let observe = board
+            .as_ref()
+            .map(|b| cx.observe(b, |_, _, cx| cx.notify()));
+        Self {
+            interactive,
+            // 게임 화면 쪽은 오른쪽에 붙고, 왼쪽 사이드바면 게임 쪽(오른쪽)으로 붙는다.
+            align_end: !interactive || left,
+            board,
+            _observe: observe,
+        }
+    }
+}
+
+/// 토스트 하나. `interactive`면 닫기와 일지 기록 단추가 있다.
+pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
+    let id = t.id as usize;
+    let boss = t.request.is_real_boss();
+    let (name, before) = t.request.title();
+    let heading = div()
+        .flex()
+        .items_start()
+        .justify_between()
+        .w_full()
+        .gap_3()
+        .child(
+            div()
+                .flex()
+                .items_start()
+                .gap(px(10.))
+                .pt(px(2.))
+                .child(div().pt(px(2.)).child(icon(
+                    if boss { "skull" } else { "bell-ring" },
+                    16.,
+                    if boss { BOSS_COLOR } else { BELL_COLOR },
+                )))
+                .child(
+                    div()
+                        .id(("toast-name", id))
+                        .flex_1()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap_1()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(0xe2e8f0))
+                        .child(name)
+                        .when_some(before, |el, b| {
+                            el.child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(rgb(0x64748b))
+                                    .child(b),
+                            )
+                        })
+                        .test_support(),
+                ),
+        )
+        .when(interactive, |el| {
+            let toast = t.id;
+            el.child(
+                div()
+                    .id(("toast-close", id))
+                    .flex_none()
+                    .p_1()
+                    .rounded(px(6.))
+                    .bg(rgba(0xffffff, 0.05))
+                    .hover(|s| s.bg(rgba(0xef4444, 0.8)))
+                    .cursor_pointer()
+                    .child(icon("x", 14., 0x94a3b8))
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        crate::alert_toast::close(toast, cx);
+                    })
+                    .test_support(),
+            )
+        });
+    let record = (interactive && boss).then(|| {
+        let state = t.record;
+        let enabled = state.enabled();
+        let toast = t.id;
+        div()
+            .mt_3()
+            .pt_2()
+            .border_t_1()
+            .border_color(rgba(0x334155, 0.5))
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap_1()
+            .when_some(t.note.clone(), |el, note| {
+                el.child(
+                    div()
+                        .id(("toast-note", id))
+                        .text_size(px(11.))
+                        .text_color(rgb(0x94a3b8))
+                        .child(note)
+                        .test_support(),
+                )
+            })
+            .child(
+                div()
+                    .id(("toast-record", id))
+                    .px_3()
+                    .py(px(6.))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .rounded(px(8.))
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::BOLD)
+                    .when(enabled, |el| {
+                        el.bg(rgba(0x10b981, 0.1))
+                            .border_1()
+                            .border_color(rgba(0x10b981, 0.2))
+                            .text_color(rgb(0x34d399))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(0x10b981)).text_color(rgb(0xffffff)))
+                            .on_click(move |_, _, cx| {
+                                cx.stop_propagation();
+                                crate::alert_toast::record(toast, cx);
+                            })
+                    })
+                    .when(!enabled, |el| {
+                        el.bg(rgb(0x334155)).text_color(rgb(0x94a3b8))
+                    })
+                    .child(icon(
+                        if enabled { "sword" } else { "info" },
+                        14.,
+                        if enabled { 0x34d399 } else { 0x94a3b8 },
+                    ))
+                    .child(state.label())
+                    .test_support(),
+            )
+    });
+    div()
+        .id(("toast", id))
+        .w(px(300.))
+        .px(px(14.))
+        .py_3()
+        .rounded(px(12.))
+        .bg(rgba(0x0f121e, 0.85))
+        .border_1()
+        .border_color(rgba(BOSS_COLOR, 0.3))
+        .shadow_lg()
+        .child(heading)
+        .when_some(record, |el, r| el.child(r))
+        .when_some(t.repeat_text(), |el, text| {
+            el.child(
+                div()
+                    .id(("toast-repeat", id))
+                    .mt_1()
+                    .text_size(px(11.))
+                    .text_color(rgb(0x94a3b8))
+                    .child(text)
+                    .test_support(),
+            )
+        })
+        .test_support()
+}
+
+impl Render for ToastView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let items = self
+            .board
+            .as_ref()
+            .map(|b| b.read(cx).toasts.items.clone())
+            .unwrap_or_default();
+        div()
+            .id("alert-toasts")
+            .size_full()
+            .flex()
+            .flex_col()
+            .justify_center()
+            .when(self.align_end, |el| el.items_end())
+            .when(!self.align_end, |el| el.items_start())
+            .gap(px(10.))
+            .children(items.iter().map(|t| card(t, self.interactive)))
+            .test_support()
+    }
+}

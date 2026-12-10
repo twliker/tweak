@@ -180,6 +180,15 @@ pub const FIELDS: &[Field] = &[
     },
     toggle(
         General,
+        "실행 창",
+        "showSidebarToastOnOverlay",
+        Device,
+        false,
+        "사이드 모드일 때 게임 화면에 알림 표시",
+        "오른쪽·왼쪽 사이드바를 쓸 때 알림 토스트를 사이드바 옆 대신 게임 화면 위에 띄웁니다. 게임 화면 쪽 토스트는 읽기 전용이라 일지 기록 단추가 없습니다.",
+    ),
+    toggle(
+        General,
         "소리",
         "masterMute",
         Device,
