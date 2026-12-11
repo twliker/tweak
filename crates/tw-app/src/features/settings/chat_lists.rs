@@ -1,0 +1,438 @@
+//! 환경 설정 › 채팅 › 탭·채널·제외 필터 편집 (기존 `settings.html`의 "오버레이 상단 기본 탭 표시",
+//! "통합 탭 노출 채널 선택", "사용자 정의(커스텀) 탭 관리", "채팅 오버레이 제외 필터").
+//!
+//! - 모두 이 PC 설정이고 누르는 즉시 저장한다. 채팅 창은 설정이 바뀌면 바로 다시 거른다([`crate::chat_board`]).
+//! - 기본 탭: 체크한 탭만 채팅 창 위에 보인다. 모두 끄면 통합 탭이 남는다.
+//! - 통합 탭 채널: 체크한 채널만 통합 탭에 보인다.
+//! - 사용자 정의 탭: 이름(10글자까지)과 채널(하나 이상)을 고르고 "탭 추가". 시스템 채널을 넣으면 시스템 메시지
+//!   색을 고를 수 있다(하나도 안 고르면 모두). 삭제는 한 번 더 눌러 확인한다.
+//! - 제외 필터: 일반 문구는 5글자 이상, 정규식은 `/패턴/i` 또는 `regex:패턴`. 같은 문구는 다시 넣지 않는다.
+//! - 규칙: [`tw_store::chat_settings`]의 편집 함수.
+
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use serde_json::Value;
+use tw_core::chat_feed::{BUILT_IN_TABS, Channel, tab_label};
+use tw_store::chat_settings::{
+    self, BLACKLIST_KEY, CUSTOM_TABS_KEY, SELECTED_CHANNELS_KEY, SYSTEM_COLORS, VISIBLE_TABS_KEY,
+    custom_tabs,
+};
+
+use crate::device_settings::DeviceSettings;
+use crate::recording::now_ms;
+use crate::theme::tw;
+use crate::widgets::{button, card, heading, note};
+
+pub struct ChatListsEditor {
+    pub filter_input: Entity<InputState>,
+    pub tab_name: Entity<InputState>,
+    /// 새 탭에 넣을 채널 (고르는 중)
+    pub draft_channels: Vec<String>,
+    /// 새 탭에 넣을 시스템 메시지 색 (처음엔 모두)
+    pub draft_colors: Vec<String>,
+    /// 한 번 더 누르면 지울 사용자 탭
+    pub delete_confirm: Option<String>,
+    pub message: Option<(SharedString, bool)>,
+    _subscriptions: Vec<Subscription>,
+}
+
+type Cx<'a> = Context<'a, ChatListsEditor>;
+
+impl ChatListsEditor {
+    pub fn new(window: &mut Window, cx: &mut Cx) -> Self {
+        let filter_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("제외할 문구(5자 이상) 또는 정규식(/패턴/i) 입력...")
+        });
+        let tab_name = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("새 탭 이름 입력 (예: 거래+귓, 사냥용)...")
+        });
+        let subscriptions = vec![
+            cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
+            cx.subscribe_in(
+                &filter_input,
+                window,
+                |this, _, e: &InputEvent, window, cx| {
+                    if let InputEvent::PressEnter { .. } = e {
+                        this.add_filter(window, cx);
+                    }
+                },
+            ),
+        ];
+        Self {
+            filter_input,
+            tab_name,
+            draft_channels: Vec::new(),
+            draft_colors: SYSTEM_COLORS.map(|(id, ..)| id.to_string()).to_vec(),
+            delete_confirm: None,
+            message: None,
+            _subscriptions: subscriptions,
+        }
+    }
+
+    fn save(&mut self, key: &str, value: Value, cx: &mut Cx) -> bool {
+        match DeviceSettings::set(cx, key, Some(value)) {
+            Ok(()) => true,
+            Err(e) => {
+                self.message = Some((e.into(), true));
+                cx.notify();
+                false
+            }
+        }
+    }
+
+    pub fn toggle_visible_tab(&mut self, tab: &str, cx: &mut Cx) {
+        let v = chat_settings::toggle_visible_tab(&DeviceSettings::values(cx), tab);
+        self.save(VISIBLE_TABS_KEY, v, cx);
+    }
+
+    pub fn toggle_channel(&mut self, channel: &str, cx: &mut Cx) {
+        let v = chat_settings::toggle_selected_channel(&DeviceSettings::values(cx), channel);
+        self.save(SELECTED_CHANNELS_KEY, v, cx);
+    }
+
+    pub fn add_filter(&mut self, window: &mut Window, cx: &mut Cx) {
+        let text = self.filter_input.read(cx).value().to_string();
+        match chat_settings::add_blacklist(&DeviceSettings::values(cx), &text) {
+            Ok(v) => {
+                if self.save(BLACKLIST_KEY, v, cx) {
+                    self.filter_input
+                        .update(cx, |s, cx| s.set_value("", window, cx));
+                    self.message = None;
+                }
+            }
+            Err(e) => {
+                // 중복이면 입력을 비운다 (기존과 같다).
+                if e.contains("이미") {
+                    self.filter_input
+                        .update(cx, |s, cx| s.set_value("", window, cx));
+                }
+                self.message = Some((e.into(), true));
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn remove_filter(&mut self, index: usize, cx: &mut Cx) {
+        let v = chat_settings::remove_blacklist(&DeviceSettings::values(cx), index);
+        self.save(BLACKLIST_KEY, v, cx);
+    }
+
+    pub fn toggle_draft_channel(&mut self, channel: &str, cx: &mut Cx) {
+        toggle(&mut self.draft_channels, channel);
+        cx.notify();
+    }
+
+    pub fn toggle_draft_color(&mut self, color: &str, cx: &mut Cx) {
+        toggle(&mut self.draft_colors, color);
+        cx.notify();
+    }
+
+    pub fn add_tab(&mut self, window: &mut Window, cx: &mut Cx) {
+        let values = DeviceSettings::values(cx);
+        let existing = custom_tabs(values.get(CUSTOM_TABS_KEY));
+        let mut ms = now_ms();
+        while existing.iter().any(|t| t.id == format!("custom_{ms}")) {
+            ms += 1;
+        }
+        let name = self.tab_name.read(cx).value().to_string();
+        match chat_settings::add_custom_tab(
+            &values,
+            &name,
+            &self.draft_channels,
+            &self.draft_colors,
+            &format!("custom_{ms}"),
+        ) {
+            Ok(v) => {
+                if self.save(CUSTOM_TABS_KEY, v, cx) {
+                    self.tab_name
+                        .update(cx, |s, cx| s.set_value("", window, cx));
+                    self.draft_channels.clear();
+                    self.message = Some((
+                        format!("'{}' 탭을 추가했습니다.", name.trim()).into(),
+                        false,
+                    ));
+                }
+            }
+            Err(e) => self.message = Some((e.into(), true)),
+        }
+        cx.notify();
+    }
+
+    /// 첫 번째는 확인을 묻고, 두 번째에 지운다.
+    pub fn delete_tab(&mut self, id: String, cx: &mut Cx) {
+        if self.delete_confirm.as_deref() != Some(id.as_str()) {
+            self.delete_confirm = Some(id);
+            cx.notify();
+            return;
+        }
+        self.delete_confirm = None;
+        let v = chat_settings::remove_custom_tab(&DeviceSettings::values(cx), &id);
+        self.save(CUSTOM_TABS_KEY, v, cx);
+        cx.notify();
+    }
+}
+
+fn toggle(list: &mut Vec<String>, key: &str) {
+    if let Some(i) = list.iter().position(|k| k == key) {
+        list.remove(i);
+    } else {
+        list.push(key.to_string());
+    }
+}
+
+fn check(id: SharedString, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+    button(id, label, on)
+}
+
+fn channel_label(key: &str) -> &'static str {
+    Channel::from_key(key).map_or("?", Channel::badge)
+}
+
+impl Render for ChatListsEditor {
+    fn render(&mut self, _window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+        let values = DeviceSettings::values(cx);
+        let visible = chat_settings::visible_tabs(&values);
+        let channels = chat_settings::selected_channels(&values);
+        let filters = chat_settings::blacklist(&values);
+        let tabs = custom_tabs(values.get(CUSTOM_TABS_KEY));
+
+        let tab_row = div()
+            .flex()
+            .flex_wrap()
+            .gap(px(6.))
+            .children(BUILT_IN_TABS.map(|tab| {
+                let label = if tab == "Basic" {
+                    "통합"
+                } else {
+                    tab_label(tab)
+                };
+                check(
+                    format!("visible-tab-{tab}").into(),
+                    label,
+                    visible.iter().any(|t| t == tab),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_visible_tab(tab, cx)))
+                .test_support()
+            }));
+        let channel_row = div()
+            .flex()
+            .flex_wrap()
+            .gap(px(6.))
+            .children(Channel::ALL.map(|c| {
+                let key = c.key();
+                check(
+                    format!("basic-channel-{key}").into(),
+                    c.badge(),
+                    channels.iter().any(|k| k == key),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_channel(key, cx)))
+                .test_support()
+            }));
+
+        let draft_row = div()
+            .flex()
+            .flex_wrap()
+            .gap(px(6.))
+            .children(Channel::ALL.map(|c| {
+                let key = c.key();
+                check(
+                    format!("new-tab-channel-{key}").into(),
+                    c.badge(),
+                    self.draft_channels.iter().any(|k| k == key),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_draft_channel(key, cx)))
+                .test_support()
+            }));
+        let with_system = self.draft_channels.iter().any(|c| c == "system");
+        let colors = div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .children(SYSTEM_COLORS.map(|(id, label, rgb_, sample)| {
+                let on = self.draft_colors.iter().any(|c| c == id);
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(div().size(px(10.)).rounded(px(5.)).bg(rgb(rgb_)))
+                    .child(
+                        check(format!("new-tab-color-{id}").into(), label, on)
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.toggle_draft_color(id, cx)),
+                            )
+                            .test_support(),
+                    )
+                    .child(note(sample))
+            }));
+        let tab_list = tabs.iter().enumerate().map(|(i, t)| {
+            let id = t.id.clone();
+            let confirming = self.delete_confirm.as_deref() == Some(t.id.as_str());
+            let color_badges = if t.channels.iter().any(|c| c == "system")
+                && !t.system_color_filters.is_empty()
+                && t.system_color_filters.len() < 6
+            {
+                t.system_color_filters.clone()
+            } else {
+                Vec::new()
+            };
+            div()
+                .id(("custom-tab", i))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .px(px(10.))
+                .py(px(6.))
+                .rounded(px(8.))
+                .bg(crate::theme::alpha(tw::WHITE, 0.03))
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .child(t.name.clone()),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_1()
+                        .flex_wrap()
+                        .gap(px(4.))
+                        .children(
+                            t.channels
+                                .iter()
+                                .map(|c| badge(channel_label(c), tw::INDIGO_300)),
+                        )
+                        .children(color_badges.iter().filter_map(|c| {
+                            SYSTEM_COLORS.iter().find(|(id, ..)| id == c).map(
+                                |(_, label, color, _)| {
+                                    badge(label.split(' ').next().unwrap_or(label), *color)
+                                },
+                            )
+                        })),
+                )
+                .child(
+                    button(
+                        ("custom-tab-delete", i),
+                        if confirming {
+                            "삭제 확인"
+                        } else {
+                            "삭제"
+                        },
+                        confirming,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| this.delete_tab(id.clone(), cx)))
+                    .test_support(),
+                )
+        });
+        let filter_list = filters.iter().enumerate().map(|(i, f)| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .px(px(8.))
+                .py(px(2.))
+                .rounded(px(999.))
+                .border_1()
+                .border_color(crate::theme::alpha(tw::ROSE_400, 0.3))
+                .text_size(px(12.))
+                .text_color(rgb(tw::ROSE_400))
+                .child(f.clone())
+                .child(
+                    div()
+                        .id(("filter-remove", i))
+                        .cursor_pointer()
+                        .child("×")
+                        .on_click(cx.listener(move |this, _, _, cx| this.remove_filter(i, cx)))
+                        .test_support(),
+                )
+        });
+
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .child(
+                card()
+                    .child(heading("오버레이 상단 기본 탭 표시"))
+                    .child(note("체크한 기본 탭만 채팅 오버레이 상단에 표시합니다. 모두 해제하면 통합 탭이 자동으로 유지됩니다."))
+                    .child(tab_row),
+            )
+            .child(
+                card()
+                    .child(heading("통합 탭 노출 채널 선택"))
+                    .child(note("체크한 채널만 통합 탭에 보입니다."))
+                    .child(channel_row),
+            )
+            .child(
+                card()
+                    .child(heading("사용자 정의(커스텀) 탭 관리"))
+                    .child(note("선택한 채널들을 하나의 새 탭으로 묶습니다. 탭 이름을 입력하고 ‘탭 추가’를 눌러 주세요."))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(6.))
+                            .child(div().flex_1().child(Input::new(&self.tab_name)))
+                            .child(
+                                button("custom-tab-add", "탭 추가", true)
+                                    .on_click(cx.listener(|this, _, window, cx| this.add_tab(window, cx)))
+                                    .test_support(),
+                            ),
+                    )
+                    .child(note("포함할 채널 선택:"))
+                    .child(draft_row)
+                    .when(with_system, |d| {
+                        d.child(note("포함할 시스템 메시지 색상 선택:")).child(colors)
+                    })
+                    .when(tabs.is_empty(), |d| {
+                        d.child(note("등록된 커스텀 탭이 없습니다. 위에서 원하는 탭을 추가해보세요."))
+                    })
+                    .children(tab_list),
+            )
+            .child(
+                card()
+                    .child(heading("채팅 오버레이 제외 필터"))
+                    .child(note("등록된 문구가 포함된 메시지는 채팅 오버레이에만 표시되지 않습니다. (다른 기능에는 영향 없음)"))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(6.))
+                            .child(div().flex_1().child(Input::new(&self.filter_input)))
+                            .child(
+                                button("filter-add", "추가", true)
+                                    .on_click(cx.listener(|this, _, window, cx| this.add_filter(window, cx)))
+                                    .test_support(),
+                            ),
+                    )
+                    .child(if filters.is_empty() {
+                        note("등록된 제외 필터가 없습니다. (최소 5글자 이상)")
+                    } else {
+                        div().flex().flex_wrap().gap(px(6.)).children(filter_list)
+                    })
+                    .child(note("일반 문구는 최소 5글자 이상, 정규식은 /패턴/i 형태로 등록할 수 있습니다. (예: /남은 공격 횟수/, /\\[엘소\\s*\\d+\\]/i) 채팅 종류 구분 없이 모든 채팅에 적용됩니다.")),
+            )
+            .when_some(self.message.clone(), |d, (text, error)| {
+                d.child(
+                    div()
+                        .id("chat-lists-message")
+                        .text_size(px(12.))
+                        .text_color(rgb(if error { tw::RED_400 } else { tw::EMERALD_400 }))
+                        .child(text)
+                        .test_support(),
+                )
+            })
+    }
+}
+
+fn badge(text: &str, color: u32) -> Div {
+    div()
+        .px(px(6.))
+        .py(px(1.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(crate::theme::alpha(color, 0.3))
+        .bg(crate::theme::alpha(color, 0.15))
+        .text_size(px(10.))
+        .text_color(rgb(color))
+        .child(text.to_string())
+}

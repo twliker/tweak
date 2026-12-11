@@ -115,12 +115,13 @@ fn open(cx: &mut TestAppContext) -> (WindowHandle<SettingsView>, Entity<Settings
 fn reveal_with(
     scroll: &gpui_kit::ScrollHandle,
     window: &mut gpui_kit::Window,
-    id: &str,
+    id: impl Into<gpui_kit::ElementId>,
     cx: &mut App,
 ) {
+    let id = id.into();
     for _ in 0..8 {
         window.render_frame(cx);
-        let Some(found) = window.try_find(gpui_kit::SharedString::from(id.to_string())) else {
+        let Some(found) = window.try_find(id.clone()) else {
             return;
         };
         if found.visible() {
@@ -137,7 +138,7 @@ fn click(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, ids: &[&st
         let view = root.downcast::<SettingsView>().unwrap();
         for id in ids {
             let v = view.read(cx).scroll.clone();
-            reveal_with(&v, window, id, cx);
+            reveal_with(&v, window, gpui_kit::SharedString::from(id.to_string()), cx);
             window.render_frame(cx);
             window.click(gpui_kit::SharedString::from(id.to_string()), cx);
         }
@@ -481,7 +482,14 @@ fn click_id(
     id: impl Into<gpui_kit::ElementId>,
 ) {
     let id = id.into();
-    cx.update_window(handle.into(), |_, window, cx| {
+    cx.update_window(handle.into(), |root, window, cx| {
+        let scroll = root
+            .downcast::<SettingsView>()
+            .unwrap()
+            .read(cx)
+            .scroll
+            .clone();
+        reveal_with(&scroll, window, id.clone(), cx);
         window.render_frame(cx);
         window.click(id, cx);
         window.render_frame(cx);
@@ -650,4 +658,94 @@ fn gimmick_sounds_choose_preview_and_ethos_preview(cx: &mut TestAppContext) {
             .is_some()
     });
     assert!(shown);
+}
+
+#[gpui_kit::test]
+fn chat_tabs_channels_custom_tabs_and_filters(cx: &mut TestAppContext) {
+    use tw_store::chat_settings::{
+        BLACKLIST_KEY, CUSTOM_TABS_KEY, SELECTED_CHANNELS_KEY, VISIBLE_TABS_KEY,
+    };
+    let _s = setup(cx, "chat-lists");
+    let (handle, view) = open(cx);
+    click(
+        cx,
+        handle,
+        &["tab-chat", "visible-tab-Team", "basic-channel-shout"],
+    );
+    assert_eq!(
+        device(cx)[VISIBLE_TABS_KEY],
+        json!(["Basic", "General", "Whisper", "Club", "Shout", "System"])
+    );
+    assert_eq!(
+        device(cx)[SELECTED_CHANNELS_KEY],
+        json!(["general", "whisper", "team", "club", "system"])
+    );
+    // 채팅 창에 바로 반영한다.
+    let tabs = cx.update(|cx| ChatBoard::global(cx).read(cx).filter.built_in_tabs());
+    assert!(!tabs.contains(&"Team"));
+
+    let editor = view.read_with(cx, |v, _| v.chat_lists.clone());
+    let type_in = |cx: &mut TestAppContext,
+                   pick: fn(
+        &super::chat_lists::ChatListsEditor,
+    ) -> Entity<gpui_kit::component::input::InputState>,
+                   text: &str| {
+        let input = editor.read_with(cx, |e, _| pick(e));
+        cx.update_window(handle.into(), |_, window, cx| {
+            input.update(cx, |s, cx| s.set_value(text.to_string(), window, cx));
+        })
+        .unwrap();
+    };
+    let message = |cx: &mut TestAppContext| {
+        editor.read_with(cx, |e, _| {
+            e.message.clone().map(|(t, err)| (t.to_string(), err))
+        })
+    };
+
+    // 제외 필터: 짧은 문구 거절, 추가, 지우기
+    type_in(cx, |e| e.filter_input.clone(), "사기꾼");
+    click(cx, handle, &["filter-add"]);
+    assert!(message(cx).unwrap().1);
+    assert!(device(cx).get(BLACKLIST_KEY).is_none());
+    type_in(cx, |e| e.filter_input.clone(), "/남은 공격 횟수/");
+    click(cx, handle, &["filter-add"]);
+    assert_eq!(device(cx)[BLACKLIST_KEY], json!(["/남은 공격 횟수/"]));
+    let blacklist = cx.update(|cx| ChatBoard::global(cx).read(cx).filter.blacklist.clone());
+    assert_eq!(blacklist, ["/남은 공격 횟수/"]);
+    click_id(cx, handle, ("filter-remove", 0usize));
+    assert_eq!(device(cx)[BLACKLIST_KEY], json!([]));
+
+    // 사용자 탭: 채널 없이 거절, 시스템 색 하나 빼고 추가, 두 번 눌러 삭제
+    type_in(cx, |e| e.tab_name.clone(), "사냥용");
+    click(cx, handle, &["custom-tab-add"]);
+    assert!(message(cx).unwrap().0.contains("채널"));
+    assert!(!visible(cx, handle, "new-tab-color-red"));
+    click(
+        cx,
+        handle,
+        &[
+            "new-tab-channel-general",
+            "new-tab-channel-system",
+            "new-tab-color-red",
+            "custom-tab-add",
+        ],
+    );
+    let tabs = device(cx)[CUSTOM_TABS_KEY].clone();
+    assert_eq!(tabs[0]["name"], json!("사냥용"));
+    assert_eq!(tabs[0]["channels"], json!(["general", "system"]));
+    assert_eq!(
+        tabs[0]["systemColorFilters"],
+        json!(["purple", "green", "blue", "gray", "yellow"])
+    );
+    assert_eq!(
+        message(cx),
+        Some(("'사냥용' 탭을 추가했습니다.".into(), false))
+    );
+    let custom = cx.update(|cx| ChatBoard::global(cx).read(cx).filter.custom_tabs.len());
+    assert_eq!(custom, 1);
+    editor.read_with(cx, |e, _| assert!(e.draft_channels.is_empty()));
+    click_id(cx, handle, ("custom-tab-delete", 0usize));
+    assert_eq!(device(cx)[CUSTOM_TABS_KEY].as_array().unwrap().len(), 1);
+    click_id(cx, handle, ("custom-tab-delete", 0usize));
+    assert_eq!(device(cx)[CUSTOM_TABS_KEY], json!([]));
 }

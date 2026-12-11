@@ -213,6 +213,11 @@ fn js_regex(pattern: &str, flags: &str) -> Option<Regex> {
         .ok()
 }
 
+/// 제외 필터의 정규식이 맞는 모양인지 (설정 창 확인용).
+pub fn is_valid_filter_regex(pattern: &str, flags: &str) -> bool {
+    js_regex(pattern, flags).is_some()
+}
+
 /// 제외 문구 (기존 `isMessageBlacklisted`): `/정규식/플래그`, `regex:정규식`(대소문자 무시), 그 밖은 포함 여부.
 pub fn is_message_blacklisted(message: &str, filters: &[String]) -> bool {
     static SLASH: LazyLock<Regex> =

@@ -8,6 +8,7 @@
 //! - 저장 위치: 이 PC 설정은 `device-config.json`([`crate::device_settings`]), 프로필 설정은 지금 프로필
 //!   ([`crate::settings_source`]). 프로필 설정 묶음은 어느 프로필에 저장하는지 보이고, 프로필을 고르기 전이면 바꿀 수 없다.
 //! - 묶음마다 "기본값으로"는 그 묶음의 표 항목만 기본값으로 돌린다.
+//! - 채팅: 상단 기본 탭·통합 탭 채널·사용자 정의 탭·제외 필터 편집 ([`chat_lists`]).
 //! - 채팅 로그 폴더: 경로를 적고 "적용"하면 있는 폴더인지 확인해 저장한다. 다음에 TWeak을 켤 때부터 읽는다.
 //!   "기본 위치로"는 기본 설치 위치(`C:\Nexon\TalesWeaver\ChatLog`)로 돌린다.
 //! - 단축키 변경: "변경"을 누르면 다음 키 입력을 새 단축키로 받는다. Esc는 취소다.
@@ -19,8 +20,9 @@
 //! - 알림: 필드·콘텐츠 알림과 보스 기믹(에토스·제2사도·로카고스)의 켜기·알림음·음량, 에토스 화살표 모양과
 //!   "화면 미리보기". HUD: 경험의 정수·효율 하락·버프 알림음과 음량.
 //! - 소리: 게임이 꺼져도 알림 받기, 숙제·계산기 효과음 볼륨(음소거 단추), 커스텀 알림음 관리([`sounds`]). 앱 동작: 윈도우 시작 시 실행.
-//! - 옮기지 않은 것(뒤 묶음, `docs/feature-parity.md`): 자동 업데이트, 창 투명도·글꼴, 채팅 사용자 탭·차단어 편집, Google 동기화 등.
+//! - 옮기지 않은 것(뒤 묶음, `docs/feature-parity.md`): 자동 업데이트, 창 투명도·글꼴, Google 동기화 등.
 
+pub mod chat_lists;
 mod schema;
 mod sounds;
 mod view;
@@ -110,6 +112,8 @@ pub struct SettingsView {
     pub sound_message: Option<(SharedString, bool)>,
     /// 목록을 펼친 알림음 항목
     pub sound_open: Option<&'static str>,
+    /// 채팅 › 탭·채널·제외 필터 편집
+    pub chat_lists: Entity<chat_lists::ChatListsEditor>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -224,6 +228,7 @@ impl SettingsView {
             s.set_value(home, window, cx);
             s
         });
+        let chat_lists = cx.new(|cx| chat_lists::ChatListsEditor::new(window, cx));
         let mut subscriptions = vec![
             cx.observe_global::<AppSettings>(|_, cx| cx.notify()),
             cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
@@ -258,6 +263,7 @@ impl SettingsView {
             sound_delete: None,
             sound_message: None,
             sound_open: None,
+            chat_lists,
             _subscriptions: subscriptions,
         };
         view.reload_profile(cx);
