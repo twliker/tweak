@@ -114,7 +114,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
         Tab::General => body
             .child(browser_home(view, cx))
             .child(super::sounds::custom_sounds_card(view, cx)),
-        Tab::Alerts => body.child(shortcuts(cx)),
+        Tab::Alerts => body.child(ethos_preview(cx)).child(shortcuts(cx)),
         Tab::ChatLog => body.child(chat_log(view, cx)),
         Tab::Hotkeys => body.child(hotkeys(view, cx)),
         Tab::Data => body.child(data(view, cx)),
@@ -310,7 +310,7 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
                         .child(format_number(&current, unit)),
                 )
                 .child(inc.test_support())
-                .when(key.starts_with("volume"), |d| {
+                .when(key.starts_with("volume") || key.ends_with("Volume"), |d| {
                     let muted = current.as_f64() == Some(0.);
                     let mut b = button(
                         SharedString::from(format!("mute-{key}")),
@@ -346,8 +346,9 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
             }
             list.into_any_element()
         }
+        Kind::Sound { .. } => sound_control(view, f, &values, enabled, cx).into_any_element(),
     };
-    let vertical = matches!(f.kind, Kind::Choice { .. });
+    let vertical = matches!(f.kind, Kind::Choice { .. } | Kind::Sound { .. });
     let text = div()
         .flex()
         .flex_col()
@@ -375,6 +376,91 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
             .child(text)
             .child(control)
     }
+}
+
+/// 알림음 고르기: 지금 고른 이름 단추(누르면 목록)와 미리듣기.
+fn sound_control(
+    view: &SettingsView,
+    f: &'static Field,
+    values: &serde_json::Map<String, serde_json::Value>,
+    enabled: bool,
+    cx: &mut Cx,
+) -> Div {
+    use crate::features::word_alarm::{sound_list, sound_name};
+    use tw_core::mechanic_alert::NO_SOUND;
+    const NONE_LABEL: &str = "사용 안 함 (소리 없음)";
+    let key = f.key;
+    let current = f.current(values);
+    let current = current.as_str().unwrap_or_default().to_string();
+    let list = sound_list(&crate::device_settings::DeviceSettings::values(cx));
+    let name = if current == NO_SOUND {
+        NONE_LABEL.to_string()
+    } else {
+        sound_name(&list, &current)
+    };
+    let mut select = button(
+        SharedString::from(format!("sound-{key}")),
+        format!("{name} ▾"),
+        false,
+    );
+    let mut preview = button(
+        SharedString::from(format!("preview-{key}")),
+        "▶ 미리듣기",
+        false,
+    );
+    if enabled {
+        select =
+            select.on_click(cx.listener(move |this, _, _, cx| this.toggle_sound_list(key, cx)));
+        preview = preview.on_click(cx.listener(move |this, _, _, cx| this.preview_sound(key, cx)));
+    }
+    let options = std::iter::once((NO_SOUND.to_string(), NONE_LABEL.to_string()))
+        .chain(list.into_iter().map(|s| (s.file, s.name)));
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .when(!enabled, |d| d.opacity(0.4))
+        .child(
+            div()
+                .flex()
+                .gap(px(6.))
+                .child(select.test_support())
+                .child(preview.test_support()),
+        )
+        .when(view.sound_open == Some(key), |d| {
+            d.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(px(6.))
+                    .children(options.enumerate().map(|(i, (file, label))| {
+                        let on = file == current;
+                        button(SharedString::from(format!("sound-{key}-{i}")), label, on)
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| {
+                                    this.choose_sound(key, &file, cx)
+                                }),
+                            )
+                            .test_support()
+                    })),
+            )
+        })
+}
+
+/// 에토스 화살표 미리보기 (기존 "화면 미리보기")
+fn ethos_preview(cx: &mut Cx) -> Div {
+    card()
+        .child(heading("에토스 화면 미리보기"))
+        .child(note(
+            "지금 색·크기·거리로 게임 화면 가운데에 \"번개\"(12시) 화살표를 5초 보입니다. 게임이 켜져 있어야 보입니다.",
+        ))
+        .child(
+            div().flex().child(
+                button("preview-ethos", "화면 미리보기", true)
+                    .on_click(cx.listener(|_, _, _, cx| crate::mechanic_alert::preview_ethos(cx)))
+                    .test_support(),
+            ),
+        )
 }
 
 impl SettingsView {

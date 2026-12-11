@@ -94,6 +94,11 @@ pub enum Kind {
         default: &'static str,
         options: &'static [(&'static str, &'static str)],
     },
+    /// 알림음 고르기 (기본 목록·커스텀 알림음·`none` 소리 없음). 미리듣기는 `volume` 키의 크기로 울린다.
+    Sound {
+        default: &'static str,
+        volume: &'static str,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -154,6 +159,53 @@ const fn number(
         },
     }
 }
+
+/// 이 PC 알림음 고르기
+const fn sound(
+    tab: Tab,
+    section: &'static str,
+    key: &'static str,
+    default: &'static str,
+    volume: &'static str,
+    label: &'static str,
+) -> Field {
+    Field {
+        key,
+        tab,
+        section,
+        label,
+        help: "",
+        scope: Scope::Device,
+        kind: Kind::Sound { default, volume },
+    }
+}
+
+/// 이 PC 알림음 크기 (0~100%, 기본 40)
+const fn volume(tab: Tab, section: &'static str, key: &'static str, label: &'static str) -> Field {
+    Field {
+        key,
+        tab,
+        section,
+        label,
+        help: "",
+        scope: Scope::Device,
+        kind: Kind::Number {
+            default: 40.,
+            min: 0.,
+            max: 100.,
+            step: 5.,
+            unit: "%",
+        },
+    }
+}
+
+/// 에토스 화살표 색 (기존 `ethosAlertColor`)
+pub const ETHOS_COLOR_CHOICES: &[(&str, &str)] = &[
+    ("magenta", "핫 핑크 / 마젠타"),
+    ("yellow", "네온 옐로우"),
+    ("cyan", "네온 시안"),
+    ("red", "퓨어 레드"),
+];
 
 use Scope::{Device, Profile};
 use Tab::{Alerts, Chat, General, Hud};
@@ -336,7 +388,35 @@ pub const FIELDS: &[Field] = &[
         Profile,
         true,
         "경험의 정수 버프 확인 알림",
-        "",
+        "경험치 100억마다 경험의 정수 교환이 보이지 않으면 게임 화면 가운데에 카드와 효과음을 냅니다.",
+    ),
+    sound(
+        Hud,
+        "경험치 HUD",
+        "essenceAlertSound",
+        "orb.mp3",
+        "essenceAlertVolume",
+        "경험의 정수 알림음",
+    ),
+    volume(
+        Hud,
+        "경험치 HUD",
+        "essenceAlertVolume",
+        "경험의 정수 알림 음량",
+    ),
+    sound(
+        Hud,
+        "경험치 HUD",
+        "xpEfficiencyAlertSound",
+        "orb.mp3",
+        "xpEfficiencyAlertVolume",
+        "사냥 효율 하락 알림음",
+    ),
+    volume(
+        Hud,
+        "경험치 HUD",
+        "xpEfficiencyAlertVolume",
+        "사냥 효율 하락 알림 음량",
     ),
     // HUD — 버프
     toggle(
@@ -375,6 +455,15 @@ pub const FIELDS: &[Field] = &[
         "화면 가운데 큰 알림",
         "",
     ),
+    sound(
+        Hud,
+        "버프 타이머",
+        "buffTimerSound",
+        "orb.mp3",
+        "buffTimerVolume",
+        "버프 알림음",
+    ),
+    volume(Hud, "버프 타이머", "buffTimerVolume", "버프 알림 음량"),
     // HUD — 필드
     toggle(
         Hud,
@@ -421,6 +510,269 @@ pub const FIELDS: &[Field] = &[
         true,
         "어벤던로드 10회 완료 알림",
         "지역 도전이 10회에 도달하면 카드와 효과음을 냅니다.",
+    ),
+    sound(
+        Alerts,
+        "필드 알림",
+        "abandonedAlertSound",
+        "orb.mp3",
+        "abandonedAlertVolume",
+        "어벤던로드 알림음",
+    ),
+    volume(
+        Alerts,
+        "필드 알림",
+        "abandonedAlertVolume",
+        "어벤던로드 알림 음량",
+    ),
+    toggle(
+        Alerts,
+        "필드 알림",
+        "specialMonsterAlertEnabled",
+        Profile,
+        true,
+        "공허 특별 몬스터 출현 알림",
+        "공허의 영역 필드에 특별 몬스터 출현 감지 시 카드와 효과음을 출력합니다.",
+    ),
+    sound(
+        Alerts,
+        "필드 알림",
+        "specialMonsterAlertSound",
+        "orb.mp3",
+        "specialMonsterAlertVolume",
+        "특별 몬스터 알림음",
+    ),
+    volume(
+        Alerts,
+        "필드 알림",
+        "specialMonsterAlertVolume",
+        "특별 몬스터 알림 음량",
+    ),
+    toggle(
+        Alerts,
+        "필드 알림",
+        "golgothaAlertEnabled",
+        Profile,
+        true,
+        "골고다 강력한 적(선봉대 부대장) 출현 알림",
+        "골고다의 협곡에서 강력한 적 출현 감지 시 카드와 효과음을 출력합니다.",
+    ),
+    sound(
+        Alerts,
+        "필드 알림",
+        "golgothaAlertSound",
+        "orb.mp3",
+        "golgothaAlertVolume",
+        "골고다 알림음",
+    ),
+    volume(
+        Alerts,
+        "필드 알림",
+        "golgothaAlertVolume",
+        "골고다 알림 음량",
+    ),
+    // 알림 — 콘텐츠
+    toggle(
+        Alerts,
+        "콘텐츠 알림",
+        "waveMonsterWarningEnabled",
+        Profile,
+        true,
+        "몬스터 웨이브 종료 대기 알림",
+        "잔존 몬스터 안내 문구 감지 시 화면 경고와 효과음을 표시합니다.",
+    ),
+    sound(
+        Alerts,
+        "콘텐츠 알림",
+        "waveMonsterWarningSound",
+        "orb.mp3",
+        "waveMonsterWarningVolume",
+        "웨이브 알림음",
+    ),
+    volume(
+        Alerts,
+        "콘텐츠 알림",
+        "waveMonsterWarningVolume",
+        "웨이브 알림 음량",
+    ),
+    toggle(
+        Alerts,
+        "콘텐츠 알림",
+        "questCompleteAlertEnabled",
+        Profile,
+        true,
+        "도전과제 완료 알림",
+        "대장간·골고다·공허 목표 완료 시 카드와 효과음을 표시합니다.",
+    ),
+    sound(
+        Alerts,
+        "콘텐츠 알림",
+        "questCompleteAlertSound",
+        "orb.mp3",
+        "questCompleteAlertVolume",
+        "도전과제 알림음",
+    ),
+    volume(
+        Alerts,
+        "콘텐츠 알림",
+        "questCompleteAlertVolume",
+        "도전과제 알림 음량",
+    ),
+    toggle(
+        Alerts,
+        "콘텐츠 알림",
+        "abyssTreasureAlertEnabled",
+        Profile,
+        true,
+        "심연의 보물창고 완료 알림",
+        "완료 카드와 3분 후 퇴장 안내에 사용할 효과음을 설정합니다.",
+    ),
+    sound(
+        Alerts,
+        "콘텐츠 알림",
+        "abyssTreasureAlertSound",
+        "orb.mp3",
+        "abyssTreasureAlertVolume",
+        "보물창고 알림음",
+    ),
+    volume(
+        Alerts,
+        "콘텐츠 알림",
+        "abyssTreasureAlertVolume",
+        "보물창고 알림 음량",
+    ),
+    toggle(
+        Alerts,
+        "콘텐츠 알림",
+        "pittaHillAlertEnabled",
+        Profile,
+        true,
+        "팔색조 언덕 5회 완료 알림",
+        "SS 등급 5회차에 들어가면 게임 화면 가운데에 카드를 보입니다.",
+    ),
+    // 알림 — 보스 기믹
+    toggle(
+        Alerts,
+        "보스 기믹",
+        "ethosAlertEnabled",
+        Profile,
+        true,
+        "이클립스 에토스 기믹 알림",
+        "에토스의 대사를 인식하여 피해야 할 방향(8방향 화살표)을 게임 화면 가운데에 표시합니다.",
+    ),
+    sound(
+        Alerts,
+        "보스 기믹",
+        "ethosAlertSound",
+        "에코스_기믹_알림.mp3",
+        "ethosAlertVolume",
+        "에토스 알림음",
+    ),
+    volume(Alerts, "보스 기믹", "ethosAlertVolume", "에토스 알림 음량"),
+    Field {
+        key: "ethosAlertColor",
+        tab: Alerts,
+        section: "보스 기믹",
+        label: "에토스 화살표 색상 테마",
+        help: "마젠타는 황토색 맵에서, 옐로우는 이펙트 위에서 잘 보입니다.",
+        scope: Device,
+        kind: Kind::Choice {
+            default: "magenta",
+            options: ETHOS_COLOR_CHOICES,
+        },
+    },
+    Field {
+        key: "ethosAlertSize",
+        tab: Alerts,
+        section: "보스 기믹",
+        label: "에토스 화살표 크기",
+        help: "",
+        scope: Device,
+        kind: Kind::Number {
+            default: 110.,
+            min: 60.,
+            max: 180.,
+            step: 5.,
+            unit: "px",
+        },
+    },
+    Field {
+        key: "ethosAlertRadius",
+        tab: Alerts,
+        section: "보스 기믹",
+        label: "에토스 화살표 표시 거리",
+        help: "게임 화면 가운데에서 화살표까지의 거리입니다.",
+        scope: Device,
+        kind: Kind::Number {
+            default: 130.,
+            min: 60.,
+            max: 240.,
+            step: 5.,
+            unit: "px",
+        },
+    },
+    toggle(
+        Alerts,
+        "보스 기믹",
+        "ethosAlertShowText",
+        Device,
+        true,
+        "12시/3시 등 시계 방향 및 암호 텍스트 함께 표시",
+        "",
+    ),
+    toggle(
+        Alerts,
+        "보스 기믹",
+        "abyssApostleAlertEnabled",
+        Profile,
+        true,
+        "심연의 제2사도 반사 기믹 알림",
+        "제2사도의 반사 대사를 인식하여 공격 반사 패턴 경고를 게임 화면 가운데에 알립니다.",
+    ),
+    sound(
+        Alerts,
+        "보스 기믹",
+        "abyssApostleStartSound",
+        "제2사도_반사_패턴_시작.mp3",
+        "abyssApostleVolume",
+        "제2사도 반사 시작 알림음",
+    ),
+    sound(
+        Alerts,
+        "보스 기믹",
+        "abyssApostleEndSound",
+        "제2사도_반사_패턴_종료.mp3",
+        "abyssApostleVolume",
+        "제2사도 반사 종료 알림음",
+    ),
+    volume(
+        Alerts,
+        "보스 기믹",
+        "abyssApostleVolume",
+        "제2사도 알림 음량",
+    ),
+    toggle(
+        Alerts,
+        "보스 기믹",
+        "lokagosAlertEnabled",
+        Profile,
+        true,
+        "이클립스 로카고스 기믹 알림",
+        "로카고스의 대사를 인식하여 안전/회피 구역 색상을 게임 화면 가운데와 테두리에 표시합니다.",
+    ),
+    sound(
+        Alerts,
+        "보스 기믹",
+        "lokagosAlertSound",
+        "로카고스_기믹_알림.mp3",
+        "lokagosAlertVolume",
+        "로카고스 알림음",
+    ),
+    volume(
+        Alerts,
+        "보스 기믹",
+        "lokagosAlertVolume",
+        "로카고스 알림 음량",
     ),
     // 채팅
     toggle(
@@ -502,6 +854,7 @@ impl Field {
             Kind::Toggle { default } => json!(default),
             Kind::Number { default, .. } => json!(default),
             Kind::Choice { default, .. } => json!(default),
+            Kind::Sound { default, .. } => json!(default),
         }
     }
 
@@ -516,6 +869,7 @@ impl Field {
             (Kind::Choice { options, .. }, Some(Value::String(s))) => {
                 options.iter().any(|(k, _)| k == s)
             }
+            (Kind::Sound { .. }, Some(Value::String(s))) => !s.is_empty(),
             _ => false,
         };
         if ok {

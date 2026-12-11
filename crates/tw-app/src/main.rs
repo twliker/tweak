@@ -30,6 +30,7 @@ mod import_flow;
 mod import_host;
 mod launcher_board;
 mod links;
+mod mechanic_alert;
 mod notify;
 mod overlay;
 mod platform;

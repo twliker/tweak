@@ -40,6 +40,7 @@ mod launcher_tests;
 pub mod launcher_view;
 pub mod lumina;
 pub mod magic_stone;
+pub mod mechanic_alert;
 pub mod pinned_note;
 pub mod profile_select;
 pub mod profiles;
@@ -80,6 +81,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(abandoned_hud::AbandonedHud);
     registry.register(digsite_hud::DigsiteHud);
     registry.register(field_alert::FieldAlert);
+    registry.register(mechanic_alert::MechanicAlert);
     registry.register(alert_toast::SideToasts);
     registry.register(alert_toast::OverlayToasts);
     registry.register(boss_entry_hud::BossEntryHud);
@@ -144,7 +146,7 @@ pub fn sync_overlays(cx: &mut App) {
     let (side_toast, overlay_toast) = alert_toast::wanted(cx);
     let entry = boss_entry_hud::wanted(cx);
     let timer = stopwatch::hud::wanted(cx);
-    let wanted: [(FeatureId, bool); 14] = {
+    let wanted: [(FeatureId, bool); 15] = {
         let m = RecordingModel::global(cx).read(cx);
         let now = now_ms();
         [
@@ -153,6 +155,7 @@ pub fn sync_overlays(cx: &mut App) {
             (abandoned_hud::ID, m.field.wants_abandoned()),
             (digsite_hud::ID, m.field.wants_digsite(now)),
             (field_alert::ID, m.field.wants_center(now)),
+            (mechanic_alert::ID, m.mechanic.wants(now)),
             (today_summary::ID, m.today.wants_hud()),
             (chat_overlay::MAIN_ID, chat[0]),
             (chat_overlay::SUB1_ID, chat[1]),

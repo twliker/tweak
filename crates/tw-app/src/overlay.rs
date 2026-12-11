@@ -29,6 +29,8 @@ pub enum OverlayPlacement {
     Pinned(HudAnchor),
     /// 사용자가 옮길 수 있음. 저장된 위치가 없으면 기본 위치
     Movable(RelativePosition),
+    /// 게임 창 전체를 덮는다 (기믹 알림: 가운데 화살표·테두리 빛). 크기는 게임 창을 따른다.
+    Cover,
 }
 
 /// 오버레이 창을 마우스가 통과하는지.
@@ -57,6 +59,7 @@ pub struct OverlaySpec {
 fn target_rect(spec: &OverlaySpec, size: Size, game: Rect, scale: f32, cx: &App) -> Rect {
     match spec.placement {
         OverlayPlacement::Pinned(anchor) => place_hud(game, size, anchor.scaled(scale)),
+        OverlayPlacement::Cover => game,
         OverlayPlacement::Movable(default) => {
             let position = AppSettings::get(cx)
                 .positions

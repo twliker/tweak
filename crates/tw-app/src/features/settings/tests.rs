@@ -111,9 +111,33 @@ fn open(cx: &mut TestAppContext) -> (WindowHandle<SettingsView>, Entity<Settings
     (handle, view)
 }
 
+/// 본문 밖에 있으면 보이도록 설정 본문을 굴린다.
+fn reveal_with(
+    scroll: &gpui_kit::ScrollHandle,
+    window: &mut gpui_kit::Window,
+    id: &str,
+    cx: &mut App,
+) {
+    for _ in 0..8 {
+        window.render_frame(cx);
+        let Some(found) = window.try_find(gpui_kit::SharedString::from(id.to_string())) else {
+            return;
+        };
+        if found.visible() {
+            return;
+        }
+        let y = f32::from(found.bounds().origin.y);
+        let offset = scroll.offset();
+        scroll.set_offset(Point::new(offset.x, offset.y - px(y - 400.)));
+    }
+}
+
 fn click(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, ids: &[&str]) {
-    cx.update_window(handle.into(), |_, window, cx| {
+    cx.update_window(handle.into(), |root, window, cx| {
+        let view = root.downcast::<SettingsView>().unwrap();
         for id in ids {
+            let v = view.read(cx).scroll.clone();
+            reveal_with(&v, window, id, cx);
             window.render_frame(cx);
             window.click(gpui_kit::SharedString::from(id.to_string()), cx);
         }
@@ -563,4 +587,67 @@ fn custom_sounds_add_preview_rename_delete(cx: &mut TestAppContext) {
     click_id(cx, handle, ("custom-sound-delete", 0usize));
     assert!(tw_core::sound_settings::custom_sounds(&device(cx)).is_empty());
     assert!(!copied.exists());
+}
+
+#[gpui_kit::test]
+fn gimmick_sounds_choose_preview_and_ethos_preview(cx: &mut TestAppContext) {
+    let s = setup(cx, "gimmick");
+    let sounds = with_sound(cx, &s._dir.0);
+    let (handle, view) = open(cx);
+    click(cx, handle, &["tab-alerts"]);
+    // 기본값은 기존 앱과 같다.
+    assert!(visible(cx, handle, "sound-lokagosAlertSound"));
+    assert!(!visible(cx, handle, "sound-lokagosAlertSound-0"));
+
+    // 소리 없음을 고르면 미리듣기도 울리지 않는다.
+    click(
+        cx,
+        handle,
+        &["sound-lokagosAlertSound", "sound-lokagosAlertSound-0"],
+    );
+    assert_eq!(device(cx)["lokagosAlertSound"], json!("none"));
+    view.read_with(cx, |v, _| assert_eq!(v.sound_open, None));
+    click(cx, handle, &["preview-lokagosAlertSound"]);
+    assert!(sounds.0.borrow().is_empty());
+
+    // 기본 목록 첫 소리(기본 알림)를 고르고 음량을 줄여 미리 듣는다.
+    click(
+        cx,
+        handle,
+        &[
+            "sound-lokagosAlertSound",
+            "sound-lokagosAlertSound-1",
+            "dec-lokagosAlertVolume",
+            "preview-lokagosAlertSound",
+        ],
+    );
+    assert_eq!(device(cx)["lokagosAlertSound"], json!("orb.mp3"));
+    let (path, volume) = sounds.0.borrow().last().cloned().unwrap();
+    assert!(path.ends_with("orb.mp3"));
+    assert_eq!(volume, 35);
+    // 음량 음소거 단추
+    click(cx, handle, &["mute-lokagosAlertVolume"]);
+    assert_eq!(device(cx)["lokagosAlertVolume"], json!(0));
+
+    // 제2사도 종료음 기본값으로 미리듣기
+    click(cx, handle, &["preview-abyssApostleEndSound"]);
+    let (path, volume) = sounds.0.borrow().last().cloned().unwrap();
+    assert!(path.ends_with("제2사도_반사_패턴_종료.mp3"));
+    assert_eq!(volume, 40);
+
+    // 에토스 화면 미리보기
+    click(
+        cx,
+        handle,
+        &["choice-ethosAlertColor-cyan", "preview-ethos"],
+    );
+    assert_eq!(device(cx)["ethosAlertColor"], json!("cyan"));
+    let shown = cx.update(|cx| {
+        crate::recording::RecordingModel::global(cx)
+            .read(cx)
+            .mechanic
+            .get(tw_core::mechanic_alert::AlertKind::Ethos)
+            .is_some()
+    });
+    assert!(shown);
 }

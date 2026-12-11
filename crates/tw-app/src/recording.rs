@@ -46,12 +46,11 @@ use tw_store::today_summary::load_today_summary;
 use crate::alert_sound::{self, DEFAULT_SOUND};
 use crate::buff_board::{BuffAlertSettings, BuffBoard, warning_actions};
 use crate::chat_board::ChatBoard;
-use crate::field_board::{
-    FieldBoard, FieldSettings, TEN_SOUND, TEN_TOAST, TEN_VOLUME, ten_log_message,
-};
+use crate::field_board::{FieldBoard, FieldSettings, TEN_TOAST, ten_log_message, ten_sound};
 use crate::game_model::GameModel;
 use crate::today_board::TodayBoard;
 use tw_core::alert_toast::Request as ToastRequest;
+use tw_core::mechanic_alert::{Alert, AlertKind, sound_choice};
 use tw_core::trackers::abandoned::AbandonedEffect;
 
 /// 버프 알림음 음량 (기존 `buffTimerVolume` 기본값)
@@ -125,8 +124,8 @@ pub struct RecordingModel {
     pub unavailable: Option<String>,
     /// 마지막 경험치 감소 알림과 받은 시각 (게임 위에 12초 보인다)
     pub efficiency_alert: Option<(EfficiencyWarning, Instant)>,
-    /// 경험의 정수 버프 미감지 알림을 받은 시각
-    pub essence_alert: Option<Instant>,
+    /// 게임 위 기믹 알림 (에토스·제2사도·로카고스·웨이브·출현·완료·정수 카드)
+    pub mechanic: tw_core::mechanic_alert::MechanicBoard,
     /// 진행 중인 도전과제
     pub quest: Option<QuestView>,
     /// 버프 타이머 HUD·알림
@@ -168,7 +167,6 @@ impl RecordingModel {
             HudEvent::Xp(XpEffect::EfficiencyAlert(w)) => {
                 self.efficiency_alert = Some((w, Instant::now()))
             }
-            HudEvent::Xp(XpEffect::EssenceAlert) => self.essence_alert = Some(Instant::now()),
             HudEvent::Xp(XpEffect::QuestStarted {
                 quest, start_time, ..
             }) => {
@@ -229,6 +227,8 @@ struct UiQueue {
     changed: Cell<bool>,
     hud: RefCell<Vec<HudEvent>>,
     last_event: RefCell<Option<String>>,
+    /// 기록 소비자가 낸 기믹 알림 (팔색조 언덕 SS 5회차)
+    alerts: RefCell<Vec<Alert>>,
     /// 채팅 창에 넘길 파서 이벤트와 같은 원본 줄의 첫 알림인지
     chat: RefCell<Vec<(ChatEvent, bool)>>,
     /// 시작 때 채팅 이력을 채울 오늘 로그
@@ -258,13 +258,13 @@ impl HudSink for Sink {
     }
 }
 
-struct Notifier;
+struct Notifier(Rc<UiQueue>);
 impl RecordNotifier for Notifier {
     fn loot(&self, message: &str, _: &str, _: f64) {
         eprintln!("[알림] 아이템 획득: {message}");
     }
     fn pitta(&self) {
-        eprintln!("[알림] 팔색조 언덕 SS 5회차");
+        self.0.alerts.borrow_mut().push(Alert::Pitta);
     }
 }
 
@@ -284,6 +284,34 @@ impl HudEnv for Env {
     }
     fn settings(&self) -> HudSettings {
         self.settings.borrow().clone()
+    }
+}
+
+fn mechanic_off(values: &serde_json::Map<String, Value>) -> Vec<AlertKind> {
+    AlertKind::ALL
+        .into_iter()
+        .filter(|k| !k.enabled(values))
+        .collect()
+}
+
+/// 지금 프로필에서 이 기믹 알림이 켜져 있는지 (엔진이 없으면 켬).
+pub fn mechanic_enabled(kind: AlertKind, cx: &mut App) -> bool {
+    let handle = cx.global::<EngineHandle>();
+    let Ok(guard) = handle.0.try_borrow() else {
+        return true;
+    };
+    guard
+        .as_ref()
+        .is_none_or(|e| !e.mechanic_off.contains(&kind))
+}
+
+/// 알람 이력에 남긴다 (기존 `sendPlaySound`의 `addAlarmLog`).
+pub fn add_alarm_log(kind: &str, title: &str, message: &str, cx: &mut App) {
+    let handle = cx.global::<EngineHandle>();
+    if let Ok(guard) = handle.0.try_borrow()
+        && let Some(engine) = guard.as_ref()
+    {
+        engine.add_alarm(kind, title, message, &AlarmMeta::default(), now_ms());
     }
 }
 
@@ -394,6 +422,8 @@ pub struct Engine {
     boss_runner: RefCell<tw_core::field_boss::Runner>,
     /// 지금 프로필의 고정 메모 본문
     pinned_note: String,
+    /// 지금 프로필에서 끈 기믹 알림
+    mechanic_off: Vec<AlertKind>,
     /// 파멸의 기원 참여 로그로 숨긴 입장 회차 (앱을 다시 켜면 잊는다)
     boss_dismissed: RefCell<tw_core::boss_entry::Dismissed>,
     /// 지정 단어 감지 (최근 5분 대화, 이어 모으는 알림)
@@ -437,6 +467,7 @@ impl Engine {
         self.custom_alerts = crate::features::custom_alert::alerts_from(&values);
         self.boss_settings = crate::features::field_boss::settings_from(&values);
         self.pinned_note = pinned_note_from(&values);
+        self.mechanic_off = mechanic_off(&values);
     }
 }
 
@@ -542,10 +573,16 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
     let (defs, triggers) = parse_buffs(BUFFS_JSON).map_err(|e| e.to_string())?;
     let hud = Hud::start(defs, env.clone(), Rc::new(Sink(ui.clone())), Rc::new(LOCAL));
     let active: Rc<RefCell<Option<String>>> = Rc::default();
-    let recorder = DiaryRecorder::new(store, checklist.clone(), Rc::new(Notifier), local, {
-        let a = active.clone();
-        Box::new(move || a.borrow().clone())
-    });
+    let recorder = DiaryRecorder::new(
+        store,
+        checklist.clone(),
+        Rc::new(Notifier(ui.clone())),
+        local,
+        {
+            let a = active.clone();
+            Box::new(move || a.borrow().clone())
+        },
+    );
     let consumers = Rc::new(ProfileConsumers::new(
         store,
         recorder,
@@ -602,6 +639,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         boss_runner: RefCell::default(),
         boss_dismissed: RefCell::default(),
         pinned_note: pinned_note_from(&options.defaults.values),
+        mechanic_off: mechanic_off(&options.defaults.values),
         session_pid: None,
         defaults: options.defaults.values.clone(),
         ui,
@@ -812,6 +850,9 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let mut warnings = Vec::new();
     let mut sounds: Vec<String> = Vec::new();
     let mut ten_regions: Vec<String> = Vec::new();
+    let mut mechanic: Vec<Alert> = Vec::new();
+    let mut efficiency: Vec<i64> = Vec::new();
+    let device = crate::device_settings::DeviceSettings::values(cx);
     let field_settings;
     let pinned_note;
     let mut errors: Vec<String> = Vec::new();
@@ -912,6 +953,20 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         }
         open_selection = engine.ui.open_selection.replace(false);
         hud_events = std::mem::take(&mut *engine.ui.hud.borrow_mut());
+        mechanic.append(&mut engine.ui.alerts.borrow_mut());
+        // 경험의 정수·도전과제 완료 카드와 효율 하락 알림음 (기존 `xpTracker`의 `_fireEssenceAlert`·`quest-complete`·`xp-efficiency-alert`)
+        for event in &hud_events {
+            match event {
+                HudEvent::Xp(XpEffect::EssenceAlert) => mechanic.push(Alert::Essence),
+                HudEvent::Xp(XpEffect::QuestComplete { quest })
+                    if !engine.mechanic_off.contains(&AlertKind::Quest) =>
+                {
+                    mechanic.push(Alert::Quest(*quest))
+                }
+                HudEvent::Xp(XpEffect::EfficiencyAlert(w)) => efficiency.push(w.drop_percent),
+                _ => {}
+            }
+        }
         // 버프 경고: 소리 알림이면 알람 이력에 남기고 소리를 울린다 (기존 `_triggerWarning`).
         for event in &hud_events {
             if let HudEvent::BuffWarning(w) = event {
@@ -932,13 +987,16 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
             if let HudEvent::Abandoned(AbandonedEffect::TenReached { region, .. }) = event
                 && engine.field_settings.abandoned_alert
             {
-                engine.add_alarm(
-                    "custom",
-                    "커스텀 알림",
-                    &ten_log_message(region),
-                    &AlarmMeta::default(),
-                    now_ms(),
-                );
+                // 알림음이 `none`이면 소리와 알람 이력을 생략한다 (데스크톱 알림·카드는 보인다).
+                if ten_sound(&device).is_some() {
+                    engine.add_alarm(
+                        "custom",
+                        "커스텀 알림",
+                        &ten_log_message(region),
+                        &AlarmMeta::default(),
+                        now_ms(),
+                    );
+                }
                 ten_regions.push(region.clone());
             }
         }
@@ -946,9 +1004,17 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         pinned_note = engine.pinned_note.clone();
         poll || engine.ui.changed.replace(false) || !hud_events.is_empty()
     };
+    let buff_sound = sound_choice(
+        &device,
+        "buffTimerSound",
+        "buffTimerVolume",
+        DEFAULT_SOUND,
+        BUFF_SOUND_VOLUME,
+    );
     for text in sounds {
-        // 버프 알림음·음량 설정(`buffTimerSound`·`buffTimerVolume`)은 설정 묶음(8)에서 옮긴다.
-        alert_sound::play(DEFAULT_SOUND, BUFF_SOUND_VOLUME, cx);
+        if let Some((file, volume)) = &buff_sound {
+            alert_sound::play(file, *volume, cx);
+        }
         crate::alert_toast::show(ToastRequest::message(text), cx);
     }
     for region in &ten_regions {
@@ -956,8 +1022,16 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         // 설정 묶음(8)에서 옮긴다.
         let (title, body) = crate::notify::abandoned_ten(region);
         crate::notify::show(title, &body, cx);
-        alert_sound::play(TEN_SOUND, TEN_VOLUME, cx);
-        crate::alert_toast::show(ToastRequest::message(TEN_TOAST), cx);
+        if let Some((file, volume)) = ten_sound(&device) {
+            alert_sound::play(&file, volume, cx);
+            crate::alert_toast::show(ToastRequest::message(TEN_TOAST), cx);
+        }
+    }
+    for alert in mechanic {
+        crate::mechanic_alert::fire(alert, None, "", cx);
+    }
+    for drop in efficiency {
+        crate::mechanic_alert::efficiency(drop, cx);
     }
     for e in &errors {
         eprintln!("[기록] {e}");
@@ -1000,6 +1074,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
 
 /// 매 프레임: 채팅 창에 줄을 넘기고 외치기를 기록한다 (기존 `TRADE_SHOUT`의 `addShoutLog`, 시작 때 `replayTodayLog`).
 pub fn chat_tick(cx: &mut App) {
+    let mut mechanic: Vec<(Alert, i64, String)> = Vec::new();
     let (events, replay, cleared, dirty, shouts, word_hits, word_changed, discord_hits) = {
         let handle = cx.global::<EngineHandle>();
         let Ok(guard) = handle.0.try_borrow() else {
@@ -1017,7 +1092,16 @@ pub fn chat_tick(cx: &mut App) {
         let mut shouts = 0usize;
         let (word_hits, word_changed) = watch_words(engine, &events, now);
         let discord_hits = watch_discord(&engine.discord_rules, &events);
-        for (event, _) in &events {
+        for (event, first) in &events {
+            // 기믹 알림: 같은 원본 줄은 한 번만, 지금 프로필에서 켠 것만 (기존 `onMechanicAlert`).
+            if *first
+                && let ChatEventKind::Content(e) = &event.kind
+                && let Some(alert) = Alert::from_content(e)
+                && !engine.mechanic_off.contains(&alert.kind())
+                && let Some(sec) = shout_timestamp_sec(&LOCAL, &event.date, &event.timestamp)
+            {
+                mechanic.push((alert, sec * 1000, e.message.clone()));
+            }
             // 파멸의 기원 참여 로그: 이번 회차 입장 안내를 숨긴다 (기존 `dismissOriginOfDoomEntry`).
             if let ChatEventKind::Content(e) = &event.kind
                 && e.name == "ORIGIN_OF_DOOM_ACTIVITY"
@@ -1072,6 +1156,9 @@ pub fn chat_tick(cx: &mut App) {
             discord_hits,
         )
     };
+    for (alert, log_ms, message) in mechanic {
+        crate::mechanic_alert::fire(alert, Some(log_ms), &message, cx);
+    }
     for (sender, message, keyword) in &discord_hits {
         crate::discord::send_word(sender, message, keyword, cx);
     }
@@ -1540,7 +1627,8 @@ pub fn prune_notices(cx: &mut App) {
     let now = Instant::now();
     model.update(cx, |m, cx| {
         let buffs = m.buffs.prune(now);
-        if buffs | m.field.prune(now) {
+        let field = m.field.prune(now);
+        if buffs | field | m.mechanic.prune(now_ms()) {
             cx.notify();
         }
     });

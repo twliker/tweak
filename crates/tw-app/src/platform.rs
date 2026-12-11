@@ -139,6 +139,7 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
         commands.push(Command::OpenFeature(crate::features::profile_select::ID));
     }
     crate::recording::chat_tick(cx);
+    crate::mechanic_alert::tick(cx);
     if poll {
         crate::recording::today_tick(cx);
         crate::recording::custom_alert_tick(cx);

@@ -20,6 +20,17 @@ pub const TEN_ALERT: Duration = Duration::from_millis(4_500);
 /// 10회 알림음 (설정 묶음 전 기본값)
 pub const TEN_SOUND: &str = "orb.mp3";
 pub const TEN_VOLUME: u8 = 40;
+
+/// 어벤던로드 10회 알림음 (이 PC 설정 `abandonedAlertSound`·`abandonedAlertVolume`, `none`이면 소리 없음)
+pub fn ten_sound(device: &serde_json::Map<String, serde_json::Value>) -> Option<(String, u8)> {
+    tw_core::mechanic_alert::sound_choice(
+        device,
+        "abandonedAlertSound",
+        "abandonedAlertVolume",
+        TEN_SOUND,
+        TEN_VOLUME,
+    )
+}
 /// 10회 알림 토스트 문구 (기존 `label`)
 pub const TEN_TOAST: &str = "어벤던로드 10회 완료";
 

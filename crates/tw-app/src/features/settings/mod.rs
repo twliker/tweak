@@ -2,7 +2,8 @@
 //!
 //! 기능 계약
 //! - 왼쪽 묶음(런처·소리, HUD, 알림, 채팅, 채팅 로그, 단축키, 데이터, 앱 정보)을 고르면 오른쪽에 그 설정을 보인다.
-//! - 항목은 [`schema::FIELDS`] 표로 정한다. 켜기·끄기, 숫자(한 칸씩 올리고 내림, 범위 안), 고르기 세 가지다.
+//! - 항목은 [`schema::FIELDS`] 표로 정한다. 켜기·끄기, 숫자(한 칸씩 올리고 내림, 범위 안), 고르기,
+//!   알림음(기본 목록·커스텀 알림음·소리 없음 중 고르고 짝인 음량으로 미리듣기) 네 가지다.
 //!   값을 바꾸면 바로 저장하고 바로 쓴다. 따로 "저장" 단추는 없다.
 //! - 저장 위치: 이 PC 설정은 `device-config.json`([`crate::device_settings`]), 프로필 설정은 지금 프로필
 //!   ([`crate::settings_source`]). 프로필 설정 묶음은 어느 프로필에 저장하는지 보이고, 프로필을 고르기 전이면 바꿀 수 없다.
@@ -15,6 +16,8 @@
 //!   Ctrl 또는 Alt가 없는 조합, 영문자·숫자가 아닌 키, 다른 동작과 겹치는 조합은 받지 않고
 //!   이유를 보여 준 뒤 계속 입력을 기다린다(`tw_core::rebind`). 저장은 `AppSettings::update`가 바로 한다.
 //! - 데이터: 기존 TW-Overlay 데이터 가져오기·프로필 관리 창 열기, 오버레이 위치 초기화, 이 PC 설정을 어디서 시작했는지.
+//! - 알림: 필드·콘텐츠 알림과 보스 기믹(에토스·제2사도·로카고스)의 켜기·알림음·음량, 에토스 화살표 모양과
+//!   "화면 미리보기". HUD: 경험의 정수·효율 하락·버프 알림음과 음량.
 //! - 소리: 게임이 꺼져도 알림 받기, 숙제·계산기 효과음 볼륨(음소거 단추), 커스텀 알림음 관리([`sounds`]). 앱 동작: 윈도우 시작 시 실행.
 //! - 옮기지 않은 것(뒤 묶음, `docs/feature-parity.md`): 자동 업데이트, 창 투명도·글꼴, 채팅 사용자 탭·차단어 편집, Google 동기화 등.
 
@@ -105,6 +108,8 @@ pub struct SettingsView {
     pub sound_rename: Option<(String, Entity<InputState>)>,
     pub sound_delete: Option<String>,
     pub sound_message: Option<(SharedString, bool)>,
+    /// 목록을 펼친 알림음 항목
+    pub sound_open: Option<&'static str>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -252,6 +257,7 @@ impl SettingsView {
             sound_rename: None,
             sound_delete: None,
             sound_message: None,
+            sound_open: None,
             _subscriptions: subscriptions,
         };
         view.reload_profile(cx);
@@ -367,7 +373,10 @@ impl SettingsView {
         let Some(field) = schema::field(key) else {
             return;
         };
-        let current = tw_core::sound_settings::volume(&DeviceSettings::values(cx), key);
+        let current = field
+            .current(&DeviceSettings::values(cx))
+            .as_f64()
+            .map_or(0, |v| v.clamp(0., 100.).round() as u8);
         let (next, previous) =
             tw_core::sound_settings::toggle_mute(current, self.muted.get(key).copied());
         match previous {
@@ -375,6 +384,42 @@ impl SettingsView {
             None => self.muted.remove(key),
         };
         self.store(field, Some(Value::from(next)), cx);
+    }
+
+    /// 알림음 목록 펼치기·접기
+    pub fn toggle_sound_list(&mut self, key: &'static str, cx: &mut Context<Self>) {
+        self.sound_open = if self.sound_open == Some(key) {
+            None
+        } else {
+            Some(key)
+        };
+        cx.notify();
+    }
+
+    pub fn choose_sound(&mut self, key: &'static str, file: &str, cx: &mut Context<Self>) {
+        self.sound_open = None;
+        self.choose(key, file, cx);
+    }
+
+    /// 고른 알림음을 짝인 음량으로 미리 듣는다 (기존 `previewAlertSound`). 소리 없음이면 울리지 않는다.
+    pub fn preview_sound(&mut self, key: &'static str, cx: &mut Context<Self>) {
+        let Some(field) = schema::field(key) else {
+            return;
+        };
+        let schema::Kind::Sound { volume, .. } = field.kind else {
+            return;
+        };
+        let values = DeviceSettings::values(cx);
+        let file = field.current(&values);
+        let volume = schema::field(volume)
+            .and_then(|v| v.current(&values).as_f64())
+            .unwrap_or(40.);
+        if let Some(file) = file
+            .as_str()
+            .filter(|f| *f != tw_core::mechanic_alert::NO_SOUND)
+        {
+            crate::alert_sound::play_feedback(file, volume.clamp(0., 100.).round() as u8, cx);
+        }
     }
 
     pub fn choose(&mut self, key: &str, value: &str, cx: &mut Context<Self>) {
