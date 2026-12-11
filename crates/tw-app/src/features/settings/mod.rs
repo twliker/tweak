@@ -8,7 +8,7 @@
 //! - 저장 위치: 이 PC 설정은 `device-config.json`([`crate::device_settings`]), 프로필 설정은 지금 프로필
 //!   ([`crate::settings_source`]). 프로필 설정 묶음은 어느 프로필에 저장하는지 보이고, 프로필을 고르기 전이면 바꿀 수 없다.
 //! - 묶음마다 "기본값으로"는 그 묶음의 표 항목만 기본값으로 돌린다.
-//! - 채팅: 상단 기본 탭·통합 탭 채널·사용자 정의 탭·제외 필터 편집 ([`chat_lists`]).
+//! - 채팅: 창 켜기·글꼴·크기·불투명도·색·간단 표시·에타 색([`chat_look`]), 상단 기본 탭·통합 탭 채널·사용자 정의 탭·제외 필터 편집 ([`chat_lists`]).
 //! - 채팅 로그 폴더: 경로를 적고 "적용"하면 있는 폴더인지 확인해 저장한다. 다음에 TWeak을 켤 때부터 읽는다.
 //!   "기본 위치로"는 기본 설치 위치(`C:\Nexon\TalesWeaver\ChatLog`)로 돌린다.
 //! - 단축키 변경: "변경"을 누르면 다음 키 입력을 새 단축키로 받는다. Esc는 취소다.
@@ -23,6 +23,7 @@
 //! - 옮기지 않은 것(뒤 묶음, `docs/feature-parity.md`): 자동 업데이트, 창 투명도·글꼴, Google 동기화 등.
 
 pub mod chat_lists;
+pub mod chat_look;
 mod schema;
 mod sounds;
 mod view;
@@ -114,6 +115,8 @@ pub struct SettingsView {
     pub sound_open: Option<&'static str>,
     /// 채팅 › 탭·채널·제외 필터 편집
     pub chat_lists: Entity<chat_lists::ChatListsEditor>,
+    /// 채팅 › 창 모양 편집
+    pub chat_look: Entity<chat_look::ChatLookEditor>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -229,6 +232,7 @@ impl SettingsView {
             s
         });
         let chat_lists = cx.new(|cx| chat_lists::ChatListsEditor::new(window, cx));
+        let chat_look = cx.new(|cx| chat_look::ChatLookEditor::new(window, cx));
         let mut subscriptions = vec![
             cx.observe_global::<AppSettings>(|_, cx| cx.notify()),
             cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
@@ -264,6 +268,7 @@ impl SettingsView {
             sound_message: None,
             sound_open: None,
             chat_lists,
+            chat_look,
             _subscriptions: subscriptions,
         };
         view.reload_profile(cx);

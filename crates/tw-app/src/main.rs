@@ -12,6 +12,7 @@ mod auto_start;
 mod board_fetch;
 mod buff_board;
 mod chat_board;
+mod chat_fonts;
 mod chat_log_status;
 mod checklist_source;
 mod commands;
@@ -117,6 +118,8 @@ fn main() {
             WindowRegistry::init(cx);
             GameModel::init(cx);
             device_settings::DeviceSettings::init(&data_dir(), cx);
+            chat_fonts::ChatFontBook::init(&data_dir(), cx);
+            commands::restore_click_through(cx);
             tool_store::init(&data_dir(), cx);
             web::init(cx);
             features::eta_ranking::init(&data_dir(), cx);

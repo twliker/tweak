@@ -8244,6 +8244,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.2",
+ "ttf-parser",
  "tw-core",
  "tw-win32",
  "unicode-normalization",

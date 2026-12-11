@@ -11,6 +11,8 @@
 
 pub mod abbreviations;
 pub mod buff_book;
+pub mod chat_fonts;
+pub mod chat_look;
 pub mod chat_settings;
 pub mod chatlog;
 pub mod checklist;

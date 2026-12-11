@@ -72,11 +72,27 @@ fn target_rect(spec: &OverlaySpec, size: Size, game: Rect, scale: f32, cx: &App)
     }
 }
 
+/// 설정에서 크기를 읽는 오버레이 (논리 픽셀 너비·높이). 이 PC 설정이 바뀌면 다시 읽어 창 크기를 맞춘다.
+pub type SizeSource = fn(&App) -> (f32, f32);
+
 pub fn open<V: Render>(
     spec: OverlaySpec,
     cx: &mut App,
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> Result<AnyWindowHandle> {
+    open_sized(spec, None, cx, build)
+}
+
+/// [`open`]과 같고, `size`가 있으면 처음 크기를 거기서 읽고 설정이 바뀔 때 따라간다.
+pub fn open_sized<V: Render>(
+    mut spec: OverlaySpec,
+    size_source: Option<SizeSource>,
+    cx: &mut App,
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+) -> Result<AnyWindowHandle> {
+    if let Some(f) = size_source {
+        (spec.width, spec.height) = f(cx);
+    }
     // GPUI에는 창 위치를 바꾸는 API가 없어서 위치는 Win32로 옮긴다. 크기는 GPUI가 처음 받은
     // 값으로 화면을 배치하므로 처음부터 정확한 크기로, 화면 안쪽 좌표에 만든다.
     // 화면 밖(-32000)을 주면 GPUI가 기본 크기(1536×1095)로 바꿔 버려서, 가운데 정렬한
@@ -127,7 +143,7 @@ pub fn open<V: Render>(
         }
         let content = build(window, cx);
         let scale = window.scale_factor();
-        cx.new(|cx| OverlayFrame::new(spec, overlay, scale, content, model, cx))
+        cx.new(|cx| OverlayFrame::new(spec, size_source, overlay, scale, content, model, cx))
     })?;
     Ok(handle)
 }
@@ -141,6 +157,7 @@ struct Drag {
 
 struct OverlayFrame<V> {
     spec: OverlaySpec,
+    size_source: Option<SizeSource>,
     overlay: Option<OverlayWindow>,
     scale: f32,
     content: Entity<V>,
@@ -150,12 +167,13 @@ struct OverlayFrame<V> {
     /// 마지막으로 옮긴 위치 (같은 위치면 다시 옮기지 않음)
     placed: Option<Rect>,
     drag: Option<Drag>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl<V: Render> OverlayFrame<V> {
     fn new(
         spec: OverlaySpec,
+        size_source: Option<SizeSource>,
         overlay: Option<OverlayWindow>,
         scale: f32,
         content: Entity<V>,
@@ -178,8 +196,11 @@ impl<V: Render> OverlayFrame<V> {
         });
         // 위치 초기화 같은 설정 변경을 바로 반영한다.
         let settings = cx.observe_global::<AppSettings>(|this, cx| this.follow(cx));
+        let device =
+            cx.observe_global::<crate::device_settings::DeviceSettings>(|this, cx| this.resize(cx));
         let mut frame = Self {
             spec,
+            size_source,
             overlay,
             scale,
             content,
@@ -187,7 +208,7 @@ impl<V: Render> OverlayFrame<V> {
             visible: true,
             placed: None,
             drag: None,
-            _subscriptions: [game, settings],
+            _subscriptions: [game, settings, device],
         };
         frame.follow(cx);
         frame
@@ -227,6 +248,21 @@ impl<V: Render> OverlayFrame<V> {
             overlay.set_visible(true);
             self.visible = true;
         }
+    }
+
+    /// 설정의 크기가 바뀌었으면 창 크기를 맞춘다 (위치는 그대로 둔다).
+    fn resize(&mut self, cx: &App) {
+        let Some(f) = self.size_source else {
+            return;
+        };
+        let (w, h) = f(cx);
+        if (w, h) == (self.spec.width, self.spec.height) {
+            return;
+        }
+        self.spec.width = w;
+        self.spec.height = h;
+        self.placed = None;
+        self.follow(cx);
     }
 
     fn hide(&mut self) {

@@ -115,7 +115,10 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
             .child(browser_home(view, cx))
             .child(super::sounds::custom_sounds_card(view, cx)),
         Tab::Alerts => body.child(ethos_preview(cx)).child(shortcuts(cx)),
-        Tab::Chat => body.child(view.chat_lists.clone()),
+        Tab::Chat => body
+            .child(view.chat_look.clone())
+            .child(div().h(px(12.)))
+            .child(view.chat_lists.clone()),
         Tab::ChatLog => body.child(chat_log(view, cx)),
         Tab::Hotkeys => body.child(hotkeys(view, cx)),
         Tab::Data => body.child(data(view, cx)),

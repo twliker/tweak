@@ -144,4 +144,19 @@ fn toggle_click_through(cx: &mut App) {
         m.click_through = enabled;
         cx.notify();
     });
+    // 다음에 켤 때도 그대로 (기존 `chatOverlayClickThrough`).
+    let _ = crate::device_settings::DeviceSettings::set(
+        cx,
+        tw_store::chat_look::CLICK_THROUGH_KEY,
+        Some(serde_json::Value::Bool(enabled)),
+    );
+}
+
+/// 앱 시작 때 저장한 마우스 통과를 되살린다 (없으면 통과).
+pub fn restore_click_through(cx: &mut App) {
+    let on =
+        crate::device_settings::DeviceSettings::get(cx, tw_store::chat_look::CLICK_THROUGH_KEY)
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
+    GameModel::global(cx).update(cx, |m, _| m.click_through = on);
 }

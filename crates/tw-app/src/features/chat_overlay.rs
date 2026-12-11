@@ -6,7 +6,10 @@
 //!   발신자를 누르면 닉네임을 복사하고 "복사됨"을 1.5초 보인다.
 //! - 마우스 통과(Ctrl+Shift+T)일 때는 제목줄·탭을 숨기고 채팅만 보인다. 통과가 아니면 탭을 고르고,
 //!   메인 창에서 보조 창을 켜고 끄며, 닫기 단추로 닫는다.
-//! - 기본 위치는 게임 창 오른쪽 위에서 왼쪽으로 460, 아래로 450(메인)·240(보조 1)·40(보조 2). 450×400.
+//! - 기본 위치는 게임 창 오른쪽 위에서 왼쪽으로 460, 아래로 450(메인)·240(보조 1)·40(보조 2).
+//! - 창 모양은 이 PC 설정을 따른다 ([`tw_store::chat_look`]): 창별 글꼴·글자 크기·배경 불투명도(마우스를 올리면
+//!   +25%)·너비·높이(바꾸면 창 크기도 바로 바뀐다), 채널별 글씨색·닉네임 색. 간단 표시면 시각을 숨기고
+//!   줄에 마우스를 올렸을 때 보인다.
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -15,8 +18,11 @@ use tw_core::chat_feed::{
     is_suspicious_sender,
 };
 use tw_core::{GameCorner, RelativePosition};
+use tw_store::chat_look::{ChatLook, hover_opacity, window_look};
 
 use crate::chat_board::{ChatBoard, ChatWindow};
+use crate::chat_fonts::ChatFontBook;
+use crate::device_settings::DeviceSettings;
 use crate::feature::{Feature, FeatureId};
 use crate::game_model::GameModel;
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
@@ -24,8 +30,12 @@ use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 pub const MAIN_ID: FeatureId = FeatureId("chat-overlay");
 pub const SUB1_ID: FeatureId = FeatureId("chat-overlay-sub");
 pub const SUB2_ID: FeatureId = FeatureId("chat-overlay-sub2");
-const WIDTH: f32 = 450.;
-const HEIGHT: f32 = 400.;
+
+/// 창 `I`의 크기 (이 PC 설정).
+fn size_of<const I: usize>(cx: &App) -> (f32, f32) {
+    let look = window_look(&DeviceSettings::values(cx), I);
+    (look.width, look.height)
+}
 
 pub fn feature_id(window: ChatWindow) -> FeatureId {
     match window {
@@ -54,10 +64,15 @@ impl Feature for ChatOverlay {
             ChatWindow::Sub1 => 240,
             ChatWindow::Sub2 => 40,
         };
+        let size: overlay::SizeSource = match window {
+            ChatWindow::Main => size_of::<0>,
+            ChatWindow::Sub1 => size_of::<1>,
+            ChatWindow::Sub2 => size_of::<2>,
+        };
         let spec = OverlaySpec {
             feature: feature_id(window),
-            width: WIDTH,
-            height: HEIGHT,
+            width: 0.,
+            height: 0.,
             placement: OverlayPlacement::Movable(RelativePosition::new(
                 GameCorner::TopRight,
                 -460,
@@ -65,7 +80,7 @@ impl Feature for ChatOverlay {
             )),
             click: ClickMode::FollowsGlobal,
         };
-        overlay::open(spec, cx, move |_, cx| {
+        overlay::open_sized(spec, Some(size), cx, move |_, cx| {
             cx.new(|cx| ChatOverlayView::new(window, cx))
         })
     }
@@ -133,27 +148,54 @@ fn badge_color(item: &ChatItem) -> u32 {
     }
 }
 
+/// 줄 그리기에 쓰는 창 모양.
+struct RowStyle {
+    look: ChatLook,
+    font_size: f32,
+    highlight_scam: bool,
+}
+
 fn chat_row(
     item: &ChatItem,
     npc: bool,
-    highlight_scam: bool,
+    style: &RowStyle,
     on_copy: impl Fn(String, &mut App) + 'static,
-) -> Div {
-    let color = parse_color(&item.color);
+) -> Stateful<Div> {
+    let channel = item.channel.key();
+    let color = style
+        .look
+        .text_color(channel)
+        .map_or_else(|| parse_color(&item.color), parse_color);
+    let name_color = style
+        .look
+        .nickname_color(channel)
+        .map_or(color, parse_color);
     let sender = display_sender(item, npc).to_string();
+    let time = format_timestamp(&item.timestamp);
+    let small = (style.font_size - 2.).max(8.);
+    let compact = style.look.compact;
     let mut row = div()
+        .id(("chat-row", item.seq as usize))
         .w_full()
         .flex()
         .items_start()
         .gap(px(4.))
-        .text_size(px(13.))
-        .child(
-            div()
-                .flex_none()
-                .text_size(px(11.))
-                .text_color(rgb(0x64748b))
-                .child(format_timestamp(&item.timestamp)),
-        );
+        .text_size(px(style.font_size))
+        .when(!compact, |row| {
+            row.child(
+                div()
+                    .flex_none()
+                    .text_size(px(small))
+                    .text_color(rgb(0x64748b))
+                    .child(time.clone()),
+            )
+        })
+        .when(compact, |row| {
+            let tip = time.clone();
+            row.tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+            })
+        });
     if !npc {
         let c = badge_color(item);
         row = row.child(
@@ -168,7 +210,7 @@ fn chat_row(
         );
     }
     if !sender.is_empty() {
-        if highlight_scam && is_suspicious_sender(&sender) {
+        if style.highlight_scam && is_suspicious_sender(&sender) {
             row = row.child(
                 div()
                     .flex_none()
@@ -187,7 +229,7 @@ fn chat_row(
                     .id(("sender", item.seq as usize))
                     .flex_none()
                     .font_weight(FontWeight::BOLD)
-                    .text_color(color)
+                    .text_color(name_color)
                     .when_some(copy, |el, name| {
                         el.cursor_pointer()
                             .on_click(move |_, _, cx| on_copy(name.clone(), cx))
@@ -246,7 +288,14 @@ impl Render for ChatOverlayView {
         let tabs = board.tab_list();
         let current = board.current_tab(window);
         let open = board.open;
-        let highlight = board.filter.highlight_scam_nicknames;
+        let look = board.look.clone();
+        let window_look = look.windows[window.index()].clone();
+        let style = RowStyle {
+            font_size: window_look.font_size,
+            highlight_scam: board.filter.highlight_scam_nicknames,
+            look,
+        };
+        let family = ChatFontBook::family(&window_look.font_key, cx);
         let toast = board.copy_toast_visible(std::time::Instant::now());
         let tail = rows.last().map(|(i, _)| i.seq);
         if tail != self.last_tail {
@@ -286,14 +335,20 @@ impl Render for ChatOverlayView {
             })
             .children(rows.iter().map(|(item, npc)| {
                 let copy = on_copy.clone();
-                chat_row(item, *npc, highlight, move |n, cx| copy(n, cx))
+                chat_row(item, *npc, &style, move |n, cx| copy(n, cx)).test_support()
             }));
+        let opacity = window_look.opacity;
         div()
+            .id("chat-overlay-panel")
             .size_full()
             .flex()
             .flex_col()
+            .when_some(family, |el, f| el.font_family(f))
             .rounded(px(10.))
-            .bg(rgba(0x0f121e, 0.8))
+            .bg(rgba(0x0f0e1a, opacity))
+            .when(!click_through, |el| {
+                el.hover(move |s| s.bg(rgba(0x0f0e1a, hover_opacity(opacity))))
+            })
             .border_1()
             .border_color(rgba(0xffffff, 0.08))
             .overflow_hidden()
@@ -423,6 +478,42 @@ mod tests {
                 color: "#c8ffc8".into(),
             },
         }
+    }
+
+    #[gpui_kit::test]
+    fn compact_rows_and_custom_look_render(cx: &mut TestAppContext) {
+        setup(cx);
+        let seq = cx.update(|cx| {
+            ChatBoard::global(cx).update(cx, |b, _| {
+                assert!(b.publish(&chat("친구", "안녕하세요"), true, 1));
+                b.look.compact = true;
+                b.look.windows[0].font_key = "malgun".into();
+                b.look.windows[0].font_size = 20.;
+                b.look.windows[0].opacity = 0.4;
+                b.rows(ChatWindow::Main)[0].0.seq
+            })
+        });
+        let handle = cx.update(|cx| {
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Point::default(),
+                    size: size(px(450.), px(400.)),
+                })),
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, |_, cx| {
+                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, cx))
+            })
+            .expect("open window")
+            .0
+        });
+        cx.run_until_parked();
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find(("chat-row", seq as usize)).is_some());
+            assert!(window.try_find(("sender", seq as usize)).is_some());
+        })
+        .unwrap();
     }
 
     #[gpui_kit::test]

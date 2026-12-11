@@ -749,3 +749,84 @@ fn chat_tabs_channels_custom_tabs_and_filters(cx: &mut TestAppContext) {
     click_id(cx, handle, ("custom-tab-delete", 0usize));
     assert_eq!(device(cx)[CUSTOM_TABS_KEY], json!([]));
 }
+
+#[gpui_kit::test]
+fn chat_window_switches_fonts_sizes_and_colors(cx: &mut TestAppContext) {
+    use super::chat_look::ColorSlot;
+    use tw_store::chat_look::{WINDOW_KEYS, chat_look};
+    let _s = setup(cx, "chat-look");
+    let fonts = temp("chat-look-fonts");
+    let font_dir = fonts.0.clone();
+    cx.update(|cx| crate::chat_fonts::ChatFontBook::init(&font_dir, cx));
+    let (handle, view) = open(cx);
+    click(cx, handle, &["tab-chat"]);
+
+    // 창 켜기: 보조 1은 메인을 켤 때 함께 열린다. 켬·끔은 저장된다.
+    click(cx, handle, &["chat-window-1"]);
+    let open_now = cx.update(|cx| ChatBoard::global(cx).read(cx).open);
+    assert_eq!(open_now, [false; 3]);
+    assert_eq!(device(cx)[WINDOW_KEYS[1].enabled], json!(true));
+    click(cx, handle, &["chat-window-0"]);
+    let open_now = cx.update(|cx| ChatBoard::global(cx).read(cx).open);
+    assert_eq!(open_now, [true, true, false]);
+    assert_eq!(device(cx)[WINDOW_KEYS[0].enabled], json!(true));
+
+    // 글꼴: 메인 맑은 고딕, 보조 2 바탕 → 모두 메인 글꼴로
+    click(cx, handle, &["font-0-1", "font-2-5"]);
+    assert_eq!(device(cx)[WINDOW_KEYS[0].font_family], json!("malgun"));
+    assert_eq!(device(cx)[WINDOW_KEYS[2].font_family], json!("batang"));
+    click(cx, handle, &["chat-font-use-main"]);
+    assert_eq!(device(cx)[WINDOW_KEYS[2].font_family], json!(""));
+    let look = cx.update(|cx| ChatBoard::global(cx).read(cx).look.clone());
+    assert_eq!(look.windows[2].font_key, "malgun");
+
+    // 크기: 메인 글자 +1, 보조 1 글자 0 → 12 → 0, 불투명도 −5%, 너비 +10
+    click(cx, handle, &["font-size-0-plus", "font-size-1-plus"]);
+    assert_eq!(device(cx)[WINDOW_KEYS[0].font_size], json!(15));
+    assert_eq!(device(cx)[WINDOW_KEYS[1].font_size], json!(12));
+    click(
+        cx,
+        handle,
+        &[
+            "font-size-1-minus",
+            "opacity-0-minus",
+            "width-2-plus",
+            "height-1-minus",
+        ],
+    );
+    assert_eq!(device(cx)[WINDOW_KEYS[1].font_size], json!(0));
+    assert_eq!(device(cx)[WINDOW_KEYS[0].opacity], json!(0.75));
+    assert_eq!(device(cx)[WINDOW_KEYS[2].width], json!(460));
+    assert_eq!(device(cx)[WINDOW_KEYS[1].height], json!(390));
+    let look = cx.update(|cx| ChatBoard::global(cx).read(cx).look.clone());
+    assert_eq!(
+        (look.windows[1].font_size, look.windows[0].opacity),
+        (15., 0.75)
+    );
+
+    // 색: 팀 글씨색, 닉네임 따로, 에타 색
+    let editor = view.read_with(cx, |v, _| v.chat_look.clone());
+    editor.update(cx, |e, cx| e.set_color(ColorSlot::Text(2), "#123456", cx));
+    click(cx, handle, &["nickname-custom"]);
+    editor.update(cx, |e, cx| {
+        e.set_color(ColorSlot::Nickname(2), "#abcdef", cx);
+        e.set_color(ColorSlot::Eta(4), "#010203", cx);
+        e.set_color(ColorSlot::Eta(0), "nope", cx);
+    });
+    click(cx, handle, &["chat-compact", "chat-eta-colors"]);
+    let look = cx.update(|cx| chat_look(&DeviceSettings::values(cx)));
+    assert_eq!(look.text_color("team"), Some("#123456"));
+    assert_eq!(look.nickname_color("team"), Some("#abcdef"));
+    assert!(look.compact);
+    assert_eq!(look.eta_color(100), Some("#010203"));
+    assert_eq!(look.eta_color(1), Some("#94a3b8"));
+    let board_look = cx.update(|cx| ChatBoard::global(cx).read(cx).look.clone());
+    assert_eq!(board_look, look);
+
+    // 글꼴 파일: 글꼴이 아니면 거절
+    let fake = fonts.0.join("가짜.ttf");
+    std::fs::write(&fake, b"not a font file").unwrap();
+    editor.update(cx, |e, cx| e.add_font(&fake, cx));
+    let msg = editor.read_with(cx, |e, _| e.message.clone()).unwrap();
+    assert!(msg.1 && msg.0.contains("글꼴 파일이 아닙니다"));
+}
