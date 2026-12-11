@@ -20,6 +20,8 @@ use crate::notify::{self, DesktopNotifier};
 pub const ICON_PNG: &[u8] = include_bytes!("../assets/icon.png");
 /// tray-icon 0.27은 아이콘 번호(uID)를 1부터 매긴다. TWeak은 트레이 아이콘을 하나만 만든다.
 const TRAY_UID: u32 = 1;
+/// tray-icon 0.27이 아이콘 알림에 쓰는 메시지 번호(`WM_USER_TRAYICON`). 풍선 누름도 이 메시지로 온다.
+const TRAY_CALLBACK_MSG: u32 = 6002;
 
 pub struct Tray {
     _icon: TrayIcon,
@@ -103,6 +105,9 @@ impl Tray {
             .with_menu(Box::new(menu))
             .build()?;
         notify::install(Box::new(TrayBalloon(icon.window_handle() as isize)), cx);
+        if let Err(e) = tw_win32::watch_balloons(icon.window_handle() as isize, TRAY_CALLBACK_MSG) {
+            eprintln!("[트레이] {e}");
+        }
         cx.set_global(Tray {
             _icon: icon,
             items,
@@ -121,6 +126,16 @@ impl Tray {
         };
         if let Some(item) = &tray.all_windows {
             item.set_text(w.0.tray_label());
+        }
+    }
+
+    /// 풍선 알림을 누르거나 사라진 일을 처리한다.
+    pub fn pump_balloons(cx: &App) {
+        for event in tw_win32::take_balloon_events() {
+            match event {
+                tw_win32::BalloonEvent::Clicked => notify::clicked(cx),
+                tw_win32::BalloonEvent::Closed => notify::closed(cx),
+            }
         }
     }
 

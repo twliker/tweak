@@ -50,7 +50,7 @@ pub use registry::{UninstallKey, delete_run_entry, run_entries, set_run_entry, u
 #[cfg(windows)]
 pub use screen::{cursor_position, left_button_down, work_area};
 #[cfg(windows)]
-pub use shell::{open_url, tray_balloon};
+pub use shell::{BalloonEvent, open_url, take_balloon_events, tray_balloon, watch_balloons};
 #[cfg(windows)]
 pub use sound::{init_com_for_tools, play_sound, probe_sound, sound_playing};
 #[cfg(windows)]

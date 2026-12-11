@@ -133,7 +133,8 @@ fn mark_unseen(cx: &mut App) {
 fn announce(notices: &[Notice], cx: &mut App) {
     if settings(cx).0 {
         for n in notices {
-            crate::notify::show(&n.title, &n.body, cx);
+            let link = n.post_no.map(tw_core::gallery::view_url);
+            crate::notify::show_link(&n.title, &n.body, link.as_deref(), cx);
         }
     }
 }

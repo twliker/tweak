@@ -186,7 +186,7 @@ async fn search(cx: &mut AsyncApp) -> bool {
             });
         }
         for n in &out.notices {
-            crate::notify::show(&n.title, &n.body, cx);
+            crate::notify::show_link(&n.title, &n.body, n.url.as_deref(), cx);
         }
         out.list_changed
     })

@@ -9,7 +9,8 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gpui_kit::{App, AppContext as _, Entity, Global};
@@ -28,8 +29,13 @@ use crate::device_settings::DeviceSettings;
 pub trait ScamAnalyzer: Send + Sync {
     /// 모델·서버가 준비됐나
     fn ready(&self) -> bool;
-    /// 판정 글을 받는다.
-    fn analyze(&self, system: &str, user: &str) -> Result<String, String>;
+    /// 판정 글을 받는다. 받는 대로 조각을 `on_token`에 넘긴다(기존 `scam-analysis-token`).
+    fn analyze(
+        &self,
+        system: &str,
+        user: &str,
+        on_token: &mut dyn FnMut(&str),
+    ) -> Result<String, String>;
 }
 
 /// 아직 설치되지 않은 AI
@@ -38,7 +44,7 @@ impl ScamAnalyzer for NotInstalled {
     fn ready(&self) -> bool {
         false
     }
-    fn analyze(&self, _: &str, _: &str) -> Result<String, String> {
+    fn analyze(&self, _: &str, _: &str, _: &mut dyn FnMut(&str)) -> Result<String, String> {
         Err("AI 모델이 설치되지 않았습니다.".into())
     }
 }
@@ -72,6 +78,8 @@ pub struct ScamBoard {
     pub sessions: Sessions,
     /// 최근 결과 (새 것이 앞)
     pub results: VecDeque<AnalysisRecord>,
+    /// 세션별 AI 판정 글 (받는 대로 흘려 보인다. 다음 분석을 시작하면 비운다)
+    pub streams: HashMap<String, String>,
     /// 감시 중인 폴더
     pub watching: Option<PathBuf>,
     known: HashSet<String>,
@@ -392,6 +400,7 @@ pub fn analyze(path: &str, close: bool, now: i64, cx: &mut App) {
             }
             Mode::Llm => {
                 let saved = s.begin_analysis(now);
+                b.streams.insert(path.to_string(), String::new());
                 if close {
                     b.close_after.insert(path.to_string());
                 }
@@ -412,13 +421,28 @@ pub fn analyze(path: &str, close: bool, now: i64, cx: &mut App) {
             eprintln!("[SCAM] 분석 시작: {}", scam::file_name(path));
             let ai = analyzer(cx);
             let path = path.to_string();
+            let text = Arc::new(Mutex::new(String::new()));
+            let done = Arc::new(AtomicBool::new(false));
+            stream_to_board(path.clone(), text.clone(), done.clone(), cx);
             cx.spawn(async move |cx| {
+                let sink = text.clone();
                 let raw = cx
-                    .background_spawn(async move { ai.analyze(scam::SYSTEM_PROMPT, &user) })
+                    .background_spawn(async move {
+                        ai.analyze(scam::SYSTEM_PROMPT, &user, &mut |token| {
+                            if let Ok(mut t) = sink.lock() {
+                                t.push_str(token);
+                            }
+                        })
+                    })
                     .await;
+                done.store(true, Ordering::Relaxed);
+                let streamed = text.lock().map(|t| t.clone()).unwrap_or_default();
                 cx.update(|cx| {
                     let now = crate::recording::now_ms();
                     let alert_verdict = update(cx, |b, _| {
+                        if let Some(st) = b.streams.get_mut(&path) {
+                            *st = streamed;
+                        }
                         let s = b.sessions.get_mut(&path)?;
                         match raw {
                             Ok(raw) => {
@@ -452,6 +476,38 @@ pub fn analyze(path: &str, close: bool, now: i64, cx: &mut App) {
     }
 }
 
+/// 받는 중인 판정 글을 조금씩 감시판에 옮긴다 (끝나면 멈춘다).
+fn stream_to_board(path: String, text: Arc<Mutex<String>>, done: Arc<AtomicBool>, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor()
+                .timer(Duration::from_millis(STREAM_FRAME_MS))
+                .await;
+            if done.load(Ordering::Relaxed) {
+                break;
+            }
+            let now = text.lock().map(|t| t.clone()).unwrap_or_default();
+            cx.update(|cx| {
+                let Some(board) = ScamBoard::try_global(cx) else {
+                    return;
+                };
+                board.update(cx, |b, cx| {
+                    if let Some(st) = b.streams.get_mut(&path)
+                        && *st != now
+                    {
+                        *st = now;
+                        cx.notify();
+                    }
+                });
+            });
+        }
+    })
+    .detach();
+}
+
+/// 흘려 보이는 글을 옮기는 간격
+const STREAM_FRAME_MS: u64 = 60;
+
 fn finish_close(path: &str, now: i64, cx: &mut App) {
     let pending = update(cx, |b, _| b.close_after.remove(path)).unwrap_or(false);
     if pending {
@@ -469,6 +525,7 @@ fn alert(verdict: Verdict, cx: &mut App) {
 pub fn close_session(path: &str, now: i64, cx: &mut App) {
     let next = update(cx, |b, _| {
         b.readers.remove(path);
+        b.streams.remove(path);
         b.tests.remove(path);
         b.close_after.remove(path);
         let next = b.sessions.close(path, |p| Path::new(p).is_file(), now);

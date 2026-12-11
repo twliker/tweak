@@ -2,6 +2,11 @@
 //!
 //! 알림을 띄우는 방법은 바꿀 수 있게 trait으로 둔다. 앱은 트레이 아이콘 풍선 알림을 쓰고(Windows 10 이후 알림
 //! 센터 토스트로 보인다), 테스트는 기록만 한다. 알림 방법이 없으면 아무것도 하지 않는다.
+//!
+//! 갤러리·거래 알림은 누르면 그 글을 연다(기존 `notification.on('click')`). 트레이 풍선은 한 번에 하나만
+//! 보이므로 마지막 알림의 주소만 기억하고, 누르면 열고, 사라지거나 주소 없는 알림이 뜨면 잊는다.
+
+use std::cell::RefCell;
 
 use gpui_kit::{App, Global};
 
@@ -9,18 +14,52 @@ pub trait DesktopNotifier {
     fn show(&self, title: &str, body: &str) -> Result<(), String>;
 }
 
-pub struct Notifier(pub Box<dyn DesktopNotifier>);
+pub struct Notifier {
+    notifier: Box<dyn DesktopNotifier>,
+    /// 지금 보이는 알림을 누르면 열 주소
+    link: RefCell<Option<String>>,
+}
 impl Global for Notifier {}
 
 pub fn install(notifier: Box<dyn DesktopNotifier>, cx: &mut App) {
-    cx.set_global(Notifier(notifier));
+    cx.set_global(Notifier {
+        notifier,
+        link: RefCell::new(None),
+    });
 }
 
 pub fn show(title: &str, body: &str, cx: &App) {
-    if let Some(n) = cx.try_global::<Notifier>()
-        && let Err(e) = n.0.show(title, body)
-    {
-        eprintln!("[알림] {e}");
+    show_link(title, body, None, cx);
+}
+
+/// 누르면 `link`를 여는 알림 (없으면 눌러도 아무것도 하지 않는다)
+pub fn show_link(title: &str, body: &str, link: Option<&str>, cx: &App) {
+    let Some(n) = cx.try_global::<Notifier>() else {
+        return;
+    };
+    match n.notifier.show(title, body) {
+        Ok(()) => *n.link.borrow_mut() = link.map(String::from),
+        Err(e) => eprintln!("[알림] {e}"),
+    }
+}
+
+/// 알림을 눌렀다: 기억한 주소를 연다.
+pub fn clicked(cx: &App) {
+    let Some(link) = cx
+        .try_global::<Notifier>()
+        .and_then(|n| n.link.borrow_mut().take())
+    else {
+        return;
+    };
+    if let Err(e) = crate::links::open_link(&link, cx) {
+        eprintln!("[알림] 글을 열지 못했습니다: {e}");
+    }
+}
+
+/// 알림이 사라졌다.
+pub fn closed(cx: &App) {
+    if let Some(n) = cx.try_global::<Notifier>() {
+        n.link.borrow_mut().take();
     }
 }
 

@@ -181,7 +181,12 @@ impl ScamAnalyzer for LlamaServer {
         self.installed.load(Ordering::Relaxed)
     }
 
-    fn analyze(&self, system: &str, user: &str) -> Result<String, String> {
+    fn analyze(
+        &self,
+        system: &str,
+        user: &str,
+        on_token: &mut dyn FnMut(&str),
+    ) -> Result<String, String> {
         let _turn = self.queue.lock().unwrap();
         self.ensure_started()?;
         let body = scam_model::chat_body(system, user);
@@ -195,6 +200,7 @@ impl ScamAnalyzer for LlamaServer {
             scam_model::LLM_TIMEOUT_MS,
             &mut |chunk| {
                 for token in parser.push(chunk) {
+                    on_token(&token);
                     text.push_str(&token);
                 }
                 true

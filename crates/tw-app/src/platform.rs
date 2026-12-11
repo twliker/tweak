@@ -182,6 +182,7 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     crate::features::sync_overlays(cx);
     crate::alert_sound::pump(cx);
     commands.extend(Tray::drain_commands(cx));
+    Tray::pump_balloons(cx);
     for command in commands {
         commands::run(command, cx);
     }

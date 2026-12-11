@@ -233,6 +233,14 @@ fn opening_checks_sets_baseline_then_notifies(cx: &mut TestAppContext) {
         [("🆕 새 글".to_string(), "검 팝니다 - 작성자".to_string())]
     );
     assert!(!board(cx, |b| b.unseen));
+    // 알림을 누르면 그 글을 한 번 연다
+    cx.update(|cx| notify::clicked(cx));
+    cx.update(|cx| notify::clicked(cx));
+    assert_eq!(
+        s.links.borrow().last().map(String::as_str),
+        Some("https://gall.dcinside.com/mini/board/view/?id=talesweaver&no=101")
+    );
+    assert_eq!(s.links.borrow().len(), 2);
 
     // 창을 닫으면 점을 띄우고, 키워드에 맞지 않는 글은 알리지 않는다
     close(cx, h);
@@ -316,12 +324,19 @@ fn watches_posts_and_counts_comments(cx: &mut TestAppContext) {
         "💬 새 댓글".to_string(),
         "[감시할 글]에 2개의 새 댓글".to_string()
     )));
+    // 사라진 알림은 눌러도 열지 않는다
+    let opened = s.links.borrow().len();
+    cx.update(|cx| {
+        notify::closed(cx);
+        notify::clicked(cx);
+    });
+    assert_eq!(s.links.borrow().len(), opened);
     assert_eq!(board(cx, |b| b.monitor.watched[&55].comment_count), 5);
 
     click(cx, h, ("unwatch", 55usize));
     assert!(!has(cx, h, ("watched", 55usize)));
     assert_eq!(device(cx, WATCHED_KEY), Some(json!({})));
-    assert!(s.links.borrow().is_empty(), "휴지통은 글을 열지 않는다");
+    assert_eq!(s.links.borrow().len(), opened, "휴지통은 글을 열지 않는다");
 }
 
 #[gpui_kit::test]

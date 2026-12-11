@@ -60,6 +60,8 @@ pub struct ScamDetectorView {
     pub folder_input: Entity<InputState>,
     /// 대화 로그를 펼친 세션
     pub expanded: HashSet<String>,
+    /// 세션별 판정 글 상자 스크롤 (받는 동안 맨 아래를 따라간다)
+    pub stream_scroll: std::cell::RefCell<std::collections::HashMap<String, ScrollHandle>>,
     pub sounds: Vec<SoundItem>,
     pub sound_menu: bool,
     /// 교체할 그래픽카드 (`nvidia`·`amd`·`intel`·`none`)
@@ -100,6 +102,7 @@ impl ScamDetectorView {
         Self {
             folder_input,
             expanded: HashSet::new(),
+            stream_scroll: Default::default(),
             sounds: sound_list(&DeviceSettings::values(cx)),
             sound_menu: false,
             gpu_choice: "nvidia",

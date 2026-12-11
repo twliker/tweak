@@ -220,7 +220,67 @@ fn message_row(m: &Message) -> Div {
         )
 }
 
-fn session_card(i: usize, s: &Session, open: bool, now: i64, cx: &mut Cx) -> AnyElement {
+/// AI 판정 글 상자 (기존 `.stream-box`): 받는 동안 글이 늘고 끝에 깜빡이는 커서가 있다.
+fn stream_box(i: usize, text: &str, analyzing: bool, scroll: ScrollHandle) -> Option<AnyElement> {
+    if !analyzing && text.is_empty() {
+        return None;
+    }
+    if analyzing {
+        scroll.scroll_to_bottom();
+    }
+    let cursor = analyzing.then(|| {
+        div()
+            .id(("scam-cursor", i))
+            .child(
+                div()
+                    .w(px(7.))
+                    .h(px(13.))
+                    .ml(px(2.))
+                    .rounded(px(1.))
+                    .bg(rgb(0xf59e0b))
+                    .with_animation(
+                        ("scam-cursor-blink", i),
+                        Animation::new(std::time::Duration::from_millis(750)).repeat(),
+                        |el, t| el.opacity(if t < 0.5 { 1. } else { 0. }),
+                    ),
+            )
+            .test_support()
+    });
+    Some(
+        div()
+            .id(("scam-stream", i))
+            .max_h(px(120.))
+            .overflow_y_scroll()
+            .track_scroll(&scroll)
+            .p(px(8.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.07))
+            .bg(alpha(tw::BLACK, 0.45))
+            .font_family("JetBrains Mono")
+            .text_size(px(11.))
+            .line_height(relative(1.6))
+            .text_color(rgb(tw::SLATE_300))
+            .child(
+                div()
+                    .flex()
+                    .items_end()
+                    .child(div().flex_1().min_w_0().child(text.to_string()))
+                    .children(cursor),
+            )
+            .test_support()
+            .into_any_element(),
+    )
+}
+
+fn session_card(
+    i: usize,
+    s: &Session,
+    open: bool,
+    now: i64,
+    stream: (&str, ScrollHandle),
+    cx: &mut Cx,
+) -> AnyElement {
     let path = s.path.clone();
     let (p1, p2, p3) = (path.clone(), path.clone(), path.clone());
     div()
@@ -305,6 +365,7 @@ fn session_card(i: usize, s: &Session, open: bool, now: i64, cx: &mut Cx) -> Any
                 ))
                 .test_support(),
         )
+        .children(stream_box(i, stream.0, s.analyzing, stream.1))
         .when(open, |d| {
             d.child(
                 div()
@@ -330,12 +391,20 @@ fn session_card(i: usize, s: &Session, open: bool, now: i64, cx: &mut Cx) -> Any
 
 fn sessions(view: &ScamDetectorView, cx: &mut Cx) -> Div {
     let now = crate::recording::now_ms();
-    let (list, queue) = ScamBoard::try_global(cx)
+    let (list, queue, streams) = ScamBoard::try_global(cx)
         .map(|b| {
             let b = b.read(cx);
-            (b.sessions.active.clone(), b.sessions.queue.len())
+            (
+                b.sessions.active.clone(),
+                b.sessions.queue.len(),
+                b.streams.clone(),
+            )
         })
         .unwrap_or_default();
+    // 닫힌 세션의 스크롤은 잊는다.
+    view.stream_scroll
+        .borrow_mut()
+        .retain(|p, _| list.iter().any(|s| &s.path == p));
     let count = if list.is_empty() && queue == 0 {
         String::new()
     } else {
@@ -344,7 +413,23 @@ fn sessions(view: &ScamDetectorView, cx: &mut Cx) -> Div {
     let cards: Vec<AnyElement> = list
         .iter()
         .enumerate()
-        .map(|(i, s)| session_card(i, s, view.expanded.contains(&s.path), now, cx))
+        .map(|(i, s)| {
+            let scroll = view
+                .stream_scroll
+                .borrow_mut()
+                .entry(s.path.clone())
+                .or_default()
+                .clone();
+            let text = streams.get(&s.path).map(String::as_str).unwrap_or("");
+            session_card(
+                i,
+                s,
+                view.expanded.contains(&s.path),
+                now,
+                (text, scroll),
+                cx,
+            )
+        })
         .collect();
     panel()
         .child(

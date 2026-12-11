@@ -265,6 +265,11 @@ fn searches_keywords_notifies_and_marks_menu(cx: &mut TestAppContext) {
         )]
     );
     assert!(!board(cx, |b| b.unseen));
+    // 알림을 누르면 그 글을 연다
+    let opened = s.links.borrow().len();
+    cx.update(|cx| notify::clicked(cx));
+    assert_eq!(s.links.borrow().len(), opened + 1);
+    assert!(s.links.borrow().last().unwrap().contains("101"));
 
     // 같은 글은 다시 알리지 않고, 닫힌 동안의 새 글은 메뉴 점
     close(cx, h);

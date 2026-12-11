@@ -356,8 +356,12 @@ fn server_starts_on_demand_and_streams_answer() {
         "판정 전에는 띄우지 않는다"
     );
     web.reply("/v1/chat/completions", 200, SSE);
-    let text = server.analyze("SYS", "USER").unwrap();
+    let mut tokens = Vec::new();
+    let text = server
+        .analyze("SYS", "USER", &mut |t| tokens.push(t.to_string()))
+        .unwrap();
     assert_eq!(text, "1. 판정: 정상\n2. 이유: 없음");
+    assert_eq!(tokens, ["1. 판정: 정상\n", "2. 이유: 없음"]);
     let spawned = host.spawned.lock().unwrap().clone();
     assert_eq!(spawned.len(), 1);
     assert_eq!(layers(&spawned[0]), "99");
@@ -373,18 +377,28 @@ fn server_starts_on_demand_and_streams_answer() {
     assert!(chat.body.contains("\"stream\":true") && chat.body.contains("USER"));
 
     // 두 번째 판정은 띄운 서버를 그대로 쓴다.
-    server.analyze("SYS", "USER2").unwrap();
+    server.analyze("SYS", "USER2", &mut |_| {}).unwrap();
     assert_eq!(host.spawned.lock().unwrap().len(), 1);
     // 서버가 꺼지면 다시 띄운다.
     server.stop();
     assert!(!server.status().running);
-    server.analyze("SYS", "USER3").unwrap();
+    server.analyze("SYS", "USER3", &mut |_| {}).unwrap();
     assert_eq!(host.spawned.lock().unwrap().len(), 2);
 
     web.reply("/v1/chat/completions", 500, "");
-    assert!(server.analyze("S", "U").unwrap_err().contains("500"));
+    assert!(
+        server
+            .analyze("S", "U", &mut |_| {})
+            .unwrap_err()
+            .contains("500")
+    );
     web.reply("/v1/chat/completions", 200, "data: [DONE]\n");
-    assert!(server.analyze("S", "U").unwrap_err().contains("비어"));
+    assert!(
+        server
+            .analyze("S", "U", &mut |_| {})
+            .unwrap_err()
+            .contains("비어")
+    );
 }
 
 #[test]
@@ -397,7 +411,7 @@ fn gpu_failure_falls_back_to_cpu_and_cpu_variant_skips_gpu() {
     });
     let server = ready_server(&dir, web.clone(), host.clone(), "vulkan");
     web.reply("/v1/chat/completions", 200, SSE);
-    server.analyze("S", "U").unwrap();
+    server.analyze("S", "U", &mut |_| {}).unwrap();
     let spawned = host.spawned.lock().unwrap().clone();
     assert_eq!(
         spawned.iter().map(|a| layers(a)).collect::<Vec<_>>(),
@@ -407,7 +421,7 @@ fn gpu_failure_falls_back_to_cpu_and_cpu_variant_skips_gpu() {
     let dir2 = TempDir::new("cpu");
     let host2 = Arc::new(FakeHost::default());
     let cpu = ready_server(&dir2, web.clone(), host2.clone(), "cpu");
-    cpu.analyze("S", "U").unwrap();
+    cpu.analyze("S", "U", &mut |_| {}).unwrap();
     let spawned = host2.spawned.lock().unwrap().clone();
     assert_eq!(spawned.iter().map(|a| layers(a)).collect::<Vec<_>>(), ["0"]);
 
@@ -417,7 +431,11 @@ fn gpu_failure_falls_back_to_cpu_and_cpu_variant_skips_gpu() {
     let host3 = Arc::new(FakeHost::default());
     let s3 = ready_server(&dir3, web3.clone(), host3.clone(), "cpu");
     web3.reply("/health", 503, "");
-    assert!(s3.analyze("S", "U").unwrap_err().contains("준비되지"));
+    assert!(
+        s3.analyze("S", "U", &mut |_| {})
+            .unwrap_err()
+            .contains("준비되지")
+    );
     assert!(
         host3
             .alive
@@ -436,7 +454,12 @@ fn tampered_files_block_start() {
     let host = Arc::new(FakeHost::default());
     let server = ready_server(&dir, web.clone(), host.clone(), "vulkan");
     std::fs::write(server.files().bin_dir().join("ggml-vulkan.dll"), "XXXXX").unwrap();
-    assert!(server.analyze("S", "U").unwrap_err().contains("무결성"));
+    assert!(
+        server
+            .analyze("S", "U", &mut |_| {})
+            .unwrap_err()
+            .contains("무결성")
+    );
     assert!(host.spawned.lock().unwrap().is_empty());
 }
 

@@ -85,10 +85,23 @@ impl ScamAnalyzer for Ai {
     fn ready(&self) -> bool {
         true
     }
-    fn analyze(&self, system: &str, user: &str) -> Result<String, String> {
+    fn analyze(
+        &self,
+        system: &str,
+        user: &str,
+        on_token: &mut dyn FnMut(&str),
+    ) -> Result<String, String> {
         assert!(system.starts_with("[Role & Objective]"));
         self.asked.lock().unwrap().push(user.into());
-        self.reply.lock().unwrap().clone()
+        let reply = self.reply.lock().unwrap().clone();
+        if let Ok(text) = &reply {
+            // 받는 대로 흘려 보낸다 (조각 셋).
+            let chars: Vec<char> = text.chars().collect();
+            for part in chars.chunks(chars.len().div_ceil(3).max(1)) {
+                on_token(&part.iter().collect::<String>());
+            }
+        }
+        reply
     }
 }
 
@@ -412,6 +425,8 @@ fn ai_answers_are_parsed_and_failures_retry(cx: &mut TestAppContext) {
         (1, false)
     );
     assert!(board(cx, |b| b.results.is_empty()));
+    // 받은 글이 없으면 판정 글 상자도 없다.
+    assert!(!has(cx, h, ("scam-stream", 0usize)));
 
     *ai.reply.lock().unwrap() = Ok("1. 판정: 🟡주의\n2. 감지된 사기 유형:\n저레벨\n3. 분석 이유:\n에타 없음\n4. 행동 지침:\n레벨 확인\n5. 안내".into());
     tick(cx, 2_000 + tw_core::scam::ANALYSIS_INTERVAL_MS);
@@ -421,6 +436,29 @@ fn ai_answers_are_parsed_and_failures_retry(cx: &mut TestAppContext) {
         (Verdict::Suspicious, "저레벨", "레벨 확인")
     );
     assert_eq!(toasts(cx), [SUSPICIOUS_LABEL]);
+    // 받은 판정 글을 그대로 흘려 보였고, 끝나면 커서 없이 남는다.
+    let path = chat.to_string_lossy().to_string();
+    assert_eq!(
+        board(cx, |b| b.streams.get(&path).cloned()),
+        Some(ai.reply.lock().unwrap().clone().unwrap())
+    );
+    assert!(has(cx, h, ("scam-stream", 0usize)));
+    assert!(!has(cx, h, ("scam-cursor", 0usize)));
+    // 받는 중에는 받은 만큼과 깜빡이는 커서
+    let set = |cx: &mut TestAppContext, analyzing: bool, text: &str| {
+        let (path, text) = (path.clone(), text.to_string());
+        cx.update(|cx| {
+            ScamBoard::try_global(cx).unwrap().update(cx, |b, _| {
+                b.sessions.active[0].analyzing = analyzing;
+                b.streams.insert(path, text);
+            })
+        });
+    };
+    set(cx, true, "1. 판정");
+    assert!(has(cx, h, ("scam-stream", 0usize)));
+    assert!(has(cx, h, ("scam-cursor", 0usize)));
+    set(cx, false, "");
+    assert!(!has(cx, h, ("scam-stream", 0usize)));
 
     // AI를 끄면 안내 띠, 분석하지 않는다
     click(cx, h, "scam-llm");
@@ -487,7 +525,7 @@ fn model_download_replace_and_server_controls(cx: &mut TestAppContext) {
         "data: {\"choices\":[{\"delta\":{\"content\":\"1. 판정: 정상\"}}]}\n",
     );
     let server = cx.update(|cx| ScamAi::try_global(cx).unwrap().read(cx).server.clone());
-    server.analyze("S", "U").unwrap();
+    server.analyze("S", "U", &mut |_| {}).unwrap();
     assert!(has(cx, h, "server-pid") && has(cx, h, "server-stop"));
     click(cx, h, "server-stop");
     assert!(!server.status().running);

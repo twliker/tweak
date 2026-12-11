@@ -55,3 +55,84 @@ pub fn tray_balloon(hwnd: isize, uid: u32, title: &str, body: &str) -> Result<()
         Err("트레이 알림을 띄우지 못했습니다".into())
     }
 }
+
+/// 풍선 알림에 생긴 일 (`NIN_BALLOON*`)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BalloonEvent {
+    /// 사용자가 눌렀다
+    Clicked,
+    /// 시간이 지나거나 닫혀 사라졌다
+    Closed,
+}
+
+const NIN_BALLOONHIDE: u32 = 0x0403;
+const NIN_BALLOONTIMEOUT: u32 = 0x0404;
+const NIN_BALLOONUSERCLICK: u32 = 0x0405;
+const BALLOON_SUBCLASS_ID: usize = 0x5457_424c; // "TWBL"
+
+static BALLOON_EVENTS: std::sync::Mutex<Vec<BalloonEvent>> = std::sync::Mutex::new(Vec::new());
+
+/// 아이콘 알림 메시지의 `lParam` 아래 16비트로 풍선 사건을 가린다.
+pub fn balloon_event(lparam: isize) -> Option<BalloonEvent> {
+    match (lparam as u32) & 0xffff {
+        NIN_BALLOONUSERCLICK => Some(BalloonEvent::Clicked),
+        NIN_BALLOONTIMEOUT | NIN_BALLOONHIDE => Some(BalloonEvent::Closed),
+        _ => None,
+    }
+}
+
+unsafe extern "system" fn balloon_subclass(
+    hwnd: HWND,
+    msg: u32,
+    wparam: windows::Win32::Foundation::WPARAM,
+    lparam: windows::Win32::Foundation::LPARAM,
+    _id: usize,
+    callback: usize,
+) -> windows::Win32::Foundation::LRESULT {
+    if msg == callback as u32
+        && let Some(event) = balloon_event(lparam.0)
+        && let Ok(mut events) = BALLOON_EVENTS.lock()
+    {
+        events.push(event);
+    }
+    unsafe { windows::Win32::UI::Shell::DefSubclassProc(hwnd, msg, wparam, lparam) }
+}
+
+/// 트레이 아이콘 창(`hwnd`, 아이콘 알림 메시지 `callback_msg`)에 풍선 누름 감시를 단다.
+/// 사건은 [`take_balloon_events`]로 꺼낸다. 같은 창에서 불러야 한다(메인 스레드).
+pub fn watch_balloons(hwnd: isize, callback_msg: u32) -> Result<(), String> {
+    let ok = unsafe {
+        windows::Win32::UI::Shell::SetWindowSubclass(
+            HWND(hwnd as *mut _),
+            Some(balloon_subclass),
+            BALLOON_SUBCLASS_ID,
+            callback_msg as usize,
+        )
+    };
+    if ok.as_bool() {
+        Ok(())
+    } else {
+        Err("트레이 알림 누름을 감시하지 못했습니다".into())
+    }
+}
+
+/// 쌓인 풍선 사건을 꺼낸다.
+pub fn take_balloon_events() -> Vec<BalloonEvent> {
+    BALLOON_EVENTS
+        .lock()
+        .map(|mut e| std::mem::take(&mut *e))
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod balloon_tests {
+    use super::*;
+
+    #[test]
+    fn balloon_events_from_lparam() {
+        assert_eq!(balloon_event(0x0405), Some(BalloonEvent::Clicked));
+        assert_eq!(balloon_event(0x0001_0404), Some(BalloonEvent::Closed));
+        assert_eq!(balloon_event(0x0403), Some(BalloonEvent::Closed));
+        assert_eq!(balloon_event(0x0202), None); // WM_LBUTTONUP
+    }
+}
