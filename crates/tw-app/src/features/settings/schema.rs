@@ -951,6 +951,15 @@ pub const FIELDS: &[Field] = &[
         "자동 업데이트",
         "새 버전이 나오면 바로 받아 설치하고 TWeak을 다시 켭니다. 끄면 새 버전 소식만 알리며, 필수 업데이트는 꺼도 받습니다.",
     ),
+    toggle(
+        Tab::About,
+        "개인정보",
+        tw_core::analytics::ENABLED_KEY,
+        Device,
+        true,
+        "익명 사용 통계 보내기",
+        "어떤 기능을 얼마나 쓰는지(창 열기·단축키·앱 시작 등)를 익명 ID로 Google Analytics에 보냅니다. 채팅 내용·캐릭터 이름·파일 경로는 보내지 않습니다. 끄면 바로 멈춥니다.",
+    ),
 ];
 
 pub fn fields(tab: Tab) -> impl Iterator<Item = &'static Field> {

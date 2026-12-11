@@ -1063,3 +1063,11 @@ fn update_card_checks_and_installs(cx: &mut TestAppContext) {
     // 자동 업데이트 설정 (기본 켬)
     assert!(visible(cx, handle, "toggle-autoUpdateEnabled"));
 }
+
+#[gpui_kit::test]
+fn analytics_toggle_in_about(cx: &mut TestAppContext) {
+    let _s = setup(cx, "analytics");
+    let (handle, _view) = open(cx);
+    click(cx, handle, &["tab-about", "toggle-analyticsEnabled"]);
+    assert_eq!(device(cx)["analyticsEnabled"], json!(false));
+}

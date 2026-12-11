@@ -42,25 +42,30 @@ pub fn clean_old_diary(cx: &App, now_ms: i64) -> Option<String> {
 
 /// 앱 시작 때 (일지 저장소를 연 뒤).
 pub fn init(cx: &mut App) {
-    clean_old_diary(cx, now_ms());
+    clean_and_report(cx, "boot");
     let mut last = keep_days(cx);
     cx.observe_global::<DeviceSettings>(move |cx| {
         let now = keep_days(cx);
         if now != last {
             last = now;
-            clean_old_diary(cx, now_ms());
+            clean_and_report(cx, "settings_change");
         }
     })
     .detach();
     cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(CLEAN_EVERY).await;
-            cx.update(|cx| {
-                clean_old_diary(cx, now_ms());
-            });
+            cx.update(|cx| clean_and_report(cx, "interval_timer"));
         }
     })
     .detach();
+}
+
+/// 정리하고 사용 통계에 남긴다 (기존 `diary_data_cleanup`).
+fn clean_and_report(cx: &mut App, trigger: &str) {
+    if clean_old_diary(cx, now_ms()).is_some() {
+        crate::analytics::diary_cleanup(keep_days(cx), trigger, cx);
+    }
 }
 
 /// 숙제창을 다시 열어야 하는지 (자동 복원이 켜져 있고 지난번에 열어 둔 채 끝냈다).

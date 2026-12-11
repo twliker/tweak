@@ -63,7 +63,39 @@ impl From<HotkeyAction> for Command {
 pub struct QuitRequested;
 impl Global for QuitRequested {}
 
+impl Command {
+    /// 사용 통계 이벤트 이름 (기존 이름을 따른다)
+    pub fn analytics_name(&self) -> Option<String> {
+        Some(match self {
+            Command::ToggleClickThrough => "toggle_click_through".into(),
+            Command::ToggleFeature(id) | Command::OpenFeature(id) => format!("toggle_{}", id.0),
+            Command::ToggleXpSession => "toggle_xp_session".into(),
+            Command::ResetXpSession => "reset_xp_session".into(),
+            Command::ToggleBuffHud => "toggle_buff_hud".into(),
+            Command::ClearAllBuffs => "clear_all_buffs".into(),
+            Command::ToggleAbandonedHud => "toggle_abandoned_hud".into(),
+            Command::CycleTodaySummary => "cycle_today_summary_hud".into(),
+            Command::ToggleChatOverlay => "toggle_chat_overlay".into(),
+            Command::ToggleStopwatch => "toggle_stopwatch".into(),
+            Command::ToggleMasterMute => "toggle_master_mute".into(),
+            Command::BrowserHome => "go_home".into(),
+            Command::ToggleDock => "toggle_dock".into(),
+            Command::ToggleAllWindows => "toggle_all_windows".into(),
+            Command::Menu(_) | Command::Quit => return None,
+        })
+    }
+}
+
+/// 사용자가 내린 명령을 실행한다 (사용 통계에 남긴다).
 pub fn run(command: Command, cx: &mut App) {
+    if let Some(name) = command.analytics_name() {
+        crate::analytics::event(&name, cx);
+    }
+    execute(command, cx);
+}
+
+/// 앱이 스스로 하는 명령 (켤 때 창 열기 등, 통계에 남기지 않는다)
+pub fn execute(command: Command, cx: &mut App) {
     let result = match command {
         Command::ToggleClickThrough => {
             toggle_click_through(cx);

@@ -7,6 +7,7 @@ mod abandoned_control;
 mod alert_sound;
 mod alert_toast;
 mod all_windows;
+mod analytics;
 mod app_behavior;
 mod app_settings;
 mod assets;
@@ -151,6 +152,12 @@ fn main() {
             app_behavior::restore_checklist(cx);
 
             features::game_exit::init(cx);
+            analytics::install_crash_hook(&data_dir());
+            analytics::init(
+                std::rc::Rc::new(analytics::AppAnalyticsHost),
+                &data_dir(),
+                cx,
+            );
             updater::Updater::init(
                 std::rc::Rc::new(updater::AppUpdateHost {
                     data_dir: data_dir(),
@@ -177,7 +184,7 @@ fn main() {
                 .read(cx)
                 .launcher_id();
             for id in [features::hud::ID, launcher] {
-                commands::run(Command::OpenFeature(id), cx);
+                commands::execute(Command::OpenFeature(id), cx);
             }
             // 가져오기 결과를 아직 보지 않았거나, 처음 쓰는데 기존 앱 데이터가 있으면 마법사를 연다.
             let unseen = import_flow::load_result(&data).is_some_and(|r| !r.seen);

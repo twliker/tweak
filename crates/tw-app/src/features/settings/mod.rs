@@ -387,6 +387,9 @@ impl SettingsView {
         }
         self.tab = tab;
         self.message = None;
+        let mut params = serde_json::Map::new();
+        params.insert("tabId".into(), serde_json::json!(tab.key()));
+        crate::analytics::track(&format!("toggle_settings_{}", tab.key()), params, cx);
         self.reload_profile(cx);
     }
 
