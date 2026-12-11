@@ -5,6 +5,7 @@
 
 pub mod alarm_history;
 pub mod alert_toast;
+pub mod app_behavior;
 pub mod boss_entry;
 pub mod browser_overlay;
 pub mod buff_display;

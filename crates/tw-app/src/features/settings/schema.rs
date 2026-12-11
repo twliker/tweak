@@ -94,6 +94,11 @@ pub enum Kind {
         default: &'static str,
         options: &'static [(&'static str, &'static str)],
     },
+    /// 숫자 값 중 하나 고르기 (값은 숫자로 저장한다)
+    NumberChoice {
+        default: i64,
+        options: &'static [(i64, &'static str)],
+    },
     /// 알림음 고르기 (기본 목록·커스텀 알림음·`none` 소리 없음). 미리듣기는 `volume` 키의 크기로 울린다.
     Sound {
         default: &'static str,
@@ -208,7 +213,16 @@ pub const ETHOS_COLOR_CHOICES: &[(&str, &str)] = &[
 ];
 
 use Scope::{Device, Profile};
-use Tab::{Alerts, Chat, General, Hud};
+use Tab::{Alerts, Chat, Data, General, Hud};
+
+/// 일지 보관 기간 (기존 `diary-keep-days-input`)
+pub const DIARY_KEEP_CHOICES: &[(i64, &str)] = &[
+    (30, "30일 보관"),
+    (90, "90일 보관"),
+    (180, "180일 보관 (기본)"),
+    (365, "1년 보관"),
+    (0, "영구 보관"),
+];
 
 pub const LAUNCHER_MODES: &[(&str, &str)] = &[
     ("right", "오른쪽 사이드바 (기본)"),
@@ -256,6 +270,42 @@ pub const FIELDS: &[Field] = &[
         false,
         "테일즈위버 게임이 꺼져도 알림 받기",
         "게임이 실행 중이지 않을 때에도 필드보스·커스텀 알림 등의 알림음을 울립니다.",
+    ),
+    toggle(
+        General,
+        "창 동작",
+        "followGameWindow",
+        Device,
+        true,
+        "게임창 따라가기 (Follow)",
+        "켜면 게임창 기준 위치를 유지하고, 끄면 옮길 수 있는 HUD·채팅 창을 현재 화면 위치에 고정합니다.",
+    ),
+    toggle(
+        General,
+        "창 동작",
+        "windowSnapEnabled",
+        Device,
+        false,
+        "창끼리 모서리 맞춤",
+        "창을 끌어 놓으면 가까운 다른 HUD·채팅 창이나 화면 가장자리의 모서리에 맞춥니다.",
+    ),
+    toggle(
+        General,
+        "창 동작",
+        "autoOpenContentsChecker",
+        Device,
+        false,
+        "숙제창 상태 유지 및 자동 복원",
+        "숙제창을 열어둔 상태에서 TWeak을 끝내면 다음 실행 때 다시 엽니다.",
+    ),
+    toggle(
+        General,
+        "창 동작",
+        "contentsAutoCollapse",
+        Device,
+        false,
+        "숙제창 자동 접기",
+        "마지막 조작 후 15초가 지나고 마우스가 창 밖에 있으면 숙제창을 제목줄로 접습니다. 마우스를 올리면 펼칩니다.",
     ),
     Field {
         key: "volumeContentsChecker",
@@ -326,6 +376,15 @@ pub const FIELDS: &[Field] = &[
             unit: "px",
         },
     },
+    toggle(
+        Hud,
+        "HUD 표시",
+        "showHudShortcuts",
+        Device,
+        true,
+        "HUD 컴포넌트 단축키 뱃지 표시",
+        "스톱워치, 어벤던로드, 오늘의 요약, 버프 타이머 등 각 HUD 위젯에 제어 단축키(C+S+S 등) 미니 뱃지를 표시합니다.",
+    ),
     // HUD — 경험치
     toggle(
         Hud,
@@ -838,6 +897,18 @@ pub const FIELDS: &[Field] = &[
         "사칭 의심 닉네임 강조",
         "닉네임에 '：'가 들어가 일반 유저를 사칭할 위험이 있으면 색과 경고 표시로 강조합니다.",
     ),
+    Field {
+        key: "diaryKeepDays",
+        tab: Data,
+        section: "모험 일지 데이터 보관",
+        label: "자동 삭제 보관 기간",
+        help: "설정된 보관 기간이 지난 오래된 모험 일지 데이터를 자동으로 삭제합니다. 바꾸면 바로, 그리고 하루마다 정리합니다.",
+        scope: Device,
+        kind: Kind::NumberChoice {
+            default: 180,
+            options: DIARY_KEEP_CHOICES,
+        },
+    },
 ];
 
 pub fn fields(tab: Tab) -> impl Iterator<Item = &'static Field> {
@@ -854,6 +925,7 @@ impl Field {
             Kind::Toggle { default } => json!(default),
             Kind::Number { default, .. } => json!(default),
             Kind::Choice { default, .. } => json!(default),
+            Kind::NumberChoice { default, .. } => json!(default),
             Kind::Sound { default, .. } => json!(default),
         }
     }
@@ -868,6 +940,9 @@ impl Field {
             }
             (Kind::Choice { options, .. }, Some(Value::String(s))) => {
                 options.iter().any(|(k, _)| k == s)
+            }
+            (Kind::NumberChoice { options, .. }, Some(Value::Number(n))) => {
+                options.iter().any(|(k, _)| Some(*k) == n.as_i64())
             }
             (Kind::Sound { .. }, Some(Value::String(s))) => !s.is_empty(),
             _ => false,

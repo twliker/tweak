@@ -70,6 +70,7 @@ pub fn buff_image(image: &str) -> Option<PathBuf> {
 pub struct BuffHudView {
     model: Entity<RecordingModel>,
     _observe: Subscription,
+    _settings: Subscription,
 }
 
 impl BuffHudView {
@@ -79,6 +80,8 @@ impl BuffHudView {
         Self {
             model,
             _observe: observe,
+            _settings: cx
+                .observe_global::<crate::device_settings::DeviceSettings>(|_, cx| cx.notify()),
         }
     }
 }
@@ -285,14 +288,17 @@ impl Render for BuffHudView {
             .flex_col()
             .justify_end()
             .gap_1()
-            .child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap_1()
-                    .child(shortcut("C+S+B"))
-                    .child(shortcut("C+S+E")),
-            )
+            // 단축키 안내를 끄면 머리줄을 통째로 숨긴다 (기존 `#buff-hud-header`).
+            .when(crate::app_behavior::hud_shortcuts_visible(cx), |d| {
+                d.child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap_1()
+                        .child(shortcut("C+S+B"))
+                        .child(shortcut("C+S+E")),
+                )
+            })
             .child(
                 div()
                     .flex()

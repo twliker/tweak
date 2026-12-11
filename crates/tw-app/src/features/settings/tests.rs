@@ -830,3 +830,79 @@ fn chat_window_switches_fonts_sizes_and_colors(cx: &mut TestAppContext) {
     let msg = editor.read_with(cx, |e, _| e.message.clone()).unwrap();
     assert!(msg.1 && msg.0.contains("글꼴 파일이 아닙니다"));
 }
+
+#[gpui_kit::test]
+fn app_behavior_options_and_quick_search(cx: &mut TestAppContext) {
+    let _s = setup(cx, "behavior");
+    let (handle, view) = open(cx);
+    // 창 동작 (이 PC 설정)
+    click(
+        cx,
+        handle,
+        &[
+            "toggle-followGameWindow",
+            "toggle-windowSnapEnabled",
+            "toggle-autoOpenContentsChecker",
+            "toggle-contentsAutoCollapse",
+            "tab-hud",
+            "toggle-showHudShortcuts",
+            "tab-data",
+            "choice-diaryKeepDays-0",
+        ],
+    );
+    assert_eq!(
+        Value::Object(device(cx)),
+        json!({
+            "followGameWindow": false,
+            "windowSnapEnabled": true,
+            "autoOpenContentsChecker": true,
+            "contentsAutoCollapse": true,
+            "showHudShortcuts": false,
+            "diaryKeepDays": 0,
+        })
+    );
+    cx.update(|cx| {
+        assert!(!crate::overlay::follows_game(cx));
+        assert!(crate::overlay::snap_enabled(cx));
+        assert!(!crate::app_behavior::hud_shortcuts_visible(cx));
+    });
+
+    // 빠른 검색: 결과를 누르면 그 묶음으로 옮겨 깜빡이고 검색 칸을 비운다.
+    let search = |cx: &mut TestAppContext, text: &str| {
+        let text = text.to_string();
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |v, cx| {
+                v.search.update(cx, |s, cx| s.set_value(text, window, cx));
+                cx.notify();
+            });
+            window.render_frame(cx);
+        })
+        .unwrap();
+    };
+    search(cx, "모서리");
+    cx.update_window(handle.into(), |_, window, cx| {
+        assert!(window.try_find(("search-result", 0usize)).is_some());
+        window.click(("search-result", 0usize), cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, cx| {
+        assert_eq!(v.tab, Tab::General);
+        assert_eq!(v.flash_section, Some("창 동작"));
+        assert_eq!(v.search.read(cx).value().to_string(), "");
+    });
+    // 없는 검색어
+    search(cx, "없는설정이름xyz");
+    assert!(visible(cx, handle, "search-empty"));
+    // 기능 창 결과는 그 창을 연다.
+    search(cx, "버프 타이머 상세");
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click(("search-result", 0usize), cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    assert!(cx.update(|cx| {
+        cx.global::<WindowRegistry>()
+            .is_open(crate::features::buff_timer::ID)
+    }));
+}

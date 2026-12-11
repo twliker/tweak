@@ -5,9 +5,12 @@
 //! 기능 계약 — 오버레이 위치
 //! - 게임 창이 있을 때만 보인다(최소화·종료 때 숨김).
 //! - `Pinned`(Dock 등)은 게임 창 모서리에 항상 붙고, 사용자가 옮길 수 없다.
-//! - `Movable`(HUD 등)은 클릭 투과가 꺼져 있을 때 끌어서 옮길 수 있다. 놓으면 작업 영역 가장자리와
-//!   다른 TWeak 오버레이에 8px 안이면 맞추고(`tw_core::snap`), 게임 창 기준 상대 위치로 저장한다.
-//!   게임 창이 움직이거나 다시 실행되면 저장한 상대 위치로 따라간다.
+//! - `Movable`(HUD 등)은 클릭 투과가 꺼져 있을 때 끌어서 옮길 수 있다. "창끼리 모서리 맞춤"(`windowSnapEnabled`,
+//!   기본 끔)을 켜면 놓을 때 작업 영역 가장자리와 다른 TWeak 오버레이에 8px 안이면 맞춘다(`tw_core::snap`).
+//!   놓은 자리는 게임 창 기준 상대 위치로 저장한다. 게임 창이 움직이거나 다시 실행되면 그 위치로 따라간다.
+//! - "게임창 따라가기"(`followGameWindow`, 기본 켬)를 끄면 `Movable` 창은 지금 화면 위치에 머물고 그 위치를
+//!   `fixedWindowPositions`에 저장한다. 게임 창이 움직여도 옮기지 않고, 상대 위치는 다시 켤 때 같은 자리에
+//!   있도록 맞춰 둔다.
 //! - 설정에서 위치를 초기화하면 기본 위치로 돌아간다.
 
 use gpui_kit::*;
@@ -16,7 +19,11 @@ use tw_core::{
 };
 use tw_win32::OverlayWindow;
 
+use serde_json::{Value, json};
+use tw_core::app_behavior::{FIXED_POSITIONS_KEY, FOLLOW_GAME_KEY, SNAP_KEY};
+
 use crate::app_settings::AppSettings;
+use crate::device_settings::DeviceSettings;
 use crate::feature::FeatureId;
 use crate::game_model::GameModel;
 use crate::platform;
@@ -61,6 +68,11 @@ fn target_rect(spec: &OverlaySpec, size: Size, game: Rect, scale: f32, cx: &App)
         OverlayPlacement::Pinned(anchor) => place_hud(game, size, anchor.scaled(scale)),
         OverlayPlacement::Cover => game,
         OverlayPlacement::Movable(default) => {
+            if !follows_game(cx)
+                && let Some((x, y)) = fixed_position(cx, spec.feature.0)
+            {
+                return Rect::new(x, y, size.width, size.height);
+            }
             let position = AppSettings::get(cx)
                 .positions
                 .get(spec.feature.0)
@@ -74,6 +86,52 @@ fn target_rect(spec: &OverlaySpec, size: Size, game: Rect, scale: f32, cx: &App)
 
 /// 설정에서 크기를 읽는 오버레이 (논리 픽셀 너비·높이). 이 PC 설정이 바뀌면 다시 읽어 창 크기를 맞춘다.
 pub type SizeSource = fn(&App) -> (f32, f32);
+
+/// 게임창 따라가기 (기본 켬).
+pub fn follows_game(cx: &App) -> bool {
+    DeviceSettings::get(cx, FOLLOW_GAME_KEY).and_then(|v| v.as_bool()) != Some(false)
+}
+
+/// 창끼리 모서리 맞춤 (기본 끔).
+pub fn snap_enabled(cx: &App) -> bool {
+    DeviceSettings::get(cx, SNAP_KEY).and_then(|v| v.as_bool()) == Some(true)
+}
+
+/// 게임창 따라가기를 끈 동안의 화면 위치.
+pub fn fixed_position(cx: &App, feature: &str) -> Option<(i32, i32)> {
+    let v = DeviceSettings::get(cx, FIXED_POSITIONS_KEY)?;
+    let p = v.get(feature)?.as_array()?;
+    Some((p.first()?.as_i64()? as i32, p.get(1)?.as_i64()? as i32))
+}
+
+/// 화면 위치를 저장한다 (같으면 쓰지 않는다).
+fn save_fixed_position(cx: &mut App, feature: &str, x: i32, y: i32) {
+    if fixed_position(cx, feature) == Some((x, y)) {
+        return;
+    }
+    let mut map = DeviceSettings::get(cx, FIXED_POSITIONS_KEY)
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    map.insert(feature.to_string(), json!([x, y]));
+    let _ = DeviceSettings::set(cx, FIXED_POSITIONS_KEY, Some(Value::Object(map)));
+}
+
+/// 따라가기를 끈 동안: 화면 위치를 저장하고, 다시 켤 때 같은 자리가 되도록 상대 위치를 맞춘다.
+fn remember_fixed(
+    cx: &mut App,
+    feature: &'static str,
+    corner: tw_core::GameCorner,
+    game: Rect,
+    rect: Rect,
+) {
+    save_fixed_position(cx, feature, rect.x, rect.y);
+    let position = RelativePosition::from_screen(corner, game, rect.x, rect.y);
+    if AppSettings::get(cx).positions.get(feature) != Some(&position) {
+        AppSettings::update(cx, |s| {
+            s.positions.insert(feature.to_string(), position);
+        });
+    }
+}
 
 pub fn open<V: Render>(
     spec: OverlaySpec,
@@ -221,7 +279,7 @@ impl<V: Render> OverlayFrame<V> {
         )
     }
 
-    fn follow(&mut self, cx: &App) {
+    fn follow(&mut self, cx: &mut Context<Self>) {
         let (Some(overlay), Some(game)) = (self.overlay, self.game) else {
             self.hide();
             return;
@@ -244,6 +302,13 @@ impl<V: Render> OverlayFrame<V> {
             overlay.set_bounds(target);
             self.placed = Some(target);
         }
+        if let OverlayPlacement::Movable(default) = self.spec.placement
+            && !follows_game(cx)
+        {
+            let feature = self.spec.feature.0;
+            let bounds = game.bounds;
+            cx.defer(move |cx| remember_fixed(cx, feature, default.corner, bounds, target));
+        }
         if !self.visible {
             overlay.set_visible(true);
             self.visible = true;
@@ -251,7 +316,7 @@ impl<V: Render> OverlayFrame<V> {
     }
 
     /// 설정의 크기가 바뀌었으면 창 크기를 맞춘다 (위치는 그대로 둔다).
-    fn resize(&mut self, cx: &App) {
+    fn resize(&mut self, cx: &mut Context<Self>) {
         let Some(f) = self.size_source else {
             return;
         };
@@ -322,9 +387,13 @@ impl<V: Render> OverlayFrame<V> {
             .filter(|o| o.window != overlay && o.window.is_visible())
             .filter_map(|o| o.window.bounds())
             .collect();
-        let area = tw_win32::work_area(rect).unwrap_or(game.bounds);
-        let snapped = snap(rect, &peers, area, SNAP_DISTANCE);
-        let rect = Rect::new(snapped.x, snapped.y, rect.width, rect.height);
+        let rect = if snap_enabled(cx) {
+            let area = tw_win32::work_area(rect).unwrap_or(game.bounds);
+            let snapped = snap(rect, &peers, area, SNAP_DISTANCE);
+            Rect::new(snapped.x, snapped.y, rect.width, rect.height)
+        } else {
+            rect
+        };
         overlay.set_bounds(rect);
         self.placed = Some(rect);
 
@@ -335,6 +404,9 @@ impl<V: Render> OverlayFrame<V> {
             AppSettings::update(cx, |s| {
                 s.positions.insert(key, position);
             });
+            if !follows_game(cx) {
+                save_fixed_position(cx, self.spec.feature.0, rect.x, rect.y);
+            }
         }
     }
 }

@@ -91,6 +91,48 @@ fn badge(text: &'static str, color: u32) -> Div {
         .child(text)
 }
 
+/// 접힌 제목줄. 마우스를 올리거나 펼치기를 누르면 펼친다.
+pub fn collapsed(view: &mut ChecklistView, cx: &mut Context<ChecklistView>) -> AnyElement {
+    let (done, total, pct) = model::progress(&view.items);
+    div()
+        .id("checklist-collapsed")
+        .w_full()
+        .h(px(tw_core::app_behavior::COLLAPSED_HEIGHT as f32))
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .px(px(12.))
+        .bg(rgb(tw::SLATE_900))
+        .on_hover(cx.listener(|this, hovered: &bool, window, cx| {
+            if *hovered {
+                this.expand(window, cx);
+            }
+        }))
+        .child(icon("square-check", 16., tw::VIOLET_400))
+        .child(
+            div()
+                .flex_1()
+                .text_size(px(13.))
+                .font_weight(FontWeight::BOLD)
+                .child(format!("숙제 체크리스트 · {pct}% ({done}/{total})")),
+        )
+        .child(
+            div()
+                .id("checklist-expand")
+                .px(px(8.))
+                .py(px(2.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .bg(alpha(tw::WHITE, 0.08))
+                .text_size(px(11.))
+                .child("펼치기")
+                .on_click(cx.listener(|this, _, window, cx| this.expand(window, cx)))
+                .test_support(),
+        )
+        .test_support()
+        .into_any_element()
+}
+
 pub fn render(
     view: &mut ChecklistView,
     window: &mut Window,
@@ -178,6 +220,16 @@ pub fn render(
                 .flex()
                 .items_center()
                 .gap(px(4.))
+                .child(
+                    head_button(
+                        "btn-auto-collapse",
+                        "chevrons-down-up",
+                        "자동 접기: 15초 동안 조작이 없으면 제목줄로 접습니다",
+                        super::auto_collapse_enabled(cx),
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_auto_collapse(cx)))
+                    .test_support(),
+                )
                 .child(
                     head_button("btn-help", "circle-help", "사용 가이드", false)
                         .on_click(cx.listener(|this, _, _, cx| {

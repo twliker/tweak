@@ -78,6 +78,7 @@ pub(crate) fn rgba(hex: u32, a: f32) -> Rgba {
 pub struct AbandonedHudView {
     model: Entity<RecordingModel>,
     _observe: Subscription,
+    _settings: Subscription,
     _tick: Task<()>,
 }
 
@@ -88,6 +89,8 @@ impl AbandonedHudView {
         Self {
             model,
             _observe: observe,
+            _settings: cx
+                .observe_global::<crate::device_settings::DeviceSettings>(|_, cx| cx.notify()),
             _tick: every_second(cx),
         }
     }
@@ -128,7 +131,8 @@ fn label_row(label: &'static str, value: Div) -> Div {
 }
 
 /// 화면 내용 (테스트에서 글자를 확인하려고 따로 둔다).
-pub fn body(state: &AbandonedState, now: i64) -> Div {
+/// `shortcuts`: 단축키 안내를 보일지 (`showHudShortcuts`).
+pub fn body(state: &AbandonedState, now: i64, shortcuts: bool) -> Div {
     let age = broadcast_age(state, now);
     let (profit, positive) = profit_text(state.profit);
     let stones = net_stones(state);
@@ -156,12 +160,14 @@ pub fn body(state: &AbandonedState, now: i64) -> Div {
                         .text_color(rgb(0xfbbf24))
                         .child("어벤던로드"),
                 )
-                .child(
-                    div()
-                        .text_size(px(9.))
-                        .text_color(rgb(0x64748b))
-                        .child("C+S+A"),
-                ),
+                .when(shortcuts, |d| {
+                    d.child(
+                        div()
+                            .text_size(px(9.))
+                            .text_color(rgb(0x64748b))
+                            .child("C+S+A"),
+                    )
+                }),
         )
         .children(regions.into_iter().map(|r| {
             div().flex().justify_between().gap_2().children([
@@ -257,6 +263,10 @@ impl Render for AbandonedHudView {
             .flex_col()
             .justify_end()
             .items_start()
-            .child(body(state, now_ms()))
+            .child(body(
+                state,
+                now_ms(),
+                crate::app_behavior::hud_shortcuts_visible(cx),
+            ))
     }
 }

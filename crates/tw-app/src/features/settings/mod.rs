@@ -25,6 +25,7 @@
 pub mod chat_lists;
 pub mod chat_look;
 mod schema;
+pub mod search;
 mod sounds;
 mod view;
 
@@ -117,6 +118,8 @@ pub struct SettingsView {
     pub chat_lists: Entity<chat_lists::ChatListsEditor>,
     /// 채팅 › 창 모양 편집
     pub chat_look: Entity<chat_look::ChatLookEditor>,
+    /// 빠른 검색 칸
+    pub search: Entity<InputState>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -233,7 +236,22 @@ impl SettingsView {
         });
         let chat_lists = cx.new(|cx| chat_lists::ChatListsEditor::new(window, cx));
         let chat_look = cx.new(|cx| chat_look::ChatLookEditor::new(window, cx));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("설정 검색..."));
         let mut subscriptions = vec![
+            cx.subscribe_in(
+                &search,
+                window,
+                |this, _, e: &gpui_kit::component::input::InputEvent, window, cx| match e {
+                    gpui_kit::component::input::InputEvent::PressEnter { .. } => {
+                        let query = this.search.read(cx).value().to_string();
+                        if let Some(first) = search::search(&query).into_iter().next() {
+                            this.go_search(first.target, window, cx);
+                        }
+                    }
+                    gpui_kit::component::input::InputEvent::Change => cx.notify(),
+                    _ => {}
+                },
+            ),
             cx.observe_global::<AppSettings>(|_, cx| cx.notify()),
             cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
         ];
@@ -269,6 +287,7 @@ impl SettingsView {
             sound_open: None,
             chat_lists,
             chat_look,
+            search,
             _subscriptions: subscriptions,
         };
         view.reload_profile(cx);
@@ -316,6 +335,29 @@ impl SettingsView {
             self.message = Some((format!("창을 열지 못했습니다. {e}").into(), true));
             cx.notify();
         }
+    }
+
+    /// 검색 결과로 간다. 검색 칸은 비운다.
+    pub fn go_search(
+        &mut self,
+        target: search::Target,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match target {
+            search::Target::Jump(j) => self.jump(j, cx),
+            search::Target::Tab(tab) => {
+                self.select_tab(tab, cx);
+                self.scroll.set_offset(point(px(0.), px(0.)));
+            }
+            search::Target::Feature(id) => {
+                if let Err(e) = crate::window_registry::WindowRegistry::open(id, cx) {
+                    self.message = Some((format!("창을 열지 못했습니다. {e}").into(), true));
+                }
+            }
+        }
+        self.search.update(cx, |s, cx| s.set_value("", window, cx));
+        cx.notify();
     }
 
     pub fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
@@ -430,6 +472,12 @@ impl SettingsView {
             .filter(|f| *f != tw_core::mechanic_alert::NO_SOUND)
         {
             crate::alert_sound::play_feedback(file, volume.clamp(0., 100.).round() as u8, cx);
+        }
+    }
+
+    pub fn choose_number(&mut self, key: &str, value: i64, cx: &mut Context<Self>) {
+        if let Some(field) = schema::field(key) {
+            self.store(field, Some(Value::from(value)), cx);
         }
     }
 
@@ -590,6 +638,8 @@ impl SettingsView {
     }
 
     fn reset_positions(&mut self, cx: &mut Context<Self>) {
+        // 따라가기를 끈 동안의 화면 위치도 지운다 (기본 위치로 돌아간 뒤 그 자리에 머문다).
+        let _ = DeviceSettings::set(cx, tw_core::app_behavior::FIXED_POSITIONS_KEY, None);
         AppSettings::update(cx, |s| s.positions.clear());
         self.message = Some(("오버레이 위치를 기본 위치로 되돌렸습니다.".into(), false));
         cx.notify();

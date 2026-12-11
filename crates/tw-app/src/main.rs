@@ -6,6 +6,7 @@
 mod abandoned_control;
 mod alert_sound;
 mod alert_toast;
+mod app_behavior;
 mod app_settings;
 mod assets;
 mod auto_start;
@@ -131,6 +132,8 @@ fn main() {
             alert_sound::AlertSound::init(&data_dir(), cx);
             launcher_board::LauncherBoard::init(cx);
             auto_start::init(cx);
+            app_behavior::init(cx);
+            app_behavior::restore_checklist(cx);
 
             let hotkeys = AppSettings::get(cx).hotkeys.clone();
             platform::start(

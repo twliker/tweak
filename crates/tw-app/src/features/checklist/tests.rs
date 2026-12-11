@@ -471,3 +471,83 @@ fn reloads_on_new_records_and_without_profile(cx: &mut TestAppContext) {
         let _ = SectionKind::Daily;
     });
 }
+
+#[gpui_kit::test]
+fn auto_collapse_size_and_open_state(cx: &mut TestAppContext) {
+    use crate::device_settings::DeviceSettings;
+    use crate::feature::Feature as _;
+    use tw_core::app_behavior::{
+        AUTO_COLLAPSE_KEY, AutoCollapse, CHECKLIST_HEIGHT_KEY, CHECKLIST_OPEN_KEY,
+        CHECKLIST_WIDTH_KEY,
+    };
+    setup(cx);
+    let dir = std::env::temp_dir().join(format!("tw-checklist-collapse-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    cx.update(|cx| DeviceSettings::init(&dir, cx));
+    let (handle, view) = open(cx);
+    let get = |cx: &mut TestAppContext, key: &str| cx.update(|cx| DeviceSettings::get(cx, key));
+    // 열면 열린 상태를 저장한다.
+    assert_eq!(get(cx, CHECKLIST_OPEN_KEY), Some(json!(true)));
+
+    // 꺼져 있으면 오래 지나도 접지 않는다.
+    // 마우스는 접힌 제목줄 밖(아래쪽 숙제 줄)에 둔다.
+    let tick = |cx: &mut TestAppContext| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            // 눌러서 포인터를 옮긴다 (두 번 눌러 접힘 상태는 그대로).
+            if window.try_find("section-Weekly").is_some() {
+                window.click("section-Weekly", cx);
+                window.click("section-Weekly", cx);
+            }
+            view.update(cx, |v, cx| {
+                v.collapse = AutoCollapse::new(crate::recording::now_ms() - 20_000);
+                v.collapse_tick(window, cx);
+            });
+            window.render_frame(cx);
+        })
+        .unwrap();
+    };
+    tick(cx);
+    view.read_with(cx, |v, _| assert!(!v.collapse.collapsed));
+
+    // 제목줄 단추로 켜고, 15초가 지나면 접는다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("btn-auto-collapse", cx);
+    })
+    .unwrap();
+    assert_eq!(get(cx, AUTO_COLLAPSE_KEY), Some(json!(true)));
+    tick(cx);
+    view.read_with(cx, |v, _| assert!(v.collapse.collapsed));
+    cx.update_window(handle.into(), |_, window, cx| {
+        assert!(window.try_find("checklist-collapsed").is_some());
+        assert!(window.try_find("check-d1").is_none());
+        assert!(window.try_find("checklist-expand").is_some());
+        // 마우스를 올리면 펼친다 (펼치기 단추는 올리기 전에 누를 수 없으므로 같은 동작).
+        window.hover("checklist-collapsed", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("check-d1").is_some());
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| assert!(!v.collapse.collapsed && !v.edit_mode));
+
+    // 확인 창이 떠 있으면 접지 않는다.
+    view.update(cx, |v, _| v.confirm = Some(Confirm::Reset));
+    tick(cx);
+    view.read_with(cx, |v, _| assert!(!v.collapse.collapsed));
+
+    // 크기 저장과 다음에 열 때 쓰기
+    cx.update(|cx| super::save_size(cx, 500.4, 100.));
+    assert_eq!(get(cx, CHECKLIST_WIDTH_KEY), Some(json!(500)));
+    assert_eq!(get(cx, CHECKLIST_HEIGHT_KEY), Some(json!(240)));
+    let reopened = cx.update(|cx| super::ContentsChecker.open(cx)).unwrap();
+    let bounds = cx
+        .update_window(reopened, |_, window, _| window.bounds().size)
+        .unwrap();
+    assert_eq!(
+        (f32::from(bounds.width), f32::from(bounds.height)),
+        (500., 240.)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

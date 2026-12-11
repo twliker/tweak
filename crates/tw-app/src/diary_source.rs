@@ -22,6 +22,8 @@ use tw_store::profiles::ProfileStore;
 pub type Result<T> = std::result::Result<T, String>;
 
 pub trait DiarySource {
+    /// `cutoff`(YYYY-MM-DD)보다 이전 일지를 지운다 (보관 기간 정리). 저장소가 없으면 하지 않는다.
+    fn clean_old_data(&self, _cutoff: &str) {}
     /// 프로필 기능을 쓰는지 (조회 범위·저장 대상 선택을 보인다)
     fn profiles_enabled(&self) -> bool;
     /// 달력 (앞뒤 7일 포함)과 월 요약
@@ -121,6 +123,10 @@ impl StoreDiary {
 }
 
 impl DiarySource for StoreDiary {
+    fn clean_old_data(&self, cutoff: &str) {
+        self.db.clean_old_data(cutoff);
+    }
+
     fn profiles_enabled(&self) -> bool {
         self.store.is_some()
     }

@@ -17,6 +17,59 @@ use crate::widgets::{button, card, heading, icon, note, switch};
 
 type Cx<'a> = Context<'a, SettingsView>;
 
+/// 빠른 검색 칸과 결과 (기존 `settings-quick-search`).
+fn search_box(view: &SettingsView, cx: &mut Cx) -> Div {
+    let query = view.search.read(cx).value().to_string();
+    let results = super::search::search(&query);
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .pb(px(8.))
+        .child(gpui_kit::component::input::Input::new(&view.search))
+        .when(!query.trim().is_empty() && results.is_empty(), |d| {
+            d.child(
+                div()
+                    .id("search-empty")
+                    .p(px(6.))
+                    .text_size(px(11.))
+                    .text_color(rgb(tw::SLATE_500))
+                    .child("일치하는 설정 항목이 없습니다.")
+                    .test_support(),
+            )
+        })
+        .children(results.into_iter().enumerate().map(|(i, e)| {
+            let target = e.target;
+            div()
+                .id(("search-result", i))
+                .flex()
+                .flex_col()
+                .px(px(8.))
+                .py(px(5.))
+                .rounded(px(6.))
+                .cursor_pointer()
+                .bg(alpha(tw::WHITE, 0.04))
+                .hover(|s| s.bg(alpha(tw::VIOLET_500, 0.15)))
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_200))
+                        .child(e.title),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(rgb(tw::VIOLET_300))
+                        .child(e.category),
+                )
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.go_search(target, window, cx)),
+                )
+                .test_support()
+        }))
+}
+
 pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
     let lit = view.flash.lit(window);
     if !view.flash.active() {
@@ -31,6 +84,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
         .p(px(10.))
         .border_r_1()
         .border_color(alpha(tw::WHITE, 0.08));
+    nav = nav.child(search_box(view, cx));
     for tab in Tab::ALL {
         let selected = view.tab == tab;
         nav = nav.child(
@@ -350,9 +404,31 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
             }
             list.into_any_element()
         }
+        Kind::NumberChoice { options, .. } => {
+            let current = f.current(&values).as_i64();
+            let mut list = div().flex().flex_wrap().gap(px(6.));
+            for (value, label) in options {
+                let value: i64 = *value;
+                let mut b = button(
+                    SharedString::from(format!("choice-{key}-{value}")),
+                    *label,
+                    current == Some(value),
+                );
+                if enabled {
+                    b = b.on_click(
+                        cx.listener(move |this, _, _, cx| this.choose_number(key, value, cx)),
+                    );
+                }
+                list = list.child(b.test_support());
+            }
+            list.into_any_element()
+        }
         Kind::Sound { .. } => sound_control(view, f, &values, enabled, cx).into_any_element(),
     };
-    let vertical = matches!(f.kind, Kind::Choice { .. } | Kind::Sound { .. });
+    let vertical = matches!(
+        f.kind,
+        Kind::Choice { .. } | Kind::NumberChoice { .. } | Kind::Sound { .. }
+    );
     let text = div()
         .flex()
         .flex_col()

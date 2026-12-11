@@ -89,6 +89,7 @@ impl StopwatchHudView {
             _subs: vec![
                 cx.observe(&stopwatch, |_, _, cx| cx.notify()),
                 cx.observe(&recording, |_, _, cx| cx.notify()),
+                cx.observe_global::<crate::device_settings::DeviceSettings>(|_, cx| cx.notify()),
             ],
         }
     }
@@ -107,6 +108,7 @@ impl Render for StopwatchHudView {
         };
         // 걸린 시간·남은 초가 바뀌므로 보이는 동안 매 프레임 다시 그린다.
         window.request_animation_frame();
+        let shortcuts = crate::app_behavior::hud_shortcuts_visible(cx);
         let holding = state.holding_text();
         div()
             .id("stopwatch-hud")
@@ -140,15 +142,17 @@ impl Render for StopwatchHudView {
                                     .text_color(rgb(0x94a3b8))
                                     .child(HUD_TITLE),
                             )
-                            .child(
-                                div()
-                                    .px_1()
-                                    .rounded(px(4.))
-                                    .bg(rgba(0xffffff, 0.08))
-                                    .text_size(px(9.))
-                                    .text_color(rgb(0x94a3b8))
-                                    .child(SHORTCUT),
-                            ),
+                            .when(shortcuts, |d| {
+                                d.child(
+                                    div()
+                                        .px_1()
+                                        .rounded(px(4.))
+                                        .bg(rgba(0xffffff, 0.08))
+                                        .text_size(px(9.))
+                                        .text_color(rgb(0x94a3b8))
+                                        .child(SHORTCUT),
+                                )
+                            }),
                     )
                     .when(!name.is_empty(), |el| {
                         el.child(

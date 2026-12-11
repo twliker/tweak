@@ -56,6 +56,7 @@ impl Feature for TodaySummaryHud {
 pub struct TodaySummaryView {
     model: Entity<RecordingModel>,
     _observe: Subscription,
+    _settings: Subscription,
 }
 
 impl TodaySummaryView {
@@ -65,6 +66,8 @@ impl TodaySummaryView {
         Self {
             model,
             _observe: observe,
+            _settings: cx
+                .observe_global::<crate::device_settings::DeviceSettings>(|_, cx| cx.notify()),
         }
     }
 }
@@ -150,7 +153,8 @@ fn section(title: Div, meta: String, rows: Vec<Row>) -> Div {
 }
 
 /// 화면 내용 (테스트에서 따로 그린다).
-pub fn body(s: &TodaySummary, mode: TodayMode) -> Div {
+/// `shortcuts`: 단축키 안내를 보일지 (`showHudShortcuts`).
+pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
     let collapsed = mode == TodayMode::Collapsed;
     let header = div()
         .flex()
@@ -169,7 +173,9 @@ pub fn body(s: &TodaySummary, mode: TodayMode) -> Div {
                         .text_color(rgb(0x5eead4))
                         .child("오늘의 요약"),
                 )
-                .child(small("C+S+Y", 0x64748b).text_size(px(9.))),
+                .when(shortcuts, |d| {
+                    d.child(small("C+S+Y", 0x64748b).text_size(px(9.)))
+                }),
         )
         .child(small(date_label(&s.date), 0xcbd5e1));
     let mut card = div()
@@ -282,6 +288,7 @@ pub fn body(s: &TodaySummary, mode: TodayMode) -> Div {
 
 impl Render for TodaySummaryView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let shortcuts = crate::app_behavior::hud_shortcuts_visible(cx);
         let today = &self.model.read(cx).today;
         div()
             .size_full()
@@ -289,7 +296,7 @@ impl Render for TodaySummaryView {
             .flex_col()
             .items_start()
             .when_some(today.summary.as_ref(), |el, s| {
-                el.child(body(s, today.mode))
+                el.child(body(s, today.mode, shortcuts))
             })
     }
 }

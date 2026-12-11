@@ -8,8 +8,11 @@
 //!   사용자 숙제 추가·수정(편집 충돌이면 "최신 값 사용"·"내 입력으로 저장")·삭제(확인).
 //! - 새로 고침 단추는 확인 뒤 지금 프로필의 초기화 시간을 다시 확인한다.
 //! - 다른 곳(게임 자동 감지·다른 창)에서 숙제가 바뀌거나 프로필이 바뀌면 다시 읽는다.
-//! - 옮기지 않은 것: 자동 접기(창을 제목줄로 접기), 클라우드 동기화 표시(5단계), 소리 설정 바로가기(설정 묶음 8),
-//!   끌어서 순서 바꾸기(올리기·내리기 단추로 대신).
+//! - 창 크기는 바꾸면 이 PC 설정(`contentsCheckerWidth`·`contentsCheckerHeight`)에 저장하고 다음에 열 때 쓴다.
+//!   열고 닫은 상태(`contentsCheckerEnabled`)를 저장해 "숙제창 상태 유지 및 자동 복원"에 쓴다([`crate::app_behavior`]).
+//! - 자동 접기(`contentsAutoCollapse`, 제목줄의 접기 단추·환경 설정): 마지막 조작 후 15초가 지나고 마우스가 창 밖이며
+//!   확인 창·도움말·관리 모드·입력 중이 아니면 제목줄로 접는다. 마우스를 올리거나 펼치기를 누르면 펼친다.
+//! - 옮기지 않은 것: 클라우드 동기화 표시(5단계), 끌어서 순서 바꾸기(올리기·내리기 단추로 대신).
 
 pub mod model;
 mod view;
@@ -26,9 +29,16 @@ use serde_json::{Value, json};
 use tw_store::checklist::EditValues;
 use tw_store::checklist_mutation::{ChecklistAction, MutationError};
 
+use tw_core::app_behavior::{
+    AUTO_COLLAPSE_KEY, AutoCollapse, CHECKLIST_HEIGHT_KEY, CHECKLIST_WIDTH_KEY, COLLAPSED_HEIGHT,
+    checklist_size,
+};
+
 use crate::checklist_source::{self, ChecklistSource};
+use crate::device_settings::DeviceSettings;
 use crate::feature::{Feature, FeatureId};
 use crate::recording::RecordingModel;
+use crate::recording::now_ms;
 use model::{Feedback, ItemView, SectionKind};
 
 pub const ID: FeatureId = FeatureId("contents-checker");
@@ -49,10 +59,13 @@ impl Feature for ContentsChecker {
         true
     }
     fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let num =
+            |key| crate::device_settings::DeviceSettings::get(cx, key).and_then(|v| v.as_f64());
+        let (w, h) = checklist_size(num(CHECKLIST_WIDTH_KEY), num(CHECKLIST_HEIGHT_KEY));
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(160.), px(60.)),
-                size: size(px(420.), px(900.)),
+                size: size(px(w as f32), px(h as f32)),
             })),
             titlebar: Some(TitlebarOptions {
                 title: Some("TWeak 숙제 체크리스트".into()),
@@ -111,6 +124,12 @@ pub struct ChecklistView {
     pub conflict: Option<(Vec<usize>, EditValues)>,
     /// 마지막으로 낸 효과음 (테스트 확인용)
     pub last_feedback: Option<Feedback>,
+    /// 자동 접기 상태
+    pub collapse: AutoCollapse,
+    /// 접기 전 창 높이
+    expanded_height: Option<Pixels>,
+    /// 크기를 저장할 차례 (바꾸는 동안 기다린다)
+    size_save: Option<Task<()>>,
     seen: (Option<String>, u64),
     _subscriptions: Vec<Subscription>,
 }
@@ -133,7 +152,7 @@ impl ChecklistView {
             let m = model.read(cx);
             (m.active.clone(), m.diary_revision)
         };
-        let subscriptions = vec![
+        let mut subscriptions = vec![
             cx.observe(&model, |this: &mut Self, model, cx| {
                 let now = {
                     let m = model.read(cx);
@@ -179,11 +198,113 @@ impl ChecklistView {
             notice: None,
             conflict: None,
             last_feedback: None,
+            collapse: AutoCollapse::new(now_ms()),
+            expanded_height: None,
+            size_save: None,
             seen,
-            _subscriptions: subscriptions,
+            _subscriptions: Vec::new(),
         };
+        subscriptions.push(
+            cx.observe_window_bounds(window, |this, window, cx| this.bounds_changed(window, cx)),
+        );
+        subscriptions.push(
+            cx.observe_global_in::<DeviceSettings>(window, |this, window, cx| {
+                if !auto_collapse_enabled(cx) && this.collapse.collapsed {
+                    this.expand(window, cx);
+                }
+                cx.notify();
+            }),
+        );
+        view._subscriptions = subscriptions;
+        // 열린 상태를 저장하고, 사용자가 닫을 때 닫힌 상태로 저장한다 (앱 종료는 닫힘으로 치지 않는다).
+        crate::app_behavior::remember_checklist_open(cx, true);
+        window.on_window_should_close(cx, |_, cx| {
+            crate::app_behavior::remember_checklist_open(cx, false);
+            true
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(500))
+                    .await;
+                if this
+                    .update_in(cx, |this, window, cx| this.collapse_tick(window, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
         view.reload(cx);
         view
+    }
+
+    /// 접으면 안 되는 상태 (확인·도움말·관리·수정·입력 중).
+    fn busy(&self, window: &Window, cx: &App) -> bool {
+        self.confirm.is_some()
+            || self.help_open
+            || self.edit_mode
+            || self.editing.is_some()
+            || self.conflict.is_some()
+            || [&self.query, &self.name, &self.category, &self.max_count]
+                .iter()
+                .any(|i| i.read(cx).focus_handle(cx).is_focused(window))
+    }
+
+    /// 0.5초마다: 자동 접기.
+    pub fn collapse_tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let busy = self.busy(window, cx);
+        if busy && self.collapse.collapsed {
+            self.expand(window, cx);
+            return;
+        }
+        let inside = window.is_window_hovered();
+        if self
+            .collapse
+            .tick(now_ms(), auto_collapse_enabled(cx), inside, busy)
+        {
+            let bounds = window.bounds();
+            self.expanded_height = Some(bounds.size.height);
+            window.resize(size(bounds.size.width, px(COLLAPSED_HEIGHT as f32)));
+            cx.notify();
+        }
+    }
+
+    /// 펼친다 (마우스를 올리거나 펼치기 단추).
+    pub fn expand(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.collapse.expand(now_ms()) {
+            if let Some(h) = self.expanded_height.take() {
+                window.resize(size(window.bounds().size.width, h));
+            }
+            cx.notify();
+        }
+    }
+
+    pub fn activity(&mut self) {
+        self.collapse.activity(now_ms());
+    }
+
+    pub fn toggle_auto_collapse(&mut self, cx: &mut Context<Self>) {
+        let on = auto_collapse_enabled(cx);
+        let _ = DeviceSettings::set(cx, AUTO_COLLAPSE_KEY, Some(Value::Bool(!on)));
+        self.activity();
+        cx.notify();
+    }
+
+    /// 사용자가 창 크기를 바꾸면 0.5초 뒤 저장한다 (접힌 동안은 저장하지 않는다).
+    fn bounds_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.collapse.collapsed {
+            return;
+        }
+        let s = window.bounds().size;
+        let (w, h) = (f32::from(s.width) as f64, f32::from(s.height) as f64);
+        self.size_save = Some(cx.spawn(async move |_, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(500))
+                .await;
+            cx.update(|cx| save_size(cx, w, h));
+        }));
     }
 
     pub fn reload(&mut self, cx: &mut App) {
@@ -605,8 +726,31 @@ impl ChecklistView {
     }
 }
 
+/// 숙제창 자동 접기 (기본 끔).
+pub fn auto_collapse_enabled(cx: &App) -> bool {
+    DeviceSettings::get(cx, AUTO_COLLAPSE_KEY).and_then(|v| v.as_bool()) == Some(true)
+}
+
+/// 숙제창 크기를 저장한다 (같으면 쓰지 않는다).
+pub fn save_size(cx: &mut App, w: f64, h: f64) {
+    let (w, h) = checklist_size(Some(w), Some(h));
+    for (key, v) in [(CHECKLIST_WIDTH_KEY, w), (CHECKLIST_HEIGHT_KEY, h)] {
+        if DeviceSettings::get(cx, key).and_then(|x| x.as_f64()) != Some(v) {
+            let _ = DeviceSettings::set(cx, key, Some(json!(v as i64)));
+        }
+    }
+}
+
 impl Render for ChecklistView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        view::render(self, window, cx)
+        if self.collapse.collapsed {
+            return view::collapsed(self, cx);
+        }
+        div()
+            .size_full()
+            .on_mouse_move(cx.listener(|this, _, _, _| this.activity()))
+            .on_key_down(cx.listener(|this, _, _, _| this.activity()))
+            .child(view::render(self, window, cx))
+            .into_any_element()
     }
 }
