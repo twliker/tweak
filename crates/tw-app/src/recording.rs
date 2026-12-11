@@ -789,6 +789,30 @@ pub fn init_without_engine(cx: &mut App) {
     cx.set_global(EngineHandle(RefCell::new(None)));
 }
 
+/// 테스트에서 쓸 오늘 로그 줄 (엔진 대신)
+#[cfg(test)]
+pub struct FakeTodayLines(pub Vec<String>);
+#[cfg(test)]
+impl Global for FakeTodayLines {}
+
+/// 로그 감시가 읽어 둔 오늘 로그 줄로 `f`를 부른다 (채팅 검색·이전 이력). 엔진이 없으면 빈 목록.
+pub fn with_today_lines<T>(cx: &mut App, f: impl FnOnce(&[String]) -> T) -> T {
+    #[cfg(test)]
+    if let Some(fake) = cx.try_global::<FakeTodayLines>() {
+        return f(&fake.0);
+    }
+    let mut f = Some(f);
+    let done = with_engine(cx, |e| {
+        let m = e.live.manager.try_borrow().ok()?;
+        Some((f.take()?)(m.pipe.today_lines()))
+    })
+    .flatten();
+    match done {
+        Some(v) => v,
+        None => (f.take().expect("한 번만 부른다"))(&[]),
+    }
+}
+
 /// 지금 기록 세션 (엔진이 없으면 `None`)
 pub fn current_session_id(cx: &mut App) -> Option<String> {
     if !cx.has_global::<EngineHandle>() {
@@ -1259,7 +1283,7 @@ pub fn chat_tick(cx: &mut App) {
     let now = now_ms();
     ChatBoard::global(cx).update(cx, |b, cx| {
         if cleared {
-            b.history.clear();
+            b.clear_history();
         }
         if let Some(items) = replay {
             b.replay(items, now);

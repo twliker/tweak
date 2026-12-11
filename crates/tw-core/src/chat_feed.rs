@@ -618,8 +618,9 @@ fn legacy_npc_sender(sender: &str) -> bool {
     NPC_SENDERS[..NPC_SENDERS.len() - 1].contains(&sender)
 }
 
-/// 오늘 로그 끝에서부터 탭마다 150개까지 모은다 (기존 `replayTodayLog`). 탭 순서대로, 탭 안은 오래된 것부터.
-pub fn replay_today(lines: &[String]) -> Vec<(&'static str, ReplayChat)> {
+/// 로그 한 줄을 채팅으로 읽는다 (기존 `replayTodayLog`·`getMoreHistory`·`searchChatLogs`의 줄 처리).
+/// 탭(`System`·`Shout`·`General`·`Team`·`Club`·`Whisper`)과 채팅. 시각이 없거나 빈 줄·회복 줄이면 `None`.
+pub fn parse_log_line(raw: &str) -> Option<(&'static str, ReplayChat)> {
     static TIME: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"\[\s*(\d+(?:시|분)\s*\d+분\s*\d+(?:초|분))\s*\]").expect("고정 정규식")
     });
@@ -628,85 +629,57 @@ pub fn replay_today(lines: &[String]) -> Vec<(&'static str, ReplayChat)> {
     static TAGS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]*>").expect("고정 정규식"));
     static HEX: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r#"color=["']?(#[0-9a-fA-F]{6})["']?"#).expect("고정 정규식"));
-    const ORDER: [&str; 7] = [
-        "Basic", "System", "Shout", "General", "Team", "Club", "Whisper",
-    ];
-    let mut collected: HashMap<&'static str, Vec<ReplayChat>> = HashMap::new();
-    let count = |c: &HashMap<&'static str, Vec<ReplayChat>>, k: &str| c.get(k).map_or(0, Vec::len);
+    if raw.is_empty() {
+        return None;
+    }
     let quoted = |c: &str| format!("color=\"{c}\"");
-    for raw in lines.iter().rev() {
-        if ORDER.iter().all(|k| count(&collected, k) >= HISTORY_LIMIT) {
-            break;
-        }
-        if raw.is_empty() {
-            continue;
-        }
-        let color: String = [
-            COLORS.club,
-            COLORS.team,
-            COLORS.whisper,
-            COLORS.shout,
-            COLORS.general,
-            COLORS.self_general,
-        ]
-        .into_iter()
-        .find(|c| raw.contains(&quoted(c)))
-        .map(String::from)
-        .or_else(|| HEX.captures(raw).map(|c| c[1].to_lowercase()))
-        .unwrap_or_else(|| COLORS.system.into());
-        let cat = match color.as_str() {
-            c if c == COLORS.club => "Club",
-            c if c == COLORS.team => "Team",
-            c if c == COLORS.whisper => "Whisper",
-            c if c == COLORS.shout => "Shout",
-            c if c == COLORS.general || c == COLORS.self_general => "General",
-            _ => "System",
-        };
-        if count(&collected, cat) >= HISTORY_LIMIT && count(&collected, "Basic") >= HISTORY_LIMIT {
-            continue;
-        }
-        let Some(time) = TIME.captures(raw) else {
-            continue;
-        };
-        let timestamp = time[1].to_string();
-        let clean = TAGS
-            .replace_all(&FIRST_BRACKET.replace(raw, ""), "")
-            .trim()
-            .to_string();
-        if clean.is_empty() || clean.contains("회복되었습니다") {
-            continue;
-        }
-        let push = |c: &mut HashMap<&'static str, Vec<ReplayChat>>,
-                    tab: &'static str,
-                    item: &ReplayChat| {
-            if count(c, tab) < HISTORY_LIMIT {
-                c.entry(tab).or_default().push(item.clone());
-            }
-        };
-        if raw.contains(&quoted(COLORS.shout)) && clean.contains("외치기 :") {
-            let content = clean.replacen("외치기 :", "", 1);
-            let (sender, message, kind) = parse_shout_content(content.trim());
-            let item = ReplayChat {
+    let color: String = [
+        COLORS.club,
+        COLORS.team,
+        COLORS.whisper,
+        COLORS.shout,
+        COLORS.general,
+        COLORS.self_general,
+    ]
+    .into_iter()
+    .find(|c| raw.contains(&quoted(c)))
+    .map(String::from)
+    .or_else(|| HEX.captures(raw).map(|c| c[1].to_lowercase()))
+    .unwrap_or_else(|| COLORS.system.into());
+    let timestamp = TIME.captures(raw)?[1].to_string();
+    let clean = TAGS
+        .replace_all(&FIRST_BRACKET.replace(raw, ""), "")
+        .trim()
+        .to_string();
+    if clean.is_empty() || clean.contains("회복되었습니다") {
+        return None;
+    }
+    if raw.contains(&quoted(COLORS.shout)) && clean.contains("외치기 :") {
+        let content = clean.replacen("외치기 :", "", 1);
+        let (sender, message, kind) = parse_shout_content(content.trim());
+        return Some((
+            "Shout",
+            ReplayChat {
                 channel: Channel::Shout,
                 shout_kind: Some(kind),
                 timestamp,
                 sender,
                 message,
                 color: COLORS.shout.into(),
-            };
-            push(&mut collected, "Shout", &item);
-            push(&mut collected, "Basic", &item);
-            continue;
-        }
-        let m = classify_history_message(&color, &clean);
-        let channel = match m.channel {
-            Channel::System => Channel::System,
-            _ if m.color == COLORS.team => Channel::Team,
-            _ if m.color == COLORS.club => Channel::Club,
-            _ if m.color == COLORS.whisper => Channel::Whisper,
-            _ => Channel::General,
-        };
-        let item = ReplayChat {
+            },
+        ));
+    }
+    let m = classify_history_message(&color, &clean);
+    let channel = match m.channel {
+        Channel::System => Channel::System,
+        _ if m.color == COLORS.team => Channel::Team,
+        _ if m.color == COLORS.club => Channel::Club,
+        _ if m.color == COLORS.whisper => Channel::Whisper,
+        _ => Channel::General,
+    };
+    Some((
+        m.category,
+        ReplayChat {
             channel,
             shout_kind: None,
             timestamp,
@@ -721,15 +694,167 @@ pub fn replay_today(lines: &[String]) -> Vec<(&'static str, ReplayChat)> {
             } else {
                 m.color
             },
+        },
+    ))
+}
+
+/// 오늘 로그 끝에서부터 탭마다 150개까지 모은다 (기존 `replayTodayLog`). 탭 순서대로, 탭 안은 오래된 것부터.
+pub fn replay_today(lines: &[String]) -> Vec<(&'static str, ReplayChat)> {
+    const ORDER: [&str; 7] = [
+        "Basic", "System", "Shout", "General", "Team", "Club", "Whisper",
+    ];
+    let mut collected: HashMap<&'static str, Vec<ReplayChat>> = HashMap::new();
+    let count = |c: &HashMap<&'static str, Vec<ReplayChat>>, k: &str| c.get(k).map_or(0, Vec::len);
+    for raw in lines.iter().rev() {
+        if ORDER.iter().all(|k| count(&collected, k) >= HISTORY_LIMIT) {
+            break;
+        }
+        let Some((cat, item)) = parse_log_line(raw) else {
+            continue;
         };
-        push(&mut collected, m.category, &item);
-        push(&mut collected, "Basic", &item);
+        for tab in [cat, "Basic"] {
+            if count(&collected, tab) < HISTORY_LIMIT {
+                collected.entry(tab).or_default().push(item.clone());
+            }
+        }
     }
     let mut out = Vec::new();
     for tab in ORDER {
         if let Some(mut list) = collected.remove(tab) {
             list.reverse();
             out.extend(list.into_iter().map(|i| (tab, i)));
+        }
+    }
+    out
+}
+
+fn replay_item(item: ReplayChat) -> ChatItem {
+    ChatItem {
+        seq: 0,
+        created_ms: 0,
+        channel: item.channel,
+        shout_kind: item.shout_kind,
+        timestamp: item.timestamp,
+        sender: item.sender,
+        message: item.message,
+        color: item.color,
+    }
+}
+
+fn visible_line(raw: &str, filter: &OverlayFilter, category: &str) -> Option<ChatItem> {
+    let (_, chat) = parse_log_line(raw)?;
+    let item = replay_item(chat);
+    let npc = is_npc_chat(item.channel, &item.sender, &item.message);
+    is_visible(&item, filter, category, npc).then_some(item)
+}
+
+/// 이전 이력 한 쪽 (기존 `getMoreHistory`, 150개씩).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OlderPage {
+    /// 오래된 것부터
+    pub items: Vec<ChatItem>,
+    /// 다음 쪽을 읽기 시작할 줄 (이 줄 바로 앞부터)
+    pub next: usize,
+    /// 더 읽을 것이 없는지
+    pub reached_end: bool,
+}
+
+/// 오늘 로그에서 이 탭에 보이는 채팅을 `before` 줄 앞에서부터 거꾸로 `limit`개 읽는다.
+/// `before`가 `None`이면 끝에서 `skip`개(이미 보이는 것)를 건너뛴 뒤부터 읽는다.
+pub fn older_page(
+    lines: &[String],
+    before: Option<usize>,
+    skip: usize,
+    filter: &OverlayFilter,
+    category: &str,
+    limit: usize,
+) -> OlderPage {
+    let start = before.unwrap_or(lines.len()).min(lines.len());
+    let mut skipped = 0;
+    let mut items = Vec::new();
+    let mut i = start;
+    while i > 0 {
+        if items.len() >= limit {
+            break;
+        }
+        i -= 1;
+        let Some(item) = visible_line(&lines[i], filter, category) else {
+            continue;
+        };
+        if before.is_none() && skipped < skip {
+            skipped += 1;
+            continue;
+        }
+        items.push(item);
+    }
+    items.reverse();
+    OlderPage {
+        items,
+        next: i,
+        reached_end: i == 0,
+    }
+}
+
+/// 오늘 로그에서 보낸 사람·본문·시각에 검색어가 든 채팅 (기존 `searchChatLogs`). 대소문자 무시,
+/// 새 것부터 `limit`개(1~1000)를 찾아 오래된 것부터 돌려준다. 표시 조건을 먼저 적용한다.
+pub fn search_lines(
+    lines: &[String],
+    query: &str,
+    filter: &OverlayFilter,
+    category: &str,
+    limit: usize,
+) -> Vec<ChatItem> {
+    let q = query.trim().to_lowercase();
+    if q.is_empty() {
+        return Vec::new();
+    }
+    let limit = limit.clamp(1, 1000);
+    let mut out = Vec::new();
+    for raw in lines.iter().rev() {
+        if out.len() >= limit {
+            break;
+        }
+        let Some(item) = visible_line(raw, filter, category) else {
+            continue;
+        };
+        if item.sender.to_lowercase().contains(&q)
+            || item.message.to_lowercase().contains(&q)
+            || item.timestamp.contains(&q)
+        {
+            out.push(item);
+        }
+    }
+    out.reverse();
+    out
+}
+
+/// `text`에서 `query`(대소문자 무시)가 든 곳 (바이트 범위, 겹치지 않게).
+pub fn highlight_ranges(text: &str, query: &str) -> Vec<std::ops::Range<usize>> {
+    let q = query.trim();
+    if q.is_empty() {
+        return Vec::new();
+    }
+    let lower: Vec<(usize, char)> = text.char_indices().collect();
+    let q: Vec<char> = q.chars().flat_map(char::to_lowercase).collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < lower.len() {
+        let mut j = i;
+        let mut k = 0;
+        while k < q.len() && j < lower.len() {
+            let mut lc = lower[j].1.to_lowercase();
+            if lc.next() != Some(q[k]) || lc.next().is_some() {
+                break;
+            }
+            j += 1;
+            k += 1;
+        }
+        if k == q.len() {
+            let end = lower.get(j).map_or(text.len(), |(b, _)| *b);
+            out.push(lower[i].0..end);
+            i = j;
+        } else {
+            i += 1;
         }
     }
     out
@@ -754,6 +879,65 @@ pub fn shout_timestamp_sec(local: &dyn LocalOffset, date: &str, timestamp: &str)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn line(color: &str, sec: u32, body: &str) -> String {
+        format!("<font color=\"{color}\">[ 12시 3분 {sec}초 ] {body}</font>")
+    }
+
+    fn log() -> Vec<String> {
+        let mut v = Vec::new();
+        for i in 0..10 {
+            v.push(line("#ffffff", i, &format!("닉{i} : 일반{i}")));
+            v.push(line("#f7b73c", i, &format!("팀원 : 팀{i}")));
+        }
+        v.push("쓰레기".into());
+        v
+    }
+
+    #[test]
+    fn older_pages_skip_shown_then_follow_cursor() {
+        let lines = log();
+        let f = OverlayFilter::default();
+        let p = older_page(&lines, None, 3, &f, "General", 4);
+        let msgs: Vec<_> = p.items.iter().map(|i| i.message.as_str()).collect();
+        assert_eq!(msgs, ["일반3", "일반4", "일반5", "일반6"]);
+        assert!(!p.reached_end);
+        let p2 = older_page(&lines, Some(p.next), 0, &f, "General", 10);
+        let msgs: Vec<_> = p2.items.iter().map(|i| i.message.as_str()).collect();
+        assert_eq!(msgs, ["일반0", "일반1", "일반2"]);
+        assert!(p2.reached_end);
+        // 기본 탭은 섞여 나온다
+        let p = older_page(&lines, None, 0, &f, "Basic", 2);
+        assert_eq!(p.items[0].message, "일반9");
+        assert_eq!(p.items[1].message, "팀9");
+    }
+
+    #[test]
+    fn search_matches_sender_message_time_case_insensitive() {
+        let mut lines = log();
+        lines.push(line("#ffffff", 30, "Alpha : Hello World"));
+        let f = OverlayFilter::default();
+        let r = search_lines(&lines, "hello", &f, "Basic", 300);
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].sender, "Alpha");
+        assert_eq!(search_lines(&lines, "팀원", &f, "Team", 300).len(), 10);
+        assert!(search_lines(&lines, "팀원", &f, "General", 300).is_empty());
+        let r = search_lines(&lines, "일반", &f, "Basic", 2);
+        assert_eq!(
+            r.iter().map(|i| i.message.as_str()).collect::<Vec<_>>(),
+            ["일반8", "일반9"]
+        );
+        assert_eq!(search_lines(&lines, "30초", &f, "Basic", 9).len(), 1);
+        assert!(search_lines(&lines, "  ", &f, "Basic", 9).is_empty());
+    }
+
+    #[test]
+    fn highlight_ranges_find_all_case_insensitive() {
+        assert_eq!(highlight_ranges("Hello hello", "HELLO"), [0..5, 6..11]);
+        assert_eq!(highlight_ranges("가나다가나", "가나"), [0..6, 9..15]);
+        assert!(highlight_ranges("abc", "").is_empty());
+        assert!(highlight_ranges("abc", "x").is_empty());
+    }
 
     fn item(channel: Channel, sender: &str, message: &str) -> ChatItem {
         ChatItem {

@@ -10,6 +10,9 @@
 //! - 창 모양은 이 PC 설정을 따른다 ([`tw_store::chat_look`]): 창별 글꼴·글자 크기·배경 불투명도(마우스를 올리면
 //!   +25%)·너비·높이(바꾸면 창 크기도 바로 바뀐다), 채널별 글씨색·닉네임 색. 간단 표시면 시각을 숨기고
 //!   줄에 마우스를 올렸을 때 보인다.
+//! - 검색(돋보기 단추·Ctrl+F): 오늘 로그 전체에서 보낸 사람·본문·시각에 검색어가 든 채팅을 지금 탭의 표시 조건으로
+//!   500개까지 찾아 검색어를 강조해 보인다. Enter로 찾고, Esc·닫기·"실시간 복귀"로 돌아간다. 탭을 바꾸면 다시 찾는다.
+//! - 이전 채팅: 목록 맨 위의 "이전 채팅 더 보기"로 오늘 로그에서 150개씩 더 읽어 앞에 붙인다(기존 위로 스크롤해 더 읽기).
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -80,38 +83,74 @@ impl Feature for ChatOverlay {
             )),
             click: ClickMode::FollowsGlobal,
         };
-        overlay::open_sized(spec, Some(size), cx, move |_, cx| {
-            cx.new(|cx| ChatOverlayView::new(window, cx))
+        overlay::open_sized(spec, Some(size), cx, move |win, cx| {
+            cx.new(|cx| ChatOverlayView::new(window, win, cx))
         })
     }
 }
 
 pub struct ChatOverlayView {
     window: ChatWindow,
+    pub search_input: Entity<gpui_kit::component::input::InputState>,
     board: Entity<ChatBoard>,
     game: Entity<GameModel>,
     scroll: ScrollHandle,
     /// 마지막으로 그린 줄 수와 맨 끝 번호 (새 줄이 왔는지)
     last_tail: Option<u64>,
-    _observe: [Subscription; 2],
+    _observe: [Subscription; 3],
 }
 
 impl ChatOverlayView {
-    pub fn new(window: ChatWindow, cx: &mut Context<Self>) -> Self {
+    pub fn new(window: ChatWindow, win: &mut Window, cx: &mut Context<Self>) -> Self {
+        use gpui_kit::component::input::{InputEvent, InputState};
         let board = ChatBoard::global(cx);
         let game = GameModel::global(cx);
+        let search_input =
+            cx.new(|cx| InputState::new(win, cx).placeholder("전체 채팅 검색 (내용, 보낸사람)..."));
         let observe = [
             cx.observe(&board, |_, _, cx| cx.notify()),
             cx.observe(&game, |_, _, cx| cx.notify()),
+            cx.subscribe_in(&search_input, win, |this, input, e: &InputEvent, _, cx| {
+                if let InputEvent::PressEnter { .. } = e {
+                    let q = input.read(cx).value().to_string();
+                    this.run_search(&q, cx);
+                }
+            }),
         ];
         Self {
             window,
+            search_input,
             board,
             game,
             scroll: ScrollHandle::new(),
             last_tail: None,
             _observe: observe,
         }
+    }
+
+    pub fn run_search(&mut self, query: &str, cx: &mut Context<Self>) {
+        crate::chat_board::search(self.window, query, cx);
+        self.last_tail = None;
+    }
+
+    fn open_search(&mut self, win: &mut Window, cx: &mut Context<Self>) {
+        let window = self.window;
+        self.board.update(cx, |b, cx| {
+            b.open_search(window);
+            cx.notify();
+        });
+        self.search_input.update(cx, |s, cx| s.focus(win, cx));
+    }
+
+    pub fn close_search(&mut self, win: &mut Window, cx: &mut Context<Self>) {
+        let window = self.window;
+        self.board.update(cx, |b, cx| {
+            b.close_search(window);
+            cx.notify();
+        });
+        self.search_input
+            .update(cx, |s, cx| s.set_value("", win, cx));
+        self.last_tail = None;
     }
 
     /// 맨 아래(4px 안)를 보고 있는지.
@@ -155,10 +194,27 @@ struct RowStyle {
     highlight_scam: bool,
 }
 
+/// 검색어를 강조한 글
+fn marked(text: String, query: Option<&str>) -> AnyElement {
+    let ranges = query.map_or_else(Vec::new, |q| tw_core::chat_feed::highlight_ranges(&text, q));
+    if ranges.is_empty() {
+        return text.into_any_element();
+    }
+    let style = HighlightStyle {
+        background_color: Some(rgba(0xfacc15, 0.35).into()),
+        color: Some(rgb(0xfef08a).into()),
+        ..Default::default()
+    };
+    StyledText::new(text)
+        .with_highlights(ranges.into_iter().map(|r| (r, style)))
+        .into_any_element()
+}
+
 fn chat_row(
     item: &ChatItem,
     npc: bool,
     style: &RowStyle,
+    query: Option<&str>,
     on_copy: impl Fn(String, &mut App) + 'static,
 ) -> Stateful<Div> {
     let channel = item.channel.key();
@@ -234,7 +290,7 @@ fn chat_row(
                         el.cursor_pointer()
                             .on_click(move |_, _, cx| on_copy(name.clone(), cx))
                     })
-                    .child(sender)
+                    .child(marked(sender, query))
                     .test_support(),
             )
             .child(
@@ -250,7 +306,7 @@ fn chat_row(
             .flex_1()
             .min_w_0()
             .text_color(color)
-            .child(display_message(item)),
+            .child(marked(display_message(item), query)),
     )
 }
 
@@ -285,6 +341,8 @@ impl Render for ChatOverlayView {
         let click_through = self.game.read(cx).click_through;
         let board = self.board.read(cx);
         let rows = board.rows(window);
+        let view = board.views[window.index()].clone();
+        let query = view.search.as_ref().map(|s| s.query.clone());
         let tabs = board.tab_list();
         let current = board.current_tab(window);
         let open = board.open;
@@ -325,21 +383,127 @@ impl Render for ChatOverlayView {
             .flex()
             .flex_col()
             .gap(px(2.))
+            .when(
+                view.search.is_none() && !view.reached_end && !click_through,
+                |el| {
+                    el.child(
+                        div()
+                            .id("load-older")
+                            .w_full()
+                            .py(px(3.))
+                            .flex()
+                            .justify_center()
+                            .rounded(px(4.))
+                            .cursor_pointer()
+                            .text_size(px(11.))
+                            .text_color(rgb(0x7dd3fc))
+                            .hover(|s| s.bg(rgba(0xffffff, 0.06)))
+                            .child("이전 채팅 더 보기")
+                            .on_click(move |_, _, cx| crate::chat_board::load_older(window, cx))
+                            .test_support(),
+                    )
+                },
+            )
             .when(rows.is_empty(), |el| {
                 el.child(
                     div()
+                        .id("chat-empty")
                         .text_size(px(12.))
                         .text_color(rgb(0x64748b))
-                        .child("표시할 채팅이 없습니다."),
+                        .child(if view.search.is_some() {
+                            "일치하는 채팅 내역이 없습니다."
+                        } else {
+                            "표시할 채팅이 없습니다."
+                        })
+                        .test_support(),
                 )
             })
             .children(rows.iter().map(|(item, npc)| {
                 let copy = on_copy.clone();
-                chat_row(item, *npc, &style, move |n, cx| copy(n, cx)).test_support()
+                chat_row(item, *npc, &style, query.as_deref(), move |n, cx| {
+                    copy(n, cx)
+                })
+                .test_support()
             }));
+        let search_bar = (view.search_open && !click_through).then(|| {
+            let input = self.search_input.clone();
+            div()
+                .px_2()
+                .py_1()
+                .flex()
+                .items_center()
+                .gap_1()
+                .child(div().flex_1().text_size(px(12.)).child({
+                    use gpui_kit::component::Sizable as _;
+                    gpui_kit::component::input::Input::new(&self.search_input).small()
+                }))
+                .child(header_button("search-run", "검색", false, move |cx| {
+                    let q = input.read(cx).value().to_string();
+                    crate::chat_board::search(window, &q, cx);
+                }))
+                .child(
+                    div()
+                        .id("search-close")
+                        .px_2()
+                        .py(px(2.))
+                        .rounded(px(4.))
+                        .text_size(px(11.))
+                        .cursor_pointer()
+                        .bg(rgba(0xffffff, 0.06))
+                        .text_color(rgb(0xe2e8f0))
+                        .child("✕")
+                        .on_click(cx.listener(|this, _, win, cx| this.close_search(win, cx)))
+                        .test_support(),
+                )
+        });
+        let status = view.search.as_ref().map(|s| {
+            div()
+                .px_2()
+                .py(px(3.))
+                .flex()
+                .items_center()
+                .gap_2()
+                .bg(rgba(0x38bdf8, 0.12))
+                .text_size(px(11.))
+                .text_color(rgb(0xbae6fd))
+                .child(
+                    div()
+                        .id("search-status")
+                        .flex_1()
+                        .min_w_0()
+                        .child(if s.results.is_empty() {
+                            format!("검색 결과 없음 (\"{}\")", s.query)
+                        } else {
+                            format!("검색 결과: {}건 (\"{}\")", s.results.len(), s.query)
+                        })
+                        .test_support(),
+                )
+                .child(
+                    div()
+                        .id("search-exit")
+                        .cursor_pointer()
+                        .text_color(rgb(0x7dd3fc))
+                        .child("실시간 복귀")
+                        .on_click(cx.listener(|this, _, win, cx| this.close_search(win, cx)))
+                        .test_support(),
+                )
+        });
         let opacity = window_look.opacity;
         div()
             .id("chat-overlay-panel")
+            .key_context("ChatOverlay")
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, win, cx| {
+                let k = &e.keystroke;
+                if k.key == "f" && (k.modifiers.control || k.modifiers.platform) {
+                    this.open_search(win, cx);
+                    cx.stop_propagation();
+                } else if k.key == "escape"
+                    && this.board.read(cx).views[this.window.index()].search_open
+                {
+                    this.close_search(win, cx);
+                    cx.stop_propagation();
+                }
+            }))
             .size_full()
             .flex()
             .flex_col()
@@ -371,6 +535,19 @@ impl Render for ChatOverlayView {
                                 .text_color(rgb(0x38bdf8))
                                 .child(window.title()),
                         )
+                        .child({
+                            let b = b.clone();
+                            header_button("search-open", "검색", view.search_open, move |cx| {
+                                b.update(cx, |b, cx| {
+                                    if b.views[window.index()].search_open {
+                                        b.close_search(window);
+                                    } else {
+                                        b.open_search(window);
+                                    }
+                                    cx.notify();
+                                })
+                            })
+                        })
                         .when(window == ChatWindow::Main, |el| {
                             let (b1, b2) = (b.clone(), b.clone());
                             el.child(header_button("open-sub1", "보조 1", open[1], move |cx| {
@@ -400,17 +577,15 @@ impl Render for ChatOverlayView {
                 )
                 .child(div().px_2().py_1().flex().flex_wrap().gap_1().children(
                     tabs.into_iter().enumerate().map(|(i, (id, label))| {
-                        let b = board_entity.clone();
                         let selected = id == current;
                         header_button(("tab", i), label, selected, move |cx| {
-                            b.update(cx, |b, cx| {
-                                b.select_tab(window, &id);
-                                cx.notify();
-                            })
+                            crate::chat_board::select_tab(window, &id, cx)
                         })
                     }),
                 ))
             })
+            .children(search_bar)
+            .children(status)
             .child(body)
             .when(toast, |el| {
                 el.child(
@@ -501,8 +676,8 @@ mod tests {
                 })),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |_, cx| {
-                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, cx))
+            gpui_kit::open_window(options, cx, |win, cx| {
+                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, win, cx))
             })
             .expect("open window")
             .0
@@ -540,8 +715,8 @@ mod tests {
                 })),
                 ..Default::default()
             };
-            gpui_kit::open_window(options, cx, |_, cx| {
-                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, cx))
+            gpui_kit::open_window(options, cx, |win, cx| {
+                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, win, cx))
             })
             .expect("open window")
             .0
@@ -640,5 +815,99 @@ mod tests {
         cx.update(recording::cycle_today_summary);
         sync(cx);
         assert!(!is_open(cx, today_summary::ID));
+    }
+
+    fn log_line(sec: usize, body: &str) -> String {
+        format!(
+            "<font color=\"#ffffff\">[ 10시 {}분 {}초 ] {body}</font>",
+            sec / 60,
+            sec % 60
+        )
+    }
+
+    #[gpui_kit::test]
+    fn search_and_older_history(cx: &mut TestAppContext) {
+        setup(cx);
+        // 오늘 로그 400줄. 실시간 이력에는 마지막 2줄만 있다.
+        let lines: Vec<String> = (0..400)
+            .map(|i| log_line(i, &format!("닉{} : 말{i}", i % 3)))
+            .collect();
+        cx.update(|cx| {
+            cx.set_global(recording::FakeTodayLines(lines));
+            GameModel::global(cx).update(cx, |g, _| g.click_through = false);
+            ChatBoard::global(cx).update(cx, |b, _| {
+                b.publish(&chat("닉0", "말398"), true, 1);
+                b.publish(&chat("닉1", "말399"), true, 2);
+            });
+        });
+        let handle = cx.update(|cx| {
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Point::default(),
+                    size: size(px(450.), px(400.)),
+                })),
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, |win, cx| {
+                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, win, cx))
+            })
+            .expect("open window")
+            .0
+        });
+        cx.run_until_parked();
+        let click = |cx: &mut TestAppContext, id: &'static str| {
+            cx.update_window(handle, |_, window, cx| {
+                window.render_frame(cx);
+                window.click(id, cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+        };
+        let rows = |cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                ChatBoard::global(cx)
+                    .read(cx)
+                    .rows(ChatWindow::Main)
+                    .into_iter()
+                    .map(|(i, _)| i.message)
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(rows(cx).len(), 2);
+        // 이전 채팅 150개씩 (이미 보이는 2개는 건너뛴다)
+        click(cx, "load-older");
+        let r = rows(cx);
+        assert_eq!(r.len(), 152);
+        assert_eq!(r[0], "말248");
+        assert_eq!(r[149], "말397");
+        click(cx, "load-older");
+        click(cx, "load-older");
+        let r = rows(cx);
+        assert_eq!(r.len(), 400);
+        assert_eq!(r[0], "말0");
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find("load-older").is_none());
+        })
+        .unwrap();
+        // 검색: 닉2의 말 중 "말39"가 든 것
+        click(cx, "search-open");
+        cx.update(|cx| crate::chat_board::search(ChatWindow::Main, "말39", cx));
+        let r = rows(cx);
+        assert_eq!(r.len(), 11); // 말39, 말390~399
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find("search-status").is_some());
+        })
+        .unwrap();
+        // 탭을 바꿔도 같은 검색어로 다시 찾는다 (팀 탭엔 없다)
+        cx.update(|cx| crate::chat_board::select_tab(ChatWindow::Main, "Team", cx));
+        assert!(rows(cx).is_empty());
+        cx.update(|cx| crate::chat_board::select_tab(ChatWindow::Main, "Basic", cx));
+        assert_eq!(rows(cx).len(), 11);
+        // 실시간 복귀
+        click(cx, "search-exit");
+        assert_eq!(rows(cx).len(), 2);
+        assert!(cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search.is_none()));
     }
 }
