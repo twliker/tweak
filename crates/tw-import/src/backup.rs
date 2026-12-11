@@ -69,7 +69,10 @@ struct Entry {
     dir: bool,
 }
 
-fn dos_time(modified: Option<std::time::SystemTime>, local: &dyn LocalOffset) -> (u16, u16) {
+pub(crate) fn dos_time(
+    modified: Option<std::time::SystemTime>,
+    local: &dyn LocalOffset,
+) -> (u16, u16) {
     let ms = modified
         .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_millis() as i64);
@@ -82,13 +85,21 @@ fn dos_time(modified: Option<std::time::SystemTime>, local: &dyn LocalOffset) ->
     (time as u16, date as u16)
 }
 
-struct Writer<W: Write> {
+pub(crate) struct Writer<W: Write> {
     out: W,
     written: u64,
     entries: Vec<Entry>,
 }
 
 impl<W: Write> Writer<W> {
+    pub(crate) fn new(out: W) -> Self {
+        Self {
+            out,
+            written: 0,
+            entries: Vec::new(),
+        }
+    }
+
     fn put(&mut self, bytes: &[u8]) -> Result<()> {
         self.out.write_all(bytes)?;
         self.written += bytes.len() as u64;
@@ -100,7 +111,12 @@ impl<W: Write> Writer<W> {
             .map_err(|_| ImportError::TooLarge("백업이 4GiB를 넘습니다.".into()))
     }
 
-    fn add(&mut self, name: String, data: Option<&[u8]>, time: (u16, u16)) -> Result<()> {
+    pub(crate) fn add(
+        &mut self,
+        name: String,
+        data: Option<&[u8]>,
+        time: (u16, u16),
+    ) -> Result<()> {
         if self.entries.len() >= MAX_ENTRIES {
             return Err(ImportError::TooLarge("파일이 너무 많습니다.".into()));
         }
@@ -147,7 +163,7 @@ impl<W: Write> Writer<W> {
         Ok(())
     }
 
-    fn finish(mut self) -> Result<W> {
+    pub(crate) fn finish(mut self) -> Result<W> {
         let start = self.offset()?;
         let entries = std::mem::take(&mut self.entries);
         for e in &entries {

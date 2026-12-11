@@ -29,3 +29,20 @@ pub fn running_process_names() -> Option<Vec<String>> {
         Some(names)
     }
 }
+
+/// `pid` 프로세스가 끝날 때까지 기다린다 (최대 `timeout_ms`). 끝났거나 이미 없으면 `true`.
+pub fn wait_for_exit(pid: u32, timeout_ms: u32) -> bool {
+    use windows::Win32::Foundation::WAIT_OBJECT_0;
+    use windows::Win32::System::Threading::{
+        OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+    };
+    // SAFETY: 연 핸들은 기다린 뒤 닫는다. 열지 못하면 이미 끝난 것으로 본다.
+    unsafe {
+        let Ok(handle) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else {
+            return true;
+        };
+        let done = WaitForSingleObject(handle, timeout_ms) == WAIT_OBJECT_0;
+        let _ = CloseHandle(handle);
+        done
+    }
+}

@@ -101,6 +101,10 @@ pub struct SettingsView {
     pub home_url: Entity<InputState>,
     /// 게임 종료 안내 문구
     pub exit_message: Entity<InputState>,
+    /// 복구할 백업 (확인 대기)
+    pub restore_candidate: Option<std::path::PathBuf>,
+    /// 파일 고르기 창을 기다리는 일
+    file_task: Option<Task<()>>,
     data_dir: Option<PathBuf>,
     /// 본문 스크롤 (기능별 상세 설정에서 묶음으로 옮길 때)
     pub scroll: ScrollHandle,
@@ -287,6 +291,8 @@ impl SettingsView {
             log_path,
             home_url,
             exit_message,
+            restore_candidate: None,
+            file_task: None,
             data_dir: crate::import_host::host(cx).map(|h| h.data_dir()),
             scroll: ScrollHandle::new(),
             flash: Default::default(),
@@ -650,6 +656,98 @@ impl SettingsView {
             format!("'{}' 단축키를 해제했습니다.", action.label()).into(),
             false,
         ));
+        cx.notify();
+    }
+
+    /// 백업 ZIP을 저장할 곳을 고른다.
+    pub fn pick_backup_target(&mut self, cx: &mut Context<Self>) {
+        let dir = std::env::var_os("USERPROFILE")
+            .map(|p| std::path::PathBuf::from(p).join("Downloads"))
+            .filter(|p| p.is_dir())
+            .unwrap_or_else(std::env::temp_dir);
+        let name = crate::data_backup::default_name(crate::recording::now_ms());
+        let rx = cx.prompt_for_new_path(&dir, Some(&name));
+        self.file_task = Some(cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(path))) = rx.await {
+                let _ = this.update(cx, |this, cx| this.create_backup(&path, cx));
+            }
+        }));
+    }
+
+    /// 백업 ZIP을 만든다.
+    pub fn create_backup(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        let path = if path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
+        {
+            path.to_path_buf()
+        } else {
+            path.with_extension("zip")
+        };
+        self.message = Some(match crate::data_backup::create(&path, cx) {
+            Ok(r) if r.unreadable.is_empty() => (
+                format!(
+                    "백업을 저장했습니다 (파일 {}개): {}",
+                    r.files,
+                    path.display()
+                )
+                .into(),
+                false,
+            ),
+            Ok(r) => (
+                format!(
+                    "백업을 저장했지만 읽지 못한 파일 {}개를 뺐습니다: {}",
+                    r.unreadable.len(),
+                    r.unreadable
+                        .iter()
+                        .map(|(n, _)| n.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+                .into(),
+                true,
+            ),
+            Err(e) => (format!("백업하지 못했습니다: {e}").into(), true),
+        });
+        cx.notify();
+    }
+
+    /// 복구할 백업 ZIP을 고른다.
+    pub fn pick_backup_source(&mut self, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("복구할 백업 파일 고르기".into()),
+        });
+        self.file_task = Some(cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = rx.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = this.update(cx, |this, cx| {
+                    this.restore_candidate = Some(path);
+                    cx.notify();
+                });
+            }
+        }));
+    }
+
+    /// 고른 백업으로 복구를 준비하고 다시 시작한다.
+    pub fn confirm_restore(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.restore_candidate.take() else {
+            return;
+        };
+        self.message = Some(match crate::data_backup::restore(&path, cx) {
+            Ok(staged) => (
+                format!(
+                    "파일 {}개를 복구하려고 TWeak을 다시 시작합니다.",
+                    staged.files.len()
+                )
+                .into(),
+                false,
+            ),
+            Err(e) => (format!("복구하지 못했습니다: {e}").into(), true),
+        });
         cx.notify();
     }
 

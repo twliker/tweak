@@ -8,6 +8,7 @@
 
 pub mod backup;
 pub mod cleanup;
+pub mod data_backup;
 pub mod install;
 pub mod renderer;
 pub mod report;

@@ -18,6 +18,7 @@ mod chat_fonts;
 mod chat_log_status;
 mod checklist_source;
 mod commands;
+mod data_backup;
 mod device_settings;
 mod diary_source;
 mod diary_target;
@@ -86,6 +87,18 @@ fn main() {
         .run(|cx| {
             gpui_kit::init(cx);
             theme::apply(cx);
+            // 다시 시작했으면 이전 프로세스가 데이터를 닫을 때까지 기다리고,
+            // 준비한 백업 복구는 설정·DB를 열기 전에 적용한다.
+            data_backup::wait_for_previous();
+            let restore_notice = data_backup::startup(&data_dir(), recording::now_ms());
+            if let Some((text, _)) = &restore_notice {
+                eprintln!("[복구] {text}");
+            }
+            cx.set_global(data_backup::DataBackup {
+                data_dir: data_dir(),
+                host: std::rc::Rc::new(data_backup::AppBackupHost),
+                notice: restore_notice,
+            });
 
             AppSettings::init(
                 Box::new(tw_store::JsonSettingsFile::new(

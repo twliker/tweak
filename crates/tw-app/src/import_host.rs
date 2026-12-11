@@ -87,10 +87,8 @@ impl ImportHost for Win32Import {
         })
     }
     fn restart(&self, cx: &mut App) {
-        match std::env::current_exe().and_then(|exe| std::process::Command::new(exe).spawn()) {
-            Ok(_) => cx.quit(),
-            Err(e) => eprintln!("[가져오기] TWeak을 다시 시작하지 못했습니다: {e}"),
-        }
+        // 새 프로세스는 이 프로세스가 DB를 닫고 끝나기를 기다린 뒤 가져온 데이터를 적용한다.
+        crate::data_backup::restart(cx);
     }
     fn cleanup_plan(&self, result: &ResultView) -> Result<CleanupPlan, String> {
         import_flow::cleanup(result, &self.data_dir, &Win32Probe)

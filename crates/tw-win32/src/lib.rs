@@ -44,7 +44,7 @@ pub use locator::Win32GameLocator;
 #[cfg(windows)]
 pub use overlay::OverlayWindow;
 #[cfg(windows)]
-pub use process::running_process_names;
+pub use process::{running_process_names, wait_for_exit};
 #[cfg(windows)]
 pub use registry::{UninstallKey, delete_run_entry, run_entries, set_run_entry, uninstall_keys};
 #[cfg(windows)]

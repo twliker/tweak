@@ -128,8 +128,7 @@ impl Feature for GameExitReminder {
             is_resizable: false,
             ..Default::default()
         };
-        let (handle, _) =
-            gpui_kit::open_window(options, cx, |_, cx| cx.new(ExitView::new))?;
+        let (handle, _) = gpui_kit::open_window(options, cx, |_, cx| cx.new(ExitView::new))?;
         Ok(handle)
     }
 }

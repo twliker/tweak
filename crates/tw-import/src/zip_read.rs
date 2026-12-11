@@ -19,6 +19,27 @@ fn bad(m: &str) -> ImportError {
 /// `zip`의 `name` 항목 내용. 없으면 `None`.
 pub fn read_entry(zip: &Path, name: &str) -> Result<Option<Vec<u8>>> {
     let b = fs::read(zip)?;
+    let mut found = None;
+    visit(&b, MAX_ENTRY, &mut |entry_name, read| {
+        if entry_name == name {
+            found = Some(read()?);
+            return Ok(false);
+        }
+        Ok(true)
+    })?;
+    Ok(found)
+}
+
+/// 항목 하나를 읽는 함수 (CRC 확인까지 한다).
+pub type ReadEntry<'a> = &'a mut dyn FnMut() -> Result<Vec<u8>>;
+
+/// 모든 항목을 차례로 본다. `f`가 `false`를 돌려주면 멈춘다. 항목 하나는 `max_entry` 바이트까지 읽는다.
+/// 디렉터리 항목(`/`로 끝남)도 그대로 넘긴다.
+pub fn visit(
+    b: &[u8],
+    max_entry: usize,
+    f: &mut dyn FnMut(&str, ReadEntry) -> Result<bool>,
+) -> Result<()> {
     let u16_at = |i: usize| -> Result<usize> {
         Ok(u16::from_le_bytes(
             b.get(i..i + 2)
@@ -57,36 +78,39 @@ pub fn read_entry(zip: &Path, name: &str) -> Result<Option<Vec<u8>>> {
         let (nlen, xlen, clen) = (u16_at(p + 28)?, u16_at(p + 30)?, u16_at(p + 32)?);
         let offset = u32_at(p + 42)? as usize;
         let entry_name = b.get(p + 46..p + 46 + nlen).ok_or_else(|| bad("이름"))?;
+        let entry_name = std::str::from_utf8(entry_name).map_err(|_| bad("이름이 UTF-8이 아님"))?;
         p += 46 + nlen + xlen + clen;
-        if entry_name != name.as_bytes() {
-            continue;
-        }
-        if flags & 1 != 0 {
-            return Err(bad("암호가 걸린 항목"));
-        }
-        if size > MAX_ENTRY {
-            return Err(bad("항목이 너무 큼"));
-        }
-        let data_at = offset + 30 + u16_at(offset + 26)? + u16_at(offset + 28)?;
-        let raw = b
-            .get(data_at..data_at + csize)
-            .ok_or_else(|| bad("내용이 잘림"))?;
-        let data = match method {
-            0 => raw.to_vec(),
-            8 => {
-                let mut d = Vec::with_capacity(size);
-                DeflateDecoder::new(raw)
-                    .take(MAX_ENTRY as u64 + 1)
-                    .read_to_end(&mut d)
-                    .map_err(|_| bad("압축을 풀지 못함"))?;
-                d
+        let mut read = || -> Result<Vec<u8>> {
+            if flags & 1 != 0 {
+                return Err(bad("암호가 걸린 항목"));
             }
-            _ => return Err(bad("지원하지 않는 압축 방식")),
+            if size > max_entry {
+                return Err(bad("항목이 너무 큼"));
+            }
+            let data_at = offset + 30 + u16_at(offset + 26)? + u16_at(offset + 28)?;
+            let raw = b
+                .get(data_at..data_at + csize)
+                .ok_or_else(|| bad("내용이 잘림"))?;
+            let data = match method {
+                0 => raw.to_vec(),
+                8 => {
+                    let mut d = Vec::with_capacity(size);
+                    DeflateDecoder::new(raw)
+                        .take(max_entry as u64 + 1)
+                        .read_to_end(&mut d)
+                        .map_err(|_| bad("압축을 풀지 못함"))?;
+                    d
+                }
+                _ => return Err(bad("지원하지 않는 압축 방식")),
+            };
+            if data.len() != size || crc32fast::hash(&data) != crc {
+                return Err(bad("내용 검사 실패"));
+            }
+            Ok(data)
         };
-        if data.len() != size || crc32fast::hash(&data) != crc {
-            return Err(bad("내용 검사 실패"));
+        if !f(entry_name, &mut read)? {
+            break;
         }
-        return Ok(Some(data));
     }
-    Ok(None)
+    Ok(())
 }

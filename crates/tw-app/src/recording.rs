@@ -352,6 +352,8 @@ fn hud_settings(values: &serde_json::Map<String, Value>) -> HudSettings {
 /// 채팅 로그 폴더·게임 프로세스 확인.
 struct Host {
     dir: Option<PathBuf>,
+    /// 이 PC 설정 폴더 (자동 삭제 일수를 그때그때 읽는다)
+    data_dir: PathBuf,
     started: Instant,
     game_pid: Rc<Cell<Option<u32>>>,
     last_event: Rc<UiQueue>,
@@ -359,6 +361,11 @@ struct Host {
 impl ChatLogHost for Host {
     fn chat_log_dir(&self) -> Option<PathBuf> {
         self.dir.clone()
+    }
+    /// 앱을 켤 때와 날짜가 바뀔 때 부른다. 그때의 설정을 읽는다.
+    fn auto_delete_days(&self) -> i64 {
+        let config = tw_store::device_config::DeviceConfig::open(&self.data_dir);
+        auto_delete_days(config.get("chatLogPath"), config.get(AUTO_DELETE_KEY))
     }
     fn chat_event(&self, event: &ChatEvent, first: bool) {
         let ui = &self.last_event;
@@ -387,6 +394,37 @@ impl ChatLogHost for Host {
     fn log(&self, message: &str) {
         eprintln!("{message}");
     }
+}
+
+/// DB의 일관된 사본을 만든다 (백업용, `VACUUM INTO`). 기록 엔진이 없으면 `Ok(false)`.
+pub fn snapshot_db(target: &Path, cx: &mut App) -> Result<bool, String> {
+    with_engine(cx, |e| {
+        if let Err(err) = e.rec.checkpoint() {
+            eprintln!("[BACKUP] HUD 상태 저장 실패: {err}");
+        }
+        e.db.connection()
+            .execute("VACUUM INTO ?1", [target.to_string_lossy().into_owned()])
+            .map(|_| true)
+            .map_err(|err| format!("DB 사본을 만들지 못했습니다: {err}"))
+    })
+    .unwrap_or(Ok(false))
+}
+
+/// 오래된 채팅 로그 자동 삭제 일수 설정 키 (기본 0: 지우지 않음).
+pub const AUTO_DELETE_KEY: &str = "chatLogAutoDeleteDays";
+
+/// 오래된 채팅 로그를 지울 일수 (기존 `cleanupOldLogs`). 기존처럼 채팅 로그 폴더를 직접 정했을 때만 지운다
+/// (기본 설치 위치를 읽는 동안은 지우지 않는다). 0이면 지우지 않고, 3650일을 넘지 않는다.
+pub fn auto_delete_days(path: Option<&Value>, days: Option<&Value>) -> i64 {
+    let configured = path
+        .and_then(Value::as_str)
+        .is_some_and(|p| !p.trim().is_empty());
+    if !configured {
+        return 0;
+    }
+    days.and_then(Value::as_f64)
+        .filter(|d| d.is_finite())
+        .map_or(0, |d| (d.trunc() as i64).clamp(0, 3650))
 }
 
 /// 채팅 로그 폴더: 기기 설정의 `chatLogPath`, 없으면 기본 설치 위치. 바꾸면 다음에 켤 때 적용한다.
@@ -610,6 +648,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         triggers,
         Rc::new(Host {
             dir: chat_log_dir(data_dir),
+            data_dir: data_dir.to_path_buf(),
             started: Instant::now(),
             game_pid: game_pid.clone(),
             last_event: ui.clone(),
@@ -722,6 +761,23 @@ pub fn init(data_dir: &Path, cx: &mut App) {
 }
 
 /// 엔진 없이 화면 상태만 둔다 (화면 테스트용).
+#[cfg(test)]
+mod auto_delete_tests {
+    use serde_json::json;
+
+    #[test]
+    fn deletes_only_with_configured_folder() {
+        let f = super::auto_delete_days;
+        assert_eq!(f(Some(&json!("D:/logs")), Some(&json!(30))), 30);
+        assert_eq!(f(None, Some(&json!(30))), 0);
+        assert_eq!(f(Some(&json!("  ")), Some(&json!(30))), 0);
+        assert_eq!(f(Some(&json!("D:/logs")), None), 0);
+        assert_eq!(f(Some(&json!("D:/logs")), Some(&json!(9999))), 3650);
+        assert_eq!(f(Some(&json!("D:/logs")), Some(&json!(-3))), 0);
+        assert_eq!(f(Some(&json!("D:/logs")), Some(&json!(7.9))), 7);
+    }
+}
+
 #[cfg(test)]
 pub fn init_without_engine(cx: &mut App) {
     ChatBoard::init(cx);

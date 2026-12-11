@@ -408,6 +408,17 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
         Kind::NumberChoice { options, .. } => {
             let current = f.current(&values).as_i64();
             let mut list = div().flex().flex_wrap().gap(px(6.));
+            // 목록에 없는 값(기존 앱에서 직접 적은 일수)은 따로 보인다.
+            if let Some(v) = current.filter(|v| !options.iter().any(|(k, _)| k == v)) {
+                list = list.child(
+                    button(
+                        SharedString::from(format!("choice-{key}-{v}")),
+                        format!("{v}일 (가져온 값)"),
+                        true,
+                    )
+                    .test_support(),
+                );
+            }
             for (value, label) in options {
                 let value: i64 = *value;
                 let mut b = button(
@@ -700,7 +711,7 @@ fn hotkeys(view: &SettingsView, cx: &mut Cx) -> Div {
     c
 }
 
-fn data(_view: &SettingsView, cx: &mut Cx) -> Div {
+fn data(view: &SettingsView, cx: &mut Cx) -> Div {
     let source = match DeviceSettings::source(cx) {
         Some(ConfigSource::Imported) => {
             "이 PC 설정은 기존 TW-Overlay 설정에서 가져와 시작했습니다.".to_string()
@@ -734,6 +745,7 @@ fn data(_view: &SettingsView, cx: &mut Cx) -> Div {
                 )
                 .child(div().id("config-source").child(note(source)).test_support()),
         )
+        .child(backup_card(view, cx))
         .child(
             card()
                 .child(heading("프로필"))
@@ -764,6 +776,82 @@ fn data(_view: &SettingsView, cx: &mut Cx) -> Div {
                     ),
                 ),
         )
+}
+
+/// 전체 데이터 백업·복구 (기존 설정 › 데이터의 "전체 데이터 백업 및 복구").
+fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
+    let notice = cx
+        .try_global::<crate::data_backup::DataBackup>()
+        .and_then(|b| b.notice.clone());
+    card()
+        .child(heading("전체 데이터 백업 및 복구"))
+        .child(note(
+            "설정·프로필·모험일지·숙제·커스텀 알림음·글꼴을 ZIP 하나로 저장합니다. 복구하면 TWeak이 다시 시작되며, 복구 전 데이터는 데이터 폴더의 backups에 남깁니다.",
+        ))
+        .when_some(notice, |c, (text, error)| {
+            c.child(
+                div()
+                    .id("restore-notice")
+                    .child(note(text).text_color(rgb(if error {
+                        tw::RED_400
+                    } else {
+                        tw::EMERALD_400
+                    })))
+                    .test_support(),
+            )
+        })
+        .child(
+            div()
+                .flex()
+                .gap(px(6.))
+                .child(
+                    button("backup-create", "백업 파일 만들기", true)
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_backup_target(cx)))
+                        .test_support(),
+                )
+                .child(
+                    button("backup-restore", "백업에서 복구", false)
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_backup_source(cx)))
+                        .test_support(),
+                ),
+        )
+        .when_some(view.restore_candidate.clone(), |c, path| {
+            c.child(
+                div()
+                    .id("restore-confirm-box")
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .p(px(10.))
+                    .rounded(px(8.))
+                    .bg(alpha(tw::AMBER_500, 0.12))
+                    .child(note(format!(
+                        "{}(으)로 복구하고 TWeak을 다시 시작할까요? 지금 데이터는 backups 폴더에 남깁니다.",
+                        path.display()
+                    )))
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(6.))
+                            .child(
+                                button("restore-confirm", "복구하고 다시 시작", true)
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.confirm_restore(cx)),
+                                    )
+                                    .test_support(),
+                            )
+                            .child(
+                                button("restore-cancel", "취소", false)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.restore_candidate = None;
+                                        cx.notify();
+                                    }))
+                                    .test_support(),
+                            ),
+                    )
+                    .test_support(),
+            )
+        })
 }
 
 fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {

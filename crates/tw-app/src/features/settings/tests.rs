@@ -954,3 +954,95 @@ fn unbinds_hotkeys_and_sets_exit_reminder(cx: &mut TestAppContext) {
     click(cx, handle, &["exit-message-save"]);
     assert!(!device(cx).contains_key("gameExitReminderMessage"));
 }
+
+struct FakeBackupHost {
+    restarted: std::cell::Cell<bool>,
+}
+
+impl crate::data_backup::BackupHost for FakeBackupHost {
+    fn snapshot_db(&self, target: &std::path::Path, _: &mut App) -> Result<bool, String> {
+        std::fs::write(target, "db-copy").map_err(|e| e.to_string())?;
+        Ok(true)
+    }
+    fn restart(&self, _: &mut App) {
+        self.restarted.set(true);
+    }
+}
+
+#[gpui_kit::test]
+fn backup_restore_and_chat_log_retention(cx: &mut TestAppContext) {
+    let s = setup(cx, "backup");
+    let data = s._dir.0.clone();
+    std::fs::write(data.join("app-data.db"), "live").unwrap();
+    std::fs::write(data.join("settings.json"), "settings-v1").unwrap();
+    let host = Rc::new(FakeBackupHost {
+        restarted: std::cell::Cell::new(false),
+    });
+    let h = host.clone();
+    let d = data.clone();
+    cx.update(|cx| {
+        cx.set_global(crate::data_backup::DataBackup {
+            data_dir: d,
+            host: h,
+            notice: Some(("백업에서 파일 3개를 복구했습니다.".into(), false)),
+        })
+    });
+    let (handle, view) = open(cx);
+    click(cx, handle, &["tab-data"]);
+    assert!(visible(cx, handle, "restore-notice"));
+    // 백업 만들기 (저장 창 대신 바로 경로를 준다)
+    let out = s._dir.0.join("out").join("b");
+    std::fs::create_dir_all(out.parent().unwrap()).unwrap();
+    view.update(cx, |v, cx| v.create_backup(&out, cx));
+    let zip = out.with_extension("zip");
+    assert!(zip.is_file());
+    assert!(
+        message(cx, &view)
+            .unwrap()
+            .0
+            .starts_with("백업을 저장했습니다")
+    );
+    assert_eq!(
+        tw_import::zip_read::read_entry(&zip, "app-data.db")
+            .unwrap()
+            .unwrap(),
+        b"db-copy"
+    );
+    // 복구: 고르면 확인을 묻고, 확인하면 준비한 뒤 다시 시작한다.
+    view.update(cx, |v, cx| {
+        v.restore_candidate = Some(zip.clone());
+        cx.notify();
+    });
+    click(cx, handle, &["restore-cancel"]);
+    view.read_with(cx, |v, _| assert!(v.restore_candidate.is_none()));
+    assert!(!host.restarted.get());
+    view.update(cx, |v, cx| {
+        v.restore_candidate = Some(zip.clone());
+        cx.notify();
+    });
+    click(cx, handle, &["restore-confirm"]);
+    assert!(host.restarted.get());
+    assert!(tw_import::data_backup::has_pending(&data));
+    // 엉뚱한 파일은 바꾸지 않는다.
+    tw_import::data_backup::cancel_pending(&data);
+    let bogus = s._dir.0.join("bogus.zip");
+    std::fs::write(&bogus, "not a zip").unwrap();
+    host.restarted.set(false);
+    view.update(cx, |v, cx| {
+        v.restore_candidate = Some(bogus);
+        v.confirm_restore(cx);
+    });
+    assert!(!host.restarted.get());
+    assert!(message(cx, &view).unwrap().1);
+
+    // 채팅 로그 자동 삭제 일수
+    click(
+        cx,
+        handle,
+        &["tab-logs", "choice-chatLogAutoDeleteDays-30"],
+    );
+    assert_eq!(device(cx)["chatLogAutoDeleteDays"], json!(30));
+    // 기존 앱에서 적은 다른 일수도 그대로 보인다.
+    cx.update(|cx| DeviceSettings::set(cx, "chatLogAutoDeleteDays", Some(json!(45))).unwrap());
+    assert!(visible(cx, handle, "choice-chatLogAutoDeleteDays-45"));
+}

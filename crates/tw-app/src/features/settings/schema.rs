@@ -215,6 +215,18 @@ pub const ETHOS_COLOR_CHOICES: &[(&str, &str)] = &[
 use Scope::{Device, Profile};
 use Tab::{Alerts, Chat, Data, General, Hud};
 
+/// 오래된 채팅 로그 자동 삭제 (기존 `chat-log-auto-delete-input`, 기존은 일수를 직접 적었다)
+pub const CHAT_LOG_DELETE_CHOICES: &[(i64, &str)] = &[
+    (0, "지우지 않음 (기본)"),
+    (7, "7일"),
+    (14, "14일"),
+    (30, "30일"),
+    (60, "60일"),
+    (90, "90일"),
+    (180, "180일"),
+    (365, "1년"),
+];
+
 /// 일지 보관 기간 (기존 `diary-keep-days-input`)
 pub const DIARY_KEEP_CHOICES: &[(i64, &str)] = &[
     (30, "30일 보관"),
@@ -907,6 +919,18 @@ pub const FIELDS: &[Field] = &[
         "닉네임에 '：'가 들어가 일반 유저를 사칭할 위험이 있으면 색과 경고 표시로 강조합니다.",
     ),
     Field {
+        key: "chatLogAutoDeleteDays",
+        tab: Tab::ChatLog,
+        section: "원본 보관",
+        label: "오래된 채팅 로그 자동 삭제",
+        help: "고른 일수가 지난 채팅 로그 파일(TWChatLog_날짜.html)을 지웁니다. 채팅 로그 폴더를 직접 정했을 때만 지우며, 오늘 파일과 아직 읽지 못한 구간이 남은 파일은 지우지 않습니다. TWeak을 켤 때와 날짜가 바뀔 때 정리합니다.",
+        scope: Device,
+        kind: Kind::NumberChoice {
+            default: 0,
+            options: CHAT_LOG_DELETE_CHOICES,
+        },
+    },
+    Field {
         key: "diaryKeepDays",
         tab: Data,
         section: "모험 일지 데이터 보관",
@@ -950,8 +974,9 @@ impl Field {
             (Kind::Choice { options, .. }, Some(Value::String(s))) => {
                 options.iter().any(|(k, _)| k == s)
             }
-            (Kind::NumberChoice { options, .. }, Some(Value::Number(n))) => {
-                options.iter().any(|(k, _)| Some(*k) == n.as_i64())
+            // 고르기 목록에 없는 값(기존 앱에서 직접 적은 일수)도 그대로 쓴다.
+            (Kind::NumberChoice { .. }, Some(Value::Number(n))) => {
+                n.as_i64().is_some_and(|v| v >= 0)
             }
             (Kind::Sound { .. }, Some(Value::String(s))) => !s.is_empty(),
             _ => false,
