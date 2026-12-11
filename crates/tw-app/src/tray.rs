@@ -1,7 +1,7 @@
 //! 작업 표시줄 트레이 아이콘과 메뉴 (기존 `modules/tray.ts`).
 //!
 //! 메뉴는 사이드바·Dock과 같은 메뉴 표로 만든다(`tw_core::launcher::tray_layout`): 분류별 하위 메뉴, 시스템 메뉴,
-//! 전체 창 숨기기·환경 설정·앱 종료. 아직 옮기지 않은 메뉴는 흐리게(누를 수 없게) 보인다. 개발 확인용 화면은
+//! 전체 창 숨기기(숨긴 동안은 "숨긴 창 복원")·환경 설정·앱 종료. 아직 옮기지 않은 메뉴는 흐리게(누를 수 없게) 보인다. 개발 확인용 화면은
 //! "TWeak 화면" 하위 메뉴에 둔다.
 //! 고를 때마다 [`Command`]로 바뀌어 pump가 실행한다. 트레이 아이콘은 메인(GPUI) 스레드에서 만들어야 그 스레드의
 //! 메시지 루프로 메뉴 이벤트가 온다. 데스크톱 알림도 이 아이콘의 풍선 알림으로 띄운다.
@@ -24,6 +24,8 @@ const TRAY_UID: u32 = 1;
 pub struct Tray {
     _icon: TrayIcon,
     items: Vec<(MenuId, Command)>,
+    /// 전체 창 숨기기·복원 (문구가 바뀐다)
+    all_windows: Option<MenuItem>,
 }
 
 impl Global for Tray {}
@@ -40,6 +42,7 @@ impl Tray {
     pub fn init(cx: &mut App) -> Result<()> {
         let menu = Menu::new();
         let mut items = Vec::new();
+        let mut all_windows = None;
         let hidden = LauncherBoard::global(cx).read(cx).settings.hidden.clone();
         for entry in tray_layout(&hidden) {
             match entry {
@@ -58,9 +61,15 @@ impl Tray {
                     items.push((item.id().clone(), Command::Menu(m.action)));
                 }
                 TrayEntry::Separator => menu.append(&PredefinedMenuItem::separator())?,
-                // 창 전체 숨기기·복원은 아직 옮기지 않았다.
                 TrayEntry::ToggleAllHidden => {
-                    menu.append(&MenuItem::new("전체 창 숨기기", false, None))?
+                    let label = cx
+                        .try_global::<crate::all_windows::AllWindows>()
+                        .map(|w| w.0.tray_label())
+                        .unwrap_or("전체 창 숨기기");
+                    let item = MenuItem::new(label, true, None);
+                    menu.append(&item)?;
+                    items.push((item.id().clone(), Command::ToggleAllWindows));
+                    all_windows = Some(item);
                 }
                 TrayEntry::Settings => {
                     let item = MenuItem::new("환경 설정", true, None);
@@ -94,8 +103,25 @@ impl Tray {
             .with_menu(Box::new(menu))
             .build()?;
         notify::install(Box::new(TrayBalloon(icon.window_handle() as isize)), cx);
-        cx.set_global(Tray { _icon: icon, items });
+        cx.set_global(Tray {
+            _icon: icon,
+            items,
+            all_windows,
+        });
         Ok(())
+    }
+
+    /// 전체 창 숨기기 메뉴 문구를 지금 상태에 맞춘다.
+    pub fn refresh(cx: &App) {
+        let (Some(tray), Some(w)) = (
+            cx.try_global::<Tray>(),
+            cx.try_global::<crate::all_windows::AllWindows>(),
+        ) else {
+            return;
+        };
+        if let Some(item) = &tray.all_windows {
+            item.set_text(w.0.tray_label());
+        }
     }
 
     /// 쌓인 메뉴 선택을 명령으로 바꿔 꺼낸다.

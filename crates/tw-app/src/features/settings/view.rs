@@ -166,6 +166,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
     body = body.children(field_sections(view, lit, cx));
     body = match view.tab {
         Tab::General => body
+            .child(exit_message(view, cx))
             .child(browser_home(view, cx))
             .child(super::sounds::custom_sounds_card(view, cx)),
         Tab::Alerts => body.child(ethos_preview(cx)).child(shortcuts(cx)),
@@ -551,6 +552,22 @@ impl SettingsView {
     }
 }
 
+fn exit_message(view: &SettingsView, cx: &mut Cx) -> Div {
+    card()
+        .child(heading("게임 종료 안내 문구"))
+        .child(note(
+            "게임 종료 리마인더에 보일 문구입니다. 선택 사항이며, 비워 두면 기본 안내가 보입니다.",
+        ))
+        .child(Input::new(&view.exit_message))
+        .child(
+            div().flex().child(
+                button("exit-message-save", "적용", true)
+                    .on_click(cx.listener(|this, _, _, cx| this.save_exit_message(cx)))
+                    .test_support(),
+            ),
+        )
+}
+
 fn browser_home(view: &SettingsView, cx: &mut Cx) -> Div {
     card()
         .child(heading("브라우저 오버레이 홈 주소"))
@@ -612,7 +629,7 @@ fn hotkeys(view: &SettingsView, cx: &mut Cx) -> Div {
         .map(|h| h.0.read(cx).unavailable_hotkeys.clone())
         .unwrap_or_default();
     let mut c = card().child(heading("전역 단축키")).child(note(
-        "Ctrl 또는 Alt를 함께 누르는 조합만 쓸 수 있습니다. 게임 중에도 동작합니다.",
+        "Ctrl 또는 Alt를 함께 누르는 조합만 쓸 수 있습니다. 게임 창이나 TWeak 창이 앞에 있을 때만 동작하고, 다른 프로그램을 쓰는 동안에는 키를 가로채지 않습니다.",
     ));
     for action in HotkeyAction::ALL {
         let chord = settings
@@ -651,6 +668,15 @@ fn hotkeys(view: &SettingsView, cx: &mut Cx) -> Div {
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.start_capture(action, window, cx)
                     }))
+                    .test_support(),
+                )
+                .child(
+                    button(
+                        SharedString::from(format!("unbind-{}", action.key())),
+                        "해제",
+                        false,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| this.unbind_hotkey(action, cx)))
                     .test_support(),
                 )
                 .when_some(status, |el, (text, color)| {

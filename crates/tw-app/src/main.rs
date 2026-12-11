@@ -6,6 +6,7 @@
 mod abandoned_control;
 mod alert_sound;
 mod alert_toast;
+mod all_windows;
 mod app_behavior;
 mod app_settings;
 mod assets;
@@ -135,13 +136,15 @@ fn main() {
             app_behavior::init(cx);
             app_behavior::restore_checklist(cx);
 
-            let hotkeys = AppSettings::get(cx).hotkeys.clone();
+            features::game_exit::init(cx);
+            // 단축키는 게임·TWeak 창이 앞에 올 때 등록한다 (첫 확인은 바로 한다).
             platform::start(
                 Platform {
                     tracker: GameTracker::new(Box::new(tw_win32::Win32GameLocator)),
                     zorder: ZOrderController::new(Box::new(tw_win32::Win32ZOrder)),
-                    events: tw_win32::PlatformEvents::start(hotkeys.clone()),
-                    applied_hotkeys: hotkeys,
+                    events: tw_win32::PlatformEvents::start(Vec::new()),
+                    applied_hotkeys: Vec::new(),
+                    focused: false,
                 },
                 cx,
             );

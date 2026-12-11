@@ -268,3 +268,27 @@ fn saves_one_setting_without_touching_others() {
             .is_err()
     );
 }
+
+#[test]
+fn reads_incomplete_homework_for_exit_reminder() {
+    let (_fixture, db, options) = open();
+    let store = ProfileStore::open(db, options).unwrap();
+    let profiles = store.list(false).unwrap();
+    let items = store.homework(&profiles[0].id).unwrap();
+    let visible = items
+        .iter()
+        .filter(|i| i["isVisible"] != json!(false))
+        .count();
+    let out =
+        tw_store::profile_overview::incomplete_homework(&store, &profiles, NOW as f64).unwrap();
+    assert_eq!(out.len(), profiles.len());
+    assert_eq!(out[0].id, profiles[0].id);
+    assert!(!out[0].name.is_empty());
+    assert_eq!(out[0].tasks.len(), visible);
+    assert_eq!(out[0].tasks[0].period, "daily");
+    // 일일이 모두 주간보다 앞선다.
+    let first_other = out[0].tasks.iter().position(|t| t.period != "daily");
+    if let Some(i) = first_other {
+        assert!(out[0].tasks[i..].iter().all(|t| t.period != "daily"));
+    }
+}

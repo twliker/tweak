@@ -2,7 +2,10 @@
 //!
 //! 새 단축키는 [`HotkeyAction`]에 동작을 하나 더하고 `ALL`·`key`·`label`·[`default_bindings`]에
 //! 적으면 된다. 플랫폼 crate와 설정 화면은 이 표를 그대로 쓰므로 고칠 필요가 없다.
-//! 기본값은 기존 TW-Overlay README의 단축키와 같다.
+//! 기본값은 기존 TW-Overlay README의 단축키와 같다. 전체 창 숨기기·복원은 기존처럼 기본 단축키가 없다.
+//! 단축키는 [`unbind`]로 해제할 수 있다(설정 파일에 빈 값으로 남긴다).
+//! 기존처럼 게임 창이나 TWeak 창이 앞에 있을 때만 등록한다([`active_bindings`]). 다른 프로그램을 쓰는 동안에는
+//! 키 입력을 가로채지 않는다.
 
 use std::fmt;
 
@@ -29,10 +32,14 @@ pub enum HotkeyAction {
     ToggleChatOverlay,
     /// 시간 측정 시작·종료
     ToggleStopwatch,
+    /// 숙제 체크리스트 열기·닫기
+    ToggleContentsChecker,
+    /// 전체 창 숨기기·복원
+    ToggleAllWindows,
 }
 
 impl HotkeyAction {
-    pub const ALL: [HotkeyAction; 10] = [
+    pub const ALL: [HotkeyAction; 12] = [
         HotkeyAction::ToggleClickThrough,
         HotkeyAction::ToggleDock,
         HotkeyAction::ToggleXpSession,
@@ -43,6 +50,8 @@ impl HotkeyAction {
         HotkeyAction::ToggleTodaySummaryHud,
         HotkeyAction::ToggleChatOverlay,
         HotkeyAction::ToggleStopwatch,
+        HotkeyAction::ToggleContentsChecker,
+        HotkeyAction::ToggleAllWindows,
     ];
 
     /// 설정 파일에 저장하는 키. 한 번 정하면 바꾸지 않는다.
@@ -58,6 +67,8 @@ impl HotkeyAction {
             HotkeyAction::ToggleTodaySummaryHud => "toggle_today_summary_hud",
             HotkeyAction::ToggleChatOverlay => "toggle_chat_overlay",
             HotkeyAction::ToggleStopwatch => "toggle_stopwatch",
+            HotkeyAction::ToggleContentsChecker => "toggle_contents_checker",
+            HotkeyAction::ToggleAllWindows => "toggle_all_windows",
         }
     }
 
@@ -78,6 +89,8 @@ impl HotkeyAction {
             HotkeyAction::ToggleTodaySummaryHud => "오늘 요약 접기·펼치기·숨기기",
             HotkeyAction::ToggleChatOverlay => "채팅 오버레이 보이기·숨기기",
             HotkeyAction::ToggleStopwatch => "시간 측정 시작·종료",
+            HotkeyAction::ToggleContentsChecker => "숙제 체크리스트 열기·닫기",
+            HotkeyAction::ToggleAllWindows => "전체 창 숨기기·복원",
         }
     }
 }
@@ -186,7 +199,35 @@ pub fn default_bindings() -> Vec<(HotkeyAction, KeyChord)> {
         ),
         (HotkeyAction::ToggleChatOverlay, KeyChord::ctrl_shift('H')),
         (HotkeyAction::ToggleStopwatch, KeyChord::ctrl_shift('S')),
+        (
+            HotkeyAction::ToggleContentsChecker,
+            KeyChord::ctrl_shift('C'),
+        ),
     ]
+}
+
+/// `action`의 단축키를 뺀 새 목록 (해제).
+pub fn unbind(
+    bindings: &[(HotkeyAction, KeyChord)],
+    action: HotkeyAction,
+) -> Vec<(HotkeyAction, KeyChord)> {
+    bindings
+        .iter()
+        .copied()
+        .filter(|(a, _)| *a != action)
+        .collect()
+}
+
+/// 지금 등록할 단축키. 게임 창이나 TWeak 창이 앞에 있을 때만 등록한다 (기존 `updateFocusState`).
+pub fn active_bindings(
+    bindings: &[(HotkeyAction, KeyChord)],
+    focused: bool,
+) -> Vec<(HotkeyAction, KeyChord)> {
+    if focused {
+        bindings.to_vec()
+    } else {
+        Vec::new()
+    }
 }
 
 /// `action`의 단축키를 `chord`로 바꾼 새 목록. 다른 동작과 겹치거나 쓸 수 없는 조합이면 에러.
@@ -274,6 +315,30 @@ mod tests {
             next[1],
             (HotkeyAction::ToggleDock, KeyChord::ctrl_shift('D'))
         );
+    }
+
+    #[test]
+    fn unbind_and_focus_gate() {
+        let b = default_bindings();
+        assert!(!b.iter().any(|(a, _)| *a == HotkeyAction::ToggleAllWindows));
+        assert!(b.contains(&(
+            HotkeyAction::ToggleContentsChecker,
+            KeyChord::ctrl_shift('C')
+        )));
+        let next = unbind(&b, HotkeyAction::ToggleDock);
+        assert_eq!(next.len(), b.len() - 1);
+        assert!(!next.iter().any(|(a, _)| *a == HotkeyAction::ToggleDock));
+        // 해제한 조합은 다른 동작에 줄 수 있다.
+        assert!(
+            rebind(
+                &next,
+                HotkeyAction::ToggleAllWindows,
+                KeyChord::ctrl_shift('D')
+            )
+            .is_ok()
+        );
+        assert_eq!(active_bindings(&b, true), b);
+        assert!(active_bindings(&b, false).is_empty());
     }
 
     #[test]

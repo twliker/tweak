@@ -1,6 +1,7 @@
 //! 열린 창 관리: 기능별 창 하나, 오버레이 창 묶음(z-order·클릭 투과 대상).
 //!
 //! - 같은 기능을 다시 열면 새 창을 만들지 않고 있는 창을 앞으로 가져온다(`toggle`은 닫는다).
+//! - 전체 창을 숨긴 동안 기능 창을 열면 숨김을 먼저 푼다([`crate::all_windows`]).
 //! - 사용자가 창을 닫으면 `on_window_closed`로 목록에서 지운다.
 //! - 오버레이 목록 순서가 z-order의 위→아래 순서다(먼저 등록한 창이 위).
 
@@ -71,7 +72,9 @@ impl WindowRegistry {
     }
 
     /// 기능 창을 연다. 이미 열려 있으면 앞으로 가져온다.
+    /// 전체 창을 숨긴 동안이면 숨김을 먼저 푼다.
     pub fn open(feature: FeatureId, cx: &mut App) -> Result<()> {
+        crate::all_windows::reveal(cx);
         if let Some(handle) = Self::handle_of(feature, cx) {
             handle.update(cx, |_, window, _| window.activate_window())?;
             return Ok(());

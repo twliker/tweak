@@ -91,6 +91,48 @@ pub fn homework_progress(
     Ok(snapshot)
 }
 
+/// 게임 종료 안내의 프로필별 남은 숙제 (기존 `collectProfileIncompleteContents`).
+/// 숨김·N/A·완료는 빼고, 지난 초기화 주기의 완료는 메모리에서만 지운다. 저장소는 바꾸지 않는다.
+pub fn incomplete_homework(
+    store: &ProfileStore,
+    profiles: &[PlayProfile],
+    now: f64,
+) -> Result<Vec<tw_core::game_exit::ExitProfile>> {
+    use tw_core::game_exit::{ExitProfile, ExitTask, sort_tasks};
+    let mut out = Vec::new();
+    for profile in profiles.iter().filter(|p| p.deleted_at.is_none()) {
+        let (items, _) = reset_expired_homework_items(&store.homework(&profile.id)?, now);
+        let mut tasks: Vec<ExitTask> = items
+            .iter()
+            .filter(|item| item.get("isVisible") != Some(&Value::Bool(false)))
+            .filter(|item| {
+                let state = &item["completedState"][profile.id.as_str()];
+                !js::truthy(&state["isExcluded"]) && !js::truthy(&state["isCompleted"])
+            })
+            .map(|item| ExitTask {
+                name: item["name"].as_str().unwrap_or_default().to_string(),
+                category: item["category"].as_str().unwrap_or_default().to_string(),
+                period: item["resetRule"]["type"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
+            })
+            .collect();
+        sort_tasks(&mut tasks);
+        out.push(ExitProfile {
+            id: profile.id.clone(),
+            name: if profile.name.is_empty() {
+                "기본 프로필".into()
+            } else {
+                profile.name.clone()
+            },
+            server: profile.user_server.as_i64(),
+            tasks,
+        });
+    }
+    Ok(out)
+}
+
 // ---------- 미배정 기록 요약 ----------
 
 /// 배정하면 무엇으로 남는지.

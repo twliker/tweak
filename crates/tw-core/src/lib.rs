@@ -21,7 +21,9 @@ pub mod files;
 pub mod focused_chat;
 pub mod gallery;
 pub mod game;
+pub mod game_exit;
 pub mod geometry;
+pub mod hidden_windows;
 pub mod highlight;
 pub mod homework_events;
 pub mod homework_ledger;
@@ -56,7 +58,9 @@ pub mod zorder;
 
 pub use game::{GameWindow, GameWindowId, GameWindowLocator, is_game_window};
 pub use geometry::{Rect, Size};
-pub use hotkey::{BindingError, HotkeyAction, KeyChord, default_bindings, rebind};
+pub use hotkey::{
+    BindingError, HotkeyAction, KeyChord, active_bindings, default_bindings, rebind, unbind,
+};
 pub use placement::{HudAnchor, place_hud};
 pub use position::{GameCorner, RelativePosition};
 pub use settings::{LoadSource, LoadedSettings, SaveError, Settings, SettingsRepository};

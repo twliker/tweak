@@ -30,15 +30,36 @@ pub struct Platform {
     pub events: PlatformEvents,
     /// 이벤트 스레드에 마지막으로 등록을 맡긴 단축키 목록
     pub applied_hotkeys: Vec<(HotkeyAction, KeyChord)>,
+    /// 게임 창이나 TWeak 창이 앞에 있는지 (단축키는 이때만 등록한다)
+    pub focused: bool,
 }
 
-/// 설정의 단축키가 바뀌었거나 설정 화면이 입력을 받는 중이면 등록 목록을 바꾼다.
+/// 앞에 있는 창이 게임 창이나 TWeak 창인지 (기존 `isGameOrAppForeground`).
+fn game_or_app_focused(platform: &Platform, cx: &mut App) -> bool {
+    let fg = platform.zorder.native().foreground();
+    if fg == 0 {
+        return false;
+    }
+    if platform.tracker.current().is_some_and(|g| g.id.0 == fg) {
+        return true;
+    }
+    cx.windows().into_iter().any(|handle| {
+        handle
+            .update(cx, |_, window, _| raw_hwnd(window))
+            .ok()
+            .flatten()
+            == Some(fg as isize)
+    })
+}
+
+/// 설정의 단축키가 바뀌었거나, 설정 화면이 입력을 받는 중이거나, 게임·TWeak 창이 앞에 있는지가 바뀌면
+/// 등록 목록을 바꾼다. 다른 프로그램을 쓰는 동안에는 단축키를 풀어 키 입력을 가로채지 않는다.
 fn sync_hotkeys(platform: &mut Platform, model: &Entity<GameModel>, cx: &mut App) {
     let state = cx.global::<AppSettings>();
     let desired = if state.capturing_hotkey {
         Vec::new()
     } else {
-        AppSettings::get(cx).hotkeys.clone()
+        tw_core::active_bindings(&AppSettings::get(cx).hotkeys, platform.focused)
     };
     if desired == platform.applied_hotkeys {
         return;
@@ -78,12 +99,20 @@ pub fn start(mut platform: Platform, cx: &mut App) {
 
 /// 한 프레임 처리. 종료해야 하면 true.
 fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut App) -> bool {
-    sync_hotkeys(platform, model, cx);
     let mut signals = Vec::new();
     let mut commands = Vec::new();
     let mut zorder_due = poll;
+    let events: Vec<PlatformEvent> = platform.events.drain().collect();
+    if poll
+        || events
+            .iter()
+            .any(|e| matches!(e, PlatformEvent::Foreground(_)))
+    {
+        platform.focused = game_or_app_focused(platform, cx);
+    }
+    sync_hotkeys(platform, model, cx);
 
-    for event in platform.events.drain() {
+    for event in events {
         match event {
             PlatformEvent::WindowMoved(id)
             | PlatformEvent::MinimizeStart(id)

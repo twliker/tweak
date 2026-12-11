@@ -203,10 +203,16 @@ impl SettingsFile {
                     (id.clone(), dto)
                 })
                 .collect(),
-            hotkeys: s
-                .hotkeys
+            // 단축키가 없는 동작은 빈 값으로 남겨 해제한 것을 기억한다.
+            hotkeys: HotkeyAction::ALL
                 .iter()
-                .map(|(a, c)| (a.key().to_string(), c.to_string()))
+                .map(|a| {
+                    let chord = s.hotkeys.iter().find(|(x, _)| x == a);
+                    (
+                        a.key().to_string(),
+                        chord.map(|(_, c)| c.to_string()).unwrap_or_default(),
+                    )
+                })
                 .collect(),
         }
     }
@@ -228,14 +234,15 @@ impl SettingsFile {
             .collect();
 
         // 저장된 조합 중 유효하고 서로 겹치지 않는 것만 쓰고, 빠진 동작은 기본값으로 채운다.
+        // 빈 값은 사용자가 해제한 것이므로 그대로 둔다.
         let mut hotkeys: Vec<(HotkeyAction, KeyChord)> = Vec::new();
         for action in HotkeyAction::ALL {
             let unused = |c: &KeyChord| hotkeys.iter().all(|(_, used)| used != c);
-            let saved = self
-                .hotkeys
-                .get(action.key())
-                .and_then(|text| KeyChord::parse(text))
-                .filter(unused);
+            let text = self.hotkeys.get(action.key());
+            if text.is_some_and(|t| t.trim().is_empty()) {
+                continue;
+            }
+            let saved = text.and_then(|text| KeyChord::parse(text)).filter(unused);
             let chord = saved.or_else(|| {
                 default_bindings()
                     .into_iter()
@@ -299,6 +306,26 @@ mod tests {
         let alt_d = KeyChord::parse("Alt+D").unwrap();
         s.hotkeys = tw_core::rebind(&s.hotkeys, HotkeyAction::ToggleDock, alt_d).unwrap();
         s
+    }
+
+    #[test]
+    fn unbound_hotkeys_stay_unbound() {
+        let dir = TempDir::new("unbound");
+        let store = JsonSettingsFile::new(dir.file());
+        let mut s = Settings::default();
+        s.hotkeys = tw_core::unbind(&s.hotkeys, HotkeyAction::ToggleDock);
+        store.save(&s).unwrap();
+        let text = fs::read_to_string(dir.file()).unwrap();
+        assert!(text.contains("\"toggle_dock\": \"\""), "{text}");
+        assert!(text.contains("\"toggle_all_windows\": \"\""), "{text}");
+        assert_eq!(store.load().settings, s);
+        // 예전 파일(새 동작이 없음)은 기본값으로 채운다.
+        fs::write(
+            dir.file(),
+            br#"{ "hotkeys": { "toggle_dock": "Ctrl+Shift+D" } }"#,
+        )
+        .unwrap();
+        assert_eq!(store.load().settings.hotkeys, tw_core::default_bindings());
     }
 
     #[test]
@@ -429,7 +456,8 @@ mod tests {
                 "Ctrl+Shift+A",
                 "Ctrl+Shift+Y",
                 "Ctrl+Shift+H",
-                "Ctrl+Shift+S"
+                "Ctrl+Shift+S",
+                "Ctrl+Shift+C"
             ]
         );
     }

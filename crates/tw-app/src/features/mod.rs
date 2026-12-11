@@ -28,6 +28,7 @@ pub mod field_alert;
 pub mod field_boss;
 pub mod focused_chat;
 pub mod gallery;
+pub mod game_exit;
 pub mod hud;
 pub mod hunting_exp;
 pub mod hunting_path;
@@ -137,6 +138,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
         registry.register(launcher_flyout::LauncherFlyout(index));
     }
     registry.register(launcher_hint::LauncherHint);
+    registry.register(game_exit::GameExitReminder);
 }
 
 /// 매 프레임: 게임 위 상태 창(버프·어벤던로드·발굴지·가운데 알림·오늘 요약·채팅)을 모델 상태에 맞춰 열고 닫는다.

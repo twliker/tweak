@@ -33,6 +33,8 @@ pub enum Command {
     BrowserHome,
     /// Dock 숨기기·보이기 (Dock 방식일 때만)
     ToggleDock,
+    /// 전체 창 숨기기·복원
+    ToggleAllWindows,
     /// 실행 메뉴 하나 (트레이)
     Menu(tw_core::launcher::MenuAction),
     Quit,
@@ -51,6 +53,8 @@ impl From<HotkeyAction> for Command {
             HotkeyAction::ToggleTodaySummaryHud => Command::CycleTodaySummary,
             HotkeyAction::ToggleChatOverlay => Command::ToggleChatOverlay,
             HotkeyAction::ToggleStopwatch => Command::ToggleStopwatch,
+            HotkeyAction::ToggleContentsChecker => Command::ToggleFeature(features::checklist::ID),
+            HotkeyAction::ToggleAllWindows => Command::ToggleAllWindows,
         }
     }
 }
@@ -103,6 +107,10 @@ pub fn run(command: Command, cx: &mut App) {
         }
         Command::ToggleDock => {
             crate::launcher_board::toggle_dock(cx);
+            Ok(())
+        }
+        Command::ToggleAllWindows => {
+            crate::all_windows::toggle(cx);
             Ok(())
         }
         Command::Menu(action) => {

@@ -129,6 +129,27 @@ fn hotkeys_follow_legacy_shortcuts() {
     assert!(next.contains(&(HotkeyAction::ToggleDock, KeyChord::ctrl_shift('D'))));
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0].action, HotkeyAction::ToggleDock);
+    // 숙제창·전체 창 숨기기, 빈 값은 해제
+    let config: Value = json!({"shortcuts": {
+        "toggleContentsChecker": "CommandOrControl+Shift+K",
+        "toggleAllWindows": "Alt+H",
+        "toggleTimer": ""
+    }});
+    let (next, notes) = apply_hotkeys(&default_bindings(), &config);
+    assert!(notes.is_empty());
+    assert!(next.contains(&(
+        HotkeyAction::ToggleContentsChecker,
+        KeyChord::ctrl_shift('K')
+    )));
+    assert!(next.contains(&(
+        HotkeyAction::ToggleAllWindows,
+        KeyChord::parse("Alt+H").unwrap()
+    )));
+    assert!(
+        !next
+            .iter()
+            .any(|(a, _)| *a == HotkeyAction::ToggleStopwatch)
+    );
     let (same, none) = apply_hotkeys(&default_bindings(), &json!({}));
     assert_eq!(same, default_bindings());
     assert!(none.is_empty());

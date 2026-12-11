@@ -14,7 +14,7 @@ use std::fs;
 use std::path::Path;
 
 use serde_json::Value;
-use tw_core::{HotkeyAction, KeyChord, rebind};
+use tw_core::{HotkeyAction, KeyChord, rebind, unbind};
 
 use crate::Result;
 
@@ -129,6 +129,8 @@ const HOTKEY_MAP: &[(&str, HotkeyAction)] = &[
     ("toggleTodaySummaryHud", HotkeyAction::ToggleTodaySummaryHud),
     ("toggleChatOverlaySync", HotkeyAction::ToggleChatOverlay),
     ("toggleTimer", HotkeyAction::ToggleStopwatch),
+    ("toggleContentsChecker", HotkeyAction::ToggleContentsChecker),
+    ("toggleAllWindows", HotkeyAction::ToggleAllWindows),
 ];
 
 /// 기존 단축키 표기(Electron accelerator)를 키 조합으로. 읽지 못하면 `None`.
@@ -165,6 +167,11 @@ pub fn apply_hotkeys(
         let Some(text) = shortcuts.get(*name).and_then(Value::as_str) else {
             continue;
         };
+        // 빈 값은 기존에서 단축키를 두지 않은 것이다 (전체 창 숨기기의 기본값).
+        if text.trim().is_empty() {
+            next = unbind(&next, *action);
+            continue;
+        }
         let note = |reason: String| HotkeyNote {
             action: *action,
             legacy: text.to_string(),

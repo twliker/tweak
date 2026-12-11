@@ -273,6 +273,15 @@ pub const FIELDS: &[Field] = &[
     ),
     toggle(
         General,
+        "게임 종료 리마인더",
+        "gameExitReminderEnabled",
+        Device,
+        false,
+        "게임 종료 시 리마인더 표시",
+        "게임 종료 시 프로필별 남은 숙제와 안내 메시지를 보여줍니다. 문구는 아래 \"게임 종료 안내 문구\"에서 정합니다.",
+    ),
+    toggle(
+        General,
         "창 동작",
         "followGameWindow",
         Device,

@@ -1,0 +1,466 @@
+//! 게임 종료 안내 창 (기존 `game-exit-reminder.html`).
+//!
+//! - 환경 설정 › 런처·소리 › 게임 종료 리마인더를 켜면(기본 끔) 게임 창이 사라질 때 이 창을 띄운다.
+//!   이미 떠 있으면 내용만 새로 읽고 앞으로 가져온다. 끄면 다음 종료부터 띄우지 않는다.
+//! - 내 문구(비우면 기본 문구)와 프로필별 남은 숙제를 탭으로 보인다. 탭은 이 창에서만 고르며 기록할 프로필은 바꾸지 않는다.
+//! - 숙제는 기록 엔진에서 읽는다([`ExitSource`]). 엔진이 없거나 데이터 복구 중이면 "불러오지 못했습니다"로 알린다.
+//! - 규칙: [`tw_core::game_exit`], 숙제 읽기: [`tw_store::profile_overview::incomplete_homework`].
+//! - 기존 창은 항상 위에 떴다. TWeak은 띄울 때 앞으로 가져온다.
+
+use std::rc::Rc;
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::GameEvent;
+use tw_core::game_exit::{
+    self, ENABLED_KEY, ExitContents, MESSAGE_KEY, NO_PROFILES, NO_TASKS, UNAVAILABLE,
+};
+
+use crate::device_settings::DeviceSettings;
+use crate::feature::{Feature, FeatureId};
+use crate::game_model::GameModel;
+use crate::recording;
+use crate::theme::{alpha, tw};
+use crate::widgets::{button, icon};
+use crate::window_registry::WindowRegistry;
+
+pub const ID: FeatureId = FeatureId("game-exit-reminder");
+
+/// 남은 숙제를 읽는 곳.
+pub trait ExitSource {
+    fn contents(&self, cx: &mut App) -> ExitContents;
+}
+
+pub struct ExitSourceHandle(pub Rc<dyn ExitSource>);
+impl Global for ExitSourceHandle {}
+
+/// 기록 엔진의 프로필 숙제.
+pub struct EngineExit;
+
+impl ExitSource for EngineExit {
+    fn contents(&self, cx: &mut App) -> ExitContents {
+        let unavailable = ExitContents {
+            unavailable: true,
+            ..Default::default()
+        };
+        recording::with_engine(cx, |e| {
+            if e.rec.service.is_storage_maintenance_active() {
+                return unavailable.clone();
+            }
+            let Ok(status) = e.rec.service.status() else {
+                return unavailable.clone();
+            };
+            match tw_store::profile_overview::incomplete_homework(
+                e.store,
+                &status.profiles,
+                recording::now_ms() as f64,
+            ) {
+                Ok(profiles) => ExitContents {
+                    profiles,
+                    active: Some(status.active_profile_id).filter(|s| !s.is_empty()),
+                    unavailable: false,
+                },
+                Err(err) => {
+                    eprintln!("[EXIT] 종료 안내의 프로필 숙제 조회 오류: {err}");
+                    unavailable.clone()
+                }
+            }
+        })
+        .unwrap_or(unavailable)
+    }
+}
+
+fn contents(cx: &mut App) -> ExitContents {
+    match cx.try_global::<ExitSourceHandle>().map(|h| h.0.clone()) {
+        Some(source) => source.contents(cx),
+        None => EngineExit.contents(cx),
+    }
+}
+
+pub fn enabled(cx: &App) -> bool {
+    DeviceSettings::get(cx, ENABLED_KEY).and_then(|v| v.as_bool()) == Some(true)
+}
+
+/// 게임 창이 사라지면 안내 창을 띄운다.
+pub fn init(cx: &mut App) {
+    let model = GameModel::global(cx);
+    cx.subscribe(&model, |_, event: &GameEvent, cx| {
+        if matches!(event, GameEvent::Lost) {
+            cx.defer(show);
+        }
+    })
+    .detach();
+}
+
+/// 켜져 있으면 안내 창을 띄우거나 내용을 새로 읽는다.
+pub fn show(cx: &mut App) {
+    if !enabled(cx) {
+        return;
+    }
+    if let Err(e) = WindowRegistry::open_with::<ExitView>(ID, cx, |v, window, cx| {
+        v.refresh(cx);
+        window.activate_window();
+    }) {
+        eprintln!("[EXIT] 게임 종료 안내를 띄우지 못했습니다: {e:#}");
+    }
+}
+
+pub struct GameExitReminder;
+
+impl Feature for GameExitReminder {
+    fn id(&self) -> FeatureId {
+        ID
+    }
+    fn title(&self) -> &'static str {
+        "게임 종료 안내"
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+                None,
+                size(px(500.), px(560.)),
+                cx,
+            ))),
+            titlebar: Some(TitlebarOptions {
+                title: Some("TWeak 게임 종료 안내".into()),
+                ..Default::default()
+            }),
+            is_resizable: false,
+            ..Default::default()
+        };
+        let (handle, _) =
+            gpui_kit::open_window(options, cx, |_, cx| cx.new(ExitView::new))?;
+        Ok(handle)
+    }
+}
+
+pub struct ExitView {
+    pub contents: ExitContents,
+    pub message: String,
+    /// 보고 있는 프로필
+    pub selected: Option<String>,
+    scroll: ScrollHandle,
+}
+
+impl ExitView {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        let mut view = Self {
+            contents: ExitContents::default(),
+            message: String::new(),
+            selected: None,
+            scroll: ScrollHandle::new(),
+        };
+        view.refresh(cx);
+        view
+    }
+
+    /// 문구와 숙제를 새로 읽는다. 보던 프로필이 남아 있으면 그대로 본다.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        let saved = DeviceSettings::get(cx, MESSAGE_KEY);
+        self.message = game_exit::message(saved.as_ref().and_then(|v| v.as_str()));
+        self.contents = contents(cx);
+        self.selected = game_exit::pick(&self.contents, self.selected.as_deref())
+            .map(|i| self.contents.profiles[i].id.clone());
+        cx.notify();
+    }
+
+    pub fn select(&mut self, id: String, cx: &mut Context<Self>) {
+        self.selected = Some(id);
+        self.scroll.set_offset(point(px(0.), px(0.)));
+        cx.notify();
+    }
+}
+
+impl Render for ExitView {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = &self.contents;
+        let current = c
+            .profiles
+            .iter()
+            .find(|p| Some(&p.id) == self.selected.as_ref());
+        let empty = if c.unavailable {
+            Some(UNAVAILABLE)
+        } else if c.profiles.is_empty() {
+            Some(NO_PROFILES)
+        } else if current.is_some_and(|p| p.tasks.is_empty()) {
+            Some(NO_TASKS)
+        } else {
+            None
+        };
+        let show_tabs = !c.unavailable && !c.profiles.is_empty();
+        let mut tabs = div().flex().flex_wrap().gap(px(6.));
+        if show_tabs {
+            for (i, p) in c.profiles.iter().enumerate() {
+                let selected = Some(&p.id) == self.selected.as_ref();
+                let id = p.id.clone();
+                tabs = tabs.child(
+                    div()
+                        .id(("exit-tab", i))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .px(px(10.))
+                        .py(px(4.))
+                        .rounded(px(8.))
+                        .cursor_pointer()
+                        .text_size(px(12.))
+                        .border_1()
+                        .when(selected, |d| {
+                            d.bg(alpha(tw::VIOLET_500, 0.25))
+                                .border_color(alpha(tw::VIOLET_500, 0.6))
+                                .text_color(rgb(tw::VIOLET_300))
+                                .font_weight(FontWeight::BOLD)
+                        })
+                        .when(!selected, |d| {
+                            d.border_color(alpha(tw::WHITE, 0.1))
+                                .text_color(rgb(tw::SLATE_300))
+                        })
+                        .child(p.name.clone())
+                        .when(game_exit::needs_server(c, i), |d| {
+                            d.child(
+                                div()
+                                    .text_size(px(10.))
+                                    .text_color(rgb(tw::SLATE_400))
+                                    .child(game_exit::server_name(p.server)),
+                            )
+                        })
+                        .child(
+                            div()
+                                .px(px(5.))
+                                .rounded(px(6.))
+                                .bg(alpha(tw::WHITE, 0.08))
+                                .text_size(px(10.))
+                                .child(p.tasks.len().to_string()),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| this.select(id.clone(), cx)))
+                        .test_support(),
+                );
+            }
+        }
+        let tasks = current
+            .filter(|_| show_tabs)
+            .map(|p| p.tasks.clone())
+            .unwrap_or_default();
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .p(px(18.))
+            .bg(rgb(0x0f121e))
+            .text_color(rgb(tw::SLATE_200))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(icon("log-out", 20., tw::VIOLET_400))
+                    .child(
+                        div()
+                            .text_size(px(18.))
+                            .font_weight(FontWeight::BLACK)
+                            .child("게임 종료 안내"),
+                    ),
+            )
+            .child(
+                div()
+                    .id("exit-message")
+                    .p(px(12.))
+                    .rounded(px(10.))
+                    .bg(alpha(tw::WHITE, 0.05))
+                    .text_size(px(14.))
+                    .whitespace_normal()
+                    .child(self.message.clone())
+                    .test_support(),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_400))
+                    .child(icon("list-checks", 14., tw::SLATE_400))
+                    .child("프로필별 남은 숙제"),
+            )
+            .when(show_tabs, |d| d.child(tabs))
+            .when_some(current.filter(|_| show_tabs), |d, p| {
+                d.child(
+                    div()
+                        .id("exit-summary")
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(game_exit::summary(p))
+                        .test_support(),
+                )
+            })
+            .child(
+                div()
+                    .id("exit-tasks")
+                    .track_scroll(&self.scroll)
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .when_some(empty, |d, text| {
+                        d.child(
+                            div()
+                                .id("exit-empty")
+                                .p(px(10.))
+                                .text_size(px(12.))
+                                .text_color(rgb(tw::SLATE_400))
+                                .child(text)
+                                .test_support(),
+                        )
+                    })
+                    .children(tasks.into_iter().enumerate().map(|(i, t)| {
+                        let weekly = t.period == "weekly";
+                        div()
+                            .id(("exit-task", i))
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .px(px(10.))
+                            .py(px(6.))
+                            .rounded(px(8.))
+                            .bg(alpha(tw::WHITE, 0.04))
+                            .child(div().size(px(8.)).rounded_full().bg(rgb(if weekly {
+                                tw::VIOLET_400
+                            } else {
+                                0x5eead4
+                            })))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_size(px(10.))
+                                            .text_color(rgb(tw::SLATE_400))
+                                            .child(t.meta()),
+                                    )
+                                    .child(div().text_size(px(13.)).truncate().child(t.name)),
+                            )
+                            .test_support()
+                    })),
+            )
+            .child(
+                div().flex().justify_center().child(
+                    button("exit-confirm", "확인했습니다", true)
+                        .on_click(|_, window, _| window.remove_window())
+                        .test_support(),
+                ),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{App, AppContext as _, TestAppContext};
+    use serde_json::json;
+    use tw_core::game_exit::{ExitContents, ExitProfile, ExitTask};
+
+    use super::{ExitSource, ExitSourceHandle, ExitView, ID};
+    use crate::device_settings::DeviceSettings;
+    use crate::window_registry::WindowRegistry;
+
+    struct Fake;
+    impl ExitSource for Fake {
+        fn contents(&self, _: &mut App) -> ExitContents {
+            let task = |name: &str, period: &str| ExitTask {
+                name: name.into(),
+                category: "던전".into(),
+                period: period.into(),
+            };
+            ExitContents {
+                profiles: vec![
+                    ExitProfile {
+                        id: "a".into(),
+                        name: "철수".into(),
+                        server: Some(7),
+                        tasks: vec![task("골고다", "daily"), task("주간 토벌", "weekly")],
+                    },
+                    ExitProfile {
+                        id: "b".into(),
+                        name: "영희".into(),
+                        server: Some(16),
+                        tasks: Vec::new(),
+                    },
+                ],
+                active: Some("b".into()),
+                unavailable: false,
+            }
+        }
+    }
+
+    #[gpui_kit::test]
+    fn shows_on_game_exit_only_when_enabled(cx: &mut TestAppContext) {
+        let dir = std::env::temp_dir().join(format!("tw-game-exit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::recording::init_without_engine(cx);
+            DeviceSettings::init(&dir, cx);
+            WindowRegistry::init(cx);
+            let mut registry = crate::feature::FeatureRegistry::default();
+            registry.register(super::GameExitReminder);
+            cx.set_global(registry);
+            cx.set_global(ExitSourceHandle(Rc::new(Fake)));
+            // 꺼져 있으면 띄우지 않는다.
+            super::show(cx);
+            assert!(!cx.global::<WindowRegistry>().is_open(ID));
+            DeviceSettings::set(cx, super::ENABLED_KEY, Some(json!(true))).unwrap();
+            DeviceSettings::set(cx, super::MESSAGE_KEY, Some(json!("거래게시판 확인!"))).unwrap();
+            super::show(cx);
+            assert!(cx.global::<WindowRegistry>().is_open(ID));
+        });
+        let handle = cx.update(|cx| cx.windows().into_iter().last()).unwrap();
+        let read = |cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                let mut out = None;
+                WindowRegistry::open_with::<ExitView>(ID, cx, |v, _, _| {
+                    out = Some((v.message.clone(), v.selected.clone()))
+                })
+                .unwrap();
+                out.unwrap()
+            })
+        };
+        // 마지막에 쓴 프로필(영희)을 먼저 보고, 남은 숙제가 없다고 알린다.
+        assert_eq!(read(cx), ("거래게시판 확인!".into(), Some("b".into())));
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find("exit-empty").is_some());
+            assert!(window.try_find(("exit-tab", 1usize)).is_some());
+            window.click(("exit-tab", 0usize), cx);
+            window.render_frame(cx);
+            assert!(window.try_find("exit-empty").is_none());
+            assert!(window.try_find(("exit-task", 1usize)).is_some());
+        })
+        .unwrap();
+        // 다시 종료되면 보던 프로필을 지키고 문구를 새로 읽는다.
+        cx.update(|cx| {
+            DeviceSettings::set(cx, super::MESSAGE_KEY, Some(json!(""))).unwrap();
+            super::show(cx);
+        });
+        assert_eq!(
+            read(cx),
+            (tw_core::game_exit::DEFAULT_MESSAGE.into(), Some("a".into()))
+        );
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            window.click("exit-confirm", cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        assert!(cx.update(|cx| !cx.global::<WindowRegistry>().is_open(ID)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

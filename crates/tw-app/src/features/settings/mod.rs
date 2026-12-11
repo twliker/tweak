@@ -99,6 +99,8 @@ pub struct SettingsView {
     pub log_path: Entity<InputState>,
     /// 브라우저 오버레이 홈 주소
     pub home_url: Entity<InputState>,
+    /// 게임 종료 안내 문구
+    pub exit_message: Entity<InputState>,
     data_dir: Option<PathBuf>,
     /// 본문 스크롤 (기능별 상세 설정에서 묶음으로 옮길 때)
     pub scroll: ScrollHandle,
@@ -227,6 +229,15 @@ impl SettingsView {
             s.set_value(current, window, cx);
             s
         });
+        let saved_exit = DeviceSettings::get(cx, tw_core::game_exit::MESSAGE_KEY)
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default();
+        let exit_message = cx.new(|cx| {
+            let mut s = InputState::new(window, cx)
+                .placeholder("예: 일일퀘스트 했나요? 거래게시판 확인했나요?");
+            s.set_value(saved_exit, window, cx);
+            s
+        });
         let home = crate::features::browser_overlay::config(cx).home_url;
         let home_url = cx.new(|cx| {
             let mut s =
@@ -275,6 +286,7 @@ impl SettingsView {
             profile: Ok(None),
             log_path,
             home_url,
+            exit_message,
             data_dir: crate::import_host::host(cx).map(|h| h.data_dir()),
             scroll: ScrollHandle::new(),
             flash: Default::default(),
@@ -627,6 +639,30 @@ impl SettingsView {
             }
             Err(e) => self.message = Some((e.to_string().into(), true)),
         }
+        cx.notify();
+    }
+
+    /// 단축키를 해제한다 (빈 값으로 저장, 기존 설정 창의 지우기).
+    pub fn unbind_hotkey(&mut self, action: HotkeyAction, cx: &mut Context<Self>) {
+        self.stop_capture(cx);
+        AppSettings::update(cx, |s| s.hotkeys = tw_core::unbind(&s.hotkeys, action));
+        self.message = Some((
+            format!("'{}' 단축키를 해제했습니다.", action.label()).into(),
+            false,
+        ));
+        cx.notify();
+    }
+
+    /// 게임 종료 안내 문구 저장 (비우면 기본 문구).
+    pub fn save_exit_message(&mut self, cx: &mut Context<Self>) {
+        let text = self.exit_message.read(cx).value().trim().to_string();
+        let value = (!text.is_empty()).then_some(Value::String(text));
+        self.message = Some(
+            match DeviceSettings::set(cx, tw_core::game_exit::MESSAGE_KEY, value) {
+                Ok(()) => ("종료 안내 문구를 저장했습니다.".into(), false),
+                Err(e) => (e.into(), true),
+            },
+        );
         cx.notify();
     }
 

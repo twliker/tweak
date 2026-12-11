@@ -225,7 +225,7 @@ struct OverlayFrame<V> {
     /// 마지막으로 옮긴 위치 (같은 위치면 다시 옮기지 않음)
     placed: Option<Rect>,
     drag: Option<Drag>,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl<V: Render> OverlayFrame<V> {
@@ -256,6 +256,10 @@ impl<V: Render> OverlayFrame<V> {
         let settings = cx.observe_global::<AppSettings>(|this, cx| this.follow(cx));
         let device =
             cx.observe_global::<crate::device_settings::DeviceSettings>(|this, cx| this.resize(cx));
+        // 전체 창 숨기기·복원
+        cx.default_global::<crate::all_windows::AllWindows>();
+        let hidden =
+            cx.observe_global::<crate::all_windows::AllWindows>(|this, cx| this.follow(cx));
         let mut frame = Self {
             spec,
             size_source,
@@ -266,7 +270,7 @@ impl<V: Render> OverlayFrame<V> {
             visible: true,
             placed: None,
             drag: None,
-            _subscriptions: [game, settings, device],
+            _subscriptions: [game, settings, device, hidden],
         };
         frame.follow(cx);
         frame
@@ -284,7 +288,7 @@ impl<V: Render> OverlayFrame<V> {
             self.hide();
             return;
         };
-        if game.minimized {
+        if game.minimized || crate::all_windows::hidden(cx) {
             self.hide();
             return;
         }

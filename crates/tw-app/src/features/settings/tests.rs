@@ -906,3 +906,51 @@ fn app_behavior_options_and_quick_search(cx: &mut TestAppContext) {
             .is_open(crate::features::buff_timer::ID)
     }));
 }
+
+#[gpui_kit::test]
+fn unbinds_hotkeys_and_sets_exit_reminder(cx: &mut TestAppContext) {
+    let s = setup(cx, "unbind");
+    let (handle, view) = open(cx);
+    click(cx, handle, &["tab-hotkeys", "unbind-toggle_dock"]);
+    assert_eq!(saved_dock(&s.hotkeys).as_deref(), None);
+    let hotkeys = cx.update(|cx| AppSettings::get(cx).hotkeys.clone());
+    assert!(!hotkeys.iter().any(|(a, _)| *a == HotkeyAction::ToggleDock));
+    assert!(
+        hotkeys
+            .iter()
+            .any(|(a, _)| *a == HotkeyAction::ToggleContentsChecker)
+    );
+    assert!(
+        !hotkeys
+            .iter()
+            .any(|(a, _)| *a == HotkeyAction::ToggleAllWindows)
+    );
+
+    // 게임 종료 리마인더: 켜기와 문구
+    click(
+        cx,
+        handle,
+        &["tab-general", "toggle-gameExitReminderEnabled"],
+    );
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.exit_message
+                .update(cx, |s, cx| s.set_value("  거래게시판 확인!  ", window, cx))
+        });
+    })
+    .unwrap();
+    click(cx, handle, &["exit-message-save"]);
+    let d = device(cx);
+    assert_eq!(d["gameExitReminderEnabled"], json!(true));
+    assert_eq!(d["gameExitReminderMessage"], json!("거래게시판 확인!"));
+    // 비우면 지운다 (기본 문구)
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.exit_message
+                .update(cx, |s, cx| s.set_value("", window, cx))
+        });
+    })
+    .unwrap();
+    click(cx, handle, &["exit-message-save"]);
+    assert!(!device(cx).contains_key("gameExitReminderMessage"));
+}
