@@ -1275,6 +1275,54 @@ pub fn loot_history(list: &[DatedAmount], items: &[ContentItem]) -> LootHistory 
     }
 }
 
+/// 득템 기록의 품목별 합계 칸 높이 (기존 `loot-split-pane.ts`).
+///
+/// 위 칸(품목별 합계)과 아래 칸(일자별 기록) 사이 구분선을 끌면 위 칸 높이가 바뀐다. 위에는 최소 한 줄,
+/// 아래에는 목록을 볼 최소 높이를 남긴다. 값은 이 PC 화면 전용(도구 저장소)이고 일지·동기화에 넣지 않는다.
+pub mod loot_split {
+    /// 기존 `localStorage` 키 (백업 가져오기와 맞춘다)
+    pub const KEY: &str = "tw-overlay:diary-loot-summary-height:v1";
+    pub const DEFAULT: f32 = 158.;
+    pub const MIN_SUMMARY: f32 = 92.;
+    pub const MIN_DAILY: f32 = 210.;
+    pub const STEP: f32 = 16.;
+
+    /// 요청 높이를 칸 높이(`container`, 모르면 0)에 맞춘다.
+    pub fn clamp(requested: f32, container: f32, resizer: f32) -> f32 {
+        let wanted = if requested.is_finite() {
+            requested.round()
+        } else {
+            DEFAULT
+        };
+        if !container.is_finite() || container <= 0. {
+            return wanted.max(MIN_SUMMARY);
+        }
+        let max = MIN_SUMMARY.max((container - resizer.max(0.) - MIN_DAILY).floor());
+        wanted.max(MIN_SUMMARY).min(max)
+    }
+
+    /// 저장 값 읽기 (없거나 숫자가 아니면 기본값)
+    pub fn parse(saved: Option<&str>) -> f32 {
+        saved
+            .and_then(|s| s.trim().parse::<f32>().ok())
+            .filter(|v| v.is_finite())
+            .unwrap_or(DEFAULT)
+    }
+
+    /// 구분선에 초점이 있을 때 키 (↑↓ 한 칸, PageUp/Down 네 칸, Home 최소, End 최대)
+    pub fn key_target(key: &str, current: f32) -> Option<f32> {
+        Some(match key {
+            "up" => current - STEP,
+            "down" => current + STEP,
+            "pageup" => current - STEP * 4.,
+            "pagedown" => current + STEP * 4.,
+            "home" => MIN_SUMMARY,
+            "end" => f32::MAX,
+            _ => return None,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1361,5 +1409,24 @@ mod tests {
                 "11.30 - 12.06".into()
             )
         );
+    }
+
+    #[test]
+    fn loot_split_rules() {
+        use super::loot_split::*;
+        assert_eq!(clamp(158., 0., 8.), 158.);
+        assert_eq!(clamp(10., 0., 8.), MIN_SUMMARY);
+        assert_eq!(clamp(f32::NAN, 600., 8.), DEFAULT);
+        assert_eq!(clamp(1000., 600., 8.), 382.);
+        assert_eq!(clamp(1000., 250., 8.), MIN_SUMMARY);
+        assert_eq!(clamp(200.4, 600., 8.), 200.);
+        assert_eq!(parse(Some("240")), 240.);
+        assert_eq!(parse(Some("x")), DEFAULT);
+        assert_eq!(parse(None), DEFAULT);
+        assert_eq!(key_target("up", 158.), Some(142.));
+        assert_eq!(key_target("pagedown", 158.), Some(222.));
+        assert_eq!(key_target("home", 300.), Some(MIN_SUMMARY));
+        assert_eq!(clamp(key_target("end", 158.).unwrap(), 600., 8.), 382.);
+        assert_eq!(key_target("a", 1.), None);
     }
 }

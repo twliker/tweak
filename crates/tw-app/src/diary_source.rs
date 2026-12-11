@@ -11,15 +11,18 @@ use std::rc::Rc;
 
 use gpui_kit::{App, Global};
 use serde_json::Value;
+use tw_core::diary_export::{self, ExportRow, ExportSnapshot};
 use tw_core::local_time::days_from_civil;
 use tw_store::checklist::{Character, calculate_diary_homework_stats};
 use tw_store::diary::{
-    ActivityKind, DiaryData, DiaryDb, DiaryEntry, LootHistoryRow, MonthlyStatistics,
-    MonthlySummary, ProfileFilter, WeeklyTotals,
+    ActivityKind, ArchivedProfile, DiaryData, DiaryDb, DiaryEntry, LootHistoryRow,
+    MonthlyStatistics, MonthlySummary, ProfileFilter, WeeklyTotals,
 };
 use tw_store::profiles::ProfileStore;
 
 pub type Result<T> = std::result::Result<T, String>;
+
+const UNSUPPORTED: &str = "이 저장소에서는 할 수 없습니다.";
 
 pub trait DiarySource {
     /// `cutoff`(YYYY-MM-DD)보다 이전 일지를 지운다 (보관 기간 정리). 저장소가 없으면 하지 않는다.
@@ -52,6 +55,18 @@ pub trait DiarySource {
         profile: Option<&str>,
     ) -> Result<i64>;
     fn remove_activity(&self, id: i64) -> Result<bool>;
+    /// 기간 내보내기 자료 (조회 범위 이름은 화면이 붙인다).
+    fn export(&self, _start: &str, _end: &str, _filter: &ProfileFilter) -> Result<ExportSnapshot> {
+        Err(UNSUPPORTED.into())
+    }
+    /// 정리할 이전 프로필 기록
+    fn archived_profiles(&self) -> Result<Vec<ArchivedProfile>> {
+        Ok(Vec::new())
+    }
+    /// 이전 프로필 기록을 미배정으로 옮기고 남은 목록을 돌려준다.
+    fn ignore_archived_profile(&self, _id: &str) -> Result<Vec<ArchivedProfile>> {
+        Err(UNSUPPORTED.into())
+    }
 }
 
 pub struct DiarySourceHandle(pub Rc<dyn DiarySource>);
@@ -227,5 +242,42 @@ impl DiarySource for StoreDiary {
             return Ok(false);
         }
         self.db.remove_manual_activity_log_by_id(id).map_err(err)
+    }
+
+    fn export(&self, start: &str, end: &str, filter: &ProfileFilter) -> Result<ExportSnapshot> {
+        diary_export::validate_range(start, end)?;
+        self.check_filter(filter)?;
+        let s = self
+            .db
+            .diary_export_snapshot(start, end, NO_KEYWORDS, filter, (self.now_ms)())
+            .map_err(err)?;
+        Ok(ExportSnapshot {
+            start: s.start,
+            end: s.end,
+            rows: s
+                .rows
+                .into_iter()
+                .map(|r| ExportRow {
+                    date: r.date,
+                    time: r.time,
+                    kind: r.kind.to_string(),
+                    content: r.content,
+                    amount: r.amount,
+                })
+                .collect(),
+            total_seed: s.total_seed,
+            legacy_gold_review_seed: s.legacy_gold_review_seed,
+            profile_label: None,
+        })
+    }
+
+    fn archived_profiles(&self) -> Result<Vec<ArchivedProfile>> {
+        self.db.archived_profiles().map_err(err)
+    }
+
+    fn ignore_archived_profile(&self, id: &str) -> Result<Vec<ArchivedProfile>> {
+        self.db
+            .reclassify_archived_profile(id, (self.now_ms)())
+            .map_err(err)
     }
 }

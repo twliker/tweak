@@ -4,7 +4,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::diary_view::safe_asset_path;
 
-use super::{DiaryView, ReadPart, Scope, Tab, log_tab, loot_tab, stats_tab};
+use super::{DiaryView, ReadPart, Scope, Tab, dialogs, log_tab, loot_tab, stats_tab};
 use crate::assets::asset_file;
 use crate::icons::icon_path;
 use crate::recording::RecordingModel;
@@ -142,6 +142,23 @@ fn scope_bar(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyElement
                     .text_color(rgb(tw::SLATE_500))
                     .child(note),
             )
+            .child(
+                div()
+                    .id("archives-open")
+                    .px(px(10.))
+                    .py(px(4.))
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(alpha(tw::SLATE_700, 0.6))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_400))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(alpha(tw::SLATE_800, 0.8)))
+                    .child("이전 프로필 정리")
+                    .on_click(cx.listener(|this, _, _, cx| this.open_archives(cx)))
+                    .test_support(),
+            )
             .into_any_element(),
     )
 }
@@ -245,6 +262,23 @@ pub fn render_root(
                         .text_color(rgb(tw::SLATE_500))
                         .child("Adventure Log"),
                 ),
+        )
+        .child(div().flex_1())
+        .child(dialogs::export_button(cx))
+        .child(
+            div()
+                .id("data-settings")
+                .size(px(32.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(8.))
+                .cursor_pointer()
+                .hover(|s| s.bg(rgb(tw::SLATE_800)))
+                .child(icon("database", 18., tw::SLATE_400))
+                .on_click(cx.listener(|_, _, _, cx| open_retention_settings(cx)))
+                .tooltip_text("모험일지 보관 설정".into())
+                .test_support(),
         );
     let error = (!view.read_errors.is_empty()).then(|| {
         div()
@@ -301,7 +335,10 @@ pub fn render_root(
         Tab::Loot => loot_tab::render(view, window, cx),
     };
     let _ = ReadPart::Month;
+    let export = dialogs::render_export(view, cx);
+    let archives = dialogs::render_archives(view, cx);
     div()
+        .relative()
         .size_full()
         .flex()
         .flex_col()
@@ -320,5 +357,25 @@ pub fn render_root(
                 .child(rail)
                 .child(div().flex_1().min_w_0().h_full().child(body)),
         )
+        .children(export)
+        .children(archives)
         .into_any_element()
+}
+
+/// 설정 창의 "모험 일지 데이터 보관"으로 간다 (기존 `openDataSettingsDirect`).
+fn open_retention_settings(cx: &mut App) {
+    use crate::features::settings::{self, Jump, SettingsView, Tab as SettingsTab};
+    let result = crate::window_registry::WindowRegistry::open_with::<SettingsView>(
+        settings::ID,
+        cx,
+        |v, _, cx| {
+            v.jump(
+                Jump::Section(SettingsTab::Data, "모험 일지 데이터 보관"),
+                cx,
+            )
+        },
+    );
+    if let Err(e) = result {
+        eprintln!("[모험 일지] 설정 창을 열지 못했습니다: {e}");
+    }
 }

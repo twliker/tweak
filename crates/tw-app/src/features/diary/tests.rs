@@ -316,3 +316,237 @@ fn without_engine_shows_reason(cx: &mut TestAppContext) {
         assert!(v.detail.is_none());
     });
 }
+
+fn set_text(
+    handle: WindowHandle<DiaryView>,
+    cx: &mut TestAppContext,
+    pick: impl Fn(&DiaryView) -> Entity<gpui_kit::component::input::InputState>,
+    text: &str,
+) {
+    let text = text.to_string();
+    handle
+        .update(cx, |view, window, cx| {
+            pick(view).update(cx, |s, cx| s.set_value(text.clone(), window, cx));
+        })
+        .unwrap();
+}
+
+#[gpui_kit::test]
+fn exports_checked_range_to_html(cx: &mut TestAppContext) {
+    setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("export-open", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("export-dialog").is_some());
+        assert!(window.try_find("export-start").is_some());
+    })
+    .unwrap();
+    view.read_with(cx, |v, cx| {
+        let d = v.export.as_ref().unwrap();
+        assert_eq!(d.start.read(cx).value().to_string(), "2026-12-01");
+        assert_eq!(d.end.read(cx).value().to_string(), "2026-12-05");
+        assert!(v.export_ready(cx).is_none());
+    });
+
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("export-preview", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("export-status").is_some());
+    })
+    .unwrap();
+    view.read_with(cx, |v, cx| {
+        let (text, error) = v.export.as_ref().unwrap().status.clone().unwrap();
+        assert!(!error);
+        assert_eq!(
+            text,
+            "1건 · 총수익 1,000 SEED. 확인한 기록을 파일로 저장합니다."
+        );
+        assert!(v.export_ready(cx).is_some());
+    });
+
+    let root = std::env::temp_dir().join(format!("tweak-diary-export-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("일지");
+    view.update(cx, |v, cx| v.save_export(&path, cx));
+    let html = std::fs::read_to_string(root.join("일지.html")).unwrap();
+    assert!(html.contains("[자동] 판매 (+1,000 시드)"));
+    assert!(html.contains("<td>1,000 SEED</td>"));
+    view.read_with(cx, |v, _| {
+        let (text, error) = v.export.as_ref().unwrap().status.clone().unwrap();
+        assert!(!error);
+        assert!(text.starts_with("저장했습니다."));
+    });
+
+    // 기간을 바꾸면 다시 확인해야 저장할 수 있다.
+    set_text(
+        handle,
+        cx,
+        |v| v.export.as_ref().unwrap().end.clone(),
+        "2026-12-02",
+    );
+    view.update(cx, |v, cx| {
+        assert!(v.export_ready(cx).is_none());
+        v.save_export(&root.join("또"), cx);
+        assert_eq!(
+            v.export.as_ref().unwrap().status.clone().unwrap(),
+            ("먼저 기록을 확인해 주세요.".to_string(), true)
+        );
+        v.preview_export(cx);
+        assert!(
+            v.export
+                .as_ref()
+                .unwrap()
+                .status
+                .clone()
+                .unwrap()
+                .0
+                .starts_with("0건 · 총수익 0 SEED")
+        );
+    });
+    assert!(!root.join("또.html").exists());
+    std::fs::remove_dir_all(&root).unwrap();
+
+    // 잘못된 기간
+    set_text(
+        handle,
+        cx,
+        |v| v.export.as_ref().unwrap().start.clone(),
+        "2026-12-09",
+    );
+    view.update(cx, |v, cx| {
+        v.preview_export(cx);
+        assert_eq!(
+            v.export.as_ref().unwrap().status.clone().unwrap(),
+            ("시작일과 종료일을 확인해 주세요.".to_string(), true)
+        );
+        assert!(v.export_ready(cx).is_none());
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("export-close", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("export-dialog").is_none());
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn archived_profile_records_move_to_unassigned(cx: &mut TestAppContext) {
+    let db = setup(cx);
+    db.connection()
+        .execute_batch(
+            "INSERT INTO play_profiles(id,name,created_at,deleted_at) VALUES ('gone','부캐',1,5);
+             INSERT OR IGNORE INTO diaries(date) VALUES('2026-12-04');
+             INSERT INTO activity_logs(date,type,content,time,amount,source,profile_id) VALUES
+               ('2026-12-04','calc','부캐 판매','10:00:00',300,'manual','gone'),
+               ('2026-12-04','calc','부캐 판매','11:00:00',200,'manual','gone');",
+        )
+        .unwrap();
+    let (handle, view) = open(cx);
+    view.update(cx, |v, cx| v.open_archives(cx));
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find(("archive-item", 0usize)).is_some());
+        window.click(("archive-ignore", 0usize), cx);
+        window.render_frame(cx);
+        assert!(window.try_find("archive-cancel").is_some());
+        window.click("archive-cancel", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("archive-move").is_none());
+        window.click(("archive-ignore", 0usize), cx);
+        window.render_frame(cx);
+        window.click("archive-move", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("archives-empty").is_some());
+        assert!(window.try_find("archives-status").is_some());
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.scope, super::Scope::Unassigned);
+        assert_eq!(
+            v.archives.as_ref().unwrap().status.as_deref(),
+            Some("2건을 미배정 기록으로 옮겼습니다.")
+        );
+    });
+    let unassigned = db.archived_profiles().unwrap();
+    assert!(unassigned.is_empty());
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("archives-close", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("archives-dialog").is_none());
+    })
+    .unwrap();
+}
+
+#[gpui_kit::test]
+fn loot_summary_height_drags_and_saves(cx: &mut TestAppContext) {
+    use crate::tool_store::{MemoryToolStore, ToolStoreHandle};
+    use tw_core::diary_view::loot_split;
+    setup(cx);
+    let tools = Rc::new(MemoryToolStore::default());
+    tools
+        .values
+        .borrow_mut()
+        .insert(loot_split::KEY.into(), "180".into());
+    cx.update(|cx| cx.set_global(ToolStoreHandle(tools.clone())));
+    let (handle, view) = open(cx);
+    view.read_with(cx, |v, _| assert_eq!(v.loot_split.height, 180.));
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("tab-loot", cx);
+        window.render_frame(cx);
+        window.render_frame(cx);
+        let pane = window.find("loot-summary-pane").bounds();
+        assert_eq!(f32::from(pane.size.height), 180.);
+        let r = window.find("loot-pane-resizer").bounds();
+        let from = r.center();
+        window.drag(from, gpui_kit::point(from.x, from.y + px(60.)), cx);
+        window.render_frame(cx);
+        let pane = window.find("loot-summary-pane").bounds();
+        assert_eq!(f32::from(pane.size.height), 240.);
+    })
+    .unwrap();
+    assert_eq!(
+        tools
+            .values
+            .borrow()
+            .get(loot_split::KEY)
+            .map(String::as_str),
+        Some("240")
+    );
+    // 아래 칸 최소 높이를 넘겨 끌 수 없다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        let from = window.find("loot-pane-resizer").bounds().center();
+        window.drag(from, gpui_kit::point(from.x, from.y + px(2000.)), cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        let container = v.loot_split.container.get();
+        assert!(container > 0.);
+        assert_eq!(
+            v.loot_split.height,
+            (container - 8. - loot_split::MIN_DAILY).floor()
+        );
+    });
+    // 구분선에 초점을 두고 Home을 누르면 최소 높이.
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("loot-pane-resizer", cx);
+        window.press("home", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.loot_split.height, loot_split::MIN_SUMMARY)
+    });
+    assert_eq!(
+        tools
+            .values
+            .borrow()
+            .get(loot_split::KEY)
+            .map(String::as_str),
+        Some("92")
+    );
+}

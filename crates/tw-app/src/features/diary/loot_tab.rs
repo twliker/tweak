@@ -4,11 +4,103 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::diary_view::{LootHistory, LootPeriod, locale_number, shift_anchor};
 
+use std::cell::Cell;
+use std::rc::Rc;
+
+use tw_core::diary_view::loot_split;
+
 use super::DiaryView;
 use super::widgets::{icon, picture_or_icon, with_tooltip};
 use crate::theme::{alpha, tw};
 
+/// 구분선 두께
+const RESIZER: f32 = 8.;
+
+/// 품목별 합계 칸 높이 (기존 `loot-split-pane.ts`)
+pub struct LootSplit {
+    pub height: f32,
+    /// 마지막으로 잰 나눔 칸 높이 (모르면 0)
+    pub container: Rc<Cell<f32>>,
+    /// 끌기 시작 (마우스 y, 그때 높이)
+    drag: Option<(f32, f32)>,
+    pub focus: FocusHandle,
+}
+
+impl LootSplit {
+    pub fn load(cx: &mut Context<DiaryView>) -> Self {
+        let saved = crate::tool_store::store(cx).get(loot_split::KEY);
+        Self {
+            height: loot_split::parse(saved.as_deref()),
+            container: Rc::new(Cell::new(0.)),
+            drag: None,
+            focus: cx.focus_handle(),
+        }
+    }
+}
+
+/// 끌기 중인 값의 표지
+pub struct LootSplitDrag;
+
+struct NoPreview;
+impl Render for NoPreview {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
 impl DiaryView {
+    /// 높이를 칸에 맞춰 바꾼다. `persist`면 이 PC에 저장한다.
+    pub fn set_loot_summary_height(
+        &mut self,
+        requested: f32,
+        persist: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let split = &mut self.loot_split;
+        split.height = loot_split::clamp(requested, split.container.get(), RESIZER);
+        if persist {
+            let value = format!("{}", split.height.round() as i64);
+            if let Err(e) =
+                crate::tool_store::store(cx).apply(&[(loot_split::KEY.to_string(), Some(value))])
+            {
+                // 저장하지 못해도 지금 창의 끌기는 그대로 쓴다.
+                eprintln!("[모험 일지] 득템 칸 높이를 저장하지 못했습니다: {e}");
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn begin_loot_drag(&mut self, y: f32) {
+        self.loot_split.drag = Some((y, self.loot_split.height));
+    }
+
+    pub fn drag_loot(&mut self, y: f32, container: f32, cx: &mut Context<Self>) {
+        let Some((start_y, start_h)) = self.loot_split.drag else {
+            return;
+        };
+        if container > 0. {
+            self.loot_split.container.set(container);
+        }
+        self.set_loot_summary_height(start_h + (y - start_y), false, cx);
+    }
+
+    pub fn end_loot_drag(&mut self, cx: &mut Context<Self>) {
+        if self.loot_split.drag.take().is_some() {
+            let h = self.loot_split.height;
+            self.set_loot_summary_height(h, true, cx);
+        }
+    }
+
+    pub fn loot_split_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        match loot_split::key_target(key, self.loot_split.height) {
+            Some(h) => {
+                self.set_loot_summary_height(h, true, cx);
+                true
+            }
+            None => false,
+        }
+    }
+
     pub fn set_loot_period(&mut self, period: LootPeriod) {
         if self.loot_period != period {
             self.loot_period = period;
@@ -370,6 +462,44 @@ pub fn render(
         .child(div().flex_1().child("아이템명"))
         .child(div().w(px(100.)).text_right().child("수량"));
 
+    let container = view.loot_split.container.clone();
+    let height = loot_split::clamp(view.loot_split.height, container.get(), RESIZER);
+    let resizer = div()
+        .id("loot-pane-resizer")
+        .h(px(RESIZER))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_row_resize()
+        .track_focus(&view.loot_split.focus)
+        .child(
+            div()
+                .w(px(48.))
+                .h(px(3.))
+                .rounded(px(2.))
+                .bg(rgb(tw::SLATE_700)),
+        )
+        .hover(|s| s.bg(alpha(tw::TEAL_500, 0.15)))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                window.focus(&this.loot_split.focus, cx);
+                this.begin_loot_drag(f32::from(e.position.y));
+            }),
+        )
+        .on_mouse_up(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| this.end_loot_drag(cx)),
+        )
+        .on_drag(LootSplitDrag, |_, _, _, cx| cx.new(|_| NoPreview))
+        .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
+            if this.loot_split_key(e.keystroke.key.as_str(), cx) {
+                cx.stop_propagation();
+            }
+        }))
+        .test_support();
+
     div()
         .size_full()
         .flex()
@@ -379,19 +509,39 @@ pub fn render(
         .child(
             div()
                 .id("loot-body")
+                .relative()
                 .flex_1()
                 .min_h_0()
-                .overflow_y_scroll()
                 .px(px(28.))
                 .pt(px(20.))
                 .pb(px(28.))
                 .flex()
                 .flex_col()
-                .gap(px(16.))
+                .on_drag_move::<LootSplitDrag>(cx.listener(
+                    |this, e: &DragMoveEvent<LootSplitDrag>, _, cx| {
+                        this.drag_loot(
+                            f32::from(e.event.position.y),
+                            f32::from(e.bounds.size.height),
+                            cx,
+                        )
+                    },
+                ))
+                .on_drop::<LootSplitDrag>(cx.listener(|this, _, _, cx| this.end_loot_drag(cx)))
+                .child(
+                    canvas(
+                        move |bounds, _, _| container.set(f32::from(bounds.size.height)),
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full(),
+                )
                 .child(
                     div()
                         .flex()
                         .flex_col()
+                        .flex_none()
                         .child(
                             div()
                                 .flex()
@@ -420,10 +570,22 @@ pub fn render(
                                         .test_support(),
                                 ),
                         )
-                        .child(summary),
+                        .child(
+                            div()
+                                .id("loot-summary-pane")
+                                .h(px(height))
+                                .overflow_y_scroll()
+                                .child(summary)
+                                .test_support(),
+                        ),
                 )
+                .child(div().my(px(4.)).child(resizer))
                 .child(
                     div()
+                        .id("loot-daily")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
                         .flex()
                         .flex_col()
                         .child(

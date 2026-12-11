@@ -20,6 +20,7 @@
 //! - 회귀: `tests/diary_golden.rs`, `tests/diary_core_golden.rs` (기존 diaryDb.ts를 실제 SQLite로 돌린 결과와 비교).
 
 mod activity;
+mod archive;
 mod completions;
 mod days;
 mod fees;
@@ -38,6 +39,7 @@ use rusqlite::{Connection, params};
 use tw_core::local_time::{FixedOffset, LocalOffset};
 
 pub use activity::ActivityKind;
+pub use archive::ArchivedProfile;
 pub use completions::{
     CompletionIdentity, ExclusionRange, LateHomeworkProgress, RestoredCycleRow, SyncedHomeworkLog,
 };
@@ -101,6 +103,8 @@ pub enum DiaryError {
     /// 기존 앱 최신 버전이 아닌 DB
     UnsupportedVersion(i64),
     InvalidFilter,
+    /// 사용자에게 그대로 보여 줄 거절 사유
+    Rejected(&'static str),
 }
 
 impl std::fmt::Display for DiaryError {
@@ -123,6 +127,7 @@ impl std::fmt::Display for DiaryError {
                 "기존 TW-Overlay를 최신 버전으로 한 번 실행한 뒤 다시 시도해 주세요 (DB 버전 {v})"
             ),
             DiaryError::InvalidFilter => f.write_str("조회할 프로필을 다시 선택하세요."),
+            DiaryError::Rejected(m) => f.write_str(m),
         }
     }
 }

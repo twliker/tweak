@@ -603,7 +603,7 @@ fn target_picker(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyEle
     )
 }
 
-fn small_button(
+pub(super) fn small_button(
     id: &'static str,
     label: String,
     hover: u32,

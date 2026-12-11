@@ -8,8 +8,11 @@
 //! - 득템 직접 기록은 `[득템] 이름 N개`(수량은 amount), SEED 기록은 `💰 수익|지출: 내용 (금액)`이고 금액에 부호를 붙여 저장한다.
 //! - 새 게임 기록이 생기면(기존 `diary-updated`) 보고 있는 달·날짜·주·통계·득템 기록을 다시 읽는다.
 //! - 표시 규칙은 `tw_core::diary_view`(기존 화면 스크립트와 골든 비교)를 쓴다.
-//! - 옮기지 않은 것: 기간 내보내기, 이전 프로필 기록 정리, 득템·보관 설정 바로가기(설정 묶음 8), 득템 기록 칸 높이 끌기.
+//! - 머리줄에서 기간 내보내기·일지 보관 설정을, 조회 범위 줄에서 이전 프로필 기록 정리를 연다(`dialogs`).
+//! - 득템 기록의 품목별 합계 칸 높이는 구분선을 끌거나 방향키로 바꾸고 이 PC에 저장한다(`loot_tab`).
+//! - 옮기지 않은 것: 득템 설정 바로가기(득템 키워드 설정을 옮길 때 함께).
 
+mod dialogs;
 mod log_tab;
 mod loot_tab;
 mod stats_tab;
@@ -183,6 +186,9 @@ pub struct DiaryView {
     pub seed_amount: Entity<InputState>,
     pub seed_expense: bool,
     pub status: Option<String>,
+    pub export: Option<dialogs::ExportDialog>,
+    pub archives: Option<dialogs::Archives>,
+    pub loot_split: loot_tab::LootSplit,
     revision: u64,
     pub today: String,
     _subscriptions: Vec<Subscription>,
@@ -257,6 +263,9 @@ impl DiaryView {
             seed_amount: input("금액", "", window, cx),
             seed_expense: false,
             status: None,
+            export: None,
+            archives: None,
+            loot_split: loot_tab::LootSplit::load(cx),
             revision,
             today: today.clone(),
             _subscriptions: subscriptions,
