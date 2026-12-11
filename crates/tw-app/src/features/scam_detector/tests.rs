@@ -433,3 +433,62 @@ fn ai_answers_are_parsed_and_failures_retry(cx: &mut TestAppContext) {
     tick(cx, 200_000 + tw_core::scam::INACTIVITY_TIMEOUT_MS);
     assert!(board(cx, |b| b.sessions.active.is_empty()));
 }
+
+#[gpui_kit::test]
+fn model_download_replace_and_server_controls(cx: &mut TestAppContext) {
+    use crate::scam_ai::tests::{FakeHost, finish_jobs, setup_gpui};
+    use crate::scam_ai::{Job, ScamAi};
+
+    let s = setup(cx);
+    let data = s.msger.parent().unwrap().to_path_buf();
+    let host = Arc::new(FakeHost {
+        gpus: vec!["NVIDIA GeForce RTX 4070".into()],
+        ..Default::default()
+    });
+    let web = setup_gpui(cx, &data, host.clone());
+    let h = open(cx);
+    assert!(has(cx, h, "ai-banner"));
+    assert!(has(cx, h, "download-model"));
+    assert!(!has(cx, h, "replace-binary"), "설치 전에는 교체가 없다");
+    assert!(has(cx, h, "server-status") && !has(cx, h, "server-stop"));
+
+    click(cx, h, "download-model");
+    let job = cx.update(|cx| ScamAi::try_global(cx).unwrap().read(cx).job.clone());
+    assert!(matches!(job, Some(Job::Downloading { .. })), "{job:?}");
+    assert!(has(cx, h, "progress-pct") && !has(cx, h, "download-model"));
+    finish_jobs(cx);
+    assert_eq!(
+        cx.update(|cx| scam_board::ai_state(cx)),
+        scam_board::AiState::Ready
+    );
+    assert!(!has(cx, h, "ai-banner") && !has(cx, h, "download-model"));
+    assert!(has(cx, h, "model-path") && has(cx, h, "gpu-info"));
+    assert_eq!(
+        device(cx, tw_core::scam_model::GPU_VARIANT_KEY),
+        Some(json!("cuda-12.4"))
+    );
+    assert!(web.sent().iter().any(|r| r.url.ends_with("cudart.zip")));
+
+    // 교체: Intel 고르기 → Vulkan
+    click(cx, h, "gpu-choice-intel");
+    click(cx, h, "replace-binary");
+    finish_jobs(cx);
+    assert!(has(cx, h, "binary-notice"));
+    assert_eq!(
+        device(cx, tw_core::scam_model::GPU_VARIANT_KEY),
+        Some(json!("vulkan"))
+    );
+
+    // 판정하면 서버가 뜨고, 서버 종료로 끈다.
+    web.reply(
+        "/v1/chat/completions",
+        200,
+        "data: {\"choices\":[{\"delta\":{\"content\":\"1. 판정: 정상\"}}]}\n",
+    );
+    let server = cx.update(|cx| ScamAi::try_global(cx).unwrap().read(cx).server.clone());
+    server.analyze("S", "U").unwrap();
+    assert!(has(cx, h, "server-pid") && has(cx, h, "server-stop"));
+    click(cx, h, "server-stop");
+    assert!(!server.status().running);
+    assert!(!has(cx, h, "server-stop"));
+}

@@ -5,7 +5,7 @@
 //!   AI가 꺼져 있거나 설치되지 않았으면 "대화 기록·에타 레벨 조회만 동작" 안내 띠를 보인다.
 //! - 활성 세션: `N / 5 · 대기 M`, 세션마다 파일 이름·판정·상태(분석 중 / 새 메시지 대기 중 / 신규 N개 · N초 후 분석)·메시지 수,
 //!   즉시 분석(▶)·닫기(×), 대화 로그 펼치기(상대의 에타 레벨 배지, 전각 콜론 닉네임은 "사칭주의").
-//! - 최근 분석 결과(20개, 지우기), AI 모델 상태(내려받기·서버는 다음 묶음), 설정(MsgerLog 폴더 입력·선택, 알람 사운드 고르기·미리듣기),
+//! - 최근 분석 결과(20개, 지우기), AI 모델(상태, "모델 다운로드"와 진행률, 설치된 llama-server 종류와 그래픽카드별 "교체", 서버 상태·PID·"서버 종료"), 설정(MsgerLog 폴더 입력·선택, 알람 사운드 고르기·미리듣기),
 //!   테스트 케이스(개발 빌드에서만, 기존과 같다), 참고용 경고.
 
 mod view;
@@ -23,6 +23,7 @@ use tw_core::scam::{ENABLED_KEY, LLM_DISABLED_KEY, MSGER_PATH_KEY, SOUND_KEY};
 use crate::device_settings::DeviceSettings;
 use crate::feature::{Feature, FeatureId};
 use crate::features::word_alarm::{SoundItem, sound_list};
+use crate::scam_ai::{self, ScamAi};
 use crate::scam_board::{self, ScamBoard};
 
 pub const ID: FeatureId = FeatureId("scam-detector");
@@ -61,6 +62,8 @@ pub struct ScamDetectorView {
     pub expanded: HashSet<String>,
     pub sounds: Vec<SoundItem>,
     pub sound_menu: bool,
+    /// 교체할 그래픽카드 (`nvidia`·`amd`·`intel`·`none`)
+    pub gpu_choice: &'static str,
     pub message: Option<SharedString>,
     pub focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -89,6 +92,9 @@ impl ScamDetectorView {
         if let Some(board) = ScamBoard::try_global(cx) {
             subscriptions.push(cx.observe(&board, |_, _, cx| cx.notify()));
         }
+        if let Some(ai) = ScamAi::try_global(cx) {
+            subscriptions.push(cx.observe(&ai, |_, _, cx| cx.notify()));
+        }
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         Self {
@@ -96,6 +102,7 @@ impl ScamDetectorView {
             expanded: HashSet::new(),
             sounds: sound_list(&DeviceSettings::values(cx)),
             sound_menu: false,
+            gpu_choice: "nvidia",
             message: None,
             focus,
             _subscriptions: subscriptions,
@@ -114,6 +121,18 @@ impl ScamDetectorView {
         if self.set(ENABLED_KEY, Some(Value::Bool(next)), cx) {
             scam_board::tick_at(crate::recording::now_ms(), cx);
         }
+    }
+
+    pub fn start_download(&mut self, cx: &mut Context<Self>) {
+        scam_ai::start_download(cx);
+    }
+
+    pub fn replace_binary(&mut self, cx: &mut Context<Self>) {
+        scam_ai::redownload_binary(self.gpu_choice, cx);
+    }
+
+    pub fn stop_server(&mut self, cx: &mut Context<Self>) {
+        scam_ai::stop_server(cx);
     }
 
     pub fn toggle_llm(&mut self, cx: &mut Context<Self>) {

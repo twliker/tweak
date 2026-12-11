@@ -65,6 +65,7 @@ pub fn start(mut platform: Platform, cx: &mut App) {
             let quit = cx.update(|cx| tick(&mut platform, &model, poll, cx));
             if quit {
                 cx.update(crate::recording::shutdown);
+                cx.update(crate::scam_ai::shutdown);
                 platform.zorder.release();
                 drop(platform);
                 cx.update(|cx| cx.quit());

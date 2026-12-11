@@ -35,6 +35,7 @@ pub mod pinned_note;
 pub mod placement;
 pub mod position;
 pub mod scam;
+pub mod scam_model;
 pub mod settings;
 pub mod shout_history;
 pub mod snap;

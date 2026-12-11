@@ -3,6 +3,8 @@
 //! `unsafe`는 이 crate 안에만 두고, 바깥에는 안전한 함수와 타입만 내보낸다.
 
 #[cfg(windows)]
+mod child;
+#[cfg(windows)]
 mod events;
 #[cfg(windows)]
 mod files;
@@ -28,11 +30,13 @@ mod sound;
 mod zorder;
 
 #[cfg(windows)]
+pub use child::{HiddenChild, run_hidden, spawn_hidden};
+#[cfg(windows)]
 pub use events::{PlatformEvent, PlatformEvents};
 #[cfg(windows)]
 pub use files::Win32FileIdentity;
 #[cfg(windows)]
-pub use http::{HttpResponse, http_get, http_post};
+pub use http::{HttpHead, HttpResponse, http_get, http_post, http_stream};
 #[cfg(windows)]
 pub use local_time::SystemLocalOffset;
 #[cfg(windows)]

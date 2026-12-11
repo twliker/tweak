@@ -9,9 +9,12 @@ use tw_core::scam::{
 
 use super::ScamDetectorView;
 use crate::features::word_alarm::sound_name;
+use crate::scam_ai::server::ServerStatus;
+use crate::scam_ai::{Job, ScamAi};
 use crate::scam_board::{self, AiState, ScamBoard};
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, icon, switch};
+use tw_core::scam_model::{self, GPU_CHOICES};
 
 type Cx<'a> = Context<'a, ScamDetectorView>;
 
@@ -451,10 +454,76 @@ fn results(cx: &mut Cx) -> Div {
         .children(list.iter().enumerate().map(|(i, r)| result_row(i, r)))
 }
 
-fn model(ai: AiState) -> Div {
-    let status = match ai {
-        AiState::Ready => "✅ 모델 및 llama-server 준비 완료",
-        _ => "⬇️ AI 모델 다운로드 필요",
+fn note(id: &'static str, (text, ok): &(String, bool)) -> Stateful<Div> {
+    div()
+        .id(id)
+        .text_size(px(11.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(if *ok { tw::EMERALD_400 } else { tw::RED_400 }))
+        .child(text.clone())
+}
+
+fn server_row(status: ServerStatus, cx: &mut Cx) -> Div {
+    let (color, text) = if status.ready {
+        (tw::EMERALD_400, "llama-server 실행 중")
+    } else if status.running {
+        (tw::AMBER_400, "서버 시작 중...")
+    } else {
+        (tw::SLATE_500, "서버 중지됨")
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .child(div().size(px(8.)).rounded_full().bg(rgb(color)))
+        .child(
+            div()
+                .id("server-status")
+                .text_size(px(12.))
+                .text_color(rgb(color))
+                .child(text)
+                .test_support(),
+        )
+        .when_some(status.pid, |d, pid| {
+            d.child(
+                div()
+                    .id("server-pid")
+                    .text_size(px(11.))
+                    .text_color(rgb(tw::SLATE_500))
+                    .child(format!("PID: {pid}"))
+                    .test_support(),
+            )
+        })
+        .child(div().flex_1())
+        .when(status.running, |d| {
+            d.child(
+                button("server-stop", "서버 종료", false)
+                    .on_click(cx.listener(|this, _, _, cx| this.stop_server(cx)))
+                    .test_support(),
+            )
+        })
+}
+
+fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
+    let Some(ai) = ScamAi::try_global(cx) else {
+        return panel().child(section_title("cpu", "AI 모델 (Gemma 4 E2B)"));
+    };
+    let ai = ai.read(cx);
+    let variant = ai.server.variant();
+    let files = ai.files().clone();
+    let status = ai.status_text();
+    let ready = files.model_plausible() && files.server_ready(&variant);
+    let job = ai.job.clone();
+    let gpu_info = ai.gpu_info.clone();
+    let notice = ai.notice.clone();
+    let binary_notice = ai.binary_notice.clone();
+    let server = ai.server.status();
+    let status_color = if job.is_some() {
+        tw::AMBER_400
+    } else if ready {
+        tw::EMERALD_400
+    } else {
+        tw::SLATE_400
     };
     panel()
         .child(section_title("cpu", "AI 모델 (Gemma 4 E2B)"))
@@ -462,10 +531,142 @@ fn model(ai: AiState) -> Div {
             div()
                 .id("model-status")
                 .text_size(px(12.))
-                .text_color(rgb(tw::SLATE_400))
-                .child(status)
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(status_color))
+                .child(if job == Some(Job::Detecting) {
+                    "🔍 그래픽카드 감지 중...".to_string()
+                } else {
+                    status
+                })
                 .test_support(),
         )
+        .when(ready, |d| {
+            d.child(
+                div()
+                    .id("model-path")
+                    .text_size(px(10.))
+                    .text_color(rgb(tw::SLATE_600))
+                    .child(files.model_path().to_string_lossy().into_owned())
+                    .test_support(),
+            )
+        })
+        .when_some(gpu_info, |d, g| {
+            d.child(
+                div()
+                    .id("gpu-info")
+                    .text_size(px(11.))
+                    .text_color(rgb(tw::SKY_400))
+                    .child(g)
+                    .test_support(),
+            )
+        })
+        .when_some(job.clone().filter(|j| *j != Job::Detecting), |d, j| {
+            let pct = j.percent().unwrap_or(0);
+            let label = match &j {
+                Job::Downloading { label, .. } => label.clone(),
+                Job::Detecting => String::new(),
+            };
+            d.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .flex()
+                            .text_size(px(11.))
+                            .text_color(rgb(tw::SLATE_400))
+                            .child(label)
+                            .child(div().flex_1())
+                            .child(
+                                div()
+                                    .id("progress-pct")
+                                    .child(format!("{pct}%"))
+                                    .test_support(),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .h(px(6.))
+                            .rounded_full()
+                            .bg(alpha(tw::WHITE, 0.08))
+                            .child(
+                                div()
+                                    .h_full()
+                                    .rounded_full()
+                                    .bg(rgb(tw::VIOLET_500))
+                                    .w(relative(pct as f32 / 100.)),
+                            ),
+                    ),
+            )
+        })
+        .when(!ready && job.is_none(), |d| {
+            d.child(
+                button("download-model", "모델 다운로드", true)
+                    .on_click(cx.listener(|this, _, _, cx| this.start_download(cx)))
+                    .test_support(),
+            )
+            .child(muted("모델 ~3.15 GB · llama-server ~34 MB (GPU에 따라 다름)"))
+        })
+        .when_some(notice.filter(|(_, ok)| !ok), |d, n| {
+            d.child(note("model-notice", &n).test_support())
+        })
+        .when(files.server_present() && job.is_none(), |d| {
+            d.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(rgb(tw::SLATE_400))
+                            .child(format!(
+                                "설치된 llama-server: {}",
+                                scam_model::variant_label(&variant)
+                            )),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap(px(4.))
+                            .children(GPU_CHOICES.iter().map(|(value, name)| {
+                                let on = view.gpu_choice == *value;
+                                let value: &'static str = value;
+                                div()
+                                    .id(SharedString::from(format!("gpu-choice-{value}")))
+                                    .px(px(8.))
+                                    .py(px(3.))
+                                    .rounded(px(6.))
+                                    .border_1()
+                                    .cursor_pointer()
+                                    .text_size(px(11.))
+                                    .border_color(if on {
+                                        alpha(tw::VIOLET_500, 0.6)
+                                    } else {
+                                        alpha(tw::WHITE, 0.1)
+                                    })
+                                    .text_color(rgb(if on { tw::VIOLET_300 } else { tw::SLATE_400 }))
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.gpu_choice = value;
+                                        cx.notify();
+                                    }))
+                                    .child(*name)
+                                    .test_support()
+                            }))
+                            .child(
+                                button("replace-binary", "교체", false)
+                                    .on_click(cx.listener(|this, _, _, cx| this.replace_binary(cx)))
+                                    .test_support(),
+                            ),
+                    )
+                    .when_some(binary_notice, |d, n| {
+                        d.child(note("binary-notice", &n).test_support())
+                    }),
+            )
+        })
+        .child(server_row(server, cx))
         .child(
             div()
                 .text_size(px(11.))
@@ -646,6 +847,7 @@ pub fn render(
     let sessions = sessions(view, cx);
     let results = results(cx);
     let settings = settings(view, cx);
+    let model = model(view, cx);
     let tests = cfg!(debug_assertions).then(|| tests_panel(cx));
     div()
         .id("scam-detector")
@@ -715,7 +917,7 @@ pub fn render(
                 .child(control)
                 .child(sessions)
                 .child(results)
-                .child(model(ai))
+                .child(model)
                 .child(settings)
                 .children(tests)
                 .child(
