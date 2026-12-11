@@ -49,6 +49,7 @@ mod today_board;
 mod tool_store;
 mod trade_board;
 mod tray;
+mod updater;
 mod web;
 mod widgets;
 mod window_registry;
@@ -150,6 +151,13 @@ fn main() {
             app_behavior::restore_checklist(cx);
 
             features::game_exit::init(cx);
+            updater::Updater::init(
+                std::rc::Rc::new(updater::AppUpdateHost {
+                    data_dir: data_dir(),
+                }),
+                cx,
+            );
+            updater::start(cx);
             // 단축키는 게임·TWeak 창이 앞에 올 때 등록한다 (첫 확인은 바로 한다).
             platform::start(
                 Platform {

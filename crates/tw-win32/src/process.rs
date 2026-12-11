@@ -46,3 +46,12 @@ pub fn wait_for_exit(pid: u32, timeout_ms: u32) -> bool {
         done
     }
 }
+
+/// 앱 패키지(Microsoft Store·MSIX)로 실행 중인지.
+pub fn is_packaged() -> bool {
+    use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
+    let mut len = 0u32;
+    // SAFETY: 길이만 묻는다(버퍼 없음). 패키지가 아니면 APPMODEL_ERROR_NO_PACKAGE(15700)를 돌려준다.
+    let code = unsafe { GetCurrentPackageFullName(&mut len, None) };
+    code.0 != 15700
+}

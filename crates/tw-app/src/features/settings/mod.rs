@@ -270,6 +270,9 @@ impl SettingsView {
             cx.observe_global::<AppSettings>(|_, cx| cx.notify()),
             cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
         ];
+        if let Some(updater) = crate::updater::Updater::try_global(cx) {
+            subscriptions.push(cx.observe(&updater, |_, _, cx| cx.notify()));
+        }
         // 프로필을 바꾸면 그 프로필의 설정을 다시 읽는다.
         if let Some(h) = cx.try_global::<crate::recording::RecordingModelHandle>() {
             let model = h.0.clone();

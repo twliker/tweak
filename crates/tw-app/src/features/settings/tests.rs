@@ -1036,13 +1036,30 @@ fn backup_restore_and_chat_log_retention(cx: &mut TestAppContext) {
     assert!(message(cx, &view).unwrap().1);
 
     // 채팅 로그 자동 삭제 일수
-    click(
-        cx,
-        handle,
-        &["tab-logs", "choice-chatLogAutoDeleteDays-30"],
-    );
+    click(cx, handle, &["tab-logs", "choice-chatLogAutoDeleteDays-30"]);
     assert_eq!(device(cx)["chatLogAutoDeleteDays"], json!(30));
     // 기존 앱에서 적은 다른 일수도 그대로 보인다.
     cx.update(|cx| DeviceSettings::set(cx, "chatLogAutoDeleteDays", Some(json!(45))).unwrap());
     assert!(visible(cx, handle, "choice-chatLogAutoDeleteDays-45"));
+}
+
+#[gpui_kit::test]
+fn update_card_checks_and_installs(cx: &mut TestAppContext) {
+    use crate::updater::tests as u;
+    let _s = setup(cx, "update");
+    let (_t, web, host) = u::setup(cx, "settings", false, Ok(u::FEED.into()), false);
+    web.reply(u::FEED, 200, &u::releases("새 기능", None));
+    let (handle, _view) = open(cx);
+    click(cx, handle, &["tab-about"]);
+    assert!(visible(cx, handle, "update-check"));
+    assert!(!visible(cx, handle, "update-badge"));
+    click(cx, handle, &["update-check"]);
+    cx.run_until_parked();
+    assert!(visible(cx, handle, "update-badge"));
+    assert!(visible(cx, handle, "update-notes"));
+    click(cx, handle, &["update-download"]);
+    cx.run_until_parked();
+    assert_eq!(host.launched.borrow().len(), 1);
+    // 자동 업데이트 설정 (기본 켬)
+    assert!(visible(cx, handle, "toggle-autoUpdateEnabled"));
 }

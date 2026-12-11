@@ -51,6 +51,7 @@ pub mod tools;
 pub mod tracker;
 pub mod trackers;
 pub mod trade;
+pub mod update;
 pub mod web_monitor;
 pub mod word_alarm;
 pub mod xp_display;

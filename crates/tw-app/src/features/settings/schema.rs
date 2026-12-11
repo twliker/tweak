@@ -942,6 +942,15 @@ pub const FIELDS: &[Field] = &[
             options: DIARY_KEEP_CHOICES,
         },
     },
+    toggle(
+        Tab::About,
+        "버전·업데이트",
+        tw_core::update::AUTO_UPDATE_KEY,
+        Device,
+        true,
+        "자동 업데이트",
+        "새 버전이 나오면 바로 받아 설치하고 TWeak을 다시 켭니다. 끄면 새 버전 소식만 알리며, 필수 업데이트는 꺼도 받습니다.",
+    ),
 ];
 
 pub fn fields(tab: Tab) -> impl Iterator<Item = &'static Field> {

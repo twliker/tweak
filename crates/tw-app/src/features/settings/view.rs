@@ -117,6 +117,17 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
                     },
                 ))
                 .child(tab.label())
+                .when(tab == Tab::About && crate::updater::badge(cx), |d| {
+                    d.child(
+                        div()
+                            .id("update-badge")
+                            .ml_auto()
+                            .size(px(7.))
+                            .rounded_full()
+                            .bg(rgb(tw::RED_500))
+                            .test_support(),
+                    )
+                })
                 .on_click(cx.listener(move |this, _, _, cx| this.select_tab(tab, cx)))
                 .test_support(),
         );
@@ -177,7 +188,10 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
         Tab::ChatLog => body.child(chat_log(view, cx)),
         Tab::Hotkeys => body.child(hotkeys(view, cx)),
         Tab::Data => body.child(data(view, cx)),
-        Tab::About => body.child(about(view, cx)),
+        Tab::About => {
+            let update = update_card(cx);
+            body.child(about(view, cx)).children(update)
+        }
         _ => body,
     };
     if let Some((text, error)) = view.message.clone() {
@@ -852,6 +866,122 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
                     .test_support(),
             )
         })
+}
+
+/// 버전·업데이트 상태 (기존 앱 정보 › 버전·업데이트)
+fn update_card(cx: &mut Context<SettingsView>) -> Option<Div> {
+    use crate::updater::State;
+    let updater = crate::updater::Updater::try_global(cx)?;
+    let state = updater.read(cx).state.clone();
+    let (title, desc, error): (String, Option<String>, bool) = match &state {
+        State::Idle => ("업데이트를 확인하지 않았습니다.".into(), None, false),
+        State::Off(why) => (
+            "업데이트를 확인하지 않습니다.".into(),
+            Some(why.clone()),
+            false,
+        ),
+        State::Store => (
+            "Microsoft Store가 업데이트합니다.".into(),
+            Some("\"업데이트 확인\"을 누르면 스토어의 업데이트 화면을 엽니다.".into()),
+            false,
+        ),
+        State::Checking => ("업데이트 확인 중…".into(), None, false),
+        State::Latest => ("최신 버전을 쓰고 있습니다.".into(), None, false),
+        State::Available(o) => (
+            format!(
+                "{}새 버전 v{}이(가) 있습니다.",
+                if o.mandatory { "[필수] " } else { "" },
+                o.release.version
+            ),
+            (o.latest != o.release.version).then(|| {
+                format!(
+                    "가장 새 버전은 v{}입니다. 필수 버전을 먼저 설치합니다.",
+                    o.latest
+                )
+            }),
+            false,
+        ),
+        State::Downloading {
+            offer,
+            received,
+            total,
+        } => (
+            format!(
+                "v{} 받는 중… {}%",
+                offer.release.version,
+                if *total == 0 {
+                    0
+                } else {
+                    received * 100 / total
+                }
+            ),
+            None,
+            false,
+        ),
+        State::Downloaded { offer, .. } => (
+            format!(
+                "v{}을(를) 받았습니다. 설치하고 다시 시작합니다.",
+                offer.release.version
+            ),
+            None,
+            false,
+        ),
+        State::Error(e) => ("업데이트하지 못했습니다.".into(), Some(e.clone()), true),
+    };
+    let notes = match &state {
+        State::Available(o)
+        | State::Downloading { offer: o, .. }
+        | State::Downloaded { offer: o, .. } => Some(o.notes.clone()).filter(|n| !n.is_empty()),
+        _ => None,
+    };
+    let action = match &state {
+        State::Available(_) => Some(("update-download", "받아서 설치")),
+        State::Downloaded { .. } => Some(("update-install", "다시 시작해 설치")),
+        State::Checking | State::Downloading { .. } => None,
+        _ => Some(("update-check", "업데이트 확인")),
+    };
+    Some(
+        card()
+            .child(heading("버전·업데이트"))
+            .child(
+                div()
+                    .id("update-status")
+                    .text_size(px(13.))
+                    .text_color(rgb(if error { tw::RED_400 } else { tw::SLATE_200 }))
+                    .child(title)
+                    .test_support(),
+            )
+            .when_some(desc, |c, d| c.child(note(d)))
+            .when_some(notes, |c, n| {
+                c.child(
+                    div()
+                        .id("update-notes")
+                        .max_h(px(220.))
+                        .overflow_y_scroll()
+                        .p(px(10.))
+                        .rounded(px(8.))
+                        .bg(alpha(tw::WHITE, 0.04))
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::SLATE_300))
+                        .whitespace_normal()
+                        .child(n)
+                        .test_support(),
+                )
+            })
+            .when_some(action, |c, (id, label)| {
+                c.child(
+                    div().flex().child(
+                        button(id, label, true)
+                            .on_click(cx.listener(move |_, _, _, cx| match id {
+                                "update-download" => crate::updater::download(cx),
+                                "update-install" => crate::updater::install(cx),
+                                _ => crate::updater::check(true, cx),
+                            }))
+                            .test_support(),
+                    ),
+                )
+            }),
+    )
 }
 
 fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
