@@ -8,6 +8,7 @@ mod alert_sound;
 mod alert_toast;
 mod app_settings;
 mod assets;
+mod auto_start;
 mod board_fetch;
 mod buff_board;
 mod chat_board;
@@ -125,6 +126,7 @@ fn main() {
             scam_ai::init(&data_dir(), cx);
             alert_sound::AlertSound::init(&data_dir(), cx);
             launcher_board::LauncherBoard::init(cx);
+            auto_start::init(cx);
 
             let hotkeys = AppSettings::get(cx).hotkeys.clone();
             platform::start(

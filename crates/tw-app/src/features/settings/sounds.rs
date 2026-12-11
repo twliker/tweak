@@ -1,0 +1,259 @@
+//! 환경 설정 › 런처·소리 › 커스텀 알림음 관리 (기존 `select-custom-sound`·`delete-custom-sound`, `renderCustomSounds`).
+//!
+//! - "추가"로 소리 파일을 고르면 데이터 폴더 `custom_sounds/`에 새 이름으로 복사하고 이 PC 설정 `customSounds`에 더한다.
+//!   다른 알림의 알림음 목록(지정 단어·필드보스·사기꾼 탐지 등)에 바로 나온다.
+//! - 줄마다 미리듣기(음량 50), 이름 바꾸기(Enter·저장), 삭제(한 번 더 눌러 확인, 파일도 지운다).
+//!   삭제한 소리를 쓰던 알림은 기본 알림음으로 울린다(기존 안내와 같다).
+
+use std::path::{Path, PathBuf};
+
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::sound_settings::{
+    self, CUSTOM_EXTENSIONS, CUSTOM_SOUNDS_KEY, CustomSound, custom_sounds, custom_sounds_value,
+};
+
+use super::SettingsView;
+use crate::alert_sound::AlertSound;
+use crate::device_settings::DeviceSettings;
+use crate::theme::tw;
+use crate::widgets::{button, card, heading, note};
+
+type Cx<'a> = Context<'a, SettingsView>;
+
+fn custom_dir(cx: &App) -> Option<PathBuf> {
+    cx.try_global::<AlertSound>()
+        .map(|s| s.custom_dir().to_path_buf())
+}
+
+impl SettingsView {
+    fn save_sounds(&mut self, list: &[CustomSound], cx: &mut Cx) -> bool {
+        match DeviceSettings::set(cx, CUSTOM_SOUNDS_KEY, Some(custom_sounds_value(list))) {
+            Ok(()) => true,
+            Err(e) => {
+                self.sound_message = Some((e.into(), true));
+                false
+            }
+        }
+    }
+
+    pub fn pick_custom_sound(&mut self, window: &mut Window, cx: &mut Cx) {
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("알림 사운드 파일 추가".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = rx.await
+                && let Some(p) = paths.first().cloned()
+            {
+                let _ = this.update(cx, |this, cx| this.add_custom_sound(&p, cx));
+            }
+        })
+        .detach();
+    }
+
+    /// 고른 파일을 복사해 목록에 더한다.
+    pub fn add_custom_sound(&mut self, source: &Path, cx: &mut Cx) {
+        let result = (|| {
+            let ext = source
+                .extension()
+                .map(|e| e.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let size = std::fs::metadata(source)
+                .ok()
+                .filter(|m| m.is_file())
+                .map_or(0, |m| m.len());
+            sound_settings::accept_custom_sound(&ext, size)?;
+            let dir = custom_dir(cx).ok_or("알림음 폴더를 찾지 못했습니다.")?;
+            let stem = source
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let id = format!("{:x}", crate::recording::now_ms());
+            let sound = sound_settings::new_custom_sound(&stem, &ext, &id);
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let dest = dir.join(&sound.file);
+            if dest.exists() {
+                return Err(
+                    "같은 이름의 알림음이 있습니다. 잠시 뒤 다시 추가해 주세요.".to_string()
+                );
+            }
+            std::fs::copy(source, &dest).map_err(|e| e.to_string())?;
+            Ok((sound, dest))
+        })();
+        match result {
+            Ok((sound, dest)) => {
+                let mut list = custom_sounds(&DeviceSettings::values(cx));
+                list.push(sound.clone());
+                if self.save_sounds(&list, cx) {
+                    self.sound_message = Some((
+                        format!("‘{}’ 알림음을 추가했습니다.", sound.name).into(),
+                        false,
+                    ));
+                } else {
+                    let _ = std::fs::remove_file(dest);
+                }
+            }
+            Err(e) => self.sound_message = Some((e.into(), true)),
+        }
+        cx.notify();
+    }
+
+    pub fn preview_custom_sound(&mut self, file: &str, cx: &mut Cx) {
+        crate::alert_sound::play_feedback(file, 50, cx);
+    }
+
+    pub fn start_rename(&mut self, file: String, window: &mut Window, cx: &mut Cx) {
+        let name = custom_sounds(&DeviceSettings::values(cx))
+            .into_iter()
+            .find(|s| s.file == file)
+            .map(|s| s.name)
+            .unwrap_or_default();
+        let input = cx.new(|cx| {
+            let mut s = InputState::new(window, cx);
+            s.set_value(name, window, cx);
+            s
+        });
+        cx.subscribe(&input, |this, _, e: &InputEvent, cx| {
+            if let InputEvent::PressEnter { .. } = e {
+                this.finish_rename(cx);
+            }
+        })
+        .detach();
+        input.update(cx, |s, cx| s.focus(window, cx));
+        self.sound_rename = Some((file, input));
+        cx.notify();
+    }
+
+    pub fn finish_rename(&mut self, cx: &mut Cx) {
+        let Some((file, input)) = self.sound_rename.take() else {
+            return;
+        };
+        let name = input.read(cx).value().to_string();
+        let mut list = custom_sounds(&DeviceSettings::values(cx));
+        if sound_settings::rename(&mut list, &file, &name) {
+            self.save_sounds(&list, cx);
+        }
+        cx.notify();
+    }
+
+    /// 첫 번째는 확인을 묻고, 두 번째에 지운다.
+    pub fn delete_custom_sound(&mut self, file: String, cx: &mut Cx) {
+        if self.sound_delete.as_deref() != Some(file.as_str()) {
+            self.sound_delete = Some(file);
+            cx.notify();
+            return;
+        }
+        self.sound_delete = None;
+        let mut list = custom_sounds(&DeviceSettings::values(cx));
+        list.retain(|s| s.file != file);
+        if self.save_sounds(&list, cx) {
+            if sound_settings::is_custom_file(&file)
+                && let Some(dir) = custom_dir(cx)
+            {
+                let _ = std::fs::remove_file(dir.join(&file));
+            }
+            self.sound_message = Some(("알림음을 삭제했습니다.".into(), false));
+        }
+        cx.notify();
+    }
+}
+
+pub fn custom_sounds_card(view: &SettingsView, cx: &mut Cx) -> Div {
+    let list = custom_sounds(&DeviceSettings::values(cx));
+    let rows = list.iter().enumerate().map(|(i, s)| {
+        let file = s.file.clone();
+        let renaming = view
+            .sound_rename
+            .as_ref()
+            .filter(|(f, _)| *f == s.file)
+            .map(|(_, input)| input.clone());
+        let confirming = view.sound_delete.as_deref() == Some(s.file.as_str());
+        let (f1, f2, f3) = (file.clone(), file.clone(), file.clone());
+        div()
+            .id(("custom-sound", i))
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .px(px(10.))
+            .py(px(6.))
+            .rounded(px(8.))
+            .bg(crate::theme::alpha(tw::WHITE, 0.03))
+            .child(match renaming {
+                Some(input) => div().flex_1().child(Input::new(&input)).into_any_element(),
+                None => div()
+                    .id(("custom-sound-name", i))
+                    .flex_1()
+                    .min_w_0()
+                    .text_size(px(12.))
+                    .child(s.name.clone())
+                    .test_support()
+                    .into_any_element(),
+            })
+            .child(
+                button(("custom-sound-play", i), "▶", false)
+                    .on_click(cx.listener(move |this, _, _, cx| this.preview_custom_sound(&f1, cx)))
+                    .test_support(),
+            )
+            .child(
+                if view
+                    .sound_rename
+                    .as_ref()
+                    .is_some_and(|(f, _)| *f == s.file)
+                {
+                    button(("custom-sound-save", i), "저장", true)
+                        .on_click(cx.listener(|this, _, _, cx| this.finish_rename(cx)))
+                        .test_support()
+                } else {
+                    button(("custom-sound-rename", i), "이름 바꾸기", false)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.start_rename(f2.clone(), window, cx)
+                        }))
+                        .test_support()
+                },
+            )
+            .child(
+                button(
+                    ("custom-sound-delete", i),
+                    if confirming {
+                        "삭제 확인"
+                    } else {
+                        "삭제"
+                    },
+                    confirming,
+                )
+                .on_click(
+                    cx.listener(move |this, _, _, cx| this.delete_custom_sound(f3.clone(), cx)),
+                )
+                .test_support(),
+            )
+    });
+    card()
+        .child(heading("커스텀 알림음 관리"))
+        .child(note(format!(
+            "원하는 오디오 파일({})을 추가하여 다른 알림음에 연동할 수 있습니다. 삭제한 소리를 쓰던 알림은 기본 알림음으로 울립니다.",
+            CUSTOM_EXTENSIONS.join(", ")
+        )))
+        .when(list.is_empty(), |d| d.child(note("추가된 커스텀 알림음이 없습니다.")))
+        .children(rows)
+        .child(
+            div().flex().child(
+                button("custom-sound-add", "알림음 추가", true)
+                    .on_click(cx.listener(|this, _, window, cx| this.pick_custom_sound(window, cx)))
+                    .test_support(),
+            ),
+        )
+        .when_some(view.sound_message.clone(), |d, (text, error)| {
+            d.child(
+                div()
+                    .id("custom-sound-message")
+                    .text_size(px(12.))
+                    .text_color(rgb(if error { tw::RED_400 } else { tw::EMERALD_400 }))
+                    .child(text)
+                    .test_support(),
+            )
+        })
+}

@@ -2,9 +2,9 @@
 
 use windows::Win32::Foundation::{ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, RRF_RT_REG_EXPAND_SZ,
-    RRF_RT_REG_SZ, RegCloseKey, RegDeleteValueW, RegEnumKeyExW, RegEnumValueW, RegGetValueW,
-    RegOpenKeyExW,
+    HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_SZ,
+    RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ, RegCloseKey, RegDeleteValueW, RegEnumKeyExW,
+    RegEnumValueW, RegGetValueW, RegOpenKeyExW, RegSetValueExW,
 };
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
@@ -143,6 +143,22 @@ pub fn delete_run_entry(name: &str) -> std::io::Result<()> {
         .ok_or_else(|| std::io::Error::other("자동 실행 등록을 열지 못했습니다."))?;
     // SAFETY: 연 키에서 이 이름의 값만 지운다.
     let r = unsafe { RegDeleteValueW(key.0, &HSTRING::from(name)) };
+    if r == ERROR_SUCCESS {
+        Ok(())
+    } else {
+        Err(std::io::Error::from_raw_os_error(r.0 as i32))
+    }
+}
+
+/// 현재 사용자의 로그인 자동 실행에 하나를 등록한다 (같은 이름이면 바꾼다).
+pub fn set_run_entry(name: &str, value: &str) -> std::io::Result<()> {
+    let key = open(HKEY_CURRENT_USER, RUN, true)
+        .ok_or_else(|| std::io::Error::other("자동 실행 등록을 열지 못했습니다."))?;
+    let wide: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
+    // SAFETY: 끝에 0을 붙인 UTF-16 버퍼를 바이트로 넘긴다.
+    let bytes = unsafe { std::slice::from_raw_parts(wide.as_ptr().cast::<u8>(), wide.len() * 2) };
+    // SAFETY: 연 키에 이 이름의 문자열 값을 쓴다.
+    let r = unsafe { RegSetValueExW(key.0, &HSTRING::from(name), None, REG_SZ, Some(bytes)) };
     if r == ERROR_SUCCESS {
         Ok(())
     } else {

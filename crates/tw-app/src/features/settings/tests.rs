@@ -415,3 +415,152 @@ fn shortcuts_open_and_highlight(cx: &mut TestAppContext) {
         assert_eq!(v.flash_section, Some("필드 알림"));
     });
 }
+
+#[derive(Clone, Default)]
+struct Sounds(Rc<RefCell<Vec<(PathBuf, u8)>>>);
+impl crate::alert_sound::SoundOutput for Sounds {
+    fn play(&self, path: &std::path::Path, volume: u8) -> Result<(), String> {
+        self.0.borrow_mut().push((path.to_path_buf(), volume));
+        Ok(())
+    }
+    fn playing(&self) -> bool {
+        false
+    }
+}
+
+#[derive(Default)]
+struct FakeAutoStart(std::sync::Mutex<Vec<bool>>);
+impl crate::auto_start::AutoStart for FakeAutoStart {
+    fn set(&self, enabled: bool) -> Result<(), String> {
+        self.0.lock().unwrap().push(enabled);
+        Ok(())
+    }
+}
+
+fn with_sound(cx: &mut TestAppContext, data: &std::path::Path) -> Sounds {
+    let sounds = Sounds::default();
+    let (s, d) = (sounds.clone(), data.to_path_buf());
+    cx.update(|cx| {
+        cx.set_global(crate::alert_sound::AlertSound::new(
+            Box::new(s),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets"),
+            &d,
+        ));
+        crate::launcher_board::LauncherBoard::init(cx);
+    });
+    sounds
+}
+
+fn click_id(
+    cx: &mut TestAppContext,
+    handle: WindowHandle<SettingsView>,
+    id: impl Into<gpui_kit::ElementId>,
+) {
+    let id = id.into();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(id, cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn sound_volumes_notify_and_auto_launch(cx: &mut TestAppContext) {
+    let s = setup(cx, "sound");
+    with_sound(cx, &s._dir.0);
+    let auto = std::sync::Arc::new(FakeAutoStart::default());
+    let port = auto.clone();
+    cx.update(|cx| {
+        DeviceSettings::set(cx, "autoLaunch", Some(json!(false))).unwrap();
+        crate::auto_start::init_with(port, cx);
+    });
+    assert_eq!(*auto.0.lock().unwrap(), [false], "정해진 값은 켤 때 맞춘다");
+    let (handle, _) = open(cx);
+
+    let closed = |cx: &mut TestAppContext| {
+        cx.update(|cx| {
+            cx.global::<crate::alert_sound::AlertSound>()
+                .settings
+                .notify_when_game_closed
+        })
+    };
+    assert!(!closed(cx));
+    click(cx, handle, &["toggle-notifyWhenGameClosed"]);
+    assert!(closed(cx));
+
+    let vol = |cx: &mut TestAppContext, key: &str| {
+        cx.update(|cx| crate::alert_sound::feedback_volume(key, cx))
+    };
+    assert_eq!(vol(cx, "volumeContentsChecker"), 30);
+    click(
+        cx,
+        handle,
+        &["inc-volumeContentsChecker", "dec-volumeCalculators"],
+    );
+    assert_eq!(vol(cx, "volumeContentsChecker"), 35);
+    assert_eq!(vol(cx, "volumeCalculators"), 25);
+    click(cx, handle, &["mute-volumeContentsChecker"]);
+    assert_eq!(device(cx)["volumeContentsChecker"], json!(0));
+    click(cx, handle, &["mute-volumeContentsChecker"]);
+    assert_eq!(vol(cx, "volumeContentsChecker"), 35, "음소거 전 크기로");
+
+    click(cx, handle, &["toggle-autoLaunch"]);
+    click(cx, handle, &["toggle-autoLaunch"]);
+    assert_eq!(*auto.0.lock().unwrap(), [false, true, false]);
+}
+
+#[gpui_kit::test]
+fn custom_sounds_add_preview_rename_delete(cx: &mut TestAppContext) {
+    let s = setup(cx, "custom");
+    let sounds = with_sound(cx, &s._dir.0);
+    let src = s._dir.0.join("source");
+    std::fs::create_dir_all(&src).unwrap();
+    std::fs::write(src.join("내 소리!.mp3"), b"abc").unwrap();
+    std::fs::write(src.join("bad.txt"), b"abc").unwrap();
+    let (handle, view) = open(cx);
+    assert!(visible(cx, handle, "custom-sound-add"));
+
+    view.update(cx, |v, cx| v.add_custom_sound(&src.join("bad.txt"), cx));
+    let msg = view.read_with(cx, |v, _| v.sound_message.clone()).unwrap();
+    assert!(msg.1 && msg.0.contains("mp3"), "{msg:?}");
+    view.update(cx, |v, cx| {
+        v.add_custom_sound(&src.join("내 소리!.mp3"), cx)
+    });
+    let list = tw_core::sound_settings::custom_sounds(&device(cx));
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].name, "내 소리!");
+    assert!(list[0].file.starts_with("custom_") && list[0].file.ends_with("_내소리.mp3"));
+    let copied = s._dir.0.join("custom_sounds").join(&list[0].file);
+    assert_eq!(std::fs::read(&copied).unwrap(), b"abc");
+    // 다른 알림의 소리 목록에 나온다.
+    let names: Vec<String> = cx.update(|cx| {
+        crate::features::word_alarm::sound_list(&DeviceSettings::values(cx))
+            .into_iter()
+            .map(|s| s.name)
+            .collect()
+    });
+    assert!(names.contains(&"내 소리!".to_string()));
+
+    click_id(cx, handle, ("custom-sound-play", 0usize));
+    assert_eq!(sounds.0.borrow().last().unwrap(), &(copied.clone(), 50));
+
+    click_id(cx, handle, ("custom-sound-rename", 0usize));
+    let input = view
+        .read_with(cx, |v, _| v.sound_rename.as_ref().map(|(_, i)| i.clone()))
+        .unwrap();
+    cx.update_window(handle.into(), |_, window, cx| {
+        input.update(cx, |s, cx| s.set_value("보스 소리", window, cx));
+    })
+    .unwrap();
+    click_id(cx, handle, ("custom-sound-save", 0usize));
+    let list = tw_core::sound_settings::custom_sounds(&device(cx));
+    assert_eq!(list[0].name, "보스 소리");
+
+    click_id(cx, handle, ("custom-sound-delete", 0usize));
+    assert!(copied.exists(), "첫 번째는 확인만 묻는다");
+    click_id(cx, handle, ("custom-sound-delete", 0usize));
+    assert!(tw_core::sound_settings::custom_sounds(&device(cx)).is_empty());
+    assert!(!copied.exists());
+}

@@ -42,8 +42,6 @@ pub const ID: FeatureId = FeatureId("magic-stone-calculator");
 pub const AUTO_HIDE_CHOICES: [i64; 4] = [5, 10, 15, 20];
 /// 기존 기본값 (`abandonedAutoHideMinutes`)
 const AUTO_HIDE_DEFAULT: i64 = 10;
-/// 기존 `volumeCalculators` 기본값. 음량 설정을 옮기면 그 값을 쓴다.
-const CALCULATOR_VOLUME: u8 = 30;
 const SAVE_SOUND: &str = "item_get.wav";
 const DONE_FOR: Duration = Duration::from_secs(2);
 
@@ -280,7 +278,14 @@ impl MagicStoneView {
                     m.diary_revision += 1;
                     cx.notify();
                 });
-                crate::alert_sound::play_feedback(SAVE_SOUND, CALCULATOR_VOLUME, cx);
+                crate::alert_sound::play_feedback(
+                    SAVE_SOUND,
+                    crate::alert_sound::feedback_volume(
+                        tw_core::sound_settings::VOLUME_CALCULATORS_KEY,
+                        cx,
+                    ),
+                    cx,
+                );
                 self.done_task = Some(cx.spawn(async move |this, cx| {
                     cx.background_executor().timer(DONE_FOR).await;
                     let _ = this.update(cx, |this, cx| {

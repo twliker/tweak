@@ -119,15 +119,16 @@ fn setup(cx: &mut TestAppContext) -> Setup {
         features::register_all(&mut registry);
         cx.set_global(registry);
         cx.set_global(EtaDataHandle(Arc::new(Eta)));
-        let mut sound = AlertSound::new(
+        let sound = AlertSound::new(
             Box::new(s),
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets"),
             &data,
         );
-        sound.settings.notify_when_game_closed = true;
         cx.set_global(sound);
         ToastBoard::init(cx);
         DeviceSettings::set(cx, MSGER_PATH_KEY, Some(json!(m.to_string_lossy()))).unwrap();
+        // 게임 없이도 알림음을 울린다 (이 PC 설정이 알림 소리에 반영된다).
+        DeviceSettings::set(cx, "notifyWhenGameClosed", Some(json!(true))).unwrap();
         scam_board::init(false, cx);
     });
     Setup {

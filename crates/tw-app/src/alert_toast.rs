@@ -18,7 +18,6 @@ use crate::recording::RecordingModel;
 
 /// 기록 효과음 (기존 `item_get.wav`, 계산기 음량 기본값)
 const RECORD_SOUND: &str = "item_get.wav";
-const RECORD_VOLUME: u8 = 30;
 
 struct PcLocal;
 impl LocalOffset for PcLocal {
@@ -162,7 +161,14 @@ pub fn record(id: u64, cx: &mut App) {
         cx.notify();
     });
     if added {
-        crate::alert_sound::play_feedback(RECORD_SOUND, RECORD_VOLUME, cx);
+        crate::alert_sound::play_feedback(
+            RECORD_SOUND,
+            crate::alert_sound::feedback_volume(
+                tw_core::sound_settings::VOLUME_CALCULATORS_KEY,
+                cx,
+            ),
+            cx,
+        );
         RecordingModel::global(cx).update(cx, |m, cx| {
             m.diary_revision += 1;
             cx.notify();

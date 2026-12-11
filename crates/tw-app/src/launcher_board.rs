@@ -87,7 +87,7 @@ pub struct LauncherBoardHandle(pub Entity<LauncherBoard>);
 impl Global for LauncherBoardHandle {}
 
 impl LauncherBoard {
-    /// 앱 시작 때: 기기 설정으로 만든다. 전체 음소거를 알림 소리에도 반영한다.
+    /// 앱 시작 때: 기기 설정으로 만든다. 전체 음소거·게임이 꺼져도 알림 받기를 알림 소리에도 반영한다.
     /// 설정 창에서 기기 설정이 바뀌면 다시 읽는다.
     pub fn init(cx: &mut App) {
         let entity = cx.new(|_| LauncherBoard::default());
@@ -98,8 +98,10 @@ impl LauncherBoard {
     }
 
     fn apply_device_settings(cx: &mut App) {
-        let settings = launcher_settings(&DeviceSettings::values(cx));
+        let values = DeviceSettings::values(cx);
+        let settings = launcher_settings(&values);
         let mute = settings.master_mute;
+        let closed = tw_core::sound_settings::notify_when_game_closed(&values);
         let board = Self::global(cx);
         let before = board.read(cx).launcher_id();
         board.update(cx, |board, cx| {
@@ -118,7 +120,10 @@ impl LauncherBoard {
             let _ = WindowRegistry::toggle(before, cx);
         }
         if cx.has_global::<AlertSound>() {
-            cx.update_global::<AlertSound, _>(|s, _| s.settings.master_mute = mute);
+            cx.update_global::<AlertSound, _>(|s, _| {
+                s.settings.master_mute = mute;
+                s.settings.notify_when_game_closed = closed;
+            });
         }
     }
 

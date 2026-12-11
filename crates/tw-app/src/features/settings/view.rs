@@ -111,7 +111,9 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
     }
     body = body.children(field_sections(view, lit, cx));
     body = match view.tab {
-        Tab::General => body.child(browser_home(view, cx)),
+        Tab::General => body
+            .child(browser_home(view, cx))
+            .child(super::sounds::custom_sounds_card(view, cx)),
         Tab::Alerts => body.child(shortcuts(cx)),
         Tab::ChatLog => body.child(chat_log(view, cx)),
         Tab::Hotkeys => body.child(hotkeys(view, cx)),
@@ -308,6 +310,23 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
                         .child(format_number(&current, unit)),
                 )
                 .child(inc.test_support())
+                .when(key.starts_with("volume"), |d| {
+                    let muted = current.as_f64() == Some(0.);
+                    let mut b = button(
+                        SharedString::from(format!("mute-{key}")),
+                        if muted {
+                            "음소거 해제"
+                        } else {
+                            "음소거"
+                        },
+                        muted,
+                    );
+                    if enabled {
+                        b = b
+                            .on_click(cx.listener(move |this, _, _, cx| this.toggle_mute(key, cx)));
+                    }
+                    d.child(b.test_support())
+                })
                 .into_any_element()
         }
         Kind::Choice { options, .. } => {

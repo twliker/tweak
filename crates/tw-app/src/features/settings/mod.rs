@@ -15,9 +15,11 @@
 //!   Ctrl 또는 Alt가 없는 조합, 영문자·숫자가 아닌 키, 다른 동작과 겹치는 조합은 받지 않고
 //!   이유를 보여 준 뒤 계속 입력을 기다린다(`tw_core::rebind`). 저장은 `AppSettings::update`가 바로 한다.
 //! - 데이터: 기존 TW-Overlay 데이터 가져오기·프로필 관리 창 열기, 오버레이 위치 초기화, 이 PC 설정을 어디서 시작했는지.
-//! - 옮기지 않은 것(뒤 묶음): 알림음 고르기·볼륨, 자동 실행·업데이트, 창 투명도·글꼴, 채팅 사용자 탭·차단어 편집, Google 동기화.
+//! - 소리: 게임이 꺼져도 알림 받기, 숙제·계산기 효과음 볼륨(음소거 단추), 커스텀 알림음 관리([`sounds`]). 앱 동작: 윈도우 시작 시 실행.
+//! - 옮기지 않은 것(뒤 묶음, `docs/feature-parity.md`): 자동 업데이트, 창 투명도·글꼴, 채팅 사용자 탭·차단어 편집, Google 동기화 등.
 
 mod schema;
+mod sounds;
 mod view;
 
 #[cfg(test)]
@@ -97,6 +99,12 @@ pub struct SettingsView {
     pub flash: crate::highlight::Flash,
     pub flash_section: Option<&'static str>,
     pub pending_scroll: Option<&'static str>,
+    /// 음소거 전 크기
+    pub muted: std::collections::HashMap<&'static str, u8>,
+    /// 커스텀 알림음: 이름 바꾸는 중 (파일, 입력), 삭제 확인을 기다리는 파일, 결과 문구
+    pub sound_rename: Option<(String, Entity<InputState>)>,
+    pub sound_delete: Option<String>,
+    pub sound_message: Option<(SharedString, bool)>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -240,6 +248,10 @@ impl SettingsView {
             flash: Default::default(),
             flash_section: None,
             pending_scroll: None,
+            muted: Default::default(),
+            sound_rename: None,
+            sound_delete: None,
+            sound_message: None,
             _subscriptions: subscriptions,
         };
         view.reload_profile(cx);
@@ -348,6 +360,21 @@ impl SettingsView {
             return;
         };
         self.store(field, Some(next), cx);
+    }
+
+    /// 음소거 단추: 0으로 두고 전 값을 기억한다. 0이면 전 값(없으면 50)으로 돌린다.
+    pub fn toggle_mute(&mut self, key: &'static str, cx: &mut Context<Self>) {
+        let Some(field) = schema::field(key) else {
+            return;
+        };
+        let current = tw_core::sound_settings::volume(&DeviceSettings::values(cx), key);
+        let (next, previous) =
+            tw_core::sound_settings::toggle_mute(current, self.muted.get(key).copied());
+        match previous {
+            Some(p) => self.muted.insert(key, p),
+            None => self.muted.remove(key),
+        };
+        self.store(field, Some(Value::from(next)), cx);
     }
 
     pub fn choose(&mut self, key: &str, value: &str, cx: &mut Context<Self>) {

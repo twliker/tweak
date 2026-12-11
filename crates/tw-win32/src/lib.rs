@@ -46,7 +46,7 @@ pub use overlay::OverlayWindow;
 #[cfg(windows)]
 pub use process::running_process_names;
 #[cfg(windows)]
-pub use registry::{UninstallKey, delete_run_entry, run_entries, uninstall_keys};
+pub use registry::{UninstallKey, delete_run_entry, run_entries, set_run_entry, uninstall_keys};
 #[cfg(windows)]
 pub use screen::{cursor_position, left_button_down, work_area};
 #[cfg(windows)]

@@ -35,7 +35,6 @@ use crate::settings_source::{self, SettingsSource};
 pub const ID: FeatureId = FeatureId("boss-settings");
 /// 처치 기록 소리 (기존 계산기 음량 기본값)
 const RECORD_SOUND: &str = "max_affection.wav";
-const RECORD_VOLUME: u8 = 30;
 
 /// 프로필 설정의 필드보스 설정 (빠진 값은 기본값)
 pub fn settings_from(values: &Map<String, Value>) -> FieldBossSettings {
@@ -427,7 +426,14 @@ impl FieldBossView {
             Ok(added) => {
                 self.record_message = None;
                 if added {
-                    crate::alert_sound::play_feedback(RECORD_SOUND, RECORD_VOLUME, cx);
+                    crate::alert_sound::play_feedback(
+                        RECORD_SOUND,
+                        crate::alert_sound::feedback_volume(
+                            tw_core::sound_settings::VOLUME_CALCULATORS_KEY,
+                            cx,
+                        ),
+                        cx,
+                    );
                 }
                 RecordingModel::global(cx).update(cx, |m, cx| {
                     m.diary_revision += 1;

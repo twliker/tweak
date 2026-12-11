@@ -40,6 +40,7 @@ pub mod settings;
 pub mod shout_history;
 pub mod snap;
 pub mod sound_queue;
+pub mod sound_settings;
 pub mod stopwatch;
 pub mod today_display;
 pub mod tools;

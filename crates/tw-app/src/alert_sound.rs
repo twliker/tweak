@@ -5,7 +5,8 @@
 //!   파일이 없으면 기본 알림음(`orb.mp3`)을 울린다.
 //! - 전체 음소거면 울리지 않고, 게임이 꺼져 있으면 "게임 종료 시에도 알림"이 켜져 있을 때만 울린다.
 //! - 같은 소리는 0.8초 안에 다시 울리지 않고, 서로 다른 소리는 하나가 끝난 뒤 0.5초 쉬고 차례로 울린다.
-//! - 전체 음소거·게임 종료 시 알림·기본 음량은 설정 묶음(8)에서 앱 설정으로 옮긴다. 그 전에는 꺼짐·꺼짐이다.
+//! - 전체 음소거(`masterMute`)·게임이 꺼져도 알림 받기(`notifyWhenGameClosed`)는 이 PC 설정을 따른다([`crate::launcher_board`]가 반영).
+//! - 숙제·계산기 효과음 크기는 [`feedback_volume`]으로 이 PC 설정에서 읽는다.
 
 use std::path::{Path, PathBuf};
 
@@ -64,6 +65,11 @@ impl AlertSound {
 
     pub fn init(data_dir: &Path, cx: &mut App) {
         cx.set_global(Self::new(Box::new(SystemSound), assets_dir(), data_dir));
+    }
+
+    /// 사용자 소리 폴더 (`custom_sounds/`)
+    pub fn custom_dir(&self) -> &Path {
+        &self.custom
     }
 
     /// 울릴 파일 경로 (기존 `tw-sound` 프로토콜). 이름에 폴더가 섞여 있어도 파일 이름만 쓴다.
@@ -152,6 +158,11 @@ pub fn play_feedback(file: &str, volume: u8, cx: &mut App) -> bool {
         return false;
     }
     true
+}
+
+/// 효과음 크기 (이 PC 설정 `volumeContentsChecker`·`volumeCalculators`, 기본 30)
+pub fn feedback_volume(key: &str, cx: &App) -> u8 {
+    tw_core::sound_settings::volume(&crate::device_settings::DeviceSettings::values(cx), key)
 }
 
 pub fn pump(cx: &mut App) {

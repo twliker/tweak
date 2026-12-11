@@ -35,8 +35,6 @@ pub const ID: FeatureId = FeatureId("contents-checker");
 pub const NAME_MAX: usize = 200;
 pub const CATEGORY_MAX: usize = 100;
 pub const COUNT_MAX: i64 = 10_000;
-/// 숙제 효과음 크기 (기존 기본값 50, 설정 묶음 8에서 설정과 잇는다)
-const FEEDBACK_VOLUME: u8 = 50;
 
 pub struct ContentsChecker;
 
@@ -243,7 +241,14 @@ impl ChecklistView {
                 self.status = Some(("저장했습니다.".into(), true));
                 if let Some(f) = feedback {
                     self.last_feedback = Some(f);
-                    crate::alert_sound::play_feedback(f.file(), FEEDBACK_VOLUME, cx);
+                    crate::alert_sound::play_feedback(
+                        f.file(),
+                        crate::alert_sound::feedback_volume(
+                            tw_core::sound_settings::VOLUME_CONTENTS_KEY,
+                            cx,
+                        ),
+                        cx,
+                    );
                 }
             }
             Err(e) if e.conflict.is_some() => self.status = None,
