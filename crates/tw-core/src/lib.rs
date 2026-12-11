@@ -36,6 +36,7 @@ pub mod loot;
 pub mod loot_record;
 pub mod mechanic_alert;
 pub mod minute_clock;
+pub mod nickname_notes;
 pub mod pinned_note;
 pub mod placement;
 pub mod position;

@@ -460,6 +460,8 @@ pub struct Engine {
     boss_runner: RefCell<tw_core::field_boss::Runner>,
     /// 지금 프로필의 고정 메모 본문
     pinned_note: String,
+    nickname_notes: Vec<tw_core::nickname_notes::NicknameNote>,
+    user_server: u32,
     /// 지금 프로필에서 끈 기믹 알림
     mechanic_off: Vec<AlertKind>,
     /// 파멸의 기원 참여 로그로 숨긴 입장 회차 (앱을 다시 켜면 잊는다)
@@ -505,8 +507,23 @@ impl Engine {
         self.custom_alerts = crate::features::custom_alert::alerts_from(&values);
         self.boss_settings = crate::features::field_boss::settings_from(&values);
         self.pinned_note = pinned_note_from(&values);
+        (self.nickname_notes, self.user_server) = notes_from(&values);
         self.mechanic_off = mechanic_off(&values);
     }
+}
+
+fn notes_from(
+    values: &serde_json::Map<String, Value>,
+) -> (Vec<tw_core::nickname_notes::NicknameNote>, u32) {
+    let server = if values.get("userServer").and_then(Value::as_u64) == Some(16) {
+        16
+    } else {
+        7
+    };
+    (
+        tw_core::nickname_notes::parse(values.get(tw_core::nickname_notes::KEY)),
+        server,
+    )
 }
 
 fn pinned_note_from(values: &serde_json::Map<String, Value>) -> String {
@@ -678,6 +695,8 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         boss_runner: RefCell::default(),
         boss_dismissed: RefCell::default(),
         pinned_note: pinned_note_from(&options.defaults.values),
+        nickname_notes: notes_from(&options.defaults.values).0,
+        user_server: notes_from(&options.defaults.values).1,
         mechanic_off: mechanic_off(&options.defaults.values),
         session_pid: None,
         defaults: options.defaults.values.clone(),
@@ -935,6 +954,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let device = crate::device_settings::DeviceSettings::values(cx);
     let field_settings;
     let pinned_note;
+    let notes;
     let mut errors: Vec<String> = Vec::new();
     let changed = {
         let handle = cx.global::<EngineHandle>();
@@ -1082,6 +1102,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         }
         field_settings = engine.field_settings;
         pinned_note = engine.pinned_note.clone();
+        notes = (engine.nickname_notes.clone(), engine.user_server);
         poll || engine.ui.changed.replace(false) || !hud_events.is_empty()
     };
     let buff_sound = sound_choice(
@@ -1123,6 +1144,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
             cx.notify();
         });
     }
+    crate::features::nickname_notes::sync(notes.1, notes.0, cx);
     if model.read(cx).field.settings != field_settings {
         model.update(cx, |m, cx| {
             m.field.settings = field_settings;

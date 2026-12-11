@@ -96,6 +96,7 @@ impl FocusedChatView {
         let target =
             cx.new(|cx| InputState::new(window, cx).placeholder("닉네임 선택 또는 직접 입력"));
         let board = ChatBoard::global(cx);
+        let notes = crate::features::nickname_notes::book(cx);
         let subscriptions = vec![
             cx.subscribe_in(&me, window, |this, _, e: &InputEvent, window, cx| {
                 this.input_event(Field::Me, e, window, cx)
@@ -104,6 +105,7 @@ impl FocusedChatView {
                 this.input_event(Field::Target, e, window, cx)
             }),
             cx.observe(&board, |this, _, cx| this.chat_changed(cx)),
+            cx.observe(&notes, |_, _, cx| cx.notify()),
         ];
         let mut view = Self {
             room,

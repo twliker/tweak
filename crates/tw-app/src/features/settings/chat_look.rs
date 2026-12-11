@@ -18,8 +18,8 @@ use gpui_kit::*;
 use serde_json::{Value, json};
 use tw_store::chat_look::{
     self, CHAT_FONTS, COLOR_CHANNELS, COMPACT_KEY, ETA_COLORS_KEY, ETA_ENABLED_KEY, ETA_RANGES,
-    HEIGHT_RANGE, MAIN_FONT_RANGE, NICKNAME_MODE_KEY, OPACITY_RANGE, SUB_FONT_RANGE, WIDTH_RANGE,
-    WINDOW_KEYS, chat_look, step_number,
+    HEIGHT_RANGE, MAIN_FONT_RANGE, NICKNAME_MODE_KEY, NOTES_COMPACT_KEY, OPACITY_RANGE,
+    SUB_FONT_RANGE, WIDTH_RANGE, WINDOW_KEYS, chat_look, step_number,
 };
 
 use crate::chat_board::{ChatBoard, ChatWindow};
@@ -547,6 +547,11 @@ impl Render for ChatLookEditor {
                                 "12:30  클럽  에타 42  모험가: 같이 사냥해요!"
                             }),
                     ),
+            )
+            .child(
+                card()
+                    .child(toggle_row("chat-notes-compact", "닉네임 메모 간단 표시", NOTES_COMPACT_KEY, look.notes_compact, cx))
+                    .child(note("채팅에서 메모 본문 대신 ‘메모’ 배지만 표시합니다. 닉네임을 우클릭하면 정보·메모 창이 열립니다.")),
             )
             .child(
                 card()

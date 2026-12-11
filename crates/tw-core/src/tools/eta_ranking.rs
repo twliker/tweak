@@ -80,6 +80,11 @@ pub fn is_fresh(collect_date: Option<&str>, today: &str) -> bool {
     collect_date.is_some_and(|d| d.starts_with(today))
 }
 
+/// 매일 낮 12시에 자료를 다시 받을 때인가 (기존 `scheduleNoonRefresh`). `last_noon`은 마지막으로 받은 날짜.
+pub fn noon_due(now: &crate::local_time::LocalDateTime, last_noon: Option<&str>) -> bool {
+    now.hour >= 12 && last_noon != Some(now.date_key().as_str())
+}
+
 /// 캐릭터 번호의 이름 (모르면 빈 글)
 pub fn character_name(code: Option<i64>) -> &'static str {
     code.and_then(|c| usize::try_from(c).ok())
@@ -103,6 +108,8 @@ pub struct Entry {
 pub struct Index {
     pub collect_date: Option<String>,
     servers: Vec<(u32, Vec<Entry>)>,
+    /// (서버, 닉네임) → 그 서버 목록의 자리 (같은 닉네임이면 등수가 높은 쪽)
+    names: std::collections::HashMap<(u32, String), usize>,
 }
 
 impl Index {
@@ -136,10 +143,23 @@ impl Index {
                 e.rank = i + 1;
             }
         }
+        let mut names = std::collections::HashMap::new();
+        for (server, list) in &servers {
+            for (i, e) in list.iter().enumerate() {
+                names.entry((*server, e.nickname.clone())).or_insert(i);
+            }
+        }
         Self {
             collect_date: snapshot.collect_date,
             servers,
+            names,
         }
+    }
+
+    /// 채팅 보낸 사람의 자료 (기존 `getRankInfo`: 서버와 앞뒤 공백을 뺀 닉네임이 똑같은 사람)
+    pub fn find(&self, server: u32, nickname: &str) -> Option<&Entry> {
+        let i = *self.names.get(&(server, nickname.trim().to_string()))?;
+        self.list(server).get(i)
     }
 
     fn list(&self, server: u32) -> &[Entry] {
@@ -546,5 +566,42 @@ mod tests {
         b.input = "트윅".into();
         b.search();
         assert_eq!(b.list, List::Failed);
+    }
+
+    #[test]
+    fn find_exact_nickname_and_noon_rule() {
+        let rec = |server, nickname: &str, level| Record {
+            server,
+            character_code: Some(0),
+            nickname: nickname.into(),
+            level,
+            essence: 0.0,
+        };
+        let index = Index::new(Snapshot {
+            collect_date: Some("2026-12-12 08:00:00".into()),
+            records: vec![
+                rec(7, "앨리스", 30.0),
+                rec(16, "앨리스", 90.0),
+                rec(7, "밥", 99.0),
+            ],
+        });
+        assert_eq!(index.find(7, " 앨리스 ").unwrap().level, 30.0);
+        assert_eq!(index.find(16, "앨리스").unwrap().level, 90.0);
+        assert_eq!(index.find(7, "밥").unwrap().rank, 1);
+        assert!(index.find(7, "앨리").is_none());
+        assert!(index.find(16, "밥").is_none());
+        let at = |hour| crate::local_time::LocalDateTime {
+            year: 2026,
+            month: 12,
+            day: 12,
+            hour,
+            minute: 0,
+            second: 0,
+            weekday_from_monday: 5,
+        };
+        assert!(!noon_due(&at(11), None));
+        assert!(noon_due(&at(12), None));
+        assert!(noon_due(&at(15), Some("2026-12-11")));
+        assert!(!noon_due(&at(15), Some("2026-12-12")));
     }
 }

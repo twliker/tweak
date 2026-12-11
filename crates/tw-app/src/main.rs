@@ -24,6 +24,7 @@ mod device_settings;
 mod diary_source;
 mod diary_target;
 mod discord;
+mod eta_levels;
 mod feature;
 mod features;
 mod field_board;
@@ -140,6 +141,7 @@ fn main() {
             tool_store::init(&data_dir(), cx);
             web::init(cx);
             features::eta_ranking::init(&data_dir(), cx);
+            eta_levels::start(cx);
             recording::init(&data_dir(), cx);
             gallery_board::init(true, cx);
             trade_board::init(true, cx);

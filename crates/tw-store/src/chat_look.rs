@@ -62,6 +62,7 @@ pub const WINDOW_KEYS: [WindowKeys; 3] = [
 /// 마우스 통과 (Ctrl+Shift+T) 저장 키
 pub const CLICK_THROUGH_KEY: &str = "chatOverlayClickThrough";
 pub const COMPACT_KEY: &str = "chatCompactDisplay";
+pub const NOTES_COMPACT_KEY: &str = "chatNicknameNotesCompact";
 pub const ETA_ENABLED_KEY: &str = "chatEtaColorsEnabled";
 pub const ETA_COLORS_KEY: &str = "chatEtaColors";
 pub const NICKNAME_MODE_KEY: &str = "chatOverlayNicknameColorMode";
@@ -201,6 +202,8 @@ pub struct ChatLook {
     pub nickname_custom: bool,
     pub nickname_colors: [String; 5],
     pub compact: bool,
+    /// 닉네임 메모를 "메모"로만 보이기 (기존 `chatNicknameNotesCompact`)
+    pub notes_compact: bool,
     pub eta_enabled: bool,
     pub eta_colors: [String; 5],
 }
@@ -233,6 +236,7 @@ pub fn chat_look(v: &Map<String, Value>) -> ChatLook {
         nickname_colors: COLOR_CHANNELS
             .map(|(_, _, _, key, _)| color_at(v, key).unwrap_or_else(|| NICKNAME_DEFAULT.into())),
         compact: v.get(COMPACT_KEY).and_then(Value::as_bool) == Some(true),
+        notes_compact: v.get(NOTES_COMPACT_KEY).and_then(Value::as_bool) == Some(true),
         eta_enabled: v.get(ETA_ENABLED_KEY).and_then(Value::as_bool) == Some(true),
         eta_colors: std::array::from_fn(|i| {
             eta.get(i)

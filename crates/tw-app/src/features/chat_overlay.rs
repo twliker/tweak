@@ -17,7 +17,7 @@
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::chat_feed::{
-    ChatItem, copyable_sender, display_message, display_sender, format_timestamp,
+    Channel, ChatItem, copyable_sender, display_message, display_sender, format_timestamp,
     is_suspicious_sender,
 };
 use tw_core::{GameCorner, RelativePosition};
@@ -27,6 +27,7 @@ use crate::chat_board::{ChatBoard, ChatWindow};
 use crate::chat_fonts::ChatFontBook;
 use crate::device_settings::DeviceSettings;
 use crate::feature::{Feature, FeatureId};
+use crate::features::nickname_notes::Badges;
 use crate::game_model::GameModel;
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 
@@ -97,7 +98,7 @@ pub struct ChatOverlayView {
     scroll: ScrollHandle,
     /// 마지막으로 그린 줄 수와 맨 끝 번호 (새 줄이 왔는지)
     last_tail: Option<u64>,
-    _observe: [Subscription; 3],
+    _observe: Vec<Subscription>,
 }
 
 impl ChatOverlayView {
@@ -107,8 +108,10 @@ impl ChatOverlayView {
         let game = GameModel::global(cx);
         let search_input =
             cx.new(|cx| InputState::new(win, cx).placeholder("전체 채팅 검색 (내용, 보낸사람)..."));
-        let observe = [
+        let notes = crate::features::nickname_notes::book(cx);
+        let mut observe = vec![
             cx.observe(&board, |_, _, cx| cx.notify()),
+            cx.observe(&notes, |_, _, cx| cx.notify()),
             cx.observe(&game, |_, _, cx| cx.notify()),
             cx.subscribe_in(&search_input, win, |this, input, e: &InputEvent, _, cx| {
                 if let InputEvent::PressEnter { .. } = e {
@@ -117,6 +120,9 @@ impl ChatOverlayView {
                 }
             }),
         ];
+        if let Some(levels) = crate::eta_levels::EtaLevels::global(cx) {
+            observe.push(cx.observe(&levels, |_, _, cx| cx.notify()));
+        }
         Self {
             window,
             search_input,
@@ -175,6 +181,14 @@ fn parse_color(color: &str) -> Rgba {
         .map_or_else(|| rgb(0xffffff), rgb)
 }
 
+/// `#rrggbb` → 수 (아니면 `None`)
+fn parse_color_hex(color: &str) -> Option<u32> {
+    color
+        .strip_prefix('#')
+        .filter(|h| h.len() == 6)
+        .and_then(|h| u32::from_str_radix(h, 16).ok())
+}
+
 fn badge_color(item: &ChatItem) -> u32 {
     use tw_core::chat_feed::Channel::*;
     match item.channel {
@@ -214,6 +228,7 @@ fn chat_row(
     item: &ChatItem,
     npc: bool,
     style: &RowStyle,
+    badges: &Badges,
     query: Option<&str>,
     on_copy: impl Fn(String, &mut App) + 'static,
 ) -> Stateful<Div> {
@@ -230,6 +245,10 @@ fn chat_row(
     let time = format_timestamp(&item.timestamp);
     let small = (style.font_size - 2.).max(8.);
     let compact = style.look.compact;
+    // 에타 배지·메모는 사람이 보낸 채팅에만 (기존: 시스템·NPC 대사 제외)
+    let person = !npc && item.channel != Channel::System && !item.sender.is_empty();
+    let level = person.then(|| badges.level(&item.sender)).flatten();
+    let eta_text = level.map(|l| format!("에타 {}", tw_core::tools::eta_ranking::number_text(l)));
     let mut row = div()
         .id(("chat-row", item.seq as usize))
         .w_full()
@@ -247,7 +266,10 @@ fn chat_row(
             )
         })
         .when(compact, |row| {
-            let tip = time.clone();
+            let tip = match &eta_text {
+                Some(e) => format!("{time} · {e}"),
+                None => time.clone(),
+            };
             row.tooltip(move |window, cx| {
                 gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
             })
@@ -263,6 +285,33 @@ fn chat_row(
                 .bg(rgba(c, 0.15))
                 .text_color(rgb(c))
                 .child(item.channel.badge()),
+        );
+    }
+    if let (Some(text), Some(l), false) = (eta_text, level, compact) {
+        let c = style
+            .look
+            .eta_color(l as i64)
+            .and_then(parse_color_hex);
+        row = row.child(
+            div()
+                .id(("eta-badge", item.seq as usize))
+                .flex_none()
+                .px(px(4.))
+                .rounded(px(4.))
+                .border_1()
+                .text_size(px(10.))
+                .map(|d| match c {
+                    Some(c) => d
+                        .text_color(rgb(c))
+                        .bg(rgba(c, 0.094))
+                        .border_color(rgba(c, 0.5)),
+                    None => d
+                        .text_color(rgb(0xfde68a))
+                        .bg(rgba(0xfacc15, 0.12))
+                        .border_color(rgba(0xfacc15, 0.3)),
+                })
+                .child(text)
+                .test_support(),
         );
     }
     if !sender.is_empty() {
@@ -290,8 +339,49 @@ fn chat_row(
                         el.cursor_pointer()
                             .on_click(move |_, _, cx| on_copy(name.clone(), cx))
                     })
+                    .when(person, |el| {
+                        let name = item.sender.clone();
+                        el.on_mouse_down(MouseButton::Right, move |_, _, cx| {
+                            crate::features::nickname_notes::open_note(&name, cx)
+                        })
+                    })
                     .child(marked(sender, query))
                     .test_support(),
+            )
+            .when_some(
+                person.then(|| badges.note(&item.sender)).flatten(),
+                |row, text| {
+                    let name = item.sender.clone();
+                    let tip = text.to_string();
+                    row.child(
+                        div()
+                            .id(("note-badge", item.seq as usize))
+                            .flex_none()
+                            .max_w(px(130.))
+                            .truncate()
+                            .px(px(6.))
+                            .rounded(px(4.))
+                            .border_1()
+                            .border_color(rgba(0xffffff, 0.2))
+                            .bg(rgba(0xffffff, 0.06))
+                            .text_size(px(12.))
+                            .text_color(rgb(0xcbd5e1))
+                            .cursor_pointer()
+                            .child(tw_core::nickname_notes::badge_text(
+                                text,
+                                style.look.notes_compact,
+                            ))
+                            .tooltip(move |window, cx| {
+                                gpui_kit::component::tooltip::Tooltip::new(tip.clone())
+                                    .build(window, cx)
+                            })
+                            .on_click(move |_, _, cx| {
+                                cx.stop_propagation();
+                                crate::features::nickname_notes::open_note(&name, cx)
+                            })
+                            .test_support(),
+                    )
+                },
             )
             .child(
                 div()
@@ -339,6 +429,7 @@ impl Render for ChatOverlayView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let window = self.window;
         let click_through = self.game.read(cx).click_through;
+        let badges = Badges::gather(cx);
         let board = self.board.read(cx);
         let rows = board.rows(window);
         let view = board.views[window.index()].clone();
@@ -420,9 +511,14 @@ impl Render for ChatOverlayView {
             })
             .children(rows.iter().map(|(item, npc)| {
                 let copy = on_copy.clone();
-                chat_row(item, *npc, &style, query.as_deref(), move |n, cx| {
-                    copy(n, cx)
-                })
+                chat_row(
+                    item,
+                    *npc,
+                    &style,
+                    &badges,
+                    query.as_deref(),
+                    move |n, cx| copy(n, cx),
+                )
                 .test_support()
             }));
         let search_bar = (view.search_open && !click_through).then(|| {
@@ -548,6 +644,9 @@ impl Render for ChatOverlayView {
                                 })
                             })
                         })
+                        .child(header_button("open-notes", "메모", false, |cx| {
+                            crate::features::nickname_notes::open_list(cx)
+                        }))
                         .when(window == ChatWindow::Main, |el| {
                             let (b1, b2) = (b.clone(), b.clone());
                             el.child(header_button("open-sub1", "보조 1", open[1], move |cx| {
@@ -609,7 +708,8 @@ impl Render for ChatOverlayView {
 mod tests {
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{
-        AppContext as _, Bounds, Point, TestAppContext, WindowBounds, WindowOptions, px, size,
+        AppContext as _, Bounds, ElementId, Point, TestAppContext, WindowBounds, WindowOptions, px,
+        size,
     };
     use tw_core::chat::{ChatEvent, ChatEventKind};
     use tw_store::today_summary::{HomeworkSummary, LootCount, TodaySummary};
@@ -909,5 +1009,93 @@ mod tests {
         click(cx, "search-exit");
         assert_eq!(rows(cx).len(), 2);
         assert!(cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search.is_none()));
+    }
+
+    #[gpui_kit::test]
+    fn eta_and_note_badges(cx: &mut TestAppContext) {
+        use tw_core::nickname_notes::NicknameNote;
+        use tw_core::tools::eta_ranking::{Index, Record, Snapshot};
+        setup(cx);
+        let seqs = cx.update(|cx| {
+            crate::eta_levels::EtaLevels::init(cx);
+            crate::eta_levels::EtaLevels::global(cx)
+                .unwrap()
+                .update(cx, |l, _| {
+                    l.set(
+                        Index::new(Snapshot {
+                            collect_date: None,
+                            records: vec![Record {
+                                server: 7,
+                                character_code: None,
+                                nickname: "랭커".into(),
+                                level: 42.0,
+                                essence: 0.0,
+                            }],
+                        }),
+                        true,
+                    )
+                });
+            crate::features::nickname_notes::sync(
+                7,
+                vec![NicknameNote {
+                    server: 7,
+                    nickname: "친구".into(),
+                    note: "클럽원 부캐".into(),
+                }],
+                cx,
+            );
+            GameModel::global(cx).update(cx, |g, _| g.click_through = false);
+            ChatBoard::global(cx).update(cx, |b, _| {
+                b.publish(&chat("랭커", "안녕"), true, 1);
+                b.publish(&chat("친구", "반가워"), true, 2);
+                b.rows(ChatWindow::Main)
+                    .iter()
+                    .map(|(i, _)| i.seq as usize)
+                    .collect::<Vec<_>>()
+            })
+        });
+        let handle = cx.update(|cx| {
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Point::default(),
+                    size: size(px(450.), px(400.)),
+                })),
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, |win, cx| {
+                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, win, cx))
+            })
+            .expect("open window")
+            .0
+        });
+        cx.run_until_parked();
+        let found = |cx: &mut TestAppContext, id: ElementId| {
+            cx.update_window(handle, |_, window, cx| {
+                window.render_frame(cx);
+                window.try_find(id).is_some()
+            })
+            .unwrap()
+        };
+        assert!(found(cx, ("eta-badge", seqs[0]).into()));
+        assert!(!found(cx, ("eta-badge", seqs[1]).into()));
+        assert!(found(cx, ("note-badge", seqs[1]).into()));
+        assert!(!found(cx, ("note-badge", seqs[0]).into()));
+        // 간단 표시는 에타 배지를 접고 메모는 둔다.
+        cx.update(|cx| {
+            ChatBoard::global(cx).update(cx, |b, cx| {
+                b.look.compact = true;
+                cx.notify();
+            })
+        });
+        assert!(!found(cx, ("eta-badge", seqs[0]).into()));
+        assert!(found(cx, ("note-badge", seqs[1]).into()));
+        // 메모 배지를 누르면 정보·메모 창이 열린다.
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            window.click(("note-badge", seqs[1]), cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        assert!(is_open(cx, crate::features::nickname_notes::ID));
     }
 }

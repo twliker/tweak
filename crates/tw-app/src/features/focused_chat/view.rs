@@ -7,8 +7,10 @@ use tw_core::chat_feed::{Channel, ChatItem, format_timestamp};
 use tw_core::focused_chat::{NO_TARGET_HELP, channel_label, empty_state};
 
 use super::{Field, FocusedChatView};
+use crate::features::nickname_notes::Badges;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+use tw_store::chat_look::ChatLook;
 
 type Cx<'a> = Context<'a, FocusedChatView>;
 
@@ -318,8 +320,87 @@ fn channel_color(channel: Channel) -> u32 {
     }
 }
 
-fn bubble(index: usize, item: &ChatItem, mine: bool) -> impl IntoElement + use<> {
+/// 에타 배지·메모 배지 (기존 `eta-badge`·`nicknameNotes.appendBadge`)
+fn badges_of(
+    index: usize,
+    item: &ChatItem,
+    badges: &Badges,
+    look: &ChatLook,
+) -> (Option<Div>, Option<AnyElement>) {
+    if item.channel == Channel::System || item.sender.is_empty() {
+        return (None, None);
+    }
+    let eta = badges
+        .level(&item.sender)
+        .filter(|_| !look.compact)
+        .map(|l| {
+            let c = look.eta_color(l as i64).and_then(|c| {
+                c.strip_prefix('#')
+                    .and_then(|h| u32::from_str_radix(h, 16).ok())
+            });
+            div()
+                .h(px(18.))
+                .px(px(6.))
+                .flex()
+                .items_center()
+                .rounded(px(5.))
+                .border_1()
+                .text_size(px(10.))
+                .font_weight(FontWeight::BOLD)
+                .map(|d| match c {
+                    Some(c) => d
+                        .text_color(rgb(c))
+                        .bg(alpha(c, 0.094))
+                        .border_color(alpha(c, 0.5)),
+                    None => d
+                        .text_color(rgb(tw::YELLOW_400))
+                        .bg(alpha(tw::YELLOW_400, 0.12))
+                        .border_color(alpha(tw::YELLOW_400, 0.3)),
+                })
+                .child(format!(
+                    "에타 {}",
+                    tw_core::tools::eta_ranking::number_text(l)
+                ))
+        });
+    let note = badges.note(&item.sender).map(|text| {
+        let name = item.sender.clone();
+        let tip = text.to_string();
+        div()
+            .id(("note-badge", index))
+            .max_w(px(130.))
+            .truncate()
+            .px(px(6.))
+            .rounded(px(5.))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.2))
+            .bg(alpha(tw::WHITE, 0.06))
+            .text_size(px(11.))
+            .text_color(rgb(tw::SLATE_300))
+            .cursor_pointer()
+            .child(tw_core::nickname_notes::badge_text(
+                text,
+                look.notes_compact,
+            ))
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+            })
+            .on_click(move |_, _, cx| crate::features::nickname_notes::open_note(&name, cx))
+            .test_support()
+            .into_any_element()
+    });
+    (eta, note)
+}
+
+fn bubble(
+    index: usize,
+    item: &ChatItem,
+    mine: bool,
+    badges: &Badges,
+    look: &ChatLook,
+) -> impl IntoElement + use<> {
     let color = channel_color(item.channel);
+    let (eta, note) = badges_of(index, item, badges, look);
+    let name = item.sender.clone();
     let meta = div()
         .flex()
         .items_center()
@@ -331,6 +412,10 @@ fn bubble(index: usize, item: &ChatItem, mine: bool) -> impl IntoElement + use<>
                 .font_weight(FontWeight::EXTRA_BOLD)
                 .truncate()
                 .text_color(rgb(if mine { tw::YELLOW_400 } else { tw::SLATE_200 }))
+                .id(("sender", index))
+                .on_mouse_down(MouseButton::Right, move |_, _, cx| {
+                    crate::features::nickname_notes::open_note(&name, cx)
+                })
                 .child(item.sender.clone()),
         )
         .child(
@@ -347,7 +432,9 @@ fn bubble(index: usize, item: &ChatItem, mine: bool) -> impl IntoElement + use<>
                 .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(color))
                 .child(channel_label(item.channel)),
-        );
+        )
+        .children(eta)
+        .children(note);
     let body = div()
         .min_w_0()
         .px(px(10.))
@@ -385,7 +472,7 @@ fn bubble(index: usize, item: &ChatItem, mine: bool) -> impl IntoElement + use<>
         .min_w_0()
         .when(mine, |d| d.flex_row_reverse())
         .child(body)
-        .child(time);
+        .when(!look.compact, |d| d.child(time));
     div()
         .id(("message", index))
         .flex()
@@ -484,6 +571,11 @@ pub fn render(
 ) -> impl IntoElement + use<> {
     let _ = window;
     let items = view.visible(cx);
+    let badges = Badges::gather(cx);
+    let look = crate::chat_board::ChatBoard::global(cx)
+        .read(cx)
+        .look
+        .clone();
     let has_targets = !view.room.targets.is_empty();
     let messages = div()
         .id("message-list")
@@ -497,12 +589,15 @@ pub fn render(
         .flex()
         .flex_col()
         .when(items.is_empty(), |d| d.child(empty(has_targets)))
-        .children(
-            items
-                .iter()
-                .enumerate()
-                .map(|(i, item)| bubble(i, item, view.room.is_self(&item.sender, &item.color))),
-        )
+        .children(items.iter().enumerate().map(|(i, item)| {
+            bubble(
+                i,
+                item,
+                view.room.is_self(&item.sender, &item.color),
+                &badges,
+                &look,
+            )
+        }))
         .test_support();
     div()
         .id("focused-chat")

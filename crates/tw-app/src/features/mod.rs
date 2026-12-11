@@ -42,6 +42,7 @@ pub mod launcher_view;
 pub mod lumina;
 pub mod magic_stone;
 pub mod mechanic_alert;
+pub mod nickname_notes;
 pub mod pinned_note;
 pub mod profile_select;
 pub mod profiles;
@@ -130,6 +131,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(field_boss::BossSettingsFeature);
     registry.register(alarm_history::AlarmHistoryFeature);
     registry.register(stopwatch::StopwatchFeature);
+    registry.register(nickname_notes::NicknameNotesFeature);
     registry.register(pinned_note::PinnedNoteFeature);
     registry.register(pinned_note::PinnedNoteHud);
     registry.register(dock::Dock);
