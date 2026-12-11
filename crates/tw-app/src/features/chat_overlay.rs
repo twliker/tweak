@@ -30,6 +30,7 @@ use crate::feature::{Feature, FeatureId};
 use crate::features::nickname_notes::Badges;
 use crate::game_model::GameModel;
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
+use crate::resize_grip::{Grip, Step, grip_element};
 
 pub const MAIN_ID: FeatureId = FeatureId("chat-overlay");
 pub const SUB1_ID: FeatureId = FeatureId("chat-overlay-sub");
@@ -98,6 +99,9 @@ pub struct ChatOverlayView {
     scroll: ScrollHandle,
     /// 마지막으로 그린 줄 수와 맨 끝 번호 (새 줄이 왔는지)
     last_tail: Option<u64>,
+    /// 크기 조절 손잡이와 마지막으로 저장한 크기·시각
+    pub grip: Grip,
+    grip_saved: Option<((f32, f32), std::time::Instant)>,
     _observe: Vec<Subscription>,
 }
 
@@ -130,8 +134,26 @@ impl ChatOverlayView {
             game,
             scroll: ScrollHandle::new(),
             last_tail: None,
+            grip: Grip::default(),
+            grip_saved: None,
             _observe: observe,
         }
+    }
+
+    /// 손잡이로 바꾼 크기를 이 PC 설정에 쓴다 (끄는 동안은 50ms에 한 번, 뗄 때는 꼭).
+    fn save_size(&mut self, size: (f32, f32), last: bool, cx: &mut Context<Self>) {
+        let now = std::time::Instant::now();
+        if let Some((saved, at)) = self.grip_saved
+            && (saved == size || (!last && now.duration_since(at).as_millis() < 50))
+        {
+            return;
+        }
+        self.grip_saved = Some((size, now));
+        let keys = tw_store::chat_look::WINDOW_KEYS[self.window.index()];
+        cx.defer(move |cx| {
+            let _ = DeviceSettings::set(cx, keys.width, Some(serde_json::json!(size.0)));
+            let _ = DeviceSettings::set(cx, keys.height, Some(serde_json::json!(size.1)));
+        });
     }
 
     pub fn run_search(&mut self, query: &str, cx: &mut Context<Self>) {
@@ -288,10 +310,7 @@ fn chat_row(
         );
     }
     if let (Some(text), Some(l), false) = (eta_text, level, compact) {
-        let c = style
-            .look
-            .eta_color(l as i64)
-            .and_then(parse_color_hex);
+        let c = style.look.eta_color(l as i64).and_then(parse_color_hex);
         row = row.child(
             div()
                 .id(("eta-badge", item.seq as usize))
@@ -426,7 +445,7 @@ fn header_button(
 }
 
 impl Render for ChatOverlayView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let window = self.window;
         let click_through = self.game.read(cx).click_through;
         let badges = Badges::gather(cx);
@@ -456,6 +475,10 @@ impl Render for ChatOverlayView {
         let board_entity = self.board.clone();
         let copy_board = self.board.clone();
         let on_copy = move |name: String, cx: &mut App| {
+            // 정해 둔 닉네임이면 폭죽 (기존 이스터 에그)
+            if tw_core::effects::is_firework_nickname(&name) {
+                crate::effect_stage::trigger(tw_core::effects::EffectKind::Firework, cx);
+            }
             cx.write_to_clipboard(ClipboardItem::new_string(name));
             copy_board.update(cx, |b, cx| {
                 b.copied(std::time::Instant::now());
@@ -585,6 +608,21 @@ impl Render for ChatOverlayView {
                 )
         });
         let opacity = window_look.opacity;
+        if self.grip.active() {
+            win.request_animation_frame();
+            use tw_store::chat_look::{HEIGHT_RANGE, WIDTH_RANGE};
+            let min = (WIDTH_RANGE.0 as f32, HEIGHT_RANGE.0 as f32);
+            let max = (WIDTH_RANGE.1 as f32, HEIGHT_RANGE.1 as f32);
+            match self.grip.step(win.scale_factor(), min, max, cx) {
+                Step::Moved(size) => self.save_size(size, false, cx),
+                Step::Released(size) => {
+                    self.save_size(size, true, cx);
+                    self.grip_saved = None;
+                }
+                Step::Idle => {}
+            }
+        }
+        let grip_size = (window_look.width, window_look.height);
         div()
             .id("chat-overlay-panel")
             .key_context("ChatOverlay")
@@ -699,6 +737,20 @@ impl Render for ChatOverlayView {
                         .text_size(px(11.))
                         .text_color(rgb(0x34d399))
                         .child("닉네임을 복사했습니다"),
+                )
+            })
+            .when(!click_through, |el| {
+                el.child(
+                    grip_element("resize-grip")
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.grip.begin(grip_size, cx);
+                                cx.notify();
+                            }),
+                        )
+                        .test_support(),
                 )
             })
     }
@@ -1097,5 +1149,84 @@ mod tests {
         .unwrap();
         cx.run_until_parked();
         assert!(is_open(cx, crate::features::nickname_notes::ID));
+    }
+
+    #[gpui_kit::test]
+    fn firework_nickname_and_resize_grip(cx: &mut TestAppContext) {
+        use crate::device_settings::DeviceSettings;
+        use crate::resize_grip::{PointerHandle, fake::FakePointer};
+        setup(cx);
+        let dir = std::env::temp_dir().join(format!("tweak-chat-grip-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pointer = std::rc::Rc::new(FakePointer::default());
+        let (p, data) = (pointer.clone(), dir.clone());
+        let seq = cx.update(|cx| {
+            DeviceSettings::init(&data, cx);
+            cx.set_global(PointerHandle(p));
+            GameModel::global(cx).update(cx, |g, _| g.click_through = false);
+            ChatBoard::global(cx).update(cx, |b, _| {
+                b.publish(&chat("폭죽 시험", "안녕"), true, 1);
+                b.rows(ChatWindow::Main)[0].0.seq as usize
+            })
+        });
+        let handle = cx.update(|cx| {
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Point::default(),
+                    size: size(px(450.), px(400.)),
+                })),
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, |win, cx| {
+                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, win, cx))
+            })
+            .expect("open window")
+            .0
+        });
+        cx.run_until_parked();
+        let click = |cx: &mut TestAppContext, id: ElementId| {
+            cx.update_window(handle, |_, window, cx| {
+                window.render_frame(cx);
+                window.click(id, cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+        };
+        // 정해 둔 닉네임을 눌러 복사하면 폭죽
+        click(cx, ("sender", seq).into());
+        assert!(cx.update(|cx| crate::effect_stage::wanted(cx)));
+        // 손잡이: (100,100)에서 눌러 (160,130)까지 끌고 뗀다 (물리 픽셀).
+        pointer.cursor.set((100, 100));
+        pointer.down.set(true);
+        click(cx, "resize-grip".into());
+        let frame = |cx: &mut TestAppContext| {
+            cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+                .unwrap();
+            cx.run_until_parked();
+        };
+        pointer.cursor.set((160, 130));
+        frame(cx);
+        // 끄는 동안은 50ms에 한 번만 쓰므로 뗄 때 마지막 크기를 쓴다.
+        pointer.down.set(false);
+        frame(cx);
+        let size = |cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                (
+                    DeviceSettings::get(cx, "chatOverlayWidth").and_then(|v| v.as_f64()),
+                    DeviceSettings::get(cx, "chatOverlayHeight").and_then(|v| v.as_f64()),
+                )
+            })
+        };
+        // 테스트 창 배율은 2: 마우스 60·30px → 30·15
+        assert_eq!(size(cx), (Some(480.), Some(415.)));
+        pointer.cursor.set((100, 100));
+        pointer.down.set(true);
+        click(cx, "resize-grip".into());
+        pointer.cursor.set((-900, -900));
+        pointer.down.set(false);
+        frame(cx);
+        // 최소 크기로 자르고 손을 뗐다.
+        assert_eq!(size(cx), (Some(300.), Some(80.)));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

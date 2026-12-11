@@ -1071,3 +1071,21 @@ fn analytics_toggle_in_about(cx: &mut TestAppContext) {
     click(cx, handle, &["tab-about", "toggle-analyticsEnabled"]);
     assert_eq!(device(cx)["analyticsEnabled"], json!(false));
 }
+
+#[gpui_kit::test]
+fn logo_seven_clicks_rain_jelly(cx: &mut TestAppContext) {
+    let _s = setup(cx, "logo");
+    let (handle, _view) = open(cx);
+    click(cx, handle, &["tab-about"]);
+    click(cx, handle, &["app-logo"; 6]);
+    assert!(!cx.update(|cx| crate::effect_stage::wanted(cx)));
+    click(cx, handle, &["app-logo"]);
+    let kind = cx.update(|cx| {
+        crate::effect_stage::stage(cx)
+            .read(cx)
+            .scene
+            .as_ref()
+            .map(|(s, _)| s.kind)
+    });
+    assert_eq!(kind, Some(tw_core::effects::EffectKind::JellyRain));
+}

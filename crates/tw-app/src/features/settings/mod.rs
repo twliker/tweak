@@ -106,6 +106,8 @@ pub struct SettingsView {
     /// 파일 고르기 창을 기다리는 일
     file_task: Option<Task<()>>,
     data_dir: Option<PathBuf>,
+    /// 정보 탭 로고를 이어 누른 횟수 (7번이면 젤리삐 비)
+    pub logo_clicks: tw_core::effects::LogoClicks,
     /// 본문 스크롤 (기능별 상세 설정에서 묶음으로 옮길 때)
     pub scroll: ScrollHandle,
     /// 깜빡일 설정 묶음과 다음 그리기 때 옮겨 갈 묶음
@@ -297,6 +299,7 @@ impl SettingsView {
             restore_candidate: None,
             file_task: None,
             data_dir: crate::import_host::host(cx).map(|h| h.data_dir()),
+            logo_clicks: Default::default(),
             scroll: ScrollHandle::new(),
             flash: Default::default(),
             flash_section: None,

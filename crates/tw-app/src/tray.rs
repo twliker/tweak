@@ -17,7 +17,7 @@ use crate::features;
 use crate::launcher_board::{LauncherBoard, Target, menu_target};
 use crate::notify::{self, DesktopNotifier};
 
-const ICON_PNG: &[u8] = include_bytes!("../assets/icon.png");
+pub const ICON_PNG: &[u8] = include_bytes!("../assets/icon.png");
 /// tray-icon 0.27은 아이콘 번호(uID)를 1부터 매긴다. TWeak은 트레이 아이콘을 하나만 만든다.
 const TRAY_UID: u32 = 1;
 

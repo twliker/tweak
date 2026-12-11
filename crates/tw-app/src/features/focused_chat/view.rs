@@ -569,7 +569,28 @@ pub fn render(
     window: &mut Window,
     cx: &mut Cx,
 ) -> impl IntoElement + use<> {
-    let _ = window;
+    if view.grip.active() {
+        window.request_animation_frame();
+        use super::{HEIGHT_KEY, MAX_SIZE, MIN_SIZE, WIDTH_KEY};
+        use crate::resize_grip::Step;
+        match view
+            .grip
+            .step(window.scale_factor(), MIN_SIZE, MAX_SIZE, cx)
+        {
+            Step::Moved((w, h)) => window.resize(size(px(w), px(h))),
+            Step::Released((w, h)) => {
+                window.resize(size(px(w), px(h)));
+                cx.defer(move |cx| {
+                    let ds = crate::device_settings::DeviceSettings::set;
+                    let _ = ds(cx, WIDTH_KEY, Some(serde_json::json!(w)));
+                    let _ = ds(cx, HEIGHT_KEY, Some(serde_json::json!(h)));
+                });
+            }
+            Step::Idle => {}
+        }
+    }
+    let bounds = window.viewport_size();
+    let grip_size = (f32::from(bounds.width), f32::from(bounds.height));
     let items = view.visible(cx);
     let badges = Badges::gather(cx);
     let look = crate::chat_board::ChatBoard::global(cx)
@@ -635,5 +656,17 @@ pub fn render(
         })
         .when(!view.collapsed, |d| d.child(settings_panel(view, cx)))
         .child(messages)
+        .child(
+            crate::resize_grip::grip_element("resize-grip")
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.grip.begin(grip_size, cx);
+                        cx.notify();
+                    }),
+                )
+                .test_support(),
+        )
         .test_support()
 }

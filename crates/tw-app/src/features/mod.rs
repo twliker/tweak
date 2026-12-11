@@ -20,6 +20,7 @@ pub mod digsite_hud;
 pub mod discord_alarm;
 pub mod dock;
 pub mod docs;
+pub mod effect_overlay;
 pub mod equipment_dic;
 pub mod equipment_sim;
 pub mod eta_ranking;
@@ -84,6 +85,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(digsite_hud::DigsiteHud);
     registry.register(field_alert::FieldAlert);
     registry.register(mechanic_alert::MechanicAlert);
+    registry.register(effect_overlay::EffectOverlay);
     registry.register(alert_toast::SideToasts);
     registry.register(alert_toast::OverlayToasts);
     registry.register(boss_entry_hud::BossEntryHud);
@@ -150,7 +152,8 @@ pub fn sync_overlays(cx: &mut App) {
     let (side_toast, overlay_toast) = alert_toast::wanted(cx);
     let entry = boss_entry_hud::wanted(cx);
     let timer = stopwatch::hud::wanted(cx);
-    let wanted: [(FeatureId, bool); 15] = {
+    let effect = crate::effect_stage::wanted(cx);
+    let wanted: [(FeatureId, bool); 16] = {
         let m = RecordingModel::global(cx).read(cx);
         let now = now_ms();
         [
@@ -169,6 +172,7 @@ pub fn sync_overlays(cx: &mut App) {
             (alert_toast::OVERLAY_ID, overlay_toast),
             (boss_entry_hud::ID, entry),
             (stopwatch::hud::HUD_ID, timer),
+            (effect_overlay::ID, effect),
         ]
     };
     for (id, want) in wanted {

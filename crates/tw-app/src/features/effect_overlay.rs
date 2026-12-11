@@ -1,0 +1,227 @@
+//! 게임 화면 전체 효과 창 (기존 `game-overlay.html`의 폭죽·젤리삐 비, 장면은 [`tw_core::effects`]).
+//!
+//! 기능 계약
+//! - 게임 창을 덮는 투명 창이고 마우스는 늘 통과한다. 효과가 있는 동안만 [`crate::features::sync_overlays`]가 연다.
+//! - 매 프레임 장면을 다시 그린다: 어두운 바탕, 로켓·불꽃·반짝이(빛 번짐), 가운데 감사 그림, 젤리삐.
+//! - 젤리삐는 GPUI 그림을 돌릴 수 없어 돌지 않고 떨어진다(기존은 한 바퀴 돌았다).
+//! - 게임 창이 없으면 다른 게임 위 창처럼 보이지 않는다.
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+use tw_core::effects::Sprite;
+
+use crate::assets::asset_file;
+use crate::effect_stage;
+use crate::feature::{Feature, FeatureId};
+use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
+
+pub const ID: FeatureId = FeatureId("effect-overlay");
+
+pub struct EffectOverlay;
+
+impl Feature for EffectOverlay {
+    fn id(&self) -> FeatureId {
+        ID
+    }
+    fn title(&self) -> &'static str {
+        "화면 효과"
+    }
+    fn show_in_dock(&self) -> bool {
+        false
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let spec = OverlaySpec {
+            feature: ID,
+            width: 960.,
+            height: 720.,
+            placement: OverlayPlacement::Cover,
+            click: ClickMode::Always,
+        };
+        overlay::open(spec, cx, |_, cx| cx.new(EffectOverlayView::new))
+    }
+}
+
+pub struct EffectOverlayView {
+    _observe: Subscription,
+}
+
+impl EffectOverlayView {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        let stage = effect_stage::stage(cx);
+        Self {
+            _observe: cx.observe(&stage, |_, _, cx| cx.notify()),
+        }
+    }
+}
+
+fn hex(c: u32, a: f32) -> Hsla {
+    let mut r = rgb(c);
+    r.a = a;
+    r.into()
+}
+
+fn glow(color: u32, blur: f32, alpha: f32) -> Vec<BoxShadow> {
+    vec![BoxShadow {
+        color: hex(color, alpha),
+        offset: point(px(0.), px(0.)),
+        blur_radius: px(blur),
+        spread_radius: px(0.),
+        inset: false,
+    }]
+}
+
+fn sprite(s: Sprite, w: f32, h: f32) -> Option<AnyElement> {
+    Some(match s {
+        Sprite::Rocket {
+            x,
+            y,
+            scale,
+            opacity,
+        } => {
+            let (rw, rh) = (8. * scale, 28. * scale);
+            div()
+                .absolute()
+                .left(px(x - rw / 2.))
+                .top(px(y - rh / 2.))
+                .w(px(rw))
+                .h(px(rh))
+                .rounded_t(px(rw))
+                .bg(hex(0xffffff, opacity))
+                .shadow(glow(0xffeedd, 25., opacity))
+                .into_any_element()
+        }
+        Sprite::Spark {
+            x,
+            y,
+            size,
+            color,
+            opacity,
+        } => div()
+            .absolute()
+            .left(px(x - size / 2.))
+            .top(px(y - size / 2.))
+            .size(px(size))
+            .rounded_full()
+            .bg(hex(color, opacity))
+            .shadow(glow(color, size * 1.5, opacity))
+            .into_any_element(),
+        Sprite::Thanks { scale, opacity } => {
+            let path = asset_file("img/thx.png")?;
+            let (bw, bh) = (w * 0.5 * scale, h * 0.5 * scale);
+            div()
+                .id("effect-thanks")
+                .absolute()
+                .left(px((w - bw) / 2.))
+                .top(px((h - bh) / 2.))
+                .w(px(bw))
+                .h(px(bh))
+                .opacity(opacity)
+                .child(img(path).size_full().object_fit(ObjectFit::Contain))
+                .test_support()
+                .into_any_element()
+        }
+        Sprite::Jelly {
+            x,
+            y,
+            size,
+            opacity,
+            ..
+        } => {
+            let path = asset_file("img/젤리삐.png")?;
+            div()
+                .absolute()
+                .left(px(x))
+                .top(px(y))
+                .size(px(size))
+                .opacity(opacity)
+                .child(img(path).size_full().object_fit(ObjectFit::Contain))
+                .into_any_element()
+        }
+    })
+}
+
+impl Render for EffectOverlayView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let stage = effect_stage::stage(cx);
+        let (scene, t) = {
+            let s = stage.read(cx);
+            (
+                s.scene.as_ref().map(|(scene, _)| scene.clone()),
+                s.elapsed_ms(),
+            )
+        };
+        let layer = div().id("effect-layer").size_full().relative();
+        let (Some(scene), Some(t)) = (scene, t) else {
+            return layer.test_support();
+        };
+        if scene.done(t) {
+            cx.defer(effect_stage::finish);
+            return layer.test_support();
+        }
+        window.request_animation_frame();
+        let view = window.viewport_size();
+        let (w, h) = (f32::from(view.width), f32::from(view.height));
+        let frame = scene.frame(t, w, h);
+        layer
+            .when(frame.dim > 0., |d| d.bg(hex(0x000000, frame.dim)))
+            .children(frame.sprites.into_iter().filter_map(|s| sprite(s, w, h)))
+            .test_support()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{AnyWindowHandle, AppContext as _, TestAppContext};
+    use tw_core::effects::EffectKind;
+
+    use super::ID;
+    use crate::effect_stage::{self, stage, trigger, wanted};
+    use crate::feature::FeatureRegistry;
+    use crate::features;
+    use crate::game_model::GameModel;
+    use crate::recording;
+    use crate::window_registry::WindowRegistry;
+
+    fn setup(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            recording::init_without_engine(cx);
+            GameModel::init(cx);
+            WindowRegistry::init(cx);
+            let mut registry = FeatureRegistry::default();
+            features::register_all(&mut registry);
+            cx.set_global(registry);
+        });
+    }
+
+    fn found(cx: &mut TestAppContext, h: AnyWindowHandle, id: &'static str) -> bool {
+        cx.update_window(h, |_, window, cx| {
+            window.render_frame(cx);
+            window.try_find(id).is_some()
+        })
+        .unwrap()
+    }
+
+    #[gpui_kit::test]
+    fn firework_plays_then_closes(cx: &mut TestAppContext) {
+        setup(cx);
+        assert!(cx.update(|cx| trigger(EffectKind::Firework, cx)));
+        cx.update(features::sync_overlays);
+        cx.run_until_parked();
+        assert!(cx.update(|cx| cx.global::<WindowRegistry>().is_open(ID)));
+        let h = cx.update(|cx| cx.windows()).last().copied().unwrap();
+        cx.update(|cx| stage(cx).update(cx, |s, _| s.fixed_ms = Some(2600.)));
+        assert!(found(cx, h, "effect-layer"));
+        assert!(found(cx, h, "effect-thanks"));
+        // 끝난 뒤 그리면 장면을 치우고 창이 닫힌다.
+        cx.update(|cx| stage(cx).update(cx, |s, _| s.fixed_ms = Some(60_000.)));
+        assert!(!found(cx, h, "effect-thanks"));
+        cx.run_until_parked();
+        assert!(!cx.update(|cx| wanted(cx)));
+        cx.update(features::sync_overlays);
+        cx.run_until_parked();
+        assert!(!cx.update(|cx| cx.global::<WindowRegistry>().is_open(ID)));
+        cx.update(effect_stage::finish);
+    }
+}

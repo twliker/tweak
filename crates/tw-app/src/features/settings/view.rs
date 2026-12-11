@@ -985,8 +985,35 @@ fn update_card(cx: &mut Context<SettingsView>) -> Option<Div> {
 }
 
 fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
+    // 로고를 3초 안에 7번 누르면 젤리삐 비 (기존 이스터 에그)
+    let logo = div()
+        .id("app-logo")
+        .size(px(48.))
+        .flex_none()
+        .cursor_pointer()
+        .child(
+            img(std::sync::Arc::new(Image::from_bytes(
+                ImageFormat::Png,
+                crate::tray::ICON_PNG.to_vec(),
+            )))
+            .size_full()
+            .object_fit(ObjectFit::Contain),
+        )
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.logo_clicks.click(crate::recording::now_ms()) {
+                crate::effect_stage::trigger(tw_core::effects::EffectKind::JellyRain, cx);
+            }
+        }))
+        .test_support();
     card()
-        .child(heading("TWeak"))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .child(logo)
+                .child(heading("TWeak")),
+        )
         .child(
             div()
                 .id("app-version")

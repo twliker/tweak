@@ -34,10 +34,11 @@ impl Feature for FocusedChatRoom {
         "집중 대화방"
     }
     fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let (w, h) = saved_size(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(220.), px(80.)),
-                size: size(px(460.), px(720.)),
+                size: size(px(w), px(h)),
             })),
             titlebar: Some(TitlebarOptions {
                 title: Some("집중 대화방".into()),
@@ -51,6 +52,26 @@ impl Feature for FocusedChatRoom {
         })?;
         Ok(handle)
     }
+}
+
+pub const WIDTH_KEY: &str = "focusedChatWidth";
+pub const HEIGHT_KEY: &str = "focusedChatHeight";
+/// 손잡이로 줄일 수 있는 가장 작은 크기 (기존과 같다)
+pub const MIN_SIZE: (f32, f32) = (360., 360.);
+pub const MAX_SIZE: (f32, f32) = (4000., 4000.);
+
+/// 저장해 둔 창 크기 (없으면 460×720, 최소 360×360)
+pub fn saved_size(cx: &App) -> (f32, f32) {
+    let get = |k, d: f64| {
+        DeviceSettings::get(cx, k)
+            .and_then(|v| v.as_f64())
+            .filter(|n| n.is_finite())
+            .unwrap_or(d) as f32
+    };
+    (
+        get(WIDTH_KEY, 460.).clamp(MIN_SIZE.0, MAX_SIZE.0),
+        get(HEIGHT_KEY, 720.).clamp(MIN_SIZE.1, MAX_SIZE.1),
+    )
 }
 
 /// 자동 완성이 붙은 칸
@@ -76,6 +97,8 @@ pub struct FocusedChatView {
     pub scroll: ScrollHandle,
     /// 마지막으로 본 채팅 번호 (새 발신자 모으기·따라 내려가기)
     last_seq: u64,
+    /// 오른쪽 아래 크기 조절 손잡이
+    pub grip: crate::resize_grip::Grip,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -118,6 +141,7 @@ impl FocusedChatView {
             board,
             scroll: ScrollHandle::new(),
             last_seq: 0,
+            grip: Default::default(),
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         };

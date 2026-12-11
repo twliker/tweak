@@ -318,3 +318,36 @@ fn cleared_history_redraws(cx: &mut TestAppContext) {
     chat(cx, "나", "y", COLORS.self_general);
     assert_eq!(bubbles(cx, &view), ["y"]);
 }
+
+#[gpui_kit::test]
+fn resize_grip_saves_size_and_reopens_with_it(cx: &mut TestAppContext) {
+    use crate::resize_grip::{PointerHandle, fake::FakePointer};
+    let _d = setup(cx);
+    let pointer = std::rc::Rc::new(FakePointer::default());
+    let p = pointer.clone();
+    cx.update(|cx| {
+        cx.set_global(PointerHandle(p));
+        assert_eq!(super::saved_size(cx), (460., 720.));
+        let _ = DeviceSettings::set(cx, super::WIDTH_KEY, Some(serde_json::json!(100)));
+        // 최소 360
+        assert_eq!(super::saved_size(cx), (360., 720.));
+    });
+    let (h, _) = open(cx);
+    pointer.cursor.set((0, 0));
+    pointer.down.set(true);
+    click(cx, h, "resize-grip");
+    pointer.cursor.set((80, -40));
+    pointer.down.set(false);
+    cx.update_window(h, |_, window, cx| window.render_frame(cx))
+        .unwrap();
+    cx.run_until_parked();
+    let saved = cx.update(|cx| {
+        (
+            DeviceSettings::get(cx, super::WIDTH_KEY).and_then(|v: Value| v.as_f64()),
+            DeviceSettings::get(cx, super::HEIGHT_KEY).and_then(|v: Value| v.as_f64()),
+        )
+    });
+    // 창 배율 2: 40·-20 만큼
+    assert_eq!(saved, (Some(400.), Some(700.)));
+    assert_eq!(cx.update(|cx| super::saved_size(cx)), (400., 700.));
+}
