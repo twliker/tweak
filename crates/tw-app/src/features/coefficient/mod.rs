@@ -11,6 +11,7 @@
 //! - 계산 프리셋: 고르기·추가(이름 입력)·이름 변경·삭제(확인, 하나는 남긴다). 입력은 바뀔 때마다 지금 프리셋에 저장한다.
 //!   저장 값은 지금 플레이 프로필의 도구 값([`crate::profile_tools`])이고, 프로필을 바꾸면 그 프로필의 프리셋으로 다시 연다.
 //! - 장비 사전에서 넘긴 장비는 [`CoefficientView::apply_dictionary_item`]으로 해당 부위에 넣는다([`crate::features::equipment_dic`]의 계수 계산기 입력).
+//! - 콘텐츠 가이드 머리의 출처를 누르면 기본 브라우저로 연다. 입력 줄의 물음표는 무엇을 적는지 알려 준다.
 //! - 기존 화면과 다른 점: 창을 열 때 장비 기본 칸을 계열 값으로 다시 채운 뒤 계산한다(기존은 채우기 전 값으로 계산해
 //!   첫 결과가 칸과 어긋났다). 버프 백과가 다른 창에서 도핑 프리셋을 바꾸면 이 창을 다시 열거나 프로필을 바꿀 때 반영한다.
 
@@ -63,6 +64,18 @@ impl Feature for CoefficientCalculator {
     }
 }
 
+/// 콘텐츠 가이드의 출처 (이름, 주소)
+const SOURCES: [(&str, &str); 2] = [
+    (
+        "텔쥐 계수계산기",
+        "https://docs.google.com/spreadsheets/d/1IUy4PgYEX0ov-yLPMR_v87k6fdXtMIEv7CxHabL85wk/edit?gid=0#gid=0",
+    ),
+    (
+        "일텔 공식",
+        "https://gall.dcinside.com/mini/board/view/?id=talesweaver&no=144536",
+    ),
+];
+
 /// 이름 입력·확인 창
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Modal {
@@ -102,11 +115,33 @@ pub struct CoefficientView {
     pub modal: Option<Modal>,
     pub modal_input: Entity<InputState>,
     pub message: Option<String>,
+    /// 강화·어빌 칸의 흐린 글자를 맞춰 둔 계열
+    labeled: Option<core::AttackType>,
     _observe: Subscription,
     _subscriptions: Vec<Subscription>,
 }
 
 impl CoefficientView {
+    /// 장비 칸의 흐린 글자를 지금 계열의 스탯 이름으로 맞춘다.
+    fn label_rows(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let attack = self.form.attack;
+        if self.labeled == Some(attack) {
+            return;
+        }
+        self.labeled = Some(attack);
+        let (main, sub) = attack.stat_names();
+        for row in &self.rows {
+            for (state, text) in row.iter().zip(["0", "0", "0", main, sub, main, "0"]) {
+                state.update(cx, |s, cx| s.set_placeholder(text, window, cx));
+            }
+        }
+    }
+
+    fn open_source(&mut self, url: &str, cx: &mut Context<Self>) {
+        self.message = crate::links::open_link(url, cx).err();
+        cx.notify();
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut subscriptions = Vec::new();
         let mut input = |slot: Slot, window: &mut Window, cx: &mut Context<Self>| {
@@ -163,6 +198,7 @@ impl CoefficientView {
             modal: None,
             modal_input,
             message: None,
+            labeled: None,
             _observe: observe,
             _subscriptions: subscriptions,
         };

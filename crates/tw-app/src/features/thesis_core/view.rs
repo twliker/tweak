@@ -1,6 +1,7 @@
 //! 테시스 코어 계산기 창 그리기.
 
-use gpui_kit::component::input::Input;
+use gpui_kit::component::Sizable as _;
+use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::thesis_core::{self as core, Currency, Display, Region, STATE_COUNT, StatType};
@@ -8,7 +9,7 @@ use tw_core::tools::thesis_core::{self as core, Currency, Display, Region, STATE
 use super::ThesisCoreView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, card, icon, note};
+use crate::widgets::{Select, icon, note, tool_input};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, ThesisCoreView>;
@@ -30,52 +31,111 @@ fn image(rel: &str, size: f32) -> Div {
         })
 }
 
+/// 선택 단추 (`.opt-btn`)
 fn chip(id: SharedString, label: impl Into<SharedString>, active: bool) -> Stateful<Div> {
     div()
         .id(id)
-        .px(px(10.))
-        .py(px(5.))
-        .rounded(px(7.))
+        .px(px(12.))
+        .py(px(6.))
+        .rounded(px(8.))
         .border_1()
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .cursor_pointer()
         .when(active, |d| {
-            d.bg(alpha(tw::CYAN_400, 0.18))
-                .border_color(alpha(tw::CYAN_400, 0.55))
+            d.bg(alpha(tw::CYAN_400, 0.08))
+                .border_color(alpha(tw::CYAN_400, 0.5))
                 .text_color(rgb(tw::CYAN_400))
         })
         .when(!active, |d| {
-            d.border_color(alpha(tw::WHITE, 0.1))
+            d.bg(alpha(tw::SLATE_900, 0.6))
+                .border_color(rgb(tw::SLATE_700))
                 .text_color(rgb(tw::SLATE_400))
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+                .hover(|s| s.text_color(rgb(tw::SLATE_300)))
         })
         .child(label.into())
 }
 
+/// 유리 카드 (`.control-card`)
+fn control_card() -> Div {
+    div()
+        .p(px(12.))
+        .rounded(px(12.))
+        .bg(alpha(0x1e233c, 0.4))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+}
+
+fn caption(text: impl Into<SharedString>) -> Div {
+    div()
+        .flex_none()
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_400))
+        .child(text.into())
+}
+
+/// 이름은 왼쪽, 고르는 것은 오른쪽
 fn labeled(label: &'static str, body: impl IntoElement) -> Div {
     div()
         .flex()
         .items_center()
-        .gap(px(10.))
-        .child(div().w(px(96.)).flex_none().child(note(label)))
+        .justify_between()
+        .child(caption(label))
         .child(body)
 }
 
-fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
-    let f = &view.form;
-    let mut regions = div().flex().gap(px(6.));
+fn number(state: &Entity<InputState>, w: f32) -> Div {
+    div().w(px(w)).child(
+        tool_input(state)
+            .small()
+            .h(px(24.))
+            .text_size(px(12.))
+            .rounded(px(4.))
+            .bg(alpha(0x000000, 0.4))
+            .border_color(alpha(tw::SLATE_700, 0.8))
+            .text_color(rgb(tw::CYAN_400))
+            .text_right(),
+    )
+}
+
+fn regions(view: &ThesisCoreView, cx: &mut Cx) -> Div {
+    let mut regions = div()
+        .flex()
+        .flex_none()
+        .px(px(16.))
+        .bg(rgb(tw::SLATE_900))
+        .border_b_1()
+        .border_color(rgb(tw::SLATE_800));
     for (region, label) in [
         (Region::MercurialAbyss, "머큐리얼 / 어비스"),
         (Region::EclipseRubicona, "이클립스 / 루비코나"),
     ] {
+        let on = view.form.region == region;
         regions = regions.child(
-            chip(sid("region", region.key()), label, f.region == region)
+            div()
+                .id(sid("region", region.key()))
+                .px(px(16.))
+                .py(px(10.))
+                .border_b_2()
+                .border_color(alpha(tw::CYAN_400, if on { 1. } else { 0. }))
+                .when(on, |d| d.bg(alpha(tw::CYAN_400, 0.05)))
+                .when(!on, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.03))))
+                .text_size(px(13.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(if on { tw::CYAN_400 } else { tw::SLATE_500 }))
+                .cursor_pointer()
+                .child(label)
                 .on_click(cx.listener(move |this, _, _, cx| this.select_region(region, cx)))
                 .test_support(),
         );
     }
-    let mut stats = div().flex().gap(px(6.));
+    regions
+}
+
+fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
+    let f = &view.form;
+    let mut stats = div().flex().gap(px(4.));
     for (stat, label) in [(StatType::Main, "주스탯"), (StatType::Sub, "부스탯")] {
         stats = stats.child(
             chip(sid("stat", stat.key()), label, f.stat == stat)
@@ -83,7 +143,7 @@ fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
                 .test_support(),
         );
     }
-    let mut currencies = div().flex().gap(px(6.));
+    let mut currencies = div().flex().gap(px(4.));
     for (currency, label) in [(Currency::Seed, "시드"), (Currency::Elso, "엘소")] {
         currencies = currencies.child(
             chip(
@@ -95,7 +155,7 @@ fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
             .test_support(),
         );
     }
-    let mut qty = div().flex().gap(px(6.));
+    let mut qty = div().flex().gap(px(4.));
     for (n, label) in [(1u8, "1조각"), (6u8, "6조각 전체")] {
         qty = qty.child(
             chip(sid("qty", n), label, f.qty == n)
@@ -107,24 +167,43 @@ fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
         .flex()
         .items_center()
         .gap(px(6.))
-        .child(div().w(px(80.)).child(Input::new(&view.discount)))
-        .child(note("%"))
         .child(
-            button("discount-event", "이벤트 할인(20%)", true)
+            chip("discount-event".into(), "이벤트 할인(20%)", false)
+                .px(px(8.))
+                .py(px(4.))
                 .on_click(cx.listener(|this, _, window, cx| this.set_discount(20, window, cx)))
                 .test_support(),
         )
         .child(
-            button("discount-reset", "초기화", false)
+            chip("discount-reset".into(), "초기화", false)
+                .px(px(8.))
+                .py(px(4.))
                 .on_click(cx.listener(|this, _, window, cx| this.set_discount(0, window, cx)))
                 .test_support(),
-        );
-    card()
-        .child(regions)
-        .child(labeled("조각 타입", stats))
-        .child(labeled("화폐 버전", currencies))
-        .child(labeled("계산 수량", qty))
-        .child(labeled("강화 비용 할인율", discount))
+        )
+        .child(number(&view.discount, 56.))
+        .child(caption("%"));
+    let column = || {
+        control_card()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .justify_between()
+            .gap(px(8.))
+    };
+    div()
+        .flex()
+        .gap(px(12.))
+        .child(
+            column()
+                .child(labeled("조각 타입", stats))
+                .child(labeled("화폐 버전", currencies)),
+        )
+        .child(
+            column()
+                .child(labeled("계산 수량", qty))
+                .child(labeled("강화 비용 할인율", discount)),
+        )
 }
 
 /// 시작 단계와 목표 단계 고르기
@@ -147,14 +226,14 @@ fn steps(view: &ThesisCoreView, cx: &mut Cx) -> Div {
             cx.listener(move |this, _, _, cx| this.set_to(i, cx)),
         );
     }
-    card()
-        .flex_row()
+    control_card()
+        .flex()
         .items_center()
-        .gap(px(12.))
-        .child(note("시작 단계").flex_none())
+        .gap(px(16.))
+        .child(caption("시작 단계"))
         .child(from)
-        .child(icon("arrow-right", 14., tw::CYAN_400))
-        .child(note("목표 단계").flex_none())
+        .child(icon("arrow-right", 16., tw::CYAN_400))
+        .child(caption("목표 단계"))
         .child(to)
 }
 
@@ -169,111 +248,138 @@ fn value(id: &'static str, text: String, color: u32, size: f32) -> impl IntoElem
 }
 
 fn results(d: &Display) -> Div {
-    let material = |img_rel: &str, label: &'static str, id: &'static str, text: String| {
+    let tile = |bg: Rgba, border: Rgba| {
         div()
             .flex_1()
             .flex()
-            .items_center()
-            .gap(px(10.))
-            .p(px(10.))
-            .rounded(px(10.))
-            .bg(alpha(tw::SLATE_900, 0.6))
-            .child(image(img_rel, 34.))
+            .flex_col()
+            .justify_between()
+            .gap(px(4.))
+            .p(px(12.))
+            .rounded(px(12.))
+            .bg(bg)
+            .border_1()
+            .border_color(border)
+    };
+    let material = |img_rel: &str, label: &'static str, id: &'static str, text: String| {
+        tile(alpha(tw::SLATE_900, 0.8), alpha(tw::SLATE_800, 0.8))
             .child(
-                div().flex().flex_col().child(note(label)).child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(image(img_rel, 16.))
+                    .child(caption(label).text_color(rgb(tw::SLATE_500))),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_baseline()
+                    .gap(px(4.))
+                    .child(value(id, text, tw::SLATE_100, 20.))
+                    .child(caption("개").text_color(rgb(tw::SLATE_500))),
+            )
+    };
+    let currency = tile(alpha(tw::CYAN_500, 0.06), alpha(tw::CYAN_500, 0.15))
+        .child(caption(d.currency_label).text_color(alpha(tw::CYAN_400, 0.8)))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .child(
                     div()
                         .flex()
                         .items_baseline()
                         .gap(px(4.))
-                        .child(value(id, text, tw::CYAN_400, 18.))
-                        .child(note("개")),
-                ),
-            )
-    };
-    let currency = div()
-        .flex_1()
-        .flex()
-        .flex_col()
-        .gap(px(2.))
-        .p(px(10.))
-        .rounded(px(10.))
-        .bg(alpha(tw::SLATE_900, 0.6))
-        .child(note(d.currency_label))
-        .child(
-            div()
-                .flex()
-                .items_baseline()
-                .gap(px(4.))
-                .child(value("res-currency", d.currency.clone(), tw::CYAN_400, 18.))
-                .child(note(d.currency_unit)),
-        )
-        .when_some(d.currency_korean.clone(), |el, k| {
-            el.child(value("res-currency-korean", k, tw::SLATE_300, 11.))
-        });
-    card()
-        .child(
-            div()
-                .flex()
-                .gap(px(8.))
-                .child(material(
-                    "assets/img/tesis-core/powder.png",
-                    "가루 소모 기댓값",
-                    "res-powder",
-                    d.powder.clone(),
-                ))
-                .child(material(
-                    "assets/img/tesis-core/crystal.png",
-                    "결정 소모 기댓값",
-                    "res-crystal",
-                    d.crystal.clone(),
-                ))
-                .child(currency),
-        )
-        .when(d.warning, |el| {
-            el.child(
-                div()
-                    .id("warning")
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .p(px(8.))
-                    .rounded(px(8.))
-                    .bg(alpha(tw::RED_500, 0.12))
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::RED_400))
-                    .child(icon("triangle-alert", 14., tw::RED_400))
-                    .child("시작 단계가 목표 단계보다 높거나 같습니다. 올바른 범위를 선택하십시오.")
-                    .test_support(),
-            )
-        })
-        .child(
-            div()
-                .flex()
-                .gap(px(16.))
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(6.))
-                        .child(note("도달 시 스탯 효과:"))
-                        .child(value(
-                            "effect-stat",
-                            d.stat_change.clone(),
-                            tw::AMBER_300,
-                            12.,
-                        )),
+                        .child(value("res-currency", d.currency.clone(), tw::CYAN_400, 20.))
+                        .child(caption(d.currency_unit).text_color(rgb(tw::CYAN_500))),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(6.))
-                        .child(note("6세트 효과:"))
-                        .child(value(
-                            "effect-set",
-                            d.set_change.clone(),
-                            tw::AMBER_300,
-                            12.,
-                        )),
-                ),
+                .when_some(d.currency_korean.clone(), |el, k| {
+                    el.child(value("res-currency-korean", k, tw::SLATE_500, 12.))
+                }),
+        );
+    div()
+        .flex()
+        .flex_none()
+        .gap(px(12.))
+        .px(px(16.))
+        .py(px(12.))
+        .bg(alpha(tw::SLATE_900, 0.3))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_800, 0.6))
+        .child(material(
+            "assets/img/tesis-core/powder.png",
+            "가루 소모 기댓값",
+            "res-powder",
+            d.powder.clone(),
+        ))
+        .child(material(
+            "assets/img/tesis-core/crystal.png",
+            "결정 소모 기댓값",
+            "res-crystal",
+            d.crystal.clone(),
+        ))
+        .child(currency)
+}
+
+fn warning() -> impl IntoElement {
+    div()
+        .id("warning")
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .mx(px(16.))
+        .mt(px(8.))
+        .px(px(12.))
+        .py(px(8.))
+        .rounded(px(8.))
+        .bg(alpha(tw::RED_500, 0.12))
+        .border_1()
+        .border_color(alpha(tw::RED_500, 0.2))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::RED_400))
+        .child(icon("circle-alert", 16., tw::RED_400))
+        .child("시작 단계가 목표 단계보다 높거나 같습니다. 올바른 범위를 선택하십시오.")
+        .test_support()
+}
+
+/// 목표에 닿았을 때의 스탯·세트 효과 한 줄
+fn effects(d: &Display) -> Div {
+    let part = |icon_name: &'static str, label: &'static str, id: &'static str, text: String| {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .child(icon(icon_name, 16., tw::CYAN_400))
+            .child(caption(label))
+            .child(value(id, text, tw::SLATE_100, 12.))
+    };
+    div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(16.))
+        .mx(px(16.))
+        .my(px(8.))
+        .px(px(12.))
+        .py(px(8.))
+        .rounded(px(12.))
+        .bg(alpha(tw::SLATE_900, 0.5))
+        .border_1()
+        .border_color(alpha(tw::SLATE_800, 0.5))
+        .child(part(
+            "sparkles",
+            "도달 시 스탯 효과:",
+            "effect-stat",
+            d.stat_change.clone(),
+        ))
+        .child(div().w(px(1.)).h(px(16.)).bg(rgb(tw::SLATE_800)))
+        .child(
+            part("layers", "6세트 효과:", "effect-set", d.set_change.clone())
+                .flex_1()
+                .min_w_0(),
         )
 }
 
@@ -288,43 +394,38 @@ fn costs(view: &ThesisCoreView, d: &Display) -> Div {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .child(image(img_rel, 18.))
-                    .child(note(label)),
+                    .child(image(img_rel, 16.))
+                    .child(caption(label).font_weight(FontWeight::MEDIUM)),
             )
-            .child(value(id, text, tw::SLATE_200, 13.))
+            .child(value(id, text, tw::SLATE_200, 12.))
     };
-    card()
-        .child(
+    let entry = |label: &'static str, state, unit: &'static str| {
+        labeled(
+            label,
             div()
                 .flex()
                 .items_center()
-                .gap(px(6.))
-                .child(image("assets/img/tesis-core/core_box.png", 20.))
-                .child(note("상자 구매 & 최종 비용 계산 (가루)")),
+                .gap(px(4.))
+                .child(number(state, 80.))
+                .child(caption(unit).text_color(rgb(tw::SLATE_500))),
         )
-        .child(
-            div()
-                .flex()
-                .gap(px(16.))
-                .child(labeled(
-                    "상자 구매 수량",
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.))
-                        .child(div().w(px(90.)).child(Input::new(&view.box_qty)))
-                        .child(note("개")),
-                ))
-                .child(labeled(
-                    "상자 개당 가격",
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.))
-                        .child(div().w(px(90.)).child(Input::new(&view.box_price)))
-                        .child(note("만 시드")),
-                )),
-        )
+        .flex_1()
+        .px(px(12.))
+        .py(px(5.))
+        .rounded(px(8.))
+        .bg(alpha(0x000000, 0.2))
+        .border_1()
+        .border_color(rgb(tw::SLATE_800))
+    };
+    let totals = div()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .p(px(12.))
+        .rounded(px(8.))
+        .bg(alpha(tw::CYAN_500, 0.03))
+        .border_1()
+        .border_color(alpha(tw::CYAN_500, 0.1))
         .child(line(
             "assets/img/tesis-core/core_box.png",
             "상자 총 구매 비용:",
@@ -340,18 +441,18 @@ fn costs(view: &ThesisCoreView, d: &Display) -> Div {
         .child(
             div()
                 .flex()
-                .items_center()
                 .justify_between()
-                .pt(px(6.))
+                .mt(px(4.))
+                .pt(px(8.))
                 .border_t_1()
-                .border_color(alpha(tw::WHITE, 0.08))
+                .border_color(rgb(tw::SLATE_800))
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .child(image("assets/items/금화주머니.png", 18.))
-                        .child(note("최종 합산 비용:")),
+                        .child(image("assets/items/금화주머니.png", 16.))
+                        .child(caption("최종 합산 비용:").text_color(rgb(tw::CYAN_400))),
                 )
                 .child(
                     div()
@@ -369,33 +470,75 @@ fn costs(view: &ThesisCoreView, d: &Display) -> Div {
                                     tw::CYAN_400,
                                     16.,
                                 ))
-                                .child(note(d.final_unit.clone())),
+                                .child(caption(d.final_unit.clone()).text_color(rgb(tw::CYAN_500))),
                         )
                         .when(!d.final_korean.is_empty(), |el| {
                             el.child(value(
                                 "final-korean",
                                 d.final_korean.clone(),
-                                tw::SLATE_300,
-                                11.,
+                                tw::SLATE_500,
+                                12.,
                             ))
                         }),
                 ),
+        );
+    div()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .mx(px(16.))
+        .mb(px(8.))
+        .p(px(10.))
+        .rounded(px(12.))
+        .bg(alpha(tw::SLATE_900, 0.4))
+        .border_1()
+        .border_color(alpha(tw::SLATE_800, 0.8))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(image("assets/img/tesis-core/core_box.png", 16.))
+                .child(caption("상자 구매 & 최종 비용 계산 (가루)").text_color(rgb(tw::SLATE_300))),
         )
+        .child(
+            div()
+                .flex()
+                .gap(px(12.))
+                .child(entry("상자 구매 수량", &view.box_qty, "개"))
+                .child(entry("상자 개당 가격", &view.box_price, "만 시드")),
+        )
+        .child(totals)
 }
 
 fn details(d: &Display) -> Div {
     let header = div()
         .flex()
-        .gap(px(6.))
-        .text_size(px(11.))
+        .flex_none()
+        .gap(px(8.))
+        .px(px(12.))
+        .pb(px(8.))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_800, 0.4))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
-        .child(div().w(px(170.)).child("진화/강화 단계"))
-        .child(div().w(px(70.)).text_right().child("성공 확률"))
-        .child(div().w(px(120.)).text_right().child("시도당 재료"))
-        .child(div().w(px(90.)).text_right().child("시도당 비용"))
+        .child(div().w(px(160.)).child("진화/강화 단계"))
+        .child(div().w(px(64.)).text_right().child("성공 확률"))
+        .child(div().w(px(112.)).text_right().child("시도당 재료"))
+        .child(div().w(px(96.)).text_right().child("시도당 비용"))
         .child(div().flex_1().text_right().child("단계 기댓값"));
-    let mut list = div().flex().flex_col().gap(px(3.));
+    let mut list = div()
+        .id("detail-list")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .pt(px(8.))
+        .pr(px(4.));
     if d.warning {
         list = list.child(div().py(px(16.)).text_center().child(note(
             "올바른 진화 범위를 선택해 주세요. (시작 단계 < 목표 단계)",
@@ -406,31 +549,39 @@ fn details(d: &Display) -> Div {
             div()
                 .id(sid("detail", i))
                 .flex()
-                .gap(px(6.))
-                .py(px(3.))
-                .text_size(px(11.))
+                .flex_none()
+                .items_center()
+                .gap(px(8.))
+                .px(px(12.))
+                .py(px(6.))
+                .rounded(px(8.))
+                .bg(alpha(tw::SLATE_900, 0.4))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.04))
+                .hover(|s| s.border_color(alpha(tw::CYAN_400, 0.3)))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_400))
                 .child(
                     div()
-                        .w(px(170.))
+                        .w(px(160.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_200))
                         .child(r.label.clone()),
                 )
                 .child(
                     div()
-                        .w(px(70.))
+                        .w(px(64.))
                         .text_right()
                         .text_color(rgb(tw::CYAN_400))
                         .child(r.rate.clone()),
                 )
                 .child(
                     div()
-                        .w(px(120.))
+                        .w(px(112.))
                         .text_right()
                         .child(r.material_unit.clone()),
                 )
-                .child(div().w(px(90.)).text_right().child(r.cost_unit.clone()))
+                .child(div().w(px(96.)).text_right().child(r.cost_unit.clone()))
                 .child(
                     div()
                         .flex_1()
@@ -442,7 +593,15 @@ fn details(d: &Display) -> Div {
                 .test_support(),
         );
     }
-    card().child(header).child(list)
+    div()
+        .flex_1()
+        .min_h(px(90.))
+        .flex()
+        .flex_col()
+        .px(px(16.))
+        .pb(px(16.))
+        .child(header)
+        .child(list)
 }
 
 pub fn render(view: &mut ThesisCoreView, _window: &mut Window, cx: &mut Cx) -> impl IntoElement {
@@ -450,28 +609,41 @@ pub fn render(view: &mut ThesisCoreView, _window: &mut Window, cx: &mut Cx) -> i
     let body = div()
         .id("thesis-core")
         .size_full()
-        .overflow_y_scroll()
         .flex()
         .flex_col()
-        .gap(px(12.))
-        .p(px(16.))
-        .bg(crate::theme::panel_glass())
+        .bg(rgb(tw::SLATE_950))
         .text_color(crate::theme::text_primary())
-        .child(options(view, cx))
-        .child(steps(view, cx))
+        .child(regions(view, cx))
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .gap(px(12.))
+                .p(px(16.))
+                .border_b_1()
+                .border_color(alpha(tw::SLATE_800, 0.8))
+                .child(options(view, cx))
+                .child(steps(view, cx)),
+        )
         .child(results(&d))
-        .child(costs(view, &d))
-        .child(details(&d))
+        .when(d.warning, |el| el.child(warning()))
         .when_some(view.message.clone(), |el, text| {
             el.child(
                 div()
                     .id("message")
+                    .flex_none()
+                    .mx(px(16.))
+                    .mt(px(8.))
                     .text_size(px(12.))
                     .text_color(rgb(tw::RED_400))
                     .child(text)
                     .test_support(),
             )
-        });
+        })
+        .child(effects(&d))
+        .child(costs(view, &d))
+        .child(details(&d));
     framed(
         window_header("cpu", tw::CYAN_500, tw::CYAN_400, "테시스 코어 계산기")
             .sub("Tesis Core Expectation Calc"),

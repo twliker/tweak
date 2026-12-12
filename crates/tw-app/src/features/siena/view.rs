@@ -68,31 +68,85 @@ fn chip(id: SharedString, active: bool, enabled: bool) -> Stateful<Div> {
         .when(!enabled, |d| d.opacity(0.4))
 }
 
+fn label(text: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_500))
+        .child(text.into())
+}
+
+/// 같은 계열 두 색의 가로 그러데이션
+fn shade(from: u32, to: u32) -> Background {
+    linear_gradient(
+        90.,
+        linear_color_stop(rgb(from), 0.),
+        linear_color_stop(rgb(to), 1.),
+    )
+}
+
+fn divider() -> Div {
+    div().w(px(1.)).h(px(32.)).bg(alpha(tw::WHITE, 0.1))
+}
+
+/// 색을 채운 작은 전환 단추 (무기/방어구, SEED/ELSO)
+fn filled(id: SharedString, active: bool, enabled: bool, color: u32) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(16.))
+        .py(px(4.))
+        .rounded(px(7.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BLACK)
+        .when(active, |d| d.bg(rgb(color)).text_color(rgb(tw::WHITE)))
+        .when(!active, |d| d.text_color(rgb(tw::SLATE_500)))
+        .when(enabled, |d| d.cursor_pointer())
+        .when(enabled && !active, |d| {
+            d.hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+        })
+        .when(!enabled, |d| d.opacity(0.4))
+}
+
+/// 전환 단추를 담는 어두운 칸
+fn tray() -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .gap(px(4.))
+        .p(px(4.))
+        .rounded(px(12.))
+        .bg(alpha(tw::BLACK, 0.4))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+}
+
 fn action(
     id: &'static str,
     label: impl Into<SharedString>,
-    color: u32,
+    (from, to): (u32, u32),
     enabled: bool,
 ) -> Stateful<Div> {
     div()
         .id(id)
-        .flex_1()
+        .w_full()
         .flex()
         .justify_center()
-        .py(px(9.))
-        .rounded(px(10.))
-        .border_1()
-        .border_color(alpha(color, 0.45))
-        .bg(alpha(color, 0.2))
-        .text_color(rgb(tw::SLATE_100))
-        .text_size(px(13.))
-        .font_weight(FontWeight::BOLD)
+        .py(px(6.))
+        .rounded(px(8.))
+        .bg(shade(from, to))
+        .text_color(rgb(tw::WHITE))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BLACK)
         .child(label.into())
-        .when(enabled, |d| {
-            d.cursor_pointer().hover(|s| s.bg(alpha(color, 0.32)))
-        })
+        .when(enabled, |d| d.cursor_pointer().hover(|s| s.opacity(0.85)))
         .when(!enabled, |d| d.opacity(0.4))
 }
+
+const PURPLE: (u32, u32) = (0x7e22ce, 0x9333ea);
+const EMERALD: (u32, u32) = (0x047857, 0x059669);
+const INDIGO: (u32, u32) = (0x4338ca, 0x4f46e5);
+const GRAY: (u32, u32) = (0x334155, 0x334155);
+const RED: (u32, u32) = (0xdc2626, 0xdc2626);
 
 fn auto_button(
     id: &'static str,
@@ -101,9 +155,9 @@ fn auto_button(
     enabled: bool,
 ) -> Stateful<Div> {
     if running {
-        action(id, stop_label, tw::RED_500, true)
+        action(id, stop_label, RED, true)
     } else {
-        action(id, "자동 시작", tw::SLATE_500, enabled)
+        action(id, "자동 시작", GRAY, enabled)
     }
 }
 
@@ -159,15 +213,28 @@ fn boxed() -> Div {
 fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
     let sim = &v.sim;
     let busy = v.running();
-    let mut tabs = div().flex().gap(px(4.)).ml(px(12.));
+    let mut tabs = tray().h(px(40.)).ml(px(24.)).gap(px(0.));
     for t in Tab::ALL {
-        let mut c = chip(sid("tab", t.key()), sim.tab == t, !busy);
+        let on = sim.tab == t;
+        let mut c = chip(sid("tab", t.key()), on, !busy)
+            .h_full()
+            .items_center()
+            .px(px(20.))
+            .when(on, |d| d.text_color(rgb(tw::SLATE_100)))
+            .when(!on, |d| {
+                d.border_color(alpha(tw::WHITE, 0.))
+                    .text_color(rgb(tw::SLATE_500))
+            });
         if !busy {
             c = c.on_click(cx.listener(move |this, _, _, cx| this.set_tab(t, cx)));
         }
         tabs = tabs.child(c.child(t.label()).test_support());
     }
-    let mut instant = Select::new("instant").width(110.).disabled(busy);
+    let mut instant = Select::new("instant")
+        .width(100.)
+        .height(28.)
+        .text(tw::PURPLE_300)
+        .disabled(busy);
     for n in EXTRA_SLOT_RANKS {
         instant = instant.option(
             sid("instant", n),
@@ -176,17 +243,32 @@ fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
             cx.listener(move |this, _, _, cx| this.set_instant_rank(n, cx)),
         );
     }
-    let mut set = chip("instant-set".into(), false, !busy).text_color(rgb(tw::AMBER_300));
+    let mut set = chip("instant-set".into(), false, !busy)
+        .border_color(alpha(tw::WHITE, 0.))
+        .text_color(rgb(tw::PURPLE_200));
     if !busy {
         set = set.on_click(cx.listener(|this, _, _, cx| this.instant_set(cx)));
     }
-    let mut reset = chip("reset-all".into(), false, !busy).text_color(rgb(tw::RED_300));
+    let mut reset = chip("reset-all".into(), false, !busy)
+        .items_center()
+        .gap(px(8.))
+        .px(px(12.))
+        .py(px(6.))
+        .mr(px(12.))
+        .rounded(px(12.))
+        .bg(alpha(tw::RED_500, 0.1))
+        .border_color(alpha(tw::RED_500, 0.2))
+        .text_size(px(14.))
+        .text_color(rgb(tw::RED_400))
+        .child(icon("rotate-ccw", 12., tw::RED_400));
     if !busy {
         reset = reset.on_click(cx.listener(|this, _, _, cx| this.reset(cx)));
     }
-    let mut equip = div().flex().gap(px(3.));
+    let mut equip = tray().mr(px(12.));
     for (key, e) in [("weapon", EquipType::Weapon), ("armor", EquipType::Armor)] {
-        let mut c = chip(sid("equip", key), sim.equip == e, !busy);
+        let mut c = filled(sid("equip", key), sim.equip == e, !busy, 0x9333ea)
+            .py(px(6.))
+            .text_size(px(14.));
         if !busy {
             c = c.on_click(cx.listener(move |this, _, _, cx| this.set_equip(e, cx)));
         }
@@ -201,10 +283,34 @@ fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
     .title_color(tw::PURPLE_100)
     .sub_element(sub_text("Siena's Aura Simulator").text_color(alpha(tw::PURPLE_400, 0.6)))
     .beside(tabs)
-    .action(instant)
-    .action(set.child("즉시 설정").test_support())
+    .action(
+        div()
+            .flex()
+            .items_center()
+            .p(px(2.))
+            .mr(px(12.))
+            .rounded(px(12.))
+            .bg(alpha(tw::PURPLE_500, 0.1))
+            .border_1()
+            .border_color(alpha(tw::PURPLE_500, 0.2))
+            .child(instant)
+            .child(set.child("즉시 설정").test_support()),
+    )
     .action(reset.child("초기화").test_support())
     .action(equip)
+}
+
+/// 능력치·추가 옵션 줄을 담는 칸
+fn slots_box() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .p(px(6.))
+        .rounded(px(16.))
+        .bg(alpha(tw::BLACK, 0.1))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.05))
 }
 
 fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
@@ -216,12 +322,12 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
         Some(false) => tw::RED_400,
         None => tw::PURPLE_500,
     };
-    let mut stats = div().flex().flex_col().gap(px(3.));
+    let mut stats = slots_box().flex_1().min_h_0().overflow_hidden();
     for i in 0..MAX_RANK {
         let s = sim.stats.get(i).filter(|_| i < sim.rank);
         let mut r = div()
             .id(sid("stat", i))
-            .min_h(px(30.))
+            .min_h(px(34.))
             .px(px(10.))
             .rounded(px(10.))
             .flex()
@@ -282,14 +388,14 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
         }
         stats = stats.child(r.test_support());
     }
-    let mut extras = div().flex().flex_col().gap(px(4.));
+    let mut extras = slots_box().flex_none();
     for (i, o) in sim.extras.iter().enumerate() {
         let color = grade_color(o.grade);
         let mut r = div()
             .id(sid("extra", i))
-            .min_h(px(36.))
-            .px(px(10.))
-            .rounded(px(10.))
+            .min_h(px(38.))
+            .px(px(12.))
+            .rounded(px(12.))
             .border_1()
             .flex()
             .items_center()
@@ -348,41 +454,79 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
         }
         extras = extras.child(r.test_support());
     }
+    let attempts = sim.totals.cnt_amplify as u64;
+    let failed = v.last_amplify == Some(false);
     div()
-        .w(px(310.))
+        .w(px(350.))
         .flex_none()
         .flex()
         .flex_col()
-        .gap(px(12.))
-        .p(px(14.))
+        .gap(px(8.))
+        .p(px(16.))
+        .bg(alpha(tw::SLATE_900, 0.4))
         .border_r_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::WHITE, 0.05))
         .child(
             div()
                 .flex()
+                .flex_none()
                 .flex_col()
                 .items_center()
-                .gap(px(4.))
+                .gap(px(8.))
+                .py(px(16.))
+                .mb(px(8.))
+                .rounded(px(16.))
+                .bg(alpha(tw::BLACK, 0.2))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05))
                 .child(
                     div()
                         .id("rank-box")
-                        .size(px(76.))
+                        .size(px(80.))
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(px(18.))
+                        .rounded(px(24.))
                         .border_2()
-                        .border_color(alpha(rank_color, 0.6))
-                        .bg(alpha(rank_color, 0.12))
-                        .text_size(px(34.))
-                        .font_weight(FontWeight::BOLD)
+                        .border_color(alpha(rank_color, 0.4))
+                        .bg(linear_gradient(
+                            135.,
+                            linear_color_stop(rgb(tw::SLATE_800), 0.),
+                            linear_color_stop(rgb(tw::SLATE_900), 1.),
+                        ))
+                        .shadow(vec![BoxShadow {
+                            color: alpha(tw::PURPLE_500, 0.25).into(),
+                            offset: point(px(0.), px(0.)),
+                            blur_radius: px(40.),
+                            spread_radius: px(4.),
+                            inset: false,
+                        }])
+                        .text_size(px(36.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::PURPLE_400))
                         .child(h.rank.clone())
-                        .test_support(),
+                        .test_support()
+                        .map(|d| {
+                            if !failed {
+                                return d.into_any_element();
+                            }
+                            // 실패하면 0.3초 흔든다. 시도마다 새 이름이라 다시 시작한다.
+                            div()
+                                .relative()
+                                .child(d)
+                                .with_animation(
+                                    ("rank-shake", attempts),
+                                    Animation::new(std::time::Duration::from_millis(300)),
+                                    |d, t| d.left(px(-3. * (t * std::f32::consts::PI * 10.).sin())),
+                                )
+                                .into_any_element()
+                        }),
                 )
                 .child(
                     div()
                         .text_size(px(12.))
-                        .text_color(rgb(tw::SLATE_500))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_400))
                         .child("현재 강화 단계"),
                 ),
         )
@@ -390,12 +534,13 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
             div()
                 .flex()
                 .justify_between()
-                .child(section("부여된 능력치", "layers", tw::PURPLE_400))
+                .child(section("부여된 능력치", "layers", tw::SLATE_500))
                 .child(
                     div()
                         .id("stat-count")
-                        .text_size(px(12.))
-                        .text_color(rgb(tw::SLATE_400))
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_600))
                         .child(h.stat_count.clone())
                         .test_support(),
                 ),
@@ -405,12 +550,13 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
             div()
                 .flex()
                 .justify_between()
-                .child(section("추가 옵션", "sparkles", tw::INDIGO_400))
+                .child(section("추가 옵션", "sparkles", tw::SLATE_500))
                 .child(
                     div()
                         .id("extra-count")
-                        .text_size(px(12.))
-                        .text_color(rgb(tw::SLATE_400))
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_600))
                         .child(h.extra_count.clone())
                         .test_support(),
                 ),
@@ -421,14 +567,20 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
 fn target_select(v: &SienaView, cx: &mut Cx) -> Select {
     let sim = &v.sim;
     let enabled = !v.running() && sim.rank < MAX_RANK;
-    (1..=MAX_RANK).fold(Select::new("target").disabled(!enabled), |s, n| {
-        s.option(
-            sid("target", n),
-            format!("{n}단계"),
-            sim.target_rank == n,
-            cx.listener(move |this, _, _, cx| this.set_target_rank(n, cx)),
-        )
-    })
+    (1..=MAX_RANK).fold(
+        Select::new("target")
+            .width(90.)
+            .height(28.)
+            .disabled(!enabled),
+        |s, n| {
+            s.option(
+                sid("target", n),
+                format!("{n}단계"),
+                sim.target_rank == n,
+                cx.listener(move |this, _, _, cx| this.set_target_rank(n, cx)),
+            )
+        },
+    )
 }
 
 fn grade_select(
@@ -438,29 +590,26 @@ fn grade_select(
     cx: &mut Cx,
     on: fn(&mut SienaView, Grade, &mut Cx),
 ) -> Select {
-    Grade::ALL
-        .into_iter()
-        .fold(Select::new(prefix).disabled(!enabled), |s, g| {
+    Grade::ALL.into_iter().fold(
+        Select::new(prefix)
+            .width(92.)
+            .height(28.)
+            .disabled(!enabled),
+        |s, g| {
             s.option(
                 sid(prefix, g.label()),
                 g.target_label(),
                 current == g,
                 cx.listener(move |this, _, _, cx| on(this, g, cx)),
             )
-        })
+        },
+    )
 }
 
 fn actions(v: &SienaView, cx: &mut Cx) -> Div {
     let sim = &v.sim;
     let running = sim.running();
     let idle = running.is_none();
-    let label = |t: &'static str| {
-        div()
-            .text_size(px(12.))
-            .font_weight(FontWeight::BOLD)
-            .text_color(rgb(tw::SLATE_500))
-            .child(t)
-    };
     let auto = |id, kind: Auto, stop, enabled, cx: &mut Cx| {
         let running_this = running.is_some();
         let mut b = auto_button(id, running_this, stop, enabled);
@@ -472,49 +621,42 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
     let body = match sim.tab {
         Tab::Amplify => {
             let maxed = sim.rank >= MAX_RANK;
-            let mut amp = action("btn-amplify", "증폭 시도", tw::PURPLE_500, idle && !maxed);
+            let mut amp = action("btn-amplify", "증폭 시도", PURPLE, idle && !maxed);
             if idle && !maxed {
                 amp = amp.on_click(cx.listener(|this, _, _, cx| this.amplify(cx)));
             }
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(icon("zap", 15., tw::PURPLE_400))
-                        .child(label("성공 확률"))
-                        .child(
-                            div()
-                                .id("success-rate")
-                                .text_size(px(20.))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(rgb(tw::PURPLE_300))
-                                .child(sim.header().rate)
-                                .test_support(),
-                        ),
-                )
-                .child(label("자동 강화 목표"))
-                .child(target_select(v, cx))
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(8.))
-                        .child(amp.test_support())
-                        .child(auto(
-                            "btn-auto-amplify",
-                            Auto::Amplify,
-                            "강화 중지",
-                            !maxed,
-                            cx,
-                        )),
-                )
+            bench(
+                div()
+                    .w(px(116.))
+                    .whitespace_nowrap()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(icon("zap", 14., tw::AMBER_400))
+                            .child(label("성공 확률")),
+                    )
+                    .child(
+                        div()
+                            .id("success-rate")
+                            .text_size(px(29.))
+                            .line_height(relative(1.2))
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(tw::PURPLE_400))
+                            .child(sim.header().rate)
+                            .test_support(),
+                    ),
+                goal("자동 강화 목표").child(target_select(v, cx)),
+                amp.test_support(),
+                auto("btn-auto-amplify", Auto::Amplify, "강화 중지", !maxed, cx),
+            )
         }
         Tab::Stats => {
-            let mut names = Select::new("stat-name").disabled(!idle);
+            let mut names = Select::new("stat-name")
+                .width(120.)
+                .height(28.)
+                .disabled(!idle);
             for (i, o) in sim.equip.pool().iter().enumerate() {
                 let name = o.name;
                 names = names.option(
@@ -530,61 +672,47 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
             let mut reset = action(
                 "btn-reset-stats",
                 "재설정 시도",
-                tw::EMERALD_400,
+                EMERALD,
                 idle && sim.rank > 0,
             );
             if idle {
                 reset = reset.on_click(cx.listener(|this, _, _, cx| this.reset_stats(cx)));
             }
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(image("img/siena/에이라의망치.png", 28.))
-                        .child(label("잠금"))
-                        .child(
+            let grades = grade_select("stat-grade", sim.stat_grade, idle, cx, |this, g, cx| {
+                let name = this.sim.stat_target;
+                this.set_stat_target(name, g, cx)
+            });
+            bench(
+                div()
+                    .w(px(110.))
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .child(image("img/siena/에이라의망치.png", 32.))
+                    .child(
+                        div().child(label("잠금")).child(
                             div()
                                 .id("lock-count")
                                 .text_size(px(18.))
-                                .font_weight(FontWeight::BOLD)
+                                .font_weight(FontWeight::BLACK)
                                 .text_color(rgb(tw::AMBER_400))
                                 .child(sim.header().lock)
                                 .test_support(),
                         ),
-                )
-                .child(label("자동 설정 목표"))
-                .child(names)
-                .child(grade_select(
-                    "stat-grade",
-                    sim.stat_grade,
-                    idle,
+                    ),
+                goal("자동 설정 목표").child(div().flex().gap(px(6.)).child(names).child(grades)),
+                reset.test_support(),
+                auto(
+                    "btn-auto-reset-stats",
+                    Auto::Stats,
+                    "중지",
+                    sim.rank > 0,
                     cx,
-                    |this, g, cx| {
-                        let name = this.sim.stat_target;
-                        this.set_stat_target(name, g, cx)
-                    },
-                ))
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(8.))
-                        .child(reset.test_support())
-                        .child(auto(
-                            "btn-auto-reset-stats",
-                            Auto::Stats,
-                            "중지",
-                            sim.rank > 0,
-                            cx,
-                        )),
-                )
+                ),
+            )
         }
         Tab::Extra => {
-            let mut kinds = div().flex().gap(px(6.));
+            let mut kinds = div().w(px(116.)).flex().flex_col().gap(px(6.));
             for (key, k, file) in [
                 ("all", ExtraKind::All, "img/siena/환류의서.gif"),
                 ("single", ExtraKind::Single, "img/siena/정환의서.gif"),
@@ -599,7 +727,10 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                 }
                 kinds = kinds.child(c.test_support());
             }
-            let mut names = Select::new("extra-name").disabled(!idle);
+            let mut names = Select::new("extra-name")
+                .width(120.)
+                .height(28.)
+                .disabled(!idle);
             for (i, o) in EXTRA_OPTION_POOL.iter().enumerate() {
                 let group = o.group;
                 names = names.option(
@@ -615,60 +746,75 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
             let mut reset = action(
                 "btn-reset-extra",
                 "추옵 재설정",
-                tw::INDIGO_500,
+                INDIGO,
                 idle && sim.open_count() > 0,
             );
             if idle {
                 reset = reset.on_click(cx.listener(|this, _, _, cx| this.reset_extra(cx)));
             }
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .child(kinds)
-                .child(label("자동 설정 목표"))
-                .child(names)
-                .child(grade_select(
-                    "extra-grade",
-                    sim.extra_grade,
-                    idle,
-                    cx,
-                    |this, g, cx| {
-                        let group = this.sim.extra_target;
-                        this.set_extra_target(group, g, cx)
-                    },
-                ))
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(8.))
-                        .child(reset.test_support())
-                        .child(auto("btn-auto-reset-extra", Auto::Extra, "중지", true, cx)),
-                )
+            let grades = grade_select("extra-grade", sim.extra_grade, idle, cx, |this, g, cx| {
+                let group = this.sim.extra_target;
+                this.set_extra_target(group, g, cx)
+            });
+            bench(
+                kinds,
+                goal("자동 설정 목표").child(div().flex().gap(px(6.)).child(names).child(grades)),
+                reset.test_support(),
+                auto("btn-auto-reset-extra", Auto::Extra, "중지", true, cx),
+            )
         }
-        Tab::Summary => div().child(
-            div()
-                .text_size(px(13.))
-                .text_color(rgb(tw::SLATE_400))
-                .child("전체 강화 통계를 확인합니다"),
-        ),
+        Tab::Summary => div()
+            .h(px(42.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(label("전체 강화 통계를 확인합니다").text_color(rgb(tw::SLATE_400))),
     };
     div()
-        .relative()
-        .p(px(14.))
-        .rounded(px(14.))
-        .bg(alpha(tw::WHITE, 0.02))
+        .flex_none()
+        .p(px(16.))
+        .rounded(px(16.))
+        .bg(alpha(tw::SLATE_800, 0.3))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::WHITE, 0.1))
+        .child(body)
+}
+
+/// 이름을 위에 단 목표 칸
+fn goal(title: &'static str) -> Div {
+    div().flex().flex_col().gap(px(6.)).child(label(title))
+}
+
+/// 왼쪽에 상태와 목표, 오른쪽에 실행 단추 두 개
+fn bench(
+    info: impl IntoElement,
+    goal: impl IntoElement,
+    run: impl IntoElement,
+    auto: impl IntoElement,
+) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
         .child(
             div()
-                .absolute()
-                .right(px(8.))
-                .bottom(px(0.))
-                .opacity(0.12)
-                .child(image("img/siena/힌덴.png", 150.)),
+                .flex()
+                .items_center()
+                .gap(px(16.))
+                .child(info)
+                .child(divider())
+                .child(goal),
         )
-        .child(body)
+        .child(
+            div()
+                .w(px(120.))
+                .flex_none()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(run)
+                .child(auto),
+        )
 }
 
 fn cost_panel(v: &SienaView) -> impl IntoElement + use<> {
@@ -980,10 +1126,10 @@ fn middle_panel(v: &SienaView, cx: &mut Cx) -> Div {
     let sim = &v.sim;
     let idle = !v.running();
     let (title, icon_name, color) = dashboard_title(sim.tab);
-    let mut currency = div().flex().gap(px(3.));
+    let mut currency = tray().p(px(2.)).rounded(px(8.));
     if sim.tab != Tab::Summary {
         for (key, c) in [("seed", Currency::Seed), ("elso", Currency::Elso)] {
-            let mut b = chip(sid("cur", key), sim.currency == c, idle);
+            let mut b = filled(sid("cur", key), sim.currency == c, idle, 0x059669);
             if idle {
                 b = b.on_click(cx.listener(move |this, _, _, cx| this.set_currency(c, cx)));
             }
@@ -996,24 +1142,68 @@ fn middle_panel(v: &SienaView, cx: &mut Cx) -> Div {
         .flex()
         .flex_col()
         .gap(px(12.))
-        .p(px(14.))
+        .p(px(12.))
+        .relative()
+        .child(
+            div()
+                .absolute()
+                .right(px(24.))
+                .bottom(px(16.))
+                .opacity(0.03)
+                .child(image("img/siena/힌덴.png", 192.)),
+        )
         .child(actions(v, cx))
         .child(
             div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(section(title, icon_name, color))
-                .child(currency),
-        )
-        .child(cost_panel(v))
-        .child(
-            div()
-                .id("dashboard")
                 .flex_1()
-                .overflow_y_scroll()
-                .child(dashboard(v, cx)),
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .gap(px(12.))
+                .p(px(16.))
+                .rounded(px(24.))
+                .bg(alpha(tw::BLACK, 0.4))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.1))
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_between()
+                        .mb(px(4.))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(10.))
+                                .child(icon_box(icon_name, color, tw::AMBER_500))
+                                .child(label(title).text_color(rgb(tw::SLATE_400))),
+                        )
+                        .when(sim.tab != Tab::Summary, |d| d.child(currency)),
+                )
+                .child(cost_panel(v))
+                .child(
+                    div()
+                        .id("dashboard")
+                        .flex_1()
+                        .min_h_0()
+                        .mt(px(8.))
+                        .pt(px(8.))
+                        .border_t_1()
+                        .border_color(alpha(tw::WHITE, 0.05))
+                        .overflow_y_scroll()
+                        .child(dashboard(v, cx)),
+                ),
         )
+}
+
+fn icon_box(name: &'static str, color: u32, tint: u32) -> Div {
+    div()
+        .p(px(6.))
+        .rounded(px(8.))
+        .bg(alpha(tint, 0.12))
+        .child(icon(name, 16., color))
 }
 
 fn log_color(kind: LogKind) -> u32 {
@@ -1180,34 +1370,56 @@ fn right_panel(v: &SienaView) -> Div {
     }
     let (title, icon_name, color) = expectation_title(sim.tab);
     div()
-        .w(px(330.))
+        .w(px(320.))
         .flex_none()
         .flex()
         .flex_col()
+        .bg(alpha(tw::BLACK, 0.3))
         .border_l_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::WHITE, 0.05))
         .child(
             div()
-                .p(px(14.))
-                .child(section("실시간 히스토리", "list-todo", tw::SLATE_400)),
+                .flex_none()
+                .px(px(24.))
+                .py(px(16.))
+                .bg(alpha(tw::BLACK, 0.2))
+                .border_b_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(section("실시간 히스토리", "list-todo", tw::SLATE_500)),
         )
         .child(
             div()
                 .id("history")
                 .flex_1()
-                .px(px(14.))
+                .min_h_0()
+                .p(px(16.))
                 .overflow_y_scroll()
                 .child(log),
         )
         .child(
             div()
-                .p(px(14.))
+                .flex_none()
+                .p(px(24.))
                 .flex()
                 .flex_col()
-                .gap(px(8.))
+                .gap(px(16.))
+                .bg(alpha(tw::PURPLE_500, 0.05))
                 .border_t_1()
-                .border_color(alpha(tw::WHITE, 0.06))
-                .child(section(title, icon_name, color))
+                .border_color(alpha(tw::PURPLE_500, 0.1))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(12.))
+                        .child(icon_box(icon_name, color, tw::PURPLE_500))
+                        .child(
+                            div()
+                                .text_size(px(14.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(tw::PURPLE_200))
+                                .child(title),
+                        ),
+                )
                 .child(expectation(v)),
         )
 }
@@ -1219,7 +1431,7 @@ pub fn render(v: &mut SienaView, _window: &mut Window, cx: &mut Cx) -> impl Into
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::DIARY_DEEP))
+        .bg(rgb(0x0f121e))
         .text_color(rgb(tw::SLATE_200))
         .child(header(v, cx))
         .child(

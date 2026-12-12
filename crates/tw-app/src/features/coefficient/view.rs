@@ -8,39 +8,16 @@ use tw_core::tools::coefficient::{
     self as core, AttackType, CORES, GuideLine, Output, PARTS, STAT_LABELS, Status,
 };
 
-use super::{CoefficientView, Modal};
+use super::{CoefficientView, Modal, SOURCES};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, card, icon, note};
-use crate::window_frame::{framed, window_header};
+use crate::widgets::{Select, button, card, help_tip, icon, note, tool_input};
+use crate::window_frame::{framed, header_button, window_header};
 
 type Cx<'a> = Context<'a, CoefficientView>;
 
 fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
     SharedString::from(format!("{prefix}-{id}"))
-}
-
-fn chip(id: SharedString, label: impl Into<SharedString>, active: bool) -> Stateful<Div> {
-    div()
-        .id(id)
-        .px(px(10.))
-        .py(px(4.))
-        .rounded(px(7.))
-        .border_1()
-        .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
-        .cursor_pointer()
-        .when(active, |d| {
-            d.bg(alpha(tw::CYAN_400, 0.18))
-                .border_color(alpha(tw::CYAN_400, 0.55))
-                .text_color(rgb(tw::CYAN_400))
-        })
-        .when(!active, |d| {
-            d.border_color(alpha(tw::WHITE, 0.1))
-                .text_color(rgb(tw::SLATE_400))
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
-        })
-        .child(label.into())
 }
 
 fn cell(w: f32) -> Div {
@@ -54,21 +31,47 @@ fn cell(w: f32) -> Div {
 }
 
 fn dash(w: f32) -> Div {
-    cell(w).text_color(rgb(tw::SLATE_600)).child("—")
+    cell(w).text_color(rgb(tw::SLATE_300)).child("—")
 }
 
-fn field(state: &Entity<InputState>, w: f32) -> Div {
-    cell(w).child(Input::new(state).small())
+fn field(state: &Entity<InputState>, w: f32, color: u32) -> Div {
+    cell(w).child(
+        tool_input(state)
+            .small()
+            .h(px(26.))
+            .rounded(px(4.))
+            .bg(alpha(tw::SLATE_900, 0.8))
+            .border_color(alpha(color, 0.2))
+            .text_color(rgb(color))
+            .text_right(),
+    )
 }
 
-const PART_W: f32 = 64.;
-const NAME_W: f32 = 230.;
-const NUM_W: f32 = 66.;
-const COEFF_W: f32 = 96.;
+const PART_W: f32 = 72.;
+const NUM_W: f32 = 71.;
+const COEFF_W: f32 = 100.;
 
-fn presets_bar(view: &CoefficientView, window: &mut Window, cx: &mut Cx) -> Div {
-    let _ = window;
-    let mut presets = Select::new("preset").color(tw::INDIGO_500).width(220.);
+/// 남은 너비를 채우는 장비명 칸
+fn name_cell() -> Div {
+    cell(0.).w_auto().flex_1().min_w(px(150.)).justify_start()
+}
+
+/// 칸마다의 글자 색 (원본 `.ci.bas`·`.upg`·`.abil`·`.dex`)
+const ROW_COLORS: [u32; 7] = [
+    tw::SLATE_300,
+    tw::SLATE_300,
+    tw::AMBER_400,
+    tw::EMERALD_400,
+    tw::EMERALD_400,
+    tw::PURPLE_400,
+    tw::AMBER_400,
+];
+
+fn presets_bar(view: &CoefficientView, cx: &mut Cx) -> Div {
+    let mut presets = Select::new("preset")
+        .color(tw::INDIGO_500)
+        .width(170.)
+        .height(28.);
     for (id, name) in view.presets.entries() {
         let target = id.clone();
         presets = presets.option(
@@ -78,61 +81,106 @@ fn presets_bar(view: &CoefficientView, window: &mut Window, cx: &mut Cx) -> Div 
             cx.listener(move |this, _, window, cx| this.switch_preset(&target, window, cx)),
         );
     }
-    div()
+    let mut bar = div()
         .flex()
         .items_center()
-        .gap(px(8.))
-        .child(note("계산 프리셋"))
-        .child(presets)
-        .child(
-            button("preset-add", "추가", true)
-                .on_click(cx.listener(|this, _, window, cx| this.ask(Modal::Add, window, cx)))
+        .gap(px(4.))
+        .mr(px(12.))
+        .child(presets);
+    for (id, name, color, modal) in [
+        ("preset-add", "plus", tw::INDIGO_400, Modal::Add),
+        ("preset-rename", "pencil", tw::SLATE_400, Modal::Rename),
+        ("preset-delete", "trash-2", tw::RED_400, Modal::Delete),
+    ] {
+        bar = bar.child(
+            header_button(id, name, 14., color)
+                .on_click(cx.listener(move |this, _, window, cx| this.ask(modal, window, cx)))
                 .test_support(),
-        )
-        .child(
-            button("preset-rename", "이름 변경", false)
-                .on_click(cx.listener(|this, _, window, cx| this.ask(Modal::Rename, window, cx)))
-                .test_support(),
-        )
-        .child(
-            button("preset-delete", "삭제", false)
-                .on_click(cx.listener(|this, _, window, cx| this.ask(Modal::Delete, window, cx)))
-                .test_support(),
-        )
+        );
+    }
+    bar
 }
 
 fn tabs(view: &CoefficientView, cx: &mut Cx) -> Div {
-    let mut row = div().flex().items_center().gap(px(5.));
+    let mut row = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .h(px(40.))
+        .px(px(16.))
+        .bg(rgb(tw::SLATE_900))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_800, 0.6));
     for t in AttackType::ALL {
+        let on = view.form.attack == t;
         row = row.child(
-            chip(sid("type", t.key()), t.label(), view.form.attack == t)
+            div()
+                .id(sid("type", t.key()))
+                .h_full()
+                .flex()
+                .items_center()
+                .px(px(16.))
+                .border_b_2()
+                .border_color(if on {
+                    rgb(tw::INDIGO_500)
+                } else {
+                    alpha(tw::INDIGO_500, 0.)
+                })
+                .text_size(px(14.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(if on { tw::INDIGO_400 } else { tw::SLATE_600 }))
+                .cursor_pointer()
+                .when(!on, |d| d.hover(|s| s.text_color(rgb(tw::SLATE_400))))
+                .child(t.label())
                 .on_click(cx.listener(move |this, _, window, cx| this.set_attack(t, window, cx)))
                 .test_support(),
         );
     }
+    let formula = SharedString::from(view.form.attack.formula());
+    let full = formula.clone();
     row.child(div().flex_1()).child(
         div()
             .id("formula")
-            .text_size(px(11.))
-            .text_color(rgb(tw::SLATE_500))
-            .child(view.form.attack.formula())
+            .max_w(px(384.))
+            .truncate()
+            .mr(px(12.))
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .italic()
+            .text_color(rgb(tw::INDIGO_300))
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(full.clone()).build(window, cx)
+            })
+            .child(formula)
             .test_support(),
     )
 }
 
 fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
-    let mut stats = div().flex().gap(px(8.));
+    let mut stats = div().flex().items_center().gap(px(8.));
     for (i, state) in view.stats.iter().enumerate() {
+        let hit = i == 4;
         stats = stats.child(
             div()
                 .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(note(STAT_LABELS[i]))
-                .child(div().w(px(72.)).child(Input::new(state).small())),
+                .items_center()
+                .gap(px(4.))
+                .child(caption(STAT_LABELS[i]).when(hit, |d| d.text_color(rgb(tw::AMBER_500))))
+                .child(
+                    field(
+                        state,
+                        84.,
+                        if hit { tw::YELLOW_400 } else { tw::INDIGO_400 },
+                    )
+                    .text_size(px(15.)),
+                ),
         );
     }
-    let mut buffs = Select::new("buff").color(tw::INDIGO_500).width(150.);
+    let mut buffs = Select::new("buff")
+        .color(tw::INDIGO_500)
+        .text(tw::PURPLE_400)
+        .width(130.)
+        .height(28.);
     for (id, name) in &view.buffs {
         let value = id.clone();
         buffs = buffs.option(
@@ -144,7 +192,20 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
     }
     let info = view.show_buff_info && !out.buff_lines.is_empty();
     let lines = info.then(|| {
-        let mut d = div().id("buff-info").flex().flex_col().gap(px(2.));
+        let mut d = div()
+            .id("buff-info")
+            .absolute()
+            .top(px(34.))
+            .left_0()
+            .w(px(210.))
+            .p(px(10.))
+            .rounded(px(12.))
+            .bg(rgb(tw::SLATE_950))
+            .border_1()
+            .border_color(alpha(tw::PURPLE_500, 0.3))
+            .flex()
+            .flex_col()
+            .gap(px(2.));
         for l in &out.buff_lines {
             d = d.child(
                 div()
@@ -168,45 +229,74 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
         d.test_support()
     });
     let doping = div()
+        .relative()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .child(caption("도핑"))
+        .child(buffs)
+        .when(!out.buff_lines.is_empty(), |d| {
+            d.child(
+                button(
+                    "buff-info-toggle",
+                    if view.show_buff_info {
+                        "툴팁 ON"
+                    } else {
+                        "툴팁 OFF"
+                    },
+                    false,
+                )
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_buff_info(cx)))
+                .test_support(),
+            )
+        })
+        .children(lines.map(|l| deferred(l).with_priority(1)));
+    div()
+        .flex()
+        .flex_wrap()
+        .flex_none()
+        .items_center()
+        .gap(px(16.))
+        .min_h(px(50.))
+        .px(px(16.))
+        .py(px(5.))
+        .bg(alpha(tw::SLATE_900, 0.5))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_800, 0.8))
+        .child(stats)
+        .child(div().w(px(1.)).h(px(16.)).bg(rgb(tw::SLATE_800)))
+        .child(doping)
+        .child(div().flex_1())
+        .child(results(view, out, cx))
+}
+
+fn caption(text: impl Into<SharedString>) -> Div {
+    div()
+        .flex_none()
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_500))
+        .child(text.into())
+}
+
+fn result_card(color: u32) -> Div {
+    div()
         .flex()
         .flex_col()
-        .gap(px(4.))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .child(note("도핑"))
-                .child(buffs)
-                .child(
-                    button(
-                        "buff-info-toggle",
-                        if view.show_buff_info {
-                            "툴팁 ON"
-                        } else {
-                            "툴팁 OFF"
-                        },
-                        false,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_buff_info(cx)))
-                    .test_support(),
-                ),
-        )
-        .children(lines);
-    card()
-        .flex_row()
-        .flex_wrap()
-        .items_start()
-        .gap(px(16.))
-        .child(stats)
-        .child(doping)
+        .px(px(12.))
+        .py(px(4.))
+        .rounded(px(8.))
+        .bg(alpha(color, 0.05))
+        .border_1()
+        .border_color(alpha(color, 0.15))
 }
 
 fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
     let mut cores = Select::new("core")
         .color(tw::INDIGO_500)
         .text(tw::PINK_400)
-        .width(120.);
+        .width(104.)
+        .height(26.);
     for (id, label) in CORES {
         let active =
             view.form.main_core == id || (view.form.main_core.is_empty() && id == "eclipse");
@@ -220,101 +310,129 @@ fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
     let big = |id: &'static str, text: String, color: u32| {
         div()
             .id(id)
-            .text_size(px(22.))
-            .font_weight(FontWeight::BOLD)
+            .text_size(px(17.))
+            .line_height(relative(1.2))
+            .font_weight(FontWeight::BLACK)
             .text_color(rgb(color))
             .child(text)
             .test_support()
     };
-    card()
-        .flex_row()
-        .flex_wrap()
+    div()
+        .flex()
         .items_center()
-        .gap(px(24.))
+        .gap(px(8.))
         .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(note(format!("{} 총합 계수", view.form.attack.label())))
-                .child(big("total", out.total.clone(), tw::CYAN_400)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(note("지역 코어"))
+            result_card(tw::INDIGO_500)
+                .flex_row()
+                .items_center()
+                .gap(px(10.))
+                .child(
+                    div()
+                        .child(
+                            div()
+                                .flex()
+                                .gap(px(6.))
+                                .text_size(px(11.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(tw::SLATE_500))
+                                .child(
+                                    div()
+                                        .px(px(4.))
+                                        .rounded(px(4.))
+                                        .bg(alpha(tw::INDIGO_500, 0.15))
+                                        .text_color(rgb(tw::INDIGO_400))
+                                        .child(view.form.attack.label()),
+                                )
+                                .child("총합 계수"),
+                        )
+                        .child(big("total", out.total.clone(), tw::WHITE)),
+                )
                 .child(cores),
         )
         .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(note("주스탯 (캐릭터 / 장비)"))
+            result_card(tw::INDIGO_500)
+                .min_w(px(142.))
+                .child(caption("주스탯 (캐릭터 / 장비)").text_size(px(11.)))
                 .child(
                     div()
                         .flex()
                         .items_baseline()
-                        .gap(px(6.))
+                        .gap(px(5.))
                         .child(big(
                             "character-main",
                             out.character_main.clone(),
-                            tw::SLATE_100,
+                            tw::INDIGO_300,
                         ))
-                        .child(note("/"))
+                        .child(caption("/"))
                         .child(big(
                             "equipment-main",
                             out.equipment_main.clone(),
-                            tw::SLATE_300,
+                            tw::SLATE_200,
                         )),
                 ),
         )
         .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .child(note("명중"))
+            result_card(tw::YELLOW_400)
+                .min_w(px(70.))
+                .child(caption("명중").text_size(px(11.)))
                 .child(big("hit", out.hit.clone(), tw::YELLOW_400)),
         )
 }
 
 fn header_row(view: &CoefficientView) -> Div {
     let (m, s) = view.form.attack.stat_names();
-    let head = |w: f32, top: &'static str, bottom: SharedString| {
-        cell(w)
+    let head = |top: &'static str, bottom: SharedString, color: u32| {
+        cell(NUM_W)
             .flex_col()
-            .text_size(px(10.5))
-            .text_color(rgb(tw::SLATE_500))
+            .line_height(relative(1.3))
+            .text_color(rgb(color))
             .child(top)
             .child(bottom)
     };
     div()
         .flex()
+        .flex_none()
         .items_center()
         .gap(px(4.))
-        .py(px(4.))
+        .px(px(10.))
+        .py(px(6.))
+        .bg(alpha(tw::SLATE_900, 0.95))
         .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(head(PART_W, "부위", "".into()))
-        .child(head(NAME_W, "장비명", "".into()))
-        .child(head(NUM_W, "기본", m.into()))
-        .child(head(NUM_W, "기본", s.into()))
-        .child(head(NUM_W, "기본", "명중".into()))
-        .child(head(NUM_W, "강화", m.into()))
-        .child(head(NUM_W, "강화", s.into()))
-        .child(head(NUM_W, "어빌", m.into()))
-        .child(head(NUM_W, "어빌", "명중".into()))
-        .child(head(COEFF_W, "계수 기여", "".into()))
+        .border_color(alpha(tw::SLATE_700, 0.6))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_400))
+        .child(cell(PART_W).justify_start().child("부위"))
+        .child(name_cell().child("장비명"))
+        .child(head("기본", m.into(), tw::INDIGO_400))
+        .child(head("기본", s.into(), tw::SLATE_400))
+        .child(head("기본", "명중".into(), tw::SLATE_400))
+        .child(head("강화", m.into(), tw::SLATE_400))
+        .child(head("강화", s.into(), tw::SLATE_400))
+        .child(head("어빌", m.into(), tw::SLATE_400))
+        .child(head("어빌", "명중".into(), tw::SLATE_400))
+        .child(cell(COEFF_W).justify_end().child("계수 기여"))
 }
 
 fn coeff(text: String) -> Div {
     cell(COEFF_W)
+        .justify_end()
+        .text_size(px(14.))
         .font_weight(FontWeight::BOLD)
-        .text_color(rgb(tw::CYAN_400))
+        .text_color(rgb(tw::SLATE_300))
         .child(text)
+}
+
+fn table_row() -> Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(4.))
+        .px(px(10.))
+        .py(px(4.))
+        .border_b_1()
+        .border_color(alpha(tw::SLATE_900, 0.8))
+        .hover(|s| s.bg(alpha(tw::INDIGO_500, 0.04)))
 }
 
 fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
@@ -333,16 +451,17 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
             .and_then(|g| asset_file(&format!("img/equipment/{}", g.item.image)));
         let gear = div()
             .id(sid("gear", part.id))
-            .w(px(NAME_W))
-            .flex_none()
+            .flex_1()
+            .min_w(px(150.))
+            .h(px(30.))
             .flex()
             .items_center()
             .gap(px(6.))
-            .px(px(8.))
-            .py(px(4.))
-            .rounded(px(6.))
+            .px(px(6.))
+            .rounded(px(4.))
+            .bg(alpha(tw::SLATE_900, 0.9))
             .border_1()
-            .border_color(alpha(tw::WHITE, 0.1))
+            .border_color(alpha(tw::SLATE_700, 0.5))
             .cursor_pointer()
             .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
             .text_size(px(12.))
@@ -355,29 +474,29 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                     .overflow_hidden()
                     .text_ellipsis()
                     .whitespace_nowrap()
-                    .text_color(rgb(if row.gear.is_some() {
-                        tw::SLATE_100
-                    } else {
-                        tw::SLATE_500
-                    }))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgb(tw::WHITE))
                     .child(name),
             )
             .child(icon("chevron-down", 12., tw::SLATE_500))
             .on_click(cx.listener(move |this, _, window, cx| this.open_picker(p, window, cx)))
             .test_support();
-        let mut line = div()
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .py(px(3.))
+        let mut line = table_row()
             .child(
                 cell(PART_W)
-                    .text_color(rgb(tw::SLATE_300))
+                    .justify_start()
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(if part.id == "weapon" {
+                        tw::INDIGO_400
+                    } else {
+                        tw::SLATE_500
+                    }))
                     .child(part.label),
             )
             .child(gear);
-        for state in &view.rows[p] {
-            line = line.child(field(state, NUM_W));
+        for (state, color) in view.rows[p].iter().zip(ROW_COLORS) {
+            line = line.child(field(state, NUM_W, color));
         }
         body = body.child(line.child(coeff(out.rows[p].clone())));
         if view.picker == Some(p) {
@@ -417,7 +536,7 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
                 div()
                     .px(px(8.))
                     .pt(px(6.))
-                    .text_size(px(10.5))
+                    .text_size(px(12.))
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_500))
                     .child(group.to_string()),
@@ -446,7 +565,7 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
                     .child(div().flex_1().child(gear.item.name.clone()))
                     .child(
                         div()
-                            .text_size(px(10.5))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::SLATE_500))
                             .child(format!(
                                 "{} / {} / 명중 {}",
@@ -463,7 +582,7 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
     }
     div()
         .id("picker")
-        .ml(px(PART_W + 4.))
+        .ml(px(PART_W + 14.))
         .w(px(520.))
         .p(px(8.))
         .rounded(px(8.))
@@ -498,7 +617,7 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
     let rows: [(&str, &str, [Bonus; 7], &String); 5] = [
         (
             "아바타",
-            "(기본+15 자동)",
+            "기본 세트 스탯(주/부/명중 각 +15)은 자동 가산됩니다.",
             [
                 T("15"),
                 T("15"),
@@ -512,13 +631,13 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
         ),
         (
             "커프",
-            "",
+            "라이도 심볼릭 커프의 기본 주/부스탯을 입력해 주세요.",
             [K("cuffMain"), K("cuffSub"), K("cuffHit"), D, D, D, D],
             &out.cuff,
         ),
         (
             "효과",
-            "",
+            "효과 부위 장비의 기본 주/부스탯 및 강화 수치를 입력해 주세요.",
             [
                 K("effectBaseMain"),
                 K("effectBaseSub"),
@@ -532,7 +651,7 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
         ),
         (
             "렐릭",
-            "",
+            "렐릭의 태양/신조 스탯 및 명중 스탯을 입력해 주세요.",
             [K("relicMain"), K("relicSub"), K("relicHit"), D, D, D, D],
             &out.relic,
         ),
@@ -546,58 +665,127 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
     let mut body = div()
         .flex()
         .flex_col()
-        .pt(px(6.))
-        .mt(px(4.))
-        .border_t_1()
-        .border_color(alpha(tw::WHITE, 0.08));
-    for (label, hint, cells, value) in rows {
-        let mut line = div()
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .py(px(3.))
-            .child(cell(PART_W).text_color(rgb(tw::SLATE_300)).child(label))
+        .flex_none()
+        .border_t_4()
+        .border_color(alpha(tw::SLATE_900, 0.6));
+    for (label, tip, cells, value) in rows {
+        let mut line = table_row()
+            .bg(alpha(tw::INDIGO_500, 0.025))
             .child(
-                cell(NAME_W)
+                cell(PART_W)
                     .justify_start()
-                    .text_size(px(11.))
+                    .gap(px(3.))
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_500))
-                    .child(hint),
+                    .child(label)
+                    .when(!tip.is_empty(), |d| {
+                        d.child(help_tip(sid("tip", label), tip))
+                    }),
+            )
+            .child(
+                name_cell()
+                    .italic()
+                    .when(label == "아바타", |d| d.child("(기본+15 자동)")),
             );
         for c in cells {
             line = line.child(match c {
-                K(key) => field(&view.bonuses[core::bonus_index(key).unwrap()], NUM_W),
-                T(t) => cell(NUM_W).text_color(rgb(tw::SLATE_400)).child(t),
+                K(key) => field(
+                    &view.bonuses[core::bonus_index(key).unwrap()],
+                    NUM_W,
+                    if key.ends_with("Hit") {
+                        tw::AMBER_400
+                    } else if key.starts_with("avatar")
+                        || ["effectMain", "effectSub"].contains(&key)
+                    {
+                        tw::EMERALD_400
+                    } else {
+                        tw::SLATE_300
+                    },
+                ),
+                T(t) => cell(NUM_W)
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_100))
+                    .child(t),
                 D => dash(NUM_W),
             });
         }
         body = body.child(line.child(coeff(value.clone())));
     }
-    let mut cores = div().flex().items_center().gap(px(8.)).flex_1();
-    for (key, label) in [
-        ("coreMercurial", "머큐리얼"),
-        ("coreAbyss", "어비스"),
-        ("coreEclipse", "이클립스"),
-        ("coreRubicona", "루비코나"),
+    let mut cores = div().flex().items_center().gap(px(20.)).flex_1();
+    for (key, label, tip) in [
+        (
+            "coreMercurial",
+            "머큐리얼",
+            "머큐리얼 케이브 지역 코어 강화 능력치 합을 입력해 주세요.",
+        ),
+        (
+            "coreAbyss",
+            "어비스",
+            "어비스 던전 지역 코어 강화 능력치 합을 입력해 주세요.",
+        ),
+        (
+            "coreEclipse",
+            "이클립스",
+            "이클립스/아페테리아/최후의 결전/골고다 적용 코어 강화 능력치 합을 입력해 주세요.",
+        ),
+        (
+            "coreRubicona",
+            "루비코나",
+            "루비코나 던전 지역 코어 강화 능력치 합을 입력해 주세요.",
+        ),
     ] {
         cores = cores.child(
             div()
                 .flex()
                 .items_center()
-                .gap(px(4.))
-                .child(note(label))
-                .child(field(&view.bonuses[core::bonus_index(key).unwrap()], 64.)),
+                .gap(px(5.))
+                .child(caption(label))
+                .child(help_tip(sid("tip", key), tip))
+                .child(field(
+                    &view.bonuses[core::bonus_index(key).unwrap()],
+                    60.,
+                    tw::PINK_400,
+                )),
         );
     }
     body.child(
-        div()
-            .flex()
-            .items_center()
-            .gap(px(4.))
-            .py(px(3.))
-            .child(cell(PART_W).text_color(rgb(tw::SLATE_300)).child("코어"))
+        table_row()
+            .bg(alpha(tw::PINK_400, 0.02))
+            .child(
+                cell(PART_W)
+                    .justify_start()
+                    .gap(px(4.))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(tw::PINK_500))
+                    .child("코어")
+                    .child(help_tip(
+                        "tip-core",
+                        "코어의 주 스탯 강화 합을 입력해 주세요. (상단 셀렉터 기준으로 총합 계수 반영)",
+                    )),
+            )
             .child(cores)
             .child(coeff(out.core.clone())),
+    )
+    .child(
+        table_row()
+            .justify_end()
+            .bg(alpha(tw::INDIGO_500, 0.08))
+            .border_t_1()
+            .border_color(alpha(tw::INDIGO_500, 0.25))
+            .child(caption("합계"))
+            .child(
+                div()
+                    .id("total-table")
+                    .w(px(COEFF_W))
+                    .text_right()
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(tw::INDIGO_400))
+                    .child(out.total.clone())
+                    .test_support(),
+            ),
     )
 }
 
@@ -637,7 +825,7 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
                 )
                 .child(
                     div()
-                        .text_size(px(10.5))
+                        .text_size(px(12.))
                         .text_color(rgb(if g.hit_ok {
                             tw::EMERALD_400
                         } else {
@@ -651,7 +839,7 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
                 )
                 .child(
                     div()
-                        .text_size(px(10.5))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(color))
                         .child(g.status.label()),
@@ -661,7 +849,7 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
             div()
                 .flex()
                 .gap(px(4.))
-                .text_size(px(10.5))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_500))
                 .child("계수:")
                 .child(
@@ -669,7 +857,10 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
                         .text_color(rgb(tw::SLATE_300))
                         .child(g.current.clone()),
                 )
-                .child(format!("/ {}", g.target))
+                .when(g.pct.is_some(), |d| d.child(format!("/ {}", g.target)))
+                .when(g.pct.is_none(), |d| {
+                    d.child(div().flex_1()).child("목표 정보 없음")
+                })
                 .when_some(g.pct, |d, pct| {
                     d.child(div().flex_1())
                         .child(div().text_color(rgb(color)).child(format!("{}%", pct)))
@@ -693,23 +884,69 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
         .test_support()
 }
 
-fn guide(out: &Output) -> Div {
-    let mut list = div()
-        .w(px(300.))
+fn guide(out: &Output, cx: &mut Cx) -> Div {
+    let mut sources = div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .text_size(px(11.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_500))
+        .child("출처:");
+    for (i, (name, url)) in SOURCES.into_iter().enumerate() {
+        sources = sources.child(
+            div()
+                .id(("source", i))
+                .flex()
+                .items_center()
+                .gap(px(2.))
+                .cursor_pointer()
+                .hover(|s| s.text_color(rgb(tw::INDIGO_400)))
+                .child(icon("link", 10., tw::SLATE_500))
+                .child(name)
+                .on_click(cx.listener(move |this, _, _, cx| this.open_source(url, cx)))
+                .test_support(),
+        );
+    }
+    let list = div()
+        .id("guide-list")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .p(px(12.))
+        .children(out.guide.iter().enumerate().map(|(i, g)| guide_line(i, g)));
+    div()
+        .w(px(360.))
+        .h_full()
         .flex_none()
         .flex()
         .flex_col()
-        .gap(px(6.))
+        .border_l_1()
+        .border_color(alpha(tw::SLATE_800, 0.6))
         .child(
             div()
-                .text_size(px(13.))
-                .font_weight(FontWeight::BOLD)
-                .child("콘텐츠 가이드"),
-        );
-    for (i, g) in out.guide.iter().enumerate() {
-        list = list.child(guide_line(i, g));
-    }
-    list
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_between()
+                .h(px(38.))
+                .px(px(12.))
+                .border_b_1()
+                .border_color(alpha(tw::SLATE_800, 0.6))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(icon("award", 14., tw::PURPLE_500))
+                        .child(caption("콘텐츠 가이드")),
+                )
+                .child(sources),
+        )
+        .child(list)
 }
 
 fn dialog(view: &CoefficientView, cx: &mut Cx) -> Option<impl IntoElement + use<>> {
@@ -763,56 +1000,61 @@ fn dialog(view: &CoefficientView, cx: &mut Cx) -> Option<impl IntoElement + use<
 }
 
 pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+    view.label_rows(window, cx);
     let out = view.output();
-    let table = card()
+    let table = div()
+        .id("coefficient-main")
         .flex_1()
-        .min_w(px(0.))
-        .gap(px(0.))
+        .min_w_0()
+        .h_full()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .px(px(12.))
+        .pt(px(8.))
         .child(header_row(view))
         .child(gear_rows(view, &out, cx))
         .child(bonus_rows(view, &out));
     let main = div()
-        .id("coefficient-main")
         .size_full()
-        .overflow_y_scroll()
         .flex()
         .flex_col()
-        .gap(px(10.))
-        .p(px(14.))
-        .child(presets_bar(view, window, cx))
         .child(tabs(view, cx))
         .child(stats_bar(view, &out, cx))
-        .child(results(view, &out, cx))
-        .child(
-            div()
-                .flex()
-                .items_start()
-                .gap(px(12.))
-                .child(table)
-                .child(guide(&out)),
-        )
         .when_some(view.message.clone(), |d, text| {
             d.child(
                 div()
                     .id("message")
+                    .flex_none()
+                    .px(px(16.))
+                    .py(px(6.))
                     .text_size(px(12.))
                     .text_color(rgb(tw::RED_400))
                     .child(text)
                     .test_support(),
             )
-        });
+        })
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .child(table)
+                .child(guide(&out, cx)),
+        );
     let dialog = dialog(view, cx);
     let body = div()
         .id("coefficient")
         .relative()
         .size_full()
-        .bg(crate::theme::panel_glass())
+        .bg(rgb(tw::SLATE_950))
         .text_color(crate::theme::text_primary())
         .child(main)
         .children(dialog);
     framed(
         window_header("calculator", tw::INDIGO_500, tw::INDIGO_400, "계수 계산기")
-            .sub("Coefficient Calculator"),
+            .sub("Coefficient Calculator")
+            .action(presets_bar(view, cx)),
         body,
     )
 }

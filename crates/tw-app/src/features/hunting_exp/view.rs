@@ -9,10 +9,37 @@ use tw_core::xp_display::js_locale_digits;
 use super::{Confirm, EditKind, HuntingView};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, card, heading, icon, note, switch};
+use crate::widgets::{
+    Select, button, card, colored_switch, heading, icon, icon_button, note, tool_input,
+};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, HuntingView>;
+
+/// 입력 칸 이름 (`.field-label`)
+fn field_label(text: &'static str) -> Div {
+    div()
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_400))
+        .child(text)
+}
+
+/// 줄 안의 흐린 아이콘 단추 (`.row-action`)
+fn row_action(id: SharedString, name: &str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .size(px(27.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(7.))
+        .cursor_pointer()
+        .opacity(0.45)
+        .hover(|s| s.opacity(1.).bg(alpha(tw::SLATE_400, 0.12)))
+        .child(icon(name, 14., tw::SLATE_400))
+}
 
 fn sid(prefix: &str, id: &str) -> SharedString {
     SharedString::from(format!("{prefix}-{id}"))
@@ -94,13 +121,18 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(9.))
+                .min_h(px(57.))
                 .px(px(10.))
                 .py(px(8.))
-                .rounded(px(10.))
+                .rounded(px(11.))
                 .border_1()
                 .when(d.enabled, |r| {
-                    r.bg(alpha(tw::TEAL_700, 0.13))
-                        .border_color(alpha(tw::TEAL_400, 0.22))
+                    r.bg(linear_gradient(
+                        90.,
+                        linear_color_stop(alpha(tw::TEAL_700, 0.18), 0.),
+                        linear_color_stop(alpha(tw::SLATE_800, 0.38), 1.),
+                    ))
+                    .border_color(alpha(tw::TEAL_400, 0.22))
                 })
                 .when(!d.enabled, |r| r.border_color(alpha(tw::WHITE, 0.055)))
                 .child(
@@ -163,14 +195,14 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                 )
                 .child(percent)
                 .child(
-                    button(sid("edit", &d.id), "수정", false)
+                    row_action(sid("edit", &d.id), "pencil")
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.open_editor(EditKind::Doping, Some(edit_id.clone()), window, cx)
                         }))
                         .test_support(),
                 )
                 .child(
-                    button(sid("delete", &d.id), "삭제", false)
+                    row_action(sid("delete", &d.id), "trash-2")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.ask(Confirm::DeleteDoping(delete_id.clone()), cx)
                         }))
@@ -181,7 +213,7 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
     }
 
     div()
-        .w(px(540.))
+        .w(relative(0.617))
         .flex_none()
         .min_h_0()
         .flex()
@@ -205,10 +237,10 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                             div().child(heading("경험치 도핑 목록")).child(
                                 div()
                                     .id("doping-count")
-                                    .child(note(format!(
-                                        "{active}/{}개 적용",
-                                        view.state.dopings.len()
-                                    )))
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(tw::TEAL_400))
+                                    .child(format!("{active}/{}개 적용", view.state.dopings.len()))
                                     .test_support(),
                             ),
                         )
@@ -231,11 +263,16 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                                         .test_support(),
                                 )
                                 .child(
-                                    button("reset-dopings", "기본 목록 복원", false)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.ask(Confirm::ResetDopings, cx)
-                                        }))
-                                        .test_support(),
+                                    icon_button(
+                                        "reset-dopings",
+                                        "rotate-ccw",
+                                        34.,
+                                        "기본 목록 복원",
+                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.ask(Confirm::ResetDopings, cx)
+                                    }))
+                                    .test_support(),
                                 ),
                         ),
                 )
@@ -243,9 +280,23 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                     div()
                         .flex()
                         .gap(px(6.))
-                        .child(div().flex_1().child(Input::new(&view.search)))
                         .child(
-                            button("add-doping", "도핑 추가", true)
+                            div().flex_1().child(
+                                tool_input(&view.search)
+                                    .h(px(38.))
+                                    .rounded(px(10.))
+                                    .prefix(icon("search", 14., tw::SLATE_500)),
+                            ),
+                        )
+                        .child(
+                            button("add-doping", "", false)
+                                .h(px(38.))
+                                .gap(px(6.))
+                                .bg(alpha(tw::TEAL_500, 0.15))
+                                .border_color(alpha(tw::TEAL_400, 0.3))
+                                .text_color(rgb(tw::TEAL_300))
+                                .child(icon("plus", 14., tw::TEAL_300))
+                                .child("도핑 추가")
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.open_editor(EditKind::Doping, None, window, cx)
                                 }))
@@ -292,60 +343,89 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
     }
     let selected_id = selected.map(|g| g.id.clone());
     let edit_id = selected_id.clone();
-    card()
-        .child(heading("사냥 조건"))
-        .child(note("사냥터"))
+    let mut tools = div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
         .child(grounds)
+        .child(
+            icon_button("add-ground", "plus", 38., "사냥터 추가")
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.open_editor(EditKind::Ground, None, window, cx)
+                }))
+                .test_support(),
+        );
+    if let Some(id) = edit_id {
+        let delete = id.clone();
+        tools = tools
+            .child(
+                icon_button("edit-ground", "pencil", 38., "사냥터 수정")
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_editor(EditKind::Ground, Some(id.clone()), window, cx)
+                    }))
+                    .test_support(),
+            )
+            .child(
+                icon_button("delete-ground", "trash-2", 38., "사냥터 삭제")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.ask(Confirm::DeleteGround(delete.clone()), cx)
+                    }))
+                    .test_support(),
+            );
+    }
+    card()
+        .gap(px(7.))
         .child(
             div()
                 .flex()
-                .gap(px(4.))
-                .child(
-                    button("add-ground", "사냥터 추가", false)
-                        .on_click(cx.listener(|this, _, window, cx| {
-                            this.open_editor(EditKind::Ground, None, window, cx)
-                        }))
-                        .test_support(),
-                )
-                .when_some(edit_id, |d, id| {
-                    let delete = id.clone();
-                    d.child(
-                        button("edit-ground", "수정", false)
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.open_editor(EditKind::Ground, Some(id.clone()), window, cx)
-                            }))
-                            .test_support(),
-                    )
-                    .child(
-                        button("delete-ground", "삭제", false)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.ask(Confirm::DeleteGround(delete.clone()), cx)
-                            }))
-                            .test_support(),
-                    )
-                })
-                .child(
-                    button("reset-grounds", "기본 사냥터 복원", false)
-                        .on_click(cx.listener(|this, _, _, cx| this.ask(Confirm::ResetGrounds, cx)))
-                        .test_support(),
-                ),
+                .items_center()
+                .gap(px(7.))
+                .mb(px(6.))
+                .child(icon("map-pin", 16., 0x38bdf8))
+                .child(heading("사냥 조건")),
         )
-        .child(
-            div()
-                .id("base-xp")
-                .child(note(format!(
-                    "기본 경험치 {}",
-                    js_locale_digits(selected.map_or(0.0, |g| g.base_xp), 3)
-                )))
-                .test_support(),
-        )
-        .child(note("시간당 처치 수"))
-        .child(Input::new(&view.kills))
+        .child(field_label("사냥터"))
+        .child(tools)
         .child(
             div()
                 .flex()
                 .items_center()
                 .justify_between()
+                .px(px(4.))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_500))
+                .child(
+                    div()
+                        .id("base-xp")
+                        .flex()
+                        .gap(px(5.))
+                        .child("기본 경험치")
+                        .child(
+                            div()
+                                .text_color(rgb(tw::SLATE_300))
+                                .child(js_locale_digits(selected.map_or(0.0, |g| g.base_xp), 3)),
+                        )
+                        .test_support(),
+                )
+                .child(
+                    div()
+                        .id("reset-grounds")
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(rgb(tw::SLATE_300)))
+                        .child("기본 사냥터 복원")
+                        .on_click(cx.listener(|this, _, _, cx| this.ask(Confirm::ResetGrounds, cx)))
+                        .test_support(),
+                ),
+        )
+        .child(field_label("시간당 처치 수").mt(px(10.)))
+        .child(tool_input(&view.kills).h(px(42.)).rounded(px(10.)))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .mt(px(4.))
                 .p(px(11.))
                 .rounded(px(11.))
                 .bg(alpha(tw::AMBER_500, 0.055))
@@ -355,8 +435,13 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
                     div()
                         .child(
                             div()
-                                .text_size(px(13.))
-                                .font_weight(FontWeight::BOLD)
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(tw::AMBER_300))
+                                .child(icon("party-popper", 16., tw::AMBER_300))
                                 .child("해피아워 이벤트"),
                         )
                         .child(note("최종 경험치 1.5배")),
@@ -369,11 +454,12 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
                         .child(
                             div()
                                 .text_size(px(12.))
-                                .text_color(rgb(tw::AMBER_300))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(tw::AMBER_400))
                                 .child(if s.happy_hour { "× 1.5" } else { "× 1.0" }),
                         )
                         .child(
-                            switch("happy-hour".into(), s.happy_hour, true)
+                            colored_switch("happy-hour".into(), s.happy_hour, true, 0xd97706)
                                 .on_click(cx.listener(|this, _, _, cx| this.toggle_happy(cx)))
                                 .test_support(),
                         ),
@@ -387,7 +473,25 @@ fn results(view: &HuntingView) -> Div {
     card()
         .bg(alpha(tw::TEAL_700, 0.17))
         .border_color(alpha(tw::TEAL_400, 0.22))
-        .child(heading("시간당 예상 경험치"))
+        .gap(px(4.))
+        .relative()
+        .overflow_hidden()
+        .child(
+            div()
+                .absolute()
+                .top(px(-60.))
+                .right(px(-40.))
+                .size(px(140.))
+                .rounded_full()
+                .bg(alpha(tw::TEAL_400, 0.08)),
+        )
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(alpha(tw::TEAL_300, 0.7))
+                .child("시간당 예상 경험치"),
+        )
         .child(
             div()
                 .id("xp-per-hour-eok")
@@ -409,11 +513,13 @@ fn results(view: &HuntingView) -> Div {
             div()
                 .flex()
                 .gap(px(8.))
+                .mt(px(10.))
+                .mb(px(4.))
                 .child(result_card(
                     "적용 도핑 합계",
                     "applied-percent",
                     format!("{}%", js_locale_digits(r.applied_percent, 3)),
-                    tw::SLATE_100,
+                    tw::TEAL_300,
                 ))
                 .child(result_card(
                     "1마리 예상 경험치",
@@ -422,12 +528,31 @@ fn results(view: &HuntingView) -> Div {
                     tw::SLATE_100,
                 )),
         )
-        .child(result_card(
-            "시간당 경험의 정수 환산",
-            "essence-per-hour",
-            hunting_exp::format_essence(r.essence_per_hour),
-            tw::AMBER_400,
-        ))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .p(px(11.))
+                .mb(px(4.))
+                .rounded(px(11.))
+                .bg(alpha(tw::SLATE_950, 0.32))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.065))
+                .when_some(asset_file("assets/img/경험의정수.png"), |d, path| {
+                    d.child(img(path).size(px(24.)).object_fit(ObjectFit::Contain))
+                })
+                .child(div().flex_1().child(note("시간당 경험의 정수 환산")))
+                .child(
+                    div()
+                        .id("essence-per-hour")
+                        .text_size(px(15.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::AMBER_400))
+                        .child(hunting_exp::format_essence(r.essence_per_hour))
+                        .test_support(),
+                ),
+        )
         .child(
             div()
                 .id("formula")
@@ -484,18 +609,18 @@ fn dialog(view: &HuntingView, cx: &mut Cx) -> Option<impl IntoElement> {
                 if doping { "도핑" } else { "사냥터" }
             )))
             .child(note("이름"))
-            .child(Input::new(&view.inputs.name))
+            .child(tool_input(&view.inputs.name).h(px(40.)))
             .child(note(if doping {
                 "경험치 증가율 (%)"
             } else {
                 "몬스터 기본 경험치"
             }))
-            .child(Input::new(&view.inputs.value))
+            .child(tool_input(&view.inputs.value).h(px(40.)))
             .when(doping, |c| {
                 c.child(note("지속시간"))
-                    .child(Input::new(&view.inputs.duration))
+                    .child(tool_input(&view.inputs.duration).h(px(40.)))
                     .child(note("메모"))
-                    .child(Input::new(&view.inputs.note))
+                    .child(tool_input(&view.inputs.note).h(px(40.)))
             })
             .when_some(view.message.clone(), |c, (text, _)| {
                 c.child(note(text).text_color(rgb(tw::RED_400)))
@@ -538,17 +663,10 @@ fn dialog(view: &HuntingView, cx: &mut Cx) -> Option<impl IntoElement> {
 }
 
 pub fn render(view: &mut HuntingView, _window: &mut Window, cx: &mut Cx) -> impl IntoElement {
-    let notice = match &view.profile {
-        Some(p) => format!(
-            "'{}' 프로필 설정에 저장합니다.",
-            if p.name.is_empty() {
-                "이름 없음"
-            } else {
-                &p.name
-            }
-        ),
-        None => "프로필을 고르기 전이라 계산만 하고 저장하지 않습니다.".into(),
-    };
+    let notice = view
+        .profile
+        .is_none()
+        .then_some("프로필을 고르기 전이라 계산만 하고 저장하지 않습니다.");
     let left = dopings(view, cx);
     let right = div()
         .id("right-pane")
@@ -559,7 +677,7 @@ pub fn render(view: &mut HuntingView, _window: &mut Window, cx: &mut Cx) -> impl
         .flex_col()
         .gap(px(12.))
         .p(px(16.))
-        .child(div().id("profile-notice").child(note(notice)).test_support())
+        .children(notice.map(|t| div().id("profile-notice").child(note(t)).test_support()))
         .child(conditions(view, cx))
         .child(results(view))
         .when_some(
@@ -575,9 +693,16 @@ pub fn render(view: &mut HuntingView, _window: &mut Window, cx: &mut Cx) -> impl
                 )
             },
         )
-        .child(note(
+        .child(
+            div()
+                .flex()
+                .items_start()
+                .gap(px(8.))
+                .px(px(8.))
+                .child(icon("info", 14., tw::SLATE_400))
+                .child(note(
             "지속시간은 참고 정보이며 계산에는 포함되지 않습니다. 도핑 증가율은 합산하고, 해피아워는 최종 경험치에 1.5배로 적용합니다. 경험의 정수는 1개당 100억 경험치로 환산합니다.",
-        ));
+        ).flex_1().min_w_0()));
     let dialog = dialog(view, cx);
     let body = div()
         .id("hunting-exp")

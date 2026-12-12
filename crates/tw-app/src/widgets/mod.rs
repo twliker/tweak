@@ -120,6 +120,43 @@ pub fn tool_input(
         .rounded(px(8.))
 }
 
+/// 아이콘만 있는 네모 단추. 이름은 마우스를 올리면 보인다.
+pub fn icon_button(
+    id: impl Into<ElementId>,
+    name: &str,
+    size: f32,
+    tip: &'static str,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .size(px(size))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(10.))
+        .bg(alpha(tw::SLATE_800, 0.7))
+        .border_1()
+        .border_color(alpha(tw::SLATE_400, 0.17))
+        .cursor_pointer()
+        .hover(|s| s.bg(alpha(tw::SLATE_700, 0.8)))
+        .child(icon(name, size * 0.42, tw::SLATE_300))
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
+        })
+}
+
+/// 물음표에 마우스를 올리면 설명을 보인다 (`data-tooltip`)
+pub fn help_tip(id: impl Into<ElementId>, text: &'static str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .child(icon("circle-question-mark", 12., tw::SLATE_500))
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(text).build(window, cx)
+        })
+}
+
 /// 켜기·끄기 칸 (`.ui-switch`)
 pub fn switch(id: SharedString, on: bool, enabled: bool) -> Stateful<Div> {
     colored_switch(id, on, enabled, tw::PURPLE_500)
