@@ -1,13 +1,12 @@
 //! Discord 알림 그리기.
 
-use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::discord::{GUIDE, GUIDE_TITLE, NO_RULES};
 
 use super::DiscordAlarmView;
 use crate::theme::{alpha, tw};
-use crate::widgets::{icon, switch};
+use crate::widgets::{dark_input, icon, tinted_switch};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, DiscordAlarmView>;
@@ -47,18 +46,7 @@ fn step(text: &'static str) -> Div {
 }
 
 fn field(input: &Entity<gpui_kit::component::input::InputState>) -> Div {
-    div()
-        .flex_1()
-        .h(px(36.))
-        .px(px(12.))
-        .flex()
-        .items_center()
-        .rounded(px(12.))
-        .bg(alpha(tw::BLACK, 0.4))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.1))
-        .text_size(px(12.))
-        .child(Input::new(input).appearance(false))
+    div().flex_1().min_w_0().child(dark_input(input, 36.))
 }
 
 fn action(id: &'static str, text: &'static str, icon_name: Option<&str>) -> Stateful<Div> {
@@ -95,9 +83,11 @@ fn guide() -> Div {
         .bg(alpha(ACCENT, 0.06))
         .border_1()
         .border_color(alpha(ACCENT, 0.15))
-        .child(icon("info", 16., ACCENT))
+        .child(icon("circle-question-mark", 16., ACCENT))
         .child(
             div()
+                .flex_1()
+                .min_w_0()
                 .flex()
                 .flex_col()
                 .gap(px(4.))
@@ -144,7 +134,12 @@ fn toggle(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
                             .child("지정 단어 감지 시 디스코드 웹훅 메시지 발송"),
                     ),
             )
-            .child(switch("enabled-toggle".into(), view.enabled, true))
+            .child(tinted_switch(
+                "enabled-toggle".into(),
+                view.enabled,
+                true,
+                ACCENT,
+            ))
             .test_support(),
     )
 }
@@ -194,29 +189,41 @@ fn form(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
     let [normal, club, shout] = view.targets;
     card()
         .child(label("tag", "디스코드 발송용 지정 단어 등록"))
-        .child(step("1) 감지 대상 선택 (다중 선택 가능)"))
         .child(
             div()
                 .flex()
-                .flex_wrap()
-                .gap(px(14.))
-                .child(target(0, "일반 대화 (나 포함)", normal, cx))
-                .child(target(1, "클럽 대화", club, cx))
-                .child(target(2, "외치기 대화", shout, cx)),
+                .flex_col()
+                .gap(px(10.))
+                .p(px(16.))
+                .rounded(px(12.))
+                .bg(alpha(tw::BLACK, 0.3))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(step("1) 감지 대상 선택 (다중 선택 가능)"))
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(14.))
+                        .child(target(0, "일반 대화 (나 포함)", normal, cx))
+                        .child(target(1, "클럽 대화", club, cx))
+                        .child(target(2, "외치기 대화", shout, cx)),
+                )
+                .child(step("2) 특정 보낸 사람 필터 (선택)"))
+                .child(div().flex().child(field(&view.sender)))
+                .child(step("3) 감지 단어 입력 및 등록"))
+                .child(
+                    div().flex().gap(px(8.)).child(field(&view.keyword)).child(
+                        action("add-rule", "추가", None)
+                            .on_click(cx.listener(|this, _, window, cx| this.add_rule(window, cx)))
+                            .test_support(),
+                    ),
+                ),
         )
-        .child(step("2) 특정 보낸 사람 필터 (선택)"))
-        .child(div().flex().child(field(&view.sender)))
-        .child(step("3) 감지 단어 입력 및 등록"))
-        .child(
-            div().flex().gap(px(8.)).child(field(&view.keyword)).child(
-                action("add-rule", "추가", None)
-                    .on_click(cx.listener(|this, _, window, cx| this.add_rule(window, cx)))
-                    .test_support(),
-            ),
-        )
+        .child(rules(view, cx))
 }
 
-fn rules(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
+fn rules(view: &DiscordAlarmView, cx: &mut Cx) -> impl IntoElement + use<> {
     let list = div().id("rule-list").flex().flex_col().gap(px(8.));
     let list = if view.rules.is_empty() {
         list.child(
@@ -280,7 +287,7 @@ fn rules(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
                 .test_support()
         }))
     };
-    card().child(list.test_support())
+    list.test_support()
 }
 
 pub fn render(
@@ -320,8 +327,7 @@ pub fn render(
         })
         .child(toggle(view, cx))
         .child(webhook(view, cx))
-        .child(form(view, cx))
-        .child(rules(view, cx));
+        .child(form(view, cx));
     div()
         .id("discord-alarm")
         .track_focus(&view.focus)

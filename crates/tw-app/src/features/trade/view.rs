@@ -1,6 +1,6 @@
 //! 거래 게시판 모니터 그리기.
 
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::trade::{NO_POSTS, NO_RESULTS, SERVERS, TradePost, filter, server_name};
@@ -8,7 +8,7 @@ use tw_core::trade::{NO_POSTS, NO_RESULTS, SERVERS, TradePost, filter, server_na
 use super::TradeView;
 use crate::theme::{alpha, tw};
 use crate::trade_board::TradeBoard;
-use crate::widgets::icon;
+use crate::widgets::{dark_input, icon};
 use crate::window_frame::{WindowHeader, header_badge, header_button, window_header};
 
 type Cx<'a> = Context<'a, TradeView>;
@@ -16,18 +16,7 @@ type Cx<'a> = Context<'a, TradeView>;
 const ACCENT: u32 = tw::EMERALD_400;
 
 fn field(input: &Entity<InputState>) -> Div {
-    div()
-        .flex_1()
-        .h(px(32.))
-        .px(px(10.))
-        .flex()
-        .items_center()
-        .rounded(px(10.))
-        .bg(alpha(tw::BLACK, 0.4))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.1))
-        .text_size(px(12.))
-        .child(Input::new(input).appearance(false))
+    div().flex_1().min_w_0().child(dark_input(input, 34.))
 }
 
 fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowHeader {
@@ -52,7 +41,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
             div()
                 .id("server-badge")
                 .cursor_pointer()
-                .text_color(rgb(tw::SLATE_400))
+                .text_color(rgb(tw::BLUE_400))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
                 .child(server)
                 .test_support(),
@@ -66,11 +55,11 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                     tw::RED_500
                 }))
                 .child(if busy {
-                    "Checking..."
+                    "CHECKING..."
                 } else if connected {
-                    "Connected"
+                    "CONNECTED"
                 } else {
-                    "Disconnected"
+                    "DISCONNECTED"
                 })
                 .test_support(),
         );
@@ -84,6 +73,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
     .sub_element(status)
     .action(
         header_button("trade-settings", "settings", 16., tw::SLATE_400)
+            .w(px(26.))
             .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
             .test_support(),
     )
@@ -102,16 +92,19 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                 tw::SLATE_600
             },
         )
+        .w(px(26.))
         .on_click(cx.listener(|this, _, _, cx| this.toggle_notify(cx)))
         .test_support(),
     )
     .action(
-        header_button("open-shouts", "megaphone", 16., tw::SLATE_400)
+        header_button("open-shouts", "message-square-more", 16., tw::SLATE_400)
+            .w(px(26.))
             .on_click(cx.listener(|this, _, _, cx| this.open_shouts(cx)))
             .test_support(),
     )
     .action(
         header_button("refresh", "refresh-cw", 16., tw::SLATE_400)
+            .w(px(26.))
             .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
             .test_support(),
     )
@@ -145,7 +138,7 @@ fn guide(view: &TradeView, cx: &mut Cx) -> Div {
         .border_color(alpha(color, 0.2))
         .child(icon(
             if keywords.is_empty() {
-                "triangle-alert"
+                "circle-alert"
             } else {
                 "info"
             },
@@ -385,8 +378,7 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
         .flex()
         .flex_col()
         .gap(px(12.))
-        .px(px(14.))
-        .pb(px(16.))
+        .p(px(16.))
         .child(guide(view, cx))
         .children(editor)
         .when_some(view.message.clone(), |d, m| {
@@ -403,7 +395,7 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
                     .test_support(),
             )
         })
-        .child(div().flex().child(field(&view.query_input)))
+        .child(dark_input(&view.query_input, 34.).prefix(icon("search", 14., tw::SLATE_500)))
         .child(
             div()
                 .flex()
@@ -413,7 +405,7 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child(icon("list", 12., tw::SLATE_500))
-                .child("최근 게시글"),
+                .child("최근 매칭된 게시글"),
         )
         .child(list);
     div()

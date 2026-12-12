@@ -8,12 +8,13 @@ use tw_core::scam::{
 };
 
 use super::ScamDetectorView;
+use crate::assets::asset_file;
 use crate::features::word_alarm::sound_select;
 use crate::scam_ai::server::ServerStatus;
 use crate::scam_ai::{Job, ScamAi};
 use crate::scam_board::{self, AiState, ScamBoard};
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, icon, switch};
+use crate::widgets::{button, colored_switch, icon};
 use crate::window_frame::window_header;
 use tw_core::scam_model::{self, GPU_CHOICES};
 
@@ -26,7 +27,7 @@ fn section_title(name: &str, text: &str) -> Div {
         .flex()
         .items_center()
         .gap(px(6.))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
         .child(icon(name, 14., tw::SLATE_500))
@@ -35,19 +36,89 @@ fn section_title(name: &str, text: &str) -> Div {
 
 fn panel() -> Div {
     div()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .px(px(16.))
+        .py(px(14.))
+        .rounded(px(14.))
+        .bg(alpha(0x1e233c, 0.6))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.07))
+}
+
+/// 카드 안의 얇은 나눔줄을 위에 둔 칸
+fn divided(d: Div) -> Div {
+    d.pt(px(10.))
+        .border_t_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+}
+
+/// 눌러서 접고 펴는 안내 (`details`)
+fn fold(
+    id: &'static str,
+    title: &'static str,
+    side: &'static str,
+    open: bool,
+    body: Div,
+    cx: &mut Cx,
+) -> Div {
+    div()
         .flex()
         .flex_col()
         .gap(px(8.))
-        .p(px(12.))
-        .rounded(px(12.))
-        .bg(alpha(tw::WHITE, 0.03))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.08))
+        .child(
+            div()
+                .id(id)
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .cursor_pointer()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_500))
+                .hover(|s| s.text_color(rgb(tw::SLATE_400)))
+                .child(icon(
+                    if open {
+                        "chevron-down"
+                    } else {
+                        "chevron-right"
+                    },
+                    14.,
+                    tw::SLATE_500,
+                ))
+                .child(title)
+                .child(div().flex_1())
+                .child(
+                    div()
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(alpha(tw::RED_500, 0.67))
+                        .child(side),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(id, cx)))
+                .test_support(),
+        )
+        .when(open, |d| d.child(body))
+}
+
+/// 이름 앞에 붉은 아이콘을 단 설정 이름
+fn setting_label(name: &str, text: &'static str) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_400))
+        .child(icon(name, 14., tw::RED_400))
+        .child(text)
 }
 
 fn muted(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(12.))
+        .italic()
         .text_color(rgb(tw::SLATE_600))
         .child(text.into())
 }
@@ -62,8 +133,8 @@ fn toggle_row(
 ) -> Div {
     div()
         .flex()
-        .items_center()
-        .gap(px(10.))
+        .items_start()
+        .gap(px(16.))
         .child(
             div()
                 .flex_1()
@@ -73,30 +144,40 @@ fn toggle_row(
                 .gap(px(2.))
                 .child(
                     div()
-                        .text_size(px(13.))
+                        .text_size(px(14.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_200))
                         .child(title.to_string()),
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
-                        .text_color(rgb(tw::SLATE_500))
+                        .text_size(px(12.))
+                        .line_height(relative(1.6))
+                        .text_color(rgb(tw::SLATE_400))
                         .child(desc.to_string()),
                 ),
         )
         .child(
             div()
-                .w(px(36.))
-                .text_size(px(11.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(if on { ACCENT } else { tw::SLATE_400 }))
-                .child(if on { "켜짐" } else { "꺼짐" }),
-        )
-        .child(
-            switch(id.into(), on, true)
-                .on_click(cx.listener(move |this, _, _, cx| action(this, cx)))
-                .test_support(),
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(10.))
+                .mt(px(2.))
+                .child(
+                    colored_switch(id.into(), on, true, 0x10b981)
+                        .on_click(cx.listener(move |this, _, _, cx| action(this, cx)))
+                        .test_support(),
+                )
+                .child(
+                    div()
+                        .w(px(48.))
+                        .text_right()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(if on { 0x4ade80 } else { tw::SLATE_400 }))
+                        .child(if on { "켜짐" } else { "꺼짐" }),
+                ),
         )
 }
 
@@ -111,14 +192,14 @@ fn control(enabled: bool, ai: AiState, cx: &mut Cx) -> Div {
             cx,
             ScamDetectorView::toggle_enabled,
         ))
-        .child(toggle_row(
+        .child(divided(toggle_row(
             "scam-llm",
             "AI 대화 위험도 분석",
             "AI 모델(LLM)을 활용하여 대화 내용을 실시간 판독하고 사기 위험도(위험/의심/안전) 및 행동 지침을 자동으로 제공합니다.",
             ai != AiState::Disabled,
             cx,
             ScamDetectorView::toggle_llm,
-        ))
+        )))
         .when(ai != AiState::Ready, |d| {
             let text = if ai == AiState::Disabled {
                 "ℹ️ AI 분석 비활성화 상태: 실시간 대화 기록 및 에타 레벨 조회는 작동하지만, 자동 사기 분석은 건너뜁니다."
@@ -130,13 +211,21 @@ fn control(enabled: bool, ai: AiState, cx: &mut Cx) -> Div {
                     .id("ai-banner")
                     .p(px(8.))
                     .rounded(px(8.))
-                    .bg(alpha(tw::AMBER_400, 0.08))
-                    .text_size(px(11.))
-                    .text_color(rgb(tw::AMBER_300))
+                    .bg(alpha(tw::AMBER_400, 0.06))
+                    .border_1()
+                    .border_color(alpha(tw::YELLOW_400, 0.2))
+                    .text_size(px(12.))
+                    .line_height(relative(1.6))
+                    .text_color(rgb(tw::SLATE_400))
                     .child(text)
                     .test_support(),
             )
         })
+        .children(
+            ScamAi::try_global(cx)
+                .map(|ai| ai.read(cx).server.status())
+                .map(|status| divided(server_row(status, cx))),
+        )
 }
 
 fn status_text(s: &Session, now: i64) -> String {
@@ -154,7 +243,7 @@ fn status_text(s: &Session, now: i64) -> String {
 fn message_row(m: &Message) -> Div {
     if m.is_system {
         return div()
-            .text_size(px(11.))
+            .text_size(px(12.))
             .text_color(rgb(0xc8c8ff))
             .child(format!("[시스템] {}", m.content));
     }
@@ -178,7 +267,7 @@ fn message_row(m: &Message) -> Div {
         .flex()
         .items_start()
         .gap(px(5.))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .child(
             div()
                 .flex_none()
@@ -259,7 +348,7 @@ fn stream_box(i: usize, text: &str, analyzing: bool, scroll: ScrollHandle) -> Op
             .border_color(alpha(tw::WHITE, 0.07))
             .bg(alpha(tw::BLACK, 0.45))
             .font_family("JetBrains Mono")
-            .text_size(px(11.))
+            .text_size(px(12.))
             .line_height(relative(1.6))
             .text_color(rgb(tw::SLATE_300))
             .child(
@@ -322,7 +411,7 @@ fn session_card(
                         .child(
                             div()
                                 .id(("session-status", i))
-                                .text_size(px(11.))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_500))
                                 .child(format!(
                                     "{} {} · {} · 메시지 {}개",
@@ -356,7 +445,7 @@ fn session_card(
             div()
                 .id(("toggle-log", i))
                 .cursor_pointer()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_400))
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_session(&p3, cx)))
                 .child(format!(
@@ -406,8 +495,8 @@ fn sessions(view: &ScamDetectorView, cx: &mut Cx) -> Div {
     view.stream_scroll
         .borrow_mut()
         .retain(|p, _| list.iter().any(|s| &s.path == p));
-    let count = if list.is_empty() && queue == 0 {
-        String::new()
+    let count = if queue == 0 {
+        format!("{} / {MAX_SESSIONS}", list.len())
     } else {
         format!("{} / {MAX_SESSIONS} · 대기 {queue}", list.len())
     };
@@ -441,7 +530,7 @@ fn sessions(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .id("session-count")
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
                         .child(count)
                         .test_support(),
@@ -482,14 +571,14 @@ fn result_row(i: usize, r: &AnalysisRecord) -> AnyElement {
         )
         .child(
             div()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_500))
                 .child(tw_core::scam::file_name(&r.path).to_string()),
         )
         .when(!a.detected_types.is_empty(), |d| {
             d.child(
                 div()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_400))
                     .child(a.detected_types.clone()),
             )
@@ -497,7 +586,7 @@ fn result_row(i: usize, r: &AnalysisRecord) -> AnyElement {
         .when(!a.reason.is_empty(), |d| {
             d.child(
                 div()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_400))
                     .child(a.reason.clone()),
             )
@@ -505,7 +594,7 @@ fn result_row(i: usize, r: &AnalysisRecord) -> AnyElement {
         .when(!a.guidance.is_empty(), |d| {
             d.child(
                 div()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::AMBER_300))
                     .child(a.guidance.clone()),
             )
@@ -543,7 +632,7 @@ fn results(cx: &mut Cx) -> Div {
 fn note(id: &'static str, (text, ok): &(String, bool)) -> Stateful<Div> {
     div()
         .id(id)
-        .text_size(px(11.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(if *ok { tw::EMERALD_400 } else { tw::RED_400 }))
         .child(text.clone())
@@ -555,17 +644,24 @@ fn server_row(status: ServerStatus, cx: &mut Cx) -> Div {
     } else if status.running {
         (tw::AMBER_400, "서버 시작 중...")
     } else {
-        (tw::SLATE_500, "서버 중지됨")
+        (tw::SLATE_400, "서버 중지됨")
     };
     div()
         .flex()
         .items_center()
         .gap(px(6.))
-        .child(div().size(px(8.)).rounded_full().bg(rgb(color)))
+        .child(
+            div()
+                .size(px(9.))
+                .mr(px(4.))
+                .rounded_full()
+                .bg(rgb(if status.running { color } else { tw::SLATE_600 })),
+        )
         .child(
             div()
                 .id("server-status")
-                .text_size(px(12.))
+                .text_size(px(13.))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(text)
                 .test_support(),
@@ -574,7 +670,7 @@ fn server_row(status: ServerStatus, cx: &mut Cx) -> Div {
             d.child(
                 div()
                     .id("server-pid")
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_500))
                     .child(format!("PID: {pid}"))
                     .test_support(),
@@ -603,7 +699,6 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
     let gpu_info = ai.gpu_info.clone();
     let notice = ai.notice.clone();
     let binary_notice = ai.binary_notice.clone();
-    let server = ai.server.status();
     let status_color = if job.is_some() {
         tw::AMBER_400
     } else if ready {
@@ -630,7 +725,7 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
             d.child(
                 div()
                     .id("model-path")
-                    .text_size(px(10.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_600))
                     .child(files.model_path().to_string_lossy().into_owned())
                     .test_support(),
@@ -640,7 +735,7 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
             d.child(
                 div()
                     .id("gpu-info")
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SKY_400))
                     .child(g)
                     .test_support(),
@@ -660,7 +755,7 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                     .child(
                         div()
                             .flex()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::SLATE_400))
                             .child(label)
                             .child(div().flex_1())
@@ -680,7 +775,7 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                                 div()
                                     .h_full()
                                     .rounded_full()
-                                    .bg(rgb(tw::VIOLET_500))
+                                    .bg(rgb(tw::RED_500))
                                     .w(relative(pct as f32 / 100.)),
                             ),
                     ),
@@ -688,11 +783,20 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
         })
         .when(!ready && job.is_none(), |d| {
             d.child(
-                button("download-model", "모델 다운로드", true)
+                button("download-model", "", true)
+                    .h(px(40.))
+                    .gap(px(8.))
+                    .bg(rgb(0xdc2626))
+                    .border_color(rgb(0xdc2626))
+                    .text_size(px(13.))
+                    .child(icon("download", 16., tw::WHITE))
+                    .child("모델 다운로드")
                     .on_click(cx.listener(|this, _, _, cx| this.start_download(cx)))
                     .test_support(),
             )
-            .child(muted("모델 ~3.15 GB · llama-server ~34 MB (GPU에 따라 다름)"))
+            .child(muted(
+                "모델 ~3.15 GB · llama-server ~34 MB (GPU에 따라 다름)",
+            ))
         })
         .when_some(notice.filter(|(_, ok)| !ok), |d, n| {
             d.child(note("model-notice", &n).test_support())
@@ -705,7 +809,7 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                     .gap(px(6.))
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::SLATE_400))
                             .child(format!(
                                 "설치된 llama-server: {}",
@@ -727,13 +831,17 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                                     .rounded(px(6.))
                                     .border_1()
                                     .cursor_pointer()
-                                    .text_size(px(11.))
+                                    .text_size(px(12.))
                                     .border_color(if on {
                                         alpha(tw::VIOLET_500, 0.6)
                                     } else {
                                         alpha(tw::WHITE, 0.1)
                                     })
-                                    .text_color(rgb(if on { tw::VIOLET_300 } else { tw::SLATE_400 }))
+                                    .text_color(rgb(if on {
+                                        tw::VIOLET_300
+                                    } else {
+                                        tw::SLATE_400
+                                    }))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.gpu_choice = value;
                                         cx.notify();
@@ -752,20 +860,62 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                     }),
             )
         })
-        .child(server_row(server, cx))
-        .child(
-            div()
-                .text_size(px(11.))
-                .text_color(rgb(tw::SLATE_500))
-                .child("권장 사양: RAM 16 GB 이상 · CPU 6코어 이상 · 저장공간 4 GB 여유 · GPU Vulkan 지원(선택). CPU 전용 30~120초 · GPU 사용 시 5~20초"),
-        )
-        .child(
-            div()
-                .text_size(px(11.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::AMBER_400))
-                .child("※ 1:1 메신저 로그 기록 활성화 필요"),
-        )
+        .child({
+            let spec = |name: &'static str, value: &'static str| {
+                div()
+                    .w(relative(0.5))
+                    .flex()
+                    .gap(px(6.))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_500))
+                            .child(name),
+                    )
+                    .child(div().text_color(rgb(tw::SLATE_300)).child(value))
+            };
+            fold(
+                "fold-specs",
+                "권장 사양",
+                "",
+                !view.folded.contains("fold-specs"),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .p(px(12.))
+                    .rounded(px(12.))
+                    .bg(alpha(0x0f121e, 0.8))
+                    .border_1()
+                    .border_color(alpha(tw::SLATE_600, 0.35))
+                    .text_size(px(12.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_y(px(6.))
+                            .child(spec("RAM", "16 GB 이상"))
+                            .child(spec("CPU", "6코어 이상"))
+                            .child(spec("저장공간", "4 GB 여유"))
+                            .child(spec("GPU", "Vulkan 지원 (선택)")),
+                    )
+                    .child(
+                        div()
+                            .pt(px(6.))
+                            .border_t_1()
+                            .border_color(alpha(tw::WHITE, 0.05))
+                            .text_color(rgb(tw::SLATE_500))
+                            .child("⏱ CPU 전용 30~120초 · GPU 사용 시 5~20초"),
+                    )
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(alpha(tw::AMBER_400, 0.75))
+                            .child("※ 1:1 메신저 로그 기록 활성화 필요"),
+                    ),
+                cx,
+            )
+        })
 }
 
 fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
@@ -777,11 +927,7 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
     panel()
         .child(section_title("settings", "설정"))
         .child(
-            div()
-                .text_size(px(11.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_400))
-                .child("MsgerLog 폴더"),
+            setting_label("folder-search", "MsgerLog 폴더"),
         )
         .child(
             div()
@@ -802,7 +948,10 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                         .child(Input::new(&view.folder_input).appearance(false)),
                 )
                 .child(
-                    button("pick-folder", "선택", false)
+                    button("pick-folder", "", false)
+                        .gap(px(6.))
+                        .child(icon("folder-open", 14., tw::SLATE_300))
+                        .child("선택")
                         .on_click(cx.listener(|this, _, window, cx| this.pick_folder(window, cx)))
                         .test_support(),
                 ),
@@ -810,26 +959,41 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
         .child(
             div()
                 .id("msger-dir")
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_600))
                 .child(format!("비워두면 ChatLog 설정에서 자동 탐색합니다. 지금: {auto}"))
                 .test_support(),
         )
-        .child(
+        .child(fold(
+            "fold-guide",
+            "1:1 메신저 로그 기록 활성화 방법",
+            "필수",
+            !view.folded.contains("fold-guide"),
             div()
-                .p(px(8.))
-                .rounded(px(8.))
-                .bg(alpha(tw::AMBER_400, 0.06))
-                .text_size(px(11.))
-                .text_color(rgb(tw::SLATE_400))
-                .child("1:1 메신저 창의 Log 버튼을 눌러 로그 기록을 활성화(파란색)해야 대화가 파일로 저장되어 분석할 수 있습니다. 대화 시작 전에 미리 켜두는 것을 권장합니다."),
-        )
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .text_size(px(12.))
+                .line_height(relative(1.6))
+                .child(div().text_color(rgb(tw::SLATE_400)).child(
+                    "대화 내용을 AI가 분석하려면 아래와 같이 Log 버튼을 눌러 로그 기록을 활성화해야 합니다. 활성화하면 1:1 대화가 HTML 파일로 저장되어 실시간 분석이 가능합니다.",
+                ))
+                .when_some(asset_file("assets/img/msger-log.png"), |d, path| {
+                    d.child(
+                        img(path)
+                            .w_full()
+                            .rounded(px(12.))
+                            .border_1()
+                            .border_color(alpha(tw::WHITE, 0.07)),
+                    )
+                })
+                .child(div().text_color(rgb(tw::SLATE_500)).child(
+                    "💡 Log 버튼이 활성화(파란색) 상태여야 대화가 파일로 저장됩니다. 대화 시작 전에 미리 켜두는 것을 권장합니다.",
+                )),
+            cx,
+        ))
         .child(
-            div()
-                .text_size(px(11.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_400))
-                .child("알람 사운드"),
+            setting_label("volume-2", "알람 사운드"),
         )
         .child(
             div()
@@ -847,7 +1011,10 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                     )),
                 )
                 .child(
-                    button("preview-sound", "미리듣기", false)
+                    button("preview-sound", "", false)
+                        .gap(px(6.))
+                        .child(icon("play", 14., tw::SLATE_300))
+                        .child("미리듣기")
                         .on_click(cx.listener(|this, _, _, cx| this.preview_sound(cx)))
                         .test_support(),
                 ),
@@ -876,7 +1043,7 @@ fn tests_panel(cx: &mut Cx) -> Div {
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
                         .child(*desc),
                 )
@@ -903,7 +1070,7 @@ pub fn render(
         .size_full()
         .flex()
         .flex_col()
-        .bg(crate::theme::panel_glass())
+        .bg(rgb(0x0f121e))
         .text_color(rgb(tw::SLATE_200))
         .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, cx| {
             if e.keystroke.key == "escape" {
@@ -938,8 +1105,7 @@ pub fn render(
                 .flex()
                 .flex_col()
                 .gap(px(12.))
-                .px(px(14.))
-                .pb(px(16.))
+                .p(px(12.))
                 .when_some(view.message.clone(), |d, m| {
                     d.child(
                         div()
@@ -948,7 +1114,7 @@ pub fn render(
                             .py(px(6.))
                             .rounded(px(8.))
                             .bg(alpha(tw::AMBER_400, 0.1))
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::AMBER_300))
                             .child(m)
                             .test_support(),
@@ -962,8 +1128,14 @@ pub fn render(
                 .children(tests)
                 .child(
                     div()
-                        .text_size(px(11.))
-                        .text_color(rgb(tw::SLATE_500))
+                        .p(px(12.))
+                        .rounded(px(12.))
+                        .bg(alpha(tw::RED_500, 0.06))
+                        .border_1()
+                        .border_color(alpha(tw::RED_500, 0.15))
+                        .text_size(px(12.))
+                        .line_height(relative(1.6))
+                        .text_color(rgb(tw::SLATE_400))
                         .child("※ AI 판정은 참고용입니다. 항상 상대방 레벨 310·에타 레벨 확인, 교환창 아이템 직접 확인 수칙을 지켜주세요."),
                 )
                 .test_support(),

@@ -9,7 +9,7 @@ use tw_core::tools::equipment_sim::{
 
 use super::{EquipmentSimView, Tab};
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, card, icon, note, switch, tool_input};
+use crate::widgets::{Select, card, icon, input_height, note, switch, tool_input};
 use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, EquipmentSimView>;
@@ -99,8 +99,7 @@ fn number_field(view: &EquipmentSimView, f: Field, label: String) -> Div {
         .when(!enabled, |d| d.opacity(0.5))
         .child(label_text(label))
         .child(
-            tool_input(view.input(f))
-                .h(px(34.))
+            input_height(tool_input(view.input(f)), 34.)
                 .text_right()
                 .disabled(!enabled),
         )
@@ -484,9 +483,8 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                     )
                     .child(
                         cell(2).child(
-                            tool_input(&view.stage_inputs[r.stage])
+                            input_height(tool_input(&view.stage_inputs[r.stage]), 26.)
                                 .w(px(96.))
-                                .h(px(26.))
                                 .text_size(px(12.))
                                 .rounded(px(4.))
                                 .text_right(),

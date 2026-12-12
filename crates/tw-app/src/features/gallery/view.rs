@@ -1,6 +1,6 @@
 //! 갤러리 모니터 그리기.
 
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::gallery::{NO_POSTS, NO_WATCHED, Post};
@@ -8,7 +8,7 @@ use tw_core::gallery::{NO_POSTS, NO_WATCHED, Post};
 use super::GalleryView;
 use crate::gallery_board::GalleryBoard;
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{dark_input, icon};
 use crate::window_frame::{WindowHeader, header_badge, header_button, sub_text, window_header};
 
 type Cx<'a> = Context<'a, GalleryView>;
@@ -16,18 +16,7 @@ type Cx<'a> = Context<'a, GalleryView>;
 const ACCENT: u32 = tw::PURPLE_400;
 
 fn field(input: &Entity<InputState>) -> Div {
-    div()
-        .flex_1()
-        .h(px(32.))
-        .px(px(10.))
-        .flex()
-        .items_center()
-        .rounded(px(10.))
-        .bg(alpha(tw::BLACK, 0.4))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.1))
-        .text_size(px(12.))
-        .child(Input::new(input).appearance(false))
+    div().flex_1().min_w_0().child(dark_input(input, 34.))
 }
 
 fn add_button(id: &'static str, busy: bool) -> Stateful<Div> {

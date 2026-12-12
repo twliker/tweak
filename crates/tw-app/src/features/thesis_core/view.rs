@@ -9,7 +9,7 @@ use tw_core::tools::thesis_core::{self as core, Currency, Display, Region, STATE
 use super::ThesisCoreView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, icon, note, tool_input};
+use crate::widgets::{Select, icon, input_height, note, tool_input};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, ThesisCoreView>;
@@ -87,9 +87,7 @@ fn labeled(label: &'static str, body: impl IntoElement) -> Div {
 
 fn number(state: &Entity<InputState>, w: f32) -> Div {
     div().w(px(w)).child(
-        tool_input(state)
-            .small()
-            .h(px(24.))
+        input_height(tool_input(state).small(), 24.)
             .text_size(px(12.))
             .rounded(px(4.))
             .bg(alpha(0x000000, 0.4))

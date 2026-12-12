@@ -1,6 +1,5 @@
 //! 지정 단어 알림 그리기.
 
-use gpui_kit::component::input::Input;
 use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -11,7 +10,7 @@ use tw_core::word_alarm::{
 
 use super::{AlarmRow, Confirm, ContextRow, WordAlarmView, sound_select};
 use crate::theme::{alpha, tw};
-use crate::widgets::{icon, switch};
+use crate::widgets::{dark_input, icon, tinted_switch};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, WordAlarmView>;
@@ -68,6 +67,8 @@ fn guide() -> Div {
                 .child(icon("circle-question-mark", 16., tw::INDIGO_400))
                 .child(
                     div()
+                        .flex_1()
+                        .min_w_0()
                         .flex()
                         .flex_col()
                         .gap(px(4.))
@@ -141,7 +142,7 @@ fn toggle_row(
                         .child(sub),
                 ),
         )
-        .child(switch(id.into(), on, enabled))
+        .child(tinted_switch(id.into(), on, enabled, tw::INDIGO_400))
 }
 
 fn toggles(view: &WordAlarmView, cx: &mut Cx) -> Div {
@@ -230,16 +231,8 @@ fn keywords(view: &WordAlarmView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .flex_1()
-                        .h(px(38.))
-                        .px(px(12.))
-                        .flex()
-                        .items_center()
-                        .rounded(px(12.))
-                        .bg(alpha(tw::BLACK, 0.4))
-                        .border_1()
-                        .border_color(alpha(tw::WHITE, 0.1))
-                        .text_size(px(13.))
-                        .child(Input::new(&view.keyword).appearance(false)),
+                        .min_w_0()
+                        .child(dark_input(&view.keyword, 36.)),
                 )
                 .child(
                     div()
@@ -310,7 +303,11 @@ fn sound(view: &WordAlarmView, cx: &mut Cx) -> Div {
                         .child(format!("{}%", view.volume)),
                 ),
         )
-        .child(Slider::new(&view.volume_slider))
+        .child(
+            Slider::new(&view.volume_slider)
+                .bg(rgb(tw::SLATE_600))
+                .text_color(rgb(tw::PURPLE_500)),
+        )
 }
 
 fn context_list(row: &AlarmRow, lines: &[ContextRow]) -> impl IntoElement + use<> {

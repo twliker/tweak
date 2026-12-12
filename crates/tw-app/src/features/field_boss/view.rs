@@ -9,7 +9,7 @@ use super::FieldBossView;
 use crate::features::word_alarm::sound_select;
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
-use crate::widgets::{icon, switch};
+use crate::widgets::{colored_switch, icon};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, FieldBossView>;
@@ -43,7 +43,7 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                 .items_center()
                 .gap(px(6.))
                 .cursor_pointer()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(if on { tw::SLATE_200 } else { tw::SLATE_400 }))
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_offset(o, cx)))
@@ -81,9 +81,14 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                 .items_center()
                 .gap(px(10.))
                 .child(
-                    switch("boss-enabled".into(), view.settings.enabled, can_edit)
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
-                        .test_support(),
+                    colored_switch(
+                        "boss-enabled".into(),
+                        view.settings.enabled,
+                        can_edit,
+                        tw::RED_500,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
+                    .test_support(),
                 )
                 .child(
                     div()
@@ -91,6 +96,31 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_300))
                         .child("필드보스 알림 활성화"),
+                )
+                .child(div().flex_1())
+                .child(
+                    div()
+                        .id("boss-policy-link")
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .cursor_pointer()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_400))
+                        .hover(|s| s.text_color(rgb(tw::RED_300)))
+                        .tooltip(|window, cx| {
+                            gpui_kit::component::tooltip::Tooltip::new(
+                                "모든 알림에 공통으로 적용되는 수신 정책을 엽니다",
+                            )
+                            .build(window, cx)
+                        })
+                        .child(icon("external-link", 14., tw::SLATE_400))
+                        .child("게임 종료 중 알림은 공통 설정에서 관리")
+                        .on_click(cx.listener(|_, _, _, cx| {
+                            crate::features::settings::open_section("공통 알림 정책", cx)
+                        }))
+                        .test_support(),
                 ),
         )
         .child(offsets)
@@ -100,7 +130,13 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                 .items_center()
                 .gap(px(12.))
                 .child(icon("volume-2", 14., tw::RED_400))
-                .child(div().flex_1().child(Slider::new(&view.volume_slider)))
+                .child(
+                    div().flex_1().child(
+                        Slider::new(&view.volume_slider)
+                            .bg(rgb(tw::SLATE_600))
+                            .text_color(rgb(tw::RED_500)),
+                    ),
+                )
                 .child(
                     div()
                         .id("boss-volume")
@@ -111,12 +147,6 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                         .child(format!("{}%", view.volume))
                         .test_support(),
                 ),
-        )
-        .child(
-            div()
-                .text_size(px(10.))
-                .text_color(rgb(tw::SLATE_500))
-                .child("음량은 모든 프로필에 공통입니다. 게임 종료 중 알림은 공통 설정에서 관리합니다."),
         )
 }
 
@@ -140,7 +170,7 @@ fn record_target(view: &FieldBossView, cx: &mut Cx) -> Option<Div> {
                 .py(px(3.))
                 .rounded(px(8.))
                 .border_1()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .when(on, |d| {
                     d.bg(alpha(tw::BLUE_500, 0.2))
                         .border_color(alpha(tw::BLUE_400, 0.5))
@@ -167,7 +197,7 @@ fn record_target(view: &FieldBossView, cx: &mut Cx) -> Option<Div> {
             .gap(px(4.))
             .child(
                 div()
-                    .text_size(px(10.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_500))
                     .child(if target.is_none() {
                         "기록할 프로필을 선택하세요."
@@ -195,15 +225,33 @@ fn guide(view: &FieldBossView, cx: &mut Cx) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(10.))
-                .child(icon("info", 16., tw::BLUE_400))
+                .child(
+                    div()
+                        .size(px(32.))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(8.))
+                        .bg(alpha(tw::BLUE_500, 0.1))
+                        .border_1()
+                        .border_color(alpha(tw::BLUE_500, 0.2))
+                        .child(icon("info", 16., tw::BLUE_400)),
+                )
                 .child(
                     div()
                         .flex()
                         .flex_col()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_400))
-                        .child("지나간 보스 시간을 클릭하면 모험일지에 자동으로 기록됩니다.")
+                        .child(
+                            div()
+                                .flex()
+                                .child("지나간 보스 시간을 클릭하면\u{a0}")
+                                .child(div().text_color(rgb(tw::BLUE_300)).child("모험일지"))
+                                .child("에 자동으로 기록됩니다."),
+                        )
                         .child(
                             div()
                                 .text_color(rgb(tw::SLATE_500))
@@ -216,7 +264,7 @@ fn guide(view: &FieldBossView, cx: &mut Cx) -> Div {
             d.child(
                 div()
                     .id("record-message")
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::AMBER_300))
                     .child(m)
                     .test_support(),
@@ -268,7 +316,7 @@ fn time_tag(
         .bg(bg)
         .border_1()
         .border_color(border)
-        .text_size(px(11.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(text_color))
         .tooltip(move |window, cx| {
@@ -332,13 +380,13 @@ fn boss_card(
                     )
                     .child(
                         div()
-                            .text_size(px(10.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::SLATE_500))
                             .child(format!("등장 후 {minutes}분 · 마지막 1분 강조")),
                     ),
             )
             .child(
-                switch(format!("entry-{index}").into(), on, can_edit)
+                colored_switch(format!("entry-{index}").into(), on, can_edit, tw::RED_400)
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_entry(name, cx)))
                     .test_support(),
             )
@@ -387,10 +435,11 @@ fn boss_card(
                         .child(div().flex().flex_wrap().gap(px(6.)).children(tags)),
                 )
                 .child(
-                    switch(
+                    colored_switch(
                         format!("boss-toggle-{index}").into(),
                         boss.enabled,
                         can_edit,
+                        tw::RED_500,
                     )
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_boss(name, cx)))
                     .test_support(),
@@ -465,10 +514,10 @@ pub fn render(
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
-                .p(px(20.))
+                .p(px(24.))
                 .flex()
                 .flex_col()
-                .gap(px(16.))
+                .gap(px(20.))
                 .when_some(message, |d, m| {
                     d.child(
                         div()

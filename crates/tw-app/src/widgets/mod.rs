@@ -120,6 +120,58 @@ pub fn tool_input(
         .rounded(px(8.))
 }
 
+/// 한 줄 입력 칸의 높이를 정한다. `Input::h`는 여러 줄 칸에만 듣는다.
+pub fn input_height(
+    input: gpui_kit::component::input::Input,
+    height: f32,
+) -> gpui_kit::component::input::Input {
+    Styled::h(input, px(height))
+}
+
+/// 알림·게시판 창의 어두운 입력 칸 (12px 글자, 검은 바탕)
+pub fn dark_input(
+    state: &Entity<gpui_kit::component::input::InputState>,
+    height: f32,
+) -> gpui_kit::component::input::Input {
+    let input = gpui_kit::component::input::Input::new(state)
+        .text_size(px(12.))
+        .rounded(px(12.))
+        .bg(alpha(tw::BLACK, 0.4))
+        .border_color(alpha(tw::WHITE, 0.1));
+    input_height(input, height)
+}
+
+/// 켜면 옅은 바탕에 손잡이가 그 색이 되는 큰 켜기·끄기 칸 (지정 단어·디스코드 알림의 `.switch`)
+pub fn tinted_switch(id: SharedString, on: bool, enabled: bool, color: u32) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .w(px(44.))
+        .h(px(24.))
+        .rounded(px(12.))
+        .border_1()
+        .px(px(3.))
+        .flex()
+        .items_center()
+        .when(on, |d| {
+            d.justify_end()
+                .bg(alpha(color, 0.2))
+                .border_color(alpha(color, 0.4))
+        })
+        .when(!on, |d| {
+            d.bg(alpha(tw::WHITE, 0.1))
+                .border_color(alpha(tw::WHITE, 0.05))
+        })
+        .when(enabled, |d| d.cursor_pointer())
+        .when(!enabled, |d| d.opacity(0.4))
+        .child(
+            div()
+                .size(px(16.))
+                .rounded_full()
+                .bg(rgb(if on { color } else { tw::SLATE_400 })),
+        )
+}
+
 /// 아이콘만 있는 네모 단추. 이름은 마우스를 올리면 보인다.
 pub fn icon_button(
     id: impl Into<ElementId>,

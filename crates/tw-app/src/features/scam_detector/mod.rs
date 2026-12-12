@@ -54,6 +54,8 @@ impl Feature for ScamDetector {
 }
 
 pub struct ScamDetectorView {
+    /// 접어 둔 안내 (권장 사양, 로그 기록 방법)
+    folded: HashSet<&'static str>,
     pub folder_input: Entity<InputState>,
     /// 대화 로그를 펼친 세션
     pub expanded: HashSet<String>,
@@ -96,6 +98,7 @@ impl ScamDetectorView {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         Self {
+            folded: HashSet::new(),
             folder_input,
             expanded: HashSet::new(),
             stream_scroll: Default::default(),
@@ -203,6 +206,13 @@ impl ScamDetectorView {
     pub fn preview_sound(&mut self, cx: &mut Context<Self>) {
         let sound = scam_board::alert_sound(cx);
         crate::alert_sound::play_feedback(&sound, tw_core::scam::ALERT_VOLUME, cx);
+    }
+
+    pub fn toggle_fold(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        if !self.folded.remove(id) {
+            self.folded.insert(id);
+        }
+        cx.notify();
     }
 
     pub fn inject_test(&mut self, scenario: &str, cx: &mut Context<Self>) {

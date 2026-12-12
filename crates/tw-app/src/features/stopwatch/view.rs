@@ -80,18 +80,22 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
         .gap(px(10.))
         .child(
             div()
-                .p(px(6.))
-                .rounded(px(10.))
-                .bg(alpha(tw::INDIGO_500, 0.15))
-                .border_1()
-                .border_color(alpha(tw::INDIGO_500, 0.3))
-                .child(icon("timer", 18., tw::INDIGO_400)),
-        )
-        .child(
-            div()
-                .text_size(px(15.))
-                .font_weight(FontWeight::BOLD)
-                .child("클리어 타임 측정 및 기록"),
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(tw::INDIGO_300))
+                        .child("STOPWATCH CONTROL"),
+                )
+                .child(
+                    div()
+                        .text_size(px(18.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::WHITE))
+                        .child("실시간 타임 트래커"),
+                ),
         )
         .child(div().flex_1())
         .child(
@@ -211,7 +215,7 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                             0.15,
                         ))
                         .child(icon(
-                            if running { "loader-circle" } else { "timer" },
+                            if running { "loader-circle" } else { "play" },
                             20.,
                             if running {
                                 tw::INDIGO_400
@@ -251,8 +255,8 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .px(px(22.))
-                .py(px(10.))
+                .px(px(24.))
+                .py(px(12.))
                 .rounded(px(12.))
                 .bg(rgb(button_color))
                 .text_size(px(14.))
@@ -309,7 +313,7 @@ fn filter_label(f: &RecordFilter, cx: &App) -> String {
 }
 
 fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
-    let mut filter = Select::new("filter").color(tw::INDIGO_500).width(260.);
+    let mut filter = Select::new("filter").color(tw::INDIGO_500);
     for (i, f) in filter_choices(cx).into_iter().enumerate() {
         filter = filter.option(
             ("filter-opt", i),
@@ -327,7 +331,7 @@ fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<>
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .child(icon("history", 16., tw::INDIGO_400))
+                .child(icon("database", 16., tw::INDIGO_400))
                 .child(
                     div()
                         .text_size(px(14.))
@@ -367,8 +371,8 @@ fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<>
 }
 
 const COLS: [(&str, f32); 8] = [
-    ("기록 날짜", 110.),
-    ("클리어 타임", 90.),
+    ("기록 날짜", 100.),
+    ("클리어 타임", 100.),
     ("기록 제목 (더블클릭 수정)", 0.),
     ("계열", 100.),
     ("코어 마스터", 100.),

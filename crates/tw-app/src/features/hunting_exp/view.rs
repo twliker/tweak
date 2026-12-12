@@ -10,7 +10,8 @@ use super::{Confirm, EditKind, HuntingView};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{
-    Select, button, card, colored_switch, heading, icon, icon_button, note, tool_input,
+    Select, button, card, colored_switch, heading, icon, icon_button, input_height, note,
+    tool_input,
 };
 use crate::window_frame::{framed, window_header};
 
@@ -282,8 +283,7 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                         .gap(px(6.))
                         .child(
                             div().flex_1().child(
-                                tool_input(&view.search)
-                                    .h(px(38.))
+                                input_height(tool_input(&view.search), 38.)
                                     .rounded(px(10.))
                                     .prefix(icon("search", 14., tw::SLATE_500)),
                             ),
@@ -419,7 +419,7 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
                 ),
         )
         .child(field_label("시간당 처치 수").mt(px(10.)))
-        .child(tool_input(&view.kills).h(px(42.)).rounded(px(10.)))
+        .child(input_height(tool_input(&view.kills), 42.).rounded(px(10.)))
         .child(
             div()
                 .flex()
@@ -609,18 +609,18 @@ fn dialog(view: &HuntingView, cx: &mut Cx) -> Option<impl IntoElement> {
                 if doping { "도핑" } else { "사냥터" }
             )))
             .child(note("이름"))
-            .child(tool_input(&view.inputs.name).h(px(40.)))
+            .child(input_height(tool_input(&view.inputs.name), 40.))
             .child(note(if doping {
                 "경험치 증가율 (%)"
             } else {
                 "몬스터 기본 경험치"
             }))
-            .child(tool_input(&view.inputs.value).h(px(40.)))
+            .child(input_height(tool_input(&view.inputs.value), 40.))
             .when(doping, |c| {
                 c.child(note("지속시간"))
-                    .child(tool_input(&view.inputs.duration).h(px(40.)))
+                    .child(input_height(tool_input(&view.inputs.duration), 40.))
                     .child(note("메모"))
-                    .child(tool_input(&view.inputs.note).h(px(40.)))
+                    .child(input_height(tool_input(&view.inputs.note), 40.))
             })
             .when_some(view.message.clone(), |c, (text, _)| {
                 c.child(note(text).text_color(rgb(tw::RED_400)))

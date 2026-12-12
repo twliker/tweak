@@ -11,7 +11,9 @@ use tw_core::xp_display::js_locale_digits;
 use super::{Confirm, EclipseField, EvolutionView, input_number};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, card, check_mark, heading, icon, note, tool_input};
+use crate::widgets::{
+    Select, button, card, check_mark, heading, icon, input_height, note, tool_input,
+};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, EvolutionView>;
@@ -252,7 +254,7 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .w(px(105.))
-                        .child(tool_input(price_state).h(px(38.)).disabled(by_elso)),
+                        .child(input_height(tool_input(price_state), 38.).disabled(by_elso)),
                 )
                 .child(
                     div()
@@ -653,7 +655,11 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .flex()
                 .gap(px(6.))
                 .items_center()
-                .child(div().flex_1().child(tool_input(&view.title).h(px(38.))))
+                .child(
+                    div()
+                        .flex_1()
+                        .child(input_height(tool_input(&view.title), 38.)),
+                )
                 .when(view.editing.is_some(), |d| {
                     d.child(
                         button("cancel-edit", "수정 취소", false)

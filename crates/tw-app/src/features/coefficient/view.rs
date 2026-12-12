@@ -11,7 +11,7 @@ use tw_core::tools::coefficient::{
 use super::{CoefficientView, Modal, SOURCES};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, card, help_tip, icon, note, tool_input};
+use crate::widgets::{Select, button, card, help_tip, icon, input_height, note, tool_input};
 use crate::window_frame::{framed, header_button, window_header};
 
 type Cx<'a> = Context<'a, CoefficientView>;
@@ -36,9 +36,7 @@ fn dash(w: f32) -> Div {
 
 fn field(state: &Entity<InputState>, w: f32, color: u32) -> Div {
     cell(w).child(
-        tool_input(state)
-            .small()
-            .h(px(26.))
+        input_height(tool_input(state).small(), 26.)
             .rounded(px(4.))
             .bg(alpha(tw::SLATE_900, 0.8))
             .border_color(alpha(color, 0.2))

@@ -90,19 +90,18 @@ impl NicknameNotesView {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(heading("닉네임 메모"))
+                    .child(
+                        div()
+                            .id("notes-server")
+                            .text_size(px(12.))
+                            .child(format!("{} · {count}개", rules::server_name(server)))
+                            .test_support(),
+                    )
                     .child(
                         button("notes-close", "닫기", false)
                             .on_click(cx.listener(|_, _, window, _| window.remove_window()))
                             .test_support(),
                     ),
-            )
-            .child(
-                div()
-                    .id("notes-server")
-                    .text_size(px(12.))
-                    .child(format!("{} · {count}개", rules::server_name(server)))
-                    .test_support(),
             )
             .child(
                 button("note-add", "메모 추가", true)
