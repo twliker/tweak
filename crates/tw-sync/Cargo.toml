@@ -1,0 +1,15 @@
+[package]
+name = "tw-sync"
+description = "프로필 Google Drive 동기화: 인터넷 시각, OAuth 로그인, Drive 전송, 동기화 스케줄러. 화면·플랫폼에 의존하지 않는다."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+tw-store.workspace = true
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtrip"] }
+base64 = "0.22.1"
+flate2 = "1.1.11"
+getrandom = "0.4.3"
+sha2 = "0.11.2"

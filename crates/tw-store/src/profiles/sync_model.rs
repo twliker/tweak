@@ -16,14 +16,15 @@ use serde_json::{Map, Value, json};
 
 use super::capture::{
     Cell, Snapshot, causal_heads, comparable, has_progress_edit, is_progress_key, is_rule_key,
-    js_max, key, opt_equal, parse_key, part, progress_cell, snapshot_for_storage, truthy,
+    js_max, key, merge_cells, opt_equal, parse_key, part, progress_cell, snapshot_for_storage,
+    truthy,
 };
 use super::keys::{
-    MAX_PROFILE_TOOL_VALUE_LENGTH, cycle_end, cycle_start, is_profile_server,
+    MAX_PROFILE_TOOL_VALUE_LENGTH, PROFILE_SETTING_KEYS, cycle_end, cycle_start, is_profile_server,
     is_syncable_tool_value,
 };
 use super::validate::{self, CellStatus, MAX_CELLS, MAX_FILE_BYTES};
-use super::{ProfileError, ProfileStore, Result};
+use super::{ClockStamp, ProfileError, ProfileStore, Result};
 use crate::js;
 
 const DAY_MS: f64 = 86_400_000.0;
@@ -440,7 +441,184 @@ fn cell_value(cells: &Map<String, Value>, k: &str) -> Option<Value> {
     cells.get(k).and_then(|c| c.get("value")).cloned()
 }
 
+/// 첫 연결 선택 화면에 보일 Google 프로필.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteProfile {
+    /// 원격 ID
+    pub id: String,
+    pub name: String,
+    /// 7: 하이아칸, 16: 네냐플
+    pub server: i64,
+}
+
+/// 받은 묶음만 병합해 프로필 목록을 만든다 (기존 `remotePreview`).
+/// 순서가 불확실한 이름·서버는 임의로 정하지 않고 둘째 값(확인할 프로필 수)으로 센다.
+pub fn remote_preview<'e>(
+    envelopes: impl IntoIterator<Item = &'e Value>,
+) -> Result<(Vec<RemoteProfile>, usize)> {
+    #[derive(Default)]
+    struct Identity {
+        name: Vec<Cell>,
+        server: Vec<Cell>,
+        deleted: bool,
+    }
+    let mut identities: Vec<(String, Identity)> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
+    for envelope in envelopes {
+        let Some(cells) = envelope.get("cells").and_then(Value::as_object) else {
+            continue;
+        };
+        for (k, cell) in cells {
+            let p = parse_key(k);
+            let (kind, id, field) = (part(&p, 0), part(&p, 1), part(&p, 2));
+            if !(kind == "profile" && matches!(field, "name" | "deleted")
+                || kind == "setting" && field == "userServer")
+            {
+                continue;
+            }
+            let at = *index.entry(id.to_string()).or_insert_with(|| {
+                identities.push((id.to_string(), Identity::default()));
+                identities.len() - 1
+            });
+            let identity = &mut identities[at].1;
+            match field {
+                "deleted" => identity.deleted |= cell.get("value") == Some(&Value::Bool(true)),
+                "name" => identity.name.push(Cell::from_json(cell)?),
+                _ => identity.server.push(Cell::from_json(cell)?),
+            }
+        }
+    }
+    let winner = |cells: Vec<Cell>| -> Result<Value> {
+        let heads = merge_cells(cells, &[])?;
+        Ok(select_winner(&heads, &same_value).map_or(Value::Null, |c| c.value.clone()))
+    };
+    let mut profiles = Vec::new();
+    let mut conflicts = 0;
+    for (id, identity) in identities {
+        if identity.deleted {
+            continue;
+        }
+        let (name, server) = (winner(identity.name)?, winner(identity.server)?);
+        match (
+            name.as_str().filter(|n| !js::trim(n).is_empty()),
+            server.as_i64(),
+        ) {
+            (Some(name), Some(number)) if is_profile_server(&server) => {
+                profiles.push(RemoteProfile {
+                    id,
+                    name: name.to_string(),
+                    server: number,
+                })
+            }
+            _ => conflicts += 1,
+        }
+    }
+    profiles.sort_by(|a, b| crate::diary::locale_cmp(&a.id, &b.id));
+    Ok((profiles, conflicts))
+}
+
+/// 두 저장 값이 같은지 (객체 키 순서 무시, 기존 `isDeepStrictEqual`).
+pub fn same_json(a: &Value, b: &Value) -> bool {
+    js::equal(a, b)
+}
+
+/// 기존 앱 `JSON.stringify`와 같은 표기 (전송 본문).
+pub fn sync_json(v: &Value) -> String {
+    js::stringify(v)
+}
+
+/// 기존 앱 `JSON.parse`와 같은 읽기 (받은 본문).
+pub fn parse_sync_json(text: &str) -> Result<Value> {
+    Ok(js::parse(text)?)
+}
+
 impl ProfileStore<'_> {
+    // ---- 동기화 스케줄러가 쓰는 통로 ----
+
+    /// 동기화 메타 값 (없으면 `None`, 저장한 `null`은 `Some(Null)`).
+    pub fn sync_meta(&self, k: &str) -> Result<Option<Value>> {
+        self.meta(k)
+    }
+
+    pub fn set_sync_meta(&self, k: &str, v: &Value) -> Result<()> {
+        self.set_meta(k, v)
+    }
+
+    /// 원격 프로필 ID에 이어진 이 PC의 프로필.
+    pub fn local_profile_of(&self, remote: &str) -> Result<Option<String>> {
+        self.local_sync_profile_id(remote)
+    }
+
+    /// 지금 동기화 시각.
+    pub fn sync_now(&self) -> ClockStamp {
+        self.options.clock.stamp()
+    }
+
+    /// 저장할 대기 기록이 남은 프로필 (지우지 않은 것만).
+    pub fn profiles_with_pending(&self) -> Result<Vec<String>> {
+        let mut stmt = self.conn().prepare(
+            "SELECT DISTINCT p.id FROM play_profiles p JOIN pending_profile_events e ON e.assigned_profile_id=p.id
+             WHERE p.deleted_at IS NULL AND e.resolved_at IS NULL",
+        )?;
+        Ok(stmt
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// 실제 사용자 데이터가 없는 기본 슬롯인지 (기존 `isPristineProfilePlaceholder`). Google 가져오기에서 이 슬롯만 재사용한다.
+    pub fn is_pristine_placeholder(&self, id: &str) -> Result<bool> {
+        let Some(profile) = self.list(false)?.into_iter().find(|p| p.id == id) else {
+            return Ok(false);
+        };
+        if !profile.name.is_empty()
+            || !profile.user_server.is_null()
+            || profile.last_used_at.is_some()
+            || self.has_pending_for_profile(id)?
+            || js::truthy(&self.runtime_state(id)?)
+            || !self.tool_values(id)?.is_empty()
+        {
+            return Ok(false);
+        }
+        let projected = self.projection(id)?;
+        if projected
+            .pending_homeworks
+            .as_array()
+            .is_some_and(|a| !a.is_empty())
+        {
+            return Ok(false);
+        }
+        for k in PROFILE_SETTING_KEYS {
+            if k == "userServer" {
+                continue;
+            }
+            match (projected.values.get(k), self.options.defaults.values.get(k)) {
+                (None, None) => {}
+                (Some(a), Some(b)) if js::equal(a, b) => {}
+                _ => return Ok(false),
+            }
+        }
+        let defaults: Vec<Value> = self
+            .options
+            .defaults
+            .homework
+            .iter()
+            .map(|item| {
+                // 저장한 줄과 같게 JS `undefined` 자리를 뺀다.
+                let mut m = crate::checklist::materialize(item)
+                    .as_object()
+                    .cloned()
+                    .unwrap_or_default();
+                m.shift_remove("completedState");
+                m.insert("completedState".into(), json!({ id: {} }));
+                Value::Object(m)
+            })
+            .collect();
+        Ok(js::equal(
+            &Value::Array(projected.homework),
+            &Value::Array(defaults),
+        ))
+    }
+
     fn meta_or(&self, k: &str, fallback: Value) -> Result<Value> {
         Ok(self.meta(k)?.unwrap_or(fallback))
     }

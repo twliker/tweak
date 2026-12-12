@@ -8252,6 +8252,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tw-sync"
+version = "0.0.1"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "getrandom 0.4.3",
+ "serde",
+ "serde_json",
+ "sha2 0.11.2",
+ "tw-store",
+]
+
+[[package]]
 name = "tw-win32"
 version = "0.0.1"
 dependencies = [

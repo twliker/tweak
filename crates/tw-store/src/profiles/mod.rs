@@ -39,7 +39,10 @@ pub use pending_events::{
 };
 pub use ranges::{AppliedRange, AppliedRangeQuery, LogSource, RuntimeRange};
 pub use store::{PlayProfile, ProfileProjection, ProfileUpdate};
-pub use sync_model::{ReviewCandidate, SyncContext, SyncReview, UploadPlan};
+pub use sync_model::{
+    RemoteProfile, ReviewCandidate, SyncContext, SyncReview, UploadPlan, parse_sync_json,
+    remote_preview, same_json, sync_json,
+};
 
 /// JS 숫자를 SQLite 값으로 (정수면 정수, 아니면 실수).
 pub(crate) fn store_sql_number(f: f64) -> rusqlite::types::Value {
