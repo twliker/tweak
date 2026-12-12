@@ -325,7 +325,7 @@ pub const FIELDS: &[Field] = &[
         "xpAutoStart",
         Profile,
         false,
-        "경험치를 얻으면 측정 자동 시작",
+        "경험치 세션 자동 시작",
         "",
     ),
     toggle(
@@ -333,7 +333,7 @@ pub const FIELDS: &[Field] = &[
         "xpAutoPauseEnabled",
         Profile,
         true,
-        "경험치가 오르지 않으면 측정 자동 일시정지",
+        "휴식 자동 감지",
         "",
     ),
     number(
@@ -341,7 +341,7 @@ pub const FIELDS: &[Field] = &[
         "xpAutoPauseSeconds",
         (60., 30., 300., 10.),
         "초",
-        "자동 일시정지까지 기다리는 시간",
+        "경험치 미획득 시간",
         "",
     ),
     toggle(
@@ -349,7 +349,7 @@ pub const FIELDS: &[Field] = &[
         "xpEfficiencyAlertEnabled",
         Profile,
         true,
-        "사냥 효율 하락 알림",
+        "경험치 감소 감지",
         "최근 효율이 평균보다 크게 떨어지면 알립니다.",
     ),
     number(
@@ -357,7 +357,7 @@ pub const FIELDS: &[Field] = &[
         "xpEfficiencyDropPercent",
         (20., 10., 50., 5.),
         "%",
-        "하락으로 볼 기준",
+        "평균보다 낮아지면",
         "",
     ),
     number(
@@ -365,7 +365,7 @@ pub const FIELDS: &[Field] = &[
         "xpEfficiencyMinAmount",
         (2_000_000., 0., 100_000_000., 500_000.),
         "",
-        "알림을 시작할 최소 획득량",
+        "알림 최소 기준",
         "",
     ),
     toggle(
@@ -373,7 +373,7 @@ pub const FIELDS: &[Field] = &[
         "essenceAlertEnabled",
         Profile,
         true,
-        "경험의 정수 버프 확인 알림",
+        "경험의 정수 버프 미감지 알림",
         "경험치 100억마다 경험의 정수 교환이 보이지 않으면 게임 화면 가운데에 카드와 효과음을 냅니다.",
     ),
     sound(
@@ -389,12 +389,12 @@ pub const FIELDS: &[Field] = &[
         "xpEfficiencyAlertSound",
         "orb.mp3",
         "xpEfficiencyAlertVolume",
-        "사냥 효율 하락 알림음",
+        "경험치 감소 알림음",
     ),
     volume(
         "경험치 HUD",
         "xpEfficiencyAlertVolume",
-        "사냥 효율 하락 알림 음량",
+        "경험치 감소 알림 음량",
     ),
     // HUD — 버프
     toggle(

@@ -24,6 +24,19 @@ const HEIGHT: f32 = 150.;
 pub const DEFAULT_POSITION: RelativePosition =
     RelativePosition::new(GameCorner::BottomLeft, 200, -(HEIGHT as i32));
 
+/// 게임 위에 보이는지 (이 PC에 저장, 기존 `showXpWidget`)
+const SHOW_KEY: &str = "showXpWidget";
+
+pub fn wanted(cx: &App) -> bool {
+    crate::device_settings::DeviceSettings::get(cx, SHOW_KEY) == Some(serde_json::Value::Bool(true))
+}
+
+/// 보이거나 숨긴다. 창은 다음 프레임에 맞춘다.
+pub fn set_shown(shown: bool, cx: &mut App) -> Result<(), String> {
+    let value = Some(serde_json::Value::Bool(shown));
+    crate::device_settings::DeviceSettings::set(cx, SHOW_KEY, value)
+}
+
 pub struct XpWidget;
 
 impl Feature for XpWidget {

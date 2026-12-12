@@ -12,7 +12,7 @@ use tw_core::launcher::LauncherMode;
 
 use crate::feature::{FeatureId, FeatureRegistry};
 use crate::features::{
-    self, buff_timer, dock::DockView, launcher_flyout, launcher_hint, sidebar, xp_widget,
+    self, buff_timer, dock::DockView, launcher_flyout, launcher_hint, sidebar, xp_detail,
 };
 use crate::game_model::GameModel;
 use crate::launcher_board::LauncherBoard;
@@ -121,7 +121,7 @@ fn dock_runs_menus(cx: &mut TestAppContext) {
     })
     .unwrap();
     cx.run_until_parked();
-    assert!(is_open(cx, xp_widget::ID));
+    assert!(is_open(cx, xp_detail::ID));
     sync(cx);
     assert!(!is_open(cx, launcher_flyout::IDS[0]));
 

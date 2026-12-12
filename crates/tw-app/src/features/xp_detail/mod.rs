@@ -1,0 +1,247 @@
+//! 경험치 상세 창 (기존 `xp-hud.html`).
+//!
+//! 기능 계약
+//! - 측정 현황: 총 경험치, 분당 평균·최근 5분 페이스, 시간당 경험의 정수 예상과 다음 정수까지 남은 시간·진행 막대·
+//!   세션 교환 횟수, 잡은 몬스터·마리당 평균, 측정 시작·정지(자동 휴식이면 "자동 재개 끄기")와 경과·시작 시각,
+//!   최근 30분 사냥 리듬 차트, 사냥 측정 도우미(상태·비교·기준 다시 측정)를 보인다.
+//! - 측정·알림 설정: 자동 측정, 경험치 감소 알림, 경험의 정수 버프 알림, HUD 표시와 위치를 고친다. 고치는 즉시 저장한다.
+//! - 측정 단추는 측정할 프로필을 고른 뒤에만 누를 수 있다.
+//! - 위쪽 단추: 게임 오버레이 설정으로 가기, 게임 위 HUD 켜기·끄기.
+
+mod measure;
+mod options;
+
+#[cfg(test)]
+mod tests;
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::field_rows::{FeatureFields, FieldHost};
+use super::xp_widget;
+use crate::device_settings::DeviceSettings;
+use crate::feature::{Feature, FeatureId};
+use crate::highlight::Flash;
+use crate::recording::{self, RecordingModel, XpCommand};
+use crate::theme::{alpha, tw};
+use crate::widgets::icon;
+use crate::window_frame::{framed, header_button, window_header};
+use crate::window_look::HOVER_CURSOR;
+
+pub const ID: FeatureId = FeatureId("xp-detail");
+const ACCENT: u32 = tw::BLUE_400;
+
+pub struct XpDetail;
+
+impl Feature for XpDetail {
+    fn id(&self) -> FeatureId {
+        ID
+    }
+    fn title(&self) -> &'static str {
+        "경험치 HUD"
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: point(px(260.), px(140.)),
+                size: size(px(420.), px(940.)),
+            })),
+            titlebar: crate::window_frame::titlebar("경험치 HUD"),
+            ..Default::default()
+        };
+        let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
+            cx.new(|cx| XpDetailView::new(window, cx))
+        })?;
+        Ok(handle)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Tab {
+    Measure,
+    Options,
+}
+
+pub struct XpDetailView {
+    model: Entity<RecordingModel>,
+    fields: FeatureFields,
+    tab: Tab,
+    scroll: ScrollHandle,
+    flash: Flash,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl FieldHost for XpDetailView {
+    fn fields(&mut self) -> &mut FeatureFields {
+        &mut self.fields
+    }
+}
+
+impl XpDetailView {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let model = RecordingModel::global(cx);
+        let subscriptions = vec![
+            cx.observe(&model, |this: &mut Self, model, cx| {
+                if model.read(cx).active.as_deref() != this.fields.profile_id() {
+                    this.fields.reload(cx);
+                }
+                cx.notify();
+            }),
+            cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
+            crate::profile_applied::watch(window, cx, |this: &mut Self, _, _, cx| {
+                this.fields.reload(cx);
+                cx.notify();
+            }),
+        ];
+        Self {
+            model,
+            fields: FeatureFields::new(cx),
+            tab: Tab::Measure,
+            scroll: ScrollHandle::new(),
+            flash: Flash::default(),
+            _subscriptions: subscriptions,
+        }
+    }
+
+    fn run(&mut self, command: XpCommand, cx: &mut Context<Self>) {
+        self.fields.message = recording::xp_command(command, cx).err().map(Into::into);
+        cx.notify();
+    }
+
+    fn select(&mut self, tab: Tab, cx: &mut Context<Self>) {
+        self.tab = tab;
+        self.fields.message = None;
+        self.scroll.set_offset(point(px(0.), px(0.)));
+        cx.notify();
+    }
+
+    fn toggle_widget(&mut self, cx: &mut Context<Self>) {
+        let shown = !xp_widget::wanted(cx);
+        self.fields.message = xp_widget::set_shown(shown, cx).err().map(Into::into);
+        cx.notify();
+    }
+
+    /// 경험의 정수 알림 칸으로 옮겨 깜빡인다 (기존 `highlight-alarm-settings`).
+    pub fn highlight(&mut self, cx: &mut Context<Self>) {
+        self.select(Tab::Options, cx);
+        self.scroll.scroll_to_item(options::ESSENCE_INDEX);
+        self.flash.start();
+        cx.notify();
+    }
+
+    fn tab_button(&self, tab: Tab, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let (id, name, label) = match tab {
+            Tab::Measure => ("tab-measure", "chart-no-axes-combined", "측정 현황"),
+            Tab::Options => ("tab-settings", "settings-2", "측정·알림 설정"),
+        };
+        let on = self.tab == tab;
+        let color = if on { ACCENT } else { tw::SLATE_100 };
+        div()
+            .id(id)
+            .flex_1()
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(6.))
+            .px(px(12.))
+            .py(px(9.))
+            .rounded(px(12.))
+            .border_1()
+            .border_color(if on {
+                alpha(ACCENT, 0.4)
+            } else {
+                alpha(tw::WHITE, 0.08)
+            })
+            .when(on, |d| d.bg(alpha(ACCENT, 0.12)))
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(color))
+            .cursor(HOVER_CURSOR)
+            .hover(|s| s.border_color(rgb(ACCENT)))
+            .on_click(cx.listener(move |v, _, _, cx| v.select(tab, cx)))
+            .child(icon(name, 14., color))
+            .child(label)
+            .test_support()
+    }
+}
+
+/// 원본 카드 (`.stat-card`)
+fn card() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .flex_none()
+        .gap(px(4.))
+        .p(px(16.))
+        .rounded(px(24.))
+        .bg(crate::theme::card())
+        .border_1()
+        .border_color(crate::theme::border_subtle())
+}
+
+impl Render for XpDetailView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let lit = self.flash.lit(window);
+        let shown = xp_widget::wanted(cx);
+        let (sections, gap) = match self.tab {
+            Tab::Measure => (measure::sections(self, cx), 8.),
+            Tab::Options => (options::sections(self, lit, cx), 16.),
+        };
+        let message = super::field_rows::message(self.fields.message.clone());
+        let body = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(crate::theme::panel_glass())
+            .text_color(rgb(tw::SLATE_100))
+            .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, cx| {
+                if e.keystroke.key == "escape" {
+                    cx.stop_propagation();
+                    if !crate::widgets::close_select(window, cx) {
+                        window.remove_window();
+                    }
+                }
+            }))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap(px(8.))
+                    .px(px(16.))
+                    .pt(px(12.))
+                    .child(self.tab_button(Tab::Measure, cx))
+                    .child(self.tab_button(Tab::Options, cx)),
+            )
+            .child(
+                div()
+                    .id("xp-scroll")
+                    .track_scroll(&self.scroll)
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .flex()
+                    .flex_col()
+                    .gap(px(gap))
+                    .p(px(16.))
+                    .pb(px(24.))
+                    .children(sections),
+            )
+            .children(message.map(|m| div().flex_none().px(px(16.)).py(px(8.)).child(m)));
+        let eye = if shown {
+            ("eye", tw::BLUE_400)
+        } else {
+            ("eye-off", tw::SLATE_500)
+        };
+        let header = window_header("activity", tw::BLUE_500, tw::BLUE_400, "경험치 HUD")
+            .action(
+                header_button("overlay-settings", "layers", 16., tw::BLUE_400)
+                    .on_click(|_, _, cx| options::open_overlay_settings(cx)),
+            )
+            .action(
+                header_button("hud-show", eye.0, 16., eye.1)
+                    .on_click(cx.listener(|v, _, _, cx| v.toggle_widget(cx)))
+                    .test_support(),
+            );
+        framed(header, body)
+    }
+}

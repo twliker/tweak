@@ -177,7 +177,7 @@ pub struct BuffBoard {
     pub leaving: Vec<(BuffState, Instant)>,
     /// 깜빡이는 뱃지와 시작 시각
     pub flashes: Vec<(String, Instant)>,
-    /// Ctrl+Shift+B로 숨겼는지 (다음에 켤 때까지)
+    /// Ctrl+Shift+B나 버프 타이머 창에서 숨겼는지
     pub hidden: bool,
     pub toast: Option<ToggleToast>,
 }

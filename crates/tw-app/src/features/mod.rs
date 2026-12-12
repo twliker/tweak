@@ -27,6 +27,7 @@ pub mod eta_ranking;
 pub mod evolution;
 pub mod field_alert;
 pub mod field_boss;
+pub mod field_rows;
 pub mod focused_chat;
 pub mod gallery;
 pub mod game_exit;
@@ -158,10 +159,12 @@ pub fn sync_overlays(cx: &mut App) {
     let timer = stopwatch::hud::wanted(cx);
     let effect = crate::effect_stage::wanted(cx);
     let edit = crate::notification_edit::wanted(cx);
-    let wanted: [(FeatureId, bool); 17] = {
+    let xp = xp_widget::wanted(cx);
+    let wanted: [(FeatureId, bool); 18] = {
         let m = RecordingModel::global(cx).read(cx);
         let now = now_ms();
         [
+            (xp_widget::ID, xp),
             (buff_hud::ID, m.buffs.wants_hud()),
             (buff_alert::ID, m.buffs.wants_alerts()),
             (abandoned_hud::ID, m.field.wants_abandoned()),

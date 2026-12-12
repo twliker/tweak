@@ -227,6 +227,25 @@ impl HudTrackers {
         }
     }
 
+    /// 감지하는 버프를 모두 `duration_ms` 동안 켜 본다 (기존 `buff-timer-test`). 저장하지 않는다.
+    pub fn test_buffs(&mut self, duration_ms: i64, env: &dyn HudEnv) -> Events {
+        let (now, settings) = (env.now(), env.settings());
+        for (id, ..) in tw_core::buff_display::TRACKED {
+            self.buffs
+                .activate(id, "test", Some(duration_ms), None, now, &settings.buffs);
+        }
+        vec![self.buffs_event(env)]
+    }
+
+    /// 테스트 버프를 지운다 (기존 `buff-timer-clear-test`).
+    pub fn clear_test_buffs(&mut self, env: &dyn HudEnv) -> Events {
+        if self.buffs.clear_test_buffs() {
+            vec![self.buffs_event(env)]
+        } else {
+            Vec::new()
+        }
+    }
+
     /// 어벤던로드 HUD 보이기·숨기기 (Ctrl+Shift+A, 기존 `toggleVisibility`).
     pub fn toggle_abandoned(&mut self, env: &dyn HudEnv) -> Events {
         let effects = self.abandoned.toggle_visibility(Self::at(env));

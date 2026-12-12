@@ -167,13 +167,7 @@ pub fn execute(command: Command, cx: &mut App) {
 fn toggle_xp(cx: &mut App) -> Result<()> {
     let active = crate::recording::xp_command(crate::recording::XpCommand::Toggle, cx)
         .map_err(|e| anyhow::anyhow!(e))?;
-    let open = cx
-        .global::<WindowRegistry>()
-        .is_open(features::xp_widget::ID);
-    if active != open {
-        WindowRegistry::toggle(features::xp_widget::ID, cx)?;
-    }
-    Ok(())
+    features::xp_widget::set_shown(active, cx).map_err(|e| anyhow::anyhow!(e))
 }
 
 fn toggle_click_through(cx: &mut App) {

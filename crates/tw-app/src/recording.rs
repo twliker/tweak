@@ -58,6 +58,7 @@ use tw_core::trackers::abandoned::AbandonedEffect;
 
 /// 버프 알림음 음량 (기존 `buffTimerVolume` 기본값)
 const BUFF_SOUND_VOLUME: u8 = 70;
+const SHOW_BUFF_HUD_KEY: &str = "showBuffHud";
 const BUFFS_JSON: &str = include_str!("../../../assets/data/buffs.json");
 const CONTENTS_JSON: &str = include_str!("../../../assets/data/contents.json");
 const CONTENTS_META_JSON: &str = include_str!("../../../assets/data/contents.meta.json");
@@ -789,6 +790,7 @@ pub fn init(data_dir: &Path, cx: &mut App) {
     };
     cx.set_global(EngineHandle(RefCell::new(engine)));
     watch_today_mode(cx);
+    restore_buff_hud(cx);
     refresh_model(cx);
 }
 
@@ -1135,8 +1137,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         crate::alert_toast::show(ToastRequest::message(text), cx);
     }
     for region in &ten_regions {
-        // 데스크톱 알림 다음에 소리 (기존 순서). 알림음·음량(`abandonedAlertSound`·`abandonedAlertVolume`)은
-        // 설정 묶음(8)에서 옮긴다.
+        // 데스크톱 알림 다음에 소리 (기존 순서).
         let (title, body) = crate::notify::abandoned_ten(region);
         crate::notify::show(title, &body, cx);
         if let Some((file, volume)) = ten_sound(&device) {
@@ -1761,6 +1762,10 @@ pub enum BuffCommand {
     ClearAll,
     /// 버프 하나 (버프 타이머 창의 지우기 단추, 기존 `deactivateBuff`)
     Deactivate(String),
+    /// 감지하는 버프를 모두 이만큼(ms) 켜 본다
+    Test(i64),
+    /// 켜 본 버프만
+    ClearTest,
 }
 
 /// 버프를 지운다. 바뀐 목록은 다음 프레임에 화면에 반영된다.
@@ -1770,6 +1775,8 @@ pub fn buff_command(command: BuffCommand, cx: &mut App) -> Result<(), String> {
             let events = match &command {
                 BuffCommand::ClearAll => t.clear_all_buffs(env),
                 BuffCommand::Deactivate(id) => t.deactivate_buff(id, env),
+                BuffCommand::Test(ms) => t.test_buffs(*ms, env),
+                BuffCommand::ClearTest => t.clear_test_buffs(env),
             };
             ((), events)
         })
@@ -1783,6 +1790,33 @@ pub fn toggle_buff_hud(cx: &mut App) {
         m.buffs.toggle_hidden(Instant::now());
         cx.notify();
     });
+    let shown = !RecordingModel::global(cx).read(cx).buffs.hidden;
+    save_buff_hud(shown, cx);
+}
+
+/// 버프 타이머 창에서 HUD를 켜고 끈다 (안내 없이).
+pub fn set_buff_hud(shown: bool, cx: &mut App) {
+    RecordingModel::global(cx).update(cx, |m, cx| {
+        m.buffs.hidden = !shown;
+        cx.notify();
+    });
+    save_buff_hud(shown, cx);
+}
+
+/// 다음에 켤 때도 그대로 (기존 `showBuffHud`).
+fn save_buff_hud(shown: bool, cx: &mut App) {
+    if cx.has_global::<DeviceSettings>()
+        && let Err(e) = DeviceSettings::set(cx, SHOW_BUFF_HUD_KEY, Some(Value::Bool(shown)))
+    {
+        eprintln!("[버프] HUD 표시 설정 저장 실패: {e}");
+    }
+}
+
+/// 저장해 둔 버프 HUD 표시 여부를 되살린다 (없으면 보인다).
+pub fn restore_buff_hud(cx: &mut App) {
+    let hidden = cx.has_global::<DeviceSettings>()
+        && DeviceSettings::get(cx, SHOW_BUFF_HUD_KEY) == Some(Value::Bool(false));
+    RecordingModel::global(cx).update(cx, |m, _| m.buffs.hidden = hidden);
 }
 
 /// 매 프레임: 다 보인 버프·어벤던로드 알림과 닉네임 복사 안내를 지운다.

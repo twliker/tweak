@@ -35,7 +35,7 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
         (
             "경험치 HUD 상세 설정",
             &["경험치", "경험의 정수", "사냥"],
-            section("경험치 HUD"),
+            Target::Jump(Jump::XpHud),
         ),
         (
             "필드 보스 알림 설정",
@@ -45,7 +45,7 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
         (
             "버프 타이머 상세 설정",
             &["버프", "도핑"],
-            Feature(crate::features::buff_timer::ID),
+            Target::Jump(Jump::BuffTimer),
         ),
         (
             "커스텀 알림 설정",
@@ -246,7 +246,7 @@ pub fn entries() -> Vec<Entry> {
             keywords: keywords.iter().map(|k| k.to_string()).collect(),
             category: match target {
                 Target::Feature(_)
-                | Target::Jump(Jump::BossSettings)
+                | Target::Jump(Jump::BossSettings | Jump::BuffTimer | Jump::XpHud)
                 | Target::Jump(Jump::CustomAlert)
                 | Target::Jump(Jump::WordAlarm)
                 | Target::Jump(Jump::DiscordAlarm) => "기능 창".into(),
@@ -259,8 +259,11 @@ pub fn entries() -> Vec<Entry> {
     list.extend(schema::FIELDS.iter().map(|f| Entry {
         title: f.label.into(),
         keywords: vec![f.section.into()],
-        category: place_name(pages::with_section(f.section)),
-        target: Target::Jump(Jump::Section(f.section)),
+        category: match pages::with_section(f.section) {
+            Some(place) => pages::path_label(place),
+            None => "기능 창".into(),
+        },
+        target: Target::Jump(pages::jump_to(f.section)),
     }));
     list.extend(pages::all().map(|(g, p)| Entry {
         title: p.label.into(),

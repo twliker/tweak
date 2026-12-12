@@ -57,6 +57,38 @@ fn deactivate_and_clear_all() {
     assert_eq!(ids(&t.clear_all_buffs(&env)), None);
 }
 
+/// 감지 버프 13종을 모두 켜 보고, 실제로 쓴 버프는 테스트가 덮거나 지우지 않는다.
+#[test]
+fn test_buffs_keep_real_ones() {
+    let (defs, _) = parse_buffs(include_str!("../../../assets/data/buffs.json")).unwrap();
+    for (id, _, _, file) in tw_core::buff_display::TRACKED {
+        assert!(
+            defs.iter().any(|d| d.id == id && d.image.contains(file)),
+            "{id}"
+        );
+    }
+    let env = Env;
+    let (mut t, _) = HudTrackers::start(defs, &env);
+    let s = env.settings().buffs;
+    t.buffs
+        .activate("exp_heart", "log", None, None, env.now(), &s);
+    let events = t.test_buffs(90_000, &env);
+    let [HudEvent::Buffs(list)] = events.as_slice() else {
+        panic!("{events:?}");
+    };
+    assert_eq!(list.len(), 13);
+    for b in list {
+        let real = b.buff_id == "exp_heart";
+        assert_eq!(b.used_by, if real { "log" } else { "test" });
+        assert_eq!(b.remaining_ms == 90_000, !real, "{}", b.buff_id);
+    }
+    assert_eq!(
+        ids(&t.clear_test_buffs(&env)),
+        Some(vec!["exp_heart".to_string()])
+    );
+    assert_eq!(ids(&t.clear_test_buffs(&env)), None);
+}
+
 #[test]
 fn abandoned_toggle_and_new_game_session() {
     use tw_core::trackers::abandoned::AbandonedEffect;

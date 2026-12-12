@@ -13,8 +13,7 @@
 //! - "일지에 수익 기록": 총 주머니가 1 이상이면 "💰 마정석 교환: <주머니>개 (<시드>)"와 금액(주머니×50만)을 계산(calc) 기록으로
 //!   지금 시각에 저장한다. 프로필 기능을 쓰면 저장할 프로필을 고른다(이름·서버가 정해진 프로필만). 저장되면 "기록 완료!"를 2초 보이고
 //!   계산기 효과음(`item_get.wav`)을 울린다. 실패하면 "기록 실패 · 다시 시도"로 바뀌고 입력은 그대로 둔다. 저장 중 다시 누르면 무시한다.
-//! - 기존 화면과 다른 점: HUD 위치 칸(왼쪽·아래 px)은 HUD를 끌어서 옮기므로 두지 않는다. 계산기 음량 설정은 아직 없어 기본값(30)으로 울린다.
-//!   설정 단추는 설정 창의 해당 칸으로 바로 가지 않고 설정 창을 연다. 채팅 로그 상태 경고 띠는 두지 않는다.
+//! - HUD 위치는 왼쪽·아래에서 떨어진 거리로 고치고 바로 옮긴다. 설정 단추는 게임 오버레이 표시 설정으로 간다.
 
 mod view;
 
@@ -306,15 +305,8 @@ impl MagicStoneView {
         cx.notify();
     }
 
-    pub fn open_settings(&mut self, cx: &mut Context<Self>) {
-        let registry = cx.global::<crate::window_registry::WindowRegistry>();
-        if !registry.is_open(crate::features::settings::ID)
-            && let Err(e) =
-                crate::window_registry::WindowRegistry::toggle(crate::features::settings::ID, cx)
-        {
-            self.message = Some(format!("설정 창을 열지 못했습니다: {e}"));
-            cx.notify();
-        }
+    pub fn open_settings(&self, cx: &mut Context<Self>) {
+        crate::features::settings::open_section(crate::features::settings::HUD_SECTION, cx);
     }
 }
 

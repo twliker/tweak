@@ -115,6 +115,68 @@ pub fn flash_opacity(elapsed_ms: u128) -> f32 {
     }
 }
 
+/// 버프 타이머가 감지하는 버프 (ID, 이름, 지속 시간, 그림). 기존 `TRACKED_BUFFS`
+pub const TRACKED: [(&str, &str, &str, &str); 13] = [
+    ("exp_heart", "경험의 심장", "20분 유지", "경험의심장"),
+    ("rare_heart", "레어의 심장", "20분 유지", "레어의심장"),
+    (
+        "stat_exorcist",
+        "퇴마사의 은총",
+        "20분 유지",
+        "퇴마사의은총",
+    ),
+    (
+        "stat_sami_sunryeong",
+        "사미선령지채",
+        "5분 유지",
+        "사미선령지채",
+    ),
+    ("rare_loto", "로토의 부적", "30분 유지", "로토의부적"),
+    ("util_ampoule", "속성 앰플", "1시간 유지", "속성앰플"),
+    (
+        "dmg_izabel",
+        "이자벨의 비법 (대미지)",
+        "30분 유지",
+        "이자벨의비법_대미지",
+    ),
+    (
+        "util_illumination",
+        "일루미네이션 축제 음료",
+        "2시간 유지",
+        "일루미네이션축체음료",
+    ),
+    (
+        "insight_elixir_large",
+        "통찰의 비약(대)",
+        "5분 유지",
+        "통찰대",
+    ),
+    (
+        "insight_elixir_special",
+        "통찰의 비약(특대)",
+        "1분 유지",
+        "통찰특대",
+    ),
+    (
+        "exp_eos_supreme",
+        "최상급 에오스의 파편",
+        "30분 유지",
+        "최상급_에오스의_파편",
+    ),
+    (
+        "exp_sweetpotato_legend",
+        "전설의 군고구마",
+        "30분 유지",
+        "전설의_군고구마",
+    ),
+    (
+        "exp_earlybird",
+        "얼리버드 경험치 부스터",
+        "30분 유지",
+        "얼리버드_경험치_부스터",
+    ),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -112,6 +112,11 @@ pub fn check_mark(on: bool, size: f32, color: u32) -> Div {
 
 /// 켜기·끄기 칸 (`.ui-switch`)
 pub fn switch(id: SharedString, on: bool, enabled: bool) -> Stateful<Div> {
+    colored_switch(id, on, enabled, tw::PURPLE_500)
+}
+
+/// 켰을 때 색을 고르는 켜기·끄기 칸
+pub fn colored_switch(id: SharedString, on: bool, enabled: bool, color: u32) -> Stateful<Div> {
     div()
         .id(id)
         .flex_none()
@@ -120,7 +125,7 @@ pub fn switch(id: SharedString, on: bool, enabled: bool) -> Stateful<Div> {
         .rounded(px(10.))
         .p(px(3.))
         .flex()
-        .when(on, |d| d.justify_end().bg(rgb(tw::PURPLE_500)))
+        .when(on, |d| d.justify_end().bg(rgb(color)))
         .when(!on, |d| d.bg(alpha(tw::WHITE, 0.1)))
         .when(enabled, |d| d.cursor_pointer())
         .when(!enabled, |d| d.opacity(0.4))

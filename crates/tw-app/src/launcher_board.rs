@@ -192,7 +192,7 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleAbbreviation => Target::Feature(features::abbreviation::ID),
         MenuAction::GoHome => Target::Command(Command::BrowserHome),
         MenuAction::ToggleOverlay => Target::Feature(features::browser_overlay::ID),
-        MenuAction::ToggleXpHud => Target::Feature(features::xp_widget::ID),
+        MenuAction::ToggleXpHud => Target::Feature(features::xp_detail::ID),
         MenuAction::ToggleBuffTimer => Target::Feature(features::buff_timer::ID),
         MenuAction::ToggleProfiles => Target::Feature(features::profiles::ID),
         MenuAction::ToggleRelicCalculator => Target::Feature(features::relic::ID),

@@ -41,9 +41,9 @@ fn temp(name: &str) -> Temp {
 }
 
 #[derive(Default)]
-struct Fake {
-    profile: RefCell<Option<ProfileSettings>>,
-    saved: RefCell<Vec<(String, String, Option<Value>)>>,
+pub(in crate::features) struct Fake {
+    pub(in crate::features) profile: RefCell<Option<ProfileSettings>>,
+    pub(in crate::features) saved: RefCell<Vec<(String, String, Option<Value>)>>,
 }
 
 impl SettingsSource for Fake {
@@ -64,13 +64,13 @@ impl SettingsSource for Fake {
     }
 }
 
-struct Setup {
-    fake: Rc<Fake>,
+pub(in crate::features) struct Setup {
+    pub(in crate::features) fake: Rc<Fake>,
     hotkeys: MemorySettings,
     _dir: Temp,
 }
 
-fn setup(cx: &mut TestAppContext, name: &str) -> Setup {
+pub(in crate::features) fn setup(cx: &mut TestAppContext, name: &str) -> Setup {
     let dir = temp(name);
     let fake = Rc::new(Fake::default());
     let hotkeys = MemorySettings::default();
@@ -247,7 +247,11 @@ fn profile_settings_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
     click(
         cx,
         handle,
-        &["group-game", "toggle-xpAutoStart", "inc-xpAutoPauseSeconds"],
+        &[
+            "group-game",
+            "toggle-supplyHelperEnabled",
+            "inc-abandonedAutoHideMinutes",
+        ],
     );
     assert!(visible(cx, handle, "profile-notice"));
     assert!(
@@ -266,28 +270,34 @@ fn profile_settings_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
         &[
             "group-app",
             "group-game",
-            "toggle-xpAutoStart",
-            "inc-xpAutoPauseSeconds",
-            "inc-xpAutoPauseSeconds",
-            "dec-xpEfficiencyDropPercent",
+            "toggle-supplyHelperEnabled",
+            "inc-abandonedAutoHideMinutes",
+            "inc-abandonedAutoHideMinutes",
         ],
     );
     assert_eq!(
         *s.fake.saved.borrow(),
         vec![
-            ("p1".into(), "xpAutoStart".into(), Some(json!(true))),
-            ("p1".into(), "xpAutoPauseSeconds".into(), Some(json!(70))),
-            ("p1".into(), "xpAutoPauseSeconds".into(), Some(json!(80))),
             (
                 "p1".into(),
-                "xpEfficiencyDropPercent".into(),
-                Some(json!(15))
+                "supplyHelperEnabled".into(),
+                Some(json!(false))
+            ),
+            (
+                "p1".into(),
+                "abandonedAutoHideMinutes".into(),
+                Some(json!(11))
+            ),
+            (
+                "p1".into(),
+                "abandonedAutoHideMinutes".into(),
+                Some(json!(12))
             ),
         ]
     );
     view.read_with(cx, |v, _| {
         let p = v.profile.as_ref().unwrap().as_ref().unwrap();
-        assert_eq!(p.values["xpAutoPauseSeconds"], json!(80));
+        assert_eq!(p.values["abandonedAutoHideMinutes"], json!(12));
     });
     // 프로필 설정은 기기 설정 파일에 쓰지 않는다.
     assert!(device(cx).is_empty());
@@ -468,14 +478,12 @@ fn shortcuts_open_and_highlight(cx: &mut TestAppContext) {
     click(cx, handle, &["shortcut-discord"]);
     assert!(is_open(cx, crate::features::discord_alarm::ID));
 
-    // 이 창의 묶음: 탭을 옮기고 그 묶음을 깜빡인다
     click(cx, handle, &["shortcut-buff"]);
-    view.read_with(cx, |v, _| {
-        assert_eq!(v.place.0.id, "game");
-        assert_eq!(v.flash_section, Some("버프 타이머"));
-        assert!(v.flash.active());
-        assert_eq!(v.pending_scroll, None);
-    });
+    assert!(is_open(cx, crate::features::buff_timer::ID));
+    click(cx, handle, &["shortcut-xp"]);
+    assert!(is_open(cx, crate::features::xp_detail::ID));
+
+    // 이 창의 묶음: 탭을 옮기고 그 묶음을 깜빡인다
     click(cx, handle, &["group-alerts", "shortcut-gimmick"]);
     view.read_with(cx, |v, _| {
         assert_eq!(v.place.0.id, "alerts");

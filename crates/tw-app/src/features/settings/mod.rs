@@ -34,7 +34,7 @@ mod notification_position;
 pub mod pages;
 mod profile_value;
 mod quick_slots;
-mod schema;
+pub mod schema;
 pub mod search;
 pub mod share;
 pub mod shout_keywords;
@@ -43,7 +43,7 @@ mod today_summary;
 mod view;
 
 #[cfg(test)]
-mod tests;
+pub(in crate::features) mod tests;
 
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -66,6 +66,8 @@ use tw_core::exit_guard::DraftState;
 
 pub const ID: FeatureId = FeatureId("settings");
 /// 설정 표 밖의 카드 중 바로 찾아갈 수 있는 것의 제목
+/// 게임 오버레이 표시 묶음
+pub const HUD_SECTION: &str = "HUD 표시";
 pub const LOG_FOLDER_SECTION: &str = "채팅 로그 폴더";
 pub const LOOT_SECTION: &str = "득템 알림 및 모험일지 기록 키워드";
 pub const SHOUT_SECTION: &str = "인게임 외치기(Shout) 알림 키워드";
@@ -198,6 +200,8 @@ pub enum Jump {
     DiscordAlarm,
     /// 이 창의 쪽으로 옮겨 그 설정 묶음을 깜빡인다
     Section(&'static str),
+    BuffTimer,
+    XpHud,
 }
 
 pub struct Shortcut {
@@ -241,7 +245,7 @@ pub const SHORTCUTS: [Shortcut; 7] = [
         color: crate::theme::tw::ORANGE_400,
         title: "버프 타이머 알림",
         detail: "버프 경고 알림 방식 변경",
-        jump: Jump::Section("버프 타이머"),
+        jump: Jump::BuffTimer,
     },
     Shortcut {
         key: "xp",
@@ -249,7 +253,7 @@ pub const SHORTCUTS: [Shortcut; 7] = [
         color: crate::theme::tw::BLUE_400,
         title: "경험치 HUD 설정",
         detail: "HUD와 경험의 정수 알림 설정",
-        jump: Jump::Section("경험치 HUD"),
+        jump: Jump::XpHud,
     },
     Shortcut {
         key: "gimmick",
@@ -421,6 +425,16 @@ impl SettingsView {
             ),
             Jump::WordAlarm => WindowRegistry::open_with::<super::word_alarm::WordAlarmView>(
                 super::word_alarm::ID,
+                cx,
+                |v, _, cx| v.highlight(cx),
+            ),
+            Jump::BuffTimer => WindowRegistry::open_with::<super::buff_timer::BuffTimerView>(
+                super::buff_timer::ID,
+                cx,
+                |v, _, cx| v.highlight(cx),
+            ),
+            Jump::XpHud => WindowRegistry::open_with::<super::xp_detail::XpDetailView>(
+                super::xp_detail::ID,
                 cx,
                 |v, _, cx| v.highlight(cx),
             ),

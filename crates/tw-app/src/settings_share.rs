@@ -136,6 +136,33 @@ impl HudSlot {
     }
 }
 
+/// 기능 창에서 고치는 HUD 위치 (게임 창 왼쪽, 아래에서 떨어진 거리)
+pub fn hud_position(feature: crate::feature::FeatureId, cx: &App) -> (i32, i32) {
+    let Some(slot) = HUDS.iter().find(|s| s.feature == feature) else {
+        return (0, 0);
+    };
+    let at = AppSettings::try_get(cx)
+        .and_then(|s| s.positions.get(feature.0).copied())
+        .filter(|p| p.corner == slot.default.corner)
+        .unwrap_or(slot.default);
+    let v = slot.write_legacy(at);
+    let n = |key: &str| whole(v.get(key)).unwrap_or(0);
+    (n("left"), n(slot.axis))
+}
+
+pub fn set_hud_position(feature: crate::feature::FeatureId, (left, y): (i32, i32), cx: &mut App) {
+    let Some(slot) = HUDS.iter().find(|s| s.feature == feature) else {
+        return;
+    };
+    let Some(at) = slot.read_legacy(&json!({"left": left, slot.axis: y})) else {
+        return;
+    };
+    crate::overlay::forget_fixed_position(cx, feature.0);
+    AppSettings::update(cx, |s| {
+        s.positions.insert(feature.0.to_string(), at);
+    });
+}
+
 fn whole(v: Option<&Value>) -> Option<i32> {
     Some(v?.as_f64()?.round() as i32)
 }

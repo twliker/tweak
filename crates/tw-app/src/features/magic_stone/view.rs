@@ -8,10 +8,11 @@ use tw_core::tools::magic_stone as core;
 
 use super::{AUTO_HIDE_CHOICES, MagicStoneView, SaveState};
 use crate::assets::asset_file;
+use crate::features::field_rows as rows;
 use crate::recording::{RecordingModel, now_ms};
 use crate::theme::{alpha, tw};
 use crate::widgets::{Select, button, card, icon, note, switch};
-use crate::window_frame::{WindowHeader, framed, window_header};
+use crate::window_frame::{WindowHeader, framed, header_button, window_header};
 
 type Cx<'a> = Context<'a, MagicStoneView>;
 
@@ -61,10 +62,7 @@ fn header(view: &MagicStoneView, cx: &mut Cx) -> WindowHeader {
         .items_center()
         .gap(px(8.))
         .child(
-            div()
-                .id("open-settings")
-                .cursor_pointer()
-                .child(icon("settings", 15., tw::SLATE_400))
+            header_button("open-settings", "layers", 16., tw::ORANGE_400)
                 .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
                 .test_support(),
         )
@@ -86,6 +84,48 @@ fn header(view: &MagicStoneView, cx: &mut Cx) -> WindowHeader {
     window_header("gem", tw::ORANGE_500, tw::ORANGE_500, "마정석 계산기")
         .sub("Magic Stone Calc")
         .action(overlay)
+}
+
+/// 그림이 붙은 작은 색 단추
+fn action(id: &'static str, name: &str, label: &'static str, color: u32) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(4.))
+        .px(px(10.))
+        .py(px(4.))
+        .rounded(px(8.))
+        .bg(alpha(color, 0.15))
+        .hover(|s| s.bg(alpha(color, 0.3)))
+        .cursor(crate::window_look::HOVER_CURSOR)
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(color))
+        .child(icon(name, 14., color))
+        .child(label)
+}
+
+/// 원본의 입력 줄 (`.stone-item`)
+fn stone_row(direct: bool) -> Div {
+    let color = if direct {
+        tw::ORANGE_500
+    } else {
+        tw::SLATE_500
+    };
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(12.))
+        .px(px(12.))
+        .py(px(8.))
+        .rounded(px(12.))
+        .bg(alpha(color, 0.06))
+        .border_1()
+        .border_color(alpha(color, 0.2))
+        .when(direct, |d| d.mb(px(8.)))
 }
 
 fn signed(n: i64) -> (String, u32) {
@@ -192,6 +232,39 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                     }),
             )
             .child(stones)
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .child(note("입장료"))
+                    .child(text("session-fee".into(), s.fee.clone(), tw::ROSE_300, 12.)),
+            )
+            .child(
+                div()
+                    .flex()
+                    .justify_between()
+                    .child(note("최종수익"))
+                    .child(text(
+                        "session-profit".into(),
+                        s.profit.clone(),
+                        if s.profit_positive {
+                            tw::EMERALD_400
+                        } else {
+                            tw::ROSE_300
+                        },
+                        12.,
+                    )),
+            )
+            .child(
+                action(
+                    "fill-from-session",
+                    "download",
+                    "입력란 자동 채우기",
+                    tw::AMBER_300,
+                )
+                .on_click(cx.listener(|this, _, window, cx| this.fill_from_session(window, cx)))
+                .test_support(),
+            )
             .test_support()
     });
     let age = broadcast_age(&state, now_ms());
@@ -205,42 +278,32 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
         );
     }
     card()
-        .child(note("어벤던로드 세션"))
-        .child(regions.test_support())
-        .children(totals)
-        .child(
-            div()
-                .flex()
-                .justify_between()
-                .child(note("입장료"))
-                .child(text("session-fee".into(), s.fee.clone(), tw::ROSE_300, 12.)),
-        )
-        .child(
-            div()
-                .flex()
-                .justify_between()
-                .child(note("최종수익"))
-                .child(text(
-                    "session-profit".into(),
-                    s.profit.clone(),
-                    if s.profit_positive {
-                        tw::EMERALD_400
-                    } else {
-                        tw::ROSE_300
-                    },
-                    12.,
-                )),
-        )
-        .child(
-            button("fill-from-session", "입력란 자동 채우기", false)
-                .on_click(cx.listener(|this, _, window, cx| this.fill_from_session(window, cx)))
-                .test_support(),
-        )
+        .bg(alpha(tw::AMBER_500, 0.05))
+        .border_color(alpha(tw::AMBER_500, 0.15))
         .child(
             div()
                 .flex()
                 .items_center()
-                .justify_between()
+                .gap(px(6.))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::AMBER_400))
+                .child(icon("swords", 16., tw::AMBER_400))
+                .child("어벤던로드 세션"),
+        )
+        .child(regions.test_support())
+        .children(totals)
+        .child(
+            rows::section_label("move", "오버레이 위치", tw::AMBER_400)
+                .mt(px(6.))
+                .text_color(rgb(tw::SLATE_300)),
+        )
+        .child(rows::position(crate::features::abandoned_hud::ID, cx))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
                 .child(note("자동 숨김"))
                 .child(auto_hide),
         )
@@ -262,17 +325,17 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                 .flex()
                 .gap(px(6.))
                 .child(
-                    button("force-show", "즉시 표시", false)
+                    action("force-show", "eye", "즉시 표시", tw::EMERALD_300)
                         .on_click(cx.listener(|this, _, _, cx| this.force_visible(true, cx)))
                         .test_support(),
                 )
                 .child(
-                    button("hide-now", "즉시 숨김", false)
+                    action("hide-now", "eye-off", "즉시 숨김", tw::SLATE_300)
                         .on_click(cx.listener(|this, _, _, cx| this.force_visible(false, cx)))
                         .test_support(),
                 )
                 .child(
-                    button("reset-session", "현황 초기화", false)
+                    action("reset-session", "rotate-ccw", "현황 초기화", tw::RED_300)
                         .on_click(cx.listener(|this, _, _, cx| this.ask_reset(cx)))
                         .test_support(),
                 ),
@@ -280,7 +343,7 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
 }
 
 fn calculator(view: &MagicStoneView, cx: &mut Cx) -> Div {
-    let rows: [(&str, String, &str); 5] = [
+    let stones: [(&str, String, &str); 5] = [
         ("금화 주머니", POUCH.into(), "직접 입력"),
         ("하급 마정석", core::grade_image("하급"), "1 금화 주머니"),
         ("중급 마정석", core::grade_image("중급"), "10 금화 주머니"),
@@ -291,14 +354,11 @@ fn calculator(view: &MagicStoneView, cx: &mut Cx) -> Div {
             "1000 금화 주머니",
         ),
     ];
-    let mut list = div().flex().flex_col().gap(px(6.));
-    for (i, (name, img_rel, sub)) in rows.iter().enumerate() {
+    let mut list = div().flex().flex_col().gap(px(4.));
+    for (i, (name, img_rel, sub)) in stones.iter().enumerate() {
         list = list.child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .child(image(img_rel, 28.))
+            stone_row(i == 0)
+                .child(image(img_rel, 40.))
                 .child(
                     div()
                         .flex_1()
@@ -308,6 +368,11 @@ fn calculator(view: &MagicStoneView, cx: &mut Cx) -> Div {
                             div()
                                 .text_size(px(12.))
                                 .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(if i == 0 {
+                                    tw::ORANGE_400
+                                } else {
+                                    tw::SLATE_100
+                                }))
                                 .child(*name),
                         )
                         .child(note(*sub)),
@@ -316,11 +381,37 @@ fn calculator(view: &MagicStoneView, cx: &mut Cx) -> Div {
         );
     }
     let totals = view.totals(cx);
-    card()
-        .child(note(
-            "마정석을 금화 주머니로 교환했을 때의 가치를 계산합니다. (1금화 주머니 = 50만 시드)",
+    let info = div()
+        .flex()
+        .gap(px(8.))
+        .p(px(12.))
+        .rounded(px(12.))
+        .bg(alpha(tw::BLUE_500, 0.05))
+        .border_1()
+        .border_color(alpha(tw::BLUE_500, 0.1))
+        .text_size(px(12.))
+        .text_color(rgb(tw::SLATE_400))
+        .child(icon("info", 14., tw::BLUE_400))
+        .child(
+            div()
+                .child("마정석을 금화 주머니로 교환했을 때의 가치를 계산합니다.")
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(alpha(tw::BLUE_400, 0.8))
+                        .child("(1금화 주머니 = 50만 시드)"),
+                ),
+        );
+    let result = card()
+        .p(px(20.))
+        .gap(px(16.))
+        .rounded(px(16.))
+        .border_color(rgb(tw::SLATE_700))
+        .bg(linear_gradient(
+            135.,
+            linear_color_stop(rgb(tw::SLATE_800), 0.),
+            linear_color_stop(rgb(tw::SLATE_900), 1.),
         ))
-        .child(list)
         .child(
             div()
                 .flex()
@@ -365,7 +456,14 @@ fn calculator(view: &MagicStoneView, cx: &mut Cx) -> Div {
                             11.,
                         )),
                 ),
-        )
+        );
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(16.))
+        .child(info)
+        .child(list)
+        .child(result)
 }
 
 fn diary(view: &MagicStoneView, cx: &mut Cx) -> Div {
