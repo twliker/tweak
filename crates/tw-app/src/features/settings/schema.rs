@@ -14,11 +14,12 @@ pub enum Tab {
     ChatLog,
     Hotkeys,
     Data,
+    Optimize,
     About,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 8] = [
+    pub const ALL: [Tab; 9] = [
         Tab::General,
         Tab::Hud,
         Tab::Alerts,
@@ -26,6 +27,7 @@ impl Tab {
         Tab::ChatLog,
         Tab::Hotkeys,
         Tab::Data,
+        Tab::Optimize,
         Tab::About,
     ];
 
@@ -38,6 +40,7 @@ impl Tab {
             Tab::ChatLog => "logs",
             Tab::Hotkeys => "hotkeys",
             Tab::Data => "data",
+            Tab::Optimize => "optimize",
             Tab::About => "about",
         }
     }
@@ -51,6 +54,7 @@ impl Tab {
             Tab::ChatLog => "채팅 로그",
             Tab::Hotkeys => "단축키",
             Tab::Data => "데이터",
+            Tab::Optimize => "최적화",
             Tab::About => "앱 정보",
         }
     }
@@ -64,6 +68,7 @@ impl Tab {
             Tab::ChatLog => "file-text",
             Tab::Hotkeys => "keyboard",
             Tab::Data => "database",
+            Tab::Optimize => "zap",
             Tab::About => "info",
         }
     }

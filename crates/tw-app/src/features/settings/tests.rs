@@ -1668,3 +1668,69 @@ mod hud_cards {
         assert_eq!(at(cx), None);
     }
 }
+
+#[gpui_kit::test]
+fn fast_ping_is_changed_only_by_the_button(cx: &mut TestAppContext) {
+    use std::sync::{Arc, Mutex};
+
+    use crate::fast_ping::{FastPingHandle, Status, fake::FakePing};
+
+    let _s = setup(cx, "fast-ping");
+    let ping = Arc::new(FakePing {
+        status: Mutex::new(Status {
+            enabled: false,
+            admin: false,
+        }),
+        fail: Mutex::default(),
+        sets: Mutex::default(),
+    });
+    cx.update(|cx| cx.set_global(FastPingHandle(ping.clone())));
+    let (handle, view) = open(cx);
+    let click = |cx: &mut TestAppContext, id: &'static str| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.click(id, cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+    };
+    let shown = |cx: &mut TestAppContext, id: &'static str| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.try_find(id).is_some()
+        })
+        .unwrap()
+    };
+    click(cx, "tab-optimize");
+    let card = view.read_with(cx, |v, _| v.fast_ping.clone());
+    assert!(ping.sets.lock().unwrap().is_empty());
+    card.read_with(cx, |c, _| {
+        assert!(matches!(&c.status, Some(Ok(s)) if !s.enabled))
+    });
+    assert!(shown(cx, "fast-ping-admin"));
+    // 권한을 거절하면 그대로 두고 까닭을 보인다
+    *ping.fail.lock().unwrap() = Some(tw_core::fast_ping::NEED_ADMIN.into());
+    click(cx, "fast-ping-action");
+    card.read_with(cx, |c, _| {
+        assert_eq!(
+            c.message,
+            Some((tw_core::fast_ping::NEED_ADMIN.into(), true))
+        );
+        assert!(!c.working);
+    });
+    *ping.fail.lock().unwrap() = None;
+    click(cx, "fast-ping-action");
+    click(cx, "fast-ping-action");
+    assert_eq!(*ping.sets.lock().unwrap(), [true, true, false]);
+    card.read_with(cx, |c, _| {
+        assert_eq!(
+            c.message,
+            Some((tw_core::fast_ping::done_message(false).into(), false))
+        )
+    });
+    // 관리자 권한이면 권한 안내를 보이지 않는다
+    ping.status.lock().unwrap().admin = true;
+    click(cx, "tab-about");
+    click(cx, "tab-optimize");
+    assert!(!shown(cx, "fast-ping-admin"));
+}

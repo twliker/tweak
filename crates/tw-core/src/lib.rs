@@ -19,6 +19,7 @@ pub mod discord;
 pub mod docs;
 pub mod effects;
 pub mod exit_guard;
+pub mod fast_ping;
 pub mod field_boss;
 pub mod field_hud_display;
 pub mod files;

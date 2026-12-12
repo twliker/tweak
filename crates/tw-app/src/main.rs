@@ -28,6 +28,7 @@ mod discord;
 mod effect_stage;
 mod eta_levels;
 mod exit_guard;
+mod fast_ping;
 mod feature;
 mod features;
 mod field_board;
@@ -91,6 +92,10 @@ fn data_dir() -> PathBuf {
 }
 
 fn main() {
+    // 관리자 권한으로 네트워크 값만 바꾸고 끝내는 실행
+    if let Some(code) = fast_ping::run_helper() {
+        std::process::exit(code);
+    }
     // 창을 모두 닫아도 트레이에 남는다. 종료는 트레이 메뉴의 "TWeak 종료"로만 한다.
     gpui_kit::application()
         // 메뉴 아이콘은 Lucide 전체에서 이름으로 고른다 (사용자 사이트 아이콘도 이름으로 저장된다).
@@ -159,6 +164,7 @@ fn main() {
             alert_sound::AlertSound::init(&data_dir(), cx);
             launcher_board::LauncherBoard::init(cx);
             auto_start::init(cx);
+            fast_ping::init(cx);
             app_behavior::init(cx);
             app_behavior::restore_checklist(cx);
 

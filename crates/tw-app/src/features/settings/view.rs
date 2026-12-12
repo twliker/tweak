@@ -204,6 +204,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
         Tab::Data => body
             .child(section_card(view, super::SHARE_SECTION, lit, card()).child(view.share.clone()))
             .child(data(view, cx)),
+        Tab::Optimize => body.child(view.fast_ping.clone()),
         Tab::About => {
             let update = update_card(cx);
             body.child(about(view, cx)).children(update)

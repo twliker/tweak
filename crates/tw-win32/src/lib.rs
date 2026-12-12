@@ -15,6 +15,8 @@ mod local_time;
 #[cfg(windows)]
 mod locator;
 #[cfg(windows)]
+mod network;
+#[cfg(windows)]
 mod overlay;
 #[cfg(windows)]
 mod process;
@@ -41,6 +43,8 @@ pub use http::{HttpHead, HttpResponse, http_get, http_post, http_stream};
 pub use local_time::SystemLocalOffset;
 #[cfg(windows)]
 pub use locator::Win32GameLocator;
+#[cfg(windows)]
+pub use network::{RegistryTcpSettings, is_elevated, run_elevated};
 #[cfg(windows)]
 pub use overlay::OverlayWindow;
 #[cfg(windows)]

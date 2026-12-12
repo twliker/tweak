@@ -180,6 +180,19 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             &["백업", "복구", "가져오기"],
             T(Data),
         ),
+        (
+            "게임 네트워크 최적화 (Fast Ping)",
+            &[
+                "패스트핑",
+                "핑업",
+                "최적화",
+                "네트워크",
+                "fastping",
+                "nagle",
+                "optimize",
+            ],
+            T(Optimize),
+        ),
         ("TWeak 버전 정보", &["버전", "업데이트", "정보"], T(About)),
     ]
 }

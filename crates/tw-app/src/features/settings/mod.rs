@@ -1,7 +1,7 @@
 //! 환경 설정 창 (기존 TW-Overlay 설정 창의 묶음 구성).
 //!
 //! 기능 계약
-//! - 왼쪽 묶음(런처·소리, HUD, 알림, 채팅, 채팅 로그, 단축키, 데이터, 앱 정보)을 고르면 오른쪽에 그 설정을 보인다.
+//! - 왼쪽 묶음(런처·소리, HUD, 알림, 채팅, 채팅 로그, 단축키, 데이터, 최적화, 앱 정보)을 고르면 오른쪽에 그 설정을 보인다.
 //! - 항목은 [`schema::FIELDS`] 표로 정한다. 켜기·끄기, 숫자(한 칸씩 올리고 내림, 범위 안), 고르기,
 //!   알림음(기본 목록·커스텀 알림음·소리 없음 중 고르고 짝인 음량으로 미리듣기) 네 가지다.
 //!   값을 바꾸면 바로 저장하고 바로 쓴다. 따로 "저장" 단추는 없다.
@@ -26,6 +26,7 @@
 
 pub mod chat_lists;
 pub mod chat_look;
+mod fast_ping;
 pub mod loot_keywords;
 mod notification_position;
 mod profile_value;
@@ -147,6 +148,7 @@ pub struct SettingsView {
     pub loot: Entity<loot_keywords::LootKeywordsEditor>,
     pub shout: Entity<shout_keywords::ShoutKeywordsEditor>,
     pub share: Entity<share::ShareEditor>,
+    pub fast_ping: Entity<fast_ping::FastPingCard>,
     pub today: Entity<today_summary::TodaySummaryEditor>,
     /// 빠른 검색 칸
     pub search: Entity<InputState>,
@@ -279,6 +281,7 @@ impl SettingsView {
         let loot = cx.new(|cx| loot_keywords::LootKeywordsEditor::new(window, cx));
         let shout = cx.new(|cx| shout_keywords::ShoutKeywordsEditor::new(window, cx));
         let share = cx.new(|_| share::ShareEditor::new());
+        let fast_ping = cx.new(|_| fast_ping::FastPingCard::default());
         let today = cx.new(|cx| today_summary::TodaySummaryEditor::new(window, cx));
         let notifications = crate::notification_edit::EditBoard::global(cx);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("설정 검색..."));
@@ -345,6 +348,7 @@ impl SettingsView {
             loot,
             shout,
             share,
+            fast_ping,
             today,
             search,
             _subscriptions: subscriptions,
@@ -429,6 +433,9 @@ impl SettingsView {
         }
         self.tab = tab;
         self.message = None;
+        if tab == Tab::Optimize {
+            self.fast_ping.update(cx, |c, cx| c.refresh(cx));
+        }
         let mut params = serde_json::Map::new();
         params.insert("tabId".into(), serde_json::json!(tab.key()));
         crate::analytics::track(&format!("toggle_settings_{}", tab.key()), params, cx);
