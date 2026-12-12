@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use tw_store::chat_look::{
     self, CHAT_FONTS, COLOR_CHANNELS, COMPACT_KEY, ETA_COLORS_KEY, ETA_ENABLED_KEY, ETA_RANGES,
     HEIGHT_RANGE, MAIN_FONT_RANGE, NICKNAME_MODE_KEY, NOTES_COMPACT_KEY, OPACITY_RANGE,
-    SUB_FONT_RANGE, WIDTH_RANGE, WINDOW_KEYS, chat_look, step_number,
+    SUB_FONT_RANGE, WIDTH_RANGE, WINDOW_KEYS, chat_look,
 };
 
 use crate::chat_board::{ChatBoard, ChatWindow};
@@ -27,7 +27,7 @@ use crate::chat_fonts::ChatFontBook;
 use crate::device_settings::DeviceSettings;
 use crate::features::hunting_path::{hex_color, parse_color};
 use crate::theme::tw;
-use crate::widgets::{button, card, heading, note, switch};
+use crate::widgets::{NumberBox, RangeBar, Select, button, card, heading, note, switch};
 
 /// 색을 고르는 칸 종류
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,53 +115,18 @@ impl ChatLookEditor {
         }
     }
 
-    pub fn step_font_size(&mut self, index: usize, up: bool, cx: &mut Cx) {
-        let key = WINDOW_KEYS[index].font_size;
-        let values = DeviceSettings::values(cx);
-        let (range, follows) = if index == 0 {
-            (MAIN_FONT_RANGE, false)
-        } else {
-            (SUB_FONT_RANGE, true)
-        };
-        let current = match values.get(key).and_then(Value::as_f64) {
-            Some(v) => v,
-            None if index == 0 => chat_look::DEFAULT_FONT_SIZE as f64,
-            None => 0.,
-        };
-        let next = step_number(
-            current,
-            if up { 1. } else { -1. },
-            (range.0 as f64, range.1 as f64),
-            follows,
-        );
-        self.save(key, json!(next as i64), cx);
+    pub fn set_font_size(&mut self, index: usize, size: i64, cx: &mut Cx) {
+        self.save(WINDOW_KEYS[index].font_size, json!(size), cx);
     }
 
-    pub fn step_opacity(&mut self, index: usize, up: bool, cx: &mut Cx) {
-        let current = chat_look::window_look(&DeviceSettings::values(cx), index).opacity as f64;
-        let next = step_number(
-            (current * 100.).round() / 100.,
-            if up { 0.05 } else { -0.05 },
-            (OPACITY_RANGE.0 as f64, OPACITY_RANGE.1 as f64),
-            false,
-        );
-        self.save(WINDOW_KEYS[index].opacity, json!(next), cx);
+    pub fn set_opacity(&mut self, index: usize, opacity: f64, cx: &mut Cx) {
+        self.save(WINDOW_KEYS[index].opacity, json!(opacity), cx);
     }
 
-    pub fn step_size(&mut self, index: usize, height: bool, up: bool, cx: &mut Cx) {
-        let look = chat_look::window_look(&DeviceSettings::values(cx), index);
-        let (current, range, key) = if height {
-            (look.height, HEIGHT_RANGE, WINDOW_KEYS[index].height)
-        } else {
-            (look.width, WIDTH_RANGE, WINDOW_KEYS[index].width)
-        };
-        let next = step_number(
-            current as f64,
-            if up { 10. } else { -10. },
-            (range.0 as f64, range.1 as f64),
-            false,
-        );
-        self.save(key, json!(next as i64), cx);
+    pub fn set_size(&mut self, index: usize, height: bool, size: f64, cx: &mut Cx) {
+        let keys = &WINDOW_KEYS[index];
+        let key = if height { keys.height } else { keys.width };
+        self.save(key, json!(size.round() as i64), cx);
     }
 
     pub fn set_color(&mut self, slot: ColorSlot, hex: &str, cx: &mut Cx) {
@@ -226,34 +191,55 @@ impl ChatLookEditor {
     }
 }
 
-fn stepper(
-    id: &str,
-    value: impl Into<SharedString>,
-    minus: impl Fn(&mut ChatLookEditor, &mut Cx) + 'static,
-    plus: impl Fn(&mut ChatLookEditor, &mut Cx) + 'static,
+/// 창별 크기 적는 칸
+fn size_box(
+    index: usize,
+    height: bool,
+    value: f64,
+    (min, max): (f64, f64),
     cx: &mut Cx,
-) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(4.))
-        .child(
-            button(SharedString::from(format!("{id}-minus")), "−", false)
-                .on_click(cx.listener(move |this, _, _, cx| minus(this, cx)))
-                .test_support(),
+) -> NumberBox {
+    let view = cx.entity();
+    let name = if height { "height" } else { "width" };
+    NumberBox::new(
+        SharedString::from(format!("{name}-{index}")),
+        value,
+        (min, max, 10.),
+        move |v, _, cx| view.update(cx, |this, cx| this.set_size(index, height, v, cx)),
+    )
+    .unit("px")
+}
+
+/// 메인은 막대, 보조는 "메인 크기 따르기"가 든 고르기 칸 (원본과 같다)
+fn font_size_control(index: usize, shown: f64, own: f64, cx: &mut Cx) -> AnyElement {
+    if index == 0 {
+        let view = cx.entity();
+        let range = (MAIN_FONT_RANGE.0 as f64, MAIN_FONT_RANGE.1 as f64, 1.);
+        return RangeBar::new("range-font-size-0", shown, range, move |v, _, cx| {
+            view.update(cx, |this, cx| this.set_font_size(0, v as i64, cx))
+        })
+        .text(|v| format!("{v}px"))
+        .into_any_element();
+    }
+    let sizes = std::iter::once(0).chain(SUB_FONT_RANGE.0 as i64..=SUB_FONT_RANGE.1 as i64);
+    sizes
+        .fold(
+            Select::new(SharedString::from(format!("font-size-{index}"))).width(170.),
+            |s, n| {
+                let label = if n == 0 {
+                    "메인 크기 따르기".to_string()
+                } else {
+                    format!("{n}px")
+                };
+                s.option(
+                    SharedString::from(format!("font-size-{index}-{n}")),
+                    label,
+                    own as i64 == n,
+                    cx.listener(move |this, _, _, cx| this.set_font_size(index, n, cx)),
+                )
+            },
         )
-        .child(
-            div()
-                .min_w(px(64.))
-                .text_size(px(12.))
-                .text_center()
-                .child(value.into()),
-        )
-        .child(
-            button(SharedString::from(format!("{id}-plus")), "+", false)
-                .on_click(cx.listener(move |this, _, _, cx| plus(this, cx)))
-                .test_support(),
-        )
+        .into_any_element()
 }
 
 const WINDOW_NAMES: [&str; 3] = ["메인", "보조 1", "보조 2"];
@@ -331,11 +317,6 @@ impl Render for ChatLookEditor {
                     .get(keys.font_size)
                     .and_then(Value::as_f64)
                     .unwrap_or(0.);
-                let size_label = if i > 0 && own_size <= 0. {
-                    "메인 크기 따르기".to_string()
-                } else {
-                    format!("{}px", w.font_size as i64)
-                };
                 div()
                     .flex()
                     .flex_col()
@@ -346,26 +327,27 @@ impl Render for ChatLookEditor {
                             .font_weight(FontWeight::BOLD)
                             .child(WINDOW_NAMES[i]),
                     )
-                    .child(div().flex().flex_wrap().gap(px(4.)).children(
-                        choices.into_iter().enumerate().map(|(j, (key, label))| {
-                            button(
-                                SharedString::from(format!("font-{i}-{j}")),
-                                label,
-                                key == own,
-                            )
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| this.choose_font(i, &key, cx)),
-                            )
-                            .test_support()
-                        }),
-                    ))
-                    .child(stepper(
-                        &format!("font-size-{i}"),
-                        size_label,
-                        move |this, cx| this.step_font_size(i, false, cx),
-                        move |this, cx| this.step_font_size(i, true, cx),
-                        cx,
-                    ))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(12.))
+                            .child(choices.into_iter().enumerate().fold(
+                                Select::new(SharedString::from(format!("font-{i}"))).width(220.),
+                                |s, (j, (key, label))| {
+                                    let on = key == own;
+                                    s.option(
+                                        SharedString::from(format!("font-{i}-{j}")),
+                                        label,
+                                        on,
+                                        cx.listener(move |this, _, _, cx| {
+                                            this.choose_font(i, &key, cx)
+                                        }),
+                                    )
+                                },
+                            ))
+                            .child(font_size_control(i, w.font_size as f64, own_size, cx)),
+                    )
                     .child(
                         div()
                             .p(px(8.))
@@ -383,6 +365,13 @@ impl Render for ChatLookEditor {
         let size_rows: Vec<Div> = (0..3)
             .map(|i| {
                 let w = &look.windows[i];
+                let view = cx.entity();
+                let opacity = (f64::from(w.opacity) * 100.).round() / 100.;
+                let range = (
+                    (f64::from(OPACITY_RANGE.0) * 100.).round() / 100.,
+                    (f64::from(OPACITY_RANGE.1) * 100.).round() / 100.,
+                    0.05,
+                );
                 div()
                     .flex()
                     .flex_wrap()
@@ -396,27 +385,29 @@ impl Render for ChatLookEditor {
                             .child(WINDOW_NAMES[i]),
                     )
                     .child(note("불투명도"))
-                    .child(stepper(
-                        &format!("opacity-{i}"),
-                        format!("{}%", (w.opacity * 100.).round() as i64),
-                        move |this, cx| this.step_opacity(i, false, cx),
-                        move |this, cx| this.step_opacity(i, true, cx),
-                        cx,
-                    ))
+                    .child(
+                        RangeBar::new(
+                            SharedString::from(format!("range-opacity-{i}")),
+                            opacity,
+                            range,
+                            move |v, _, cx| view.update(cx, |this, cx| this.set_opacity(i, v, cx)),
+                        )
+                        .text(|v| format!("{}%", (v * 100.).round())),
+                    )
                     .child(note("가로"))
-                    .child(stepper(
-                        &format!("width-{i}"),
-                        format!("{}px", w.width as i64),
-                        move |this, cx| this.step_size(i, false, false, cx),
-                        move |this, cx| this.step_size(i, false, true, cx),
+                    .child(size_box(
+                        i,
+                        false,
+                        w.width as f64,
+                        (WIDTH_RANGE.0 as f64, WIDTH_RANGE.1 as f64),
                         cx,
                     ))
                     .child(note("세로"))
-                    .child(stepper(
-                        &format!("height-{i}"),
-                        format!("{}px", w.height as i64),
-                        move |this, cx| this.step_size(i, true, false, cx),
-                        move |this, cx| this.step_size(i, true, true, cx),
+                    .child(size_box(
+                        i,
+                        true,
+                        w.height as f64,
+                        (HEIGHT_RANGE.0 as f64, HEIGHT_RANGE.1 as f64),
                         cx,
                     ))
             })

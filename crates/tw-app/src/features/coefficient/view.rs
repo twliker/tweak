@@ -11,7 +11,7 @@ use tw_core::tools::coefficient::{
 use super::{CoefficientView, Modal};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, icon, note};
+use crate::widgets::{Select, button, card, icon, note};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, CoefficientView>;
@@ -68,16 +68,14 @@ const COEFF_W: f32 = 96.;
 
 fn presets_bar(view: &CoefficientView, window: &mut Window, cx: &mut Cx) -> Div {
     let _ = window;
-    let mut chips = div().flex().flex_wrap().gap(px(5.)).flex_1();
+    let mut presets = Select::new("preset").color(tw::INDIGO_500).width(220.);
     for (id, name) in view.presets.entries() {
-        let active = id == view.presets.current;
         let target = id.clone();
-        chips = chips.child(
-            chip(sid("preset", &id), name, active)
-                .on_click(
-                    cx.listener(move |this, _, window, cx| this.switch_preset(&target, window, cx)),
-                )
-                .test_support(),
+        presets = presets.option(
+            sid("preset", &id),
+            name,
+            id == view.presets.current,
+            cx.listener(move |this, _, window, cx| this.switch_preset(&target, window, cx)),
         );
     }
     div()
@@ -85,7 +83,7 @@ fn presets_bar(view: &CoefficientView, window: &mut Window, cx: &mut Cx) -> Div 
         .items_center()
         .gap(px(8.))
         .child(note("계산 프리셋"))
-        .child(chips)
+        .child(presets)
         .child(
             button("preset-add", "추가", true)
                 .on_click(cx.listener(|this, _, window, cx| this.ask(Modal::Add, window, cx)))
@@ -134,15 +132,14 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                 .child(div().w(px(72.)).child(Input::new(state).small())),
         );
     }
-    let mut buffs = div().flex().flex_wrap().gap(px(5.));
+    let mut buffs = Select::new("buff").color(tw::INDIGO_500).width(150.);
     for (id, name) in &view.buffs {
         let value = id.clone();
-        buffs = buffs.child(
-            chip(sid("buff", id), name.clone(), view.form.buff_preset == *id)
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.set_buff_preset(value.clone(), cx)),
-                )
-                .test_support(),
+        buffs = buffs.option(
+            sid("buff", id),
+            name.clone(),
+            view.form.buff_preset == *id,
+            cx.listener(move |this, _, _, cx| this.set_buff_preset(value.clone(), cx)),
         );
     }
     let info = view.show_buff_info && !out.buff_lines.is_empty();
@@ -206,14 +203,18 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
 }
 
 fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
-    let mut cores = div().flex().gap(px(4.));
+    let mut cores = Select::new("core")
+        .color(tw::INDIGO_500)
+        .text(tw::PINK_400)
+        .width(120.);
     for (id, label) in CORES {
         let active =
             view.form.main_core == id || (view.form.main_core.is_empty() && id == "eclipse");
-        cores = cores.child(
-            chip(sid("core", id), label, active)
-                .on_click(cx.listener(move |this, _, _, cx| this.set_core(id, cx)))
-                .test_support(),
+        cores = cores.option(
+            sid("core", id),
+            label,
+            active,
+            cx.listener(move |this, _, _, cx| this.set_core(id, cx)),
         );
     }
     let big = |id: &'static str, text: String, color: u32| {

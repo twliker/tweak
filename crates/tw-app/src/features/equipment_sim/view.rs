@@ -10,42 +10,13 @@ use tw_core::tools::equipment_sim::{
 
 use super::{EquipmentSimView, Tab};
 use crate::theme::{alpha, tw};
-use crate::widgets::{card, icon, note, switch};
+use crate::widgets::{Select, card, icon, note, switch};
 use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, EquipmentSimView>;
 
 fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
     SharedString::from(format!("{prefix}-{id}"))
-}
-
-fn chip(
-    id: SharedString,
-    label: impl Into<SharedString>,
-    active: bool,
-    enabled: bool,
-) -> Stateful<Div> {
-    div()
-        .id(id)
-        .px(px(9.))
-        .py(px(4.))
-        .rounded(px(7.))
-        .border_1()
-        .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
-        .when(enabled, |d| d.cursor_pointer())
-        .when(!enabled, |d| d.opacity(0.45))
-        .when(active, |d| {
-            d.bg(alpha(tw::INDIGO_500, 0.28))
-                .border_color(alpha(tw::INDIGO_400, 0.6))
-                .text_color(rgb(tw::INDIGO_300))
-        })
-        .when(!active, |d| {
-            d.border_color(alpha(tw::WHITE, 0.1))
-                .text_color(rgb(tw::SLATE_400))
-                .when(enabled, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.06))))
-        })
-        .child(label.into())
 }
 
 fn section_title(icon_name: &str, text: &str, color: u32) -> Div {
@@ -68,14 +39,38 @@ fn label_text(text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 
-/// 이름과 고르기 줄
-fn option_row(label: impl Into<SharedString>, chips: Vec<AnyElement>) -> Div {
+/// 고르기 칸에 들어갈 선택지 하나
+type Pick = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type Choice = (SharedString, SharedString, bool, Pick);
+
+fn choice(
+    id: SharedString,
+    label: impl Into<SharedString>,
+    on: bool,
+    pick: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Choice {
+    (id, label.into(), on, Box::new(pick))
+}
+
+/// 이름과 고르기 칸
+fn option_row(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    choices: Vec<Choice>,
+    enabled: bool,
+) -> Div {
+    let select = choices.into_iter().fold(
+        Select::new(id).color(tw::INDIGO_500).disabled(!enabled),
+        |s, (id, label, on, pick)| s.option(id, label, on, pick),
+    );
     div()
+        .flex_1()
+        .min_w(px(180.))
         .flex()
         .flex_col()
         .gap(px(5.))
         .child(label_text(label))
-        .child(div().flex().flex_wrap().gap(px(5.)).children(chips))
+        .child(select)
 }
 
 fn badge(id: &'static str, text: String, color: u32) -> impl IntoElement + use<> {
@@ -132,15 +127,15 @@ fn currency_row(
     let chips = [Currency::Seed, Currency::Elso]
         .into_iter()
         .map(|c| {
-            chip(sid(prefix, c.key()), c.option_label(), current == c, true)
-                .on_click(
-                    cx.listener(move |this, _, window, cx| this.edit(window, cx, |f| set(f, c))),
-                )
-                .test_support()
-                .into_any_element()
+            choice(
+                sid(prefix, c.key()),
+                c.option_label(),
+                current == c,
+                cx.listener(move |this, _, window, cx| this.edit(window, cx, |f| set(f, c))),
+            )
         })
         .collect();
-    option_row("수수료 지불 재화", chips)
+    option_row(prefix, "수수료 지불 재화", chips, true)
 }
 
 /// 결과 칸 하나 (제목, 큰 값, 작은 값들)
@@ -243,44 +238,50 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
     let res = e.view();
     let cur = (0..20)
         .map(|i| {
-            chip(sid("cur", i), format!("{i}강"), e.current == i, true)
-                .on_click(cx.listener(move |this, _, window, cx| {
+            choice(
+                sid("cur", i),
+                format!("{i}강"),
+                e.current == i,
+                cx.listener(move |this, _, window, cx| {
                     this.edit(window, cx, |f| f.enhance.set_current(i))
-                }))
-                .test_support()
-                .into_any_element()
+                }),
+            )
         })
         .collect();
     let target = (1..=20)
         .map(|i| {
-            chip(sid("target", i), format!("{i}강"), e.target == i, true)
-                .on_click(cx.listener(move |this, _, window, cx| {
+            choice(
+                sid("target", i),
+                format!("{i}강"),
+                e.target == i,
+                cx.listener(move |this, _, window, cx| {
                     this.edit(window, cx, |f| f.enhance.set_target(i))
-                }))
-                .test_support()
-                .into_any_element()
+                }),
+            )
         })
         .collect();
     let mut options = div()
         .flex()
-        .flex_col()
+        .flex_wrap()
         .gap(px(10.))
-        .child(option_row("현재 단계", cur))
-        .child(option_row("목표 단계", target));
+        .child(option_row("current", "현재 단계", cur, true))
+        .child(option_row("goal", "목표 단계", target, true));
     if e.no_penalty {
         let rates = NO_PENALTY_RATES
             .iter()
             .enumerate()
             .map(|(i, r)| {
-                chip(sid("rate", i), r.2, e.rate == i, true)
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                choice(
+                    sid("rate", i),
+                    r.2,
+                    e.rate == i,
+                    cx.listener(move |this, _, window, cx| {
                         this.edit(window, cx, |f| f.enhance.rate = i)
-                    }))
-                    .test_support()
-                    .into_any_element()
+                    }),
+                )
             })
             .collect();
-        options = options.child(option_row("강화권 확률", rates));
+        options = options.child(option_row("rate", "강화권 확률", rates, true));
     } else {
         let lucky = (0..=5)
             .map(|n| {
@@ -289,12 +290,14 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 } else {
                     format!("{n}개 (+{n}%p)")
                 };
-                chip(sid("lucky", n), label, e.lucky == n, true)
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                choice(
+                    sid("lucky", n),
+                    label,
+                    e.lucky == n,
+                    cx.listener(move |this, _, window, cx| {
                         this.edit(window, cx, |f| f.enhance.lucky = n)
-                    }))
-                    .test_support()
-                    .into_any_element()
+                    }),
+                )
             })
             .collect();
         let talisman = (0..=5)
@@ -304,17 +307,24 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 } else {
                     format!("{n}개 (페널티 -{}%p)", n * 10)
                 };
-                chip(sid("talisman", n), label, e.talisman == n, true)
-                    .on_click(cx.listener(move |this, _, window, cx| {
+                choice(
+                    sid("talisman", n),
+                    label,
+                    e.talisman == n,
+                    cx.listener(move |this, _, window, cx| {
                         this.edit(window, cx, |f| f.enhance.talisman = n)
-                    }))
-                    .test_support()
-                    .into_any_element()
+                    }),
+                )
             })
             .collect();
         options = options
-            .child(option_row("장비 강화 행운석", lucky))
-            .child(option_row("장비 강화 부적 (7강~)", talisman));
+            .child(option_row("lucky", "장비 강화 행운석", lucky, true))
+            .child(option_row(
+                "talisman",
+                "장비 강화 부적 (7강~)",
+                talisman,
+                true,
+            ));
     }
     let no_penalty = e.no_penalty;
     let settings = card()
@@ -504,34 +514,36 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
     let c = &view.forms.enchant;
     let res = c.view();
     let custom = c.custom();
-    let mut presets: Vec<AnyElement> = vec![
-        chip(sid("preset", CUSTOM_PRESET), CUSTOM_LABEL, custom, true)
-            .on_click(cx.listener(|this, _, window, cx| {
-                this.edit(window, cx, |f| f.enchant.set_preset(CUSTOM_PRESET))
-            }))
-            .test_support()
-            .into_any_element(),
-    ];
+    let mut presets: Vec<Choice> = vec![choice(
+        sid("preset", CUSTOM_PRESET),
+        CUSTOM_LABEL,
+        custom,
+        cx.listener(|this, _, window, cx| {
+            this.edit(window, cx, |f| f.enchant.set_preset(CUSTOM_PRESET))
+        }),
+    )];
     for p in ENCHANT_PRESETS.iter().filter(|p| p.id != CUSTOM_PRESET) {
         let id = p.id;
-        presets.push(
-            chip(sid("preset", id), p.name, c.preset == id, true)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.edit(window, cx, |f| f.enchant.set_preset(id))
-                }))
-                .test_support()
-                .into_any_element(),
-        );
+        presets.push(choice(
+            sid("preset", id),
+            p.name,
+            c.preset == id,
+            cx.listener(move |this, _, window, cx| {
+                this.edit(window, cx, |f| f.enchant.set_preset(id))
+            }),
+        ));
     }
     let stats = EnchantStat::ALL
         .iter()
         .map(|&s| {
-            chip(sid("stat", s.key()), s.label(), c.stat == s, true)
-                .on_click(cx.listener(move |this, _, window, cx| {
+            choice(
+                sid("stat", s.key()),
+                s.label(),
+                c.stat == s,
+                cx.listener(move |this, _, window, cx| {
                     this.edit(window, cx, |f| f.enchant.stat = s)
-                }))
-                .test_support()
-                .into_any_element()
+                }),
+            )
         })
         .collect();
     let scrolls = (0..=5)
@@ -541,14 +553,14 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             } else {
                 format!("{n}개 사용")
             };
-            chip(sid("scrolls", n), label, c.scrolls == n, custom)
-                .when(custom, |d| {
-                    d.on_click(cx.listener(move |this, _, window, cx| {
-                        this.edit(window, cx, |f| f.enchant.set_scrolls(n))
-                    }))
-                })
-                .test_support()
-                .into_any_element()
+            choice(
+                sid("scrolls", n),
+                label,
+                c.scrolls == n,
+                cx.listener(move |this, _, window, cx| {
+                    this.edit(window, cx, |f| f.enchant.set_scrolls(n))
+                }),
+            )
         })
         .collect();
     let settings = card()
@@ -564,13 +576,19 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 ))
                 .child(badge("enchant-badge", res.badge.clone(), tw::BLUE_400)),
         )
-        .child(option_row("주문서 종류 (공식 프리셋)", presets))
-        .child(option_row("대상 능력치", stats))
-        .child(
-            div()
-                .when(!custom, |d| d.opacity(0.5))
-                .child(option_row("인챈트 강화 주문서 (보조제)", scrolls)),
-        )
+        .child(option_row(
+            "preset",
+            "주문서 종류 (공식 프리셋)",
+            presets,
+            true,
+        ))
+        .child(option_row("stat", "대상 능력치", stats, true))
+        .child(div().flex().child(option_row(
+            "scrolls",
+            "인챈트 강화 주문서 (보조제)",
+            scrolls,
+            custom,
+        )))
         .child(
             div()
                 .flex()
@@ -642,12 +660,14 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
     let kinds = IncryptType::ALL
         .iter()
         .map(|&k| {
-            chip(sid("kind", k.key()), k.info().option, i.kind == k, true)
-                .on_click(cx.listener(move |this, _, window, cx| {
+            choice(
+                sid("kind", k.key()),
+                k.info().option,
+                i.kind == k,
+                cx.listener(move |this, _, window, cx| {
                     this.edit(window, cx, |f| f.incrypt.set_kind(k))
-                }))
-                .test_support()
-                .into_any_element()
+                }),
+            )
         })
         .collect();
     let guide = div()
@@ -698,7 +718,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 ))
                 .child(badge("incrypt-badge", res.badge.clone(), tw::RED_300)),
         )
-        .child(option_row("인크립트 종류", kinds))
+        .child(option_row("kind", "인크립트 종류", kinds, true))
         .child(
             div()
                 .flex()

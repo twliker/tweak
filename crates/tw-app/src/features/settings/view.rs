@@ -13,9 +13,12 @@ use crate::app_settings::AppSettings;
 use crate::device_settings::DeviceSettings;
 use crate::game_model::GameModelHandle;
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, heading, icon, note, switch};
+use crate::widgets::{NumberBox, RangeBar, Select, button, card, heading, icon, note, switch};
 
 type Cx<'a> = Context<'a, SettingsView>;
+
+/// 이 칸 수까지는 막대로 고른다.
+const BAR_STEPS: f64 = 40.;
 
 /// 빠른 검색 칸과 결과 (기존 `settings-quick-search`).
 fn search_box(view: &SettingsView, cx: &mut Cx) -> Div {
@@ -392,30 +395,42 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
             }
             s.test_support().into_any_element()
         }
-        Kind::Number { unit, .. } => {
+        Kind::Number {
+            min,
+            max,
+            step,
+            unit,
+            ..
+        } => {
             let current = f.current(&values);
-            let mut dec = button(SharedString::from(format!("dec-{key}")), "−", false);
-            let mut inc = button(SharedString::from(format!("inc-{key}")), "+", false);
-            if enabled {
-                dec = dec.on_click(cx.listener(move |this, _, _, cx| this.step(key, false, cx)));
-                inc = inc.on_click(cx.listener(move |this, _, _, cx| this.step(key, true, cx)));
-            }
+            let now = current.as_f64().unwrap_or(min);
+            let view = cx.entity();
+            let commit = move |v: f64, _: &mut Window, cx: &mut App| {
+                view.update(cx, |this, cx| this.set_number(key, v, cx));
+            };
+            // 칸 수가 적은 값은 막대로, 넓은 값은 직접 적는 칸으로 (원본의 range·number와 같다)
+            let editor = if (max - min) / step <= BAR_STEPS {
+                let step = if key.contains("olume") { 1. } else { step };
+                RangeBar::new(
+                    SharedString::from(format!("range-{key}")),
+                    now,
+                    (min, max, step),
+                    commit,
+                )
+                .text(move |v| format_number(&serde_json::json!(v), unit))
+                .disabled(!enabled)
+                .into_any_element()
+            } else {
+                NumberBox::new(key, now, (min, max, step), commit)
+                    .unit(unit)
+                    .disabled(!enabled)
+                    .into_any_element()
+            };
             div()
                 .flex()
                 .items_center()
                 .gap(px(6.))
-                .when(!enabled, |d| d.opacity(0.4))
-                .child(dec.test_support())
-                .child(
-                    div()
-                        .id(SharedString::from(format!("value-{key}")))
-                        .min_w(px(90.))
-                        .text_center()
-                        .text_size(px(13.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(format_number(&current, unit)),
-                )
-                .child(inc.test_support())
+                .child(editor)
                 .when(key.starts_with("volume") || key.ends_with("Volume"), |d| {
                     let muted = current.as_f64() == Some(0.);
                     let mut b = button(
@@ -437,57 +452,47 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
         }
         Kind::Choice { options, .. } => {
             let current = f.current(&values);
-            let mut list = div().flex().flex_wrap().gap(px(6.));
+            let mut select = Select::new(SharedString::from(format!("select-{key}")))
+                .width(240.)
+                .disabled(!enabled);
             for (value, label) in options {
                 let value: &'static str = value;
-                let mut b = button(
+                select = select.option(
                     SharedString::from(format!("choice-{key}-{value}")),
                     *label,
                     current.as_str() == Some(value),
+                    cx.listener(move |this, _, _, cx| this.choose(key, value, cx)),
                 );
-                if enabled {
-                    b = b.on_click(cx.listener(move |this, _, _, cx| this.choose(key, value, cx)));
-                }
-                list = list.child(b.test_support());
             }
-            list.into_any_element()
+            select.into_any_element()
         }
         Kind::NumberChoice { options, .. } => {
             let current = f.current(&values).as_i64();
-            let mut list = div().flex().flex_wrap().gap(px(6.));
+            let mut select = Select::new(SharedString::from(format!("select-{key}")))
+                .width(240.)
+                .disabled(!enabled);
             // 목록에 없는 값(기존 앱에서 직접 적은 일수)은 따로 보인다.
             if let Some(v) = current.filter(|v| !options.iter().any(|(k, _)| k == v)) {
-                list = list.child(
-                    button(
-                        SharedString::from(format!("choice-{key}-{v}")),
-                        format!("{v}일 (가져온 값)"),
-                        true,
-                    )
-                    .test_support(),
+                select = select.option(
+                    SharedString::from(format!("choice-{key}-{v}")),
+                    format!("{v}일 (가져온 값)"),
+                    true,
+                    |_, _, _| {},
                 );
             }
             for (value, label) in options {
                 let value: i64 = *value;
-                let mut b = button(
+                select = select.option(
                     SharedString::from(format!("choice-{key}-{value}")),
                     *label,
                     current == Some(value),
+                    cx.listener(move |this, _, _, cx| this.choose_number(key, value, cx)),
                 );
-                if enabled {
-                    b = b.on_click(
-                        cx.listener(move |this, _, _, cx| this.choose_number(key, value, cx)),
-                    );
-                }
-                list = list.child(b.test_support());
             }
-            list.into_any_element()
+            select.into_any_element()
         }
-        Kind::Sound { .. } => sound_control(view, f, &values, enabled, cx).into_any_element(),
+        Kind::Sound { .. } => sound_control(f, &values, enabled, cx).into_any_element(),
     };
-    let vertical = matches!(
-        f.kind,
-        Kind::Choice { .. } | Kind::NumberChoice { .. } | Kind::Sound { .. }
-    );
     let text = div()
         .flex()
         .flex_col()
@@ -500,26 +505,16 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
             f.scope == Scope::Device && view.tab_has_both_scopes(),
             |d| d.child(note("이 PC에만 적용")),
         );
-    if vertical {
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(6.))
-            .child(text)
-            .child(control)
-    } else {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(12.))
-            .child(text)
-            .child(control)
-    }
+    div()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .child(text)
+        .child(control)
 }
 
-/// 알림음 고르기: 지금 고른 이름 단추(누르면 목록)와 미리듣기.
+/// 알림음 고르기 칸과 미리듣기.
 fn sound_control(
-    view: &SettingsView,
     f: &'static Field,
     values: &serde_json::Map<String, serde_json::Value>,
     enabled: bool,
@@ -537,53 +532,36 @@ fn sound_control(
     } else {
         sound_name(&list, &current)
     };
-    let mut select = button(
-        SharedString::from(format!("sound-{key}")),
-        format!("{name} ▾"),
-        false,
-    );
     let mut preview = button(
         SharedString::from(format!("preview-{key}")),
         "▶ 미리듣기",
         false,
     );
     if enabled {
-        select =
-            select.on_click(cx.listener(move |this, _, _, cx| this.toggle_sound_list(key, cx)));
         preview = preview.on_click(cx.listener(move |this, _, _, cx| this.preview_sound(key, cx)));
     }
     let options = std::iter::once((NO_SOUND.to_string(), NONE_LABEL.to_string()))
         .chain(list.into_iter().map(|s| (s.file, s.name)));
+    let mut select = Select::new(SharedString::from(format!("sound-{key}")))
+        .width(200.)
+        .placeholder(name)
+        .disabled(!enabled);
+    for (i, (file, label)) in options.enumerate() {
+        let on = file == current;
+        select = select.option(
+            SharedString::from(format!("sound-{key}-{i}")),
+            label,
+            on,
+            cx.listener(move |this, _, _, cx| this.choose_sound(key, &file, cx)),
+        );
+    }
     div()
         .flex()
-        .flex_col()
+        .flex_none()
+        .items_center()
         .gap(px(6.))
-        .when(!enabled, |d| d.opacity(0.4))
-        .child(
-            div()
-                .flex()
-                .gap(px(6.))
-                .child(select.test_support())
-                .child(preview.test_support()),
-        )
-        .when(view.sound_open == Some(key), |d| {
-            d.child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(6.))
-                    .children(options.enumerate().map(|(i, (file, label))| {
-                        let on = file == current;
-                        button(SharedString::from(format!("sound-{key}-{i}")), label, on)
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| {
-                                    this.choose_sound(key, &file, cx)
-                                }),
-                            )
-                            .test_support()
-                    })),
-            )
-        })
+        .child(select)
+        .child(preview.when(!enabled, |d| d.opacity(0.4)).test_support())
 }
 
 /// 에토스 화살표 미리보기 (기존 "화면 미리보기")

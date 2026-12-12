@@ -1015,15 +1015,12 @@ impl Field {
         self.current(values).as_bool() == Some(true)
     }
 
-    /// 한 칸 올리거나 내린 값 (범위 안으로 맞춘다). 숫자 항목이 아니면 `None`.
-    pub fn stepped(&self, values: &Map<String, Value>, up: bool) -> Option<Value> {
-        let Kind::Number { min, max, step, .. } = self.kind else {
+    /// 숫자 항목에 적을 값 (범위 안으로)
+    pub fn number(&self, value: f64) -> Option<Value> {
+        let Kind::Number { min, max, .. } = self.kind else {
             return None;
         };
-        let now = self.current(values).as_f64()?;
-        let next = if up { now + step } else { now - step };
-        let next = (next / step).round() * step;
-        Some(number_value(next.clamp(min, max)))
+        Some(number_value(value.clamp(min, max)))
     }
 }
 
@@ -1079,8 +1076,8 @@ mod tests {
         let mut v = Map::new();
         assert_eq!(f.current(&v), json!(60.0));
         v.insert("xpAutoPauseSeconds".into(), json!(300));
-        assert_eq!(f.stepped(&v, true), Some(json!(300)));
-        assert_eq!(f.stepped(&v, false), Some(json!(290)));
+        assert_eq!(f.number(900.), Some(json!(300)));
+        assert_eq!(f.number(290.), Some(json!(290)));
         // 범위 밖이거나 모양이 틀린 값은 기본값으로 본다.
         v.insert("xpAutoPauseSeconds".into(), json!(5));
         assert_eq!(f.current(&v), json!(60.0));

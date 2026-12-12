@@ -15,7 +15,7 @@ use crate::app_settings::AppSettings;
 use crate::device_settings::DeviceSettings;
 use crate::features::today_summary::{DEFAULT_POSITION, ID};
 use crate::theme::tw;
-use crate::widgets::{button, heading, note, switch};
+use crate::widgets::{RangeBar, button, heading, note, switch};
 
 pub struct TodaySummaryEditor {
     /// 가로·세로 자리
@@ -120,10 +120,9 @@ impl TodaySummaryEditor {
         self.set(key, json!(!on), cx);
     }
 
-    pub fn step_opacity(&mut self, by: i32, cx: &mut Cx) {
-        let now = opacity_percent(DeviceSettings::get(cx, OPACITY_KEY).as_ref());
-        let next = (now + by).clamp(OPACITY_RANGE.0, OPACITY_RANGE.1);
-        self.set(OPACITY_KEY, json!(f64::from(next) / 100.), cx);
+    pub fn set_opacity(&mut self, percent: f64, cx: &mut Cx) {
+        let percent = (percent.round() as i32).clamp(OPACITY_RANGE.0, OPACITY_RANGE.1);
+        self.set(OPACITY_KEY, json!(f64::from(percent) / 100.), cx);
     }
 }
 
@@ -186,27 +185,16 @@ impl Render for TodaySummaryEditor {
             .child(row(
                 "HUD 기본 불투명도",
                 "20%에서 100%까지 5%씩 바꿉니다.",
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(4.))
-                    .child(
-                        button("today-opacity-minus", "−", false)
-                            .on_click(cx.listener(|this, _, _, cx| this.step_opacity(-5, cx)))
-                            .test_support(),
-                    )
-                    .child(
-                        div()
-                            .min_w(px(52.))
-                            .text_center()
-                            .text_size(px(12.))
-                            .child(format!("{percent}%")),
-                    )
-                    .child(
-                        button("today-opacity-plus", "+", false)
-                            .on_click(cx.listener(|this, _, _, cx| this.step_opacity(5, cx)))
-                            .test_support(),
-                    ),
+                RangeBar::new(
+                    "range-today-opacity",
+                    f64::from(percent),
+                    (f64::from(OPACITY_RANGE.0), f64::from(OPACITY_RANGE.1), 5.),
+                    {
+                        let view = cx.entity();
+                        move |v, _, cx| view.update(cx, |this, cx| this.set_opacity(v, cx))
+                    },
+                )
+                .text(|v| format!("{v}%")),
             ))
             .child(
                 div()

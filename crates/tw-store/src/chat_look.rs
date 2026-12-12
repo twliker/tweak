@@ -276,20 +276,6 @@ impl ChatLook {
     }
 }
 
-/// 값 하나를 범위 안에서 `step`만큼 올리거나 내린 값. 보조 창 글자 크기는 최소값 아래로 내리면 0(메인 따르기),
-/// 0에서 올리면 최소값이다.
-pub fn step_number(current: f64, step: f64, range: (f64, f64), zero_follows: bool) -> f64 {
-    if zero_follows && current <= 0. {
-        return if step > 0. { range.0 } else { 0. };
-    }
-    let next = current + step;
-    if zero_follows && next < range.0 {
-        return 0.;
-    }
-    // 0.05 단위 불투명도의 부동소수 오차를 없앤다.
-    ((next.clamp(range.0, range.1)) * 100.).round() / 100.
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -365,15 +351,5 @@ mod tests {
         let l = chat_look(&v);
         assert_eq!(l.nickname_color("team"), Some("#abcdef"));
         assert_eq!(l.nickname_color("general"), Some(NICKNAME_DEFAULT));
-    }
-
-    #[test]
-    fn stepping_values() {
-        assert_eq!(step_number(0.8, 0.05, (0.2, 1.0), false), 0.85);
-        assert_eq!(step_number(1.0, 0.05, (0.2, 1.0), false), 1.0);
-        assert_eq!(step_number(0.0, 1., (12., 28.), true), 12.);
-        assert_eq!(step_number(12.0, -1., (12., 28.), true), 0.);
-        assert_eq!(step_number(0.0, -1., (12., 28.), true), 0.);
-        assert_eq!(step_number(450., 10., (300., 1200.), false), 460.);
     }
 }

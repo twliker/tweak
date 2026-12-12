@@ -11,7 +11,7 @@ use tw_core::xp_display::js_locale_digits;
 use super::{Confirm, EclipseField, EvolutionView, input_number};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, heading, icon, note};
+use crate::widgets::{Select, button, card, heading, icon, note};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, EvolutionView>;
@@ -83,20 +83,22 @@ fn selector(view: &EvolutionView, cx: &mut Cx) -> Div {
         );
     }
     let chain = view.chain().to_vec();
-    let mut from_row = div().flex().flex_wrap().gap(px(5.));
+    let mut from = Select::new("from").color(tw::LIME_500).text(tw::LIME_400);
     for (i, name) in chain.iter().enumerate().take(chain.len().saturating_sub(1)) {
-        from_row = from_row.child(
-            chip(sid("from", i), name.clone(), view.from == i)
-                .on_click(cx.listener(move |this, _, window, cx| this.set_from(i, window, cx)))
-                .test_support(),
+        from = from.option(
+            sid("from", i),
+            name.clone(),
+            view.from == i,
+            cx.listener(move |this, _, window, cx| this.set_from(i, window, cx)),
         );
     }
-    let mut to_row = div().flex().flex_wrap().gap(px(5.));
+    let mut to = Select::new("to").color(tw::LIME_500).text(tw::LIME_400);
     for (i, name) in chain.iter().enumerate().skip(view.from + 1) {
-        to_row = to_row.child(
-            chip(sid("to", i), name.clone(), view.to == i)
-                .on_click(cx.listener(move |this, _, window, cx| this.set_to(i, window, cx)))
-                .test_support(),
+        to = to.option(
+            sid("to", i),
+            name.clone(),
+            view.to == i,
+            cx.listener(move |this, _, window, cx| this.set_to(i, window, cx)),
         );
     }
     card().child(options).child(
@@ -110,18 +112,18 @@ fn selector(view: &EvolutionView, cx: &mut Cx) -> Div {
                     .flex()
                     .flex_col()
                     .gap(px(6.))
-                    .child(note("진화 시작 단계"))
-                    .child(from_row),
+                    .child(note("EVOLUTION START"))
+                    .child(from),
             )
-            .child(icon("arrow-right", 16., tw::SLATE_500).mt(px(22.)))
+            .child(icon("arrow-right", 16., tw::LIME_400).mt(px(30.)))
             .child(
                 div()
                     .flex_1()
                     .flex()
                     .flex_col()
                     .gap(px(6.))
-                    .child(note("진화 목표 단계"))
-                    .child(to_row),
+                    .child(note("EVOLUTION TARGET"))
+                    .child(to),
             ),
     )
 }

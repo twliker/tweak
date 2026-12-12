@@ -1,5 +1,15 @@
 //! 여러 창이 함께 쓰는 작은 화면 조각 (단추·카드·제목·설명·켜기 칸·아이콘).
 
+mod number;
+mod select;
+mod slider;
+#[cfg(test)]
+pub mod testing;
+
+pub use number::NumberBox;
+pub use select::Select;
+pub use slider::RangeBar;
+
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 

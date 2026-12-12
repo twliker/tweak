@@ -8,7 +8,7 @@ use tw_core::tools::thesis_core::{self as core, Currency, Display, Region, STATE
 use super::ThesisCoreView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, icon, note};
+use crate::widgets::{Select, button, card, icon, note};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, ThesisCoreView>;
@@ -127,28 +127,35 @@ fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
         .child(labeled("강화 비용 할인율", discount))
 }
 
+/// 시작 단계와 목표 단계 고르기
 fn steps(view: &ThesisCoreView, cx: &mut Cx) -> Div {
-    let mut from_row = div().flex().flex_wrap().gap(px(5.));
+    let mut from = Select::new("from").color(tw::CYAN_400);
     for i in 0..STATE_COUNT - 1 {
-        from_row = from_row.child(
-            chip(sid("from", i), core::state_label(i), view.form.from == i)
-                .on_click(cx.listener(move |this, _, _, cx| this.set_from(i, cx)))
-                .test_support(),
+        from = from.option(
+            sid("from", i),
+            core::state_label(i),
+            view.form.from == i,
+            cx.listener(move |this, _, _, cx| this.set_from(i, cx)),
         );
     }
-    let mut to_row = div().flex().flex_wrap().gap(px(5.));
+    let mut to = Select::new("to").color(tw::CYAN_400);
     for i in 1..STATE_COUNT {
-        to_row = to_row.child(
-            chip(sid("to", i), core::state_label(i), view.form.to == i)
-                .on_click(cx.listener(move |this, _, _, cx| this.set_to(i, cx)))
-                .test_support(),
+        to = to.option(
+            sid("to", i),
+            core::state_label(i),
+            view.form.to == i,
+            cx.listener(move |this, _, _, cx| this.set_to(i, cx)),
         );
     }
     card()
-        .child(note("시작 단계"))
-        .child(from_row)
-        .child(note("목표 단계"))
-        .child(to_row)
+        .flex_row()
+        .items_center()
+        .gap(px(12.))
+        .child(note("시작 단계").flex_none())
+        .child(from)
+        .child(icon("arrow-right", 14., tw::CYAN_400))
+        .child(note("목표 단계").flex_none())
+        .child(to)
 }
 
 fn value(id: &'static str, text: String, color: u32, size: f32) -> impl IntoElement + use<> {

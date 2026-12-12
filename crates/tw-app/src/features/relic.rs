@@ -17,7 +17,7 @@ use tw_core::xp_display::js_locale_digits;
 
 use crate::feature::{Feature, FeatureId};
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, heading, icon, note};
+use crate::widgets::{Select, button, card, heading, note};
 use crate::window_frame::{framed, window_header};
 
 pub const ID: FeatureId = FeatureId("relic-calculator");
@@ -171,21 +171,19 @@ impl RelicView {
         }
     }
 
-    pub fn move_current(&mut self, delta: i64, cx: &mut Context<Self>) {
-        let next = (self.current as i64 + delta).clamp(0, STAGE_COUNT as i64 - 1) as usize;
-        self.current = next;
-        self.target = self.target.max(next);
+    pub fn set_current(&mut self, stage: usize, cx: &mut Context<Self>) {
+        self.current = stage.min(STAGE_COUNT - 1);
+        self.target = self.target.max(self.current);
         cx.notify();
     }
 
-    pub fn move_target(&mut self, delta: i64, cx: &mut Context<Self>) {
-        self.target = (self.target as i64 + delta)
-            .clamp(self.current as i64, STAGE_COUNT as i64 - 1) as usize;
+    pub fn set_target(&mut self, stage: usize, cx: &mut Context<Self>) {
+        self.target = stage.clamp(self.current, STAGE_COUNT - 1);
         cx.notify();
     }
 
-    pub fn move_difficulty(&mut self, delta: i64, cx: &mut Context<Self>) {
-        self.difficulty = (self.difficulty + delta).clamp(1, 20);
+    pub fn set_difficulty(&mut self, difficulty: i64, cx: &mut Context<Self>) {
+        self.difficulty = difficulty.clamp(1, 20);
         cx.notify();
     }
 
@@ -201,13 +199,8 @@ impl RelicView {
     }
 }
 
-fn stepper(
-    id: &'static str,
-    title: &'static str,
-    value: String,
-    cx: &mut Context<RelicView>,
-    on_move: fn(&mut RelicView, i64, &mut Context<RelicView>),
-) -> Div {
+/// 이름 아래 고르기 칸
+fn labeled(title: &'static str, select: Select) -> Div {
     div()
         .flex()
         .flex_col()
@@ -215,32 +208,7 @@ fn stepper(
         .flex_1()
         .min_w_0()
         .child(note(title))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(4.))
-                .child(
-                    button(SharedString::from(format!("{id}-prev")), "◀", false)
-                        .on_click(cx.listener(move |this, _, _, cx| on_move(this, -1, cx)))
-                        .test_support(),
-                )
-                .child(
-                    div()
-                        .id(SharedString::from(format!("{id}-value")))
-                        .flex_1()
-                        .text_center()
-                        .text_size(px(13.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(value)
-                        .test_support(),
-                )
-                .child(
-                    button(SharedString::from(format!("{id}-next")), "▶", false)
-                        .on_click(cx.listener(move |this, _, _, cx| on_move(this, 1, cx)))
-                        .test_support(),
-                ),
-        )
+        .child(select)
 }
 
 fn metric(label: &'static str, value: String, color: u32) -> Div {
@@ -335,19 +303,43 @@ impl RelicView {
         let (guide, probability) = relic::guide(&input);
         let cap = self.cap();
 
-        let mut sides = div().flex().gap(px(6.));
+        let mut sides = Select::new("side").color(tw::INDIGO_500);
         for (side, label) in [
             (Side::Right, "펜던트 (렐릭 오른쪽)"),
             (Side::Left, "브라이슬릿 (렐릭 왼쪽)"),
         ] {
-            sides = sides.child(
-                button(
-                    SharedString::from(format!("side-{}", side.key())),
-                    label,
-                    self.side == side,
-                )
-                .on_click(cx.listener(move |this, _, window, cx| this.set_side(side, window, cx)))
-                .test_support(),
+            sides = sides.option(
+                SharedString::from(format!("side-{}", side.key())),
+                label,
+                self.side == side,
+                cx.listener(move |this, _, window, cx| this.set_side(side, window, cx)),
+            );
+        }
+        let mut current = Select::new("current").color(tw::INDIGO_500);
+        let mut target = Select::new("target").color(tw::INDIGO_500);
+        for (i, stage) in stages.iter().enumerate() {
+            current = current.option(
+                ("current", i),
+                stage.label.clone(),
+                self.current == i,
+                cx.listener(move |this, _, _, cx| this.set_current(i, cx)),
+            );
+            if i >= self.current {
+                target = target.option(
+                    ("target", i),
+                    format!("{} MAX", stage.label),
+                    self.target == i,
+                    cx.listener(move |this, _, _, cx| this.set_target(i, cx)),
+                );
+            }
+        }
+        let mut difficulty = Select::new("difficulty").color(tw::INDIGO_500);
+        for n in 1..=20i64 {
+            difficulty = difficulty.option(
+                ("difficulty", n as usize),
+                format!("{n}단계"),
+                self.difficulty == n,
+                cx.listener(move |this, _, _, cx| this.set_difficulty(n, cx)),
             );
         }
 
@@ -423,47 +415,15 @@ impl RelicView {
             .bg(crate::theme::panel_glass())
             .text_color(crate::theme::text_primary())
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(icon("gem", 18., tw::INDIGO_400))
-                    .child(
-                        div()
-                            .text_size(px(17.))
-                            .font_weight(FontWeight::BOLD)
-                            .child("렐릭 강화"),
-                    ),
-            )
-            .child(
                 card()
-                    .child(note("렐릭 종류"))
-                    .child(sides)
                     .child(
                         div()
                             .flex()
                             .gap(px(12.))
-                            .child(stepper(
-                                "current",
-                                "현재 단계",
-                                stages[self.current].label.clone(),
-                                cx,
-                                RelicView::move_current,
-                            ))
-                            .child(stepper(
-                                "target",
-                                "목표 단계",
-                                format!("{} MAX", stages[self.target].label),
-                                cx,
-                                RelicView::move_target,
-                            ))
-                            .child(stepper(
-                                "difficulty",
-                                "성소 난이도",
-                                format!("{}단계", self.difficulty),
-                                cx,
-                                RelicView::move_difficulty,
-                            )),
+                            .child(labeled("렐릭 종류", sides))
+                            .child(labeled("현재 단계", current))
+                            .child(labeled("목표 단계", target))
+                            .child(labeled("성소 난이도", difficulty)),
                     )
                     .child(note(format!("현재 능력치 (능력치당 0~{cap})")))
                     .child(stats)
@@ -553,8 +513,17 @@ mod tests {
         cx.update_window(handle.into(), |_, window, cx| {
             for id in ids {
                 window.render_frame(cx);
-                window.click(*id, cx);
+                crate::widgets::testing::click(window, *id, cx);
             }
+            window.render_frame(cx);
+        })
+        .unwrap();
+    }
+
+    fn choose(cx: &mut TestAppContext, handle: WindowHandle<RelicView>, id: (&'static str, usize)) {
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            crate::widgets::testing::click(window, id, cx);
             window.render_frame(cx);
         })
         .unwrap();
@@ -586,22 +555,11 @@ mod tests {
             let c = v.expectation.clone().unwrap().unwrap();
             assert_eq!(c.successes, 125.0);
         });
-        click(
-            cx,
-            handle,
-            &["current-next", "current-next", "target-prev", "target-next"],
-        );
+        choose(cx, handle, ("current", 2));
+        choose(cx, handle, ("target", 3));
         view.read_with(cx, |v, _| assert_eq!((v.current, v.target), (2, 3)));
-        click(
-            cx,
-            handle,
-            &[
-                "current-prev",
-                "current-prev",
-                "current-prev",
-                "target-next",
-            ],
-        );
+        choose(cx, handle, ("current", 0));
+        choose(cx, handle, ("target", 4));
         view.read_with(cx, |v, _| assert_eq!((v.current, v.target), (0, 4)));
         // 능력치는 단계 MAX를 넘지 않는다.
         set_stat(cx, handle, &view, 0, "30");
@@ -615,9 +573,7 @@ mod tests {
             assert_eq!(v.tab, RelicTab::Expectation);
         });
         // 난이도 1에서 3단계 이상은 확률 0% 단계가 있어 계산할 수 없다.
-        for _ in 0..19 {
-            click(cx, handle, &["difficulty-prev"]);
-        }
+        choose(cx, handle, ("difficulty", 1));
         click(cx, handle, &["calculate"]);
         view.read_with(cx, |v, _| {
             assert_eq!(v.difficulty, 1);

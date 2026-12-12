@@ -1,0 +1,408 @@
+//! 원본의 `select`처럼 눌러서 목록을 펼치는 고르기 칸.
+//!
+//! 펼침 상태는 칸이 스스로 들고 있어 창은 선택지와 고른 뒤 할 일만 넘긴다.
+
+use std::rc::Rc;
+
+use gpui_kit::prelude::FluentBuilder as _;
+use gpui_kit::*;
+
+use super::icon;
+use crate::theme::{alpha, tw};
+
+type Pick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+struct SelectItem {
+    id: ElementId,
+    label: SharedString,
+    on: bool,
+    pick: Pick,
+}
+
+#[derive(IntoElement)]
+pub struct Select {
+    id: ElementId,
+    items: Vec<SelectItem>,
+    color: u32,
+    text: u32,
+    width: Option<f32>,
+    disabled: bool,
+    placeholder: SharedString,
+}
+
+struct SelectState {
+    open: bool,
+    cursor: usize,
+    bounds: Bounds<Pixels>,
+    focus: FocusHandle,
+    scroll: ScrollHandle,
+}
+
+impl Select {
+    pub fn new(id: impl Into<ElementId>) -> Self {
+        Self {
+            id: id.into(),
+            items: Vec::new(),
+            color: tw::PURPLE_500,
+            text: tw::SLATE_100,
+            width: None,
+            disabled: false,
+            placeholder: "선택".into(),
+        }
+    }
+
+    /// 선택지 하나. `on`이 참인 첫 선택지가 닫힌 칸에 보인다.
+    pub fn option(
+        mut self,
+        id: impl Into<ElementId>,
+        label: impl Into<SharedString>,
+        on: bool,
+        pick: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.items.push(SelectItem {
+            id: id.into(),
+            label: label.into(),
+            on,
+            pick: Rc::new(pick),
+        });
+        self
+    }
+
+    /// 고른 값·강조 색
+    pub fn color(mut self, color: u32) -> Self {
+        self.color = color;
+        self
+    }
+
+    /// 닫힌 칸의 글자 색
+    pub fn text(mut self, color: u32) -> Self {
+        self.text = color;
+        self
+    }
+
+    /// 고정 너비. 정하지 않으면 놓인 칸을 채운다.
+    pub fn width(mut self, width: f32) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    pub fn placeholder(mut self, text: impl Into<SharedString>) -> Self {
+        self.placeholder = text.into();
+        self
+    }
+}
+
+fn popup_id(id: &ElementId) -> SharedString {
+    SharedString::from(format!("{id}-popup"))
+}
+
+impl RenderOnce for Select {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let state = window.use_keyed_state(
+            SharedString::from(format!("{}-state", self.id)),
+            cx,
+            |_, cx| SelectState {
+                open: false,
+                cursor: 0,
+                bounds: Bounds::default(),
+                focus: cx.focus_handle(),
+                scroll: ScrollHandle::new(),
+            },
+        );
+        #[cfg(test)]
+        for (i, item) in self.items.iter().enumerate() {
+            super::testing::register(&self.id, i, &item.id);
+        }
+        let chosen = self.items.iter().position(|i| i.on);
+        let label = chosen
+            .map(|i| self.items[i].label.clone())
+            .unwrap_or(self.placeholder);
+        let (open, cursor, bounds) = {
+            let s = state.read(cx);
+            (s.open && !self.disabled, s.cursor, s.bounds)
+        };
+        let focus = state.read(cx).focus.clone();
+        let scroll = state.read(cx).scroll.clone();
+        let color = self.color;
+
+        let popup = open.then(|| {
+            let outside = state.clone();
+            let list = div()
+                .id(popup_id(&self.id))
+                .occlude()
+                .track_scroll(&scroll)
+                .min_w(bounds.size.width.max(px(80.)))
+                .max_w(px(420.))
+                .max_h(px(240.))
+                .overflow_y_scroll()
+                .p(px(4.))
+                .rounded(px(12.))
+                .bg(rgb(crate::theme::PANEL))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.12))
+                .shadow_lg()
+                .text_size(px(12.))
+                .on_mouse_down_out(move |e, _, cx| {
+                    outside.update(cx, |s, cx| {
+                        // 칸 자신을 다시 누른 것은 칸의 누름이 닫는다.
+                        if !s.bounds.contains(&e.position) {
+                            s.open = false;
+                            cx.notify();
+                        }
+                    });
+                })
+                .children(self.items.iter().enumerate().map(|(i, item)| {
+                    let state = state.clone();
+                    let pick = item.pick.clone();
+                    div()
+                        .id(item.id.clone())
+                        .px(px(10.))
+                        .py(px(7.))
+                        .rounded(px(8.))
+                        .cursor_pointer()
+                        .whitespace_nowrap()
+                        .text_color(rgb(if item.on { tw::WHITE } else { tw::SLATE_300 }))
+                        .when(item.on, |d| d.bg(alpha(color, 0.18)))
+                        .when(i == cursor, |d| d.bg(alpha(color, 0.28)))
+                        .hover(|s| s.bg(alpha(color, 0.28)).text_color(rgb(tw::WHITE)))
+                        .on_click(move |e, window, cx| {
+                            state.update(cx, |s, cx| {
+                                s.open = false;
+                                cx.notify();
+                            });
+                            pick(e, window, cx);
+                        })
+                        .child(item.label.clone())
+                        .test_support()
+                }))
+                .test_support();
+            deferred(
+                anchored()
+                    .position(bounds.bottom_left() + point(px(0.), px(4.)))
+                    .snap_to_window_with_margin(px(8.))
+                    .child(list),
+            )
+            .with_priority(2)
+        });
+
+        let picks: Vec<Pick> = self.items.iter().map(|i| i.pick.clone()).collect();
+        let start = chosen.unwrap_or(0);
+        let on_key = {
+            let state = state.clone();
+            move |e: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+                let key = e.keystroke.key.as_str();
+                let opened = state.read(cx).open;
+                let mut picked = None;
+                let handled = state.update(cx, |s, cx| {
+                    let handled = match (key, opened) {
+                        ("enter" | "space", true) => {
+                            s.open = false;
+                            picked = picks.get(s.cursor).cloned();
+                            true
+                        }
+                        ("enter" | "space" | "down" | "up", false) => {
+                            s.open = true;
+                            s.cursor = start;
+                            s.scroll.scroll_to_item(start);
+                            true
+                        }
+                        ("down", true) => {
+                            s.cursor = (s.cursor + 1).min(picks.len().saturating_sub(1));
+                            s.scroll.scroll_to_item(s.cursor);
+                            true
+                        }
+                        ("up", true) => {
+                            s.cursor = s.cursor.saturating_sub(1);
+                            s.scroll.scroll_to_item(s.cursor);
+                            true
+                        }
+                        ("home" | "end", true) => {
+                            s.cursor = if key == "home" {
+                                0
+                            } else {
+                                picks.len().saturating_sub(1)
+                            };
+                            s.scroll.scroll_to_item(s.cursor);
+                            true
+                        }
+                        ("escape", true) => {
+                            s.open = false;
+                            true
+                        }
+                        _ => false,
+                    };
+                    if handled {
+                        cx.notify();
+                    }
+                    handled
+                });
+                if handled {
+                    cx.stop_propagation();
+                }
+                if let Some(pick) = picked {
+                    pick(&ClickEvent::default(), window, cx);
+                }
+            }
+        };
+        let toggle = state.clone();
+        let measure = state.clone();
+        div()
+            .id(self.id)
+            .relative()
+            .h(px(34.))
+            .px(px(10.))
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(6.))
+            .map(|d| match self.width {
+                Some(w) => d.w(px(w)).flex_none(),
+                None => d.w_full().min_w_0(),
+            })
+            .rounded(px(12.))
+            .bg(alpha(tw::BLACK, 0.4))
+            .border_1()
+            .border_color(if open {
+                rgb(color)
+            } else {
+                alpha(tw::WHITE, 0.12)
+            })
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(self.text))
+            .when(self.disabled, |d| d.opacity(0.4))
+            .when(!self.disabled, |d| {
+                d.cursor_pointer()
+                    .track_focus(&focus)
+                    .on_key_down(on_key)
+                    .on_click(move |e, _, cx| {
+                        // 키보드는 위에서 처리한다.
+                        if matches!(e, ClickEvent::Keyboard(_)) {
+                            return;
+                        }
+                        toggle.update(cx, |s, cx| {
+                            s.open = !s.open;
+                            s.cursor = start;
+                            s.scroll.scroll_to_item(start);
+                            cx.notify();
+                        });
+                    })
+            })
+            .child(
+                canvas(
+                    move |bounds, _, cx| {
+                        measure.update(cx, |s, _| s.bounds = bounds);
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            )
+            .child(div().min_w_0().truncate().child(label))
+            .child(icon("chevron-down", 12., tw::SLATE_400))
+            .children(popup)
+            .test_support()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AnyWindowHandle, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled,
+        TestAppContext, Window, WindowOptions, div, px,
+    };
+
+    use super::Select;
+
+    struct Sample(usize);
+
+    impl Render for Sample {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let mut s = Select::new("pick");
+            for (i, name) in ["하나", "둘", "셋"].into_iter().enumerate() {
+                s = s.option(
+                    ("opt", i),
+                    name,
+                    self.0 == i,
+                    cx.listener(move |this, _, _, cx| {
+                        this.0 = i;
+                        cx.notify();
+                    }),
+                );
+            }
+            div().p(px(20.)).child(s.width(120.))
+        }
+    }
+
+    fn open(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<Sample>) {
+        cx.update(gpui_kit::init);
+        cx.update(|cx| {
+            let mut view = None;
+            let (h, _) = gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+                let v = cx.new(|_| Sample(0));
+                view = Some(v.clone());
+                v
+            })
+            .unwrap();
+            (h, view.unwrap())
+        })
+    }
+
+    fn act(
+        cx: &mut TestAppContext,
+        h: AnyWindowHandle,
+        f: impl FnOnce(&mut Window, &mut gpui_kit::App),
+    ) {
+        cx.update_window(h, |_, window, cx| {
+            window.render_frame(cx);
+            f(window, cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+    }
+
+    fn shown(cx: &mut TestAppContext, h: AnyWindowHandle) -> bool {
+        cx.update_window(h, |_, window, cx| {
+            window.render_frame(cx);
+            window.try_find(("opt", 2usize)).is_some()
+        })
+        .unwrap()
+    }
+
+    #[gpui_kit::test]
+    fn click_opens_picks_and_closes(cx: &mut TestAppContext) {
+        let (h, view) = open(cx);
+        assert!(!shown(cx, h));
+        act(cx, h, |w, cx| w.click("pick", cx));
+        assert!(shown(cx, h));
+        act(cx, h, |w, cx| w.click(("opt", 2usize), cx));
+        assert!(!shown(cx, h));
+        view.read_with(cx, |v, _| assert_eq!(v.0, 2));
+        // 칸을 다시 누르면 닫힌다
+        act(cx, h, |w, cx| w.click("pick", cx));
+        assert!(shown(cx, h));
+        act(cx, h, |w, cx| w.click("pick", cx));
+        assert!(!shown(cx, h));
+    }
+
+    #[gpui_kit::test]
+    fn arrow_keys_pick(cx: &mut TestAppContext) {
+        let (h, view) = open(cx);
+        act(cx, h, |w, cx| w.click("pick", cx));
+        act(cx, h, |w, cx| w.press("down", cx));
+        act(cx, h, |w, cx| w.press("enter", cx));
+        assert!(!shown(cx, h));
+        view.read_with(cx, |v, _| assert_eq!(v.0, 1));
+        act(cx, h, |w, cx| w.press("enter", cx));
+        assert!(shown(cx, h));
+        act(cx, h, |w, cx| w.press("escape", cx));
+        assert!(!shown(cx, h));
+        view.read_with(cx, |v, _| assert_eq!(v.0, 1));
+    }
+}

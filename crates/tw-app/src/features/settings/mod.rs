@@ -136,8 +136,6 @@ pub struct SettingsView {
     pub sound_rename: Option<(String, Entity<InputState>)>,
     pub sound_delete: Option<String>,
     pub sound_message: Option<(SharedString, bool)>,
-    /// 목록을 펼친 알림음 항목
-    pub sound_open: Option<&'static str>,
     /// 채팅 › 탭·채널·제외 필터 편집
     pub chat_lists: Entity<chat_lists::ChatListsEditor>,
     /// 채팅 › 창 모양 편집
@@ -362,7 +360,6 @@ impl SettingsView {
             sound_rename: None,
             sound_delete: None,
             sound_message: None,
-            sound_open: None,
             chat_lists,
             chat_look,
             loot,
@@ -502,17 +499,13 @@ impl SettingsView {
         self.store(field, Some(Value::Bool(next)), cx);
     }
 
-    pub fn step(&mut self, key: &str, up: bool, cx: &mut Context<Self>) {
-        let Some(field) = schema::field(key) else {
-            return;
-        };
-        let Some(next) = self
-            .values_for(field.scope, cx)
-            .and_then(|v| field.stepped(&v, up))
-        else {
-            return;
-        };
-        self.store(field, Some(next), cx);
+    /// 막대·숫자 칸에서 정한 값을 범위에 맞춰 저장한다.
+    pub fn set_number(&mut self, key: &str, value: f64, cx: &mut Context<Self>) {
+        if let Some(field) = schema::field(key)
+            && let Some(next) = field.number(value)
+        {
+            self.store(field, Some(next), cx);
+        }
     }
 
     /// 음소거 단추: 0으로 두고 전 값을 기억한다. 0이면 전 값(없으면 50)으로 돌린다.
@@ -533,18 +526,7 @@ impl SettingsView {
         self.store(field, Some(Value::from(next)), cx);
     }
 
-    /// 알림음 목록 펼치기·접기
-    pub fn toggle_sound_list(&mut self, key: &'static str, cx: &mut Context<Self>) {
-        self.sound_open = if self.sound_open == Some(key) {
-            None
-        } else {
-            Some(key)
-        };
-        cx.notify();
-    }
-
     pub fn choose_sound(&mut self, key: &'static str, file: &str, cx: &mut Context<Self>) {
-        self.sound_open = None;
         self.choose(key, file, cx);
     }
 

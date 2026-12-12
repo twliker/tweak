@@ -121,7 +121,8 @@ fn reveal_with(
     let id = id.into();
     for _ in 0..8 {
         window.render_frame(cx);
-        let Some(found) = window.try_find(id.clone()) else {
+        let handle = crate::widgets::testing::handle_of(window, &id);
+        let Some(found) = window.try_find(handle) else {
             return;
         };
         if found.visible() {
@@ -140,7 +141,11 @@ fn click(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, ids: &[&st
             let v = view.read(cx).scroll.clone();
             reveal_with(&v, window, gpui_kit::SharedString::from(id.to_string()), cx);
             window.render_frame(cx);
-            window.click(gpui_kit::SharedString::from(id.to_string()), cx);
+            crate::widgets::testing::click(
+                window,
+                gpui_kit::SharedString::from(id.to_string()),
+                cx,
+            );
         }
         window.render_frame(cx);
     })
@@ -150,7 +155,7 @@ fn click(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, ids: &[&st
 fn visible(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, id: &'static str) -> bool {
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        window.try_find(id).is_some()
+        crate::widgets::testing::exists(window, id)
     })
     .unwrap()
 }
@@ -539,12 +544,12 @@ fn sound_volumes_notify_and_auto_launch(cx: &mut TestAppContext) {
         handle,
         &["inc-volumeContentsChecker", "dec-volumeCalculators"],
     );
-    assert_eq!(vol(cx, "volumeContentsChecker"), 35);
-    assert_eq!(vol(cx, "volumeCalculators"), 25);
+    assert_eq!(vol(cx, "volumeContentsChecker"), 31);
+    assert_eq!(vol(cx, "volumeCalculators"), 29);
     click(cx, handle, &["mute-volumeContentsChecker"]);
     assert_eq!(device(cx)["volumeContentsChecker"], json!(0));
     click(cx, handle, &["mute-volumeContentsChecker"]);
-    assert_eq!(vol(cx, "volumeContentsChecker"), 35, "음소거 전 크기로");
+    assert_eq!(vol(cx, "volumeContentsChecker"), 31, "음소거 전 크기로");
 
     click(cx, handle, &["toggle-autoLaunch"]);
     click(cx, handle, &["toggle-autoLaunch"]);
@@ -609,11 +614,11 @@ fn custom_sounds_add_preview_rename_delete(cx: &mut TestAppContext) {
 fn gimmick_sounds_choose_preview_and_ethos_preview(cx: &mut TestAppContext) {
     let s = setup(cx, "gimmick");
     let sounds = with_sound(cx, &s._dir.0);
-    let (handle, view) = open(cx);
+    let (handle, _) = open(cx);
     click(cx, handle, &["tab-alerts"]);
     // 기본값은 기존 앱과 같다.
     assert!(visible(cx, handle, "sound-lokagosAlertSound"));
-    assert!(!visible(cx, handle, "sound-lokagosAlertSound-0"));
+    assert!(!visible(cx, handle, "sound-lokagosAlertSound-popup"));
 
     // 소리 없음을 고르면 미리듣기도 울리지 않는다.
     click(
@@ -622,7 +627,6 @@ fn gimmick_sounds_choose_preview_and_ethos_preview(cx: &mut TestAppContext) {
         &["sound-lokagosAlertSound", "sound-lokagosAlertSound-0"],
     );
     assert_eq!(device(cx)["lokagosAlertSound"], json!("none"));
-    view.read_with(cx, |v, _| assert_eq!(v.sound_open, None));
     click(cx, handle, &["preview-lokagosAlertSound"]);
     assert!(sounds.0.borrow().is_empty());
 
@@ -631,7 +635,6 @@ fn gimmick_sounds_choose_preview_and_ethos_preview(cx: &mut TestAppContext) {
         cx,
         handle,
         &[
-            "sound-lokagosAlertSound",
             "sound-lokagosAlertSound-1",
             "dec-lokagosAlertVolume",
             "preview-lokagosAlertSound",
@@ -640,7 +643,7 @@ fn gimmick_sounds_choose_preview_and_ethos_preview(cx: &mut TestAppContext) {
     assert_eq!(device(cx)["lokagosAlertSound"], json!("orb.mp3"));
     let (path, volume) = sounds.0.borrow().last().cloned().unwrap();
     assert!(path.ends_with("orb.mp3"));
-    assert_eq!(volume, 35);
+    assert_eq!(volume, 39);
     // 음량 음소거 단추
     click(cx, handle, &["mute-lokagosAlertVolume"]);
     assert_eq!(device(cx)["lokagosAlertVolume"], json!(0));
@@ -793,17 +796,17 @@ fn chat_window_switches_fonts_sizes_and_colors(cx: &mut TestAppContext) {
     assert_eq!(look.windows[2].font_key, "malgun");
 
     // 크기: 메인 글자 +1, 보조 1 글자 0 → 12 → 0, 불투명도 −5%, 너비 +10
-    click(cx, handle, &["font-size-0-plus", "font-size-1-plus"]);
+    click(cx, handle, &["inc-font-size-0", "font-size-1-12"]);
     assert_eq!(device(cx)[WINDOW_KEYS[0].font_size], json!(15));
     assert_eq!(device(cx)[WINDOW_KEYS[1].font_size], json!(12));
     click(
         cx,
         handle,
         &[
-            "font-size-1-minus",
-            "opacity-0-minus",
-            "width-2-plus",
-            "height-1-minus",
+            "font-size-1-0",
+            "dec-opacity-0",
+            "inc-width-2",
+            "dec-height-1",
         ],
     );
     assert_eq!(device(cx)[WINDOW_KEYS[1].font_size], json!(0));
@@ -1627,9 +1630,9 @@ mod hud_cards {
             cx,
             handle,
             &[
-                "today-opacity-plus",
-                "today-opacity-minus",
-                "today-opacity-minus",
+                "inc-today-opacity",
+                "dec-today-opacity",
+                "dec-today-opacity",
             ],
         );
         assert_eq!(device(cx)["todaySummaryOpacity"], json!(0.9));
