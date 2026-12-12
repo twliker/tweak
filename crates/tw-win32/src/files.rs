@@ -14,6 +14,8 @@ use windows::Win32::Storage::FileSystem::{BY_HANDLE_FILE_INFORMATION, GetFileInf
 /// 1601-01-01부터 1970-01-01까지 (100ns).
 const UNIX_EPOCH_FILETIME: i64 = 116_444_736_000_000_000;
 
+/// 파일 번호를 JS 실수로 적어 끝자리가 잘리므로, 지우고 바로 다시 만든 파일이 드물게 같은 값이 된다. 기존 앱이 저장한
+/// 읽은 위치와 비교해야 해서 모양을 바꾸지 않는다. 쓰는 쪽은 위치 앞의 바이트도 함께 비교한다.
 pub struct Win32FileIdentity;
 
 impl FileIdentity for Win32FileIdentity {

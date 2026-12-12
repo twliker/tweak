@@ -3,9 +3,12 @@
 //! 미배정 표시, 파일이 바뀌어 다시 읽은 일, 인코딩, 감시 경계(파일 정체는 처음 본 순서의 이름), 초기 읽기 결과를 비교한다.
 #![cfg(windows)]
 
+mod file_support;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use file_support::recreate;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tw_core::chat::ChatLogLineNormalizer;
@@ -191,8 +194,7 @@ fn live_reader_matches_typescript() {
                 Value::Null
             }
             "recreate" => {
-                std::fs::remove_file(&file).unwrap();
-                std::fs::write(&file, unhex(op["hex"].as_str().unwrap())).unwrap();
+                recreate(&file, &unhex(op["hex"].as_str().unwrap()), &ids);
                 Value::Null
             }
             "read" => {
@@ -241,8 +243,7 @@ fn live_reader_matches_typescript() {
                     }
                     "recreate" => {
                         let bytes = std::fs::read(&file).unwrap();
-                        std::fs::remove_file(&file).unwrap();
-                        std::fs::write(&file, bytes).unwrap();
+                        recreate(&file, &bytes, &ids);
                     }
                     _ => {}
                 }

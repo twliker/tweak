@@ -3,6 +3,8 @@
 //! 파서·저장·북마크 호출의 순서와 인자, 관리자 상태(타이머·구간·대기열·이력 길이·감시 경계)를 비교한다.
 #![cfg(windows)]
 
+mod file_support;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -287,10 +289,12 @@ fn pipeline_matches_typescript() {
                 Value::Null
             }
             "rewrite" | "recreate" => {
+                let bytes = unhex(op["hex"].as_str().unwrap());
                 if fun == "recreate" {
-                    std::fs::remove_file(&file).unwrap();
+                    file_support::recreate(&file, &bytes, ids);
+                } else {
+                    std::fs::write(&file, bytes).unwrap();
                 }
-                std::fs::write(&file, unhex(op["hex"].as_str().unwrap())).unwrap();
                 Value::Null
             }
             "read" => {

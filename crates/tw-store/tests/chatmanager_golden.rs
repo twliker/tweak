@@ -3,6 +3,8 @@
 //! 파서·저장·폴더 감시 호출, 관리자 상태(파일·경계·재연결·타이머·대기열), 저장된 북마크·인계를 비교한다.
 #![cfg(windows)]
 
+mod file_support;
+
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{self, Write};
@@ -430,6 +432,8 @@ fn manager_matches_typescript() {
                         let f = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
                         f.set_len(meta.len() / 2).unwrap();
                     }
+                } else if fun == "recreate" && path.exists() {
+                    file_support::recreate(&path, &unhex(s("hex")), ids);
                 } else {
                     let _ = std::fs::remove_file(&path);
                     if fun == "recreate" {
