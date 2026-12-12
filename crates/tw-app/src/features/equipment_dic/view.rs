@@ -10,13 +10,13 @@ use tw_core::tools::equipment_dic::{self as core, DetailBody, Item, NO_STATS, Pa
 use super::EquipmentDicView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{dark_input, icon};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, EquipmentDicView>;
 
 /// 목록 줄 높이
-const ROW_HEIGHT: f32 = 54.;
+const ROW_HEIGHT: f32 = 70.;
 
 fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
     SharedString::from(format!("{prefix}-{id}"))
@@ -94,17 +94,17 @@ fn group_chips(view: &EquipmentDicView, cx: &mut Cx) -> Div {
             let active = view.dict.group == g;
             div()
                 .id(sid("group", n))
-                .px(px(10.))
-                .py(px(4.))
-                .rounded(px(7.))
+                .px(px(12.))
+                .py(px(6.))
+                .rounded(px(9.))
                 .border_1()
-                .text_size(px(11.5))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .cursor_pointer()
                 .when(active, |d| {
-                    d.bg(alpha(tw::FUCHSIA_400, 0.2))
-                        .border_color(alpha(tw::FUCHSIA_400, 0.55))
-                        .text_color(rgb(tw::FUCHSIA_400))
+                    d.bg(rgb(0xdb2777))
+                        .border_color(rgb(tw::PINK_400))
+                        .text_color(rgb(tw::WHITE))
                 })
                 .when(!active, |d| {
                     d.border_color(alpha(tw::WHITE, 0.1))
@@ -147,7 +147,7 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
         .gap(px(5.))
         .child(
             div()
-                .text_size(px(10.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child("세부 카테고리 필터"),
@@ -169,8 +169,8 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                     .text_size(px(12.))
                     .cursor_pointer()
                     .when(active, |d| {
-                        d.bg(alpha(tw::FUCHSIA_400, 0.18))
-                            .text_color(rgb(tw::FUCHSIA_400))
+                        d.bg(alpha(tw::PINK_400, 0.18))
+                            .text_color(rgb(tw::PINK_400))
                     })
                     .when(!active, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.06))))
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_sub(&pick, cx)))
@@ -209,23 +209,25 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
 fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
     let item = &view.dict.items[index];
     let active = view.dict.selected == Some(index);
-    div()
+    let card = div()
         .id(sid("item", index))
-        .h(px(ROW_HEIGHT))
+        .h(px(ROW_HEIGHT - 8.))
+        .w_full()
         .flex()
         .items_center()
-        .gap(px(10.))
+        .gap(px(12.))
         .px(px(10.))
-        .rounded(px(10.))
+        .rounded(px(12.))
         .border_1()
         .cursor_pointer()
         .when(active, |d| {
-            d.bg(alpha(tw::FUCHSIA_400, 0.12))
-                .border_color(alpha(tw::FUCHSIA_400, 0.45))
+            d.bg(alpha(tw::PINK_400, 0.12))
+                .border_color(alpha(tw::PINK_400, 0.45))
         })
         .when(!active, |d| {
-            d.border_color(alpha(tw::WHITE, 0.0))
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.04)))
+            d.bg(alpha(tw::SLATE_800, 0.3))
+                .border_color(alpha(tw::WHITE, 0.05))
+                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
         })
         .on_click(cx.listener(move |this, _, _, cx| this.select(index, cx)))
         .child(picture(
@@ -250,7 +252,7 @@ fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
                 )
                 .child(
                     div()
-                        .text_size(px(9.5))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .truncate()
@@ -264,12 +266,16 @@ fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
                 .py(px(2.))
                 .rounded(px(4.))
                 .bg(alpha(tw::WHITE, 0.05))
-                .text_size(px(9.5))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_400))
                 .child(item.group.clone()),
         )
-        .test_support()
+        .test_support();
+    div()
+        .h(px(ROW_HEIGHT))
+        .w_full()
+        .child(card)
         .into_any_element()
 }
 
@@ -287,7 +293,7 @@ fn left_pane(view: &EquipmentDicView, visible: Vec<usize>, cx: &mut Cx) -> Div {
             .child(icon("search-x", 30., tw::SLATE_600))
             .child(
                 div()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_600))
                     .child("검색 결과 없음"),
@@ -313,17 +319,21 @@ fn left_pane(view: &EquipmentDicView, visible: Vec<usize>, cx: &mut Cx) -> Div {
         .flex()
         .flex_col()
         .gap(px(10.))
-        .p(px(14.))
+        .p(px(16.))
         .border_r_1()
         .border_color(alpha(tw::WHITE, 0.08))
-        .child(Input::new(&view.search).prefix(icon("search", 14., tw::SLATE_500)))
+        .child(
+            dark_input(&view.search, 46.)
+                .text_size(px(14.))
+                .prefix(icon("search", 16., tw::PINK_400)),
+        )
         .child(group_chips(view, cx))
         .children(sub_dropdown(view, cx))
         .child(
             div()
                 .flex()
                 .justify_between()
-                .text_size(px(10.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child("아이템 목록")
@@ -355,7 +365,7 @@ fn compare_bar(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
             .bg(alpha(tw::WHITE, 0.05))
             .border_1()
             .border_color(alpha(tw::WHITE, 0.1))
-            .text_size(px(11.))
+            .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
             .child(div().max_w(px(110.)).truncate().child(item.name.clone()))
             .child(
@@ -373,10 +383,10 @@ fn compare_bar(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
             .px(px(12.))
             .py(px(8.))
             .rounded(px(10.))
-            .bg(alpha(tw::BLUE_500, 0.08))
+            .bg(alpha(tw::PINK_500, 0.08))
             .border_1()
-            .border_color(alpha(tw::BLUE_500, 0.25))
-            .child(icon("git-compare", 15., tw::BLUE_400))
+            .border_color(alpha(tw::PINK_500, 0.25))
+            .child(icon("git-compare", 15., tw::PINK_400))
             .child(
                 div()
                     .id("compare-count")
@@ -394,7 +404,7 @@ fn compare_bar(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                     .children(badges),
             )
             .child(
-                small_button("show-compare".into(), "table", "비교표 보기", tw::BLUE_400)
+                small_button("show-compare".into(), "table", "비교표 보기", tw::PINK_400)
                     .on_click(cx.listener(|this, _, _, cx| this.show_compare(cx)))
                     .test_support(),
             )
@@ -411,17 +421,18 @@ fn meta_cell(n: usize, label: &str, value: String) -> AnyElement {
         .id(sid("meta", n))
         .flex_1()
         .min_w(px(120.))
-        .p(px(10.))
-        .rounded(px(10.))
-        .bg(alpha(tw::WHITE, 0.03))
+        .p(px(16.))
+        .rounded(px(12.))
+        .bg(alpha(tw::BLACK, 0.2))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.07))
+        .border_color(alpha(tw::WHITE, 0.06))
         .flex()
         .flex_col()
+        .items_center()
         .gap(px(3.))
         .child(
             div()
-                .text_size(px(10.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child(label.to_string()),
@@ -507,7 +518,7 @@ fn stats_block(item: &Item) -> Div {
                 vec![
                     ("능력치".into(), tw::SLATE_500),
                     ("기본 범위 (최소 - 최대)".into(), tw::SLATE_500),
-                    ("최대 강화 수치".into(), tw::SLATE_500),
+                    ("보정/맥스 한계치".into(), tw::SLATE_500),
                 ],
                 170.,
                 false,
@@ -533,7 +544,12 @@ fn stats_block(item: &Item) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(8.))
+        .gap(px(16.))
+        .p(px(24.))
+        .rounded(px(16.))
+        .bg(alpha(tw::BLACK, 0.2))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.06))
         .child(
             div()
                 .flex()
@@ -541,7 +557,7 @@ fn stats_block(item: &Item) -> Div {
                 .gap(px(6.))
                 .text_size(px(13.))
                 .font_weight(FontWeight::BOLD)
-                .child(icon("sliders-horizontal", 14., tw::FUCHSIA_400))
+                .child(icon("sliders-horizontal", 14., tw::PINK_400))
                 .child("능력치 상세"),
         )
         .child(
@@ -561,17 +577,17 @@ fn detail(item: &Item, cx: &mut Cx) -> impl IntoElement + use<> {
             .py(px(2.))
             .rounded(px(5.))
             .bg(alpha(color, 0.12))
-            .text_size(px(10.))
+            .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(color))
             .child(text.to_string())
     };
-    let mut buttons = div().flex().flex_wrap().gap(px(6.)).child(
+    let mut buttons = div().flex().flex_col().flex_none().gap(px(8.)).child(
         small_button(
             "add-compare".into(),
             "git-compare",
             "비교 추가",
-            tw::BLUE_400,
+            tw::PINK_400,
         )
         .on_click(cx.listener(|this, _, _, cx| this.add_to_compare(cx)))
         .test_support(),
@@ -594,7 +610,7 @@ fn detail(item: &Item, cx: &mut Cx) -> impl IntoElement + use<> {
                 "send-coefficient".into(),
                 "calculator",
                 "계수 계산기 입력",
-                tw::AMBER_400,
+                tw::INDIGO_400,
             )
             .on_click(cx.listener(|this, _, _, cx| this.send_to_coefficient(cx)))
             .test_support(),
@@ -605,16 +621,22 @@ fn detail(item: &Item, cx: &mut Cx) -> impl IntoElement + use<> {
         .id("detail")
         .flex()
         .flex_col()
-        .gap(px(14.))
+        .gap(px(24.))
         .child(
             div()
                 .flex()
-                .gap(px(14.))
+                .gap(px(20.))
                 .items_center()
-                .child(picture(&item.image, 84., "shield"))
+                .p(px(24.))
+                .rounded(px(16.))
+                .bg(alpha(tw::WHITE, 0.06))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.06))
+                .child(picture(&item.image, 96., "shield"))
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
                         .flex()
                         .flex_col()
                         .gap(px(5.))
@@ -622,28 +644,28 @@ fn detail(item: &Item, cx: &mut Cx) -> impl IntoElement + use<> {
                             div()
                                 .flex()
                                 .gap(px(5.))
-                                .child(badge(&item.category, tw::FUCHSIA_400))
+                                .child(badge(&item.category, tw::PINK_400))
                                 .child(badge(&item.group, tw::SLATE_400)),
                         )
                         .child(
                             div()
                                 .id("detail-name")
-                                .text_size(px(20.))
+                                .text_size(px(24.))
                                 .font_weight(FontWeight::BOLD)
                                 .child(item.name.clone())
                                 .test_support(),
                         )
                         .children(item.sub_category_text().map(|t| {
                             div()
-                                .text_size(px(11.))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_400))
                                 .child(t)
                         })),
-                ),
+                )
+                .child(buttons),
         )
-        .child(buttons)
         .child(
-            div().flex().flex_wrap().gap(px(8.)).children(
+            div().flex().flex_wrap().gap(px(16.)).children(
                 core::META_LABELS
                     .iter()
                     .zip(meta)
@@ -744,7 +766,7 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                         .child(cell.base)
                         .children(cell.limit.map(|l| {
                             div()
-                                .text_size(px(10.))
+                                .text_size(px(12.))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::EMERALD_400))
                                 .child(format!("(맥스 {l})"))
@@ -817,7 +839,7 @@ fn empty_state() -> impl IntoElement + use<> {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_600))
-                .child("목록에서 장비를 고르면 상세 정보가 나옵니다"),
+                .child("SELECT AN ITEM TO VIEW DETAILS"),
         )
         .test_support()
 }
@@ -867,7 +889,7 @@ pub fn render(
         .flex_1()
         .min_w_0()
         .overflow_y_scroll()
-        .p(px(16.))
+        .p(px(32.))
         .flex()
         .flex_col()
         .gap(px(12.))
@@ -879,7 +901,7 @@ pub fn render(
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::SLATE_950))
+        .bg(crate::theme::panel_glass())
         .text_color(rgb(tw::SLATE_200))
         .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
             if e.keystroke.key == "escape" {
