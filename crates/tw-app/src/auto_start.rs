@@ -3,7 +3,7 @@
 //! - 이 PC 설정 `autoLaunch`가 정해져 있으면 앱을 켤 때와 값이 바뀔 때 현재 사용자 Run의 `TWeak` 값을 등록·해제한다.
 //!   한 번도 정해지지 않았으면 건드리지 않는다(기존과 같다).
 //! - 기존 앱은 관리자 권한 실행을 위해 VBS·바로가기를 거쳤지만 TWeak은 관리자 권한이 필요 없어 실행 파일을 바로 등록한다.
-//! - 개발 빌드는 등록하지 않는다(기존 앱도 패키지가 아닐 때 건드리지 않았다). 테스트는 가짜를 단다.
+//! - 개발 빌드와 시험용 데이터 폴더(`TWEAK_DATA_DIR`)로 켠 앱은 등록하지 않는다(기존 앱도 패키지가 아닐 때 건드리지 않았다). 테스트는 가짜를 단다.
 
 use std::sync::Arc;
 
@@ -46,7 +46,7 @@ impl AutoStart for RunKey {
     }
 }
 
-/// 개발 빌드: 등록하지 않는다.
+/// 개발 빌드·시험용 데이터 폴더: 등록하지 않는다.
 pub struct Skip;
 impl AutoStart for Skip {
     fn set(&self, _: bool) -> Result<(), String> {
@@ -60,13 +60,14 @@ struct State {
 }
 impl Global for State {}
 
-/// 실제 등록을 단다 (개발 빌드는 건너뛴다).
+/// 실제 등록을 단다 (개발 빌드와 시험용 데이터 폴더는 건너뛴다).
 pub fn init(cx: &mut App) {
-    let port: Arc<dyn AutoStart> = if cfg!(debug_assertions) {
-        Arc::new(Skip)
-    } else {
-        Arc::new(RunKey)
-    };
+    let port: Arc<dyn AutoStart> =
+        if cfg!(debug_assertions) || std::env::var_os("TWEAK_DATA_DIR").is_some() {
+            Arc::new(Skip)
+        } else {
+            Arc::new(RunKey)
+        };
     init_with(port, cx);
 }
 
