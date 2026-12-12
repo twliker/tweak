@@ -27,6 +27,7 @@ use tw_store::hunting_exp_settings::{
 
 use crate::exit_guard::DraftHolder;
 use crate::feature::{Feature, FeatureId};
+use crate::profile_switch::{self, ProfileDraft};
 use crate::settings_source::{self, ProfileSettings, SettingsSource};
 use tw_core::exit_guard::DraftState;
 
@@ -110,6 +111,7 @@ pub struct HuntingView {
 impl HuntingView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         crate::exit_guard::watch(ID, "사냥 경험치 계산기", cx);
+        profile_switch::watch(ID, "사냥 경험치 항목", window, cx);
         let input = |placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>| {
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
         };
@@ -157,6 +159,10 @@ impl HuntingView {
             let model = h.0.clone();
             subscriptions.push(cx.observe_in(&model, window, |this, model, window, cx| {
                 let active = model.read(cx).active.clone();
+                // 프로필 선택을 기다리는 동안은 편집하던 것을 지우지 않는다.
+                if active.is_none() && this.editing.is_some() {
+                    return;
+                }
                 if active != this.profile.as_ref().map(|p| p.id.clone()) {
                     this.load(window, cx);
                 }
@@ -488,6 +494,18 @@ impl DraftHolder for HuntingView {
         } else {
             DraftState::Clean
         }
+    }
+}
+
+impl ProfileDraft for HuntingView {
+    fn draft_profile(&self) -> Option<String> {
+        self.profile.as_ref().map(|p| p.id.clone())
+    }
+    fn save_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.save_editor(window, cx);
+    }
+    fn discard_draft(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.close_editor(cx);
     }
 }
 

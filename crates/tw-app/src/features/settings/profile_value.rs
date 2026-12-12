@@ -1,0 +1,57 @@
+//! 프로필 저장소에 두는 설정 한 값을 편집하는 칸의 공통 부분 (득템 키워드·외치기 키워드).
+
+use gpui_kit::App;
+use serde_json::Value;
+
+use crate::settings_source::{self, ProfileSettings};
+
+pub struct ProfileValue {
+    key: &'static str,
+    profile: Result<Option<ProfileSettings>, String>,
+}
+
+impl ProfileValue {
+    pub fn new(key: &'static str) -> Self {
+        Self {
+            key,
+            profile: Ok(None),
+        }
+    }
+
+    fn profile_id(&self) -> Option<&str> {
+        self.profile.as_ref().ok()?.as_ref().map(|p| p.id.as_str())
+    }
+
+    /// 다시 읽는다. 다른 프로필로 바뀌었으면 `true`.
+    pub fn reload(&mut self, cx: &mut App) -> bool {
+        let before = self.profile_id().map(str::to_string);
+        self.profile = match settings_source::source(cx) {
+            Some(s) => s.current(cx),
+            None => Ok(None),
+        };
+        before.as_deref() != self.profile_id()
+    }
+
+    pub fn get(&self) -> Option<&Value> {
+        self.profile.as_ref().ok()?.as_ref()?.values.get(self.key)
+    }
+
+    /// 편집할 수 없으면 그 까닭.
+    pub fn unavailable(&self) -> Option<String> {
+        match &self.profile {
+            Ok(Some(_)) => None,
+            Ok(None) => Some("프로필을 고른 뒤 바꿀 수 있습니다.".into()),
+            Err(e) => Some(format!("프로필 설정을 읽지 못했습니다: {e}")),
+        }
+    }
+
+    pub fn save(&mut self, value: Value, cx: &mut App) -> Result<(), String> {
+        let (Some(source), Some(id)) = (settings_source::source(cx), self.profile_id()) else {
+            return Err("프로필을 고른 뒤 바꿀 수 있습니다.".into());
+        };
+        let id = id.to_string();
+        source.save(&id, self.key, Some(value), cx)?;
+        self.reload(cx);
+        Ok(())
+    }
+}

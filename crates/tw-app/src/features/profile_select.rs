@@ -10,7 +10,10 @@ use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
+use tw_core::profile_switch::Change;
+
 use crate::feature::{Feature, FeatureId};
+use crate::profile_switch;
 use crate::recording::{self, ProfileRow, RecordingModel, server_name};
 use crate::theme;
 
@@ -72,18 +75,40 @@ impl ProfileSelectView {
         }
     }
 
+    /// 다른 창에 저장 안 한 입력이 있으면 먼저 확인하고 고른다.
     fn select(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        let change = Change::To(id.clone());
+        if !profile_switch::needs_asking(&change, cx) {
+            self.select_now(id, window, cx);
+            return;
+        }
+        let (view, handle) = (cx.weak_entity(), window.window_handle());
+        profile_switch::request(
+            change,
+            move |cx| {
+                handle
+                    .update(cx, |_, window, cx| {
+                        view.update(cx, |v, cx| v.select_now(id, window, cx))
+                    })
+                    .is_ok_and(|r| r.unwrap_or(false))
+            },
+            cx,
+        );
+    }
+
+    fn select_now(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let result = recording::with_engine(cx, |e| e.rec.select(&id));
         self.message = Some(match result {
             Some(Ok(r)) if r.success => {
                 window.remove_window();
-                return;
+                return true;
             }
             Some(Ok(r)) => (r.error.unwrap_or_default().into(), true),
             Some(Err(e)) => (e.to_string().into(), true),
             None => ("기록 엔진이 준비되지 않았습니다.".into(), true),
         });
         cx.notify();
+        false
     }
 
     fn start_edit(&mut self, row: &ProfileRow, window: &mut Window, cx: &mut Context<Self>) {

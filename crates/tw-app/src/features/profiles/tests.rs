@@ -528,3 +528,67 @@ fn ignore_and_release_check_snapshot(cx: &mut TestAppContext) {
         ]
     );
 }
+
+/// 다른 창에 적던 것이 있으면 전환·삭제·전환 뒤 배정 앞에서 먼저 묻는다.
+#[gpui_kit::test]
+fn asks_about_drafts_before_changing_profiles(cx: &mut TestAppContext) {
+    use crate::feature::{FeatureId, FeatureRegistry};
+    use crate::profile_switch::{ProfileSwitch, tests as switch};
+    use crate::window_registry::WindowRegistry;
+    use tw_core::exit_guard::DraftState;
+    let fake = setup(cx);
+    cx.update(|cx| {
+        WindowRegistry::init(cx);
+        let mut registry = FeatureRegistry::default();
+        registry.register(ProfileSwitch);
+        cx.set_global(registry);
+    });
+    let editor = switch::open_editor(cx, FeatureId("test-note"));
+    let (handle, view) = open(cx);
+    let act = |cx: &mut TestAppContext, pending: Pending| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |v, cx| {
+                v.ask("확인", String::new(), "확인", pending);
+                v.dialog_ok(window, cx);
+            })
+        })
+        .unwrap();
+    };
+    let actions = |fake: &Fake| fake.actions.borrow().clone();
+
+    act(cx, Pending::Delete("p1".into()));
+    assert!(switch::is_asking(cx));
+    switch::press(cx, 2);
+    assert!(actions(&fake).is_empty());
+
+    // 저장하지 않고 전환한 뒤 확인한 기록을 배정한다.
+    act(
+        cx,
+        Pending::Assign {
+            session: "s1".into(),
+            target: "p2".into(),
+            token: "old".into(),
+            switching: true,
+        },
+    );
+    assert!(actions(&fake).is_empty());
+    switch::press(cx, 1);
+    let done = actions(&fake);
+    assert_eq!(done[0], ProfileAction::Select("p2".into()));
+    assert!(
+        matches!(&done[1], ProfileAction::Assign { session, profile, .. }
+        if session == "s1" && profile == "p2")
+    );
+    editor.read_with(cx, |e, _| assert_eq!((e.saved, e.discarded), (0, 1)));
+
+    // 적던 것이 없으면 묻지 않고 바로 바꾸고 창을 닫는다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| v.use_profile("p1".into(), window, cx))
+    })
+    .unwrap();
+    assert_eq!(
+        actions(&fake).last(),
+        Some(&ProfileAction::Select("p1".into()))
+    );
+    editor.read_with(cx, |e, _| assert_eq!(e.state, DraftState::Clean));
+}

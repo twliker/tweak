@@ -1101,3 +1101,284 @@ fn logo_seven_clicks_rain_jelly(cx: &mut TestAppContext) {
     });
     assert_eq!(kind, Some(tw_core::effects::EffectKind::JellyRain));
 }
+
+fn with_profile(s: &Setup, values: Value) {
+    *s.fake.profile.borrow_mut() = Some(ProfileSettings {
+        id: "p1".into(),
+        name: "주캐".into(),
+        values: values.as_object().unwrap().clone(),
+    });
+}
+
+/// 키워드 칸은 별도 화면이라 누르는 자리만 `click`과 같다.
+#[gpui_kit::test]
+fn loot_keywords_move_between_lists(cx: &mut TestAppContext) {
+    let s = setup(cx, "loot");
+    let (handle, view) = open(cx);
+    click(cx, handle, &["tab-logs"]);
+    // 프로필을 고르기 전에는 바꿀 수 없다.
+    assert!(!visible(cx, handle, "loot-restore"));
+
+    with_profile(&s, json!({"lootKeywords": ["직접 적은 것", "하급 마정석"]}));
+    view.update(cx, |v, cx| v.reload_profile(cx));
+    let editor = view.read_with(cx, |v, _| v.loot.clone());
+    let registered = |cx: &mut TestAppContext| editor.read_with(cx, |e, _| e.registered());
+    let press = |cx: &mut TestAppContext, id: (&'static str, usize)| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            let scroll = view.read(cx).scroll.clone();
+            reveal_with(&scroll, window, id, cx);
+            window.click(id, cx);
+        })
+        .unwrap();
+    };
+    press(cx, ("loot-remove", 0)); // 아이템 표의 첫 등록 아이템
+    assert_eq!(registered(cx), ["직접 적은 것"]);
+    press(cx, ("loot-add", 1)); // 중급 마정석
+    assert_eq!(registered(cx), ["직접 적은 것", "중급 마정석"]);
+    assert_eq!(
+        s.fake.saved.borrow().last().unwrap(),
+        &(
+            "p1".to_string(),
+            "lootKeywords".to_string(),
+            Some(json!(["직접 적은 것", "중급 마정석"]))
+        )
+    );
+
+    // 검색은 미등록 목록만 거른다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        editor.update(cx, |e, cx| {
+            e.search
+                .update(cx, |s, cx| s.set_value("최상급 마정석", window, cx))
+        });
+        window.render_frame(cx);
+        assert!(window.try_find(("loot-add", 0usize)).is_some());
+        assert!(window.try_find(("loot-add", 1usize)).is_none());
+        assert!(window.try_find(("loot-remove", 1usize)).is_some());
+    })
+    .unwrap();
+
+    // 통째로 바꾸는 단추는 먼저 묻는다.
+    click(cx, handle, &["loot-clear", "loot-confirm-no"]);
+    assert_eq!(registered(cx).len(), 2);
+    click(cx, handle, &["loot-clear", "loot-confirm-yes"]);
+    assert!(registered(cx).is_empty());
+    click(cx, handle, &["loot-restore", "loot-confirm-yes"]);
+    assert_eq!(registered(cx), crate::loot_items::default_names());
+    click(cx, handle, &["loot-add-all", "loot-confirm-yes"]);
+    assert_eq!(registered(cx).len(), crate::loot_items::all().len());
+}
+
+#[gpui_kit::test]
+fn shout_keywords_add_remove_and_guard_exit(cx: &mut TestAppContext) {
+    use crate::exit_guard::DraftHolder;
+    use tw_core::exit_guard::DraftState;
+    let s = setup(cx, "shout");
+    with_profile(&s, json!({"shoutKeywords": ["급처"]}));
+    let (handle, view) = open(cx);
+    click(cx, handle, &["tab-logs"]);
+    let editor = view.read_with(cx, |v, _| v.shout.clone());
+    let type_in = |cx: &mut TestAppContext, text: &'static str| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            editor.update(cx, |e, cx| {
+                e.input.update(cx, |s, cx| s.set_value(text, window, cx))
+            })
+        })
+        .unwrap();
+    };
+    let list = |cx: &mut TestAppContext| editor.read_with(cx, |e, _| e.keywords());
+    type_in(cx, " 훈장 ");
+    cx.update(|cx| {
+        assert_eq!(view.read(cx).draft_state(cx), DraftState::Dirty);
+    });
+    click(cx, handle, &["shout-keyword-add"]);
+    assert_eq!(list(cx), ["급처", "훈장"]);
+    cx.update(|cx| {
+        assert_eq!(view.read(cx).draft_state(cx), DraftState::Clean);
+    });
+    // 이미 있는 것은 다시 넣지 않는다.
+    type_in(cx, "급처");
+    let saves = s.fake.saved.borrow().len();
+    click(cx, handle, &["shout-keyword-add"]);
+    assert_eq!(s.fake.saved.borrow().len(), saves);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click(("shout-keyword-remove", 0usize), cx);
+    })
+    .unwrap();
+    assert_eq!(list(cx), ["훈장"]);
+}
+
+/// 득템 설정으로 바로 가면 채팅 로그 탭의 그 카드가 보인다 (일지의 "득템 설정"도 같은 길이다).
+#[gpui_kit::test]
+fn jumps_to_cards_outside_the_table(cx: &mut TestAppContext) {
+    use super::{Jump, LOOT_SECTION, SHARE_SECTION};
+    let s = setup(cx, "jump-cards");
+    with_profile(&s, json!({}));
+    let (handle, view) = open(cx);
+    for (tab, section, id) in [
+        (Tab::ChatLog, LOOT_SECTION, "loot-restore"),
+        (Tab::Data, SHARE_SECTION, "share-export"),
+    ] {
+        view.update(cx, |v, cx| v.jump(Jump::Section(tab, section), cx));
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            assert!(window.try_find(id).is_some_and(|e| e.visible()), "{id}");
+        })
+        .unwrap();
+        view.read_with(cx, |v, _| {
+            assert_eq!((v.tab, v.flash_section), (tab, Some(section)));
+        });
+    }
+    for (query, title) in [("득템", LOOT_SECTION), ("공유", SHARE_SECTION)] {
+        assert_eq!(super::search::search(query)[0].title, title);
+    }
+}
+
+#[gpui_kit::test]
+fn shares_settings_by_file(cx: &mut TestAppContext) {
+    use crate::features::{chat_overlay, xp_widget};
+    use tw_core::{GameCorner, RelativePosition};
+    let s = setup(cx, "share");
+    with_profile(
+        &s,
+        json!({"essenceAlertEnabled": true, "wordAlarmEnabled": true, "pinnedNoteText": "비밀 메모"}),
+    );
+    cx.update(|cx| {
+        DeviceSettings::set(cx, "chatOverlayFontSize", Some(json!(18))).unwrap();
+        AppSettings::update(cx, |s| {
+            s.positions.insert(
+                chat_overlay::MAIN_ID.0.into(),
+                RelativePosition::new(GameCorner::TopRight, -500, 60),
+            );
+        });
+    });
+    let (handle, view) = open(cx);
+    click(cx, handle, &["tab-data", "share-export"]);
+    let file = s._dir.0.join("보낼 설정");
+    cx.simulate_new_path_selection(|_| Some(file.clone()));
+    cx.run_until_parked();
+    let saved = s._dir.0.join("보낼 설정.json");
+    let text = std::fs::read_to_string(&saved).unwrap();
+    assert!(!text.contains("비밀 메모"));
+    let sent: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(sent["format"], "tw-overlay-settings");
+    assert_eq!(sent["settings"]["chatOverlayFontSize"], 18);
+    assert_eq!(
+        sent["settings"]["xpWidgetPos"],
+        json!({"left": 200, "bottom": 0})
+    );
+    assert_eq!(
+        sent["settings"]["positions"]["chatOverlay"],
+        json!({"offsetX": -500, "offsetY": 60})
+    );
+
+    let editor = view.read_with(cx, |v, _| v.share.clone());
+    let status = |cx: &mut TestAppContext| {
+        editor.read_with(cx, |e, _| e.status.clone().unwrap().0.to_string())
+    };
+    // 같은 값이면 바꿀 것이 없다.
+    editor.update(cx, |e, cx| {
+        e.open_file(&saved, cx);
+        e.compare(cx);
+    });
+    assert_eq!(status(cx), "선택한 설정이 현재와 같습니다.");
+
+    // 기존 앱이 만든 파일
+    let old = s._dir.0.join("old.json");
+    std::fs::write(
+        &old,
+        json!({
+            "format": "tw-overlay-settings", "version": 1, "groups": ["layout", "alerts"],
+            "settings": {
+                "positions": {"chatOverlay": {"offsetX": -300, "offsetY": 10}},
+                "windowedFullscreenPositions": {
+                    "chatOverlay": {"offsetX": 0, "offsetY": 0},
+                    "diary": {"offsetX": -700, "offsetY": 30},
+                },
+                "fixedWindowPositions": {"chatOverlay": {"x": 11, "y": 22}},
+                "xpWidgetPos": {"left": 40, "bottom": 25},
+                "forgeQuestHudPos": {"left": 1, "bottom": 1},
+                "essenceAlertEnabled": false,
+                "essenceAlertVolume": 15,
+            },
+        })
+        .to_string(),
+    )
+    .unwrap();
+    editor.update(cx, |e, cx| {
+        e.open_file(&old, cx);
+        assert!(!e.apply(cx)); // 비교하기 전에는 적용하지 않는다
+        e.compare(cx);
+        let keys: Vec<_> = e.reviewed().unwrap().iter().map(|c| c.key).collect();
+        assert_eq!(
+            keys,
+            [
+                "positions",
+                "fixedWindowPositions",
+                "xpWidgetPos",
+                "essenceAlertEnabled",
+                "essenceAlertVolume"
+            ]
+        );
+    });
+    // 비교한 뒤 값이 바뀌면 다시 비교해야 한다.
+    cx.update(|cx| DeviceSettings::set(cx, "essenceAlertVolume", Some(json!(77))).unwrap());
+    editor.update(cx, |e, cx| assert!(!e.apply(cx)));
+    assert!(status(cx).starts_with("비교 이후 설정이 바뀌었습니다"));
+    // 알림 묶음을 빼고 배치만 적용한다.
+    click(
+        cx,
+        handle,
+        &["share-import-alerts", "share-compare", "share-apply"],
+    );
+    assert!(status(cx).starts_with("설정을 적용했습니다"));
+    assert!(s.fake.saved.borrow().is_empty());
+    cx.update(|cx| {
+        let p = &AppSettings::get(cx).positions;
+        assert_eq!(
+            p[chat_overlay::MAIN_ID.0],
+            RelativePosition::new(GameCorner::TopRight, -300, 10)
+        );
+        assert_eq!(
+            p["diary"],
+            RelativePosition::new(GameCorner::TopRight, -700, 30)
+        );
+        let xp = p[xp_widget::ID.0];
+        assert_eq!(xp.offset_x, 40);
+        assert_eq!(xp.offset_y, xp_widget::DEFAULT_POSITION.offset_y - 25);
+        assert_eq!(
+            crate::overlay::fixed_position(cx, chat_overlay::MAIN_ID.0),
+            Some((11, 22))
+        );
+    });
+
+    // 프로필 설정은 지금 프로필에 저장하고, 프로필이 바뀌면 비교를 버린다.
+    editor.update(cx, |e, cx| {
+        e.open_file(&old, cx);
+        e.compare(cx);
+    });
+    s.fake.profile.borrow_mut().as_mut().unwrap().id = "p2".into();
+    view.update(cx, |v, cx| v.reload_profile(cx));
+    assert!(status(cx).starts_with("프로필이 바뀌었습니다"));
+    editor.update(cx, |e, cx| {
+        assert!(!e.apply(cx));
+        e.compare(cx);
+        assert!(e.apply(cx));
+    });
+    assert_eq!(
+        s.fake.saved.borrow().last().unwrap(),
+        &(
+            "p2".to_string(),
+            "essenceAlertEnabled".to_string(),
+            Some(json!(false))
+        )
+    );
+
+    // 잘못된 파일은 거절하고 취소는 아무것도 바꾸지 않는다.
+    std::fs::write(&old, "{}").unwrap();
+    editor.update(cx, |e, cx| {
+        e.open_file(&old, cx);
+    });
+    assert_eq!(status(cx), "지원하는 설정 공유 파일이 아닙니다.");
+}

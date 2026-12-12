@@ -25,6 +25,9 @@ pub const ID: FeatureId = FeatureId("today-summary");
 const WIDTH: f32 = 300.;
 const HEIGHT: f32 = 440.;
 
+/// 게임 창 기준 처음 자리
+pub const DEFAULT_POSITION: RelativePosition = RelativePosition::new(GameCorner::TopLeft, 0, 200);
+
 pub struct TodaySummaryHud;
 
 impl Feature for TodaySummaryHud {
@@ -42,11 +45,7 @@ impl Feature for TodaySummaryHud {
             feature: ID,
             width: WIDTH,
             height: HEIGHT,
-            placement: OverlayPlacement::Movable(RelativePosition::new(
-                GameCorner::TopLeft,
-                0,
-                200,
-            )),
+            placement: OverlayPlacement::Movable(DEFAULT_POSITION),
             click: ClickMode::FollowsGlobal,
         };
         overlay::open(spec, cx, |_, cx| cx.new(TodaySummaryView::new))

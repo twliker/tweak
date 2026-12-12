@@ -11,9 +11,8 @@ use std::rc::Rc;
 use gpui_kit::*;
 use tw_core::exit_guard::{self, DraftState, Purpose, Question};
 
+use crate::confirm_window::{self, Dialog};
 use crate::feature::{Feature, FeatureId};
-use crate::theme::tw;
-use crate::widgets::button;
 use crate::window_registry::WindowRegistry;
 
 pub const ID: FeatureId = FeatureId("exit-guard");
@@ -192,97 +191,17 @@ impl Feature for ExitGuard {
         else {
             anyhow::bail!("물을 것이 없음");
         };
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
-                None,
-                size(px(440.), px(230.)),
-                cx,
-            ))),
-            titlebar: Some(TitlebarOptions {
-                title: Some(question.title.into()),
-                ..Default::default()
-            }),
-            is_resizable: false,
-            ..Default::default()
-        };
-        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        let proceeds: Vec<bool> = question.buttons.iter().map(|b| b.1).collect();
+        let dialog = Dialog {
+            id: "exit-guard-button",
+            title: question.title,
+            message: question.message,
+            detail: question.detail,
+            buttons: question.buttons.iter().map(|b| b.0).collect(),
             // 그냥 닫으면 기본 단추를 누른 것과 같다.
-            let default = question.buttons[0].1;
-            window.on_window_should_close(cx, move |_, cx| {
-                cx.defer(move |cx| answer(default, cx));
-                true
-            });
-            cx.new(|cx| ExitGuardView::new(question, window, cx))
-        })?;
-        Ok(handle)
-    }
-}
-
-pub struct ExitGuardView {
-    question: Question,
-    focus: FocusHandle,
-}
-
-impl ExitGuardView {
-    fn new(question: Question, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let focus = cx.focus_handle();
-        focus.focus(window, cx);
-        Self { question, focus }
-    }
-
-    fn choose(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let proceed = self.question.buttons[index].1;
-        window.remove_window();
-        cx.defer(move |cx| answer(proceed, cx));
-    }
-}
-
-impl Render for ExitGuardView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let buttons = self
-            .question
-            .buttons
-            .iter()
-            .enumerate()
-            .map(|(i, (label, _))| {
-                button(("exit-guard-button", i), *label, i == 0)
-                    .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
-                    .test_support()
-            })
-            .collect::<Vec<_>>();
-        div()
-            .id("exit-guard")
-            .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
-                if matches!(e.keystroke.key.as_str(), "escape" | "enter") {
-                    this.choose(0, window, cx);
-                }
-            }))
-            .size_full()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .p(px(20.))
-            .bg(rgb(0x0f121e))
-            .text_color(rgb(tw::SLATE_200))
-            .child(
-                div()
-                    .text_size(px(15.))
-                    .font_weight(FontWeight::BLACK)
-                    .whitespace_normal()
-                    .child(self.question.message.clone()),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::SLATE_400))
-                    .whitespace_normal()
-                    .child(self.question.detail.clone()),
-            )
-            .child(div().flex().justify_end().gap(px(8.)).children(buttons))
-            .test_support()
+            cancel: 0,
+        };
+        confirm_window::open(dialog, move |i, cx| answer(proceeds[i], cx), cx)
     }
 }
 

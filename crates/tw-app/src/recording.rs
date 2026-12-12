@@ -21,6 +21,7 @@ use tw_core::chat::line::parse_date_header;
 use tw_core::chat::{ChatEvent, ChatEventKind};
 use tw_core::chat_feed::{normal_chat_channel, replay_today, shout_timestamp_sec};
 use tw_core::local_time::{LocalOffset, to_local};
+use tw_core::shout_keywords;
 use tw_core::trackers::buff_timer::BuffSettings;
 use tw_core::trackers::efficiency::EfficiencyWarning;
 use tw_core::trackers::xp_session::{QuestType, XpEffect, XpSettings, XpStats};
@@ -229,6 +230,8 @@ struct UiQueue {
     last_event: RefCell<Option<String>>,
     /// 기록 소비자가 낸 기믹 알림 (팔색조 언덕 SS 5회차)
     alerts: RefCell<Vec<Alert>>,
+    /// 데스크톱으로 알릴 등록 아이템 획득 문구
+    loot: RefCell<Vec<String>>,
     /// 채팅 창에 넘길 파서 이벤트와 같은 원본 줄의 첫 알림인지
     chat: RefCell<Vec<(ChatEvent, bool)>>,
     /// 시작 때 채팅 이력을 채울 오늘 로그
@@ -261,7 +264,7 @@ impl HudSink for Sink {
 struct Notifier(Rc<UiQueue>);
 impl RecordNotifier for Notifier {
     fn loot(&self, message: &str, _: &str, _: f64) {
-        eprintln!("[알림] 아이템 획득: {message}");
+        self.0.loot.borrow_mut().push(message.to_string());
     }
     fn pitta(&self) {
         self.0.alerts.borrow_mut().push(Alert::Pitta);
@@ -453,6 +456,8 @@ pub struct Engine {
     word_settings: WordAlarmSettings,
     /// Discord 웹훅 감지 조건
     discord_rules: Vec<tw_core::discord::Rule>,
+    /// 외치기 알림 키워드
+    shout_keywords: Vec<String>,
     custom_alerts: Vec<tw_core::custom_alert::CustomAlert>,
     /// 사용자 지정 알림의 분 검사 (마지막 분, 울린 알림)
     custom_runner: RefCell<tw_core::custom_alert::Runner>,
@@ -504,6 +509,7 @@ impl Engine {
         self.field_settings = FieldSettings::from_values(&values);
         self.word_settings = crate::features::word_alarm::settings_from(&values);
         self.discord_rules = tw_core::discord::rules_from(&values);
+        self.shout_keywords = shout_keywords::keywords(values.get(shout_keywords::KEY));
         self.custom_alerts = crate::features::custom_alert::alerts_from(&values);
         self.boss_settings = crate::features::field_boss::settings_from(&values);
         self.pinned_note = pinned_note_from(&values);
@@ -590,11 +596,25 @@ pub fn validate_store(path: &Path, device: &str) -> Result<usize, String> {
     Ok(store.list(false).map_err(|e| e.to_string())?.len())
 }
 
+/// 새 사용자의 첫 프로필에 득템 키워드 기본 목록을 넣는다 (기존 앱은 첫 실행 안내를 마칠 때 넣는다).
+/// 가져온 데이터와 이미 쓰던 저장소는 건드리지 않는다.
+fn seed_default_loot(store: &ProfileStore<'_>) -> Result<(), String> {
+    use tw_core::loot_keywords::KEY;
+    let defaults = serde_json::json!(crate::loot_items::default_names());
+    for profile in store.list(false).map_err(|e| e.to_string())? {
+        store
+            .save_setting(&profile.id, KEY, Some(&defaults))
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 fn build(data_dir: &Path) -> Result<Engine, String> {
     let device = device_id(data_dir).map_err(|e| e.to_string())?;
     let defaults = profile_defaults()?;
     let path = data_dir.join("app-data.db");
-    let db = if path.exists() {
+    let is_new = !path.exists();
+    let db = if !is_new {
         DiaryDb::open_existing(&path).map_err(|e| e.to_string())?
     } else {
         std::fs::create_dir_all(data_dir).map_err(|e| e.to_string())?;
@@ -609,6 +629,9 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
     });
     let store: &'static ProfileStore<'static> =
         leak(ProfileStore::open(db, options).map_err(|e| e.to_string())?);
+    if is_new && let Err(e) = seed_default_loot(store) {
+        eprintln!("[설정] 득템 키워드 기본값을 저장하지 못했습니다: {e}");
+    }
     let local: &'static dyn LocalOffset = &LOCAL;
     let checklist = Rc::new(ChecklistSession::new(store, local));
     let checklist_for_summary = checklist.clone();
@@ -687,6 +710,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         field_settings: FieldSettings::from_values(&options.defaults.values),
         word_settings: crate::features::word_alarm::settings_from(&options.defaults.values),
         discord_rules: tw_core::discord::rules_from(&options.defaults.values),
+        shout_keywords: shout_keywords::keywords(options.defaults.values.get(shout_keywords::KEY)),
         word: RefCell::default(),
         custom_alerts: crate::features::custom_alert::alerts_from(&options.defaults.values),
         custom_runner: RefCell::default(),
@@ -1177,6 +1201,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
 /// 매 프레임: 채팅 창에 줄을 넘기고 외치기를 기록한다 (기존 `TRADE_SHOUT`의 `addShoutLog`, 시작 때 `replayTodayLog`).
 pub fn chat_tick(cx: &mut App) {
     let mut mechanic: Vec<(Alert, i64, String)> = Vec::new();
+    let mut desktop: Vec<(String, String)> = Vec::new();
     let (events, replay, cleared, dirty, shouts, word_hits, word_changed, discord_hits) = {
         let handle = cx.global::<EngineHandle>();
         let Ok(guard) = handle.0.try_borrow() else {
@@ -1194,6 +1219,13 @@ pub fn chat_tick(cx: &mut App) {
         let mut shouts = 0usize;
         let (word_hits, word_changed) = watch_words(engine, &events, now);
         let discord_hits = watch_discord(&engine.discord_rules, &events);
+        desktop.extend(
+            ui.loot
+                .take()
+                .into_iter()
+                .map(|message| ("아이템 획득 알림".to_string(), message)),
+        );
+        desktop.extend(watch_shouts(&engine.shout_keywords, &events));
         for (event, first) in &events {
             // 기믹 알림: 같은 원본 줄은 한 번만, 지금 프로필에서 켠 것만 (기존 `onMechanicAlert`).
             if *first
@@ -1260,6 +1292,9 @@ pub fn chat_tick(cx: &mut App) {
     };
     for (alert, log_ms, message) in mechanic {
         crate::mechanic_alert::fire(alert, Some(log_ms), &message, cx);
+    }
+    for (title, body) in &desktop {
+        crate::notify::show(title, body, cx);
     }
     for (sender, message, keyword) in &discord_hits {
         crate::discord::send_word(sender, message, keyword, cx);
@@ -1485,6 +1520,27 @@ pub fn field_boss_tick(cx: &mut App) {
             cx,
         );
     }
+}
+
+/// 실시간 외치기에서 등록 키워드가 든 줄의 데스크톱 알림 (제목, 본문). 한 줄에 한 번.
+pub(crate) fn watch_shouts(
+    keywords: &[String],
+    events: &[(ChatEvent, bool)],
+) -> Vec<(String, String)> {
+    events
+        .iter()
+        .filter(|(_, first)| *first)
+        .filter_map(|(event, _)| match &event.kind {
+            ChatEventKind::TradeShout {
+                sender,
+                message,
+                kind,
+            } if shout_keywords::matches(keywords, *kind, message) => {
+                Some((shout_keywords::title(sender), message.clone()))
+            }
+            _ => None,
+        })
+        .collect()
 }
 
 /// 실시간 대화에서 Discord 감지 조건에 맞는 줄 (발신자, 내용, 단어). 한 줄에 한 번 (기존 `NORMAL_CHAT`·`TRADE_SHOUT`의 디스코드 처리).
@@ -1777,4 +1833,68 @@ pub fn shutdown(cx: &mut App) {
             eprintln!("[기록] 종료 전 HUD 상태를 저장하지 못했습니다: {e}");
         }
     });
+}
+
+#[cfg(test)]
+mod notify_tests {
+    use super::{
+        ChatEvent, ChatEventKind, PcClock, ProfileOptions, ProfileStore, RandomIds,
+        create_new_store, profile_defaults, seed_default_loot, watch_shouts,
+    };
+    use tw_core::chat::ShoutKind;
+
+    fn shout(message: &str, kind: ShoutKind, first: bool) -> (ChatEvent, bool) {
+        let event = ChatEvent {
+            kind: ChatEventKind::TradeShout {
+                sender: "상인".into(),
+                message: message.into(),
+                kind,
+            },
+            timestamp: "12:00:00".into(),
+            date: "2026-12-12".into(),
+        };
+        (event, first)
+    }
+
+    #[test]
+    fn shout_keywords_notify_once_and_skip_notices() {
+        let events = [
+            shout("코어 급처", ShoutKind::Free, true),
+            shout("코어 급처", ShoutKind::Free, false),
+            shout("급처 공지", ShoutKind::Notice, true),
+            shout("팝니다", ShoutKind::Paid, true),
+        ];
+        assert_eq!(
+            watch_shouts(&["급처".into()], &events),
+            [("외치기 알림: [상인]".to_string(), "코어 급처".to_string())]
+        );
+        assert!(watch_shouts(&[], &events).is_empty());
+    }
+
+    #[test]
+    fn new_store_starts_with_default_loot() {
+        let dir = std::env::temp_dir().join(format!("tweak-seed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let defaults = profile_defaults().unwrap();
+        let db = create_new_store(&dir.join("app-data.db"), &defaults, 1).unwrap();
+        let options = ProfileOptions {
+            device_id: "test".into(),
+            defaults,
+            clock: Box::new(PcClock),
+            ids: Box::new(RandomIds),
+        };
+        let store = ProfileStore::open(&db, &options).unwrap();
+        let registered = || {
+            let id = store.list(false).unwrap()[0].id.clone();
+            let values = store.projection(&id).unwrap().values;
+            tw_core::loot_keywords::registered(values.get("lootKeywords"))
+        };
+        assert!(registered().is_empty());
+        seed_default_loot(&store).unwrap();
+        assert_eq!(registered(), crate::loot_items::default_names());
+        drop(store);
+        drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

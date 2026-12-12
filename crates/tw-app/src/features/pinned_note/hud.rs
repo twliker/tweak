@@ -21,6 +21,9 @@ use crate::widgets::icon;
 
 pub const HUD_ID: FeatureId = FeatureId("pinned-note-hud");
 
+/// 게임 창 기준 처음 자리
+pub const DEFAULT_POSITION: RelativePosition = RelativePosition::new(GameCorner::TopLeft, 24, 390);
+
 pub struct PinnedNoteHud;
 
 impl Feature for PinnedNoteHud {
@@ -38,11 +41,7 @@ impl Feature for PinnedNoteHud {
             feature: HUD_ID,
             width: HUD_WIDTH,
             height: HUD_HEIGHT,
-            placement: OverlayPlacement::Movable(RelativePosition::new(
-                GameCorner::TopLeft,
-                24,
-                390,
-            )),
+            placement: OverlayPlacement::Movable(DEFAULT_POSITION),
             click: ClickMode::FollowsGlobal,
         };
         overlay::open(spec, cx, |_, cx| cx.new(PinnedNoteHudView::new))

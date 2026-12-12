@@ -84,6 +84,21 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             T(ChatLog),
         ),
         (
+            super::LOOT_SECTION,
+            &["득템", "아이템", "모험일지", "기록", "loot", "item"],
+            section(ChatLog, super::LOOT_SECTION),
+        ),
+        (
+            super::SHOUT_SECTION,
+            &["외치기", "샤우트", "키워드", "shout", "keyword"],
+            section(ChatLog, super::SHOUT_SECTION),
+        ),
+        (
+            super::SHARE_SECTION,
+            &["공유", "내보내기", "가져오기", "배치", "외관"],
+            section(Data, super::SHARE_SECTION),
+        ),
+        (
             "오래된 채팅 로그 자동 삭제",
             &["자동 삭제", "보관", "로그"],
             T(ChatLog),

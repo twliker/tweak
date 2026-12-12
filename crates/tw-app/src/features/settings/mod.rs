@@ -11,12 +11,14 @@
 //! - 채팅: 창 켜기·글꼴·크기·불투명도·색·간단 표시·에타 색([`chat_look`]), 상단 기본 탭·통합 탭 채널·사용자 정의 탭·제외 필터 편집 ([`chat_lists`]).
 //! - 채팅 로그 폴더: 경로를 적고 "적용"하면 있는 폴더인지 확인해 저장한다. 다음에 TWeak을 켤 때부터 읽는다.
 //!   "기본 위치로"는 기본 설치 위치(`C:\Nexon\TalesWeaver\ChatLog`)로 돌린다.
+//! - 채팅 로그: 득템 키워드([`loot_keywords`], 지금 프로필)와 외치기 키워드([`shout_keywords`], 공통 설정) 편집.
 //! - 단축키 변경: "변경"을 누르면 다음 키 입력을 새 단축키로 받는다. Esc는 취소다.
 //!   받는 동안에는 전역 단축키를 잠시 모두 해제한다. 등록된 단축키는 창보다 먼저 가로채여서
 //!   지금 쓰는 조합을 다시 입력할 수 없기 때문이다. 끝나면(성공·취소·창 닫기) 다시 등록한다.
 //!   Ctrl 또는 Alt가 없는 조합, 영문자·숫자가 아닌 키, 다른 동작과 겹치는 조합은 받지 않고
 //!   이유를 보여 준 뒤 계속 입력을 기다린다(`tw_core::rebind`). 저장은 `AppSettings::update`가 바로 한다.
 //! - 데이터: 기존 TW-Overlay 데이터 가져오기·프로필 관리 창 열기, 오버레이 위치 초기화, 이 PC 설정을 어디서 시작했는지.
+//!   배치·외관·알림을 파일로 주고받는 "선택한 설정 공유"([`share`]).
 //! - 알림: 필드·콘텐츠 알림과 보스 기믹(에토스·제2사도·로카고스)의 켜기·알림음·음량, 에토스 화살표 모양과
 //!   "화면 미리보기". HUD: 경험의 정수·효율 하락·버프 알림음과 음량.
 //! - 소리: 게임이 꺼져도 알림 받기, 숙제·계산기 효과음 볼륨(음소거 단추), 커스텀 알림음 관리([`sounds`]). 앱 동작: 윈도우 시작 시 실행.
@@ -24,8 +26,12 @@
 
 pub mod chat_lists;
 pub mod chat_look;
+pub mod loot_keywords;
+mod profile_value;
 mod schema;
 pub mod search;
+pub mod share;
+pub mod shout_keywords;
 mod sounds;
 mod view;
 
@@ -52,6 +58,11 @@ use crate::settings_source::{self, ProfileSettings, SettingsSource};
 use tw_core::exit_guard::DraftState;
 
 pub const ID: FeatureId = FeatureId("settings");
+/// 설정 표 밖의 카드 중 바로 찾아갈 수 있는 것의 제목
+pub const LOG_FOLDER_SECTION: &str = "채팅 로그 폴더";
+pub const LOOT_SECTION: &str = "득템 알림 및 모험일지 기록 키워드";
+pub const SHOUT_SECTION: &str = "인게임 외치기(Shout) 알림 키워드";
+pub const SHARE_SECTION: &str = "선택한 설정 공유";
 /// 기본 채팅 로그 위치 (기존 앱과 같다)
 pub const DEFAULT_LOG_DIR: &str = r"C:\Nexon\TalesWeaver\ChatLog";
 
@@ -128,6 +139,10 @@ pub struct SettingsView {
     pub chat_lists: Entity<chat_lists::ChatListsEditor>,
     /// 채팅 › 창 모양 편집
     pub chat_look: Entity<chat_look::ChatLookEditor>,
+    /// 채팅 로그 › 득템·외치기 키워드, 데이터 › 설정 공유
+    pub loot: Entity<loot_keywords::LootKeywordsEditor>,
+    pub shout: Entity<shout_keywords::ShoutKeywordsEditor>,
+    pub share: Entity<share::ShareEditor>,
     /// 빠른 검색 칸
     pub search: Entity<InputState>,
     _subscriptions: Vec<Subscription>,
@@ -256,6 +271,9 @@ impl SettingsView {
         });
         let chat_lists = cx.new(|cx| chat_lists::ChatListsEditor::new(window, cx));
         let chat_look = cx.new(|cx| chat_look::ChatLookEditor::new(window, cx));
+        let loot = cx.new(|cx| loot_keywords::LootKeywordsEditor::new(window, cx));
+        let shout = cx.new(|cx| shout_keywords::ShoutKeywordsEditor::new(window, cx));
+        let share = cx.new(|_| share::ShareEditor::new());
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("설정 검색..."));
         let mut subscriptions = vec![
             cx.subscribe_in(
@@ -314,6 +332,9 @@ impl SettingsView {
             sound_open: None,
             chat_lists,
             chat_look,
+            loot,
+            shout,
+            share,
             search,
             _subscriptions: subscriptions,
         };
@@ -330,6 +351,10 @@ impl SettingsView {
             Some(s) => s.current(cx),
             None => Ok(None),
         };
+        self.loot.update(cx, |e, cx| e.reload(cx));
+        self.shout.update(cx, |e, cx| e.reload(cx));
+        let id = self.current_profile().map(|p| p.id.clone());
+        self.share.update(cx, |e, cx| e.profile_changed(id, cx));
         cx.notify();
     }
 
@@ -793,7 +818,7 @@ impl SettingsView {
 }
 
 impl DraftHolder for SettingsView {
-    /// 저장 단추로 저장하는 칸(로그 폴더·홈 주소·종료 안내 문구·소리 이름·채팅 탭과 차단어)만 본다. 나머지는 바로 저장한다.
+    /// 저장 단추로 저장하는 칸(로그 폴더·홈 주소·종료 안내 문구·소리 이름·채팅 탭과 차단어·외치기 키워드)만 본다. 나머지는 바로 저장한다.
     fn draft_state(&self, cx: &App) -> DraftState {
         let saved = |key: &str| {
             DeviceSettings::get(cx, key)
@@ -805,7 +830,8 @@ impl DraftHolder for SettingsView {
             || text(&self.exit_message) != saved(tw_core::game_exit::MESSAGE_KEY).trim()
             || text(&self.home_url) != crate::features::browser_overlay::config(cx).home_url.trim()
             || self.sound_rename.is_some()
-            || self.chat_lists.read(cx).has_input(cx);
+            || self.chat_lists.read(cx).has_input(cx)
+            || self.shout.read(cx).has_input(cx);
         if dirty {
             DraftState::Dirty
         } else {

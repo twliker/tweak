@@ -25,6 +25,7 @@ use crate::device_settings::DeviceSettings;
 use crate::exit_guard::DraftHolder;
 use crate::feature::{Feature, FeatureId};
 use crate::features::word_alarm::{SoundItem, sound_list};
+use crate::profile_switch::{self, ProfileDraft};
 use crate::settings_source::{self, SettingsSource};
 use tw_core::exit_guard::DraftState;
 
@@ -165,6 +166,7 @@ pub struct CustomAlertView {
 impl CustomAlertView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         crate::exit_guard::watch(ID, "사용자 지정 알림", cx);
+        profile_switch::watch(ID, "사용자 지정 알림", window, cx);
         let time = cx.new(|cx| InputState::new(window, cx).placeholder("09:00"));
         let minute = cx.new(|cx| InputState::new(window, cx).placeholder("0"));
         let message_input =
@@ -176,7 +178,7 @@ impl CustomAlertView {
                 .step(1.)
                 .default_value(tw_core::custom_alert::DEFAULT_VOLUME as f32)
         });
-        let subscriptions = vec![
+        let mut subscriptions = vec![
             cx.subscribe(&form_volume, |this, _, e: &SliderEvent, cx| {
                 if let SliderEvent::Change(SliderValue::Single(v)) = e
                     && let Some((_, d)) = this.form.as_mut()
@@ -195,6 +197,21 @@ impl CustomAlertView {
                 },
             ),
         ];
+        // 다른 프로필을 쓰기 시작하면 그 프로필의 알림을 보인다. 선택을 기다리는 동안은 그대로 둔다.
+        if let Some(h) = cx.try_global::<crate::recording::RecordingModelHandle>() {
+            let model = h.0.clone();
+            subscriptions.push(cx.observe(&model, |this, model, cx| {
+                let active = model.read(cx).active.clone();
+                if active.is_some() && active != this.profile {
+                    this.form = None;
+                    this.sound_menu = None;
+                    this.confirm_remove = None;
+                    this.message = None;
+                    this.load(cx);
+                    cx.notify();
+                }
+            }));
+        }
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut view = Self {
@@ -500,6 +517,18 @@ impl DraftHolder for CustomAlertView {
         } else {
             DraftState::Clean
         }
+    }
+}
+
+impl ProfileDraft for CustomAlertView {
+    fn draft_profile(&self) -> Option<String> {
+        self.profile.clone()
+    }
+    fn save_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.save(window, cx);
+    }
+    fn discard_draft(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.cancel_form(cx);
     }
 }
 

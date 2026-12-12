@@ -23,13 +23,14 @@ use tw_core::pinned_note::{
     clamp_text, color, font_size,
 };
 
-pub use hud::{HUD_ID, PinnedNoteHud};
+pub use hud::{DEFAULT_POSITION as HUD_DEFAULT_POSITION, HUD_ID, PinnedNoteHud};
 
 use crate::device_settings::DeviceSettings;
 use crate::exit_guard::{CloseGuard, DraftHolder};
 use crate::feature::{Feature, FeatureId};
 use crate::features::hunting_path::{hex_color, parse_color};
 use crate::game_model::GameModel;
+use crate::profile_switch::{self, ProfileDraft};
 use crate::recording::RecordingModel;
 use crate::settings_source;
 use tw_core::exit_guard::DraftState;
@@ -177,8 +178,14 @@ impl PinnedNoteView {
                     (m.active.clone(), m.selection_required)
                 };
                 if now != seen {
+                    let same = this.profile.as_ref().map(|p| &p.0) == now.0.as_ref();
+                    let waiting = now.0.is_none() || now.1;
                     seen = now;
                     let dirty = this.dirty(cx);
+                    // 프로필 선택을 기다리는 동안과 같은 프로필을 다시 고른 뒤에는 적던 것을 지킨다.
+                    if dirty && this.profile.is_some() && (waiting || same) {
+                        return;
+                    }
                     this.load(window, cx);
                     if dirty {
                         this.status = Some(RELOADED.into());
@@ -188,6 +195,7 @@ impl PinnedNoteView {
             cx.observe(&GameModel::global(cx), |_, _, cx| cx.notify()),
         ];
         crate::exit_guard::guard_close(ID, "고정 메모", window, cx);
+        profile_switch::watch(ID, "고정 메모", window, cx);
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut view = Self {
@@ -288,11 +296,15 @@ impl PinnedNoteView {
         };
         let profile = match source.current(cx) {
             Ok(Some(p)) => p.id,
-            Ok(None) => {
-                self.status = Some(NEED_PROFILE.into());
-                cx.notify();
-                return;
-            }
+            Ok(None) => match &self.profile {
+                // 프로필 선택을 기다리는 동안에는 적던 프로필에 저장한다.
+                Some((id, _)) => id.clone(),
+                None => {
+                    self.status = Some(NEED_PROFILE.into());
+                    cx.notify();
+                    return;
+                }
+            },
             Err(_) => {
                 self.status = Some(SAVE_FAILED.into());
                 cx.notify();
@@ -365,6 +377,18 @@ impl DraftHolder for PinnedNoteView {
 impl CloseGuard for PinnedNoteView {
     fn ask_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.request_close(window, cx);
+    }
+}
+
+impl ProfileDraft for PinnedNoteView {
+    fn draft_profile(&self) -> Option<String> {
+        self.profile.as_ref().map(|(id, _)| id.clone())
+    }
+    fn save_draft(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.save(cx);
+    }
+    fn discard_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.load(window, cx);
     }
 }
 

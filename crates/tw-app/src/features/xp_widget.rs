@@ -20,6 +20,10 @@ pub const ID: FeatureId = FeatureId("xp-widget");
 const WIDTH: f32 = 210.;
 const HEIGHT: f32 = 150.;
 
+/// 게임 창 기준 처음 자리
+pub const DEFAULT_POSITION: RelativePosition =
+    RelativePosition::new(GameCorner::BottomLeft, 200, -(HEIGHT as i32));
+
 pub struct XpWidget;
 
 impl Feature for XpWidget {
@@ -37,11 +41,7 @@ impl Feature for XpWidget {
             feature: ID,
             width: WIDTH,
             height: HEIGHT,
-            placement: OverlayPlacement::Movable(RelativePosition::new(
-                GameCorner::BottomLeft,
-                200,
-                -(HEIGHT as i32),
-            )),
+            placement: OverlayPlacement::Movable(DEFAULT_POSITION),
             click: ClickMode::FollowsGlobal,
         };
         overlay::open(spec, cx, |_, cx| cx.new(XpWidgetView::new))

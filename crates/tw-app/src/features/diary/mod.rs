@@ -8,9 +8,8 @@
 //! - 득템 직접 기록은 `[득템] 이름 N개`(수량은 amount), SEED 기록은 `💰 수익|지출: 내용 (금액)`이고 금액에 부호를 붙여 저장한다.
 //! - 새 게임 기록이 생기면(기존 `diary-updated`) 보고 있는 달·날짜·주·통계·득템 기록을 다시 읽는다.
 //! - 표시 규칙은 `tw_core::diary_view`(기존 화면 스크립트와 골든 비교)를 쓴다.
-//! - 머리줄에서 기간 내보내기·일지 보관 설정을, 조회 범위 줄에서 이전 프로필 기록 정리를 연다(`dialogs`).
+//! - 머리줄에서 기간 내보내기·득템 설정·일지 보관 설정을, 조회 범위 줄에서 이전 프로필 기록 정리를 연다(`dialogs`).
 //! - 득템 기록의 품목별 합계 칸 높이는 구분선을 끌거나 방향키로 바꾸고 이 PC에 저장한다(`loot_tab`).
-//! - 옮기지 않은 것: 득템 설정 바로가기(득템 키워드 설정을 옮길 때 함께).
 
 mod dialogs;
 mod log_tab;
@@ -20,11 +19,9 @@ mod widgets;
 
 use std::collections::HashSet;
 use std::rc::Rc;
-use std::sync::LazyLock;
 
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
-use serde_json::Value;
 use tw_core::diary_view::{
     ActivitySummary, CalendarCell, CalendarEntry, ContentItem, DatedAmount, DayRecords,
     DiaryActivity, DiaryHomework, LootHistory, LootPeriod, TimelineEntry, WeekSummary, calendar,
@@ -39,30 +36,8 @@ use crate::recording::{RecordingModel, now_ms};
 
 pub const ID: FeatureId = FeatureId("diary");
 
-const ITEMS_JSON: &str = include_str!("../../../../../assets/data/contents_items.json");
 /// 타임라인을 한 번에 그리는 줄 수 (기존 80줄씩 이어 그리기)
 pub const TIMELINE_CHUNK: usize = 80;
-
-static ITEMS: LazyLock<Vec<ContentItem>> = LazyLock::new(|| parse_items(ITEMS_JSON));
-
-fn parse_items(text: &str) -> Vec<ContentItem> {
-    serde_json::from_str::<Value>(text)
-        .ok()
-        .and_then(|v| v.as_array().cloned())
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|i| {
-            Some(ContentItem {
-                name: i.get("name")?.as_str()?.to_string(),
-                image: i
-                    .get("image")
-                    .and_then(Value::as_str)
-                    .unwrap_or("")
-                    .to_string(),
-            })
-        })
-        .collect()
-}
 
 pub struct Diary;
 
@@ -237,7 +212,7 @@ impl DiaryView {
         };
         let mut view = Self {
             source: diary_source::source(cx),
-            items: ITEMS.as_slice(),
+            items: crate::loot_items::all(),
             local,
             tab: Tab::Log,
             month: (today_dt.year, today_dt.month),

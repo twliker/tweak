@@ -24,6 +24,10 @@ const HEIGHT: f32 = 190.;
 /// 기존 위치: 왼쪽 0, 아래 326
 const BOTTOM: i32 = 326;
 
+/// 게임 창 기준 처음 자리
+pub const DEFAULT_POSITION: RelativePosition =
+    RelativePosition::new(GameCorner::BottomLeft, 0, -(BOTTOM + HEIGHT as i32));
+
 pub struct DigsiteHud;
 
 impl Feature for DigsiteHud {
@@ -41,11 +45,7 @@ impl Feature for DigsiteHud {
             feature: ID,
             width: WIDTH,
             height: HEIGHT,
-            placement: OverlayPlacement::Movable(RelativePosition::new(
-                GameCorner::BottomLeft,
-                0,
-                -(BOTTOM + HEIGHT as i32),
-            )),
+            placement: OverlayPlacement::Movable(DEFAULT_POSITION),
             click: ClickMode::FollowsGlobal,
         };
         overlay::open(spec, cx, |_, cx| cx.new(DigsiteHudView::new))

@@ -374,3 +374,43 @@ fn card_toggle_sound_volume_and_remove(cx: &mut TestAppContext) {
     press(cx, h, "escape");
     assert!(!is_open(cx));
 }
+
+/// 프로필이 바뀌면 그 프로필의 알림을 보이고 적던 칸을 닫는다. 선택을 기다리는 동안은 그대로 둔다.
+#[gpui_kit::test]
+fn follows_the_active_profile(cx: &mut TestAppContext) {
+    let s = setup(
+        cx,
+        Some(
+            json!([{"id": "a", "enabled": true, "type": "daily", "time": "09:00", "message": "본캐"}]),
+        ),
+    );
+    let activate = |cx: &mut TestAppContext, id: Option<&str>| {
+        let id = id.map(String::from);
+        cx.update(|cx| {
+            crate::recording::RecordingModel::global(cx).update(cx, |m, cx| {
+                m.active = id;
+                cx.notify();
+            })
+        });
+        cx.run_until_parked();
+    };
+    activate(cx, Some("p1"));
+    let (h, view) = open(cx);
+    cx.update_window(h, |_, window, cx| {
+        view.update(cx, |v, cx| v.open_edit("a", window, cx))
+    })
+    .unwrap();
+    activate(cx, None);
+    assert!(view.read_with(cx, |v, _| v.form.is_some()));
+    *s.profiles.profile.borrow_mut() = Some(ProfileSettings {
+        id: "p2".into(),
+        name: "부캐".into(),
+        values: Map::new(),
+    });
+    activate(cx, Some("p2"));
+    view.read_with(cx, |v, _| {
+        assert!(v.form.is_none());
+        assert!(v.alerts.is_empty());
+        assert_eq!(v.profile.as_deref(), Some("p2"));
+    });
+}

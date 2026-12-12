@@ -326,3 +326,54 @@ fn game_hud_follows_settings(cx: &mut TestAppContext) {
     sync(cx);
     assert!(!is_open(cx, HUD_ID));
 }
+
+/// 프로필 선택을 기다리는 동안 적던 메모를 지키고, 다른 프로필로 바꿀 때 먼저 저장한다.
+#[gpui_kit::test]
+fn keeps_draft_until_the_profile_is_switched(cx: &mut TestAppContext) {
+    use crate::profile_switch::{needs_asking, request, tests as switch};
+    use tw_core::profile_switch::Change;
+    let s = setup(cx, Some(profile("p1", "본캐 메모")));
+    let activate = |cx: &mut TestAppContext, id: Option<&str>| {
+        let id = id.map(String::from);
+        cx.update(|cx| {
+            RecordingModel::global(cx).update(cx, |m, cx| {
+                m.selection_required = id.is_none();
+                m.active = id;
+                cx.notify();
+            })
+        });
+        cx.run_until_parked();
+    };
+    activate(cx, Some("p1"));
+    let (h, view) = open(cx);
+    let state = view.read_with(cx, |v, _| v.text.clone());
+    type_text(cx, h, &state, "고치는 중");
+    *s.profiles.profile.borrow_mut() = None;
+    activate(cx, None);
+    assert_eq!(value(cx, &view), "고치는 중");
+    cx.update(|cx| assert!(!needs_asking(&Change::To("p1".into()), cx)));
+
+    let profiles = s.profiles.clone();
+    cx.update(|cx| {
+        request(
+            Change::To("p2".into()),
+            move |cx| {
+                *profiles.profile.borrow_mut() = Some(profile("p2", "부캐 메모"));
+                RecordingModel::global(cx).update(cx, |m, cx| {
+                    m.selection_required = false;
+                    m.active = Some("p2".into());
+                    cx.notify();
+                });
+                true
+            },
+            cx,
+        )
+    });
+    switch::press(cx, 0);
+    let saved = s.profiles.saved.borrow().last().cloned().unwrap();
+    assert_eq!(
+        saved,
+        ("p1".to_string(), TEXT_KEY.to_string(), json!("고치는 중"))
+    );
+    assert_eq!(value(cx, &view), "부캐 메모");
+}

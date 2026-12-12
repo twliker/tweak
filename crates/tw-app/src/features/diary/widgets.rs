@@ -6,6 +6,7 @@ use tw_core::diary_view::safe_asset_path;
 
 use super::{DiaryView, ReadPart, Scope, Tab, dialogs, log_tab, loot_tab, stats_tab};
 use crate::assets::asset_file;
+use crate::features::settings::Tab as SettingsTab;
 use crate::icons::icon_path;
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
@@ -267,6 +268,27 @@ pub fn render_root(
         .child(dialogs::export_button(cx))
         .child(
             div()
+                .id("loot-settings")
+                .size(px(32.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(8.))
+                .cursor_pointer()
+                .hover(|s| s.bg(rgb(tw::SLATE_800)))
+                .child(icon("settings", 18., tw::SLATE_400))
+                .on_click(cx.listener(|_, _, _, cx| {
+                    open_settings_section(
+                        SettingsTab::ChatLog,
+                        crate::features::settings::LOOT_SECTION,
+                        cx,
+                    )
+                }))
+                .tooltip_text("득템 설정".into())
+                .test_support(),
+        )
+        .child(
+            div()
                 .id("data-settings")
                 .size(px(32.))
                 .flex()
@@ -276,7 +298,9 @@ pub fn render_root(
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(tw::SLATE_800)))
                 .child(icon("database", 18., tw::SLATE_400))
-                .on_click(cx.listener(|_, _, _, cx| open_retention_settings(cx)))
+                .on_click(cx.listener(|_, _, _, cx| {
+                    open_settings_section(SettingsTab::Data, "모험 일지 데이터 보관", cx)
+                }))
                 .tooltip_text("모험일지 보관 설정".into())
                 .test_support(),
         );
@@ -362,18 +386,13 @@ pub fn render_root(
         .into_any_element()
 }
 
-/// 설정 창의 "모험 일지 데이터 보관"으로 간다 (기존 `openDataSettingsDirect`).
-fn open_retention_settings(cx: &mut App) {
-    use crate::features::settings::{self, Jump, SettingsView, Tab as SettingsTab};
+/// 설정 창의 그 묶음으로 간다 (기존 `openDataSettingsDirect`·`openLootSettingsDirect`).
+fn open_settings_section(tab: SettingsTab, section: &'static str, cx: &mut App) {
+    use crate::features::settings::{self, Jump, SettingsView};
     let result = crate::window_registry::WindowRegistry::open_with::<SettingsView>(
         settings::ID,
         cx,
-        |v, _, cx| {
-            v.jump(
-                Jump::Section(SettingsTab::Data, "모험 일지 데이터 보관"),
-                cx,
-            )
-        },
+        |v, _, cx| v.jump(Jump::Section(tab, section), cx),
     );
     if let Err(e) = result {
         eprintln!("[모험 일지] 설정 창을 열지 못했습니다: {e}");

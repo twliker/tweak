@@ -185,9 +185,19 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
             .child(view.chat_look.clone())
             .child(div().h(px(12.)))
             .child(view.chat_lists.clone()),
-        Tab::ChatLog => body.child(chat_log(view, cx)),
+        Tab::ChatLog => body
+            .child(section_card(
+                view,
+                super::LOG_FOLDER_SECTION,
+                lit,
+                chat_log(view, cx),
+            ))
+            .child(section_card(view, super::LOOT_SECTION, lit, card()).child(view.loot.clone()))
+            .child(section_card(view, super::SHOUT_SECTION, lit, card()).child(view.shout.clone())),
         Tab::Hotkeys => body.child(hotkeys(view, cx)),
-        Tab::Data => body.child(data(view, cx)),
+        Tab::Data => body
+            .child(section_card(view, super::SHARE_SECTION, lit, card()).child(view.share.clone()))
+            .child(data(view, cx)),
         Tab::About => {
             let update = update_card(cx);
             body.child(about(view, cx)).children(update)
@@ -259,13 +269,28 @@ fn profile_notice(view: &SettingsView) -> Option<impl IntoElement> {
     )
 }
 
-/// 탭의 설정 묶음 제목 (보이는 순서)
+/// 설정 표 밖의 카드. 찾아온 카드면 깜빡인다.
+fn section_card(view: &SettingsView, title: &'static str, lit: bool, el: Div) -> Div {
+    let flash = lit && view.flash_section == Some(title);
+    crate::highlight::paint(el, flash, tw::VIOLET_500)
+}
+
+/// 탭의 설정 묶음 제목 (보이는 순서). 표 항목 다음에 표 밖의 카드가 온다.
 fn section_titles(tab: Tab) -> Vec<&'static str> {
     let mut titles: Vec<&'static str> = Vec::new();
     for f in schema::fields(tab) {
         if !titles.contains(&f.section) {
             titles.push(f.section);
         }
+    }
+    match tab {
+        Tab::ChatLog => titles.extend([
+            super::LOG_FOLDER_SECTION,
+            super::LOOT_SECTION,
+            super::SHOUT_SECTION,
+        ]),
+        Tab::Data => titles.push(super::SHARE_SECTION),
+        _ => {}
     }
     titles
 }
@@ -616,7 +641,7 @@ fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
         .map(str::to_string)
         .filter(|s| !s.trim().is_empty());
     card()
-        .child(heading("채팅 로그 폴더"))
+        .child(heading(super::LOG_FOLDER_SECTION))
         .child(note(
             "테일즈위버 채팅 로그(TWChatLog_*.html)가 쌓이는 폴더입니다. 비워 두면 기본 설치 위치를 읽습니다.",
         ))

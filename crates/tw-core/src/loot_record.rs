@@ -13,8 +13,8 @@ use crate::chat::channels::js_trim;
 use crate::loot::{is_always_tracked_loot, matches_registered_loot};
 
 pub const GOLD_POUCH_SEED_VALUE: f64 = 500_000.0;
-const MAX_KEYWORDS: usize = 200;
-const MAX_KEYWORD_LENGTH: usize = 100;
+pub const MAX_KEYWORDS: usize = 200;
+pub const MAX_KEYWORD_LENGTH: usize = 100;
 
 const WS: &str = r"[\t\n\x0B\x0C\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}]";
 

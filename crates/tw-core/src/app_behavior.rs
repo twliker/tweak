@@ -19,8 +19,9 @@ pub const CHECKLIST_WIDTH_KEY: &str = "contentsCheckerWidth";
 pub const CHECKLIST_HEIGHT_KEY: &str = "contentsCheckerHeight";
 pub const SHOW_HUD_SHORTCUTS_KEY: &str = "showHudShortcuts";
 pub const DIARY_KEEP_DAYS_KEY: &str = "diaryKeepDays";
-/// 게임창 따라가기를 끈 동안의 화면 위치 (기능 id → `[x, y]` 물리 픽셀)
-pub const FIXED_POSITIONS_KEY: &str = "fixedWindowPositions";
+/// 게임창 따라가기를 끈 동안의 화면 위치 (기능 id → `[x, y]` 물리 픽셀).
+/// 기존 앱의 `fixedWindowPositions`는 모양이 달라 이 PC 설정으로 받지 않으므로 이름을 따로 쓴다.
+pub const FIXED_POSITIONS_KEY: &str = "overlayFixedPositions";
 
 pub const DIARY_KEEP_DEFAULT: i64 = 180;
 pub const DIARY_KEEP_MAX: i64 = 3_650;

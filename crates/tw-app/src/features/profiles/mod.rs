@@ -28,11 +28,13 @@ use gpui_kit::*;
 
 use crate::exit_guard::{CloseGuard, DraftHolder};
 use crate::feature::{Feature, FeatureId};
+use crate::profile_switch;
 use crate::profiles_source::{
     self, Outcome, PAGE_SIZE, ProfileAction, ProfileEntry, ProfilesSnapshot, ProfilesSource,
 };
 use crate::recording::RecordingModel;
 use tw_core::exit_guard::DraftState;
+use tw_core::profile_switch::Change;
 
 pub const ID: FeatureId = FeatureId("profiles");
 const REFRESH: Duration = Duration::from_secs(30);
@@ -390,7 +392,48 @@ impl ProfilesView {
             ));
             return;
         }
-        self.select(&id, true, window, cx);
+        self.switch_to(id, window, cx);
+    }
+
+    /// 다른 창에 저장 안 한 입력이 있으면 먼저 확인하고 `work`를 한다. 없으면 바로 한다.
+    /// `work`는 프로필이 바뀌었는지 돌려준다.
+    fn after_drafts(
+        &mut self,
+        change: Change,
+        work: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) -> bool + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !profile_switch::needs_asking(&change, cx) {
+            work(self, window, cx);
+            return;
+        }
+        let (view, handle) = (cx.weak_entity(), window.window_handle());
+        profile_switch::request(
+            change,
+            move |cx| {
+                handle
+                    .update(cx, |_, window, cx| {
+                        view.update(cx, |v, cx| {
+                            let done = work(v, window, cx);
+                            cx.notify();
+                            done
+                        })
+                    })
+                    .is_ok_and(|r| r.unwrap_or(false))
+            },
+            cx,
+        );
+    }
+
+    /// 이 프로필로 바꾸고 창을 닫는다.
+    fn switch_to(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.after_drafts(
+            Change::To(id.clone()),
+            move |v, window, cx| v.select(&id, true, window, cx),
+            window,
+            cx,
+        );
     }
 
     /// 동작을 실행하고 결과를 상태 줄에 적은 뒤 다시 읽는다.
@@ -485,7 +528,7 @@ impl ProfilesView {
         };
         self.edit(Some(saved.clone()), window, cx);
         if use_after {
-            self.select(&saved, true, window, cx);
+            self.switch_to(saved, window, cx);
         }
     }
 
@@ -750,6 +793,52 @@ impl ProfilesView {
         cx.notify();
     }
 
+    fn delete(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let r = self.perform(ProfileAction::Remove(id), "프로필을 삭제했습니다.", cx);
+        let ok = r.is_some_and(|r| r.success);
+        if ok {
+            let next = self.first_id();
+            self.edit(next, window, cx);
+        }
+        ok
+    }
+
+    fn assign(&mut self, session: String, profile: String, token: String, cx: &mut Context<Self>) {
+        self.perform(
+            ProfileAction::Assign {
+                session,
+                profile,
+                token,
+            },
+            "미배정 기록을 반영했습니다.",
+            cx,
+        );
+    }
+
+    /// 프로필을 바꾼 뒤 기록을 다시 확인해 배정한다. 프로필이 바뀌었는지 돌려준다.
+    fn switch_and_assign(
+        &mut self,
+        session: String,
+        target: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.select(&target, false, window, cx) {
+            return false;
+        }
+        let switched = self
+            .snapshot
+            .as_ref()
+            .is_some_and(|s| s.active == target && !s.selection_required);
+        if switched {
+            self.edit(Some(target.clone()), window, cx);
+            if let Some(token) = self.review(&session, cx) {
+                self.assign(session, target, token, cx);
+            }
+        }
+        true
+    }
+
     pub fn dialog_ok(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(dialog) = self.dialog.take() else {
             return;
@@ -766,45 +855,29 @@ impl ProfilesView {
                 }
             }
             Pending::Delete(id) => {
-                let r = self.perform(ProfileAction::Remove(id), "프로필을 삭제했습니다.", cx);
-                if r.is_some_and(|r| r.success) {
-                    let next = self.first_id();
-                    self.edit(next, window, cx);
-                }
+                self.after_drafts(
+                    Change::Remove(id.clone()),
+                    move |v, window, cx| v.delete(id, window, cx),
+                    window,
+                    cx,
+                );
             }
             Pending::Assign {
                 session,
                 target,
-                mut token,
+                token,
                 switching,
             } => {
                 if switching {
-                    if !self.select(&target, false, window, cx) {
-                        return;
-                    }
-                    let switched = self
-                        .snapshot
-                        .as_ref()
-                        .is_some_and(|s| s.active == target && !s.selection_required);
-                    if !switched {
-                        return;
-                    }
-                    let id = Some(target.clone());
-                    self.edit(id, window, cx);
-                    let Some(fresh) = self.review(&session, cx) else {
-                        return;
-                    };
-                    token = fresh;
+                    self.after_drafts(
+                        Change::To(target.clone()),
+                        move |v, window, cx| v.switch_and_assign(session, target, window, cx),
+                        window,
+                        cx,
+                    );
+                } else {
+                    self.assign(session, target, token, cx);
                 }
-                self.perform(
-                    ProfileAction::Assign {
-                        session,
-                        profile: target,
-                        token,
-                    },
-                    "미배정 기록을 반영했습니다.",
-                    cx,
-                );
             }
             Pending::Ignore { session, token } => {
                 self.perform(

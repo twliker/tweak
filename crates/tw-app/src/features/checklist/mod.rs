@@ -38,6 +38,7 @@ use crate::checklist_source::{self, ChecklistSource};
 use crate::device_settings::DeviceSettings;
 use crate::exit_guard::DraftHolder;
 use crate::feature::{Feature, FeatureId};
+use crate::profile_switch::{self, ProfileDraft};
 use crate::recording::RecordingModel;
 use crate::recording::now_ms;
 use model::{Feedback, ItemView, SectionKind};
@@ -218,6 +219,7 @@ impl ChecklistView {
             }),
         );
         crate::exit_guard::watch(ID, "숙제", cx);
+        profile_switch::watch(ID, "숙제", window, cx);
         view._subscriptions = subscriptions;
         // 열린 상태를 저장하고, 사용자가 닫을 때 닫힌 상태로 저장한다 (앱 종료는 닫힘으로 치지 않는다).
         crate::app_behavior::remember_checklist_open(cx, true);
@@ -759,6 +761,19 @@ impl DraftHolder for ChecklistView {
         } else {
             DraftState::Clean
         }
+    }
+}
+
+impl ProfileDraft for ChecklistView {
+    fn draft_profile(&self) -> Option<String> {
+        self.profile.clone()
+    }
+    fn save_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.submit(window, cx);
+    }
+    fn discard_draft(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.reset_form(window, cx);
+        cx.notify();
     }
 }
 
