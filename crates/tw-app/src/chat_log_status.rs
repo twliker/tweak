@@ -55,11 +55,15 @@ pub fn banner() -> impl IntoElement {
         .text_color(rgb(tw::AMBER_200))
         .child(
             div()
+                .flex_1()
+                .min_w_0()
                 .flex()
                 .items_center()
                 .gap(px(8.))
                 .child(icon("triangle-alert", 14., tw::AMBER_400))
-                .child("채팅로그 폴더가 올바르게 설정되지 않아 실시간 감지가 동작하지 않습니다."),
+                .child(div().flex_1().min_w_0().child(
+                    "채팅로그 폴더가 올바르게 설정되지 않아 실시간 감지가 동작하지 않습니다.",
+                )),
         )
         .child(
             div()

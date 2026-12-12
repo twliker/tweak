@@ -1,13 +1,12 @@
 //! 외치기 히스토리 그리기.
 
-use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::shout_history::{COPIED, KINDS, NOTICE, Shout, empty_text, highlights, time_text};
 
 use super::ShoutHistoryView;
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{dark_input, icon};
 use crate::window_frame::{WindowHeader, header_button, window_header};
 
 type Cx<'a> = Context<'a, ShoutHistoryView>;
@@ -48,33 +47,15 @@ fn search_bar(view: &ShoutHistoryView) -> Div {
                 .child(icon("info", 12., tw::SKY_400))
                 .child(NOTICE),
         )
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(12.))
-                .py(px(2.))
-                .rounded(px(12.))
-                .bg(alpha(tw::BLACK, 0.4))
-                .border_1()
-                .border_color(alpha(tw::WHITE, 0.1))
-                .child(icon("search", 16., tw::SLATE_500))
-                .child(
-                    div()
-                        .flex_1()
-                        .text_size(px(12.))
-                        .child(Input::new(&view.search).appearance(false)),
-                ),
-        )
+        .child(dark_input(&view.search, 38.).prefix(icon("search", 16., tw::SLATE_500)))
 }
 
 fn kind_filters(view: &ShoutHistoryView, cx: &mut Cx) -> Div {
     div()
         .flex()
-        .gap(px(14.))
+        .gap(px(8.))
         .px(px(20.))
-        .py(px(8.))
+        .py(px(12.))
         .children(KINDS.iter().enumerate().map(|(i, &(_, label))| {
             let on = view.enabled[i];
             div()
@@ -82,10 +63,24 @@ fn kind_filters(view: &ShoutHistoryView, cx: &mut Cx) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(6.))
+                .px(px(12.))
+                .h(px(34.))
+                .rounded(px(12.))
+                .border_1()
+                .border_color(if on {
+                    alpha(tw::SKY_400, 0.3)
+                } else {
+                    alpha(tw::WHITE, 0.1)
+                })
+                .bg(if on {
+                    alpha(tw::SKY_400, 0.08)
+                } else {
+                    alpha(tw::WHITE, 0.03)
+                })
                 .cursor_pointer()
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
-                .text_color(rgb(if on { tw::SLATE_200 } else { tw::SLATE_500 }))
+                .text_color(rgb(if on { tw::SKY_400 } else { tw::SLATE_500 }))
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_kind(i, cx)))
                 .child(
                     div()

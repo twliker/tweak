@@ -10,7 +10,7 @@ use crate::features::launcher_view::{cloud_look, item_button};
 use crate::icons::icon_path;
 use crate::recording::{RecordingModel, server_name};
 use crate::theme::{alpha, tw};
-use crate::widgets::{DragRow, Select, check_mark, drag_handle, drop_row};
+use crate::widgets::{DragRow, Select, check_mark, dark_input, drag_handle, drop_row};
 use crate::window_frame::{sub_text, window_header};
 
 fn icon(name: &str, size: f32, color: u32) -> Svg {
@@ -317,22 +317,9 @@ pub fn render(
         .border_b_1()
         .border_color(alpha(tw::WHITE, 0.05))
         .child(
-            div()
-                .flex()
-                .items_center()
-                .px(px(16.))
-                .rounded(px(12.))
-                .border_1()
-                .border_color(alpha(tw::WHITE, 0.1))
-                .bg(alpha(tw::BLACK, 0.3))
-                .child(icon("search", 16., tw::SLATE_400))
-                .child(
-                    div()
-                        .flex_1()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(Input::new(&view.query).appearance(false)),
-                ),
+            dark_input(&view.query, 38.)
+                .font_weight(FontWeight::SEMIBOLD)
+                .prefix(icon("search", 16., tw::SLATE_400)),
         );
     let columns = view
         .profile

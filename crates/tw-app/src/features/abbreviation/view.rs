@@ -1,13 +1,12 @@
 //! 약어 사전 그리기.
 
-use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::abbreviation::{CHIPS, Term};
 
 use super::{AbbreviationView, SOURCES};
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{dark_input, icon};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, AbbreviationView>;
@@ -228,22 +227,9 @@ pub fn render(view: &mut AbbreviationView, cx: &mut Cx) -> impl IntoElement + us
         .gap(px(16.))
         .p(px(20.))
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(12.))
-                .py(px(4.))
-                .rounded(px(12.))
-                .bg(alpha(tw::BLACK, 0.25))
-                .border_1()
-                .border_color(alpha(tw::WHITE, 0.05))
-                .child(icon("search", 16., tw::SLATE_500))
-                .child(
-                    div()
-                        .flex_1()
-                        .child(Input::new(&view.search).appearance(false)),
-                ),
+            dark_input(&view.search, 46.)
+                .text_size(px(14.))
+                .prefix(icon("search", 16., tw::SLATE_500)),
         )
         .child(chips(view, cx))
         .child(results(view))

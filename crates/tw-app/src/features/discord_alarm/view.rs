@@ -302,9 +302,8 @@ pub fn render(
         .overflow_y_scroll()
         .flex()
         .flex_col()
-        .gap(px(14.))
-        .px(px(16.))
-        .pb(px(20.))
+        .gap(px(20.))
+        .p(px(20.))
         .child(guide())
         .when_some(view.message.clone(), |d, (m, error)| {
             let color = if error {

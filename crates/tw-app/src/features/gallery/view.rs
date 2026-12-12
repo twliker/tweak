@@ -138,10 +138,8 @@ fn guide(view: &GalleryView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .text_size(px(12.))
-                        .text_color(rgb(tw::SLATE_500))
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(rgb(tw::PURPLE_400))
                         .child(sub),
                 ),
         )
@@ -412,8 +410,7 @@ pub fn render(view: &mut GalleryView, _: &mut Window, cx: &mut Cx) -> impl IntoE
         .flex()
         .flex_col()
         .gap(px(12.))
-        .px(px(14.))
-        .pb(px(16.))
+        .p(px(16.))
         .child(guide(view, cx))
         .children(editor)
         .when_some(view.message.clone(), |d, m| {
