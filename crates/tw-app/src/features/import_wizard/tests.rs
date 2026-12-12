@@ -17,7 +17,7 @@ use tw_import::install::{Decision, ImportSummary};
 use tw_import::snapshot::Snapshot;
 use tw_import::sources::{LegacySource, SourceKind};
 
-use super::{CleanupAction, ImportView, Step};
+use super::{CleanupAction, ImportView, Step, ZipUse};
 use crate::import_flow::{self, Prepared, ResultView};
 use crate::import_host::{ImportHost, ImportHostHandle, Preparer};
 use crate::recording;
@@ -318,4 +318,88 @@ fn shows_result_once_and_runs_cleanup(cx: &mut TestAppContext) {
     view2.read_with(cx, |v, _| assert_eq!(v.step, Step::Choose));
     click(cx, handle2, &["show-result"]);
     assert!(visible(cx, handle2, "imported"));
+}
+
+/// 기존 앱 "백업 만들기"와 같은 모양의 ZIP
+fn legacy_zip(t: &Temp, name: &str, values: serde_json::Value) -> PathBuf {
+    let dir = t.0.join(format!("{name}-src"));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("renderer-storage.json"),
+        json!({"schemaVersion": 1, "values": values}).to_string(),
+    )
+    .unwrap();
+    let zip = t.0.join(format!("{name}.zip"));
+    tw_import::backup::backup_folder(&dir, &zip, &tw_core::local_time::FixedOffset::KST).unwrap();
+    zip
+}
+
+#[gpui_kit::test]
+fn tool_values_come_from_chosen_backup_zip(cx: &mut TestAppContext) {
+    use crate::tool_store::{MemoryToolStore, ToolStoreHandle};
+    let t = temp("zip");
+    let fake = setup(cx, &t);
+    let tools = Rc::new(MemoryToolStore::default());
+    tools
+        .values
+        .borrow_mut()
+        .insert("tc_qty".into(), "99".into());
+    let handle_store = tools.clone();
+    cx.update(|cx| cx.set_global(ToolStoreHandle(handle_store)));
+    let good = legacy_zip(&t, "good", json!({"tc_qty": "7", "tc_to": "5"}));
+    let odd = legacy_zip(&t, "odd", json!({"token": "x"}));
+    let (handle, view) = open(cx);
+
+    // 처음 화면: 없는 값만 바로 채운다
+    assert!(visible(cx, handle, "pick-zip"));
+    view.update(cx, |v, cx| {
+        v.zip_picked(good.clone(), ZipUse::FillNow, cx);
+        assert!(v.renderer_busy);
+    });
+    cx.run_until_parked();
+    assert!(visible(cx, handle, "zip-notice"));
+    view.read_with(cx, |v, _| {
+        let (text, ok) = v.renderer_notice.clone().unwrap();
+        assert!(ok && !v.renderer_busy);
+        assert!(
+            text.starts_with("도구 화면 저장 값 1개를 가져왔습니다. 이미 쓰던 값 1개는 그대로")
+        );
+    });
+    assert_eq!(tools.values.borrow()["tc_qty"], "99");
+    assert_eq!(tools.values.borrow()["tc_to"], "5");
+
+    // 확인 단계: 함께 가져올 파일로 적어 둔다. 잘못된 파일은 고르지 못한다
+    *fake.next.lock().unwrap() = Some(Ok(Decision::Fresh));
+    click(cx, handle, &["next"]);
+    cx.run_until_parked();
+    assert!(!visible(cx, handle, "zip-notice"));
+    view.update(cx, |v, cx| v.zip_picked(odd, ZipUse::WithImport, cx));
+    cx.run_until_parked();
+    assert!(visible(cx, handle, "zip-notice"));
+    assert!(!visible(cx, handle, "zip-chosen"));
+    view.update(cx, |v, cx| {
+        v.zip_picked(good.clone(), ZipUse::WithImport, cx)
+    });
+    cx.run_until_parked();
+    assert!(visible(cx, handle, "zip-chosen"));
+    assert!(!visible(cx, handle, "zip-notice"));
+    click(cx, handle, &["drop-zip"]);
+    assert!(!visible(cx, handle, "zip-chosen"));
+    view.update(cx, |v, cx| {
+        v.zip_picked(good.clone(), ZipUse::WithImport, cx)
+    });
+    // 읽는 중에는 적용하지 않는다
+    view.update(cx, |v, cx| {
+        v.apply(cx);
+        assert!(matches!(v.step, Step::Review(_)));
+    });
+    cx.run_until_parked();
+    click(cx, handle, &["apply"]);
+    let pending: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(t.0.join(import_flow::STAGING).join("pending.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(pending["rendererZip"], json!(good.to_string_lossy()));
+    // 함께 가져오기는 다시 시작할 때 적용하므로 지금 값은 그대로다
+    assert_eq!(tools.values.borrow()["tc_qty"], "99");
 }

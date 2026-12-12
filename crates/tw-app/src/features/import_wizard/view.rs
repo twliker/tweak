@@ -6,7 +6,7 @@ use tw_core::local_time::to_local;
 use tw_import::install::Decision;
 use tw_import::sources::LegacySource;
 
-use super::{CleanupAction, ImportView, Step};
+use super::{CleanupAction, ImportView, Step, ZipUse};
 use crate::import_flow::{Prepared, ResultView, kind_label};
 use crate::recording::{self, server_name};
 use crate::theme::{alpha, tw};
@@ -267,6 +267,7 @@ fn choose(view: &ImportView, cx: &mut Cx) -> Div {
             ))
         })
         .when_some(view.error.clone(), |d, e| d.child(alert("error", e, true)))
+        .child(tool_values(view, ZipUse::FillNow, cx))
         .child(
             div()
                 .flex()
@@ -294,6 +295,64 @@ fn choose(view: &ImportView, cx: &mut Cx) -> Div {
                         .on_click(cx.listener(|this, _, _, cx| this.start(cx)))
                         .test_support(),
                 ),
+        )
+}
+
+/// 기존 앱 백업 ZIP의 도구 화면 저장 값 (계산기 입력, 프리셋 등)
+fn tool_values(view: &ImportView, what: ZipUse, cx: &mut Cx) -> Div {
+    let body = match what {
+        ZipUse::WithImport => {
+            "계산기 입력값·버프 프리셋 같은 도구 화면 값은 기존 앱의 \"백업 만들기\"로 만든 ZIP에서 함께 가져올 수 있습니다. 고르지 않으면 TW-Overlay 3.4.3이 내보낸 값을 찾습니다."
+        }
+        ZipUse::FillNow => {
+            "기존 앱의 \"백업 만들기\"로 만든 ZIP에서 계산기 입력값·버프 프리셋 같은 도구 화면 값만 가져옵니다. TWeak에서 이미 쓰는 값은 바꾸지 않습니다."
+        }
+    };
+    let chosen = view
+        .renderer_zip
+        .as_ref()
+        .filter(|_| what == ZipUse::WithImport);
+    card()
+        .child(title("도구 화면 저장 값"))
+        .child(note(body))
+        .when_some(chosen, |d, (path, count)| {
+            d.child(
+                div()
+                    .id("zip-chosen")
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::EMERALD_400))
+                    .child(format!("{} (값 {count}개)", path.display()))
+                    .test_support(),
+            )
+        })
+        .when_some(view.renderer_notice.clone(), |d, (text, ok)| {
+            d.child(alert("zip-notice", text, !ok))
+        })
+        .child(
+            div()
+                .flex()
+                .gap(px(6.))
+                .child(
+                    button(
+                        "pick-zip",
+                        if view.renderer_busy {
+                            "읽는 중…"
+                        } else {
+                            "백업 파일 고르기"
+                        },
+                        false,
+                    )
+                    .when(view.renderer_busy, |d| d.opacity(0.5))
+                    .on_click(cx.listener(move |this, _, _, cx| this.pick_zip(what, cx)))
+                    .test_support(),
+                )
+                .when(chosen.is_some(), |d| {
+                    d.child(
+                        button("drop-zip", "고르지 않기", false)
+                            .on_click(cx.listener(|this, _, _, cx| this.drop_zip(cx)))
+                            .test_support(),
+                    )
+                }),
         )
 }
 
@@ -345,7 +404,7 @@ fn review(view: &ImportView, p: &Prepared, cx: &mut Cx) -> Div {
         }
     }
     let replace = matches!(p.decision, Decision::Replace { .. });
-    let can_apply = !replace || view.confirm_replace;
+    let can_apply = (!replace || view.confirm_replace) && !view.renderer_busy;
     let mut col = div().flex().flex_col().gap(px(12.)).child(steps(2)).child(
         card()
             .child(title("가져올 내용"))
@@ -385,6 +444,12 @@ fn review(view: &ImportView, p: &Prepared, cx: &mut Cx) -> Div {
                 ),
         ),
     };
+    let what = if p.decision == Decision::AlreadyImported {
+        ZipUse::FillNow
+    } else {
+        ZipUse::WithImport
+    };
+    col = col.child(tool_values(view, what, cx));
     col.when_some(view.error.clone(), |d, e| d.child(alert("error", e, true)))
         .child(
             div()
@@ -462,6 +527,7 @@ fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
             tw::AMBER_300,
         )));
     if r.success {
+        col = col.child(tool_values(view, ZipUse::FillNow, cx));
         let mut cleanup = card().child(title("기존 앱 정리")).child(note(
             "TWeak으로 옮긴 뒤 기존 TW-Overlay를 지울 수 있습니다. 원본 데이터 폴더는 지우지 않습니다.",
         ));

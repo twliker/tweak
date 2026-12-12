@@ -95,6 +95,16 @@ fn parse(bytes: &[u8]) -> Result<Map<String, Value>> {
     validate(&value, text.len())
 }
 
+/// 기존 앱 백업 ZIP의 화면 저장 값 (검사한 것). 파일은 읽기만 한다.
+pub fn read_backup_zip(zip: &Path) -> Result<Map<String, Value>> {
+    match read_entry(zip, RENDERER_FILE)? {
+        Some(bytes) => parse(&bytes),
+        None => Err(ImportError::Corrupt(
+            "고른 백업 ZIP에 화면 저장 값이 없습니다. 기존 앱의 \"백업 만들기\"로 만든 파일인지 확인해 주세요.".into(),
+        )),
+    }
+}
+
 /// 화면 저장 값을 가져온다. 가져올 것이 없으면 `None`.
 pub fn import_renderer(
     source: &Path,
@@ -102,12 +112,10 @@ pub fn import_renderer(
     backup_zip: Option<&Path>,
 ) -> Result<Option<RendererImport>> {
     let (values, from) = if let Some(zip) = backup_zip {
-        let Some(bytes) = read_entry(zip, RENDERER_FILE)? else {
-            return Err(ImportError::Corrupt(
-                "고른 백업 ZIP에 화면 저장 값이 없습니다. 기존 앱의 \"백업 만들기\"로 만든 파일인지 확인해 주세요.".into(),
-            ));
-        };
-        (parse(&bytes)?, RendererFrom::BackupZip(zip.to_path_buf()))
+        (
+            read_backup_zip(zip)?,
+            RendererFrom::BackupZip(zip.to_path_buf()),
+        )
     } else {
         let migration = source.join("migration");
         let Ok(bytes) = fs::read(migration.join(RENDERER_FILE)) else {

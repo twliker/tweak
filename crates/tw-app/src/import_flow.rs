@@ -7,6 +7,8 @@
 //!   준비한 내용을 `import-staging/pending.json`에 적어 두고, 시작할 때 설치 → 기기 설정·사운드·폰트 → 화면 저장 값 → 단축키 순으로 적용한다.
 //!   TWeak에 다른 데이터가 있으면 사용자가 바꾸기를 확인했어야 하고, 바꾸기 전에 TWeak 데이터를 백업한다.
 //! - 적용 결과(가져온 것·가져오지 못한 것)는 `import-result.json`에 남겨 마법사가 보여 준다. 성공하든 실패하든 대기 표시는 지운다(시작할 때마다 다시 하지 않게).
+//! - 화면 저장 값은 사용자가 고른 기존 앱 백업 ZIP, 없으면 3.4.3 내보내기에서 온다. 이미 가져온 뒤에는 백업 ZIP의
+//!   화면 저장 값만 따로 채울 수 있다([`merge_renderer`]): TWeak에 없는 키만 넣고 이미 쓰던 값은 바꾸지 않는다.
 //! - 정리 도우미는 가져오기에 성공한 뒤에만 계획을 만든다. 실행은 사용자 확인 뒤 한다.
 
 use std::fs;
@@ -20,12 +22,14 @@ use tw_import::cleanup::{CleanupPlan, SystemProbe, plan_cleanup};
 use tw_import::install::{
     Decision, ImportSummary, Installed, decide, fingerprint, install, read_device_id, summarize,
 };
-use tw_import::renderer::import_renderer;
+use tw_import::renderer::{import_renderer, read_backup_zip};
 use tw_import::report::ImportReport;
 use tw_import::settings::{apply_hotkeys, import_settings, preserved_config};
 use tw_import::snapshot::{Snapshot, snapshot_database};
 use tw_import::sources::{LegacySource, SourceKind, inspect};
 use tw_import::{ImportError, ProcessProbe, old_app_running};
+
+use crate::tool_store::ToolStore;
 
 pub const STAGING: &str = "import-staging";
 const PENDING: &str = "pending.json";
@@ -148,8 +152,64 @@ pub fn prepare(
     })
 }
 
+/// 백업 ZIP에서 읽은 화면 저장 값 (키, 값).
+pub type RendererValues = Vec<(String, String)>;
+
+/// 고른 기존 앱 백업 ZIP의 화면 저장 값을 읽고 검사한다.
+pub fn read_renderer_zip(zip: &Path) -> Result<RendererValues, String> {
+    Ok(read_backup_zip(zip)
+        .map_err(err)?
+        .into_iter()
+        .filter_map(|(k, v)| Some((k, v.as_str()?.to_string())))
+        .collect())
+}
+
+/// 서로 가리키는 키 묶음 (고른 프리셋 번호와 프리셋 목록처럼). 하나라도 쓰고 있으면 묶음째 그대로 둔다.
+const LINKED_KEYS: [&[&str]; 2] = [
+    &[
+        "buff_presets",
+        "buff_current_selection",
+        "buff_active_preset_id",
+    ],
+    &[
+        "tw-coefficient-calculator-profiles-v1",
+        "tw-coefficient-calculator-profiles-v1_last",
+    ],
+];
+
+fn in_use(key: &str, existing: &[String]) -> bool {
+    match LINKED_KEYS.iter().find(|g| g.contains(&key)) {
+        Some(group) => existing.iter().any(|k| group.contains(&k.as_str())),
+        None => existing.iter().any(|k| k == key),
+    }
+}
+
+/// 도구 저장소에 없는 키만 한 번에 채운다. (넣은 수, 그대로 둔 수)
+pub fn merge_renderer(
+    values: RendererValues,
+    store: &dyn ToolStore,
+) -> Result<(usize, usize), String> {
+    let total = values.len();
+    let existing = store.keys();
+    let changes: Vec<(String, Option<String>)> = values
+        .into_iter()
+        .filter(|(k, _)| !in_use(k, &existing))
+        .map(|(k, v)| (k, Some(v)))
+        .collect();
+    if !changes.is_empty() {
+        store.apply(&changes)?;
+    }
+    Ok((changes.len(), total - changes.len()))
+}
+
 /// 다음 시작 때 적용하도록 적어 둔다. 바꾸기는 `confirmed`가 있어야 한다.
-pub fn queue(p: &Prepared, data_dir: &Path, confirmed: bool) -> Result<(), String> {
+/// `renderer_zip`은 화면 저장 값을 가져올 기존 앱 백업 ZIP이다.
+pub fn queue(
+    p: &Prepared,
+    data_dir: &Path,
+    confirmed: bool,
+    renderer_zip: Option<&Path>,
+) -> Result<(), String> {
     if matches!(p.decision, Decision::Replace { .. }) && !confirmed {
         return Err(ImportError::NeedsConfirmation.to_string());
     }
@@ -166,6 +226,7 @@ pub fn queue(p: &Prepared, data_dir: &Path, confirmed: bool) -> Result<(), Strin
         "fingerprint": p.fingerprint,
         "deviceId": p.device,
         "confirmed": confirmed,
+        "rendererZip": renderer_zip.map(|z| z.to_string_lossy()),
         "backup": {
             "path": p.backup.path.to_string_lossy(),
             "files": p.backup.files,
@@ -197,6 +258,7 @@ struct Pending {
     fingerprint: String,
     device: Option<String>,
     confirmed: bool,
+    renderer_zip: Option<PathBuf>,
     backup: BackupReport,
 }
 
@@ -248,6 +310,7 @@ fn read_pending(v: &Value) -> Result<Pending, String> {
         fingerprint: text(v, "fingerprint").ok_or_else(bad)?,
         device: text(v, "deviceId"),
         confirmed: v.get("confirmed").and_then(Value::as_bool).unwrap_or(false),
+        renderer_zip: text(v, "rendererZip").map(PathBuf::from),
         backup,
     })
 }
@@ -306,7 +369,7 @@ fn apply(
             Ok(r) => report.settings = Some(r),
             Err(e) => extra.push(format!("기기 설정: {e}")),
         }
-        match import_renderer(&p.source.dir, data_dir, None) {
+        match import_renderer(&p.source.dir, data_dir, p.renderer_zip.as_deref()) {
             Ok(r) => report.renderer = r,
             Err(e) => extra.push(format!("도구 화면 저장 값: {e}")),
         }
@@ -511,7 +574,7 @@ mod tests {
         );
         assert!(p.backup.path.is_file());
         assert!(!has_pending(&data));
-        queue(&p, &data, false).unwrap();
+        queue(&p, &data, false, None).unwrap();
         assert!(has_pending(&data));
 
         fs::write(data.join("device-config.json"), r#"{"masterMute":true}"#).unwrap();
@@ -557,6 +620,120 @@ mod tests {
         assert!(!has_pending(&data));
     }
 
+    /// 기존 앱 "백업 만들기"와 같은 모양(맨 위에 `renderer-storage.json`)의 ZIP
+    pub(crate) fn renderer_zip(t: &Temp, name: &str, values: Option<Value>) -> PathBuf {
+        let dir = t.0.join(format!("{name}-src"));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("config.json"), "{}").unwrap();
+        if let Some(values) = values {
+            fs::write(
+                dir.join("renderer-storage.json"),
+                json!({"schemaVersion": 1, "values": values}).to_string(),
+            )
+            .unwrap();
+        }
+        let zip = t.0.join(format!("{name}.zip"));
+        backup_folder(&dir, &zip, &FixedOffset::KST).unwrap();
+        zip
+    }
+
+    #[test]
+    fn chosen_backup_zip_beats_migration_and_seeds_tools() {
+        let t = Temp::new("zip");
+        let source = legacy(&t);
+        let migration = source.dir.join("migration");
+        fs::create_dir_all(&migration).unwrap();
+        fs::write(
+            migration.join("renderer-storage.json"),
+            r#"{"schemaVersion":1,"values":{"tc_qty":"1"}}"#,
+        )
+        .unwrap();
+        let data = t.0.join("TWeak");
+        let zip = renderer_zip(
+            &t,
+            "good",
+            Some(json!({"tc_qty": "7", "evo_price_a": "30"})),
+        );
+        let before = fs::read(&zip).unwrap();
+        let p = prepare(
+            &source,
+            &data,
+            &Idle(false),
+            crate::recording::validate_store,
+            &FixedOffset::KST,
+            NOW,
+        )
+        .unwrap();
+        queue(&p, &data, false, Some(&zip)).unwrap();
+        let a = apply_pending(&data, &tw_core::default_bindings(), NOW)
+            .unwrap()
+            .unwrap();
+        assert!(
+            a.imported
+                .contains(&"도구 화면 저장 값 2개 (고른 백업 파일)".to_string())
+        );
+        assert!(!a.not_imported.iter().any(|l| l.contains("화면 저장 값")));
+        let tools = tw_store::tool_storage::ToolStorage::open(&data);
+        assert_eq!(tools.get("tc_qty"), Some("7"));
+        assert_eq!(tools.get("evo_price_a"), Some("30"));
+        assert_eq!(fs::read(&zip).unwrap(), before, "백업 파일은 읽기만 한다");
+    }
+
+    #[test]
+    fn merging_fills_only_missing_tool_values() {
+        use crate::tool_store::MemoryToolStore;
+        let t = Temp::new("merge");
+        let zip = renderer_zip(
+            &t,
+            "good",
+            Some(json!({"tc_qty": "7", "evo_price_a": "30"})),
+        );
+        let store = MemoryToolStore::default();
+        store
+            .values
+            .borrow_mut()
+            .insert("tc_qty".into(), "99".into());
+        let values = read_renderer_zip(&zip).unwrap();
+        // 저장하지 못하면 아무것도 바꾸지 않는다.
+        *store.fail.borrow_mut() = true;
+        assert!(merge_renderer(values.clone(), &store).is_err());
+        assert_eq!(store.keys(), ["tc_qty"]);
+        *store.fail.borrow_mut() = false;
+        assert_eq!(merge_renderer(values.clone(), &store).unwrap(), (1, 1));
+        assert_eq!(store.get("tc_qty").as_deref(), Some("99"));
+        assert_eq!(store.get("evo_price_a").as_deref(), Some("30"));
+        assert_eq!(merge_renderer(values, &store).unwrap(), (0, 2));
+
+        // 쓰던 프리셋이 있으면 백업의 "지금 프리셋"만 따로 넣지 않는다.
+        let store = MemoryToolStore::default();
+        store
+            .values
+            .borrow_mut()
+            .insert("buff_presets".into(), "[]".into());
+        let linked = vec![
+            ("buff_presets".to_string(), "[1]".to_string()),
+            ("buff_active_preset_id".to_string(), "1".to_string()),
+            ("tc_to".to_string(), "5".to_string()),
+        ];
+        assert_eq!(merge_renderer(linked, &store).unwrap(), (1, 2));
+        assert_eq!(store.get("buff_active_preset_id"), None);
+
+        let none = renderer_zip(&t, "none", None);
+        assert!(
+            read_renderer_zip(&none)
+                .unwrap_err()
+                .contains("화면 저장 값이 없습니다")
+        );
+        let odd = renderer_zip(&t, "odd", Some(json!({"token": "x"})));
+        assert!(
+            read_renderer_zip(&odd)
+                .unwrap_err()
+                .contains("지원하지 않는")
+        );
+        fs::write(t.0.join("bad.zip"), b"not a zip").unwrap();
+        assert!(read_renderer_zip(&t.0.join("bad.zip")).is_err());
+    }
+
     #[test]
     fn replacing_needs_confirmation_and_failure_is_reported() {
         let t = Temp::new("replace");
@@ -576,12 +753,12 @@ mod tests {
         .unwrap();
         assert!(matches!(p.decision, Decision::Replace { .. }));
         assert_eq!(
-            queue(&p, &data, false).unwrap_err(),
+            queue(&p, &data, false, None).unwrap_err(),
             ImportError::NeedsConfirmation.to_string()
         );
         // 적용 전에 사본이 사라지면 실패를 남기고 대기를 지운다.
         p.snapshot.database = data.join(STAGING).join("없음.db");
-        queue(&p, &data, true).unwrap();
+        queue(&p, &data, true, None).unwrap();
         let e = apply_pending(&data, &tw_core::default_bindings(), NOW)
             .unwrap()
             .unwrap_err();

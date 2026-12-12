@@ -8,13 +8,15 @@
 //! - 3단계 적용: 다시 시작할 때 적용하도록 적어 두고 "지금 다시 시작"을 누르게 한다. 취소하면 준비한 사본을 지운다.
 //! - 결과: 다시 시작한 뒤 처음 한 번 저절로 열려 가져온 것·가져오지 못한 것을 보인다.
 //!   정리 도우미(가져오기에 성공한 뒤): 기존 앱 제거 프로그램 실행 또는 Windows 앱 설정 열기, 자동 실행 등록 정리. 모두 확인 뒤 한다.
-//! - 옮기지 않은 것: 기존 앱 백업 ZIP을 골라 화면 저장 값 가져오기(파일 고르기 창이 생기면, 지금은 3.4.3 내보내기만).
+//! - 도구 화면 저장 값(계산기 입력·프리셋 등): 확인 단계에서 기존 앱 백업 ZIP을 고르면 함께 가져온다(안 고르면 3.4.3 내보내기).
+//!   처음 화면·결과 화면·이미 가져온 원본의 확인 화면에서는 백업 ZIP의 화면 저장 값만 바로 채운다(쓰던 값은 그대로).
 
 mod view;
 
 #[cfg(test)]
 mod tests;
 
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui_kit::*;
@@ -66,6 +68,15 @@ pub enum Step {
     Result(ResultView),
 }
 
+/// 고른 백업 ZIP을 어디에 쓰나
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ZipUse {
+    /// 이번 가져오기에 함께 적용한다
+    WithImport,
+    /// 화면 저장 값만 지금 채운다
+    FillNow,
+}
+
 /// 확인을 받는 정리 동작.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CleanupAction {
@@ -90,6 +101,13 @@ pub struct ImportView {
     /// 지난 결과 (다시 보기)
     pub last_result: Option<ResultView>,
     task: Option<Task<()>>,
+    /// 함께 가져올 백업 ZIP과 화면 저장 값 수
+    pub renderer_zip: Option<(PathBuf, usize)>,
+    /// 화면 저장 값 안내 (문구, 성공)
+    pub renderer_notice: Option<(String, bool)>,
+    /// 백업 ZIP을 고르거나 읽는 중
+    pub renderer_busy: bool,
+    renderer_task: Option<Task<()>>,
 }
 
 impl ImportView {
@@ -108,6 +126,10 @@ impl ImportView {
             notice: None,
             last_result: None,
             task: None,
+            renderer_zip: None,
+            renderer_notice: None,
+            renderer_busy: false,
+            renderer_task: None,
         };
         if let Some(host) = host {
             let dir = host.data_dir();
@@ -165,6 +187,7 @@ impl ImportView {
         }
         self.error = None;
         self.confirm_replace = false;
+        self.forget_zip();
         self.step = Step::Working;
         let job = host.preparer();
         self.task = Some(cx.spawn(async move |this, cx| {
@@ -211,7 +234,11 @@ impl ImportView {
         if p.decision == Decision::AlreadyImported {
             return;
         }
-        match import_flow::queue(p, &host.data_dir(), self.confirm_replace) {
+        if self.renderer_busy {
+            return;
+        }
+        let zip = self.renderer_zip.as_ref().map(|(p, _)| p.as_path());
+        match import_flow::queue(p, &host.data_dir(), self.confirm_replace, zip) {
             Ok(()) => {
                 self.error = None;
                 self.step = Step::Queued;
@@ -227,7 +254,101 @@ impl ImportView {
             import_flow::discard(&host.data_dir());
         }
         self.step = Step::Choose;
+        self.forget_zip();
         self.rescan();
+        cx.notify();
+    }
+
+    fn forget_zip(&mut self) {
+        self.renderer_zip = None;
+        self.renderer_notice = None;
+        self.renderer_busy = false;
+        self.renderer_task = None;
+    }
+
+    /// 기존 앱 백업 ZIP을 고르게 한다.
+    pub fn pick_zip(&mut self, what: ZipUse, cx: &mut Context<Self>) {
+        if self.renderer_busy {
+            return;
+        }
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("TW-Overlay 백업 파일 고르기".into()),
+        });
+        self.renderer_task = Some(cx.spawn(async move |this, cx| {
+            if let Ok(Ok(Some(paths))) = rx.await
+                && let Some(path) = paths.into_iter().next()
+            {
+                let _ = this.update(cx, |this, cx| this.zip_picked(path, what, cx));
+            }
+        }));
+    }
+
+    /// 고른 백업 ZIP을 뒤에서 읽고 검사한다 (백업 파일은 크다).
+    pub fn zip_picked(&mut self, path: PathBuf, what: ZipUse, cx: &mut Context<Self>) {
+        self.renderer_busy = true;
+        self.renderer_notice = None;
+        let file = path.clone();
+        self.renderer_task = Some(cx.spawn(async move |this, cx| {
+            let values = cx
+                .background_executor()
+                .spawn(async move { import_flow::read_renderer_zip(&file) })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.renderer_busy = false;
+                this.zip_read(path, values, what, cx);
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    fn zip_read(
+        &mut self,
+        path: PathBuf,
+        values: Result<import_flow::RendererValues, String>,
+        what: ZipUse,
+        cx: &mut Context<Self>,
+    ) {
+        let done = values.and_then(|values| match what {
+            ZipUse::WithImport => {
+                self.renderer_zip = Some((path, values.len()));
+                Ok(None)
+            }
+            ZipUse::FillNow => {
+                let store = crate::tool_store::store(cx);
+                import_flow::merge_renderer(values, store.as_ref()).map(Some)
+            }
+        });
+        self.renderer_notice = match done {
+            Ok(None) => None,
+            Ok(Some((0, 0))) => Some(("백업에 저장된 도구 화면 값이 없습니다.".into(), true)),
+            Ok(Some((0, _))) => Some((
+                "모두 TWeak에서 이미 쓰는 값이라 바꾼 것이 없습니다.".into(),
+                true,
+            )),
+            Ok(Some((added, kept))) => {
+                let kept = if kept > 0 {
+                    format!(" 이미 쓰던 값 {kept}개는 그대로 두었습니다.")
+                } else {
+                    String::new()
+                };
+                Some((
+                    format!(
+                        "도구 화면 저장 값 {added}개를 가져왔습니다.{kept} 열려 있는 도구 창은 닫았다가 다시 열어 주세요."
+                    ),
+                    true,
+                ))
+            }
+            Err(e) => Some((e, false)),
+        };
+    }
+
+    /// 함께 가져올 백업 ZIP을 뺀다.
+    pub fn drop_zip(&mut self, cx: &mut Context<Self>) {
+        self.forget_zip();
         cx.notify();
     }
 
