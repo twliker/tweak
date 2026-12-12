@@ -27,9 +27,13 @@ pub mod chat_lists;
 pub mod chat_look;
 mod cloud;
 mod fast_ping;
+mod launcher_menus;
 pub mod loot_keywords;
+mod nav;
 mod notification_position;
+pub mod pages;
 mod profile_value;
+mod quick_slots;
 mod schema;
 pub mod search;
 pub mod share;
@@ -49,7 +53,7 @@ use gpui_kit::*;
 use serde_json::{Map, Value};
 use tw_core::{BindingError, HotkeyAction, KeyChord, default_bindings, rebind};
 
-pub use schema::Tab;
+use pages::{Block, Card, Place};
 use schema::{Field, Scope};
 
 use crate::app_settings::AppSettings;
@@ -68,6 +72,8 @@ pub const SHOUT_SECTION: &str = "인게임 외치기(Shout) 알림 키워드";
 pub const NOTIFICATION_SECTION: &str = "알림 마우스 드래그 위치 설정";
 pub const TODAY_SECTION: &str = "오늘의 요약 HUD 세부 설정";
 pub const SHARE_SECTION: &str = "선택한 설정 공유";
+/// 소리 묶음 (설정 표의 묶음 이름)
+pub const SOUND_SECTION: &str = "기능별 음량";
 pub const CLOUD_SECTION: &str = "Google 동기화";
 /// 기본 채팅 로그 위치 (기존 앱과 같다)
 pub const DEFAULT_LOG_DIR: &str = r"C:\Nexon\TalesWeaver\ChatLog";
@@ -105,7 +111,8 @@ impl Feature for SettingsPanel {
 
 pub struct SettingsView {
     focus: FocusHandle,
-    pub tab: Tab,
+    /// 보고 있는 묶음과 쪽
+    pub place: Place,
     pub capturing: Option<HotkeyAction>,
     /// 상태 문구 (문구, 오류인가)
     pub message: Option<(SharedString, bool)>,
@@ -147,6 +154,7 @@ pub struct SettingsView {
     pub fast_ping: Entity<fast_ping::FastPingCard>,
     pub cloud: Entity<cloud::CloudSyncCard>,
     pub today: Entity<today_summary::TodaySummaryEditor>,
+    slots: Entity<quick_slots::QuickSlotsEditor>,
     /// 빠른 검색 칸
     pub search: Entity<InputState>,
     _subscriptions: Vec<Subscription>,
@@ -154,15 +162,25 @@ pub struct SettingsView {
 
 /// 환경 설정을 열고 Google 동기화를 보인다 (실행 창·숙제 창의 동기화 표시, 다시 로그인 알림).
 pub fn open_cloud_sync(cx: &mut App) {
+    open_section(CLOUD_SECTION, cx);
+}
+
+/// 환경 설정을 열고 소리 묶음을 보인다 (숙제 창의 소리 설정 단추).
+pub fn open_sounds(cx: &mut App) {
+    open_section(SOUND_SECTION, cx);
+}
+
+/// 환경 설정을 열고 그 조각이 있는 쪽을 보인다.
+pub fn open_section(section: &'static str, cx: &mut App) {
     // 부른 화면을 그리는 중일 수 있어 지금 일이 끝난 다음에 연다.
-    cx.defer(|cx| {
+    cx.defer(move |cx| {
         let result = crate::window_registry::WindowRegistry::open_with::<SettingsView>(
             ID,
             cx,
-            |v, _, cx| v.jump(Jump::Section(Tab::Data, CLOUD_SECTION), cx),
+            move |v, _, cx| v.jump(Jump::Section(section), cx),
         );
         if let Err(e) = result {
-            eprintln!("[동기화] 환경 설정을 열지 못했습니다: {e:#}");
+            eprintln!("[설정] 환경 설정을 열지 못했습니다: {e:#}");
         }
     });
 }
@@ -178,8 +196,8 @@ pub enum Jump {
     CustomAlert,
     /// Discord 알림 창을 연다
     DiscordAlarm,
-    /// 이 창의 탭으로 옮겨 그 설정 묶음을 깜빡인다
-    Section(Tab, &'static str),
+    /// 이 창의 쪽으로 옮겨 그 설정 묶음을 깜빡인다
+    Section(&'static str),
 }
 
 pub struct Shortcut {
@@ -223,7 +241,7 @@ pub const SHORTCUTS: [Shortcut; 7] = [
         color: crate::theme::tw::ORANGE_400,
         title: "버프 타이머 알림",
         detail: "버프 경고 알림 방식 변경",
-        jump: Jump::Section(Tab::Hud, "버프 타이머"),
+        jump: Jump::Section("버프 타이머"),
     },
     Shortcut {
         key: "xp",
@@ -231,7 +249,7 @@ pub const SHORTCUTS: [Shortcut; 7] = [
         color: crate::theme::tw::BLUE_400,
         title: "경험치 HUD 설정",
         detail: "HUD와 경험의 정수 알림 설정",
-        jump: Jump::Section(Tab::Hud, "경험치 HUD"),
+        jump: Jump::Section("경험치 HUD"),
     },
     Shortcut {
         key: "gimmick",
@@ -239,7 +257,7 @@ pub const SHORTCUTS: [Shortcut; 7] = [
         color: crate::theme::tw::ROSE_400,
         title: "게임 진행 알림",
         detail: "어벤던로드 10회 알림 등",
-        jump: Jump::Section(Tab::Alerts, "필드 알림"),
+        jump: Jump::Section("필드 알림"),
     },
     Shortcut {
         key: "discord",
@@ -340,7 +358,7 @@ impl SettingsView {
         }
         let mut view = Self {
             focus: cx.focus_handle(),
-            tab: Tab::General,
+            place: pages::first(),
             capturing: None,
             message: None,
             source: settings_source::source(cx),
@@ -368,6 +386,7 @@ impl SettingsView {
             fast_ping,
             cloud,
             today,
+            slots: cx.new(|cx| quick_slots::QuickSlotsEditor::new(window, cx)),
             search,
             _subscriptions: subscriptions,
         };
@@ -407,8 +426,10 @@ impl SettingsView {
             ),
             Jump::CustomAlert => WindowRegistry::open(super::custom_alert::ID, cx),
             Jump::DiscordAlarm => WindowRegistry::open(super::discord_alarm::ID, cx),
-            Jump::Section(tab, section) => {
-                self.select_tab(tab, cx);
+            Jump::Section(section) => {
+                if let Some(place) = pages::with_section(section) {
+                    self.select_page(place, cx);
+                }
                 self.flash_section = Some(section);
                 self.pending_scroll = Some(section);
                 self.flash.start();
@@ -431,9 +452,10 @@ impl SettingsView {
     ) {
         match target {
             search::Target::Jump(j) => self.jump(j, cx),
-            search::Target::Tab(tab) => {
-                self.select_tab(tab, cx);
-                self.scroll.set_offset(point(px(0.), px(0.)));
+            search::Target::Page(id) => {
+                if let Some(place) = pages::find(id) {
+                    self.select_page(place, cx);
+                }
             }
             search::Target::Feature(id) => {
                 if let Err(e) = crate::window_registry::WindowRegistry::open(id, cx) {
@@ -445,18 +467,29 @@ impl SettingsView {
         cx.notify();
     }
 
-    pub fn select_tab(&mut self, tab: Tab, cx: &mut Context<Self>) {
+    pub fn select_page(&mut self, place: Place, cx: &mut Context<Self>) {
         if self.capturing.is_some() {
             self.stop_capture(cx);
         }
-        self.tab = tab;
+        self.place = place;
         self.message = None;
-        if tab == Tab::Optimize {
-            self.fast_ping.update(cx, |c, cx| c.refresh(cx));
+        self.scroll.set_offset(point(px(0.), px(0.)));
+        for block in place.1.blocks {
+            match block {
+                Block::Card(Card::FastPing) => self.fast_ping.update(cx, |c, cx| c.refresh(cx)),
+                Block::Card(Card::ChatLook(part)) => {
+                    self.chat_look.update(cx, |e, cx| e.show(*part, cx))
+                }
+                Block::Card(Card::ChatLists(part)) => {
+                    self.chat_lists.update(cx, |e, cx| e.show(*part, cx))
+                }
+                _ => {}
+            }
         }
+        let group = place.0.id;
         let mut params = serde_json::Map::new();
-        params.insert("tabId".into(), serde_json::json!(tab.key()));
-        crate::analytics::track(&format!("toggle_settings_{}", tab.key()), params, cx);
+        params.insert("tabId".into(), serde_json::json!(group));
+        crate::analytics::track(&format!("toggle_settings_{group}"), params, cx);
         self.reload_profile(cx);
     }
 
@@ -563,10 +596,18 @@ impl SettingsView {
         }
     }
 
-    /// 지금 묶음의 표 항목을 기본값으로 돌린다.
-    pub fn reset_tab(&mut self, cx: &mut Context<Self>) {
+    /// 지금 쪽의 표 항목
+    pub fn page_fields(&self) -> impl Iterator<Item = &'static Field> + use<> {
+        self.place.1.blocks.iter().flat_map(|b| match b {
+            Block::Fields(section) => schema::fields(section).collect::<Vec<_>>(),
+            Block::Card(_) => Vec::new(),
+        })
+    }
+
+    /// 지금 쪽의 표 항목을 기본값으로 돌린다.
+    pub fn reset_page(&mut self, cx: &mut Context<Self>) {
         let mut error = None;
-        for field in schema::fields(self.tab) {
+        for field in self.page_fields() {
             if field.scope == Scope::Profile && self.values_for(Scope::Profile, cx).is_none() {
                 continue;
             }
@@ -577,7 +618,7 @@ impl SettingsView {
         }
         self.message = Some(error.unwrap_or_else(|| {
             (
-                format!("'{}' 설정을 기본값으로 되돌렸습니다.", self.tab.label()).into(),
+                format!("'{}' 설정을 기본값으로 되돌렸습니다.", self.place.1.label).into(),
                 false,
             )
         }));
@@ -660,12 +701,20 @@ impl SettingsView {
         AppSettings::set_capturing_hotkey(cx, false);
     }
 
-    fn on_key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
-        let Some(action) = self.capturing else {
-            return;
-        };
+    fn on_key(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let keystroke = &event.keystroke;
         let key = keystroke.key.as_str();
+        let Some(action) = self.capturing else {
+            // 단축키를 받는 중이 아니면 Esc는 창 닫기, Ctrl+F는 설정 검색이다.
+            match key {
+                "escape" => window.remove_window(),
+                "f" if keystroke.modifiers.control => {
+                    self.search.update(cx, |s, cx| s.focus(window, cx))
+                }
+                _ => {}
+            }
+            return;
+        };
         if key == "escape" {
             self.stop_capture(cx);
             self.message = None;
@@ -822,6 +871,52 @@ impl SettingsView {
         cx.notify();
     }
 
+    /// "저장 및 적용": 적어 둔 칸(로그 폴더·홈 주소·종료 안내 문구·퀵슬롯)을 저장한다. 나머지는 바꿀 때 이미 저장했다.
+    pub fn save_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut notes: Vec<(SharedString, bool)> = Vec::new();
+        if self.log_path_changed(cx) {
+            self.save_log_path(cx);
+            notes.extend(self.message.take());
+        }
+        if self.home_url_changed(cx) {
+            self.save_home_url(window, cx);
+            notes.extend(self.message.take());
+        }
+        if self.exit_message_changed(cx) {
+            self.save_exit_message(cx);
+            notes.extend(self.message.take());
+        }
+        if self.slots.read(cx).is_dirty(cx) {
+            notes.push(match self.slots.update(cx, |e, cx| e.save(window, cx)) {
+                Ok(()) => ("퀵슬롯을 저장했습니다.".into(), false),
+                Err(e) => (e.into(), true),
+            });
+        }
+        // 실패한 것을 먼저 알린다.
+        let failed = notes.iter().position(|(_, error)| *error).unwrap_or(0);
+        self.message = Some(
+            notes
+                .into_iter()
+                .nth(failed)
+                .unwrap_or(("설정을 모두 저장했습니다.".into(), false)),
+        );
+        cx.notify();
+    }
+
+    fn log_path_changed(&self, cx: &App) -> bool {
+        self.log_path.read(cx).value().trim() != saved_text("chatLogPath", cx).trim()
+    }
+
+    fn exit_message_changed(&self, cx: &App) -> bool {
+        self.exit_message.read(cx).value().trim()
+            != saved_text(tw_core::game_exit::MESSAGE_KEY, cx).trim()
+    }
+
+    fn home_url_changed(&self, cx: &App) -> bool {
+        self.home_url.read(cx).value().trim()
+            != crate::features::browser_overlay::config(cx).home_url.trim()
+    }
+
     fn reset_hotkeys(&mut self, cx: &mut Context<Self>) {
         self.stop_capture(cx);
         AppSettings::update(cx, |s| s.hotkeys = default_bindings());
@@ -841,18 +936,19 @@ impl SettingsView {
     }
 }
 
+fn saved_text(key: &str, cx: &App) -> String {
+    DeviceSettings::get(cx, key)
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
 impl DraftHolder for SettingsView {
-    /// 저장 단추로 저장하는 칸(로그 폴더·홈 주소·종료 안내 문구·소리 이름·채팅 탭과 차단어·외치기 키워드)만 본다. 나머지는 바로 저장한다.
+    /// 저장 단추로 저장하는 칸(로그 폴더·홈 주소·종료 안내 문구·퀵슬롯·소리 이름·채팅 탭과 차단어·외치기 키워드)만 본다. 나머지는 바로 저장한다.
     fn draft_state(&self, cx: &App) -> DraftState {
-        let saved = |key: &str| {
-            DeviceSettings::get(cx, key)
-                .and_then(|v| v.as_str().map(str::to_string))
-                .unwrap_or_default()
-        };
-        let text = |i: &Entity<InputState>| i.read(cx).value().trim().to_string();
-        let dirty = text(&self.log_path) != saved("chatLogPath").trim()
-            || text(&self.exit_message) != saved(tw_core::game_exit::MESSAGE_KEY).trim()
-            || text(&self.home_url) != crate::features::browser_overlay::config(cx).home_url.trim()
+        let dirty = self.log_path_changed(cx)
+            || self.exit_message_changed(cx)
+            || self.home_url_changed(cx)
+            || self.slots.read(cx).is_dirty(cx)
             || self.sound_rename.is_some()
             || self.chat_lists.read(cx).has_input(cx)
             || self.shout.read(cx).has_input(cx);
@@ -866,16 +962,6 @@ impl DraftHolder for SettingsView {
 
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let body = view::render(self, window, cx).into_any_element();
-        crate::window_frame::framed(
-            crate::window_frame::window_header(
-                "sliders-horizontal",
-                crate::theme::tw::PURPLE_500,
-                crate::theme::tw::PURPLE_500,
-                "환경 설정",
-            )
-            .sub("Settings"),
-            body,
-        )
+        view::render(self, window, cx)
     }
 }

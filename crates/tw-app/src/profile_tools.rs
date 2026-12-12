@@ -53,14 +53,14 @@ pub struct EngineTools;
 
 impl ProfileTools for EngineTools {
     fn profile(&self, cx: &mut App) -> Option<String> {
-        recording::with_engine(cx, |e| e.active_profile()).flatten()
+        recording::read_engine(cx, |e| e.active_profile()).flatten()
     }
 
     fn get(&self, key: &str, cx: &mut App) -> Option<String> {
         if is_profile_tool_key(key)
             && let Some(id) = self.profile(cx)
         {
-            return recording::with_engine(cx, |e| {
+            return recording::read_engine(cx, |e| {
                 e.store
                     .tool_values(&id)
                     .ok()?

@@ -12,7 +12,7 @@ use gpui_kit::{
 use serde_json::{Map, Value, json};
 use tw_core::HotkeyAction;
 
-use super::{SettingsView, Tab};
+use super::{SettingsView, pages};
 use crate::app_settings::AppSettings;
 use crate::app_settings::memory::MemorySettings;
 use crate::chat_board::ChatBoard;
@@ -134,10 +134,39 @@ fn reveal_with(
     }
 }
 
+/// `id`가 있는 쪽을 찾아간다. 지금 쪽에 있으면 그대로 둔다.
+fn go_to(
+    view: &Entity<SettingsView>,
+    id: &str,
+    window: &mut gpui_kit::Window,
+    cx: &mut App,
+) -> bool {
+    let shown = |window: &gpui_kit::Window| {
+        let id = gpui_kit::ElementId::Name(id.to_string().into());
+        crate::widgets::testing::exists(window, id)
+    };
+    window.render_frame(cx);
+    if shown(window) {
+        return true;
+    }
+    let here = view.read(cx).place;
+    for place in pages::all() {
+        view.update(cx, |v, cx| v.select_page(place, cx));
+        window.render_frame(cx);
+        if shown(window) {
+            return true;
+        }
+    }
+    view.update(cx, |v, cx| v.select_page(here, cx));
+    window.render_frame(cx);
+    false
+}
+
 fn click(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, ids: &[&str]) {
     cx.update_window(handle.into(), |root, window, cx| {
         let view = root.downcast::<SettingsView>().unwrap();
         for id in ids {
+            assert!(go_to(&view, id, window, cx), "{id}");
             let v = view.read(cx).scroll.clone();
             reveal_with(&v, window, gpui_kit::SharedString::from(id.to_string()), cx);
             window.render_frame(cx);
@@ -153,9 +182,9 @@ fn click(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, ids: &[&st
 }
 
 fn visible(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, id: &'static str) -> bool {
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        crate::widgets::testing::exists(window, id)
+    cx.update_window(handle.into(), |root, window, cx| {
+        let view = root.downcast::<SettingsView>().unwrap();
+        go_to(&view, id, window, cx)
     })
     .unwrap()
 }
@@ -174,7 +203,7 @@ fn message(cx: &mut TestAppContext, view: &Entity<SettingsView>) -> Option<(Stri
 fn device_settings_save_at_once_and_reach_consumers(cx: &mut TestAppContext) {
     let s = setup(cx, "device");
     let (handle, view) = open(cx);
-    view.read_with(cx, |v, _| assert_eq!(v.tab, Tab::General));
+    view.read_with(cx, |v, _| assert_eq!(v.place.0.id, "app"));
     click(
         cx,
         handle,
@@ -196,7 +225,7 @@ fn device_settings_save_at_once_and_reach_consumers(cx: &mut TestAppContext) {
         cx.update(|cx| ChatBoard::global(cx).read(cx).filter.show_xp_gain)
     };
     assert!(!shown(cx));
-    click(cx, handle, &["tab-chat", "toggle-chatOverlayShowXpGain"]);
+    click(cx, handle, &["group-chat", "toggle-chatOverlayShowXpGain"]);
     assert!(shown(cx));
     // 기본값으로 돌리면 그 묶음 값만 지운다.
     click(cx, handle, &["reset-tab"]);
@@ -207,7 +236,7 @@ fn device_settings_save_at_once_and_reach_consumers(cx: &mut TestAppContext) {
     );
     assert_eq!(
         message(cx, &view),
-        Some(("'채팅' 설정을 기본값으로 되돌렸습니다.".into(), false))
+        Some(("'필터' 설정을 기본값으로 되돌렸습니다.".into(), false))
     );
 }
 
@@ -218,7 +247,7 @@ fn profile_settings_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
     click(
         cx,
         handle,
-        &["tab-hud", "toggle-xpAutoStart", "inc-xpAutoPauseSeconds"],
+        &["group-game", "toggle-xpAutoStart", "inc-xpAutoPauseSeconds"],
     );
     assert!(visible(cx, handle, "profile-notice"));
     assert!(
@@ -235,8 +264,8 @@ fn profile_settings_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
         cx,
         handle,
         &[
-            "tab-general",
-            "tab-hud",
+            "group-app",
+            "group-game",
             "toggle-xpAutoStart",
             "inc-xpAutoPauseSeconds",
             "inc-xpAutoPauseSeconds",
@@ -273,7 +302,7 @@ fn profile_settings_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
 fn chat_log_folder_is_checked_before_saving(cx: &mut TestAppContext) {
     let s = setup(cx, "logs");
     let (handle, view) = open(cx);
-    click(cx, handle, &["tab-logs"]);
+    click(cx, handle, &["group-logs"]);
     let set = |cx: &mut TestAppContext, text: String| {
         cx.update_window(handle.into(), |_, window, cx| {
             view.update(cx, |v, cx| {
@@ -290,13 +319,13 @@ fn chat_log_folder_is_checked_before_saving(cx: &mut TestAppContext) {
     assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
     set(cx, s._dir.0.join("없는 폴더").display().to_string());
     assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Dirty);
-    click(cx, handle, &["log-path-save"]);
+    click(cx, handle, &["settings-save"]);
     assert!(message(cx, &view).unwrap().1, "없는 폴더는 오류");
     assert!(device(cx).get("chatLogPath").is_none());
 
     let folder = s._dir.0.display().to_string();
     set(cx, format!("  {folder}  "));
-    click(cx, handle, &["log-path-save"]);
+    click(cx, handle, &["settings-save"]);
     assert_eq!(device(cx)["chatLogPath"], json!(folder));
     assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
     assert!(!message(cx, &view).unwrap().1);
@@ -309,7 +338,7 @@ fn chat_log_folder_is_checked_before_saving(cx: &mut TestAppContext) {
 fn data_tab_opens_import_and_profiles(cx: &mut TestAppContext) {
     let _s = setup(cx, "data");
     let (handle, _) = open(cx);
-    click(cx, handle, &["tab-data"]);
+    click(cx, handle, &["group-data"]);
     assert!(visible(cx, handle, "config-source"));
     click(cx, handle, &["open-import"]);
     let open =
@@ -317,7 +346,7 @@ fn data_tab_opens_import_and_profiles(cx: &mut TestAppContext) {
     assert!(open(cx, crate::features::import_wizard::ID));
     click(cx, handle, &["open-profiles"]);
     assert!(open(cx, crate::features::profiles::ID));
-    click(cx, handle, &["tab-about"]);
+    click(cx, handle, &["group-about"]);
     assert!(visible(cx, handle, "app-version"));
     click(cx, handle, &["open-guide"]);
     assert!(open(cx, crate::features::docs::GUIDE_ID));
@@ -340,7 +369,7 @@ fn saved_dock(store: &MemorySettings) -> Option<String> {
 fn changes_a_hotkey_through_the_ui(cx: &mut TestAppContext) {
     let s = setup(cx, "hotkey");
     let (handle, _) = open(cx);
-    click(cx, handle, &["tab-hotkeys"]);
+    click(cx, handle, &["group-shortcuts"]);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.click("change-toggle_dock", cx);
@@ -359,7 +388,7 @@ fn changes_a_hotkey_through_the_ui(cx: &mut TestAppContext) {
 fn rejects_duplicate_and_unsafe_chords(cx: &mut TestAppContext) {
     let s = setup(cx, "reject");
     let (handle, _) = open(cx);
-    click(cx, handle, &["tab-hotkeys"]);
+    click(cx, handle, &["group-shortcuts"]);
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
         window.click("change-toggle_dock", cx);
@@ -373,7 +402,7 @@ fn rejects_duplicate_and_unsafe_chords(cx: &mut TestAppContext) {
     .unwrap();
     assert_eq!(saved_dock(&s.hotkeys), None, "저장하지 않음");
     // 입력 대기 중에 다른 묶음으로 가면 단축키를 다시 등록한다.
-    click(cx, handle, &["change-toggle_dock", "tab-general"]);
+    click(cx, handle, &["change-toggle_dock", "group-app"]);
     assert!(!cx.update(|cx| cx.global::<AppSettings>().capturing_hotkey));
 }
 
@@ -389,7 +418,7 @@ fn resets_overlay_positions(cx: &mut TestAppContext) {
             );
         })
     });
-    click(cx, handle, &["tab-data", "reset-positions"]);
+    click(cx, handle, &["group-data", "reset-positions"]);
     assert!(s.hotkeys.0.borrow().as_ref().unwrap().positions.is_empty());
 }
 
@@ -414,7 +443,7 @@ fn read_view<V: 'static, T>(cx: &mut TestAppContext, f: impl Fn(&V) -> T) -> Opt
 fn shortcuts_open_and_highlight(cx: &mut TestAppContext) {
     let _s = setup(cx, "shortcuts");
     let (handle, view) = open(cx);
-    click(cx, handle, &["tab-alerts"]);
+    click(cx, handle, &["group-alerts"]);
     for key in ["boss", "word", "custom", "buff", "xp", "gimmick", "discord"] {
         let id: &'static str = Box::leak(format!("shortcut-{key}").into_boxed_str());
         assert!(visible(cx, handle, id), "{id}");
@@ -442,14 +471,14 @@ fn shortcuts_open_and_highlight(cx: &mut TestAppContext) {
     // 이 창의 묶음: 탭을 옮기고 그 묶음을 깜빡인다
     click(cx, handle, &["shortcut-buff"]);
     view.read_with(cx, |v, _| {
-        assert_eq!(v.tab, Tab::Hud);
+        assert_eq!(v.place.0.id, "game");
         assert_eq!(v.flash_section, Some("버프 타이머"));
         assert!(v.flash.active());
         assert_eq!(v.pending_scroll, None);
     });
-    click(cx, handle, &["tab-alerts", "shortcut-gimmick"]);
+    click(cx, handle, &["group-alerts", "shortcut-gimmick"]);
     view.read_with(cx, |v, _| {
-        assert_eq!(v.tab, Tab::Alerts);
+        assert_eq!(v.place.0.id, "alerts");
         assert_eq!(v.flash_section, Some("필드 알림"));
     });
 }
@@ -615,7 +644,7 @@ fn gimmick_sounds_choose_preview_and_ethos_preview(cx: &mut TestAppContext) {
     let s = setup(cx, "gimmick");
     let sounds = with_sound(cx, &s._dir.0);
     let (handle, _) = open(cx);
-    click(cx, handle, &["tab-alerts"]);
+    click(cx, handle, &["group-alerts"]);
     // 기본값은 기존 앱과 같다.
     assert!(visible(cx, handle, "sound-lokagosAlertSound"));
     assert!(!visible(cx, handle, "sound-lokagosAlertSound-popup"));
@@ -677,7 +706,7 @@ fn chat_tabs_channels_custom_tabs_and_filters(cx: &mut TestAppContext) {
     click(
         cx,
         handle,
-        &["tab-chat", "visible-tab-Team", "basic-channel-shout"],
+        &["group-chat", "visible-tab-Team", "basic-channel-shout"],
     );
     assert_eq!(
         device(cx)[VISIBLE_TABS_KEY],
@@ -770,7 +799,7 @@ fn chat_window_switches_fonts_sizes_and_colors(cx: &mut TestAppContext) {
     let font_dir = fonts.0.clone();
     cx.update(|cx| crate::chat_fonts::ChatFontBook::init(&font_dir, cx));
     let (handle, view) = open(cx);
-    click(cx, handle, &["tab-chat"]);
+    click(cx, handle, &["group-chat"]);
 
     // 창 켜기: 보조 1은 메인을 켤 때 함께 열린다. 켬·끔은 저장된다.
     click(cx, handle, &["chat-window-1"]);
@@ -854,10 +883,9 @@ fn app_behavior_options_and_quick_search(cx: &mut TestAppContext) {
             "toggle-followGameWindow",
             "toggle-windowSnapEnabled",
             "toggle-autoOpenContentsChecker",
-            "toggle-contentsAutoCollapse",
-            "tab-hud",
+            "group-game",
             "toggle-showHudShortcuts",
-            "tab-data",
+            "group-data",
             "choice-diaryKeepDays-0",
         ],
     );
@@ -867,7 +895,6 @@ fn app_behavior_options_and_quick_search(cx: &mut TestAppContext) {
             "followGameWindow": false,
             "windowSnapEnabled": true,
             "autoOpenContentsChecker": true,
-            "contentsAutoCollapse": true,
             "showHudShortcuts": false,
             "diaryKeepDays": 0,
         })
@@ -898,7 +925,7 @@ fn app_behavior_options_and_quick_search(cx: &mut TestAppContext) {
     })
     .unwrap();
     view.read_with(cx, |v, cx| {
-        assert_eq!(v.tab, Tab::General);
+        assert_eq!(v.place.0.id, "windows");
         assert_eq!(v.flash_section, Some("창 동작"));
         assert_eq!(v.search.read(cx).value().to_string(), "");
     });
@@ -922,7 +949,7 @@ fn app_behavior_options_and_quick_search(cx: &mut TestAppContext) {
 fn unbinds_hotkeys_and_sets_exit_reminder(cx: &mut TestAppContext) {
     let s = setup(cx, "unbind");
     let (handle, view) = open(cx);
-    click(cx, handle, &["tab-hotkeys", "unbind-toggle_dock"]);
+    click(cx, handle, &["group-shortcuts", "unbind-toggle_dock"]);
     assert_eq!(saved_dock(&s.hotkeys).as_deref(), None);
     let hotkeys = cx.update(|cx| AppSettings::get(cx).hotkeys.clone());
     assert!(!hotkeys.iter().any(|(a, _)| *a == HotkeyAction::ToggleDock));
@@ -938,11 +965,7 @@ fn unbinds_hotkeys_and_sets_exit_reminder(cx: &mut TestAppContext) {
     );
 
     // 게임 종료 리마인더: 켜기와 문구
-    click(
-        cx,
-        handle,
-        &["tab-general", "toggle-gameExitReminderEnabled"],
-    );
+    click(cx, handle, &["group-app", "toggle-gameExitReminderEnabled"]);
     cx.update_window(handle.into(), |_, window, cx| {
         view.update(cx, |v, cx| {
             v.exit_message
@@ -950,7 +973,7 @@ fn unbinds_hotkeys_and_sets_exit_reminder(cx: &mut TestAppContext) {
         });
     })
     .unwrap();
-    click(cx, handle, &["exit-message-save"]);
+    click(cx, handle, &["settings-save"]);
     let d = device(cx);
     assert_eq!(d["gameExitReminderEnabled"], json!(true));
     assert_eq!(d["gameExitReminderMessage"], json!("거래게시판 확인!"));
@@ -962,7 +985,7 @@ fn unbinds_hotkeys_and_sets_exit_reminder(cx: &mut TestAppContext) {
         });
     })
     .unwrap();
-    click(cx, handle, &["exit-message-save"]);
+    click(cx, handle, &["settings-save"]);
     assert!(!device(cx).contains_key("gameExitReminderMessage"));
 }
 
@@ -999,7 +1022,7 @@ fn backup_restore_and_chat_log_retention(cx: &mut TestAppContext) {
         })
     });
     let (handle, view) = open(cx);
-    click(cx, handle, &["tab-data"]);
+    click(cx, handle, &["group-data"]);
     assert!(visible(cx, handle, "restore-notice"));
     // 백업 만들기 (저장 창 대신 바로 경로를 준다)
     let out = s._dir.0.join("out").join("b");
@@ -1047,7 +1070,11 @@ fn backup_restore_and_chat_log_retention(cx: &mut TestAppContext) {
     assert!(message(cx, &view).unwrap().1);
 
     // 채팅 로그 자동 삭제 일수
-    click(cx, handle, &["tab-logs", "choice-chatLogAutoDeleteDays-30"]);
+    click(
+        cx,
+        handle,
+        &["group-logs", "choice-chatLogAutoDeleteDays-30"],
+    );
     assert_eq!(device(cx)["chatLogAutoDeleteDays"], json!(30));
     // 기존 앱에서 적은 다른 일수도 그대로 보인다.
     cx.update(|cx| DeviceSettings::set(cx, "chatLogAutoDeleteDays", Some(json!(45))).unwrap());
@@ -1061,7 +1088,7 @@ fn update_card_checks_and_installs(cx: &mut TestAppContext) {
     let (_t, web, host) = u::setup(cx, "settings", false, Ok(u::FEED.into()), false);
     web.reply(u::FEED, 200, &u::releases("새 기능", None));
     let (handle, _view) = open(cx);
-    click(cx, handle, &["tab-about"]);
+    click(cx, handle, &["group-about"]);
     assert!(visible(cx, handle, "update-check"));
     assert!(!visible(cx, handle, "update-badge"));
     click(cx, handle, &["update-check"]);
@@ -1079,7 +1106,7 @@ fn update_card_checks_and_installs(cx: &mut TestAppContext) {
 fn analytics_toggle_in_about(cx: &mut TestAppContext) {
     let _s = setup(cx, "analytics");
     let (handle, _view) = open(cx);
-    click(cx, handle, &["tab-about", "toggle-analyticsEnabled"]);
+    click(cx, handle, &["group-about", "toggle-analyticsEnabled"]);
     assert_eq!(device(cx)["analyticsEnabled"], json!(false));
 }
 
@@ -1087,7 +1114,7 @@ fn analytics_toggle_in_about(cx: &mut TestAppContext) {
 fn logo_seven_clicks_rain_jelly(cx: &mut TestAppContext) {
     let _s = setup(cx, "logo");
     let (handle, _view) = open(cx);
-    click(cx, handle, &["tab-about"]);
+    click(cx, handle, &["group-about"]);
     click(cx, handle, &["app-logo"; 6]);
     assert!(!cx.update(|cx| crate::effect_stage::wanted(cx)));
     click(cx, handle, &["app-logo"]);
@@ -1114,7 +1141,7 @@ fn with_profile(s: &Setup, values: Value) {
 fn loot_keywords_move_between_lists(cx: &mut TestAppContext) {
     let s = setup(cx, "loot");
     let (handle, view) = open(cx);
-    click(cx, handle, &["tab-logs"]);
+    click(cx, handle, &["group-alerts", "page-loot"]);
     // 프로필을 고르기 전에는 바꿀 수 없다.
     assert!(!visible(cx, handle, "loot-restore"));
 
@@ -1174,7 +1201,7 @@ fn shout_keywords_add_remove_and_guard_exit(cx: &mut TestAppContext) {
     let s = setup(cx, "shout");
     with_profile(&s, json!({"shoutKeywords": ["급처"]}));
     let (handle, view) = open(cx);
-    click(cx, handle, &["tab-logs"]);
+    click(cx, handle, &["group-logs"]);
     let editor = view.read_with(cx, |v, _| v.shout.clone());
     let type_in = |cx: &mut TestAppContext, text: &'static str| {
         cx.update_window(handle.into(), |_, window, cx| {
@@ -1214,11 +1241,11 @@ fn jumps_to_cards_outside_the_table(cx: &mut TestAppContext) {
     let s = setup(cx, "jump-cards");
     with_profile(&s, json!({}));
     let (handle, view) = open(cx);
-    for (tab, section, id) in [
-        (Tab::ChatLog, LOOT_SECTION, "loot-restore"),
-        (Tab::Data, SHARE_SECTION, "share-export"),
+    for (page, section, id) in [
+        ("loot", LOOT_SECTION, "loot-restore"),
+        ("share", SHARE_SECTION, "share-export"),
     ] {
-        view.update(cx, |v, cx| v.jump(Jump::Section(tab, section), cx));
+        view.update(cx, |v, cx| v.jump(Jump::Section(section), cx));
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             window.render_frame(cx);
@@ -1226,7 +1253,7 @@ fn jumps_to_cards_outside_the_table(cx: &mut TestAppContext) {
         })
         .unwrap();
         view.read_with(cx, |v, _| {
-            assert_eq!((v.tab, v.flash_section), (tab, Some(section)));
+            assert_eq!((v.place.1.id, v.flash_section), (page, Some(section)));
         });
     }
     for (query, title) in [("득템", LOOT_SECTION), ("공유", SHARE_SECTION)] {
@@ -1253,7 +1280,7 @@ fn shares_settings_by_file(cx: &mut TestAppContext) {
         });
     });
     let (handle, view) = open(cx);
-    click(cx, handle, &["tab-data", "share-export"]);
+    click(cx, handle, &["group-data", "share-export"]);
     let file = s._dir.0.join("보낼 설정");
     cx.simulate_new_path_selection(|_| Some(file.clone()));
     cx.run_until_parked();
@@ -1479,7 +1506,12 @@ mod hud_cards {
         let _s = setup(cx, "notif");
         cx.update(GameModel::init);
         let (handle, view) = open(cx);
-        view.update(cx, |v, cx| v.select_tab(Tab::Hud, cx));
+        view.update(cx, |v, cx| {
+            v.select_page(
+                crate::features::settings::pages::find("hud-position").unwrap(),
+                cx,
+            )
+        });
         // 게임이 없으면 까닭을 보이고 시작하지 않는다.
         click(cx, handle, &["notif-start"]);
         assert!(!editing(cx));
@@ -1608,7 +1640,12 @@ mod hud_cards {
             })
         };
         let (handle, view) = open(cx);
-        view.update(cx, |v, cx| v.select_tab(Tab::Hud, cx));
+        view.update(cx, |v, cx| {
+            v.select_page(
+                crate::features::settings::pages::find("hud-position").unwrap(),
+                cx,
+            )
+        });
         assert_eq!(mode(cx), TodayMode::Collapsed);
         click(cx, handle, &["today-collapsed"]);
         assert_eq!(mode(cx), TodayMode::Expanded);
@@ -1700,7 +1737,7 @@ fn fast_ping_is_changed_only_by_the_button(cx: &mut TestAppContext) {
         })
         .unwrap()
     };
-    click(cx, "tab-optimize");
+    click(cx, "group-optimize");
     let card = view.read_with(cx, |v, _| v.fast_ping.clone());
     assert!(ping.sets.lock().unwrap().is_empty());
     card.read_with(cx, |c, _| {
@@ -1729,7 +1766,140 @@ fn fast_ping_is_changed_only_by_the_button(cx: &mut TestAppContext) {
     });
     // 관리자 권한이면 권한 안내를 보이지 않는다
     ping.status.lock().unwrap().admin = true;
-    click(cx, "tab-about");
-    click(cx, "tab-optimize");
+    click(cx, "group-about");
+    click(cx, "group-optimize");
     assert!(!shown(cx, "fast-ping-admin"));
+}
+
+/// 사이드바 메뉴를 숨기고 되살린다.
+#[gpui_kit::test]
+fn menus_hide_from_the_launcher(cx: &mut TestAppContext) {
+    let _s = setup(cx, "menus");
+    let (handle, _) = open(cx);
+    click(cx, handle, &["group-launcher", "page-launcher-menus"]);
+    click(cx, handle, &["menu-visible-trade-btn"]);
+    assert_eq!(device(cx)["hiddenMenuIds"], json!(["trade-btn"]));
+    click(cx, handle, &["menu-visible-trade-btn"]);
+    assert_eq!(device(cx)["hiddenMenuIds"], json!([]));
+}
+
+/// 퀵슬롯을 더하고 옮기고 지운 것은 "저장 및 적용"을 눌러야 저장한다.
+#[gpui_kit::test]
+fn quick_slots_are_edited_and_saved_together(cx: &mut TestAppContext) {
+    use crate::exit_guard::DraftHolder;
+    let _s = setup(cx, "slots");
+    let (handle, view) = open(cx);
+    let save = |cx: &mut TestAppContext| click(cx, handle, &["settings-save"]);
+    let slots = view.read_with(cx, |v, _| v.slots.clone());
+    let press = |cx: &mut TestAppContext, id: (&'static str, usize)| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.click(id, cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+    };
+    click(cx, handle, &["group-windows", "page-slots", "slot-add"]);
+    cx.update_window(handle.into(), |_, window, cx| {
+        let url = slots.read(cx).url_input(2);
+        url.update(cx, |s, cx| s.set_value("example.com", window, cx));
+        // 셋째 칸을 첫째 자리에 놓는다.
+        window.render_frame(cx);
+        let grab = |window: &gpui_kit::Window, i: usize| {
+            let b = window.find(("slot-card", i)).bounds();
+            gpui_kit::point(b.left() + px(6.), b.top() + px(6.))
+        };
+        let (from, to) = (grab(window, 2), grab(window, 0));
+        window.drag(from, to, cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    press(cx, ("slot-mode-text", 0));
+    press(cx, ("slot-external", 0));
+    // 아이콘 고르기: 검색해서 하나 누른다.
+    press(cx, ("slot-icon", 1));
+    cx.update_window(handle.into(), |_, window, cx| {
+        let query = slots.read(cx).icon_query.clone();
+        query.update(cx, |s, cx| s.set_value("AlarmClock", window, cx));
+        window.render_frame(cx);
+        window.click("icon-alarm-clock", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("icon-picker").is_none());
+    })
+    .unwrap();
+    assert!(device(cx).get("quickSlots").is_none());
+    view.read_with(cx, |v, cx| {
+        assert_eq!(v.draft_state(cx), tw_core::exit_guard::DraftState::Dirty)
+    });
+    save(cx);
+    let saved = device(cx)["quickSlots"].clone();
+    assert_eq!(
+        saved[0],
+        json!({"label": "새 링크", "icon": "link", "url": "https://example.com",
+            "external": true, "iconType": "text", "textChar": "새"})
+    );
+    assert_eq!(saved[1]["icon"], json!("alarm-clock"));
+    view.read_with(cx, |v, cx| {
+        assert_eq!(v.draft_state(cx), tw_core::exit_guard::DraftState::Clean);
+        assert_eq!(v.message, Some(("퀵슬롯을 저장했습니다.".into(), false)));
+    });
+    // 지우기 단추는 카드에 마우스를 올려야 보인다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.hover(("slot-card", 0usize), cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    press(cx, ("slot-remove", 0));
+    save(cx);
+    assert_eq!(device(cx)["quickSlots"].as_array().unwrap().len(), 2);
+    save(cx);
+    assert_eq!(
+        message(cx, &view),
+        Some(("설정을 모두 저장했습니다.".into(), false))
+    );
+}
+
+/// 실제 기록 엔진에서 프로필을 바꾼 직후 설정 창을 열어도 알림이 끝없이 돌지 않는다.
+/// (예전에는 프로필을 읽는 일이 다시 알림을 보내 창이 멈췄다.)
+#[gpui_kit::test]
+fn opening_right_after_a_profile_switch_settles(cx: &mut TestAppContext) {
+    let dir = temp("engine");
+    let data = dir.0.clone();
+    std::fs::create_dir_all(data.join("chat")).unwrap();
+    let notified = Rc::new(std::cell::Cell::new(0));
+    let count = notified.clone();
+    let id = cx.update(|cx| {
+        gpui_kit::init(cx);
+        AppSettings::init(Box::new(MemorySettings::default()), cx);
+        DeviceSettings::init(&data, cx);
+        let chat = json!(data.join("chat").to_string_lossy());
+        DeviceSettings::set(cx, "chatLogPath", Some(chat)).unwrap();
+        crate::game_model::GameModel::init(cx);
+        recording::init(&data, cx);
+        cx.set_global(FeatureRegistry::default());
+        WindowRegistry::init(cx);
+        let model = recording::RecordingModel::global(cx);
+        cx.observe(&model, move |_, _| {
+            count.set(count.get() + 1);
+            assert!(count.get() < 50, "알림이 끝없이 돈다");
+        })
+        .detach();
+        let id = model.read(cx).profiles[0].id.clone();
+        let done = recording::with_engine(cx, |e| {
+            e.rec.service.update(&id, Some("본캐"), Some(7)).unwrap();
+            e.rec.select(&id)
+        })
+        .expect("기록 엔진")
+        .unwrap();
+        assert!(done.success, "{:?}", done.error);
+        id
+    });
+    let (_, view) = open(cx);
+    cx.update(|cx| recording::with_engine(cx, |_| ()));
+    cx.run_until_parked();
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.current_profile().map(|p| p.id.clone()), Some(id))
+    });
+    assert!(notified.get() > 0);
 }

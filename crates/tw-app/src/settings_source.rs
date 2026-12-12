@@ -41,7 +41,8 @@ pub struct EngineSettings;
 
 impl SettingsSource for EngineSettings {
     fn current(&self, cx: &mut App) -> Result<Option<ProfileSettings>, String> {
-        recording::with_engine(cx, |e| {
+        // 읽기만 하므로 알림을 보내지 않는다. 알림을 받고 다시 읽는 창이 있어 끝없이 돌 수 있다.
+        recording::read_engine(cx, |e| {
             let Some(id) = e.active_profile() else {
                 return Ok(None);
             };

@@ -7,7 +7,8 @@ use serde_json::Value;
 use tw_core::HotkeyAction;
 use tw_store::device_config::ConfigSource;
 
-use super::schema::{self, Field, Kind, Scope, Tab, format_number};
+use super::pages::{Block, Card, HotkeyPage};
+use super::schema::{self, Field, Kind, Scope, format_number};
 use super::{DEFAULT_LOG_DIR, SettingsView};
 use crate::app_settings::AppSettings;
 use crate::device_settings::DeviceSettings;
@@ -20,57 +21,141 @@ type Cx<'a> = Context<'a, SettingsView>;
 /// 이 칸 수까지는 막대로 고른다.
 const BAR_STEPS: f64 = 40.;
 
-/// 빠른 검색 칸과 결과 (기존 `settings-quick-search`).
-fn search_box(view: &SettingsView, cx: &mut Cx) -> Div {
-    let query = view.search.read(cx).value().to_string();
-    let results = super::search::search(&query);
+/// 보라색 아이콘 상자 (`.win-icon-box`)
+pub fn icon_box(name: &str) -> Div {
+    div()
+        .size(px(36.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(10.))
+        .border_1()
+        .border_color(alpha(tw::PURPLE_500, 0.22))
+        .bg(alpha(tw::PURPLE_500, 0.1))
+        .child(icon(name, 18., tw::PURPLE_500))
+}
+
+/// 본문 맨 위의 쪽 제목 (`.settings-page-header`)
+fn page_header(view: &SettingsView, cx: &mut Cx) -> Div {
+    let (group, page) = view.place;
     div()
         .flex()
         .flex_col()
-        .gap(px(4.))
-        .pb(px(8.))
-        .child(gpui_kit::component::input::Input::new(&view.search))
-        .when(!query.trim().is_empty() && results.is_empty(), |d| {
+        .flex_none()
+        .gap(px(14.))
+        .px(px(18.))
+        .py(px(16.))
+        .rounded(px(24.))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .bg(linear_gradient(
+            110.,
+            linear_color_stop(alpha(tw::PURPLE_500, 0.12), 0.),
+            linear_color_stop(alpha(tw::WHITE, 0.03), 0.7),
+        ))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .child(icon_box(group.icon))
+                .child(
+                    div()
+                        .flex_1()
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .text_color(rgb(tw::SLATE_300))
+                                .child(group.label),
+                        )
+                        .child(
+                            div()
+                                .id("page-title")
+                                .text_size(px(18.))
+                                .font_weight(FontWeight::EXTRA_BOLD)
+                                .text_color(rgb(tw::WHITE))
+                                .child(page.label)
+                                .test_support(),
+                        ),
+                )
+                .when(view.page_fields().next().is_some(), |d| {
+                    d.child(
+                        button("reset-tab", "기본값으로", false)
+                            .on_click(cx.listener(|this, _, _, cx| this.reset_page(cx)))
+                            .test_support(),
+                    )
+                }),
+        )
+        .children(profile_notice(view).map(|notice| {
+            div()
+                .pt(px(10.))
+                .border_t_1()
+                .border_color(alpha(tw::WHITE, 0.08))
+                .child(notice)
+        }))
+        .when_some(view.message.clone(), |d, (text, error)| {
             d.child(
                 div()
-                    .id("search-empty")
-                    .p(px(6.))
+                    .id("settings-message")
                     .text_size(px(12.))
-                    .text_color(rgb(tw::SLATE_500))
-                    .child("일치하는 설정 항목이 없습니다.")
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(if error { tw::RED_400 } else { tw::EMERALD_400 }))
+                    .child(text)
                     .test_support(),
             )
         })
-        .children(results.into_iter().enumerate().map(|(i, e)| {
-            let target = e.target;
-            div()
-                .id(("search-result", i))
-                .flex()
-                .flex_col()
-                .px(px(8.))
-                .py(px(5.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .bg(alpha(tw::WHITE, 0.04))
-                .hover(|s| s.bg(alpha(tw::VIOLET_500, 0.15)))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(tw::SLATE_200))
-                        .child(e.title),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(rgb(tw::VIOLET_300))
-                        .child(e.category),
-                )
-                .on_click(
-                    cx.listener(move |this, _, window, cx| this.go_search(target, window, cx)),
-                )
-                .test_support()
-        }))
+}
+
+/// 쪽의 조각 하나를 그린다.
+fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<AnyElement> {
+    let flash = lit && block.section().is_some() && view.flash_section == block.section();
+    let paint = |el: Div| crate::highlight::paint(el, flash, tw::VIOLET_500);
+    let card_block = match block {
+        Block::Fields(section) => {
+            // 조각이 하나뿐이면 제목은 쪽 제목과 같은 말이라 생략한다.
+            let titled = view.place.1.blocks.len() > 1;
+            let fields: Vec<_> = schema::fields(section)
+                .map(|f| field_row(view, f, cx))
+                .collect();
+            return Some(
+                paint(card().p(px(24.)).gap(px(10.)))
+                    .when(titled, |d| d.child(heading(*section)))
+                    .children(fields)
+                    .into_any_element(),
+            );
+        }
+        Block::Card(card) => card,
+    };
+    Some(match card_block {
+        Card::LauncherMenus => super::launcher_menus::contents(cx).into_any_element(),
+        Card::BrowserHome => browser_home(view).into_any_element(),
+        Card::QuickSlots => view.slots.clone().into_any_element(),
+        Card::NotificationPosition => {
+            super::notification_position::contents(paint(card()), cx).into_any_element()
+        }
+        Card::OverlayReset => overlay_reset(cx).into_any_element(),
+        Card::TodaySummary => paint(card()).child(view.today.clone()).into_any_element(),
+        Card::ChatLook(_) => view.chat_look.clone().into_any_element(),
+        Card::ChatLists(_) => view.chat_lists.clone().into_any_element(),
+        Card::LogFolder => paint(chat_log(view, cx)).into_any_element(),
+        Card::EthosPreview => ethos_preview(cx).into_any_element(),
+        Card::Shortcuts => shortcuts(cx).into_any_element(),
+        Card::Loot => paint(card()).child(view.loot.clone()).into_any_element(),
+        Card::Shout => paint(card()).child(view.shout.clone()).into_any_element(),
+        Card::ExitMessage => exit_message(view).into_any_element(),
+        Card::CustomSounds => super::sounds::custom_sounds_card(view, cx).into_any_element(),
+        Card::Hotkeys(page) => hotkeys(view, *page, cx).into_any_element(),
+        Card::Cloud => paint(div()).child(view.cloud.clone()).into_any_element(),
+        Card::ImportOld => import_old(cx).into_any_element(),
+        Card::Backup => backup_card(view, cx).into_any_element(),
+        Card::Profiles => profiles(cx).into_any_element(),
+        Card::Share => paint(card()).child(view.share.clone()).into_any_element(),
+        Card::FastPing => view.fast_ping.clone().into_any_element(),
+        Card::Version => about(view, cx).into_any_element(),
+        Card::Update => return update_card(cx).map(IntoElement::into_any_element),
+        Card::Help => help(cx).into_any_element(),
+    })
 }
 
 pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
@@ -78,169 +163,55 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
     if !view.flash.active() {
         view.flash_section = None;
     }
-    let mut nav = div()
-        .w(px(180.))
-        .flex_none()
-        .flex()
-        .flex_col()
-        .gap(px(2.))
-        .p(px(10.))
-        .border_r_1()
-        .border_color(alpha(tw::WHITE, 0.08));
-    nav = nav.child(search_box(view, cx));
-    for tab in Tab::ALL {
-        let selected = view.tab == tab;
-        nav = nav.child(
-            div()
-                .id(SharedString::from(format!("tab-{}", tab.key())))
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(10.))
-                .py(px(7.))
-                .rounded(px(8.))
-                .cursor_pointer()
-                .text_size(px(13.))
-                .when(selected, |d| {
-                    d.bg(alpha(tw::VIOLET_500, 0.2))
-                        .text_color(rgb(tw::VIOLET_300))
-                        .font_weight(FontWeight::BOLD)
-                })
-                .when(!selected, |d| {
-                    d.text_color(rgb(tw::SLATE_300))
-                        .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
-                })
-                .child(icon(
-                    tab.icon(),
-                    15.,
-                    if selected {
-                        tw::VIOLET_300
-                    } else {
-                        tw::SLATE_400
-                    },
-                ))
-                .child(tab.label())
-                .when(tab == Tab::About && crate::updater::badge(cx), |d| {
-                    d.child(
-                        div()
-                            .id("update-badge")
-                            .ml_auto()
-                            .size(px(7.))
-                            .rounded_full()
-                            .bg(rgb(tw::RED_500))
-                            .test_support(),
-                    )
-                })
-                .on_click(cx.listener(move |this, _, _, cx| this.select_tab(tab, cx)))
-                .test_support(),
-        );
+    let page = view.place.1;
+    if let Some(section) = view.pending_scroll.take()
+        && let Some(i) = page
+            .blocks
+            .iter()
+            .position(|b| b.section() == Some(section))
+    {
+        // 맨 위 조각이면 쪽 제목부터 보인다.
+        view.scroll.scroll_to_item(if i == 0 { 0 } else { i + 1 });
     }
-
-    let mut body = div()
+    let narrow = f32::from(window.viewport_size().width) <= super::nav::NARROW;
+    let blocks: Vec<_> = page
+        .blocks
+        .iter()
+        .filter_map(|b| block(view, b, lit, cx))
+        .map(|el| div().flex_none().child(el))
+        .collect();
+    let body = div()
         .id("settings-body")
         .track_scroll(&view.scroll)
         .flex_1()
         .min_w_0()
+        .h_full()
         .overflow_y_scroll()
         .flex()
         .flex_col()
-        .gap(px(12.))
-        .p(px(18.))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_size(px(17.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(view.tab.label()),
-                )
-                .when(schema::fields(view.tab).next().is_some(), |d| {
-                    d.child(
-                        button("reset-tab", "기본값으로", false)
-                            .on_click(cx.listener(|this, _, _, cx| this.reset_tab(cx)))
-                            .test_support(),
-                    )
-                }),
-        );
-    let pending = view.pending_scroll.take();
-    let notice = profile_notice(view);
-    if let Some(section) = pending
-        && let Some(pos) = section_titles(view.tab).iter().position(|t| *t == section)
-    {
-        // 본문 순서: 제목 줄, (프로필 안내), 설정 묶음들
-        view.scroll
-            .scroll_to_item(1 + usize::from(notice.is_some()) + pos);
-    }
-    if let Some(notice) = notice {
-        body = body.child(notice);
-    }
-    body = body.children(field_sections(view, lit, cx));
-    body = match view.tab {
-        Tab::General => body
-            .child(exit_message(view, cx))
-            .child(browser_home(view, cx))
-            .child(super::sounds::custom_sounds_card(view, cx)),
-        Tab::Hud => body
-            .child(super::notification_position::contents(
-                section_card(view, super::NOTIFICATION_SECTION, lit, card()),
-                cx,
-            ))
-            .child(section_card(view, super::TODAY_SECTION, lit, card()).child(view.today.clone())),
-        Tab::Alerts => body.child(ethos_preview(cx)).child(shortcuts(cx)),
-        Tab::Chat => body
-            .child(view.chat_look.clone())
-            .child(div().h(px(12.)))
-            .child(view.chat_lists.clone()),
-        Tab::ChatLog => body
-            .child(section_card(
-                view,
-                super::LOG_FOLDER_SECTION,
-                lit,
-                chat_log(view, cx),
-            ))
-            .child(section_card(view, super::LOOT_SECTION, lit, card()).child(view.loot.clone()))
-            .child(section_card(view, super::SHOUT_SECTION, lit, card()).child(view.shout.clone())),
-        Tab::Hotkeys => body.child(hotkeys(view, cx)),
-        Tab::Data => body
-            .child(section_card(view, super::CLOUD_SECTION, lit, div()).child(view.cloud.clone()))
-            .child(section_card(view, super::SHARE_SECTION, lit, card()).child(view.share.clone()))
-            .child(data(view, cx)),
-        Tab::Optimize => body.child(view.fast_ping.clone()),
-        Tab::About => {
-            let update = update_card(cx);
-            body.child(about(view, cx)).children(update)
-        }
-    };
-    if let Some((text, error)) = view.message.clone() {
-        body = body.child(
-            div()
-                .id("settings-message")
-                .text_size(px(12.))
-                .text_color(rgb(if error { tw::RED_400 } else { tw::EMERALD_400 }))
-                .child(text)
-                .test_support(),
-        );
-    }
-    let _ = window;
+        .gap(px(20.))
+        .p(px(if narrow { 24. } else { 40. }))
+        .bg(alpha(0x0f121e, 0.98))
+        .child(page_header(view, cx))
+        .children(blocks);
 
     div()
         .id("settings")
         .track_focus(&view.focus)
-        .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| this.on_key(event, cx)))
+        .on_key_down(
+            cx.listener(|this, event: &KeyDownEvent, window, cx| this.on_key(event, window, cx)),
+        )
         .size_full()
         .flex()
-        .bg(crate::theme::panel_glass())
+        .bg(rgb(crate::theme::PANEL))
         .text_color(crate::theme::text_primary())
-        .child(nav)
+        .child(super::nav::sidebar(view, window, cx))
         .child(body)
 }
 
 /// 프로필 설정 묶음이면 어느 프로필에 저장하는지.
 fn profile_notice(view: &SettingsView) -> Option<impl IntoElement> {
-    if !schema::fields(view.tab).any(|f| f.scope == Scope::Profile) {
+    if !view.page_fields().any(|f| f.scope == Scope::Profile) {
         return None;
     }
     let (text, color) = match &view.profile {
@@ -277,33 +248,6 @@ fn profile_notice(view: &SettingsView) -> Option<impl IntoElement> {
             .child(text)
             .test_support(),
     )
-}
-
-/// 설정 표 밖의 카드. 찾아온 카드면 깜빡인다.
-fn section_card(view: &SettingsView, title: &'static str, lit: bool, el: Div) -> Div {
-    let flash = lit && view.flash_section == Some(title);
-    crate::highlight::paint(el, flash, tw::VIOLET_500)
-}
-
-/// 탭의 설정 묶음 제목 (보이는 순서). 표 항목 다음에 표 밖의 카드가 온다.
-fn section_titles(tab: Tab) -> Vec<&'static str> {
-    let mut titles: Vec<&'static str> = Vec::new();
-    for f in schema::fields(tab) {
-        if !titles.contains(&f.section) {
-            titles.push(f.section);
-        }
-    }
-    match tab {
-        Tab::ChatLog => titles.extend([
-            super::LOG_FOLDER_SECTION,
-            super::LOOT_SECTION,
-            super::SHOUT_SECTION,
-        ]),
-        Tab::Hud => titles.extend([super::NOTIFICATION_SECTION, super::TODAY_SECTION]),
-        Tab::Data => titles.extend([super::CLOUD_SECTION, super::SHARE_SECTION]),
-        _ => {}
-    }
-    titles
 }
 
 /// 기능별 상세 설정 (기존 `#sound-shortcuts-grid`)
@@ -354,28 +298,6 @@ fn shortcuts(cx: &mut Cx) -> Div {
         );
     }
     card().child(heading("기능별 상세 설정")).child(grid)
-}
-
-fn field_sections(view: &SettingsView, lit: bool, cx: &mut Cx) -> Vec<Div> {
-    let mut sections: Vec<(&'static str, Vec<&'static Field>)> = Vec::new();
-    for f in schema::fields(view.tab) {
-        match sections.iter_mut().find(|(s, _)| *s == f.section) {
-            Some((_, list)) => list.push(f),
-            None => sections.push((f.section, vec![f])),
-        }
-    }
-    sections
-        .into_iter()
-        .map(|(title, fields)| {
-            let flash = lit && view.flash_section == Some(title);
-            let mut c =
-                crate::highlight::paint(card(), flash, tw::VIOLET_500).child(heading(title));
-            for f in fields {
-                c = c.child(field_row(view, f, cx));
-            }
-            c
-        })
-        .collect()
 }
 
 fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
@@ -450,6 +372,22 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
                 })
                 .into_any_element()
         }
+        Kind::Radio { options, .. } => {
+            let current = f.current(&values);
+            return div().flex().flex_wrap().children(options.iter().map(
+                |(value, label, detail)| {
+                    let (value, on) = (*value, current.as_str() == Some(*value));
+                    radio(
+                        SharedString::from(format!("choice-{key}-{value}")),
+                        label,
+                        detail,
+                        on,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| this.choose(key, value, cx)))
+                    .test_support()
+                },
+            ));
+        }
         Kind::Choice { options, .. } => {
             let current = f.current(&values);
             let mut select = Select::new(SharedString::from(format!("select-{key}")))
@@ -493,24 +431,99 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
         }
         Kind::Sound { .. } => sound_control(f, &values, enabled, cx).into_any_element(),
     };
+    // 켜고 끄는 항목은 테두리 있는 줄로, 켜면 보랏빛이 돈다 (`.settings-primary-options > label`).
+    let boxed = matches!(f.kind, Kind::Toggle { .. });
+    let lit = boxed && f.is_on(&values);
     let text = div()
         .flex()
         .flex_col()
         .gap(px(2.))
         .min_w_0()
         .flex_1()
-        .child(div().text_size(px(13.)).child(f.label))
+        .child(
+            div()
+                .text_size(px(13.))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .when(boxed, |d| {
+                    d.text_size(px(14.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::WHITE))
+                })
+                .children(schema::icon(key).map(|name| icon(name, 16., tw::PURPLE_500)))
+                .child(f.label),
+        )
         .when(!f.help.is_empty(), |d| d.child(note(f.help)))
         .when(
-            f.scope == Scope::Device && view.tab_has_both_scopes(),
+            f.scope == Scope::Device && view.page_has_both_scopes(),
             |d| d.child(note("이 PC에만 적용")),
         );
     div()
         .flex()
         .items_center()
         .gap(px(12.))
+        .px(px(14.))
+        .when(boxed, |d| {
+            d.min_h(px(60.))
+                .py(px(12.))
+                .rounded(px(12.))
+                .border_1()
+                .border_color(if lit {
+                    alpha(tw::PURPLE_500, 0.22)
+                } else {
+                    alpha(tw::WHITE, 0.08)
+                })
+                .bg(if lit {
+                    alpha(tw::PURPLE_500, 0.07)
+                } else {
+                    alpha(tw::WHITE, 0.03)
+                })
+        })
         .child(text)
         .child(control)
+}
+
+/// 설명이 붙은 동그란 고르기 한 칸
+fn radio(id: SharedString, label: &'static str, detail: &'static str, on: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .w(relative(0.5))
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .py(px(10.))
+        .cursor(crate::window_look::HOVER_CURSOR)
+        .child(
+            div()
+                .size(px(20.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .border_2()
+                .border_color(rgb(if on { tw::PURPLE_600 } else { tw::SLATE_500 }))
+                .when(on, |d| {
+                    d.child(div().size(px(10.)).rounded_full().bg(rgb(tw::PURPLE_600)))
+                }),
+        )
+        .child(
+            div()
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_200))
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::SLATE_500))
+                        .child(detail),
+                ),
+        )
 }
 
 /// 알림음 고르기 칸과 미리듣기.
@@ -581,43 +594,29 @@ fn ethos_preview(cx: &mut Cx) -> Div {
 }
 
 impl SettingsView {
-    fn tab_has_both_scopes(&self) -> bool {
-        let mut fields = schema::fields(self.tab);
+    fn page_has_both_scopes(&self) -> bool {
+        let mut fields = self.page_fields();
         let first = fields.next().map(|f| f.scope);
         fields.any(|f| Some(f.scope) != first)
     }
 }
 
-fn exit_message(view: &SettingsView, cx: &mut Cx) -> Div {
+fn exit_message(view: &SettingsView) -> Div {
     card()
         .child(heading("게임 종료 안내 문구"))
         .child(note(
             "게임 종료 리마인더에 보일 문구입니다. 선택 사항이며, 비워 두면 기본 안내가 보입니다.",
         ))
         .child(Input::new(&view.exit_message))
-        .child(
-            div().flex().child(
-                button("exit-message-save", "적용", true)
-                    .on_click(cx.listener(|this, _, _, cx| this.save_exit_message(cx)))
-                    .test_support(),
-            ),
-        )
 }
 
-fn browser_home(view: &SettingsView, cx: &mut Cx) -> Div {
+fn browser_home(view: &SettingsView) -> Div {
     card()
         .child(heading("브라우저 오버레이 홈 주소"))
         .child(note(
             "메뉴의 홈 단추와 처음 여는 브라우저 오버레이가 보여 줄 주소입니다. https://를 빼고 적어도 됩니다.",
         ))
         .child(Input::new(&view.home_url))
-        .child(
-            div().flex().child(
-                button("home-url-save", "적용", true)
-                    .on_click(cx.listener(|this, _, window, cx| this.save_home_url(window, cx)))
-                    .test_support(),
-            ),
-        )
 }
 
 fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
@@ -637,11 +636,6 @@ fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
                 .flex()
                 .gap(px(6.))
                 .child(
-                    button("log-path-save", "적용", true)
-                        .on_click(cx.listener(|this, _, _, cx| this.save_log_path(cx)))
-                        .test_support(),
-                )
-                .child(
                     button("log-path-default", "기본 위치로", false)
                         .on_click(
                             cx.listener(|this, _, window, cx| this.default_log_path(window, cx)),
@@ -658,7 +652,7 @@ fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
         .child(note("바꾼 폴더는 다음에 TWeak을 켤 때부터 읽습니다."))
 }
 
-fn hotkeys(view: &SettingsView, cx: &mut Cx) -> Div {
+fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
     let settings = AppSettings::get(cx);
     let unavailable = cx
         .try_global::<GameModelHandle>()
@@ -667,7 +661,10 @@ fn hotkeys(view: &SettingsView, cx: &mut Cx) -> Div {
     let mut c = card().child(heading("전역 단축키")).child(note(
         "Ctrl 또는 Alt를 함께 누르는 조합만 쓸 수 있습니다. 게임 창이나 TWeak 창이 앞에 있을 때만 동작하고, 다른 프로그램을 쓰는 동안에는 키를 가로채지 않습니다.",
     ));
-    for action in HotkeyAction::ALL {
+    for action in HotkeyAction::ALL
+        .into_iter()
+        .filter(|a| HotkeyPage::of(*a) == page)
+    {
         let chord = settings
             .hotkeys
             .iter()
@@ -736,7 +733,7 @@ fn hotkeys(view: &SettingsView, cx: &mut Cx) -> Div {
     c
 }
 
-fn data(view: &SettingsView, cx: &mut Cx) -> Div {
+fn import_old(cx: &mut Cx) -> Div {
     let source = match DeviceSettings::source(cx) {
         Some(ConfigSource::Imported) => {
             "이 PC 설정은 기존 TW-Overlay 설정에서 가져와 시작했습니다.".to_string()
@@ -749,12 +746,7 @@ fn data(view: &SettingsView, cx: &mut Cx) -> Div {
         }
         _ => "이 PC 설정은 TWeak에 저장되어 있습니다.".to_string(),
     };
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(12.))
-        .child(
-            card()
+    card()
                 .child(heading("기존 TW-Overlay 데이터"))
                 .child(note(
                     "모험일지·프로필·숙제·설정을 TWeak으로 옮깁니다. 옮기기 전 원본을 백업 ZIP으로 남깁니다.",
@@ -768,27 +760,28 @@ fn data(view: &SettingsView, cx: &mut Cx) -> Div {
                             .test_support(),
                     ),
                 )
-                .child(div().id("config-source").child(note(source)).test_support()),
-        )
-        .child(backup_card(view, cx))
+                .child(div().id("config-source").child(note(source)).test_support())
+}
+
+fn profiles(cx: &mut Cx) -> Div {
+    card()
+        .child(heading("프로필"))
+        .child(note(
+            "프로필 추가·이름과 서버 바꾸기·순서·삭제, 미배정 기록 배정은 프로필 창에서 합니다.",
+        ))
         .child(
-            card()
-                .child(heading("프로필"))
-                .child(note(
-                    "프로필 추가·이름과 서버 바꾸기·순서·삭제, 미배정 기록 배정은 프로필 창에서 합니다.",
-                ))
-                .child(
-                    div().flex().child(
-                        button("open-profiles", "프로필 관리", false)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_feature(crate::features::profiles::ID, cx)
-                            }))
-                            .test_support(),
-                    ),
-                ),
+            div().flex().child(
+                button("open-profiles", "프로필 관리", false)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.open_feature(crate::features::profiles::ID, cx)
+                    }))
+                    .test_support(),
+            ),
         )
-        .child(
-            card()
+}
+
+fn overlay_reset(cx: &mut Cx) -> Div {
+    card()
                 .child(heading("오버레이 위치"))
                 .child(note(
                     "클릭 투과를 끄면 HUD를 끌어서 옮길 수 있습니다. 옮긴 위치는 게임 창을 기준으로 기억합니다.",
@@ -799,8 +792,7 @@ fn data(view: &SettingsView, cx: &mut Cx) -> Div {
                             .on_click(cx.listener(|this, _, _, cx| this.reset_positions(cx)))
                             .test_support(),
                     ),
-                ),
-        )
+                )
 }
 
 /// 전체 데이터 백업·복구 (기존 설정 › 데이터의 "전체 데이터 백업 및 복구").
@@ -1038,23 +1030,26 @@ fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
         .child(note(
             "테일즈위버 채팅 로그를 읽어 경험치·버프·숙제·모험일지를 정리해 보여 주는 도우미입니다.",
         ))
-        .child(
-            div()
-                .flex()
-                .gap(px(8.))
-                .child(
-                    button("open-guide", "사용 가이드", false)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.open_doc(crate::features::docs::GUIDE_ID, cx)
-                        }))
-                        .test_support(),
-                )
-                .child(
-                    button("open-notice", "업데이트 안내", false)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.open_doc(crate::features::docs::NOTICE_ID, cx)
-                        }))
-                        .test_support(),
-                ),
-        )
+}
+
+fn help(cx: &mut Cx) -> Div {
+    card().child(heading("사용 가이드 및 최근 공지")).child(
+        div()
+            .flex()
+            .gap(px(8.))
+            .child(
+                button("open-guide", "사용 가이드", false)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.open_doc(crate::features::docs::GUIDE_ID, cx)
+                    }))
+                    .test_support(),
+            )
+            .child(
+                button("open-notice", "업데이트 안내", false)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.open_doc(crate::features::docs::NOTICE_ID, cx)
+                    }))
+                    .test_support(),
+            ),
+    )
 }

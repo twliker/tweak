@@ -214,12 +214,33 @@ fn main() {
             for id in [features::hud::ID, launcher] {
                 commands::execute(Command::OpenFeature(id), cx);
             }
-            // 화면 대조용: `TWEAK_OPEN=기능,기능`으로 창을 바로 연다 (개발 빌드만).
+            // 화면 대조용: `TWEAK_OPEN=기능,기능`으로 창을 바로 열고 `TWEAK_PROFILE=이름`으로 프로필을, `TWEAK_PAGE=쪽`으로 설정 쪽을 고른다 (개발 빌드만).
             #[cfg(debug_assertions)]
             if let Ok(ids) = std::env::var("TWEAK_OPEN") {
+                if let Ok(name) = std::env::var("TWEAK_PROFILE") {
+                    let id = recording::RecordingModel::global(cx)
+                        .read(cx)
+                        .profiles
+                        .iter()
+                        .find(|p| p.name == name)
+                        .map(|p| p.id.clone());
+                    if let Some(id) = id {
+                        recording::with_engine(cx, |e| e.rec.select(&id));
+                    }
+                }
                 for id in ids.split(',') {
                     let id: &'static str = Box::leak(id.trim().to_string().into_boxed_str());
                     commands::run(Command::OpenFeature(feature::FeatureId(id)), cx);
+                }
+                if let Some(place) = std::env::var("TWEAK_PAGE")
+                    .ok()
+                    .and_then(|p| features::settings::pages::find(&p))
+                {
+                    let _ = window_registry::WindowRegistry::open_with::<
+                        features::settings::SettingsView,
+                    >(features::settings::ID, cx, |v, _, cx| {
+                        v.select_page(place, cx)
+                    });
                 }
                 return;
             }

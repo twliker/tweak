@@ -6,15 +6,15 @@
 //! - 결과를 누르면(또는 Enter로 첫 결과) 그 묶음으로 옮겨 설정 묶음을 깜빡이거나, 기능 창을 연다.
 
 use super::Jump;
-use super::schema::{self, Tab};
+use super::{pages, schema};
 use crate::feature::FeatureId;
 
 /// 결과를 눌렀을 때 갈 곳.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Target {
     Jump(Jump),
-    /// 그 묶음 맨 위로
-    Tab(Tab),
+    /// 그 쪽으로 (쪽 ID)
+    Page(&'static str),
     /// 기능 창 열기
     Feature(FeatureId),
 }
@@ -29,14 +29,13 @@ pub struct Entry {
 
 /// 설정 표 밖의 항목 (이름, 키워드, 갈 곳).
 fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
-    use Tab::*;
-    use Target::{Feature, Tab as T};
-    let section = |tab, s| Target::Jump(Jump::Section(tab, s));
+    use Target::{Feature, Page as P};
+    let section = |s| Target::Jump(Jump::Section(s));
     vec![
         (
             "경험치 HUD 상세 설정",
             &["경험치", "경험의 정수", "사냥"],
-            section(Hud, "경험치 HUD"),
+            section("경험치 HUD"),
         ),
         (
             "필드 보스 알림 설정",
@@ -71,27 +70,27 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
         (
             "게임 설치 경로와 채팅 로그 찾기",
             &["게임 경로", "설치 경로", "채팅 로그 폴더"],
-            T(ChatLog),
+            P("log-connection"),
         ),
         (
             "채팅 로그 폴더 경로 및 검증",
             &["채팅 로그", "폴더", "경로"],
-            T(ChatLog),
+            P("log-connection"),
         ),
         (
             "과거 채팅 로그 데이터 수동 동기화",
             &["동기화", "과거", "로그"],
-            T(ChatLog),
+            P("log-restore"),
         ),
         (
             super::LOOT_SECTION,
             &["득템", "아이템", "모험일지", "기록", "loot", "item"],
-            section(ChatLog, super::LOOT_SECTION),
+            section(super::LOOT_SECTION),
         ),
         (
             super::SHOUT_SECTION,
             &["외치기", "샤우트", "키워드", "shout", "keyword"],
-            section(ChatLog, super::SHOUT_SECTION),
+            section(super::SHOUT_SECTION),
         ),
         (
             super::CLOUD_SECTION,
@@ -105,94 +104,98 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
                 "sync",
                 "drive",
             ],
-            section(Data, super::CLOUD_SECTION),
+            section(super::CLOUD_SECTION),
         ),
         (
             super::SHARE_SECTION,
             &["공유", "내보내기", "가져오기", "배치", "외관"],
-            section(Data, super::SHARE_SECTION),
+            section(super::SHARE_SECTION),
         ),
         (
             "오래된 채팅 로그 자동 삭제",
             &["자동 삭제", "보관", "로그"],
-            T(ChatLog),
+            P("log-retention"),
         ),
-        ("채팅 창 켜기", &["채팅", "메인", "보조", "서브"], T(Chat)),
+        (
+            "채팅 창 켜기",
+            &["채팅", "메인", "보조", "서브"],
+            P("chat-windows"),
+        ),
         (
             "채팅 창별 글꼴",
             &["폰트", "글꼴", "글자 크기", "서브"],
-            T(Chat),
+            P("chat-fonts"),
         ),
         (
             "채팅 오버레이 투명도 및 창 크기",
             &["불투명도", "투명도", "가로", "세로", "크기"],
-            T(Chat),
+            P("chat-windows"),
         ),
         (
             "채팅 채널별 & 닉네임 글씨 색상 설정",
             &["색상", "닉네임", "글씨색"],
-            T(Chat),
+            P("chat-fonts"),
         ),
         (
             "채팅 간단 표시",
             &["시간", "시각", "배지", "간단", "읽기"],
-            T(Chat),
+            P("chat-reading"),
         ),
-        ("에타 구간 색상", &["에타", "색상", "배지"], T(Chat)),
+        ("에타 구간 색상", &["에타", "색상", "배지"], P("chat-fonts")),
         (
             "오버레이 상단 기본 탭 표시",
             &["탭", "통합", "사용자 탭", "커스텀 탭"],
-            T(Chat),
+            P("chat-tabs"),
         ),
         (
             "채팅 오버레이 제외 필터",
             &["차단", "필터", "정규식", "제외"],
-            T(Chat),
+            P("chat-filters"),
         ),
         (
             "커스텀 알림음 관리 (.mp3 / .wav)",
             &["알림음", "소리", "사운드"],
-            T(General),
+            P("sound-files"),
         ),
         (
             "웹 브라우저 창 (Home URL)",
             &["브라우저", "홈", "url"],
-            section(General, "브라우저 오버레이"),
+            section("브라우저 오버레이"),
         ),
         (
             "HUD 마우스 드래그 위치 설정",
             &["위치", "초기화", "드래그"],
-            T(Hud),
+            P("hud-position"),
         ),
         (
             super::NOTIFICATION_SECTION,
             &["알림 위치", "알람 위치", "알림", "위치", "드래그", "배치"],
-            section(Hud, super::NOTIFICATION_SECTION),
+            section(super::NOTIFICATION_SECTION),
         ),
         (
             super::TODAY_SECTION,
             &["오늘", "요약", "불투명도", "투명도", "접힘", "위치"],
-            section(Hud, super::TODAY_SECTION),
+            section(super::TODAY_SECTION),
         ),
         (
             "글로벌 단축키 일괄 설정",
             &["단축키", "핫키", "키"],
-            T(Hotkeys),
+            P("shortcut-app"),
         ),
         (
             "게임 종료 안내 문구",
             &["종료", "리마인더", "메시지", "문구"],
-            section(General, "게임 종료 리마인더"),
+            section("게임 종료 리마인더"),
         ),
         (
             "전체 창 숨기기·복원 단축키",
             &["숨기기", "복원", "단축키"],
-            T(Hotkeys),
+            P("shortcut-app"),
         ),
         (
             "전체 데이터 백업 및 복구",
             &["백업", "복구", "가져오기"],
-            T(Data),
+            P("backup"),
         ),
         (
             "게임 네트워크 최적화 (Fast Ping)",
@@ -205,10 +208,33 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
                 "nagle",
                 "optimize",
             ],
-            T(Optimize),
+            P("optimize"),
         ),
-        ("TWeak 버전 정보", &["버전", "업데이트", "정보"], T(About)),
+        (
+            "사이드바 메뉴 보이기/숨기기 관리",
+            &["사이드바", "메뉴", "숨기기", "표시", "체크박스", "menu"],
+            P("launcher-menus"),
+        ),
+        (
+            "퀵슬롯 단축키 및 바로가기 관리",
+            &["퀵슬롯", "슬롯", "바로가기", "단축키", "slot", "quickslot"],
+            P("slots"),
+        ),
+        (
+            "초기 사용 가이드 및 최근 공지",
+            &["도움말", "가이드", "공지"],
+            P("help"),
+        ),
+        (
+            "TWeak 버전 정보",
+            &["버전", "업데이트", "정보"],
+            P("updates"),
+        ),
     ]
+}
+
+fn place_name(place: Option<pages::Place>) -> String {
+    place.map(pages::path_label).unwrap_or_default()
 }
 
 /// 찾을 수 있는 모든 항목.
@@ -224,8 +250,8 @@ pub fn entries() -> Vec<Entry> {
                 | Target::Jump(Jump::CustomAlert)
                 | Target::Jump(Jump::WordAlarm)
                 | Target::Jump(Jump::DiscordAlarm) => "기능 창".into(),
-                Target::Jump(Jump::Section(tab, s)) => format!("{} → {s}", tab.label()),
-                Target::Tab(tab) => tab.label().into(),
+                Target::Jump(Jump::Section(s)) => place_name(pages::with_section(s)),
+                Target::Page(id) => place_name(pages::find(id)),
             },
             target,
         })
@@ -233,14 +259,14 @@ pub fn entries() -> Vec<Entry> {
     list.extend(schema::FIELDS.iter().map(|f| Entry {
         title: f.label.into(),
         keywords: vec![f.section.into()],
-        category: format!("{} → {}", f.tab.label(), f.section),
-        target: Target::Jump(Jump::Section(f.tab, f.section)),
+        category: place_name(pages::with_section(f.section)),
+        target: Target::Jump(Jump::Section(f.section)),
     }));
-    list.extend(Tab::ALL.iter().map(|t| Entry {
-        title: t.label().into(),
-        keywords: Vec::new(),
-        category: t.label().into(),
-        target: Target::Tab(*t),
+    list.extend(pages::all().map(|(g, p)| Entry {
+        title: p.label.into(),
+        keywords: vec![g.label.into()],
+        category: pages::path_label((g, p)),
+        target: Target::Page(p.id),
     }));
     list
 }
@@ -304,14 +330,11 @@ mod search_tests {
         assert_eq!(normalize("Ctrl+Shift 글꼴!"), "ctrlshift글꼴");
         let r = search("모서리");
         assert_eq!(r[0].title, "창끼리 모서리 맞춤");
-        assert_eq!(
-            r[0].target,
-            Target::Jump(Jump::Section(Tab::General, "창 동작"))
-        );
-        assert_eq!(r[0].category, "런처·소리 → 창 동작");
+        assert_eq!(r[0].target, Target::Jump(Jump::Section("창 동작")));
+        assert_eq!(r[0].category, "창 → 배치 동작");
         let r = search("글꼴");
         assert_eq!(r[0].title, "채팅 창별 글꼴");
-        assert_eq!(r[0].target, Target::Tab(Tab::Chat));
+        assert_eq!(r[0].target, Target::Page("chat-fonts"));
         let r = search("버프");
         assert!(r.len() <= 8);
         assert_eq!(r[0].title, "버프 타이머 상세 설정");

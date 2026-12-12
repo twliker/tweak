@@ -10,7 +10,7 @@ use crate::features::launcher_view::{cloud_look, item_button};
 use crate::icons::icon_path;
 use crate::recording::{RecordingModel, server_name};
 use crate::theme::{alpha, tw};
-use crate::widgets::{DragRow, drag_handle, drop_row};
+use crate::widgets::{DragRow, Select, check_mark, drag_handle, drop_row};
 use crate::window_frame::{sub_text, window_header};
 
 fn icon(name: &str, size: f32, color: u32) -> Svg {
@@ -159,7 +159,7 @@ pub fn render(
     let actions = div()
         .flex()
         .items_center()
-        .gap(px(6.))
+        .gap(px(2.))
         .children(crate::cloud_sync::indicator(true, cx).map(|p| {
             let look = cloud_look("checklist-cloud-sync-status", &p);
             tip(item_button(&look, 28., 16.), look.label)
@@ -167,14 +167,9 @@ pub fn render(
                 .test_support()
         }))
         .child(
-            head_button(
-                "btn-auto-collapse",
-                "chevrons-down-up",
-                "자동 접기: 15초 동안 조작이 없으면 제목줄로 접습니다",
-                super::auto_collapse_enabled(cx),
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.toggle_auto_collapse(cx)))
-            .test_support(),
+            head_button("btn-sound", "volume-2", "소리 설정", false)
+                .on_click(|_, _, cx| crate::features::settings::open_sounds(cx))
+                .test_support(),
         )
         .child(
             head_button("btn-help", "circle-help", "사용 가이드", false)
@@ -316,24 +311,41 @@ pub fn render(
     });
 
     let search = div()
-        .px(px(16.))
-        .py(px(10.))
+        .px(px(24.))
+        .py(px(16.))
+        .bg(alpha(tw::SLATE_900, 0.5))
         .border_b_1()
         .border_color(alpha(tw::WHITE, 0.05))
         .child(
             div()
                 .flex()
                 .items_center()
-                .gap(px(6.))
-                .child(icon("search", 14., tw::SLATE_400))
-                .child(div().flex_1().child(Input::new(&view.query))),
+                .px(px(16.))
+                .rounded(px(12.))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.1))
+                .bg(alpha(tw::BLACK, 0.3))
+                .child(icon("search", 16., tw::SLATE_400))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(Input::new(&view.query).appearance(false)),
+                ),
         );
+    let columns = view
+        .profile
+        .as_ref()
+        .filter(|_| view.load_error.is_none())
+        .map(|id| column_header(profile_name(id, cx), pct));
 
     let mut body = div()
         .id("matrix")
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .bg(alpha(tw::BLACK, 0.1))
         .flex()
         .flex_col();
     if let Some(e) = &view.load_error {
@@ -360,6 +372,7 @@ pub fn render(
         .child(bar)
         .children(context)
         .child(search)
+        .children(columns)
         .child(body.test_support())
         .when(view.edit_mode && view.profile.is_some(), |d| {
             d.child(add_form(view, window, cx))
@@ -373,6 +386,67 @@ pub fn render(
         .into_any_element()
 }
 
+/// 캐릭터 열의 폭 (제목과 체크 칸이 같은 자리에 온다)
+const COLUMN: f32 = 72.;
+
+fn profile_name(id: &str, cx: &App) -> String {
+    RecordingModel::global(cx)
+        .read(cx)
+        .profiles
+        .iter()
+        .find(|p| p.id == id)
+        .map(|p| p.name.trim().to_string())
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "기본 프로필".into())
+}
+
+/// 표 머리: 왼쪽 격자 아이콘, 오른쪽 캐릭터 이름과 진행률
+fn column_header(name: String, pct: i64) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_none()
+        .h(px(52.))
+        .bg(rgb(tw::SLATE_800))
+        .border_b_2()
+        .border_color(alpha(tw::VIOLET_400, 0.3))
+        .child(
+            div()
+                .flex_1()
+                .flex()
+                .items_center()
+                .justify_center()
+                .border_r_1()
+                .border_color(alpha(tw::WHITE, 0.1))
+                .child(icon("layout-grid", 16., tw::SLATE_400)),
+        )
+        .child(
+            div()
+                .w(px(COLUMN))
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .max_w(px(64.))
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .whitespace_nowrap()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::VIOLET_400))
+                        .child(name),
+                )
+                .child(
+                    div()
+                        .text_size(px(10.))
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(format!("{pct}%")),
+                ),
+        )
+}
+
 fn section_rows(
     mut body: Stateful<Div>,
     view: &ChecklistView,
@@ -382,11 +456,11 @@ fn section_rows(
 ) -> Stateful<Div> {
     let kind = section.kind;
     let collapsed = view.collapsed_sections.contains(&kind);
-    let color = match kind {
-        SectionKind::Daily => tw::BLUE_400,
-        SectionKind::Weekly => tw::PURPLE_400,
-        SectionKind::Completed => tw::EMERALD_400,
-        SectionKind::Excluded => tw::SLATE_500,
+    let (color, edge) = match kind {
+        SectionKind::Daily => (tw::BLUE_400, tw::BLUE_500),
+        SectionKind::Weekly => (tw::PURPLE_400, tw::PURPLE_500),
+        SectionKind::Completed => (tw::EMERALD_500, tw::EMERALD_500),
+        SectionKind::Excluded => (tw::SLATE_400, tw::SLATE_500),
     };
     body = body.child(
         div()
@@ -394,15 +468,17 @@ fn section_rows(
             .flex()
             .items_center()
             .gap(px(8.))
-            .px(px(16.))
-            .py(px(8.))
-            .bg(alpha(color, 0.08))
+            .h(px(39.))
+            .flex_none()
+            .pr(px(14.))
+            .bg(alpha(tw::SLATE_900, 0.95))
             .border_b_1()
-            .border_color(alpha(color, 0.2))
-            .text_size(px(12.))
-            .font_weight(FontWeight::BOLD)
+            .border_color(alpha(tw::WHITE, 0.1))
+            .text_size(px(11.))
+            .font_weight(FontWeight::BLACK)
             .text_color(rgb(color))
             .cursor_pointer()
+            .child(div().w(px(4.)).h_full().mr(px(6.)).bg(rgb(edge)))
             .child(icon(kind.icon(), 16., color))
             .child(div().flex_1().child(kind.title()))
             .child(icon(
@@ -433,15 +509,20 @@ fn section_rows(
             .flex()
             .items_center()
             .gap(px(6.))
-            .px(px(16.))
-            .py(px(6.))
-            .bg(alpha(tw::WHITE, 0.02))
+            .pl(px(32.))
+            .pr(px(14.))
+            .py(px(8.))
+            .bg(alpha(tw::SLATE_800, 0.6))
             .border_b_1()
             .border_color(alpha(tw::WHITE, 0.05))
-            .text_size(px(11.))
-            .font_weight(FontWeight::BOLD)
+            .text_size(px(10.))
+            .font_weight(FontWeight::EXTRA_BOLD)
             .text_color(rgb(tw::SLATE_400))
             .cursor_pointer()
+            .hover(|s| {
+                s.bg(alpha(tw::VIOLET_400, 0.1))
+                    .text_color(rgb(tw::SLATE_100))
+            })
             .child(icon(
                 if cat_collapsed {
                     "chevron-right"
@@ -508,7 +589,7 @@ fn item_row(
             .whitespace_nowrap()
             .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
-            .text_color(rgb(tw::SLATE_200))
+            .text_color(rgb(tw::SLATE_100))
             .child(item.name.clone()),
     );
     if item.custom {
@@ -534,7 +615,7 @@ fn item_row(
             .child(title)
             .child(
                 div()
-                    .text_size(px(9.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_500))
                     .child(item.reset_info()),
             ),
@@ -603,16 +684,34 @@ fn item_row(
     let row = div()
         .id(SharedString::from(format!("row-{}", item.id)))
         .flex()
-        .items_center()
-        .gap(px(8.))
-        .px(px(16.))
-        .py(px(6.))
+        .flex_none()
+        .min_h(px(51.))
         .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.04))
+        .border_color(alpha(tw::WHITE, 0.05))
         .when(!item.visible, |d| d.opacity(0.4))
-        .child(info)
-        .child(actions)
-        .child(check_cell(view, item, cx));
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .px(px(12.))
+                .py(px(8.))
+                .bg(alpha(tw::SLATE_900, 0.98))
+                .border_r_1()
+                .border_color(alpha(tw::WHITE, 0.1))
+                .child(info)
+                .child(actions),
+        )
+        .child(
+            div()
+                .w(px(COLUMN))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(check_cell(view, item, cx)),
+        );
     match group {
         Some(group) => {
             let (view, target) = (cx.entity(), item.id.clone());
@@ -633,16 +732,23 @@ fn check_box(id: SharedString, checked: bool) -> Stateful<Div> {
         .flex_none()
         .items_center()
         .justify_center()
-        .rounded(px(6.))
-        .border_1()
+        .rounded(px(8.))
+        .border_2()
         .cursor_pointer()
         .when(checked, |d| {
-            d.bg(rgb(tw::VIOLET_600)).border_color(rgb(tw::VIOLET_500))
+            d.bg(rgb(tw::EMERALD_500))
+                .border_color(rgb(tw::EMERALD_500))
+                .shadow(vec![BoxShadow {
+                    color: alpha(tw::EMERALD_500, 0.4).into(),
+                    offset: point(px(0.), px(0.)),
+                    blur_radius: px(12.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
         })
         .when(!checked, |d| {
             d.bg(alpha(tw::BLACK, 0.2))
                 .border_color(alpha(tw::WHITE, 0.15))
-                .hover(|s| s.border_color(alpha(tw::VIOLET_500, 0.6)))
         })
         .when(checked, |d| d.child(icon("check", 16., tw::WHITE)))
 }
@@ -662,15 +768,15 @@ fn check_cell(
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .rounded(px(6.))
-                .border_1()
-                .border_color(alpha(tw::SLATE_600, 0.6))
-                .bg(alpha(tw::SLATE_800, 0.6))
-                .text_size(px(9.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_500))
+                .rounded(px(8.))
+                .border_2()
+                .border_color(alpha(tw::WHITE, 0.1))
+                .bg(alpha(tw::WHITE, 0.05))
+                .text_size(px(16.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_600))
                 .when(view.edit_mode, |d| d.cursor_pointer())
-                .child("N/A")
+                .child("-")
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle(&id, cx))),
             "참여 안함 (N/A)".into(),
         )
@@ -695,17 +801,16 @@ fn check_cell(
                     div()
                         .id(SharedString::from(format!("count-{id}")))
                         .h(px(26.))
-                        .min_w(px(44.))
-                        .px(px(4.))
+                        .min_w(px(26.))
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(px(6.))
-                        .border_1()
-                        .border_color(alpha(color, 0.5))
+                        .rounded(px(8.))
+                        .border_2()
+                        .border_color(alpha(color, 0.4))
                         .bg(alpha(tw::BLACK, 0.2))
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::BOLD)
+                        .text_size(px(9.))
+                        .font_weight(FontWeight::BLACK)
                         .text_color(rgb(color))
                         .when(item.count == 0, |d| d.opacity(0.6))
                         .cursor_pointer()
@@ -764,57 +869,121 @@ fn add_form(
     cx: &mut Context<ChecklistView>,
 ) -> impl IntoElement {
     let editing = view.editing.is_some();
-    let type_chip =
-        |id: &'static str, label: &'static str, weekly: bool, cx: &mut Context<ChecklistView>| {
-            chip(id, label.into(), view.weekly == weekly)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.weekly = weekly;
+    let view_entity = cx.entity();
+    let mut hour = Select::new("hour").width(96.);
+    for h in 0..24_i64 {
+        let target = view_entity.clone();
+        hour = hour.option(
+            ("hour", h as usize),
+            format!("{h:02}:00"),
+            view.hour == h,
+            move |_, _, cx| {
+                target.update(cx, |this, cx| {
+                    this.hour = h;
                     cx.notify();
-                }))
-                .test_support()
-        };
-    let hour_button =
-        |id: &'static str, icon_name: &'static str, delta: i64, cx: &mut Context<ChecklistView>| {
-            div()
-                .id(id)
-                .p(px(4.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .child(icon(icon_name, 14., tw::SLATE_400))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.hour = (this.hour + delta).rem_euclid(24);
+                })
+            },
+        );
+    }
+    let mut kind = Select::new("reset-type");
+    for (id, label, weekly) in [
+        ("type-daily", "매일 초기화", false),
+        ("type-weekly", "매주 초기화", true),
+    ] {
+        let target = view_entity.clone();
+        kind = kind.option(id, label, view.weekly == weekly, move |_, _, cx| {
+            target.update(cx, |this, cx| {
+                this.weekly = weekly;
+                cx.notify();
+            })
+        });
+    }
+    let mut day = Select::new("reset-day");
+    for (n, label) in [
+        (1, "월요일 (기본)"),
+        (2, "화요일"),
+        (3, "수요일"),
+        (4, "목요일 (청소)"),
+        (5, "금요일"),
+        (6, "토요일"),
+        (0, "일요일"),
+    ] {
+        let target = view_entity.clone();
+        day = day.option(
+            ("day", n as usize),
+            label,
+            view.day == n,
+            move |_, _, cx| {
+                target.update(cx, |this, cx| {
+                    this.day = n;
                     cx.notify();
-                }))
-                .test_support()
-        };
-    let days = [
-        (1, "월"),
-        (2, "화"),
-        (3, "수"),
-        (4, "목"),
-        (5, "금"),
-        (6, "토"),
-        (0, "일"),
-    ];
+                })
+            },
+        );
+    }
+    let auto_collapse = super::auto_collapse_enabled(cx);
     div()
         .id("add-form")
         .flex()
         .flex_col()
-        .gap(px(8.))
-        .p(px(16.))
+        .flex_none()
+        .gap(px(12.))
+        .p(px(20.))
         .border_t_1()
-        .border_color(alpha(tw::VIOLET_500, 0.3))
-        .bg(alpha(tw::BLACK, 0.3))
+        .border_color(alpha(tw::VIOLET_400, 0.3))
+        .bg(alpha(tw::SLATE_900, 0.98))
         .child(
             div()
-                .text_size(px(11.))
-                .font_weight(FontWeight::BOLD)
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .id("btn-auto-collapse")
+                        .flex()
+                        .items_center()
+                        .gap(px(12.))
+                        .cursor_pointer()
+                        .text_size(px(14.))
+                        .child(check_mark(auto_collapse, 16., tw::VIOLET_500))
+                        .child("조작하지 않을 때 자동 접기")
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_auto_collapse(cx)))
+                        .test_support(),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::SLATE_300))
+                        .child("창 밖으로 마우스를 옮긴 뒤 15초가 지나면 제목줄로 접습니다. 제목에 마우스를 올리거나 펼치기 버튼을 누르면 다시 펼쳐집니다."),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::VIOLET_400))
                 .child(if editing {
                     "숙제 정보 수정"
                 } else {
                     "새로운 숙제 추가"
+                })
+                .when(!editing, |d| {
+                    d.child(
+                        div()
+                            .id("form-close")
+                            .cursor_pointer()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_500))
+                            .hover(|s| s.text_color(rgb(tw::WHITE)))
+                            .child("취소")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.toggle_edit_mode(window, cx)
+                            }))
+                            .test_support(),
+                    )
                 }),
         )
         .child(
@@ -827,47 +996,25 @@ fn add_form(
         .child(
             div()
                 .flex()
-                .items_center()
-                .gap(px(6.))
-                .child(type_chip("type-daily", "매일 초기화", false, cx))
-                .child(type_chip("type-weekly", "매주 초기화", true, cx))
-                .child(div().flex_1())
-                .child(hour_button("hour-dec", "minus", -1, cx))
-                .child(
-                    div()
-                        .id("hour")
-                        .min_w(px(44.))
-                        .text_center()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(format!("{:02}:00", view.hour))
-                        .test_support(),
-                )
-                .child(hour_button("hour-inc", "plus", 1, cx)),
+                .gap(px(8.))
+                .child(div().flex_1().child(kind))
+                .child(hour),
         )
         .when(view.weekly, |d| {
-            d.child(
+            d.child(day).child(
                 div()
                     .flex()
-                    .flex_wrap()
                     .items_center()
-                    .gap(px(4.))
-                    .children(days.map(|(n, label)| {
-                        chip(("day", n as usize), label.into(), view.day == n)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.day = n;
-                                cx.notify();
-                            }))
-                            .test_support()
-                    }))
-                    .child(div().flex_1())
+                    .gap(px(8.))
+                    .px(px(4.))
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::SLATE_400))
-                            .child("주간 횟수"),
+                            .child("주간 수행 횟수:"),
                     )
-                    .child(div().w(px(64.)).child(Input::new(&view.max_count))),
+                    .child(div().w(px(80.)).child(Input::new(&view.max_count))),
             )
         })
         .child(
@@ -878,8 +1025,8 @@ fn add_form(
                     div()
                         .id("add-submit")
                         .flex_1()
-                        .py(px(8.))
-                        .rounded(px(10.))
+                        .py(px(14.))
+                        .rounded(px(12.))
                         .text_center()
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)

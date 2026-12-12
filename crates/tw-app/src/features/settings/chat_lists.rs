@@ -24,7 +24,15 @@ use crate::recording::now_ms;
 use crate::theme::tw;
 use crate::widgets::{button, card, heading, note};
 
+/// 쪽마다 보일 부분
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ListsPart {
+    Tabs,
+    Filters,
+}
+
 pub struct ChatListsEditor {
+    part: ListsPart,
     pub filter_input: Entity<InputState>,
     pub tab_name: Entity<InputState>,
     /// 새 탭에 넣을 채널 (고르는 중)
@@ -68,6 +76,7 @@ impl ChatListsEditor {
             ),
         ];
         Self {
+            part: ListsPart::Tabs,
             filter_input,
             tab_name,
             draft_channels: Vec::new(),
@@ -76,6 +85,11 @@ impl ChatListsEditor {
             message: None,
             _subscriptions: subscriptions,
         }
+    }
+
+    pub fn show(&mut self, part: ListsPart, cx: &mut Cx) {
+        self.part = part;
+        cx.notify();
     }
 
     fn save(&mut self, key: &str, value: Value, cx: &mut Cx) -> bool {
@@ -355,23 +369,22 @@ impl Render for ChatListsEditor {
                 )
         });
 
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-            .child(
+        let body = div().flex().flex_col().gap(px(20.));
+        let body = match self.part {
+            ListsPart::Tabs => body
+                .child(
                 card()
                     .child(heading("오버레이 상단 기본 탭 표시"))
                     .child(note("체크한 기본 탭만 채팅 오버레이 상단에 표시합니다. 모두 해제하면 통합 탭이 자동으로 유지됩니다."))
                     .child(tab_row),
             )
-            .child(
+                .child(
                 card()
                     .child(heading("통합 탭 노출 채널 선택"))
                     .child(note("체크한 채널만 통합 탭에 보입니다."))
                     .child(channel_row),
             )
-            .child(
+                .child(
                 card()
                     .child(heading("사용자 정의(커스텀) 탭 관리"))
                     .child(note("선택한 채널들을 하나의 새 탭으로 묶습니다. 탭 이름을 입력하고 ‘탭 추가’를 눌러 주세요."))
@@ -395,8 +408,9 @@ impl Render for ChatListsEditor {
                         d.child(note("등록된 커스텀 탭이 없습니다. 위에서 원하는 탭을 추가해보세요."))
                     })
                     .children(tab_list),
-            )
-            .child(
+            ),
+            ListsPart::Filters => body
+                .child(
                 card()
                     .child(heading("채팅 오버레이 제외 필터"))
                     .child(note("등록된 문구가 포함된 메시지는 채팅 오버레이에만 표시되지 않습니다. (다른 기능에는 영향 없음)"))
@@ -417,17 +431,18 @@ impl Render for ChatListsEditor {
                         div().flex().flex_wrap().gap(px(6.)).children(filter_list)
                     })
                     .child(note("일반 문구는 최소 5글자 이상, 정규식은 /패턴/i 형태로 등록할 수 있습니다. (예: /남은 공격 횟수/, /\\[엘소\\s*\\d+\\]/i) 채팅 종류 구분 없이 모든 채팅에 적용됩니다.")),
+            ),
+        };
+        body.when_some(self.message.clone(), |d, (text, error)| {
+            d.child(
+                div()
+                    .id("chat-lists-message")
+                    .text_size(px(12.))
+                    .text_color(rgb(if error { tw::RED_400 } else { tw::EMERALD_400 }))
+                    .child(text)
+                    .test_support(),
             )
-            .when_some(self.message.clone(), |d, (text, error)| {
-                d.child(
-                    div()
-                        .id("chat-lists-message")
-                        .text_size(px(12.))
-                        .text_color(rgb(if error { tw::RED_400 } else { tw::EMERALD_400 }))
-                        .child(text)
-                        .test_support(),
-                )
-            })
+        })
     }
 }
 

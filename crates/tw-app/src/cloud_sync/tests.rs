@@ -490,7 +490,10 @@ fn card(cx: &mut TestAppContext) -> Card {
         })
         .unwrap();
         view.update(cx, |v, cx| {
-            v.select_tab(crate::features::settings::Tab::Data, cx)
+            v.select_page(
+                crate::features::settings::pages::find("google-sync").unwrap(),
+                cx,
+            )
         });
         opened.set(Some(handle));
         (board, actions)

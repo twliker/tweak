@@ -16,6 +16,7 @@ use super::model::{Feedback, SectionKind};
 use super::{ChecklistView, Confirm};
 use crate::checklist_source::{ChecklistSnapshot, ChecklistSource, ChecklistSourceHandle};
 use crate::recording::{self, RecordingModel};
+use crate::widgets::testing::click as pick;
 
 const P: &str = "p1";
 
@@ -364,10 +365,10 @@ fn adds_edits_and_removes_custom_items(cx: &mut TestAppContext) {
                 .update(cx, |s, cx| s.set_value("99999", window, cx));
         });
         assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Dirty);
-        window.click("type-weekly", cx);
+        pick(window, "type-weekly", cx);
         window.render_frame(cx);
-        window.click(("day", 4usize), cx);
-        window.click("hour-dec", cx);
+        pick(window, ("day", 4usize), cx);
+        pick(window, ("hour", 23usize), cx);
         window.render_frame(cx);
         window.click("add-submit", cx);
         window.render_frame(cx);
@@ -521,7 +522,11 @@ fn auto_collapse_size_and_open_state(cx: &mut TestAppContext) {
     // 제목줄 단추로 켜고, 15초가 지나면 접는다.
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
+        window.click("btn-edit", cx);
+        window.render_frame(cx);
         window.click("btn-auto-collapse", cx);
+        window.render_frame(cx);
+        window.click("form-close", cx);
     })
     .unwrap();
     assert_eq!(get(cx, AUTO_COLLAPSE_KEY), Some(json!(true)));

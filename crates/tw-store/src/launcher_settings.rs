@@ -1,9 +1,107 @@
 //! 실행 메뉴 설정 읽기 (기존 설정 `sidebarPosition`·`hiddenMenuIds`·`visibleMenuIds`·`quickSlots`·`masterMute`).
 //!
-//! 설정 화면은 설정 묶음(8)에서 옮긴다. 그때까지는 가져온 기존 설정 값을 쓰고, 없으면 기존 앱의 새 설치 기본값이다.
+//! 값이 없으면 기존 앱의 새 설치 기본값이다. 환경 설정의 퀵슬롯 편집은 [`slot_drafts`]·[`slots_value`]로 읽고 쓴다.
 
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use tw_core::launcher::{LauncherMode, resolve_hidden_menu_ids};
+
+pub const HIDDEN_MENUS_KEY: &str = "hiddenMenuIds";
+pub const QUICK_SLOTS_KEY: &str = "quickSlots";
+/// 저장할 수 있는 퀵슬롯 수 (기존 `save-quick-slots` 검사)
+const MAX_SLOTS: usize = 100;
+
+/// 환경 설정에서 고치는 퀵슬롯 한 칸
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SlotDraft {
+    pub label: String,
+    pub icon: String,
+    pub url: String,
+    pub external: bool,
+    /// 아이콘 대신 글자를 보인다
+    pub text_mode: bool,
+    pub text: String,
+}
+
+/// 저장된 퀵슬롯을 고칠 모양으로 읽는다.
+pub fn slot_drafts(values: &Map<String, Value>) -> Vec<SlotDraft> {
+    let Some(list) = values.get(QUICK_SLOTS_KEY).and_then(Value::as_array) else {
+        return default_quick_slots()
+            .into_iter()
+            .map(|s| SlotDraft {
+                label: s.label,
+                icon: s.icon,
+                url: s.url,
+                external: s.external,
+                ..Default::default()
+            })
+            .collect();
+    };
+    list.iter()
+        .filter_map(Value::as_object)
+        .map(|o| {
+            let text = |k: &str| o.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+            SlotDraft {
+                label: text("label"),
+                icon: text("icon"),
+                url: text("url"),
+                external: o.get("external").and_then(Value::as_bool).unwrap_or(false),
+                text_mode: text("iconType") == "text",
+                text: text("textChar"),
+            }
+        })
+        .collect()
+}
+
+/// 저장할 값. 주소가 빈 칸은 버리고 `http`로 시작하지 않으면 `https://`를 붙인다.
+pub fn slots_value(drafts: &[SlotDraft]) -> Result<Value, String> {
+    let mut list = Vec::new();
+    for d in drafts {
+        let url = d.url.trim();
+        if url.is_empty() {
+            continue;
+        }
+        let url = if url.starts_with("http") {
+            url.to_string()
+        } else {
+            format!("https://{url}")
+        };
+        let host = url
+            .strip_prefix("https://")
+            .or_else(|| url.strip_prefix("http://"))
+            .unwrap_or_default();
+        if host.is_empty()
+            || host.starts_with('/')
+            || url.chars().any(char::is_whitespace)
+            || url.chars().count() > 4_096
+        {
+            return Err(format!("열 수 없는 주소입니다: {url}"));
+        }
+        let label: String = d.label.trim().chars().take(100).collect();
+        let icon = if d.icon.is_empty() { "link" } else { &d.icon };
+        let mut item = json!({
+            "label": label,
+            "icon": icon,
+            "url": url,
+            "external": d.external,
+            "iconType": if d.text_mode { "text" } else { "icon" },
+        });
+        let first: String = d
+            .text
+            .trim()
+            .chars()
+            .take(1)
+            .flat_map(char::to_uppercase)
+            .collect();
+        if !first.is_empty() {
+            item["textChar"] = json!(first);
+        }
+        list.push(item);
+    }
+    if list.len() > MAX_SLOTS {
+        return Err(format!("퀵슬롯은 {MAX_SLOTS}개까지 저장할 수 있습니다."));
+    }
+    Ok(Value::Array(list))
+}
 
 /// 사용자 사이트 바로가기 (기존 `QuickSlotItem`)
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,7 +194,7 @@ fn slot(v: &Value) -> Option<QuickSlot> {
 
 /// 가져온 기존 설정에서 읽는다. 값이 없으면 기본값.
 pub fn launcher_settings(values: &Map<String, Value>) -> LauncherSettings {
-    let hidden = strings(values.get("hiddenMenuIds"));
+    let hidden = strings(values.get(HIDDEN_MENUS_KEY));
     let visible = strings(values.get("visibleMenuIds"));
     LauncherSettings {
         mode: values
@@ -105,7 +203,7 @@ pub fn launcher_settings(values: &Map<String, Value>) -> LauncherSettings {
             .map(LauncherMode::from_key)
             .unwrap_or_default(),
         hidden: resolve_hidden_menu_ids(hidden.as_deref(), visible.as_deref()),
-        quick_slots: match values.get("quickSlots").and_then(Value::as_array) {
+        quick_slots: match values.get(QUICK_SLOTS_KEY).and_then(Value::as_array) {
             Some(list) => list.iter().filter_map(slot).collect(),
             None => default_quick_slots(),
         },
@@ -123,6 +221,30 @@ mod tests {
 
     fn map(v: Value) -> Map<String, Value> {
         v.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn edits_quick_slots() {
+        let drafts = slot_drafts(&Map::new());
+        assert_eq!(drafts.len(), 2);
+        let mut next = drafts.clone();
+        next[0].url = " example.com/a ".into();
+        next[0].text_mode = true;
+        next[0].text = "a".into();
+        next.push(SlotDraft {
+            label: "빈 주소".into(),
+            ..Default::default()
+        });
+        let value = slots_value(&next).unwrap();
+        let saved = map(json!({ "quickSlots": value }));
+        let read = launcher_settings(&saved).quick_slots;
+        assert_eq!(read.len(), 2);
+        assert_eq!(read[0].url, "https://example.com/a");
+        assert_eq!(read[0].text.as_deref(), Some("A"));
+        assert_eq!(slot_drafts(&saved)[1], drafts[1]);
+        next[1].url = "주소 아님".into();
+        assert!(slots_value(&next).is_err());
+        assert!(slots_value(&vec![drafts[0].clone(); 101]).is_err());
     }
 
     #[test]

@@ -481,7 +481,11 @@ impl Engine {
 
     /// 지금 쓰는 프로필 (선택 대기 중이면 `None`)
     pub fn active_profile(&self) -> Option<String> {
-        self.active.borrow().clone()
+        // 틱에서 갱신하는 `active`를 기다리지 않고 설정에서 바로 읽는다. 화면의 `RecordingModel::active`와 늘 같아야 한다.
+        let selection = self.rec.service.config().selection();
+        selection
+            .active_profile_id
+            .filter(|_| selection.selection_required != Some(true))
     }
 
     /// 프로필의 추적기·알림 설정을 읽어 바로 쓴다 (프로필이 바뀌었거나 설정 창에서 값을 바꿨을 때).
@@ -1050,10 +1054,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                 engine.retry_since = None;
             }
             // 프로필이 바뀌면 그 프로필의 추적기 설정을 읽는다.
-            let selection = engine.rec.service.config().selection();
-            let active = selection
-                .active_profile_id
-                .filter(|_| selection.selection_required != Some(true));
+            let active = engine.active_profile();
             *engine.active.borrow_mut() = active.clone();
             if engine.settings_for != active {
                 engine.apply_profile_settings(active);

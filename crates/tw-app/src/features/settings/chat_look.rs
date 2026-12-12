@@ -37,7 +37,16 @@ pub enum ColorSlot {
     Eta(usize),
 }
 
+/// 쪽마다 보일 부분
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LookPart {
+    Windows,
+    Fonts,
+    Reading,
+}
+
 pub struct ChatLookEditor {
+    part: LookPart,
     pub text_pickers: Vec<Entity<ColorPickerState>>,
     pub nickname_pickers: Vec<Entity<ColorPickerState>>,
     pub eta_pickers: Vec<Entity<ColorPickerState>>,
@@ -78,12 +87,18 @@ impl ChatLookEditor {
             .map(|i| make(ColorSlot::Eta(i), &look.eta_colors[i], window, cx))
             .collect();
         Self {
+            part: LookPart::Windows,
             text_pickers,
             nickname_pickers,
             eta_pickers,
             message: None,
             _subscriptions: subscriptions,
         }
+    }
+
+    pub fn show(&mut self, part: LookPart, cx: &mut Cx) {
+        self.part = part;
+        cx.notify();
     }
 
     fn save(&mut self, key: &str, value: Value, cx: &mut Cx) {
@@ -453,17 +468,23 @@ impl Render for ChatLookEditor {
                     )
             };
 
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(12.))
-            .child(
+        let body = div().flex().flex_col().gap(px(20.));
+        match self.part {
+            LookPart::Windows => body
+                .child(
                 card()
                     .child(heading("채팅 창"))
                     .child(switches)
                     .child(note("보조 창은 메인 채팅 창을 사용할 때 표시합니다. 마우스 통과(Ctrl+Shift+T) 상태도 다음 실행 때 그대로 유지됩니다.")),
             )
-            .child(
+                .child(
+                card()
+                    .child(heading("창 불투명도와 크기"))
+                    .child(note("불투명도는 배경에 적용되며, 마우스를 올리면 조금 더 진해집니다."))
+                    .children(size_rows),
+            ),
+            LookPart::Fonts => body
+                .child(
                 card()
                     .child(heading("창별 글꼴과 크기"))
                     .child(note("보조 창은 기본적으로 메인 설정을 따릅니다. 바꾼 모습은 아래 예시에 바로 반영됩니다."))
@@ -495,14 +516,8 @@ impl Render for ChatLookEditor {
                     })
                     .children(font_rows),
             )
-            .child(
-                card()
-                    .child(heading("창 불투명도와 크기"))
-                    .child(note("불투명도는 배경에 적용되며, 마우스를 올리면 조금 더 진해집니다."))
-                    .children(size_rows),
-            )
-            .child(card().child(heading("채널별 글씨색 설정")).child(text_colors))
-            .child(
+                .child(card().child(heading("채널별 글씨색 설정")).child(text_colors))
+                .child(
                 card()
                     .child(heading("닉네임 색상"))
                     .child(
@@ -522,7 +537,13 @@ impl Render for ChatLookEditor {
                     )
                     .when(look.nickname_custom, |d| d.child(nickname_colors)),
             )
-            .child(
+                .child(
+                card()
+                    .child(toggle_row("chat-eta-colors", "에타 레벨에 따라 배지 색상 표시", ETA_ENABLED_KEY, look.eta_enabled, cx))
+                    .child(eta_colors),
+            ),
+            LookPart::Reading => body
+                .child(
                 card()
                     .child(toggle_row("chat-compact", "채팅 간단 표시", COMPACT_KEY, look.compact, cx))
                     .child(note("시간과 에타 배지를 접어 본문을 넓게 봅니다. 채널·주의·메모 표시는 유지되며, 접힌 정보는 메시지 위에 마우스를 올려 확인합니다."))
@@ -539,15 +560,11 @@ impl Render for ChatLookEditor {
                             }),
                     ),
             )
-            .child(
+                .child(
                 card()
                     .child(toggle_row("chat-notes-compact", "닉네임 메모 간단 표시", NOTES_COMPACT_KEY, look.notes_compact, cx))
                     .child(note("채팅에서 메모 본문 대신 ‘메모’ 배지만 표시합니다. 닉네임을 우클릭하면 정보·메모 창이 열립니다.")),
-            )
-            .child(
-                card()
-                    .child(toggle_row("chat-eta-colors", "에타 레벨에 따라 배지 색상 표시", ETA_ENABLED_KEY, look.eta_enabled, cx))
-                    .child(eta_colors),
-            )
+            ),
+        }
     }
 }

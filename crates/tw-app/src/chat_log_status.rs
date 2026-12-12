@@ -10,11 +10,10 @@ use std::path::Path;
 
 use gpui_kit::*;
 
-use crate::features::settings::{self, SettingsView, Tab};
+use crate::features::settings;
 use crate::recording::RecordingModelHandle;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
-use crate::window_registry::WindowRegistry;
 
 /// 폴더에 채팅 로그 파일이 있는가
 pub fn folder_ok(dir: &Path) -> bool {
@@ -36,11 +35,7 @@ pub fn is_ok(cx: &App) -> bool {
 
 /// 환경 설정의 채팅 로그 탭을 연다.
 pub fn open_settings(cx: &mut App) {
-    if let Err(e) = WindowRegistry::open_with::<SettingsView>(settings::ID, cx, |v, _, cx| {
-        v.select_tab(Tab::ChatLog, cx)
-    }) {
-        eprintln!("[설정] 채팅 로그 탭을 열지 못함: {e:#}");
-    }
+    settings::open_section(settings::LOG_FOLDER_SECTION, cx);
 }
 
 /// 경고 띠

@@ -4,76 +4,6 @@
 
 use serde_json::{Map, Value, json};
 
-/// 창 왼쪽의 묶음.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tab {
-    General,
-    Hud,
-    Alerts,
-    Chat,
-    ChatLog,
-    Hotkeys,
-    Data,
-    Optimize,
-    About,
-}
-
-impl Tab {
-    pub const ALL: [Tab; 9] = [
-        Tab::General,
-        Tab::Hud,
-        Tab::Alerts,
-        Tab::Chat,
-        Tab::ChatLog,
-        Tab::Hotkeys,
-        Tab::Data,
-        Tab::Optimize,
-        Tab::About,
-    ];
-
-    pub fn key(self) -> &'static str {
-        match self {
-            Tab::General => "general",
-            Tab::Hud => "hud",
-            Tab::Alerts => "alerts",
-            Tab::Chat => "chat",
-            Tab::ChatLog => "logs",
-            Tab::Hotkeys => "hotkeys",
-            Tab::Data => "data",
-            Tab::Optimize => "optimize",
-            Tab::About => "about",
-        }
-    }
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Tab::General => "런처·소리",
-            Tab::Hud => "HUD",
-            Tab::Alerts => "알림",
-            Tab::Chat => "채팅",
-            Tab::ChatLog => "채팅 로그",
-            Tab::Hotkeys => "단축키",
-            Tab::Data => "데이터",
-            Tab::Optimize => "최적화",
-            Tab::About => "앱 정보",
-        }
-    }
-
-    pub fn icon(self) -> &'static str {
-        match self {
-            Tab::General => "panel-left",
-            Tab::Hud => "monitor-dot",
-            Tab::Alerts => "bell-ring",
-            Tab::Chat => "messages-square",
-            Tab::ChatLog => "file-text",
-            Tab::Hotkeys => "keyboard",
-            Tab::Data => "database",
-            Tab::Optimize => "zap",
-            Tab::About => "info",
-        }
-    }
-}
-
 /// 어디에 저장하는가.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
@@ -95,6 +25,11 @@ pub enum Kind {
         step: f64,
         unit: &'static str,
     },
+    /// 설명이 붙은 동그란 고르기 (값, 이름, 설명)
+    Radio {
+        default: &'static str,
+        options: &'static [(&'static str, &'static str, &'static str)],
+    },
     Choice {
         default: &'static str,
         options: &'static [(&'static str, &'static str)],
@@ -114,7 +49,6 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Field {
     pub key: &'static str,
-    pub tab: Tab,
     /// 묶음 안의 소제목
     pub section: &'static str,
     pub label: &'static str,
@@ -124,7 +58,6 @@ pub struct Field {
 }
 
 const fn toggle(
-    tab: Tab,
     section: &'static str,
     key: &'static str,
     scope: Scope,
@@ -134,7 +67,6 @@ const fn toggle(
 ) -> Field {
     Field {
         key,
-        tab,
         section,
         label,
         help,
@@ -145,7 +77,6 @@ const fn toggle(
 
 #[allow(clippy::too_many_arguments)]
 const fn number(
-    tab: Tab,
     section: &'static str,
     key: &'static str,
     (default, min, max, step): (f64, f64, f64, f64),
@@ -155,7 +86,6 @@ const fn number(
 ) -> Field {
     Field {
         key,
-        tab,
         section,
         label,
         help,
@@ -172,7 +102,6 @@ const fn number(
 
 /// 이 PC 알림음 고르기
 const fn sound(
-    tab: Tab,
     section: &'static str,
     key: &'static str,
     default: &'static str,
@@ -181,7 +110,6 @@ const fn sound(
 ) -> Field {
     Field {
         key,
-        tab,
         section,
         label,
         help: "",
@@ -191,10 +119,9 @@ const fn sound(
 }
 
 /// 이 PC 알림음 크기 (0~100%, 기본 40)
-const fn volume(tab: Tab, section: &'static str, key: &'static str, label: &'static str) -> Field {
+const fn volume(section: &'static str, key: &'static str, label: &'static str) -> Field {
     Field {
         key,
-        tab,
         section,
         label,
         help: "",
@@ -218,7 +145,6 @@ pub const ETHOS_COLOR_CHOICES: &[(&str, &str)] = &[
 ];
 
 use Scope::{Device, Profile};
-use Tab::{Alerts, Chat, Data, General, Hud};
 
 /// 오래된 채팅 로그 자동 삭제 (기존 `chat-log-auto-delete-input`, 기존은 일수를 직접 적었다)
 pub const CHAT_LOG_DELETE_CHOICES: &[(i64, &str)] = &[
@@ -241,28 +167,31 @@ pub const DIARY_KEEP_CHOICES: &[(i64, &str)] = &[
     (0, "영구 보관"),
 ];
 
-pub const LAUNCHER_MODES: &[(&str, &str)] = &[
-    ("right", "오른쪽 사이드바 (기본)"),
-    ("left", "왼쪽 사이드바"),
-    ("dock", "아래쪽 Dock"),
-    ("dock-top", "위쪽 Dock"),
+/// 실행 창 배치 (값, 이름, 설명)
+pub const LAUNCHER_MODES: &[(&str, &str, &str)] = &[
+    ("left", "왼쪽 배치", "게임 창 왼쪽에 붙음"),
+    ("right", "오른쪽 배치", "게임 창 오른쪽에 붙음 (기본)"),
+    ("dock", "하단 독(Dock) 배치", "게임창 하단 중앙에 독바 노출"),
+    (
+        "dock-top",
+        "상단 독(Dock) 배치",
+        "게임창 상단 중앙에 독바 노출",
+    ),
 ];
 
 pub const FIELDS: &[Field] = &[
     Field {
         key: "sidebarPosition",
-        tab: General,
         section: "실행 창",
         label: "실행 창 배치",
         help: "게임 창 옆에 붙는 사이드바 또는 게임 창 위·아래의 Dock 중에서 고릅니다.",
         scope: Device,
-        kind: Kind::Choice {
+        kind: Kind::Radio {
             default: "right",
             options: LAUNCHER_MODES,
         },
     },
     toggle(
-        General,
         "실행 창",
         "showSidebarToastOnOverlay",
         Device,
@@ -271,8 +200,7 @@ pub const FIELDS: &[Field] = &[
         "오른쪽·왼쪽 사이드바를 쓸 때 알림 토스트를 사이드바 옆 대신 게임 화면 위에 띄웁니다. 게임 화면 쪽 토스트는 읽기 전용이라 일지 기록 단추가 없습니다.",
     ),
     toggle(
-        General,
-        "소리",
+        "공통 알림 정책",
         "masterMute",
         Device,
         false,
@@ -280,8 +208,7 @@ pub const FIELDS: &[Field] = &[
         "버프·어벤던로드·숙제 효과음 등 모든 알림음을 끕니다. 화면 알림은 그대로 보입니다.",
     ),
     toggle(
-        General,
-        "소리",
+        "공통 알림 정책",
         "notifyWhenGameClosed",
         Device,
         false,
@@ -289,7 +216,6 @@ pub const FIELDS: &[Field] = &[
         "게임이 실행 중이지 않을 때에도 필드보스·커스텀 알림 등의 알림음을 울립니다.",
     ),
     toggle(
-        General,
         "게임 종료 리마인더",
         "gameExitReminderEnabled",
         Device,
@@ -298,7 +224,6 @@ pub const FIELDS: &[Field] = &[
         "게임 종료 시 프로필별 남은 숙제와 안내 메시지를 보여줍니다. 문구는 아래 \"게임 종료 안내 문구\"에서 정합니다.",
     ),
     toggle(
-        General,
         "창 동작",
         "followGameWindow",
         Device,
@@ -307,7 +232,6 @@ pub const FIELDS: &[Field] = &[
         "켜면 게임창 기준 위치를 유지하고, 끄면 옮길 수 있는 HUD·채팅 창을 현재 화면 위치에 고정합니다.",
     ),
     toggle(
-        General,
         "창 동작",
         "windowSnapEnabled",
         Device,
@@ -315,28 +239,9 @@ pub const FIELDS: &[Field] = &[
         "창끼리 모서리 맞춤",
         "창을 끌어 놓으면 가까운 다른 HUD·채팅 창이나 화면 가장자리의 모서리에 맞춥니다.",
     ),
-    toggle(
-        General,
-        "창 동작",
-        "autoOpenContentsChecker",
-        Device,
-        false,
-        "숙제창 상태 유지 및 자동 복원",
-        "숙제창을 열어둔 상태에서 TWeak을 끝내면 다음 실행 때 다시 엽니다.",
-    ),
-    toggle(
-        General,
-        "창 동작",
-        "contentsAutoCollapse",
-        Device,
-        false,
-        "숙제창 자동 접기",
-        "마지막 조작 후 15초가 지나고 마우스가 창 밖에 있으면 숙제창을 제목줄로 접습니다. 마우스를 올리면 펼칩니다.",
-    ),
     Field {
         key: "volumeContentsChecker",
-        tab: General,
-        section: "소리",
+        section: "기능별 음량",
         label: "숙제 체크리스트 효과음 볼륨",
         help: "숙제를 체크할 때 나는 효과음 크기입니다.",
         scope: Device,
@@ -350,8 +255,7 @@ pub const FIELDS: &[Field] = &[
     },
     Field {
         key: "volumeCalculators",
-        tab: General,
-        section: "소리",
+        section: "기능별 음량",
         label: "계산기 및 일지 기록 효과음 볼륨",
         help: "마정석 계산기 저장, 보스 알림에서 일지에 기록할 때 나는 효과음 크기입니다.",
         scope: Device,
@@ -364,7 +268,6 @@ pub const FIELDS: &[Field] = &[
         },
     },
     toggle(
-        General,
         "앱 동작",
         "autoLaunch",
         Device,
@@ -372,9 +275,16 @@ pub const FIELDS: &[Field] = &[
         "윈도우 시작 시 실행",
         "컴퓨터를 켜면 TWeak를 자동으로 실행합니다.",
     ),
+    toggle(
+        "앱 동작",
+        "autoOpenContentsChecker",
+        Device,
+        false,
+        "숙제창 상태 유지 및 자동 복원",
+        "숙제창을 열어둔 상태에서 TWeak을 끝내면 다음 실행 때 다시 엽니다.",
+    ),
     Field {
         key: "width",
-        tab: General,
         section: "브라우저 오버레이",
         label: "창 너비",
         help: "브라우저 오버레이 창의 너비입니다. 다음에 열 때부터 적용됩니다.",
@@ -389,7 +299,6 @@ pub const FIELDS: &[Field] = &[
     },
     Field {
         key: "height",
-        tab: General,
         section: "브라우저 오버레이",
         label: "창 높이",
         help: "브라우저 오버레이 창의 높이입니다. 다음에 열 때부터 적용됩니다.",
@@ -403,7 +312,6 @@ pub const FIELDS: &[Field] = &[
         },
     },
     toggle(
-        Hud,
         "HUD 표시",
         "showHudShortcuts",
         Device,
@@ -413,7 +321,6 @@ pub const FIELDS: &[Field] = &[
     ),
     // HUD — 경험치
     toggle(
-        Hud,
         "경험치 HUD",
         "xpAutoStart",
         Profile,
@@ -422,7 +329,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        Hud,
         "경험치 HUD",
         "xpAutoPauseEnabled",
         Profile,
@@ -431,7 +337,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     number(
-        Hud,
         "경험치 HUD",
         "xpAutoPauseSeconds",
         (60., 30., 300., 10.),
@@ -440,7 +345,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        Hud,
         "경험치 HUD",
         "xpEfficiencyAlertEnabled",
         Profile,
@@ -449,7 +353,6 @@ pub const FIELDS: &[Field] = &[
         "최근 효율이 평균보다 크게 떨어지면 알립니다.",
     ),
     number(
-        Hud,
         "경험치 HUD",
         "xpEfficiencyDropPercent",
         (20., 10., 50., 5.),
@@ -458,7 +361,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     number(
-        Hud,
         "경험치 HUD",
         "xpEfficiencyMinAmount",
         (2_000_000., 0., 100_000_000., 500_000.),
@@ -467,7 +369,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        Hud,
         "경험치 HUD",
         "essenceAlertEnabled",
         Profile,
@@ -476,21 +377,14 @@ pub const FIELDS: &[Field] = &[
         "경험치 100억마다 경험의 정수 교환이 보이지 않으면 게임 화면 가운데에 카드와 효과음을 냅니다.",
     ),
     sound(
-        Hud,
         "경험치 HUD",
         "essenceAlertSound",
         "orb.mp3",
         "essenceAlertVolume",
         "경험의 정수 알림음",
     ),
-    volume(
-        Hud,
-        "경험치 HUD",
-        "essenceAlertVolume",
-        "경험의 정수 알림 음량",
-    ),
+    volume("경험치 HUD", "essenceAlertVolume", "경험의 정수 알림 음량"),
     sound(
-        Hud,
         "경험치 HUD",
         "xpEfficiencyAlertSound",
         "orb.mp3",
@@ -498,14 +392,12 @@ pub const FIELDS: &[Field] = &[
         "사냥 효율 하락 알림음",
     ),
     volume(
-        Hud,
         "경험치 HUD",
         "xpEfficiencyAlertVolume",
         "사냥 효율 하락 알림 음량",
     ),
     // HUD — 버프
     toggle(
-        Hud,
         "버프 타이머",
         "buffTimerEnabled",
         Profile,
@@ -514,7 +406,6 @@ pub const FIELDS: &[Field] = &[
         "버프별 사용 여부와 알림 시점은 버프 타이머 창에서 고릅니다.",
     ),
     toggle(
-        Hud,
         "버프 타이머",
         "buffTimerVisualAlert",
         Profile,
@@ -523,7 +414,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        Hud,
         "버프 타이머",
         "buffTimerAudioAlert",
         Profile,
@@ -532,7 +422,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        Hud,
         "버프 타이머",
         "buffTimerCenterAlert",
         Profile,
@@ -541,17 +430,15 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     sound(
-        Hud,
         "버프 타이머",
         "buffTimerSound",
         "orb.mp3",
         "buffTimerVolume",
         "버프 알림음",
     ),
-    volume(Hud, "버프 타이머", "buffTimerVolume", "버프 알림 음량"),
+    volume("버프 타이머", "buffTimerVolume", "버프 알림 음량"),
     // HUD — 필드
     toggle(
-        Hud,
         "필드 HUD",
         "abandonedEnabled",
         Profile,
@@ -560,7 +447,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     number(
-        Hud,
         "필드 HUD",
         "abandonedAutoHideMinutes",
         (10., 0., 1_440., 1.),
@@ -569,7 +455,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        Hud,
         "필드 HUD",
         "digsiteHudEnabled",
         Profile,
@@ -578,7 +463,6 @@ pub const FIELDS: &[Field] = &[
         "입장 후 5분 동안 보상과 포탈 방문 현황을 보입니다.",
     ),
     toggle(
-        Hud,
         "필드 HUD",
         "supplyHelperEnabled",
         Profile,
@@ -588,7 +472,6 @@ pub const FIELDS: &[Field] = &[
     ),
     // 알림
     toggle(
-        Alerts,
         "필드 알림",
         "abandonedAlertEnabled",
         Profile,
@@ -597,21 +480,14 @@ pub const FIELDS: &[Field] = &[
         "지역 도전이 10회에 도달하면 카드와 효과음을 냅니다.",
     ),
     sound(
-        Alerts,
         "필드 알림",
         "abandonedAlertSound",
         "orb.mp3",
         "abandonedAlertVolume",
         "어벤던로드 알림음",
     ),
-    volume(
-        Alerts,
-        "필드 알림",
-        "abandonedAlertVolume",
-        "어벤던로드 알림 음량",
-    ),
+    volume("필드 알림", "abandonedAlertVolume", "어벤던로드 알림 음량"),
     toggle(
-        Alerts,
         "필드 알림",
         "specialMonsterAlertEnabled",
         Profile,
@@ -620,7 +496,6 @@ pub const FIELDS: &[Field] = &[
         "공허의 영역 필드에 특별 몬스터 출현 감지 시 카드와 효과음을 출력합니다.",
     ),
     sound(
-        Alerts,
         "필드 알림",
         "specialMonsterAlertSound",
         "orb.mp3",
@@ -628,13 +503,11 @@ pub const FIELDS: &[Field] = &[
         "특별 몬스터 알림음",
     ),
     volume(
-        Alerts,
         "필드 알림",
         "specialMonsterAlertVolume",
         "특별 몬스터 알림 음량",
     ),
     toggle(
-        Alerts,
         "필드 알림",
         "golgothaAlertEnabled",
         Profile,
@@ -643,22 +516,15 @@ pub const FIELDS: &[Field] = &[
         "골고다의 협곡에서 강력한 적 출현 감지 시 카드와 효과음을 출력합니다.",
     ),
     sound(
-        Alerts,
         "필드 알림",
         "golgothaAlertSound",
         "orb.mp3",
         "golgothaAlertVolume",
         "골고다 알림음",
     ),
-    volume(
-        Alerts,
-        "필드 알림",
-        "golgothaAlertVolume",
-        "골고다 알림 음량",
-    ),
+    volume("필드 알림", "golgothaAlertVolume", "골고다 알림 음량"),
     // 알림 — 콘텐츠
     toggle(
-        Alerts,
         "콘텐츠 알림",
         "waveMonsterWarningEnabled",
         Profile,
@@ -667,7 +533,6 @@ pub const FIELDS: &[Field] = &[
         "잔존 몬스터 안내 문구 감지 시 화면 경고와 효과음을 표시합니다.",
     ),
     sound(
-        Alerts,
         "콘텐츠 알림",
         "waveMonsterWarningSound",
         "orb.mp3",
@@ -675,13 +540,11 @@ pub const FIELDS: &[Field] = &[
         "웨이브 알림음",
     ),
     volume(
-        Alerts,
         "콘텐츠 알림",
         "waveMonsterWarningVolume",
         "웨이브 알림 음량",
     ),
     toggle(
-        Alerts,
         "콘텐츠 알림",
         "questCompleteAlertEnabled",
         Profile,
@@ -690,7 +553,6 @@ pub const FIELDS: &[Field] = &[
         "대장간·골고다·공허 목표 완료 시 카드와 효과음을 표시합니다.",
     ),
     sound(
-        Alerts,
         "콘텐츠 알림",
         "questCompleteAlertSound",
         "orb.mp3",
@@ -698,13 +560,11 @@ pub const FIELDS: &[Field] = &[
         "도전과제 알림음",
     ),
     volume(
-        Alerts,
         "콘텐츠 알림",
         "questCompleteAlertVolume",
         "도전과제 알림 음량",
     ),
     toggle(
-        Alerts,
         "콘텐츠 알림",
         "abyssTreasureAlertEnabled",
         Profile,
@@ -713,7 +573,6 @@ pub const FIELDS: &[Field] = &[
         "완료 카드와 3분 후 퇴장 안내에 사용할 효과음을 설정합니다.",
     ),
     sound(
-        Alerts,
         "콘텐츠 알림",
         "abyssTreasureAlertSound",
         "orb.mp3",
@@ -721,13 +580,11 @@ pub const FIELDS: &[Field] = &[
         "보물창고 알림음",
     ),
     volume(
-        Alerts,
         "콘텐츠 알림",
         "abyssTreasureAlertVolume",
         "보물창고 알림 음량",
     ),
     toggle(
-        Alerts,
         "콘텐츠 알림",
         "pittaHillAlertEnabled",
         Profile,
@@ -737,7 +594,6 @@ pub const FIELDS: &[Field] = &[
     ),
     // 알림 — 보스 기믹
     toggle(
-        Alerts,
         "보스 기믹",
         "ethosAlertEnabled",
         Profile,
@@ -746,17 +602,15 @@ pub const FIELDS: &[Field] = &[
         "에토스의 대사를 인식하여 피해야 할 방향(8방향 화살표)을 게임 화면 가운데에 표시합니다.",
     ),
     sound(
-        Alerts,
         "보스 기믹",
         "ethosAlertSound",
         "에코스_기믹_알림.mp3",
         "ethosAlertVolume",
         "에토스 알림음",
     ),
-    volume(Alerts, "보스 기믹", "ethosAlertVolume", "에토스 알림 음량"),
+    volume("보스 기믹", "ethosAlertVolume", "에토스 알림 음량"),
     Field {
         key: "ethosAlertColor",
-        tab: Alerts,
         section: "보스 기믹",
         label: "에토스 화살표 색상 테마",
         help: "마젠타는 황토색 맵에서, 옐로우는 이펙트 위에서 잘 보입니다.",
@@ -768,7 +622,6 @@ pub const FIELDS: &[Field] = &[
     },
     Field {
         key: "ethosAlertSize",
-        tab: Alerts,
         section: "보스 기믹",
         label: "에토스 화살표 크기",
         help: "",
@@ -783,7 +636,6 @@ pub const FIELDS: &[Field] = &[
     },
     Field {
         key: "ethosAlertRadius",
-        tab: Alerts,
         section: "보스 기믹",
         label: "에토스 화살표 표시 거리",
         help: "게임 화면 가운데에서 화살표까지의 거리입니다.",
@@ -797,7 +649,6 @@ pub const FIELDS: &[Field] = &[
         },
     },
     toggle(
-        Alerts,
         "보스 기믹",
         "ethosAlertShowText",
         Device,
@@ -806,7 +657,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        Alerts,
         "보스 기믹",
         "abyssApostleAlertEnabled",
         Profile,
@@ -815,7 +665,6 @@ pub const FIELDS: &[Field] = &[
         "제2사도의 반사 대사를 인식하여 공격 반사 패턴 경고를 게임 화면 가운데에 알립니다.",
     ),
     sound(
-        Alerts,
         "보스 기믹",
         "abyssApostleStartSound",
         "제2사도_반사_패턴_시작.mp3",
@@ -823,21 +672,14 @@ pub const FIELDS: &[Field] = &[
         "제2사도 반사 시작 알림음",
     ),
     sound(
-        Alerts,
         "보스 기믹",
         "abyssApostleEndSound",
         "제2사도_반사_패턴_종료.mp3",
         "abyssApostleVolume",
         "제2사도 반사 종료 알림음",
     ),
-    volume(
-        Alerts,
-        "보스 기믹",
-        "abyssApostleVolume",
-        "제2사도 알림 음량",
-    ),
+    volume("보스 기믹", "abyssApostleVolume", "제2사도 알림 음량"),
     toggle(
-        Alerts,
         "보스 기믹",
         "lokagosAlertEnabled",
         Profile,
@@ -846,22 +688,15 @@ pub const FIELDS: &[Field] = &[
         "로카고스의 대사를 인식하여 안전/회피 구역 색상을 게임 화면 가운데와 테두리에 표시합니다.",
     ),
     sound(
-        Alerts,
         "보스 기믹",
         "lokagosAlertSound",
         "로카고스_기믹_알림.mp3",
         "lokagosAlertVolume",
         "로카고스 알림음",
     ),
-    volume(
-        Alerts,
-        "보스 기믹",
-        "lokagosAlertVolume",
-        "로카고스 알림 음량",
-    ),
+    volume("보스 기믹", "lokagosAlertVolume", "로카고스 알림 음량"),
     // 채팅
     toggle(
-        Chat,
         "외치기 종류별 표시",
         "chatOverlayShowFreeShout",
         Device,
@@ -870,7 +705,6 @@ pub const FIELDS: &[Field] = &[
         "통합·외치기·사용자 탭과 검색에 적용합니다. 기록은 계속 모읍니다.",
     ),
     toggle(
-        Chat,
         "외치기 종류별 표시",
         "chatOverlayShowPaidShout",
         Device,
@@ -879,7 +713,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        Chat,
         "외치기 종류별 표시",
         "chatOverlayShowNoticeShout",
         Device,
@@ -888,7 +721,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        Chat,
         "표시 필터",
         "chatOverlayShowNpcChat",
         Device,
@@ -897,7 +729,6 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        Chat,
         "표시 필터",
         "chatOverlayShowXpGain",
         Device,
@@ -906,7 +737,6 @@ pub const FIELDS: &[Field] = &[
         "전체·시스템 탭에 경험치 획득 줄을 보입니다.",
     ),
     toggle(
-        Chat,
         "표시 필터",
         "chatOverlayShowElsoGain",
         Device,
@@ -915,7 +745,6 @@ pub const FIELDS: &[Field] = &[
         "전체·시스템 탭에 엘소 획득 줄을 보입니다.",
     ),
     toggle(
-        Chat,
         "표시 필터",
         "chatOverlayHighlightScamNicknames",
         Device,
@@ -925,7 +754,6 @@ pub const FIELDS: &[Field] = &[
     ),
     Field {
         key: "chatLogAutoDeleteDays",
-        tab: Tab::ChatLog,
         section: "원본 보관",
         label: "오래된 채팅 로그 자동 삭제",
         help: "고른 일수가 지난 채팅 로그 파일(TWChatLog_날짜.html)을 지웁니다. 채팅 로그 폴더를 직접 정했을 때만 지우며, 오늘 파일과 아직 읽지 못한 구간이 남은 파일은 지우지 않습니다. TWeak을 켤 때와 날짜가 바뀔 때 정리합니다.",
@@ -937,7 +765,6 @@ pub const FIELDS: &[Field] = &[
     },
     Field {
         key: "diaryKeepDays",
-        tab: Data,
         section: "모험 일지 데이터 보관",
         label: "자동 삭제 보관 기간",
         help: "설정된 보관 기간이 지난 오래된 모험 일지 데이터를 자동으로 삭제합니다. 바꾸면 바로, 그리고 하루마다 정리합니다.",
@@ -948,7 +775,6 @@ pub const FIELDS: &[Field] = &[
         },
     },
     toggle(
-        Tab::About,
         "버전·업데이트",
         tw_core::update::AUTO_UPDATE_KEY,
         Device,
@@ -957,7 +783,6 @@ pub const FIELDS: &[Field] = &[
         "새 버전이 나오면 바로 받아 설치하고 TWeak을 다시 켭니다. 끄면 새 버전 소식만 알리며, 필수 업데이트는 꺼도 받습니다.",
     ),
     toggle(
-        Tab::About,
         "개인정보",
         tw_core::analytics::ENABLED_KEY,
         Device,
@@ -967,8 +792,19 @@ pub const FIELDS: &[Field] = &[
     ),
 ];
 
-pub fn fields(tab: Tab) -> impl Iterator<Item = &'static Field> {
-    FIELDS.iter().filter(move |f| f.tab == tab)
+pub fn fields(section: &str) -> impl Iterator<Item = &'static Field> {
+    FIELDS.iter().filter(move |f| f.section == section)
+}
+
+/// 이름 앞에 붙는 아이콘 (기존 화면에서 아이콘이 있던 항목만)
+pub fn icon(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "autoLaunch" => "power",
+        "autoOpenContentsChecker" => "list-checks",
+        "followGameWindow" => "move",
+        tw_core::analytics::ENABLED_KEY => "chart-column",
+        _ => return None,
+    })
 }
 
 pub fn field(key: &str) -> Option<&'static Field> {
@@ -980,7 +816,7 @@ impl Field {
         match self.kind {
             Kind::Toggle { default } => json!(default),
             Kind::Number { default, .. } => json!(default),
-            Kind::Choice { default, .. } => json!(default),
+            Kind::Choice { default, .. } | Kind::Radio { default, .. } => json!(default),
             Kind::NumberChoice { default, .. } => json!(default),
             Kind::Sound { default, .. } => json!(default),
         }
@@ -996,6 +832,9 @@ impl Field {
             }
             (Kind::Choice { options, .. }, Some(Value::String(s))) => {
                 options.iter().any(|(k, _)| k == s)
+            }
+            (Kind::Radio { options, .. }, Some(Value::String(s))) => {
+                options.iter().any(|(k, ..)| k == s)
             }
             // 고르기 목록에 없는 값(기존 앱에서 직접 적은 일수)도 그대로 쓴다.
             (Kind::NumberChoice { .. }, Some(Value::Number(n))) => {

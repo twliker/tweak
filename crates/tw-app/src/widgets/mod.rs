@@ -89,6 +89,27 @@ pub fn note(text: impl Into<SharedString>) -> Div {
         .child(text.into())
 }
 
+/// 네모 체크 칸의 그림 (누르는 일은 감싼 줄이 맡는다)
+pub fn check_mark(on: bool, size: f32, color: u32) -> Div {
+    div()
+        .size(px(size))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(4.))
+        .border_1()
+        .when(on, |d| {
+            d.bg(rgb(color))
+                .border_color(rgb(color))
+                .child(icon("check", size * 0.8, tw::WHITE))
+        })
+        .when(!on, |d| {
+            d.bg(alpha(tw::BLACK, 0.4))
+                .border_color(alpha(tw::WHITE, 0.2))
+        })
+}
+
 /// 켜기·끄기 칸 (`.ui-switch`)
 pub fn switch(id: SharedString, on: bool, enabled: bool) -> Stateful<Div> {
     div()
