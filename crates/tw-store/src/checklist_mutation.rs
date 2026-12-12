@@ -45,14 +45,17 @@ pub enum ChecklistAction {
     Remove {
         id: String,
     },
-    MoveItem {
+    /// 끌어 놓은 자리로 (`after`면 대상 뒤)
+    ReorderItem {
         id: String,
-        up: bool,
+        target: String,
+        after: bool,
     },
-    MoveCategory {
+    ReorderCategory {
         kind: String,
         category: String,
-        up: bool,
+        target: String,
+        after: bool,
     },
     CheckReset,
 }
@@ -121,25 +124,40 @@ impl ChecklistAction {
                 json!([id, values_json(before), values_json(after)]),
             ),
             Remove { id } => ("removeItem", json!([id])),
-            MoveItem { id, up } => ("moveItem", json!([id, up])),
-            MoveCategory { kind, category, up } => ("moveCategory", json!([kind, category, up])),
+            ReorderItem { id, target, after } => {
+                ("reorderItem", json!([id, target, position(*after)]))
+            }
+            ReorderCategory {
+                kind,
+                category,
+                target,
+                after,
+            } => (
+                "reorderCategory",
+                json!([kind, category, target, position(*after)]),
+            ),
             CheckReset => ("checkReset", json!([])),
         }
     }
 
-    /// 이미 있어야 하는 숙제 ID.
-    fn existing_item(&self) -> Option<&str> {
+    /// 이미 있어야 하는 숙제 ID들.
+    fn existing_items(&self) -> Vec<&str> {
         use ChecklistAction::*;
         match self {
             ToggleItem { id }
             | UpdateCount { id, .. }
             | ToggleExclude { id }
             | ToggleVisibility { id }
-            | Edit { id, .. }
-            | MoveItem { id, .. } => Some(id),
-            _ => None,
+            | Edit { id, .. } => vec![id],
+            ReorderItem { id, target, .. } => vec![id, target],
+            _ => vec![],
         }
     }
+}
+
+/// 놓은 쪽 (기존 앱의 `DropPosition`)
+fn position(after: bool) -> &'static str {
+    if after { "after" } else { "before" }
 }
 
 fn store_error(e: ProfileError) -> MutationError {
@@ -214,13 +232,13 @@ fn apply(
                 profile,
                 &mut |_, _, _| {
                     let (added, more) = session.edit(profile, |c, env| {
-                        if let Some(id) = request.action.existing_item()
-                            && !c
-                                .state
+                        let has = |id: &str| {
+                            c.state
                                 .items
                                 .iter()
                                 .any(|i| i.get("id").and_then(Value::as_str) == Some(id))
-                        {
+                        };
+                        if !request.action.existing_items().into_iter().all(has) {
                             *removed.borrow_mut() = true;
                             return Err(ChecklistError::ItemRemoved);
                         }
@@ -250,12 +268,17 @@ fn apply(
                                 c.edit_item(env, id, before, after).map(|_| None)
                             }
                             Remove { id } => c.remove_item(env, id).map(|_| None),
-                            MoveItem { id, up } => {
-                                c.move_item(id, *up);
+                            ReorderItem { id, target, after } => {
+                                c.reorder_item(id, target, *after);
                                 Ok(None)
                             }
-                            MoveCategory { kind, category, up } => {
-                                c.move_category(kind, category, *up);
+                            ReorderCategory {
+                                kind,
+                                category,
+                                target,
+                                after,
+                            } => {
+                                c.reorder_category(kind, category, target, *after);
                                 Ok(None)
                             }
                             CheckReset => c.check_reset(env).map(|_| None),

@@ -10,6 +10,7 @@ use crate::features::settings::Tab as SettingsTab;
 use crate::icons::icon_path;
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
+use crate::widgets::Select;
 use crate::window_frame::{header_button, window_header};
 
 pub fn icon(name: &str, size: f32, color: u32) -> Svg {
@@ -111,15 +112,19 @@ fn scope_bar(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyElement
     } else {
         "조회 범위와 새 수동 기록의 저장 대상은 별도로 선택합니다."
     };
-    let chips = options.into_iter().enumerate().map(|(i, (scope, label))| {
+    let mut select = Select::new("scope-select").width(220.);
+    for (i, (scope, label)) in options.into_iter().enumerate() {
         let chosen = view.scope == scope;
-        chip(("scope", i), label, chosen, false)
-            .on_click(cx.listener(move |this, _, _, cx| {
+        select = select.option(
+            ("scope", i),
+            label,
+            chosen,
+            cx.listener(move |this, _, _, cx| {
                 this.set_scope(scope.clone(), cx);
                 cx.notify();
-            }))
-            .test_support()
-    });
+            }),
+        );
+    }
     Some(
         div()
             .flex()
@@ -137,7 +142,7 @@ fn scope_bar(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyElement
                     .text_color(rgb(tw::SLATE_400))
                     .child("조회 범위"),
             )
-            .children(chips)
+            .child(select)
             .child(
                 div()
                     .text_size(px(11.))

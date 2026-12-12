@@ -442,22 +442,32 @@ impl ChecklistView {
         );
     }
 
-    pub fn move_item(&mut self, id: &str, up: bool, cx: &mut Context<Self>) {
-        let _ = self.run(ChecklistAction::MoveItem { id: id.into(), up }, None, cx);
+    pub fn reorder_item(&mut self, id: &str, target: &str, after: bool, cx: &mut Context<Self>) {
+        let _ = self.run(
+            ChecklistAction::ReorderItem {
+                id: id.into(),
+                target: target.into(),
+                after,
+            },
+            None,
+            cx,
+        );
     }
 
-    pub fn move_category(
+    pub fn reorder_category(
         &mut self,
         kind: SectionKind,
         category: &str,
-        up: bool,
+        target: &str,
+        after: bool,
         cx: &mut Context<Self>,
     ) {
         let _ = self.run(
-            ChecklistAction::MoveCategory {
+            ChecklistAction::ReorderCategory {
                 kind: kind.reset_type().into(),
                 category: category.into(),
-                up,
+                target: target.into(),
+                after,
             },
             None,
             cx,

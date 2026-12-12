@@ -12,6 +12,7 @@ use crate::icons::icon_path;
 use crate::profiles_source::{PAGE_SIZE, ProfileEntry, ProfilesSnapshot};
 use crate::recording::{self, server_name};
 use crate::theme::{alpha, tw};
+use crate::widgets::{DragRow, Select, drag_handle, drop_row};
 use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, ProfilesView>;
@@ -269,6 +270,9 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
         .into_any_element()
 }
 
+/// 프로필끼리만 자리를 바꾼다.
+const PROFILE_ROWS: &str = "profiles";
+
 fn profile_list(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx) -> Div {
     let order = view.order_mode;
     let actions = div()
@@ -306,7 +310,9 @@ fn profile_list(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &
                 .child(actions),
         )
         .when(order, |d| {
-            d.child(note("↑·↓로 이동하세요. 변경 즉시 이 PC에 저장됩니다."))
+            d.child(note(
+                "손잡이를 끌거나 ↑·↓로 이동하세요. 변경 즉시 이 PC에 저장됩니다.",
+            ))
         })
         .child(note("숨김·N/A를 제외한 완료 숙제 수입니다."));
     let count = s.profiles.len();
@@ -439,7 +445,7 @@ fn profile_row(
                     .test_support(),
             );
     }
-    div()
+    let row = div()
         .id(SharedString::from(format!("profile-{}", p.id)))
         .flex()
         .items_center()
@@ -452,10 +458,24 @@ fn profile_row(
             if editing { tw::VIOLET_500 } else { tw::WHITE },
             if editing { 0.5 } else { 0.06 },
         ))
+        .when(view.order_mode && !disabled, |d| {
+            d.child(drag_handle(
+                SharedString::from(format!("drag-{}", p.id)),
+                DragRow {
+                    group: PROFILE_ROWS.into(),
+                    id: p.id.clone().into(),
+                    label: model::display_name(p).to_string().into(),
+                },
+            ))
+        })
         .child(identity)
         .child(homework)
-        .child(actions)
-        .test_support()
+        .child(actions);
+    let (view, target) = (cx.entity(), p.id.clone());
+    drop_row(row, PROFILE_ROWS, p.id.clone(), move |d, after, _, cx| {
+        view.update(cx, |this, cx| this.drop_profile(&d.id, &target, after, cx));
+    })
+    .test_support()
 }
 
 fn editor(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx) -> Div {
@@ -466,12 +486,13 @@ fn editor(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx
             .font_weight(FontWeight::BOLD)
             .child(text)
     };
-    let mut servers = div().flex().gap(px(6.));
+    let mut servers = Select::new("server").placeholder("서버를 선택하세요");
     for (code, id) in [(7, "server-7"), (16, "server-16")] {
-        servers = servers.child(
-            button(id, server_name(Some(code)), view.server == Some(code))
-                .on_click(cx.listener(move |this, _, _, cx| this.set_server(code, cx)))
-                .test_support(),
+        servers = servers.option(
+            id,
+            server_name(Some(code)),
+            view.server == Some(code),
+            cx.listener(move |this, _, _, cx| this.set_server(code, cx)),
         );
     }
     let mut form = card()

@@ -1,12 +1,14 @@
 //! 여러 창이 함께 쓰는 작은 화면 조각 (단추·카드·제목·설명·켜기 칸·아이콘).
 
 mod number;
+mod reorder;
 mod select;
 mod slider;
 #[cfg(test)]
 pub mod testing;
 
 pub use number::NumberBox;
+pub use reorder::{DragRow, drag_handle, drop_row};
 pub use select::Select;
 pub use slider::RangeBar;
 

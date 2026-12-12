@@ -10,6 +10,7 @@ use crate::features::launcher_view::{cloud_look, item_button};
 use crate::icons::icon_path;
 use crate::recording::{RecordingModel, server_name};
 use crate::theme::{alpha, tw};
+use crate::widgets::{DragRow, drag_handle, drop_row};
 use crate::window_frame::{sub_text, window_header};
 
 fn icon(name: &str, size: f32, color: u32) -> Svg {
@@ -456,26 +457,21 @@ fn section_rows(
                     .child(format!("{category} ({})", items.len())),
             );
         if ordered {
-            for (up, name) in [(true, "chevron-up"), (false, "chevron-down")] {
-                let cat = category.clone();
-                row = row.child(
-                    small_icon_button(
-                        SharedString::from(format!("cat-{}-{key}", if up { "up" } else { "down" })),
-                        name,
-                        tw::VIOLET_400,
-                        if up {
-                            "카테고리 위로"
-                        } else {
-                            "카테고리 아래로"
-                        },
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.move_category(kind, &cat, up, cx);
-                    }))
-                    .test_support(),
-                );
-            }
+            let group = format!("category-{}", kind.reset_type());
+            row = row.child(drag_handle(
+                SharedString::from(format!("cat-drag-{key}")),
+                DragRow {
+                    group: group.clone().into(),
+                    id: category.clone().into(),
+                    label: category.clone().into(),
+                },
+            ));
+            let (view, target) = (cx.entity(), category.clone());
+            row = drop_row(row, group, category.clone(), move |d, after, _, cx| {
+                view.update(cx, |this, cx| {
+                    this.reorder_category(kind, &d.id, &target, after, cx)
+                });
+            });
         }
         body = body.child(
             row.on_click(cx.listener(move |this, _, _, cx| {
@@ -486,7 +482,12 @@ fn section_rows(
         );
         if !cat_collapsed {
             for item in items {
-                body = body.child(item_row(view, item, ordered, cx));
+                body = body.child(item_row(
+                    view,
+                    item,
+                    ordered.then(|| format!("item-{}", kind.reset_type()).into()),
+                    cx,
+                ));
             }
         }
     }
@@ -496,7 +497,7 @@ fn section_rows(
 fn item_row(
     view: &ChecklistView,
     item: &ItemView,
-    ordered: bool,
+    group: Option<SharedString>,
     cx: &mut Context<ChecklistView>,
 ) -> impl IntoElement {
     let id = item.id.clone();
@@ -542,24 +543,15 @@ fn item_row(
     .test_support();
     let mut actions = div().flex().items_center().gap(px(2.));
     if view.edit_mode {
-        if ordered {
-            for (up, name) in [(true, "chevron-up"), (false, "chevron-down")] {
-                let id = id.clone();
-                actions = actions.child(
-                    small_icon_button(
-                        SharedString::from(format!(
-                            "{}-{}",
-                            if up { "up" } else { "down" },
-                            item.id
-                        )),
-                        name,
-                        tw::VIOLET_400,
-                        if up { "위로" } else { "아래로" },
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| this.move_item(&id, up, cx)))
-                    .test_support(),
-                );
-            }
+        if let Some(group) = &group {
+            actions = actions.child(drag_handle(
+                SharedString::from(format!("drag-{}", item.id)),
+                DragRow {
+                    group: group.clone(),
+                    id: item.id.clone().into(),
+                    label: item.name.clone().into(),
+                },
+            ));
         }
         let eye_id = id.clone();
         actions = actions.child(
@@ -608,7 +600,8 @@ fn item_row(
                     );
         }
     }
-    div()
+    let row = div()
+        .id(SharedString::from(format!("row-{}", item.id)))
         .flex()
         .items_center()
         .gap(px(8.))
@@ -619,7 +612,17 @@ fn item_row(
         .when(!item.visible, |d| d.opacity(0.4))
         .child(info)
         .child(actions)
-        .child(check_cell(view, item, cx))
+        .child(check_cell(view, item, cx));
+    match group {
+        Some(group) => {
+            let (view, target) = (cx.entity(), item.id.clone());
+            drop_row(row, group, item.id.clone(), move |d, after, _, cx| {
+                view.update(cx, |this, cx| this.reorder_item(&d.id, &target, after, cx));
+            })
+        }
+        None => row,
+    }
+    .test_support()
 }
 
 fn check_box(id: SharedString, checked: bool) -> Stateful<Div> {

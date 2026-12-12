@@ -229,6 +229,17 @@ fn lists_profiles_with_progress(cx: &mut TestAppContext) {
         assert!(window.try_find("use-p1").is_none());
         window.click("down-p1", cx);
         window.render_frame(cx);
+        window.click("up-p1", cx);
+        window.render_frame(cx);
+        // 손잡이를 끌어 둘째 줄 아래쪽 절반에 놓는다
+        let to = window.find("profile-p2").bounds();
+        let from = window.find("drag-p1").bounds().center();
+        window.drag(
+            from,
+            gpui_kit::point(from.x, to.bottom() - gpui_kit::px(4.)),
+            cx,
+        );
+        window.render_frame(cx);
     })
     .unwrap();
     view.read_with(cx, |v, _| {
@@ -274,7 +285,7 @@ fn creates_profile_and_uses_it(cx: &mut TestAppContext) {
         assert_eq!(v.status, Some(("서버를 선택하세요.".into(), true)));
     });
     cx.update_window(handle.into(), |_, window, cx| {
-        window.click("server-16", cx);
+        crate::widgets::testing::click(window, "server-16", cx);
         window.click("copy-p1", cx);
         window.render_frame(cx);
         window.click("save", cx);
@@ -303,7 +314,7 @@ fn asks_before_discarding_and_deletes(cx: &mut TestAppContext) {
         window.render_frame(cx);
         window.click("edit-p2", cx);
         window.render_frame(cx);
-        window.click("server-7", cx);
+        crate::widgets::testing::click(window, "server-7", cx);
         // 바꾼 서버를 저장하지 않고 다른 프로필로 옮기면 묻는다.
         window.click("edit-p1", cx);
         window.render_frame(cx);
@@ -356,7 +367,7 @@ fn asks_before_closing_window(cx: &mut TestAppContext) {
         cx.update_window(handle.into(), |_, window, cx| {
             for id in ids {
                 window.render_frame(cx);
-                window.click(*id, cx);
+                crate::widgets::testing::click(window, *id, cx);
             }
         })
         .unwrap();

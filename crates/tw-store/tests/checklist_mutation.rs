@@ -272,9 +272,10 @@ fn applies_rejects_and_ignores_repeats() {
     for (n, action) in [
         ChecklistAction::ToggleExclude { id: custom.clone() },
         ChecklistAction::ToggleVisibility { id: custom.clone() },
-        ChecklistAction::MoveItem {
+        ChecklistAction::ReorderItem {
             id: custom.clone(),
-            up: true,
+            target: custom.clone(),
+            after: false,
         },
         ChecklistAction::CheckReset,
     ]

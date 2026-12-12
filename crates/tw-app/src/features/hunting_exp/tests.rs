@@ -78,7 +78,7 @@ fn click(cx: &mut TestAppContext, handle: WindowHandle<HuntingView>, ids: &[&str
     cx.update_window(handle.into(), |_, window, cx| {
         for id in ids {
             window.render_frame(cx);
-            window.click(SharedString::from(id.to_string()), cx);
+            crate::widgets::testing::click(window, SharedString::from(id.to_string()), cx);
         }
         window.render_frame(cx);
     })
@@ -89,7 +89,7 @@ fn visible(cx: &mut TestAppContext, handle: WindowHandle<HuntingView>, id: &str)
     let id = SharedString::from(id.to_string());
     cx.update_window(handle.into(), |_, window, cx| {
         window.render_frame(cx);
-        window.try_find(id).is_some()
+        crate::widgets::testing::exists(window, id)
     })
     .unwrap()
 }

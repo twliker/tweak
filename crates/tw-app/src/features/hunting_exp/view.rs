@@ -9,7 +9,7 @@ use tw_core::xp_display::js_locale_digits;
 use super::{Confirm, EditKind, HuntingView};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, heading, icon, note, switch};
+use crate::widgets::{Select, button, card, heading, icon, note, switch};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, HuntingView>;
@@ -280,17 +280,14 @@ fn result_card(label: &'static str, id: &'static str, value: String, color: u32)
 fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
     let s = &view.state;
     let selected = s.ground();
-    let mut grounds = div().flex().flex_wrap().gap(px(6.));
+    let mut grounds = Select::new("ground").color(tw::EMERALD_500);
     for g in &s.grounds {
         let id = g.id.clone();
-        grounds = grounds.child(
-            button(
-                sid("ground", &g.id),
-                g.name.clone(),
-                s.selected_ground == g.id,
-            )
-            .on_click(cx.listener(move |this, _, _, cx| this.select_ground(&id, cx)))
-            .test_support(),
+        grounds = grounds.option(
+            sid("ground", &g.id),
+            g.name.clone(),
+            s.selected_ground == g.id,
+            cx.listener(move |this, _, _, cx| this.select_ground(&id, cx)),
         );
     }
     let selected_id = selected.map(|g| g.id.clone());

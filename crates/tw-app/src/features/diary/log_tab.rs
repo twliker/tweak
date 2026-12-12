@@ -15,6 +15,7 @@ use super::widgets::{chip, icon, picture, picture_or_icon, with_tooltip};
 use super::{Detail, DiaryView, Selection};
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
+use crate::widgets::Select;
 
 /// 달력 칸에 접어 두고 보이는 득템 수 (기존 높이 58px ≈ 3줄)
 const CELL_LOOTS: usize = 3;
@@ -556,23 +557,21 @@ fn target_picker(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyEle
     let unavailable = target
         .as_ref()
         .is_some_and(|t| !profiles.iter().any(|p| &p.id == t && can_record(p)));
-    let chips = profiles.iter().enumerate().map(|(i, p)| {
+    let mut select = Select::new("target-select")
+        .color(tw::TEAL_500)
+        .placeholder("프로필 선택");
+    for (i, p) in profiles.iter().enumerate().filter(|(_, p)| can_record(p)) {
         let id = p.id.clone();
-        let ok = can_record(p);
-        let mut c = chip(
+        select = select.option(
             ("target", i),
             DiaryView::profile_label(&p.id, cx),
             target.as_deref() == Some(p.id.as_str()),
-            !ok,
-        );
-        if ok {
-            c = c.on_click(cx.listener(move |this, _, _, cx| {
+            cx.listener(move |this, _, _, cx| {
                 this.target_choice = Some(id.clone());
                 cx.notify();
-            }));
-        }
-        c.test_support()
-    });
+            }),
+        );
+    }
     let hint = if target.is_none() {
         "기록할 프로필을 선택하세요."
     } else if unavailable {
@@ -592,7 +591,7 @@ fn target_picker(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyEle
                     .text_color(rgb(tw::SLATE_400))
                     .child("새 수동 기록을 저장할 프로필"),
             )
-            .child(div().flex().flex_wrap().gap(px(4.)).children(chips))
+            .child(select)
             .child(
                 div()
                     .text_size(px(11.))

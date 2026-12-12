@@ -621,11 +621,7 @@ fn gimmick_sounds_choose_preview_and_ethos_preview(cx: &mut TestAppContext) {
     assert!(!visible(cx, handle, "sound-lokagosAlertSound-popup"));
 
     // 소리 없음을 고르면 미리듣기도 울리지 않는다.
-    click(
-        cx,
-        handle,
-        &["sound-lokagosAlertSound", "sound-lokagosAlertSound-0"],
-    );
+    click(cx, handle, &["sound-lokagosAlertSound-0"]);
     assert_eq!(device(cx)["lokagosAlertSound"], json!("none"));
     click(cx, handle, &["preview-lokagosAlertSound"]);
     assert!(sounds.0.borrow().is_empty());

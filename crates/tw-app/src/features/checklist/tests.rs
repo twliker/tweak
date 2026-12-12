@@ -305,8 +305,15 @@ fn edit_mode_excludes_hides_moves_and_resets(cx: &mut TestAppContext) {
         window.render_frame(cx);
         window.click("eye-d2", cx);
         window.render_frame(cx);
-        window.click("up-d2", cx);
-        window.click("cat-down-일일 숙제-던전", cx);
+        // 손잡이를 끌어 줄 위쪽 절반에 놓으면 앞, 아래쪽 절반이면 뒤
+        let to = window.find("row-d1").bounds();
+        let from = window.find("drag-d2").bounds().center();
+        window.drag(
+            from,
+            gpui_kit::point(from.x, to.top() + gpui_kit::px(3.)),
+            cx,
+        );
+        window.render_frame(cx);
         window.click("btn-reset", cx);
         window.render_frame(cx);
         window.click("confirm-ok", cx);
@@ -323,14 +330,10 @@ fn edit_mode_excludes_hides_moves_and_resets(cx: &mut TestAppContext) {
         vec![
             ChecklistAction::ToggleExclude { id: "d1".into() },
             ChecklistAction::ToggleVisibility { id: "d2".into() },
-            ChecklistAction::MoveItem {
+            ChecklistAction::ReorderItem {
                 id: "d2".into(),
-                up: true
-            },
-            ChecklistAction::MoveCategory {
-                kind: "daily".into(),
-                category: "던전".into(),
-                up: false
+                target: "d1".into(),
+                after: false
             },
             ChecklistAction::CheckReset,
         ]

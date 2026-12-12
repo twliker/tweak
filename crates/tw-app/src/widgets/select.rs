@@ -181,13 +181,16 @@ impl RenderOnce for Select {
                         .test_support()
                 }))
                 .test_support();
-            deferred(
-                anchored()
-                    .position(bounds.bottom_left() + point(px(0.), px(4.)))
-                    .snap_to_window_with_margin(px(8.))
-                    .child(list),
+            // 칸 바로 아래에 놓되 창 밖으로 나가면 안쪽으로 민다.
+            div().absolute().left_0().top_full().child(
+                deferred(
+                    anchored()
+                        .offset(point(px(0.), px(4.)))
+                        .snap_to_window_with_margin(px(8.))
+                        .child(list),
+                )
+                .with_priority(2),
             )
-            .with_priority(2)
         });
 
         let picks: Vec<Pick> = self.items.iter().map(|i| i.pick.clone()).collect();

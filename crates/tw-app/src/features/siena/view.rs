@@ -11,6 +11,7 @@ use tw_core::tools::{js_number_string, locale};
 use super::SienaView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
+use crate::widgets::Select;
 use crate::widgets::icon;
 use crate::window_frame::{WindowHeader, sub_text, window_header};
 
@@ -166,13 +167,14 @@ fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
         }
         tabs = tabs.child(c.child(t.label()).test_support());
     }
-    let mut instant = div().flex().gap(px(3.)).items_center();
+    let mut instant = Select::new("instant").width(110.).disabled(busy);
     for n in EXTRA_SLOT_RANKS {
-        let mut c = chip(sid("instant", n), sim.instant_rank == n, !busy);
-        if !busy {
-            c = c.on_click(cx.listener(move |this, _, _, cx| this.set_instant_rank(n, cx)));
-        }
-        instant = instant.child(c.child(format!("{n}단계로")).test_support());
+        instant = instant.option(
+            sid("instant", n),
+            format!("{n}단계로"),
+            sim.instant_rank == n,
+            cx.listener(move |this, _, _, cx| this.set_instant_rank(n, cx)),
+        );
     }
     let mut set = chip("instant-set".into(), false, !busy).text_color(rgb(tw::AMBER_300));
     if !busy {
@@ -416,36 +418,36 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
         .child(extras)
 }
 
-fn target_chips(v: &SienaView, cx: &mut Cx) -> Div {
+fn target_select(v: &SienaView, cx: &mut Cx) -> Select {
     let sim = &v.sim;
     let enabled = !v.running() && sim.rank < MAX_RANK;
-    let mut d = div().flex().flex_wrap().gap(px(3.));
-    for n in 1..=MAX_RANK {
-        let mut c = chip(sid("target", n), sim.target_rank == n, enabled);
-        if enabled {
-            c = c.on_click(cx.listener(move |this, _, _, cx| this.set_target_rank(n, cx)));
-        }
-        d = d.child(c.child(format!("{n}단계")).test_support());
-    }
-    d
+    (1..=MAX_RANK).fold(Select::new("target").disabled(!enabled), |s, n| {
+        s.option(
+            sid("target", n),
+            format!("{n}단계"),
+            sim.target_rank == n,
+            cx.listener(move |this, _, _, cx| this.set_target_rank(n, cx)),
+        )
+    })
 }
 
-fn grade_chips(
+fn grade_select(
     prefix: &'static str,
     current: Grade,
     enabled: bool,
     cx: &mut Cx,
     on: fn(&mut SienaView, Grade, &mut Cx),
-) -> Div {
-    let mut d = div().flex().gap(px(3.));
-    for g in Grade::ALL {
-        let mut c = chip(sid(prefix, g.label()), current == g, enabled);
-        if enabled {
-            c = c.on_click(cx.listener(move |this, _, _, cx| on(this, g, cx)));
-        }
-        d = d.child(c.child(g.target_label()).test_support());
-    }
-    d
+) -> Select {
+    Grade::ALL
+        .into_iter()
+        .fold(Select::new(prefix).disabled(!enabled), |s, g| {
+            s.option(
+                sid(prefix, g.label()),
+                g.target_label(),
+                current == g,
+                cx.listener(move |this, _, _, cx| on(this, g, cx)),
+            )
+        })
 }
 
 fn actions(v: &SienaView, cx: &mut Cx) -> Div {
@@ -496,7 +498,7 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                         ),
                 )
                 .child(label("자동 강화 목표"))
-                .child(target_chips(v, cx))
+                .child(target_select(v, cx))
                 .child(
                     div()
                         .flex()
@@ -512,17 +514,18 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                 )
         }
         Tab::Stats => {
-            let mut names = div().flex().flex_wrap().gap(px(3.));
+            let mut names = Select::new("stat-name").disabled(!idle);
             for (i, o) in sim.equip.pool().iter().enumerate() {
                 let name = o.name;
-                let mut c = chip(sid("stat-name", i), sim.stat_target == name, idle);
-                if idle {
-                    c = c.on_click(cx.listener(move |this, _, _, cx| {
+                names = names.option(
+                    sid("stat-name", i),
+                    name,
+                    sim.stat_target == name,
+                    cx.listener(move |this, _, _, cx| {
                         let g = this.sim.stat_grade;
                         this.set_stat_target(name, g, cx)
-                    }));
-                }
-                names = names.child(c.child(name).test_support());
+                    }),
+                );
             }
             let mut reset = action(
                 "btn-reset-stats",
@@ -556,7 +559,7 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                 )
                 .child(label("자동 설정 목표"))
                 .child(names)
-                .child(grade_chips(
+                .child(grade_select(
                     "stat-grade",
                     sim.stat_grade,
                     idle,
@@ -596,17 +599,18 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                 }
                 kinds = kinds.child(c.test_support());
             }
-            let mut names = div().flex().flex_wrap().gap(px(3.));
+            let mut names = Select::new("extra-name").disabled(!idle);
             for (i, o) in EXTRA_OPTION_POOL.iter().enumerate() {
                 let group = o.group;
-                let mut c = chip(sid("extra-name", i), sim.extra_target == group, idle);
-                if idle {
-                    c = c.on_click(cx.listener(move |this, _, _, cx| {
+                names = names.option(
+                    sid("extra-name", i),
+                    o.name,
+                    sim.extra_target == group,
+                    cx.listener(move |this, _, _, cx| {
                         let g = this.sim.extra_grade;
                         this.set_extra_target(group, g, cx)
-                    }));
-                }
-                names = names.child(c.child(o.name).test_support());
+                    }),
+                );
             }
             let mut reset = action(
                 "btn-reset-extra",
@@ -624,7 +628,7 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                 .child(kinds)
                 .child(label("자동 설정 목표"))
                 .child(names)
-                .child(grade_chips(
+                .child(grade_select(
                     "extra-grade",
                     sim.extra_grade,
                     idle,

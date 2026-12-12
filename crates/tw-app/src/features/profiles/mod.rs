@@ -584,6 +584,26 @@ impl ProfilesView {
         );
     }
 
+    /// 끌어 놓은 자리로 옮긴다.
+    pub fn drop_profile(&mut self, id: &str, target: &str, after: bool, cx: &mut Context<Self>) {
+        let Some(s) = self.snapshot.as_ref().filter(|_| !self.disabled()) else {
+            return;
+        };
+        let before: Vec<String> = s.profiles.iter().map(|p| p.id.clone()).collect();
+        let mut ids: Vec<String> = before.iter().filter(|p| *p != id).cloned().collect();
+        let Some(at) = ids.iter().position(|p| p == target) else {
+            return;
+        };
+        ids.insert(at + usize::from(after), id.to_string());
+        if ids.len() == before.len() && ids != before {
+            self.perform(
+                ProfileAction::Reorder(ids),
+                "프로필 순서를 저장했습니다.",
+                cx,
+            );
+        }
+    }
+
     pub fn set_copy(&mut self, from: Option<String>, cx: &mut Context<Self>) {
         self.copy_from = from;
         cx.notify();
