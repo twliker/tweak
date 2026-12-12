@@ -176,9 +176,21 @@ pub struct Toast {
     pub record: Record,
     /// 기록한 프로필 안내나 실패 안내
     pub note: Option<String>,
+    /// 닫기 시작한 시각. [`LEAVE_MS`] 동안 사라진 뒤 지운다.
+    pub leaving: Option<i64>,
 }
 
+/// 닫힐 때 사라지는 시간 (기존 `.boss-toast`의 0.3초)
+pub const LEAVE_MS: i64 = 300;
+
 impl Toast {
+    /// 사라진 정도 (0 다 보임 ~ 1 사라짐)
+    pub fn left(&self, now: i64) -> f32 {
+        self.leaving.map_or(0., |at| {
+            crate::motion::STANDARD.at((now - at) as f32 / LEAVE_MS as f32)
+        })
+    }
+
     pub fn repeat_text(&self) -> Option<String> {
         (self.count > 1).then(|| format!("같은 알림 {}회", self.count))
     }
@@ -197,11 +209,15 @@ impl Toasts {
     }
 
     pub fn get(&self, id: u64) -> Option<&Toast> {
-        self.items.iter().find(|t| t.id == id)
+        self.items
+            .iter()
+            .find(|t| t.id == id && t.leaving.is_none())
     }
 
     pub fn get_mut(&mut self, id: u64) -> Option<&mut Toast> {
-        self.items.iter_mut().find(|t| t.id == id)
+        self.items
+            .iter_mut()
+            .find(|t| t.id == id && t.leaving.is_none())
     }
 
     /// 새 알림. 같은 알림이 떠 있으면 횟수만 늘리고 그 토스트 번호를 돌려준다.
@@ -210,7 +226,7 @@ impl Toasts {
         if let Some(t) = self
             .items
             .iter_mut()
-            .find(|t| t.request.repeat_key() == key)
+            .find(|t| t.leaving.is_none() && t.request.repeat_key() == key)
         {
             t.count += 1;
             return t.id;
@@ -228,6 +244,7 @@ impl Toasts {
             count: 1,
             record,
             note: None,
+            leaving: None,
         });
         if self.items.len() > MAX_TOASTS {
             let over = self.items.len() - MAX_TOASTS;
@@ -236,27 +253,43 @@ impl Toasts {
         self.next_id
     }
 
-    pub fn close(&mut self, id: u64) -> bool {
-        let before = self.items.len();
-        self.items.retain(|t| t.id != id);
-        before != self.items.len()
+    /// 닫기 시작한다. 이미 닫는 중이면 `false`.
+    pub fn close(&mut self, id: u64, now: i64) -> bool {
+        match self.get_mut(id) {
+            Some(t) => {
+                t.leaving = Some(now);
+                true
+            }
+            None => false,
+        }
     }
 
-    /// 시간이 다 된 토스트를 닫는다. 기록 중인 것은 5초 미룬다. 바뀌었는지 돌려준다.
+    /// 시간이 다 된 토스트를 닫기 시작하고 다 사라진 것은 지운다. 기록 중인 것은 5초 미룬다. 바뀌었는지 돌려준다.
     pub fn expire(&mut self, now: i64) -> bool {
         let before = self.items.len();
+        let mut changed = false;
         for t in &mut self.items {
-            if t.expires_at <= now && t.record == Record::Saving {
+            if t.leaving.is_some() || t.expires_at > now {
+                continue;
+            }
+            if t.record == Record::Saving {
                 t.expires_at = now + RETRY_MS;
+            } else {
+                t.leaving = Some(now);
+                changed = true;
             }
         }
-        self.items.retain(|t| t.expires_at > now);
-        before != self.items.len()
+        self.items
+            .retain(|t| t.leaving.is_none_or(|at| now < at + LEAVE_MS));
+        changed || before != self.items.len()
     }
 
     /// 다음에 닫힐 시각
     pub fn next_expiry(&self) -> Option<i64> {
-        self.items.iter().map(|t| t.expires_at).min()
+        self.items
+            .iter()
+            .map(|t| t.leaving.map_or(t.expires_at, |at| at + LEAVE_MS))
+            .min()
     }
 
     /// 기록 시작. 누를 수 있는 보스 토스트일 때만 요청을 돌려준다.
@@ -367,6 +400,12 @@ mod tests {
         assert_eq!(t.next_expiry(), Some(5_000));
         assert!(t.expire(5_000));
         assert!(t.get(a).is_none());
+        // 0.3초 동안 사라진 뒤 지운다. 그사이 같은 알림은 새로 띄운다
+        assert_eq!((t.items.len(), t.items[0].left(5_000)), (3, 0.));
+        assert!(t.items[0].left(5_150) > 0.5);
+        assert!(!t.expire(5_299));
+        assert!(t.expire(5_300));
+        assert_eq!(t.items.len(), 2);
 
         // 기록 중이면 미루고, 끝나면 1초 뒤 닫힌다
         assert_eq!(t.begin_record(b).unwrap().label, "골론");
@@ -393,8 +432,8 @@ mod tests {
         t.finish_record(d, Ok(false), None, 33_000);
         assert_eq!(t.get(d).unwrap().record.label(), DUPLICATE_LABEL);
         assert_eq!(t.get(d).unwrap().expires_at, 34_500);
-        assert!(t.close(d));
-        assert!(!t.close(d));
+        assert!(t.close(d, 33_000));
+        assert!(!t.close(d, 33_000));
 
         // 너무 많으면 오래된 것부터 닫는다
         let mut many = Toasts::default();

@@ -25,8 +25,10 @@ use tw_store::hunting_exp_settings::{
     self as settings, HuntingExpSettings, MAX_KILLS, MAX_PERCENT, finite_number, text_value,
 };
 
+use crate::exit_guard::DraftHolder;
 use crate::feature::{Feature, FeatureId};
 use crate::settings_source::{self, ProfileSettings, SettingsSource};
+use tw_core::exit_guard::DraftState;
 
 pub const ID: FeatureId = FeatureId("hunting-exp-calculator");
 
@@ -107,6 +109,7 @@ pub struct HuntingView {
 
 impl HuntingView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        crate::exit_guard::watch(ID, "사냥 경험치 계산기", cx);
         let input = |placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>| {
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
         };
@@ -475,6 +478,16 @@ fn js_number_text(n: f64) -> String {
         format!("{}", n as i64)
     } else {
         format!("{n}")
+    }
+}
+
+impl DraftHolder for HuntingView {
+    fn draft_state(&self, _: &App) -> DraftState {
+        if self.editing.is_some() {
+            DraftState::Dirty
+        } else {
+            DraftState::Clean
+        }
     }
 }
 

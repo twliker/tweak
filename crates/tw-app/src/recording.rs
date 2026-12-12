@@ -184,7 +184,7 @@ impl RecordingModel {
             HudEvent::Xp(XpEffect::QuestComplete { .. } | XpEffect::QuestCancelled) => {
                 self.quest = None
             }
-            HudEvent::Buffs(states) => self.buffs.states = states,
+            HudEvent::Buffs(states) => self.buffs.set_states(states, Instant::now()),
             HudEvent::Abandoned(effect) => {
                 self.field.apply_abandoned(effect, Instant::now());
             }

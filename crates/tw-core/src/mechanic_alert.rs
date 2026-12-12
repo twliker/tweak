@@ -16,6 +16,7 @@
 use serde_json::{Map, Value};
 
 use crate::chat::ContentEvent;
+use crate::motion::{DECELERATE, EASE_IN, lerp};
 use crate::trackers::xp_session::QuestType;
 
 /// 알림 종류 (설정 키 묶음 단위).
@@ -405,6 +406,14 @@ impl Alert {
         }
     }
 
+    /// 보이는 시간이 끝난 뒤 따로 사라지는 움직임이 있는지
+    fn lingers(&self) -> bool {
+        matches!(
+            self,
+            Alert::Wave | Alert::AbyssApostle { .. } | Alert::Lokagos { .. } | Alert::Ethos { .. }
+        )
+    }
+
     fn displayable(&self) -> bool {
         match self {
             Alert::Ethos { password } => ethos_direction(password).is_some(),
@@ -412,6 +421,9 @@ impl Alert {
         }
     }
 }
+
+/// 배너가 나타나고 사라지는 시간
+const FADE_MS: i64 = 300;
 
 /// 보이는 알림 한 개.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -422,6 +434,23 @@ pub struct Shown {
 }
 
 impl Shown {
+    /// 다 사라져 지워도 되는 시각
+    fn gone_at(&self) -> i64 {
+        self.until + if self.alert.lingers() { FADE_MS } else { 0 }
+    }
+
+    /// 배너(제2사도·웨이브·로카고스·에토스)가 나타나고 사라지는 움직임: (불투명도, 크기).
+    /// 0.3초 동안 0.8배에서 커지고, 시간이 다 되면 0.3초 동안 0.9배로 사라진다.
+    pub fn banner(&self, now: i64) -> (f32, f32) {
+        let part = |at: i64| (now - at) as f32 / FADE_MS as f32;
+        if now >= self.until {
+            let k = EASE_IN.at(part(self.until));
+            return (1. - k, lerp(1., 0.9, k));
+        }
+        let k = DECELERATE.at(part(self.at));
+        (k, lerp(0.8, 1., k))
+    }
+
     /// 나타나고 사라지는 애니메이션 (기존 `ar-alert-show`): (불투명도, 크기)
     pub fn pop(&self, now: i64) -> (f32, f32) {
         let total = (self.until - self.at).max(1) as f32;
@@ -606,13 +635,13 @@ impl MechanicBoard {
     }
 
     pub fn wants(&self, now: i64) -> bool {
-        self.shown.iter().any(|s| s.until > now)
+        self.shown.iter().any(|s| s.gone_at() > now)
     }
 
     /// 끝난 알림을 지운다. 지웠으면 true.
     pub fn prune(&mut self, now: i64) -> bool {
         let before = self.shown.len();
-        self.shown.retain(|s| s.until > now);
+        self.shown.retain(|s| s.gone_at() > now);
         before != self.shown.len()
     }
 

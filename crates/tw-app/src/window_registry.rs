@@ -121,11 +121,17 @@ impl WindowRegistry {
         });
     }
 
-    /// 열려 있으면 닫고, 닫혀 있으면 연다.
+    /// 열려 있으면 닫고, 닫혀 있으면 연다. 저장 안 한 입력을 지키는 창은 닫지 않고 앞으로 가져와 묻는다.
     pub fn toggle(feature: FeatureId, cx: &mut App) -> Result<()> {
         match Self::handle_of(feature, cx) {
             Some(handle) => {
-                handle.update(cx, |_, window, _| window.remove_window())?;
+                handle.update(cx, |_, window, cx| {
+                    if crate::exit_guard::may_close(feature, window, cx) {
+                        window.remove_window();
+                    } else {
+                        window.activate_window();
+                    }
+                })?;
                 Ok(())
             }
             None => Self::open(feature, cx),

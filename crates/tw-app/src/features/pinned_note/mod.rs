@@ -26,11 +26,13 @@ use tw_core::pinned_note::{
 pub use hud::{HUD_ID, PinnedNoteHud};
 
 use crate::device_settings::DeviceSettings;
+use crate::exit_guard::{CloseGuard, DraftHolder};
 use crate::feature::{Feature, FeatureId};
 use crate::features::hunting_path::{hex_color, parse_color};
 use crate::game_model::GameModel;
 use crate::recording::RecordingModel;
 use crate::settings_source;
+use tw_core::exit_guard::DraftState;
 
 pub const ID: FeatureId = FeatureId("pinned-note");
 
@@ -185,6 +187,7 @@ impl PinnedNoteView {
             }),
             cx.observe(&GameModel::global(cx), |_, _, cx| cx.notify()),
         ];
+        crate::exit_guard::guard_close(ID, "고정 메모", window, cx);
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut view = Self {
@@ -346,6 +349,22 @@ impl PinnedNoteView {
         } else {
             self.request_close(window, cx);
         }
+    }
+}
+
+impl DraftHolder for PinnedNoteView {
+    fn draft_state(&self, cx: &App) -> DraftState {
+        if self.dirty(cx) {
+            DraftState::Dirty
+        } else {
+            DraftState::Clean
+        }
+    }
+}
+
+impl CloseGuard for PinnedNoteView {
+    fn ask_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.request_close(window, cx);
     }
 }
 

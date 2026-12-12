@@ -4,13 +4,15 @@
 //! - 지금 프로필이 측정 중이면 게임 화면 위 가운데(위 24)에 "STOPWATCH", 프로필 이름, 걸린 시간(`MM:SS.cc`)을
 //!   보이고 계속 센다. 단축키 안내(Ctrl+Shift+S)를 붙인다.
 //! - 측정을 끝내면 걸린 시간을 멈춰 두고 "HOLDING (Ns)"를 10초 센 뒤 사라진다.
+//! - 나타날 때는 0.4초 동안 위에서 내려오고, 사라질 때는 0.4초 동안 올라간다.
 //! - 다른 프로필로 바꾸거나 프로필 선택 대기이면 그 프로필의 상태를 따른다(앞 프로필의 HUD는 사라진다).
 //! - 읽기 전용이라 마우스가 늘 통과한다. 보일 때만 창이 있다([`crate::features::sync_overlays`]).
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::HudAnchor;
-use tw_core::stopwatch::{HUD_TITLE, HudState};
+use tw_core::motion::{DECELERATE, EASE, fraction};
+use tw_core::stopwatch::{HUD_FADE_MS, HUD_TITLE, HudState};
 
 use super::StopwatchModel;
 use crate::feature::{Feature, FeatureId};
@@ -20,7 +22,11 @@ use crate::widgets::icon;
 
 pub const HUD_ID: FeatureId = FeatureId("stopwatch-hud");
 const WIDTH: f32 = 240.;
-const HEIGHT: f32 = 120.;
+const HEIGHT: f32 = 140.;
+/// 나타날 때 위에서 내려오는 거리 (창 안에서 움직이게 창을 그만큼 위로 둔다)
+const SLIDE: f32 = 20.;
+/// 게임 화면 위에서 떨어진 거리
+const TOP: f32 = 24.;
 const INDIGO: u32 = 0x818cf8;
 pub const SHORTCUT: &str = "C+S+S";
 
@@ -69,7 +75,7 @@ impl Feature for StopwatchHud {
             placement: OverlayPlacement::Pinned(HudAnchor::CenterShift {
                 top: true,
                 shift_x: 0,
-                margin_y: 24,
+                margin_y: (TOP - SLIDE) as i32,
             }),
             click: ClickMode::Always,
         };
@@ -78,6 +84,8 @@ impl Feature for StopwatchHud {
 }
 
 pub struct StopwatchHudView {
+    /// 나타나기 시작한 시각과 그 프로필 이름
+    entered: Option<(std::time::Instant, String)>,
     _subs: Vec<Subscription>,
 }
 
@@ -86,6 +94,7 @@ impl StopwatchHudView {
         let stopwatch = StopwatchModel::global(cx);
         let recording = RecordingModel::global(cx);
         Self {
+            entered: None,
             _subs: vec![
                 cx.observe(&stopwatch, |_, _, cx| cx.notify()),
                 cx.observe(&recording, |_, _, cx| cx.notify()),
@@ -110,12 +119,31 @@ impl Render for StopwatchHudView {
         window.request_animation_frame();
         let shortcuts = crate::app_behavior::hud_shortcuts_visible(cx);
         let holding = state.holding_text();
+        // 나타날 때 0.4초 동안 내려오고, 끝나면 0.4초 동안 올라가며 사라진다. 프로필이 바뀌면 다시 나타난다.
+        let clock = cx.background_executor().now();
+        if self.entered.as_ref().is_none_or(|(_, n)| *n != name) {
+            self.entered = Some((clock, name.clone()));
+        }
+        let fade = std::time::Duration::from_millis(HUD_FADE_MS as u64);
+        let mut shown = self
+            .entered
+            .as_ref()
+            .map_or(1., |(at, _)| fraction(*at, clock, fade));
+        let mut place = DECELERATE.at(shown);
+        shown = EASE.at(shown);
+        if let HudState::Leaving { elapsed, .. } = state {
+            let p = elapsed as f32 / HUD_FADE_MS as f32;
+            place = 1. - DECELERATE.at(p);
+            shown = 1. - EASE.at(p);
+        }
         div()
             .id("stopwatch-hud")
             .size_full()
             .flex()
             .justify_center()
             .items_start()
+            .pt(px(SLIDE * place))
+            .opacity(shown)
             .child(
                 div()
                     .min_w(px(170.))

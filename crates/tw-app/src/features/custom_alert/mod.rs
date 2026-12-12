@@ -22,9 +22,11 @@ use serde_json::{Map, Value};
 use tw_core::custom_alert::{CustomAlert, Draft, Fields, Kind, SETTING_KEY};
 
 use crate::device_settings::DeviceSettings;
+use crate::exit_guard::DraftHolder;
 use crate::feature::{Feature, FeatureId};
 use crate::features::word_alarm::{SoundItem, sound_list};
 use crate::settings_source::{self, SettingsSource};
+use tw_core::exit_guard::DraftState;
 
 pub const ID: FeatureId = FeatureId("custom-alert");
 
@@ -162,6 +164,7 @@ pub struct CustomAlertView {
 
 impl CustomAlertView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        crate::exit_guard::watch(ID, "사용자 지정 알림", cx);
         let time = cx.new(|cx| InputState::new(window, cx).placeholder("09:00"));
         let minute = cx.new(|cx| InputState::new(window, cx).placeholder("0"));
         let message_input =
@@ -487,6 +490,16 @@ impl CustomAlertView {
             label
         };
         crate::alert_toast::show(tw_core::alert_toast::Request::preview(label), cx);
+    }
+}
+
+impl DraftHolder for CustomAlertView {
+    fn draft_state(&self, _: &App) -> DraftState {
+        if self.form.is_some() {
+            DraftState::Dirty
+        } else {
+            DraftState::Clean
+        }
     }
 }
 

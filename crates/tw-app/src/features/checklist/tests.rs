@@ -342,7 +342,9 @@ fn edit_mode_excludes_hides_moves_and_resets(cx: &mut TestAppContext) {
 fn adds_edits_and_removes_custom_items(cx: &mut TestAppContext) {
     let fake = setup(cx);
     let (handle, view) = open(cx);
+    let draft = |cx: &gpui_kit::App| crate::exit_guard::DraftHolder::draft_state(view.read(cx), cx);
     cx.update_window(handle.into(), |_, window, cx| {
+        assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
         window.render_frame(cx);
         window.click("btn-edit", cx);
         window.render_frame(cx);
@@ -358,6 +360,7 @@ fn adds_edits_and_removes_custom_items(cx: &mut TestAppContext) {
             v.max_count
                 .update(cx, |s, cx| s.set_value("99999", window, cx));
         });
+        assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Dirty);
         window.click("type-weekly", cx);
         window.render_frame(cx);
         window.click(("day", 4usize), cx);
@@ -366,6 +369,7 @@ fn adds_edits_and_removes_custom_items(cx: &mut TestAppContext) {
         window.click("add-submit", cx);
         window.render_frame(cx);
         assert!(window.try_find("item-custom-3").is_some());
+        assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
     })
     .unwrap();
     {

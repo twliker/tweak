@@ -541,6 +541,9 @@ fn game_hud_follows_measurement(cx: &mut TestAppContext) {
     assert_eq!(hold.time_text(), "01:05.23");
     assert_eq!(hold.holding_text().as_deref(), Some("HOLDING (1s)"));
     assert!(hud_open(cx));
-    s.clock.set(START + 65_230 + 10_000);
+    // 0.4초 동안 사라진 뒤 창을 닫는다
+    s.clock.set(START + 65_230 + 10_399);
+    assert!(hud_open(cx));
+    s.clock.set(START + 65_230 + 10_400);
     assert!(!hud_open(cx));
 }

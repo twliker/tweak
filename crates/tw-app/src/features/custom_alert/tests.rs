@@ -222,7 +222,14 @@ fn adds_alert_with_validation(cx: &mut TestAppContext) {
     assert!(!has(cx, h, "alert-message"));
     assert!(has(cx, h, "empty"));
 
+    let draft = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, cx| {
+            crate::exit_guard::DraftHolder::draft_state(v, cx)
+        })
+    };
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
     click(cx, h, "add-btn");
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Dirty);
     assert!(!has(cx, h, "add-btn"));
     assert!(has(cx, h, "form-save"));
     click(cx, h, "form-save");

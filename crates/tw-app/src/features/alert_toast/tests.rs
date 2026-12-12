@@ -246,8 +246,14 @@ fn side_toasts_merge_close_and_expire(cx: &mut TestAppContext) {
     // 문구 알림에는 일지 기록 단추가 없다
     assert!(!has(cx, h, ("toast-record", a)));
     click(cx, h, ("toast-close", a));
+    // 0.3초 동안 누를 수 없는 채로 사라진 뒤 닫힌다
+    assert!(has(cx, h, ("toast-name", a)));
+    assert!(!has(cx, h, ("toast-close", a)));
+    s.clock.set(NOW + 300);
+    cx.update(alert_toast::tick);
     sync(cx);
     assert!(!is_open(cx, SIDE_ID));
+    s.clock.set(NOW);
 
     // 5초가 지나면 닫힌다
     show(cx, Request::message("커스텀"));
@@ -255,6 +261,9 @@ fn side_toasts_merge_close_and_expire(cx: &mut TestAppContext) {
     cx.update(alert_toast::tick);
     assert!(cx.update(|cx| alert_toast::any(cx)));
     s.clock.set(NOW + 5_000);
+    cx.update(alert_toast::tick);
+    assert!(cx.update(|cx| alert_toast::any(cx)));
+    s.clock.set(NOW + 5_300);
     cx.update(alert_toast::tick);
     assert!(!cx.update(|cx| alert_toast::any(cx)));
     sync(cx);

@@ -40,6 +40,13 @@ pub struct ChatListsEditor {
 type Cx<'a> = Context<'a, ChatListsEditor>;
 
 impl ChatListsEditor {
+    /// 아직 더하지 않은 탭 이름·차단어가 있는지
+    pub fn has_input(&self, cx: &App) -> bool {
+        [&self.filter_input, &self.tab_name]
+            .iter()
+            .any(|i| !i.read(cx).value().trim().is_empty())
+    }
+
     pub fn new(window: &mut Window, cx: &mut Cx) -> Self {
         let filter_input = cx.new(|cx| {
             InputState::new(window, cx)

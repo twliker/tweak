@@ -341,6 +341,46 @@ fn asks_before_discarding_and_deletes(cx: &mut TestAppContext) {
     );
 }
 
+/// 저장하지 않은 입력이 있으면 창 닫기도 묻고, 버리면 창까지 닫는다.
+#[gpui_kit::test]
+fn asks_before_closing_window(cx: &mut TestAppContext) {
+    setup(cx);
+    let (handle, view) = open(cx);
+    let may_close = |cx: &mut TestAppContext| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            crate::exit_guard::may_close(super::ID, window, cx)
+        })
+        .unwrap()
+    };
+    let click = |cx: &mut TestAppContext, ids: &[&'static str]| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            for id in ids {
+                window.render_frame(cx);
+                window.click(*id, cx);
+            }
+        })
+        .unwrap();
+        cx.run_until_parked();
+    };
+    let draft = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, cx| {
+            crate::exit_guard::DraftHolder::draft_state(v, cx)
+        })
+    };
+    assert!(may_close(cx));
+    click(cx, &["edit-p2", "server-7"]);
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Dirty);
+    assert!(!may_close(cx));
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Busy);
+    // 묻는 중에 다시 닫아도 그대로 묻는다
+    assert!(!may_close(cx));
+    click(cx, &["dialog-ok"]);
+    assert!(
+        cx.update_window(handle.into(), |_, _, _| ()).is_err(),
+        "창이 닫힌다"
+    );
+}
+
 #[gpui_kit::test]
 fn unusable_profile_opens_editor(cx: &mut TestAppContext) {
     let fake = setup(cx);

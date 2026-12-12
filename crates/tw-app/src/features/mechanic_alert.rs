@@ -239,16 +239,16 @@ fn card_body(shown: &Shown, now: i64) -> Option<Stateful<Div>> {
             )
         }
         Alert::Wave => {
-            let (opacity, _) = shown.pop(now);
-            banner("mech-wave", 0xd946ef, opacity)
+            let pose = shown.banner(now);
+            banner("mech-wave", 0xd946ef, pose)
                 .child(shadow_text(
-                    34.,
+                    34. * pose.1,
                     0xe879f9,
                     FontWeight::BLACK,
                     "몬스터 처치 대기!",
                 ))
                 .child(shadow_text(
-                    14.,
+                    14. * pose.1,
                     0xfdf4ff,
                     FontWeight::BOLD,
                     "잔존 몬스터를 퇴치해야 다음 웨이브로 진행됩니다.",
@@ -269,20 +269,21 @@ fn card_body(shown: &Shown, now: i64) -> Option<Stateful<Div>> {
                     0x22c55e,
                 ),
             };
-            banner("mech-apostle", border, 1.)
-                .child(shadow_text(34., color, FontWeight::BLACK, title))
-                .child(shadow_text(14., 0xe2e8f0, FontWeight::BOLD, sub))
+            let pose = shown.banner(now);
+            banner("mech-apostle", border, pose)
+                .child(shadow_text(34. * pose.1, color, FontWeight::BLACK, title))
+                .child(shadow_text(14. * pose.1, 0xe2e8f0, FontWeight::BOLD, sub))
         }
-        Alert::Lokagos { exclude, zone } => lokagos_card(*exclude, *zone),
+        Alert::Lokagos { exclude, zone } => lokagos_card(*exclude, *zone, shown.banner(now)),
         Alert::Ethos { .. } => return None,
     })
 }
 
-fn banner(id: &'static str, border: u32, opacity: f32) -> Stateful<Div> {
+fn banner(id: &'static str, border: u32, (opacity, scale): (f32, f32)) -> Stateful<Div> {
     div()
         .id(id)
-        .px(px(28.))
-        .py(px(14.))
+        .px(px(28. * scale))
+        .py(px(14. * scale))
         .flex()
         .flex_col()
         .items_center()
@@ -315,7 +316,7 @@ fn zone_badge(zone: Zone, size: f32, banned: bool) -> Div {
         })
 }
 
-fn lokagos_card(exclude: bool, zone: Zone) -> Stateful<Div> {
+fn lokagos_card(exclude: bool, zone: Zone, (opacity, scale): (f32, f32)) -> Stateful<Div> {
     let border = if exclude { zone.rgb() } else { 0xff3232 };
     let body = if exclude {
         div()
@@ -323,13 +324,13 @@ fn lokagos_card(exclude: bool, zone: Zone) -> Stateful<Div> {
             .flex_col()
             .gap_1()
             .child(shadow_text(
-                26.,
+                26. * scale,
                 zone.rgb(),
                 FontWeight::BLACK,
                 format!("{}으로 이동!", zone.color_name()),
             ))
             .child(shadow_text(
-                14.,
+                14. * scale,
                 0xf1f5f9,
                 FontWeight::BOLD,
                 format!("안전 구역: {} ({})", zone.name(), zone.color_name()),
@@ -342,14 +343,14 @@ fn lokagos_card(exclude: bool, zone: Zone) -> Stateful<Div> {
             .gap_1()
             .child(
                 div()
-                    .text_size(px(26.))
+                    .text_size(px(26. * scale))
                     .font_weight(FontWeight::BLACK)
                     .text_color(rgb(0xef4444))
                     .line_through()
                     .child(format!("{} 피하세요!", zone.color_name())),
             )
             .child(shadow_text(
-                13.,
+                13. * scale,
                 0xf1f5f9,
                 FontWeight::BOLD,
                 "안전 구역 (아래 3곳 중 하나로 이동):",
@@ -359,7 +360,7 @@ fn lokagos_card(exclude: bool, zone: Zone) -> Stateful<Div> {
                     Zone::ALL
                         .into_iter()
                         .filter(|z| *z != zone)
-                        .map(|z| zone_badge(z, 30., false)),
+                        .map(|z| zone_badge(z, 30. * scale, false)),
                 ),
             )
     };
@@ -374,7 +375,8 @@ fn lokagos_card(exclude: bool, zone: Zone) -> Stateful<Div> {
         .bg(rgba(0x0a0a14, 0.94))
         .border_2()
         .border_color(rgba(border, 0.75))
-        .child(zone_badge(zone, 64., !exclude))
+        .opacity(opacity)
+        .child(zone_badge(zone, 64. * scale, !exclude))
         .child(body)
 }
 
@@ -471,12 +473,14 @@ impl Render for MechanicAlertView {
                 .absolute()
                 .inset_0()
                 .border(px(10.))
-                .border_color(rgba(border, 0.45 + 0.45 * k))
+                .border_color(rgba(border, (0.45 + 0.45 * k) * s.banner(now).0))
                 .test_support()
         });
         let cards = board.shown.iter().filter_map(|s| card(s, now));
         let arrow = board.get(AlertKind::Ethos).and_then(|s| match &s.alert {
-            Alert::Ethos { password } => ethos(password, style, view, now, s.at),
+            Alert::Ethos { password } => {
+                ethos(password, style, view, now, s.at).map(|layer| layer.opacity(s.banner(now).0))
+            }
             _ => None,
         });
         div()
@@ -713,7 +717,8 @@ mod tests {
         cx.update(|cx| {
             RecordingModel::global(cx).update(cx, |m, _| {
                 for s in &mut m.mechanic.shown {
-                    s.until = now_ms() - 1;
+                    // 사라지는 0.3초까지 지난 때
+                    s.until = now_ms() - 1_000;
                 }
             });
             recording::prune_notices(cx);

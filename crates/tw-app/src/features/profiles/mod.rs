@@ -5,13 +5,13 @@
 //!   "사용"은 이름과 서버가 있으면 그 프로필로 바꾸고 창을 닫는다(알릴 내용이 있으면 창을 둔다).
 //!   없으면 편집 칸을 열어 먼저 저장하게 한다. 프로필이 둘 이상이면 순서 변경(↑·↓)을 할 수 있다.
 //! - 편집 칸: 이름(1~100자)·서버, 새 프로필은 설정 가져오기(기본 설정 또는 기존 프로필). "저장하고 사용"·"저장"·삭제(확인).
-//!   저장하지 않은 입력이 있으면 다른 프로필로 옮기거나 닫기 전에 버릴지 묻는다.
+//!   저장하지 않은 입력이 있으면 다른 프로필로 옮기거나 편집 칸·창을 닫기 전에 버릴지 묻는다.
 //! - 미배정 플레이 기록: 25개씩 쪽으로 나눠 카드마다 시각·건수·종류, 최근 감지 내용, 배정하면 남는 내용을 보인다.
 //!   배정·무시·미배정으로 이동은 원본 집합을 다시 확인하고 확인을 받은 뒤 한다. 사용 중이 아닌 프로필에 배정하면
 //!   먼저 그 프로필로 바꾸고(창은 둔다) 새 원본 집합으로 배정한다.
 //! - 다른 곳에서 프로필·기록이 바뀌면 다시 읽고, 30초마다 현황을 다시 읽는다.
 //! - 옮기지 않은 것: 끌어서 순서 바꾸기(↑·↓ 단추로 대신), 초기화 시각에 맞춘 현황 갱신(30초 주기로 대신),
-//!   창 닫기 전 저장 안 한 입력 확인, Google 동기화 안내(5단계).
+//!   Google 동기화 안내(5단계).
 
 pub mod model;
 mod view;
@@ -26,11 +26,13 @@ use std::time::Duration;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 
+use crate::exit_guard::{CloseGuard, DraftHolder};
 use crate::feature::{Feature, FeatureId};
 use crate::profiles_source::{
     self, Outcome, PAGE_SIZE, ProfileAction, ProfileEntry, ProfilesSnapshot, ProfilesSource,
 };
 use crate::recording::RecordingModel;
+use tw_core::exit_guard::DraftState;
 
 pub const ID: FeatureId = FeatureId("profiles");
 const REFRESH: Duration = Duration::from_secs(30);
@@ -72,6 +74,8 @@ pub enum After {
     Open(Option<String>),
     Close,
     Use(String),
+    /// 창 닫기
+    Window,
 }
 
 /// 확인을 받는 동작.
@@ -154,6 +158,7 @@ fn model_seen(cx: &App) -> Seen {
 
 impl ProfilesView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        crate::exit_guard::guard_close(ID, "프로필 관리", window, cx);
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("예: 사냥용, 계정 1"));
         let model = RecordingModel::global(cx);
         let subscriptions = vec![
@@ -757,6 +762,7 @@ impl ProfilesView {
                     After::Open(id) => self.open_editor(id, window, cx),
                     After::Close => self.close_editor(window, cx),
                     After::Use(id) => self.use_profile(id, window, cx),
+                    After::Window => window.remove_window(),
                 }
             }
             Pending::Delete(id) => {
@@ -814,6 +820,28 @@ impl ProfilesView {
                     cx,
                 );
             }
+        }
+        cx.notify();
+    }
+}
+
+impl DraftHolder for ProfilesView {
+    fn draft_state(&self, cx: &App) -> DraftState {
+        if self.working || self.dialog.is_some() {
+            DraftState::Busy
+        } else if self.dirty(cx) {
+            DraftState::Dirty
+        } else {
+            DraftState::Clean
+        }
+    }
+}
+
+impl CloseGuard for ProfilesView {
+    fn ask_close(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        // 이미 다른 확인을 띄워 두었으면 그것부터 답하게 한다.
+        if !self.working && self.dialog.is_none() {
+            self.ask_discard(After::Window);
         }
         cx.notify();
     }

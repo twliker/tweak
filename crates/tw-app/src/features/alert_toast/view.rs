@@ -191,12 +191,22 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
 }
 
 impl Render for ToastView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let items = self
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let (items, now) = self
             .board
             .as_ref()
-            .map(|b| b.read(cx).toasts.items.clone())
+            .map(|b| b.read(cx))
+            .map(|b| (b.toasts.items.clone(), b.now()))
             .unwrap_or_default();
+        if items.iter().any(|t| t.leaving.is_some()) {
+            window.request_animation_frame();
+        }
+        // 왼쪽 사이드바 옆에서는 오른쪽으로, 나머지는 왼쪽으로 10 밀리며 사라진다.
+        let away = if self.interactive && !self.align_end {
+            10.
+        } else {
+            -10.
+        };
         div()
             .id("alert-toasts")
             .size_full()
@@ -206,7 +216,14 @@ impl Render for ToastView {
             .when(self.align_end, |el| el.items_end())
             .when(!self.align_end, |el| el.items_start())
             .gap(px(10.))
-            .children(items.iter().map(|t| card(t, self.interactive)))
+            .children(items.iter().map(|t| {
+                let left = t.left(now);
+                div()
+                    .opacity(1. - left)
+                    .relative()
+                    .left(px(away * left))
+                    .child(card(t, self.interactive && t.leaving.is_none()))
+            }))
             .test_support()
     }
 }

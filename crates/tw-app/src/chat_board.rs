@@ -26,9 +26,12 @@ use tw_core::chat_feed::{
     is_npc_chat, is_visible, normal_chat_channel, older_page, resolve_custom_tab, search_lines,
     tab_label,
 };
+use tw_core::motion::{EASE, fraction};
 
 /// 닉네임을 복사했다는 안내를 보이는 시간 (기존 1.5초)
 pub const COPY_TOAST: Duration = Duration::from_millis(1_500);
+/// 복사 안내가 나타나고 사라지는 시간
+pub const COPY_TOAST_FADE: Duration = Duration::from_millis(200);
 
 /// 채팅 창 셋.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -410,14 +413,20 @@ impl ChatBoard {
         self.copied_at = Some(at);
     }
 
-    pub fn copy_toast_visible(&self, now: Instant) -> bool {
-        self.copied_at
-            .is_some_and(|at| now.saturating_duration_since(at) < COPY_TOAST)
+    /// 복사 안내가 보이는 정도 (0~1). 없으면 `None`.
+    pub fn copy_toast(&self, now: Instant) -> Option<f32> {
+        let at = self.copied_at?;
+        let end = at + COPY_TOAST;
+        if now < end {
+            return Some(EASE.at(fraction(at, now, COPY_TOAST_FADE)));
+        }
+        let left = fraction(end, now, COPY_TOAST_FADE);
+        (left < 1.).then(|| 1. - EASE.at(left))
     }
 
     /// 다 보인 복사 안내를 지운다. 지웠으면 true.
     pub fn prune(&mut self, now: Instant) -> bool {
-        if self.copied_at.is_some() && !self.copy_toast_visible(now) {
+        if self.copied_at.is_some() && self.copy_toast(now).is_none() {
             self.copied_at = None;
             return true;
         }
@@ -609,6 +618,9 @@ mod tests {
         assert_eq!(b.open, [true, false, false]);
         let t0 = Instant::now();
         b.copied(t0);
-        assert!(!b.prune(t0) && b.prune(t0 + COPY_TOAST));
+        assert_eq!(b.copy_toast(t0), Some(0.));
+        assert_eq!(b.copy_toast(t0 + COPY_TOAST_FADE), Some(1.));
+        assert!(!b.prune(t0 + COPY_TOAST));
+        assert!(b.prune(t0 + COPY_TOAST + COPY_TOAST_FADE));
     }
 }

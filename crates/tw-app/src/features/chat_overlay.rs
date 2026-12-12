@@ -20,6 +20,7 @@ use tw_core::chat_feed::{
     Channel, ChatItem, copyable_sender, display_message, display_sender, format_timestamp,
     is_suspicious_sender,
 };
+use tw_core::motion::Presence;
 use tw_core::{GameCorner, RelativePosition};
 use tw_store::chat_look::{ChatLook, hover_opacity, window_look};
 
@@ -91,6 +92,9 @@ impl Feature for ChatOverlay {
     }
 }
 
+/// 움직이는 동안 제목줄과 탭 칸 높이의 위 한계 (탭 세 줄까지)
+const CHROME_HEIGHT: f32 = 110.;
+
 pub struct ChatOverlayView {
     window: ChatWindow,
     pub search_input: Entity<gpui_kit::component::input::InputState>,
@@ -102,6 +106,8 @@ pub struct ChatOverlayView {
     /// 크기 조절 손잡이와 마지막으로 저장한 크기·시각
     pub grip: Grip,
     grip_saved: Option<((f32, f32), std::time::Instant)>,
+    /// 제목줄·탭·손잡이가 보이는 정도
+    chrome: Presence,
     _observe: Vec<Subscription>,
 }
 
@@ -127,6 +133,10 @@ impl ChatOverlayView {
         if let Some(levels) = crate::eta_levels::EtaLevels::global(cx) {
             observe.push(cx.observe(&levels, |_, _, cx| cx.notify()));
         }
+        let chrome = Presence::new(
+            !game.read(cx).click_through,
+            std::time::Duration::from_millis(250),
+        );
         Self {
             window,
             search_input,
@@ -136,6 +146,7 @@ impl ChatOverlayView {
             last_tail: None,
             grip: Grip::default(),
             grip_saved: None,
+            chrome,
             _observe: observe,
         }
     }
@@ -448,6 +459,13 @@ impl Render for ChatOverlayView {
     fn render(&mut self, win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let window = self.window;
         let click_through = self.game.read(cx).click_through;
+        // 마우스 통과를 바꾸면 제목줄·탭·손잡이가 0.25초 동안 나타나거나 사라진다.
+        let now = cx.background_executor().now();
+        self.chrome.set(!click_through, now);
+        let chrome = self.chrome.level(now);
+        if self.chrome.moving(now) {
+            win.request_animation_frame();
+        }
         let badges = Badges::gather(cx);
         let board = self.board.read(cx);
         let rows = board.rows(window);
@@ -464,7 +482,7 @@ impl Render for ChatOverlayView {
             look,
         };
         let family = ChatFontBook::family(&window_look.font_key, cx);
-        let toast = board.copy_toast_visible(std::time::Instant::now());
+        let toast = board.copy_toast(std::time::Instant::now());
         let tail = rows.last().map(|(i, _)| i.seq);
         if tail != self.last_tail {
             if self.last_tail.is_none() || self.at_bottom() {
@@ -650,85 +668,106 @@ impl Render for ChatOverlayView {
             .border_1()
             .border_color(rgba(0xffffff, 0.08))
             .overflow_hidden()
-            .when(!click_through, |el| {
+            .when(chrome > 0., |el| {
                 let b = board_entity.clone();
+                let bar = div()
+                    .flex_none()
+                    .relative()
+                    .top(px(-5. * (1. - chrome)))
+                    .opacity(chrome)
+                    .when(chrome < 1., |d| {
+                        d.max_h(px(CHROME_HEIGHT * chrome)).overflow_hidden()
+                    });
                 el.child(
-                    div()
-                        .px_2()
-                        .py_1()
-                        .flex()
-                        .items_center()
-                        .gap_1()
-                        .border_b_1()
-                        .border_color(rgba(0xffffff, 0.08))
-                        .child(
-                            div()
-                                .flex_1()
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(rgb(0x38bdf8))
-                                .child(window.title()),
-                        )
-                        .child({
-                            let b = b.clone();
-                            header_button("search-open", "검색", view.search_open, move |cx| {
-                                b.update(cx, |b, cx| {
-                                    if b.views[window.index()].search_open {
-                                        b.close_search(window);
-                                    } else {
-                                        b.open_search(window);
-                                    }
-                                    cx.notify();
-                                })
-                            })
-                        })
-                        .child(header_button("open-notes", "메모", false, |cx| {
-                            crate::features::nickname_notes::open_list(cx)
-                        }))
-                        .when(window == ChatWindow::Main, |el| {
-                            let (b1, b2) = (b.clone(), b.clone());
-                            el.child(header_button("open-sub1", "보조 1", open[1], move |cx| {
-                                b1.update(cx, |b, cx| {
-                                    b.toggle_sub(ChatWindow::Sub1);
-                                    cx.notify();
-                                })
-                            }))
-                            .child(header_button(
-                                "open-sub2",
-                                "보조 2",
-                                open[2],
-                                move |cx| {
-                                    b2.update(cx, |b, cx| {
-                                        b.toggle_sub(ChatWindow::Sub2);
+                    bar.child(
+                        div()
+                            .px_2()
+                            .py_1()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .border_b_1()
+                            .border_color(rgba(0xffffff, 0.08))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(0x38bdf8))
+                                    .child(window.title()),
+                            )
+                            .child({
+                                let b = b.clone();
+                                header_button("search-open", "검색", view.search_open, move |cx| {
+                                    b.update(cx, |b, cx| {
+                                        if b.views[window.index()].search_open {
+                                            b.close_search(window);
+                                        } else {
+                                            b.open_search(window);
+                                        }
                                         cx.notify();
                                     })
-                                },
-                            ))
-                        })
-                        .child(header_button("close", "✕", false, move |cx| {
-                            b.update(cx, |b, cx| {
-                                b.close(window);
-                                cx.notify();
+                                })
                             })
-                        })),
+                            .child(header_button("open-notes", "메모", false, |cx| {
+                                crate::features::nickname_notes::open_list(cx)
+                            }))
+                            .when(window == ChatWindow::Main, |el| {
+                                let (b1, b2) = (b.clone(), b.clone());
+                                el.child(header_button(
+                                    "open-sub1",
+                                    "보조 1",
+                                    open[1],
+                                    move |cx| {
+                                        b1.update(cx, |b, cx| {
+                                            b.toggle_sub(ChatWindow::Sub1);
+                                            cx.notify();
+                                        })
+                                    },
+                                ))
+                                .child(header_button(
+                                    "open-sub2",
+                                    "보조 2",
+                                    open[2],
+                                    move |cx| {
+                                        b2.update(cx, |b, cx| {
+                                            b.toggle_sub(ChatWindow::Sub2);
+                                            cx.notify();
+                                        })
+                                    },
+                                ))
+                            })
+                            .child(header_button("close", "✕", false, move |cx| {
+                                b.update(cx, |b, cx| {
+                                    b.close(window);
+                                    cx.notify();
+                                })
+                            })),
+                    )
+                    .child(
+                        div().px_2().py_1().flex().flex_wrap().gap_1().children(
+                            tabs.into_iter().enumerate().map(|(i, (id, label))| {
+                                let selected = id == current;
+                                header_button(("tab", i), label, selected, move |cx| {
+                                    crate::chat_board::select_tab(window, &id, cx)
+                                })
+                            }),
+                        ),
+                    ),
                 )
-                .child(div().px_2().py_1().flex().flex_wrap().gap_1().children(
-                    tabs.into_iter().enumerate().map(|(i, (id, label))| {
-                        let selected = id == current;
-                        header_button(("tab", i), label, selected, move |cx| {
-                            crate::chat_board::select_tab(window, &id, cx)
-                        })
-                    }),
-                ))
             })
             .children(search_bar)
             .children(status)
             .child(body)
-            .when(toast, |el| {
+            .when_some(toast, |el, shown| {
+                if shown < 1. {
+                    win.request_animation_frame();
+                }
                 el.child(
                     div()
                         .absolute()
-                        .bottom(px(8.))
+                        .bottom(px(8. - 10. * (1. - shown)))
+                        .opacity(shown)
                         .right(px(8.))
                         .px_2()
                         .py_1()
@@ -739,9 +778,10 @@ impl Render for ChatOverlayView {
                         .child("닉네임을 복사했습니다"),
                 )
             })
-            .when(!click_through, |el| {
+            .when(chrome > 0., |el| {
                 el.child(
                     grip_element("resize-grip")
+                        .opacity(0.6 * chrome)
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
@@ -890,13 +930,20 @@ mod tests {
             assert!(ChatBoard::global(cx).read(cx).open[1]);
         })
         .unwrap();
-        // 마우스 통과일 때는 탭을 숨기고 채팅만 보인다.
+        // 마우스 통과일 때는 탭이 0.25초 동안 사라지고 채팅만 보인다.
         cx.update(|cx| {
             GameModel::global(cx).update(cx, |g, cx| {
                 g.click_through = true;
                 cx.notify();
             })
         });
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find(("tab", 0usize)).is_some());
+        })
+        .unwrap();
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(300));
         cx.update_window(handle, |_, window, cx| {
             window.render_frame(cx);
             assert!(window.try_find(("tab", 0usize)).is_none());

@@ -5,6 +5,7 @@
 //!   둘레 링(남은 비율, 12시 방향에서 시계 방향). 남은 시간이 짧은 순서다.
 //! - 단계 색: 보통은 보라, 사용자 경고 시간 이내(warn1)는 노랑, 5초 이내(warn2)는 빨강으로 테두리가 맥박친다.
 //!   임박 경고를 받으면 뱃지가 0.32초 동안 깜빡인다.
+//! - 새 뱃지는 0.35초 동안 아래에서 올라오며 커지고, 끝난 뱃지는 0.28초 동안 위로 사라진다.
 //! - 위쪽에 단축키 안내(C+S+B 숨기기, C+S+E 모두 지우기).
 //! - 버프가 있고 숨기지 않았을 때만 창이 있다(빈 창이 게임 클릭을 막지 않게). 기본 위치는 게임 창 왼쪽 아래에서
 //!   오른쪽으로 350(기존 `buffTimerHudPos`). 버프가 보일 때 끌어 옮길 수 있다.
@@ -18,10 +19,12 @@ use std::time::Instant;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::buff_display::{BuffCategory, badge_time, flash_opacity, ring_fraction};
+use tw_core::motion::fraction;
 use tw_core::trackers::buff_timer::{BuffPhase, BuffState};
 use tw_core::{GameCorner, RelativePosition};
 
 use crate::assets::asset_file;
+use crate::buff_board::{BADGE_LEAVE, Pose};
 use crate::feature::{Feature, FeatureId};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::recording::RecordingModel;
@@ -143,13 +146,13 @@ fn arc_points(center: Point<Pixels>, r: f32, fraction: f32) -> Vec<Point<Pixels>
         .collect()
 }
 
-fn ring(fraction: f32, color: Rgba) -> impl IntoElement {
+fn ring(fraction: f32, color: Rgba, scale: f32) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
             let center = bounds.center();
             let mut track = PathBuilder::stroke(px(2.));
-            let full = arc_points(center, RING_R, 1.);
+            let full = arc_points(center, RING_R * scale, 1.);
             track.move_to(full[0]);
             for p in &full[1..] {
                 track.line_to(*p);
@@ -158,7 +161,7 @@ fn ring(fraction: f32, color: Rgba) -> impl IntoElement {
                 window.paint_path(path, rgba(0xffffff, 0.06));
             }
             if fraction > 0. {
-                let pts = arc_points(center, RING_R, fraction);
+                let pts = arc_points(center, RING_R * scale, fraction);
                 let mut fill = PathBuilder::stroke(px(2.));
                 fill.move_to(pts[0]);
                 for p in &pts[1..] {
@@ -173,10 +176,12 @@ fn ring(fraction: f32, color: Rgba) -> impl IntoElement {
     .absolute()
     .top_0()
     .left_0()
-    .size(px(CELL))
+    .size(px(CELL * scale))
 }
 
-fn badge(state: &BuffState, opacity: f32, pulse: f32) -> Div {
+/// 뱃지 하나. 자리는 그대로 두고 그 안에서 `pose`대로 밀리고 작아진다.
+fn badge(state: &BuffState, opacity: f32, pulse: f32, pose: Pose) -> Div {
+    let scale = pose.scale;
     let colors = phase_colors(state.phase, pulse);
     let category = BuffCategory::of(&state.buff_id);
     let icon = match buff_image(&state.image) {
@@ -196,17 +201,19 @@ fn badge(state: &BuffState, opacity: f32, pulse: f32) -> Div {
             .font_weight(FontWeight::BLACK)
             .child(category.label()),
     };
-    div()
-        .relative()
-        .size(px(CELL))
-        .flex_shrink_0()
-        .opacity(opacity)
+    let inset = CELL * (1. - scale) / 2.;
+    let body = div()
+        .absolute()
+        .left(px(inset))
+        .top(px(inset + pose.y))
+        .size(px(CELL * scale))
+        .opacity(opacity * pose.opacity)
         .child(
             div()
                 .absolute()
-                .top(px(3.))
-                .left(px(3.))
-                .size(px(BADGE))
+                .top(px(3. * scale))
+                .left(px(3. * scale))
+                .size(px(BADGE * scale))
                 .rounded(px(9.))
                 .overflow_hidden()
                 .border_1()
@@ -222,7 +229,7 @@ fn badge(state: &BuffState, opacity: f32, pulse: f32) -> Div {
                         .bottom_0()
                         .left_0()
                         .right_0()
-                        .h(px(BADGE / 2.))
+                        .h(px(BADGE / 2. * scale))
                         .flex()
                         .items_end()
                         .justify_center()
@@ -234,8 +241,8 @@ fn badge(state: &BuffState, opacity: f32, pulse: f32) -> Div {
                         ))
                         .child(
                             div()
-                                .text_size(px(9.))
-                                .line_height(px(9.))
+                                .text_size(px(9. * scale))
+                                .line_height(px(9. * scale))
                                 .font_weight(FontWeight::BLACK)
                                 .text_color(colors.time)
                                 .child(badge_time(state.remaining_ms)),
@@ -245,7 +252,9 @@ fn badge(state: &BuffState, opacity: f32, pulse: f32) -> Div {
         .child(ring(
             ring_fraction(state.remaining_ms, state.duration_ms),
             colors.ring,
-        ))
+            scale,
+        ));
+    div().relative().size(px(CELL)).flex_shrink_0().child(body)
 }
 
 fn shortcut(label: &'static str) -> Div {
@@ -268,7 +277,8 @@ impl Render for BuffHudView {
         let now = Instant::now();
         let p = pulse(now);
         let animating =
-            !board.flashes.is_empty() || board.states.iter().any(|s| s.phase == BuffPhase::Warn2);
+            !(board.flashes.is_empty() && board.entering.is_empty() && board.leaving.is_empty())
+                || board.states.iter().any(|s| s.phase == BuffPhase::Warn2);
         if animating {
             window.request_animation_frame();
         }
@@ -279,7 +289,23 @@ impl Render for BuffHudView {
                 let opacity = board
                     .flash_elapsed(&s.buff_id, now)
                     .map_or(1., |e| flash_opacity(e.as_millis()));
-                badge(s, opacity, p)
+                let pose = board
+                    .enter_fraction(&s.buff_id, now)
+                    .map_or(Pose::REST, |p| Pose::entering(p, 0.75));
+                badge(s, opacity, p, pose)
+            })
+            .collect();
+        // 사라지는 뱃지는 남은 시간이 가장 짧던 것이므로 앞에 둔다.
+        let leaving: Vec<Div> = board
+            .leaving
+            .iter()
+            .map(|(s, at)| {
+                badge(
+                    s,
+                    1.,
+                    p,
+                    Pose::badge_leaving(fraction(*at, now, BADGE_LEAVE)),
+                )
             })
             .collect();
         div()
@@ -306,6 +332,7 @@ impl Render for BuffHudView {
                     .flex_wrap()
                     .items_start()
                     .gap(px(10.))
+                    .children(leaving)
                     .children(badges),
             )
     }

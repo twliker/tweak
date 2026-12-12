@@ -119,8 +119,13 @@ impl BackupHost for AppBackupHost {
     }
 }
 
-/// TWeak을 다시 시작한다. 새 프로세스는 이 프로세스가 끝나기를 기다린 뒤 데이터를 연다(`--wait-pid`).
+/// TWeak을 다시 시작한다. 저장 안 한 입력이 있으면 먼저 묻는다.
 pub fn restart(cx: &mut App) {
+    crate::exit_guard::request(tw_core::exit_guard::Purpose::Restart, respawn, cx);
+}
+
+/// 새 프로세스를 띄우고 끝낸다. 새 프로세스는 이 프로세스가 끝나기를 기다린 뒤 데이터를 연다(`--wait-pid`).
+fn respawn(cx: &mut App) {
     let spawned = std::env::current_exe().and_then(|exe| {
         std::process::Command::new(exe)
             .arg("--wait-pid")

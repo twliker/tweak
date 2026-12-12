@@ -277,7 +277,14 @@ fn chat_log_folder_is_checked_before_saving(cx: &mut TestAppContext) {
         })
         .unwrap();
     };
+    let draft = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, cx| {
+            crate::exit_guard::DraftHolder::draft_state(v, cx)
+        })
+    };
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
     set(cx, s._dir.0.join("없는 폴더").display().to_string());
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Dirty);
     click(cx, handle, &["log-path-save"]);
     assert!(message(cx, &view).unwrap().1, "없는 폴더는 오류");
     assert!(device(cx).get("chatLogPath").is_none());
@@ -286,6 +293,7 @@ fn chat_log_folder_is_checked_before_saving(cx: &mut TestAppContext) {
     set(cx, format!("  {folder}  "));
     click(cx, handle, &["log-path-save"]);
     assert_eq!(device(cx)["chatLogPath"], json!(folder));
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
     assert!(!message(cx, &view).unwrap().1);
     click(cx, handle, &["log-path-default"]);
     assert!(device(cx).get("chatLogPath").is_none());
@@ -704,6 +712,10 @@ fn chat_tabs_channels_custom_tabs_and_filters(cx: &mut TestAppContext) {
 
     // 제외 필터: 짧은 문구 거절, 추가, 지우기
     type_in(cx, |e| e.filter_input.clone(), "사기꾼");
+    assert_eq!(
+        view.read_with(cx, crate::exit_guard::DraftHolder::draft_state),
+        tw_core::exit_guard::DraftState::Dirty
+    );
     click(cx, handle, &["filter-add"]);
     assert!(message(cx).unwrap().1);
     assert!(device(cx).get(BLACKLIST_KEY).is_none());

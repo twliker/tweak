@@ -26,6 +26,7 @@ mod diary_target;
 mod discord;
 mod effect_stage;
 mod eta_levels;
+mod exit_guard;
 mod feature;
 mod features;
 mod field_board;

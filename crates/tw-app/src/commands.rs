@@ -150,7 +150,11 @@ pub fn execute(command: Command, cx: &mut App) {
             Ok(())
         }
         Command::Quit => {
-            cx.set_global(QuitRequested);
+            crate::exit_guard::request(
+                tw_core::exit_guard::Purpose::Quit,
+                |cx| cx.set_global(QuitRequested),
+                cx,
+            );
             Ok(())
         }
     };

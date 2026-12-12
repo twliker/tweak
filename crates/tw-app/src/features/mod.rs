@@ -143,6 +143,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     }
     registry.register(launcher_hint::LauncherHint);
     registry.register(game_exit::GameExitReminder);
+    registry.register(crate::exit_guard::ExitGuard);
 }
 
 /// 매 프레임: 게임 위 상태 창(버프·어벤던로드·발굴지·가운데 알림·오늘 요약·채팅)을 모델 상태에 맞춰 열고 닫는다.

@@ -205,7 +205,12 @@ pub enum HudState {
     Running { elapsed: i64 },
     /// 끝난 뒤 10초: 걸린 시간을 멈춰 두고 남은 초를 보인다
     Holding { duration: i64, seconds_left: i64 },
+    /// 0.4초 동안 사라지는 중 (지난 시간)
+    Leaving { duration: i64, elapsed: i64 },
 }
+
+/// HUD가 나타나고 사라지는 시간
+pub const HUD_FADE_MS: i64 = 400;
 
 impl HudState {
     /// 지금 프로필의 측정(시작 시각)과 그 프로필의 마지막 종료(걸린 시간, 끝낸 시각)로 정한다.
@@ -217,22 +222,32 @@ impl HudState {
         }
         let (duration, stopped_at) = last_stop?;
         let left = stopped_at + HOLD_MS - now;
-        (left > 0).then(|| HudState::Holding {
+        if left > 0 {
+            return Some(HudState::Holding {
+                duration,
+                seconds_left: (left + 999) / 1000,
+            });
+        }
+        (-left < HUD_FADE_MS).then_some(HudState::Leaving {
             duration,
-            seconds_left: (left + 999) / 1000,
+            elapsed: -left,
         })
     }
 
     pub fn time_text(&self) -> String {
         match self {
             HudState::Running { elapsed } => format_duration(*elapsed),
-            HudState::Holding { duration, .. } => format_duration(*duration),
+            HudState::Holding { duration, .. } | HudState::Leaving { duration, .. } => {
+                format_duration(*duration)
+            }
         }
     }
 
     pub fn holding_text(&self) -> Option<String> {
         match self {
             HudState::Holding { seconds_left, .. } => Some(format!("HOLDING ({seconds_left}s)")),
+            // 마지막 초를 둔 채 사라진다
+            HudState::Leaving { .. } => Some("HOLDING (1s)".into()),
             HudState::Running { .. } => None,
         }
     }
@@ -259,7 +274,14 @@ mod tests {
                 .as_deref(),
             Some("HOLDING (1s)")
         );
-        assert_eq!(HudState::of(None, Some((1, 100_000)), 110_000), None);
+        assert_eq!(
+            HudState::of(None, Some((1, 100_000)), 110_100),
+            Some(HudState::Leaving {
+                duration: 1,
+                elapsed: 100
+            })
+        );
+        assert_eq!(HudState::of(None, Some((1, 100_000)), 110_400), None);
     }
 
     #[test]

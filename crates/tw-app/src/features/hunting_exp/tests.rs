@@ -236,7 +236,14 @@ fn search_filters_doping_list(cx: &mut TestAppContext) {
 fn doping_editor_adds_edits_and_validates(cx: &mut TestAppContext) {
     let fake = setup(cx, Some(Map::new()));
     let (handle, view) = open(cx);
+    let draft = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, cx| {
+            crate::exit_guard::DraftHolder::draft_state(v, cx)
+        })
+    };
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
     click(cx, handle, &["add-doping"]);
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Dirty);
     assert!(visible(cx, handle, "dialog"));
     view.read_with(cx, |v, _| {
         assert_eq!(v.editing.as_ref().unwrap().kind, EditKind::Doping)

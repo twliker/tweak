@@ -3,7 +3,7 @@
 //! 기능 계약
 //! - 알림을 울리는 곳(기록 엔진의 필드보스·사용자 지정·지정 단어·버프 경고·어벤던로드 10회, 설정 창의 들어 보기)이
 //!   [`show`]로 토스트를 띄운다. 소리 음소거·게임 상태와 관계없이 띄운다(기존과 같다).
-//! - [`tick`]이 시간이 다 된 토스트를 닫는다. 1초 주기에서 부른다.
+//! - [`tick`]이 시간이 다 된 토스트를 닫는다. 닫힌 토스트는 0.3초 동안 사라진 뒤 지운다. 매 프레임 부른다.
 //! - 보스 토스트의 "일지 기록"([`record`])은 일지 기록 대상(고른 프로필이 없으면 지금 프로필)에 처치를 남긴다.
 //!   새로 남기면 기록 효과음을 울리고 모험 일지를 다시 읽게 한다. 이미 있으면 "이미 기록됨!"이다.
 
@@ -94,7 +94,8 @@ pub fn tick(cx: &mut App) {
 pub fn close(id: u64, cx: &mut App) {
     if let Some(board) = ToastBoard::try_global(cx) {
         board.update(cx, |b, cx| {
-            if b.toasts.close(id) {
+            let now = b.now();
+            if b.toasts.close(id, now) {
                 cx.notify();
             }
         });

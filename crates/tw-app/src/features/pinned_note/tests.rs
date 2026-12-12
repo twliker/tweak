@@ -257,6 +257,10 @@ fn needs_profile_and_confirms_close(cx: &mut TestAppContext) {
     assert!(has(cx, h, "confirm"));
     click(cx, h, "confirm-cancel");
     assert!(is_open(cx, ID));
+    // 메뉴·단축키로 닫을 때도 묻는다
+    cx.update(|cx| WindowRegistry::toggle(ID, cx)).unwrap();
+    assert!(is_open(cx, ID) && has(cx, h, "confirm"));
+    click(cx, h, "confirm-cancel");
     click(cx, h, "close");
     click(cx, h, "confirm-ok");
     assert!(!is_open(cx, ID));

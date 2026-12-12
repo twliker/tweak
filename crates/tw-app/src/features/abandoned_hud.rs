@@ -7,13 +7,14 @@
 //! - 기본 위치는 게임 창 왼쪽 아래에서 오른쪽 200, 위로 63(기존 위치). 끌어 옮길 수 있다.
 //! - 공지 경과는 1초마다 다시 그린다.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::field_hud_display::{
     Tone, broadcast_age, net_stones, nu_row, profit_text, region_rows, stone_image,
 };
+use tw_core::motion::{DECELERATE, fraction};
 use tw_core::trackers::abandoned::AbandonedState;
 use tw_core::{GameCorner, RelativePosition};
 
@@ -75,7 +76,11 @@ pub(crate) fn rgba(hex: u32, a: f32) -> Rgba {
     c
 }
 
+/// 나타나는 시간
+const ENTER: Duration = Duration::from_millis(400);
+
 pub struct AbandonedHudView {
+    entered: Option<Instant>,
     model: Entity<RecordingModel>,
     _observe: Subscription,
     _settings: Subscription,
@@ -87,6 +92,7 @@ impl AbandonedHudView {
         let model = RecordingModel::global(cx);
         let observe = cx.observe(&model, |_, _, cx| cx.notify());
         Self {
+            entered: None,
             model,
             _observe: observe,
             _settings: cx
@@ -255,9 +261,16 @@ pub fn body(state: &AbandonedState, now: i64, shortcuts: bool) -> Div {
 }
 
 impl Render for AbandonedHudView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // 창이 생기면 0.4초 동안 서서히 나타난다 (사라질 때는 기존처럼 바로).
+        let now = cx.background_executor().now();
+        let shown = fraction(*self.entered.get_or_insert(now), now, ENTER);
+        if shown < 1. {
+            window.request_animation_frame();
+        }
         let state = &self.model.read(cx).field.abandoned;
         div()
+            .opacity(DECELERATE.at(shown))
             .size_full()
             .flex()
             .flex_col()

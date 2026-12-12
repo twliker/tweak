@@ -36,10 +36,12 @@ use tw_core::app_behavior::{
 
 use crate::checklist_source::{self, ChecklistSource};
 use crate::device_settings::DeviceSettings;
+use crate::exit_guard::DraftHolder;
 use crate::feature::{Feature, FeatureId};
 use crate::recording::RecordingModel;
 use crate::recording::now_ms;
 use model::{Feedback, ItemView, SectionKind};
+use tw_core::exit_guard::DraftState;
 
 pub const ID: FeatureId = FeatureId("contents-checker");
 pub const NAME_MAX: usize = 200;
@@ -215,6 +217,7 @@ impl ChecklistView {
                 cx.notify();
             }),
         );
+        crate::exit_guard::watch(ID, "숙제", cx);
         view._subscriptions = subscriptions;
         // 열린 상태를 저장하고, 사용자가 닫을 때 닫힌 상태로 저장한다 (앱 종료는 닫힘으로 치지 않는다).
         crate::app_behavior::remember_checklist_open(cx, true);
@@ -737,6 +740,24 @@ pub fn save_size(cx: &mut App, w: f64, h: f64) {
     for (key, v) in [(CHECKLIST_WIDTH_KEY, w), (CHECKLIST_HEIGHT_KEY, h)] {
         if DeviceSettings::get(cx, key).and_then(|x| x.as_f64()) != Some(v) {
             let _ = DeviceSettings::set(cx, key, Some(json!(v as i64)));
+        }
+    }
+}
+
+impl DraftHolder for ChecklistView {
+    /// 확인을 기다리면 끝나지 않은 작업, 추가 칸에 쓴 것이 있거나 수정한 값이 다르면 저장 안 한 입력이다.
+    fn draft_state(&self, cx: &App) -> DraftState {
+        let written = |i: &Entity<InputState>| !i.read(cx).value().trim().is_empty();
+        let dirty = match &self.editing {
+            Some((_, start)) => self.form_values(cx) != *start,
+            None => written(&self.name) || written(&self.category),
+        };
+        if self.confirm.is_some() {
+            DraftState::Busy
+        } else if dirty {
+            DraftState::Dirty
+        } else {
+            DraftState::Clean
         }
     }
 }

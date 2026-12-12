@@ -407,8 +407,21 @@ fn finish_download(result: Result<PathBuf, String>, offer: Offer, cx: &mut App) 
     }
 }
 
-/// 받은 설치 파일을 실행하고 TWeak을 끝낸다.
+/// 받은 업데이트를 설치한다. 저장 안 한 입력이 있으면 먼저 묻고, 미루면 TWeak을 끝낼 때 설치한다.
 pub fn install(cx: &mut App) {
+    use tw_core::exit_guard::Purpose;
+    let Some(updater) = Updater::try_global(cx) else {
+        return;
+    };
+    let purpose = match &updater.read(cx).state {
+        State::Downloaded { offer, .. } if offer.mandatory => Purpose::MandatoryUpdate,
+        _ => Purpose::Update,
+    };
+    crate::exit_guard::request(purpose, launch, cx);
+}
+
+/// 받은 설치 파일을 실행하고 TWeak을 끝낸다.
+fn launch(cx: &mut App) {
     let Some(updater) = Updater::try_global(cx) else {
         return;
     };

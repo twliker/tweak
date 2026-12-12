@@ -69,6 +69,7 @@ fn rgba(hex: u32, a: f32) -> Rgba {
 }
 
 fn alert_card(alert: &CenterAlert, now: Instant) -> Div {
+    let pose = alert.pose(now);
     let icon = match buff_image(&alert.image) {
         Some(path) => div()
             .size(px(24.))
@@ -89,8 +90,8 @@ fn alert_card(alert: &CenterAlert, now: Instant) -> Div {
             .child("⚡"),
     };
     div()
-        .w(px(240.))
-        .h(px(38.))
+        .w(px(240. * pose.scale))
+        .h(px(38. * pose.scale))
         .px_3()
         .flex()
         .items_center()
@@ -99,7 +100,9 @@ fn alert_card(alert: &CenterAlert, now: Instant) -> Div {
         .bg(rgba(0x0c0816, 0.88))
         .border_1()
         .border_color(rgba(0xa78bfa, 0.55))
-        .opacity(alert.opacity(now))
+        .opacity(pose.opacity)
+        .relative()
+        .top(px(pose.y))
         .child(icon)
         .child(
             div()
@@ -107,14 +110,14 @@ fn alert_card(alert: &CenterAlert, now: Instant) -> Div {
                 .overflow_hidden()
                 .text_ellipsis()
                 .whitespace_nowrap()
-                .text_size(px(11.))
+                .text_size(px(11. * pose.scale))
                 .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(0xede9fe))
                 .child(alert.name.clone()),
         )
         .child(
             div()
-                .text_size(px(11.))
+                .text_size(px(11. * pose.scale))
                 .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(0xf87171))
                 .child("만료 5초 전!"),
@@ -155,8 +158,8 @@ impl Render for BuffAlertView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let board = &self.model.read(cx).buffs;
         let now = Instant::now();
-        if !board.alerts.is_empty() {
-            // 사라지는 0.3초 동안 매 프레임 다시 그린다.
+        if !board.alerts.is_empty() || board.toast.is_some() {
+            // 나타나고 사라지는 동안 매 프레임 다시 그린다.
             window.request_animation_frame();
         }
         div()
@@ -165,7 +168,15 @@ impl Render for BuffAlertView {
             .flex_col()
             .items_center()
             .gap(px(6.))
-            .when_some(board.toast.as_ref(), |el, t| el.child(toast_card(t)))
+            .when_some(board.toast.as_ref(), |el, t| {
+                let left = t.left(now);
+                el.child(
+                    toast_card(t)
+                        .opacity(1. - left)
+                        .relative()
+                        .left(px(-10. * left)),
+                )
+            })
             .children(board.alerts.iter().map(|a| alert_card(a, now)))
     }
 }

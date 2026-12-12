@@ -46,8 +46,10 @@ use schema::{Field, Scope};
 use crate::app_settings::AppSettings;
 use crate::commands::{self, Command};
 use crate::device_settings::DeviceSettings;
+use crate::exit_guard::DraftHolder;
 use crate::feature::{Feature, FeatureId};
 use crate::settings_source::{self, ProfileSettings, SettingsSource};
+use tw_core::exit_guard::DraftState;
 
 pub const ID: FeatureId = FeatureId("settings");
 /// 기본 채팅 로그 위치 (기존 앱과 같다)
@@ -225,6 +227,7 @@ impl SettingsView {
     }
 
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        crate::exit_guard::watch(ID, "환경 설정", cx);
         let current = DeviceSettings::values(cx)
             .get("chatLogPath")
             .and_then(Value::as_str)
@@ -786,6 +789,28 @@ impl SettingsView {
         AppSettings::update(cx, |s| s.positions.clear());
         self.message = Some(("오버레이 위치를 기본 위치로 되돌렸습니다.".into(), false));
         cx.notify();
+    }
+}
+
+impl DraftHolder for SettingsView {
+    /// 저장 단추로 저장하는 칸(로그 폴더·홈 주소·종료 안내 문구·소리 이름·채팅 탭과 차단어)만 본다. 나머지는 바로 저장한다.
+    fn draft_state(&self, cx: &App) -> DraftState {
+        let saved = |key: &str| {
+            DeviceSettings::get(cx, key)
+                .and_then(|v| v.as_str().map(str::to_string))
+                .unwrap_or_default()
+        };
+        let text = |i: &Entity<InputState>| i.read(cx).value().trim().to_string();
+        let dirty = text(&self.log_path) != saved("chatLogPath").trim()
+            || text(&self.exit_message) != saved(tw_core::game_exit::MESSAGE_KEY).trim()
+            || text(&self.home_url) != crate::features::browser_overlay::config(cx).home_url.trim()
+            || self.sound_rename.is_some()
+            || self.chat_lists.read(cx).has_input(cx);
+        if dirty {
+            DraftState::Dirty
+        } else {
+            DraftState::Clean
+        }
     }
 }
 
