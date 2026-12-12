@@ -60,7 +60,6 @@ pub struct ScamDetectorView {
     /// 세션별 판정 글 상자 스크롤 (받는 동안 맨 아래를 따라간다)
     pub stream_scroll: std::cell::RefCell<std::collections::HashMap<String, ScrollHandle>>,
     pub sounds: Vec<SoundItem>,
-    pub sound_menu: bool,
     /// 교체할 그래픽카드 (`nvidia`·`amd`·`intel`·`none`)
     pub gpu_choice: &'static str,
     pub message: Option<SharedString>,
@@ -101,7 +100,6 @@ impl ScamDetectorView {
             expanded: HashSet::new(),
             stream_scroll: Default::default(),
             sounds: sound_list(&DeviceSettings::values(cx)),
-            sound_menu: false,
             gpu_choice: "nvidia",
             message: None,
             focus,
@@ -198,13 +196,7 @@ impl ScamDetectorView {
         scam_board::clear_results(cx);
     }
 
-    pub fn toggle_sound_menu(&mut self, cx: &mut Context<Self>) {
-        self.sound_menu = !self.sound_menu;
-        cx.notify();
-    }
-
     pub fn choose_sound(&mut self, file: String, cx: &mut Context<Self>) {
-        self.sound_menu = false;
         self.set(SOUND_KEY, Some(Value::from(file)), cx);
     }
 

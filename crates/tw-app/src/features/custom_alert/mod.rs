@@ -130,9 +130,9 @@ impl Feature for CustomAlertFeature {
     }
 }
 
-/// 열려 있는 소리 목록
+/// 소리를 고르는 대상
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum SoundMenu {
+pub enum SoundTarget {
     Form,
     Card(String),
 }
@@ -149,7 +149,6 @@ pub struct CustomAlertView {
     pub minute: Entity<InputState>,
     pub message_input: Entity<InputState>,
     pub form_volume: Entity<SliderState>,
-    pub sound_menu: Option<SoundMenu>,
     pub confirm_remove: Option<String>,
     /// 카드마다의 음량 막대 (놓을 때 저장)
     pub card_volumes: HashMap<String, (Entity<SliderState>, Subscription)>,
@@ -201,7 +200,6 @@ impl CustomAlertView {
                 let active = model.read(cx).active.clone();
                 if active.is_some() && active != this.profile {
                     this.form = None;
-                    this.sound_menu = None;
                     this.confirm_remove = None;
                     this.message = None;
                     this.load(cx);
@@ -226,7 +224,6 @@ impl CustomAlertView {
             minute,
             message_input,
             form_volume,
-            sound_menu: None,
             confirm_remove: None,
             card_volumes: HashMap::new(),
             message: None,
@@ -365,7 +362,6 @@ impl CustomAlertView {
 
     pub fn cancel_form(&mut self, cx: &mut Context<Self>) {
         self.form = None;
-        self.sound_menu = None;
         self.message = None;
         cx.notify();
     }
@@ -419,7 +415,6 @@ impl CustomAlertView {
         }
         if self.write(raw, cx) {
             self.form = None;
-            self.sound_menu = None;
         }
         cx.notify();
     }
@@ -458,34 +453,23 @@ impl CustomAlertView {
         cx.notify();
     }
 
-    pub fn toggle_sound_menu(&mut self, menu: SoundMenu, cx: &mut Context<Self>) {
-        self.sound_menu = if self.sound_menu.as_ref() == Some(&menu) {
-            None
-        } else {
-            Some(menu)
-        };
-        cx.notify();
-    }
-
-    /// 열린 목록에서 소리를 고른다.
-    pub fn choose_sound(&mut self, file: &str, cx: &mut Context<Self>) {
-        match self.sound_menu.take() {
-            Some(SoundMenu::Form) => {
+    pub fn choose_sound(&mut self, target: &SoundTarget, file: &str, cx: &mut Context<Self>) {
+        match target {
+            SoundTarget::Form => {
                 if let Some((_, d)) = self.form.as_mut() {
                     d.sound = file.to_string();
                 }
             }
-            Some(SoundMenu::Card(id)) => {
+            SoundTarget::Card(id) => {
                 let file = file.to_string();
                 self.update_alert(
-                    &id,
+                    id,
                     |o| {
                         o.insert("soundFile".into(), file.into());
                     },
                     cx,
                 );
             }
-            None => {}
         }
         cx.notify();
     }

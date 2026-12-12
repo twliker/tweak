@@ -123,7 +123,6 @@ pub struct PinnedNoteView {
     /// 마지막으로 읽거나 저장한 값
     pub saved: Draft,
     pub status: Option<SharedString>,
-    pub font_open: bool,
     pub confirm_close: bool,
     pub color_picker: Entity<ColorPickerState>,
     focus: FocusHandle,
@@ -210,7 +209,6 @@ impl PinnedNoteView {
             },
             style,
             status: None,
-            font_open: false,
             confirm_close: false,
             color_picker,
             focus,
@@ -270,14 +268,8 @@ impl PinnedNoteView {
         self.changed(cx);
     }
 
-    pub fn toggle_font_menu(&mut self, cx: &mut Context<Self>) {
-        self.font_open = !self.font_open;
-        cx.notify();
-    }
-
     pub fn set_font(&mut self, font: u8, cx: &mut Context<Self>) {
         self.style.font = font_size(Some(f64::from(font)));
-        self.font_open = false;
         self.changed(cx);
     }
 
@@ -355,9 +347,7 @@ impl PinnedNoteView {
     }
 
     pub fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.font_open {
-            self.font_open = false;
-            cx.notify();
+        if crate::widgets::close_select(window, cx) {
         } else if self.confirm_close {
             self.confirm_close = false;
             cx.notify();

@@ -10,10 +10,10 @@ use tw_core::stopwatch::{
 use tw_core::tools::locale_fixed2;
 use tw_store::diary::TimerRecord;
 
-use super::{Menu, StopwatchModel, StopwatchView, current_profile};
+use super::{StopwatchModel, StopwatchView, current_profile};
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{Select, icon};
 use crate::window_frame::{framed, window_header};
 use crate::window_registry::WindowRegistry;
 
@@ -289,57 +289,6 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
         })
 }
 
-fn menu_list(id: &'static str, width: f32) -> Stateful<Div> {
-    div()
-        .id(id)
-        .occlude()
-        .absolute()
-        .top(px(30.))
-        .left_0()
-        .w(px(width))
-        .max_h(px(260.))
-        .overflow_y_scroll()
-        .p(px(4.))
-        .rounded(px(10.))
-        .bg(rgb(0x111421))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.12))
-        .shadow_lg()
-}
-
-fn option(id: impl Into<ElementId>, label: String, on: bool) -> Stateful<Div> {
-    div()
-        .id(id)
-        .px(px(10.))
-        .py(px(6.))
-        .rounded(px(6.))
-        .cursor_pointer()
-        .text_size(px(12.))
-        .truncate()
-        .when(on, |d| d.bg(alpha(tw::INDIGO_500, 0.3)))
-        .when(!on, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.08))))
-        .child(label)
-}
-
-fn select_box(id: impl Into<ElementId>, label: String) -> Stateful<Div> {
-    div()
-        .id(id)
-        .h(px(26.))
-        .px(px(8.))
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(4.))
-        .rounded(px(6.))
-        .bg(rgb(tw::SLATE_900))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.1))
-        .cursor_pointer()
-        .text_size(px(12.))
-        .child(div().min_w_0().truncate().child(label))
-        .child(icon("chevron-down", 12., tw::SLATE_400))
-}
-
 fn filter_choices(cx: &App) -> Vec<RecordFilter> {
     let m = RecordingModel::global(cx).read(cx);
     let mut out = vec![
@@ -360,20 +309,15 @@ fn filter_label(f: &RecordFilter, cx: &App) -> String {
 }
 
 fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
-    let current = filter_label(&view.filter, cx);
-    let menu = (view.menu == Some(Menu::Filter)).then(|| {
-        let choices = filter_choices(cx);
-        let options = menu_list("filter-options", 260.)
-            .children(choices.into_iter().enumerate().map(|(i, f)| {
-                let on = f == view.filter;
-                let label = filter_label(&f, cx);
-                option(("filter-opt", i), label, on)
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_filter(f.clone(), cx)))
-                    .test_support()
-            }))
-            .test_support();
-        deferred(options).with_priority(1)
-    });
+    let mut filter = Select::new("filter").color(tw::INDIGO_500).width(260.);
+    for (i, f) in filter_choices(cx).into_iter().enumerate() {
+        filter = filter.option(
+            ("filter-opt", i),
+            filter_label(&f, cx),
+            f == view.filter,
+            cx.listener(move |this, _, _, cx| this.set_filter(f.clone(), cx)),
+        );
+    }
     div()
         .flex()
         .flex_col()
@@ -418,19 +362,7 @@ fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<>
                         .text_color(rgb(tw::SLATE_400))
                         .child("기록 보기"),
                 )
-                .child(
-                    div()
-                        .relative()
-                        .w(px(260.))
-                        .child(
-                            select_box("filter", current)
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.open_menu(Menu::Filter, cx)),
-                                )
-                                .test_support(),
-                        )
-                        .children(menu),
-                ),
+                .child(filter),
         )
 }
 
@@ -651,144 +583,112 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                 .into_any_element()
         }
     };
-    let series_menu = (view.menu == Some(Menu::Series(id))).then(|| {
-        let list =
-            menu_list("series-options", 110.)
-                .children(SERIES.iter().enumerate().map(|(j, (key, label))| {
-                    let key: &'static str = key;
-                    option(("series-opt", j), label.to_string(), rec.series == key)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.recalculate(id, Some(key), None, cx)
-                        }))
-                        .test_support()
-                }))
-                .test_support();
-        deferred(list).with_priority(1)
-    });
-    let core_menu = (view.menu == Some(Menu::Core(id))).then(|| {
-        let list =
-            menu_list("core-options", 110.)
-                .children(CORES.iter().enumerate().map(|(j, (key, label))| {
-                    let key: &'static str = key;
-                    option(("core-opt", j), label.to_string(), rec.core_master == key)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.recalculate(id, None, Some(key), cx)
-                        }))
-                        .test_support()
-                }))
-                .test_support();
-        deferred(list).with_priority(1)
-    });
+    // 기록마다 같은 선택지가 있으므로 ID에 줄 번호를 넣는다.
+    let mut series = Select::new(("series", index))
+        .color(tw::INDIGO_500)
+        .height(26.);
+    for (j, (key, label)) in SERIES.iter().enumerate() {
+        let key: &'static str = key;
+        series = series.option(
+            SharedString::from(format!("series-{index}-{j}")),
+            *label,
+            rec.series == key,
+            cx.listener(move |this, _, _, cx| this.recalculate(id, Some(key), None, cx)),
+        );
+    }
+    let mut core = Select::new(("core", index))
+        .color(tw::INDIGO_500)
+        .height(26.);
+    for (j, (key, label)) in CORES.iter().enumerate() {
+        let key: &'static str = key;
+        core = core.option(
+            SharedString::from(format!("core-{index}-{j}")),
+            *label,
+            rec.core_master == key,
+            cx.listener(move |this, _, _, cx| this.recalculate(id, None, Some(key), cx)),
+        );
+    }
     let open = view.details.contains(&id);
-    let line =
-        div()
-            .id(("row", index))
-            .flex()
-            .py(px(8.))
-            .text_size(px(12.))
-            .hover(|s| s.bg(alpha(tw::WHITE, 0.02)))
-            .child(
-                cell(0)
-                    .flex_col()
-                    .items_start()
-                    .child(div().text_color(rgb(tw::SLATE_400)).child(rec.date.clone()))
-                    .child(
-                        div()
-                            .id(("owner", index))
-                            .max_w_full()
-                            .truncate()
-                            .text_size(px(12.))
-                            .text_color(rgb(tw::INDIGO_300))
-                            .child(owner_label(r, cx))
-                            .test_support(),
-                    ),
-            )
-            .child(
-                cell(1).child(
+    let line = div()
+        .id(("row", index))
+        .flex()
+        .py(px(8.))
+        .text_size(px(12.))
+        .hover(|s| s.bg(alpha(tw::WHITE, 0.02)))
+        .child(
+            cell(0)
+                .flex_col()
+                .items_start()
+                .child(div().text_color(rgb(tw::SLATE_400)).child(rec.date.clone()))
+                .child(
                     div()
-                        .id(("duration", index))
-                        .font_weight(FontWeight::BOLD)
+                        .id(("owner", index))
+                        .max_w_full()
+                        .truncate()
+                        .text_size(px(12.))
                         .text_color(rgb(tw::INDIGO_300))
-                        .child(format_duration(rec.duration))
+                        .child(owner_label(r, cx))
                         .test_support(),
                 ),
-            )
-            .child(cell(2).child(title))
-            .child(
-                cell(3).child(
-                    div()
-                        .relative()
-                        .w_full()
-                        .child(
-                            select_box(("series", index), series_label(&rec.series))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.open_menu(Menu::Series(id), cx)
-                                }))
-                                .test_support(),
-                        )
-                        .children(series_menu),
-                ),
-            )
-            .child(
-                cell(4).child(
-                    div()
-                        .relative()
-                        .w_full()
-                        .child(
-                            select_box(("core", index), core_label(&rec.core_master))
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.open_menu(Menu::Core(id), cx)
-                                }))
-                                .test_support(),
-                        )
-                        .children(core_menu),
-                ),
-            )
-            .child(
-                cell(5).justify_end().child(
-                    div()
-                        .id(("coef", index))
-                        .font_weight(FontWeight::BOLD)
-                        .child(locale_fixed2(rec.coefficient))
-                        .test_support(),
-                ),
-            )
-            .child(
-                cell(6).justify_center().child(
-                    div()
-                        .id(("detail-btn", index))
-                        .size(px(24.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(8.))
-                        .cursor_pointer()
-                        .bg(alpha(tw::INDIGO_500, if open { 0.4 } else { 0.1 }))
-                        .border_1()
-                        .border_color(alpha(tw::INDIGO_500, 0.25))
-                        .on_click(cx.listener(move |this, _, _, cx| this.toggle_detail(id, cx)))
-                        .tooltip(|window, cx| {
-                            gpui_kit::component::tooltip::Tooltip::new("상세 스탯 정보 토글")
-                                .build(window, cx)
-                        })
-                        .child(icon("eye", 14., tw::INDIGO_300))
-                        .test_support(),
-                ),
-            )
-            .child(
-                cell(7).justify_center().child(
-                    div()
-                        .id(("delete", index))
-                        .p(px(4.))
-                        .rounded(px(6.))
-                        .cursor_pointer()
-                        .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
-                        .on_click(cx.listener(move |this, _, _, cx| this.ask_delete(id, cx)))
-                        .child(icon("trash", 14., tw::SLATE_500))
-                        .test_support(),
-                ),
-            )
-            .test_support();
+        )
+        .child(
+            cell(1).child(
+                div()
+                    .id(("duration", index))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::INDIGO_300))
+                    .child(format_duration(rec.duration))
+                    .test_support(),
+            ),
+        )
+        .child(cell(2).child(title))
+        .child(cell(3).child(series))
+        .child(cell(4).child(core))
+        .child(
+            cell(5).justify_end().child(
+                div()
+                    .id(("coef", index))
+                    .font_weight(FontWeight::BOLD)
+                    .child(locale_fixed2(rec.coefficient))
+                    .test_support(),
+            ),
+        )
+        .child(
+            cell(6).justify_center().child(
+                div()
+                    .id(("detail-btn", index))
+                    .size(px(24.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(8.))
+                    .cursor_pointer()
+                    .bg(alpha(tw::INDIGO_500, if open { 0.4 } else { 0.1 }))
+                    .border_1()
+                    .border_color(alpha(tw::INDIGO_500, 0.25))
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_detail(id, cx)))
+                    .tooltip(|window, cx| {
+                        gpui_kit::component::tooltip::Tooltip::new("상세 스탯 정보 토글")
+                            .build(window, cx)
+                    })
+                    .child(icon("eye", 14., tw::INDIGO_300))
+                    .test_support(),
+            ),
+        )
+        .child(
+            cell(7).justify_center().child(
+                div()
+                    .id(("delete", index))
+                    .p(px(4.))
+                    .rounded(px(6.))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+                    .on_click(cx.listener(move |this, _, _, cx| this.ask_delete(id, cx)))
+                    .child(icon("trash", 14., tw::SLATE_500))
+                    .test_support(),
+            ),
+        )
+        .test_support();
     div()
         .flex()
         .flex_col()

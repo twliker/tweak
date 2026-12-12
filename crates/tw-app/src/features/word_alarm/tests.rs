@@ -174,7 +174,7 @@ fn click(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) 
     let id = id.into();
     cx.update_window(h, |_, window, cx| {
         window.render_frame(cx);
-        window.click(id, cx);
+        crate::widgets::testing::click(window, id, cx);
     })
     .unwrap();
     cx.run_until_parked();
@@ -314,12 +314,12 @@ fn sound_and_volume_go_to_device_settings(cx: &mut TestAppContext) {
         view.read_with(cx, |v, _| (v.sound.clone(), v.volume)),
         ("orb.mp3".into(), 40)
     );
-    assert!(!has(cx, h, "sound-options"));
+    assert!(!has(cx, h, "sound-select-popup"));
     scroll_down(cx, h);
     click(cx, h, "sound-select");
-    assert!(has(cx, h, ("sound", 1usize)));
-    click(cx, h, ("sound", 1usize));
-    assert!(!has(cx, h, "sound-options"));
+    assert!(has(cx, h, "sound-select-1"));
+    click(cx, h, "sound-select-1");
+    assert!(!has(cx, h, "sound-select-popup"));
     let second = view.read_with(cx, |v, _| v.sounds[1].file.clone());
     assert_eq!(device(cx, SOUND_KEY), Some(json!(second)));
     view.update(cx, |v, cx| v.set_volume(75, cx));
@@ -329,7 +329,7 @@ fn sound_and_volume_go_to_device_settings(cx: &mut TestAppContext) {
     // 목록이 열려 있으면 Esc는 목록만 닫는다
     click(cx, h, "sound-select");
     press(cx, h, "escape");
-    assert!(!has(cx, h, "sound-options"));
+    assert!(!has(cx, h, "sound-select-popup"));
     assert!(cx.update(|cx| cx.global::<WindowRegistry>().is_open(ID)));
 }
 
@@ -396,7 +396,7 @@ fn history_context_delete_and_live_reload(cx: &mut TestAppContext) {
     assert!(has(cx, h, "history-empty"));
     assert!(view.read_with(cx, |v, _| v.opened.is_none()));
     // 확인 창을 누른 것이 아래 칸으로 새지 않는다
-    assert!(!view.read_with(cx, |v, _| v.sound_open));
+    assert!(!has(cx, h, "sound-select-popup"));
     press(cx, h, "escape");
     assert!(!cx.update(|cx| cx.global::<WindowRegistry>().is_open(ID)));
 }

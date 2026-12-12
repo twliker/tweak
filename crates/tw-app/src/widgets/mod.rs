@@ -9,7 +9,7 @@ pub mod testing;
 
 pub use number::NumberBox;
 pub use reorder::{DragRow, drag_handle, drop_row};
-pub use select::Select;
+pub use select::{Select, close_select};
 pub use slider::RangeBar;
 
 use gpui_kit::prelude::FluentBuilder as _;

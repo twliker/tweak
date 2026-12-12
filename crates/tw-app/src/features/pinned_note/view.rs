@@ -9,7 +9,7 @@ use tw_core::pinned_note::{NOTICE, font_sizes, length_text};
 use super::PinnedNoteView;
 use super::hud::card;
 use crate::theme::{alpha, tw};
-use crate::widgets::{icon, note, switch};
+use crate::widgets::{Select, icon, note, switch};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, PinnedNoteView>;
@@ -120,40 +120,18 @@ fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
 fn preview(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
     let text = view.text.read(cx).value().to_string();
     let font = view.style.font;
-    let menu = view.font_open.then(|| {
-        let list = div()
-            .id("font-options")
-            .occlude()
-            .absolute()
-            .bottom(px(30.))
-            .left_0()
-            .w(px(90.))
-            .max_h(px(220.))
-            .overflow_y_scroll()
-            .p(px(4.))
-            .rounded(px(10.))
-            .bg(rgb(0x111421))
-            .border_1()
-            .border_color(alpha(tw::WHITE, 0.12))
-            .shadow_lg()
-            .children(font_sizes().map(|size| {
-                let on = size == font;
-                div()
-                    .id(("font", usize::from(size)))
-                    .px(px(10.))
-                    .py(px(5.))
-                    .rounded(px(6.))
-                    .cursor_pointer()
-                    .text_size(px(12.))
-                    .when(on, |d| d.bg(alpha(tw::AMBER_400, 0.25)))
-                    .when(!on, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.08))))
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_font(size, cx)))
-                    .child(format!("{size}px"))
-                    .test_support()
-            }))
-            .test_support();
-        deferred(list).with_priority(1)
-    });
+    let mut sizes = Select::new("font-size")
+        .color(tw::AMBER_500)
+        .width(90.)
+        .height(30.);
+    for size in font_sizes() {
+        sizes = sizes.option(
+            ("font", usize::from(size)),
+            format!("{size}px"),
+            size == font,
+            cx.listener(move |this, _, _, cx| this.set_font(size, cx)),
+        );
+    }
     card_box()
         .child(section("게임 화면 미리보기", "monitor"))
         .child(
@@ -179,32 +157,7 @@ fn preview(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                         .items_center()
                         .gap(px(8.))
                         .child("글자 크기")
-                        .child(
-                            div()
-                                .relative()
-                                .child(
-                                    div()
-                                        .id("font-size")
-                                        .h(px(26.))
-                                        .w(px(90.))
-                                        .px(px(8.))
-                                        .flex()
-                                        .items_center()
-                                        .justify_between()
-                                        .rounded(px(6.))
-                                        .bg(rgb(tw::SLATE_900))
-                                        .border_1()
-                                        .border_color(alpha(tw::WHITE, 0.1))
-                                        .cursor_pointer()
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| this.toggle_font_menu(cx)),
-                                        )
-                                        .child(format!("{font}px"))
-                                        .child(icon("chevron-down", 12., tw::SLATE_400))
-                                        .test_support(),
-                                )
-                                .children(menu),
-                        ),
+                        .child(sizes),
                 )
                 .child(
                     div()

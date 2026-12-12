@@ -11,7 +11,7 @@ use serde_json::{Map, Value, json};
 use tw_core::custom_alert::{Kind, SETTING_KEY};
 use tw_core::launcher::MenuAction;
 
-use super::{CustomAlertView, ID, SoundMenu, alerts_from, parse_alert};
+use super::{CustomAlertView, ID, alerts_from, parse_alert};
 use crate::device_settings::DeviceSettings;
 use crate::feature::FeatureRegistry;
 use crate::features;
@@ -118,7 +118,7 @@ fn click(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) 
     let id = id.into();
     cx.update_window(h, |_, window, cx| {
         window.render_frame(cx);
-        window.click(id, cx);
+        crate::widgets::testing::click(window, id, cx);
     })
     .unwrap();
     cx.run_until_parked();
@@ -339,14 +339,13 @@ fn card_toggle_sound_volume_and_remove(cx: &mut TestAppContext) {
 
     // 카드 소리 고르기
     click(cx, h, ("card-sound", 0usize));
-    assert_eq!(
-        view.read_with(cx, |v, _| v.sound_menu.clone()),
-        Some(SoundMenu::Card("a".into()))
-    );
-    click(cx, h, ("sound", 1usize));
+    assert!(has(cx, h, "card-sound-0-popup"));
+    press(cx, h, "escape");
+    assert!(!has(cx, h, "card-sound-0-popup"));
+    click(cx, h, "card-sound-0-1");
     let second = view.read_with(cx, |v, _| v.sounds[1].file.clone());
     assert_eq!(saved(&s)[0]["soundFile"], json!(second));
-    assert!(!has(cx, h, "sound-options"));
+    assert!(!has(cx, h, "card-sound-0-popup"));
     // 들어 보기는 소리 출력이 없어도 문제없다
     click(cx, h, ("card-preview", 0usize));
 

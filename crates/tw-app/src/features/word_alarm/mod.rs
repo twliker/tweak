@@ -86,6 +86,30 @@ pub fn sound_list(device: &Map<String, Value>) -> Vec<SoundItem> {
 }
 
 /// 고른 알림음의 이름 (목록에 없으면 파일 이름)
+/// 소리 고르는 칸. 선택지 ID는 `{칸 ID}-{순서}`다.
+pub fn sound_select(
+    id: impl Into<gpui_kit::ElementId>,
+    sounds: &[SoundItem],
+    current: &str,
+    color: u32,
+    pick: impl Fn(&str, &mut Window, &mut App) + Clone + 'static,
+) -> crate::widgets::Select {
+    let id = id.into();
+    let mut select = crate::widgets::Select::new(id.clone())
+        .color(color)
+        .placeholder(sound_name(sounds, current));
+    for (i, s) in sounds.iter().enumerate() {
+        let (file, pick) = (s.file.clone(), pick.clone());
+        select = select.option(
+            gpui_kit::SharedString::from(format!("{id}-{i}")),
+            s.name.clone(),
+            s.file == current,
+            move |_, window, cx| pick(&file, window, cx),
+        );
+    }
+    select
+}
+
 pub fn sound_name(list: &[SoundItem], file: &str) -> String {
     list.iter()
         .find(|s| s.file == file)
@@ -205,7 +229,6 @@ pub struct WordAlarmView {
     pub sound: String,
     pub volume: u8,
     pub sounds: Vec<SoundItem>,
-    pub sound_open: bool,
     pub keyword: Entity<InputState>,
     pub volume_slider: Entity<SliderState>,
     pub rows: Vec<AlarmRow>,
@@ -275,7 +298,6 @@ impl WordAlarmView {
             sound,
             volume,
             sounds: sound_list(&device),
-            sound_open: false,
             keyword,
             volume_slider,
             rows: Vec::new(),
@@ -383,7 +405,6 @@ impl WordAlarmView {
 
     pub fn choose_sound(&mut self, file: &str, cx: &mut Context<Self>) {
         self.sound = file.to_string();
-        self.sound_open = false;
         self.set_device(SOUND_KEY, Value::from(file), cx);
         cx.notify();
     }

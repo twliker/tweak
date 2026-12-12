@@ -107,7 +107,7 @@ fn click(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) 
     let id = id.into();
     cx.update_window(h, |_, window, cx| {
         window.render_frame(cx);
-        window.click(id, cx);
+        crate::widgets::testing::click(window, id, cx);
     })
     .unwrap();
     cx.run_until_parked();
@@ -159,9 +159,9 @@ fn filters_and_missed_line(cx: &mut TestAppContext) {
     assert!(!has(cx, h, ("missed", 0usize)));
 
     click(cx, h, "filter");
-    assert!(has(cx, h, "filter-options"));
+    assert!(has(cx, h, "filter-popup"));
     click(cx, h, "filter-etc");
-    assert!(!has(cx, h, "filter-options"));
+    assert!(!has(cx, h, "filter-popup"));
     assert_eq!(ids(cx, &view), [1]);
     assert_eq!(
         memory.queries.borrow().last().cloned(),
@@ -223,7 +223,7 @@ fn clear_with_confirm_and_escape(cx: &mut TestAppContext) {
     // 목록 → 창 차례로 닫기
     click(cx, h, "filter");
     press(cx, h, "escape");
-    assert!(view.read_with(cx, |v, _| !v.filter_open));
+    assert!(!has(cx, h, "filter-popup"));
     press(cx, h, "escape");
     assert!(cx.update(|cx| !cx.global::<WindowRegistry>().is_open(ID)));
 }

@@ -10,7 +10,7 @@ use super::{AUTO_HIDE_CHOICES, MagicStoneView, SaveState};
 use crate::assets::asset_file;
 use crate::recording::{RecordingModel, now_ms};
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, icon, note, switch};
+use crate::widgets::{Select, button, card, icon, note, switch};
 use crate::window_frame::{WindowHeader, framed, window_header};
 
 type Cx<'a> = Context<'a, MagicStoneView>;
@@ -195,12 +195,13 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
             .test_support()
     });
     let age = broadcast_age(&state, now_ms());
-    let mut auto_hide = div().flex().gap(px(4.));
+    let mut auto_hide = Select::new("autohide").width(90.).height(28.);
     for m in AUTO_HIDE_CHOICES {
-        auto_hide = auto_hide.child(
-            button(sid("autohide", m), format!("{m}분"), view.auto_hide == m)
-                .on_click(cx.listener(move |this, _, _, cx| this.set_auto_hide(m, cx)))
-                .test_support(),
+        auto_hide = auto_hide.option(
+            sid("autohide", m),
+            format!("{m}분"),
+            view.auto_hide == m,
+            cx.listener(move |this, _, _, cx| this.set_auto_hide(m, cx)),
         );
     }
     card()

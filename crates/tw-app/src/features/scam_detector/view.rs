@@ -8,7 +8,7 @@ use tw_core::scam::{
 };
 
 use super::ScamDetectorView;
-use crate::features::word_alarm::sound_name;
+use crate::features::word_alarm::sound_select;
 use crate::scam_ai::server::ServerStatus;
 use crate::scam_ai::{Job, ScamAi};
 use crate::scam_board::{self, AiState, ScamBoard};
@@ -770,7 +770,7 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
 
 fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
     let current = scam_board::alert_sound(cx);
-    let name = sound_name(&view.sounds, &current);
+    let this = cx.weak_entity();
     let auto = scam_board::msger_log_dir(cx)
         .map(|p| p.to_string_lossy().into_owned())
         .unwrap_or_default();
@@ -836,24 +836,15 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                 .flex()
                 .gap(px(6.))
                 .child(
-                    div()
-                        .id("sound-select")
-                        .flex_1()
-                        .h(px(32.))
-                        .px(px(10.))
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .rounded(px(8.))
-                        .bg(alpha(tw::BLACK, 0.4))
-                        .border_1()
-                        .border_color(alpha(tw::WHITE, 0.1))
-                        .cursor_pointer()
-                        .text_size(px(12.))
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_sound_menu(cx)))
-                        .child(name)
-                        .child(icon("chevron-down", 14., tw::SLATE_400))
-                        .test_support(),
+                    div().flex_1().min_w_0().child(sound_select(
+                        "sound-select",
+                        &view.sounds,
+                        &current,
+                        ACCENT,
+                        move |file, _, cx| {
+                            let _ = this.update(cx, |v, cx| v.choose_sound(file.into(), cx));
+                        },
+                    )),
                 )
                 .child(
                     button("preview-sound", "미리듣기", false)
@@ -861,35 +852,6 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                         .test_support(),
                 ),
         )
-        .when(view.sound_menu, |d| {
-            d.child(
-                div()
-                    .id("sound-options")
-                    .flex()
-                    .flex_col()
-                    .max_h(px(200.))
-                    .overflow_y_scroll()
-                    .p(px(4.))
-                    .rounded(px(8.))
-                    .bg(rgb(0x111421))
-                    .children(view.sounds.iter().enumerate().map(|(i, s)| {
-                        let file = s.file.clone();
-                        div()
-                            .id(("sound-option", i))
-                            .px(px(8.))
-                            .py(px(4.))
-                            .rounded(px(6.))
-                            .cursor_pointer()
-                            .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
-                            .text_size(px(12.))
-                            .text_color(rgb(if s.file == current { ACCENT } else { tw::SLATE_300 }))
-                            .on_click(cx.listener(move |this, _, _, cx| this.choose_sound(file.clone(), cx)))
-                            .child(s.name.clone())
-                            .test_support()
-                    }))
-                    .test_support(),
-            )
-        })
 }
 
 fn tests_panel(cx: &mut Cx) -> Div {
@@ -943,8 +905,12 @@ pub fn render(
         .flex_col()
         .bg(crate::theme::panel_glass())
         .text_color(rgb(tw::SLATE_200))
-        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
+        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, cx| {
             if e.keystroke.key == "escape" {
+            if crate::widgets::close_select(window, cx) {
+                cx.stop_propagation();
+                return;
+            }
                 window.remove_window();
             }
         }))

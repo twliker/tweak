@@ -2,14 +2,12 @@
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use tw_core::alarm_history::{
-    FILTERS, count_text, empty_state, filter_label, kind_of, ko_datetime, missed_line,
-};
+use tw_core::alarm_history::{FILTERS, count_text, empty_state, kind_of, ko_datetime, missed_line};
 use tw_core::local_time::to_local;
 
 use super::{AlarmHistoryView, AlarmItem};
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{Select, icon};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, AlarmHistoryView>;
@@ -19,39 +17,18 @@ fn header() -> WindowHeader {
 }
 
 fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
-    let current = view.filter;
-    let menu = view.filter_open.then(|| {
-        let options = div()
-            .id("filter-options")
-            .occlude()
-            .absolute()
-            .top(px(36.))
-            .left_0()
-            .w(px(180.))
-            .p(px(4.))
-            .rounded(px(10.))
-            .bg(rgb(0x111421))
-            .border_1()
-            .border_color(alpha(tw::WHITE, 0.12))
-            .shadow_lg()
-            .children(FILTERS.iter().map(|&(value, label)| {
-                let on = value == current;
-                div()
-                    .id(SharedString::from(format!("filter-{value}")))
-                    .px(px(10.))
-                    .py(px(6.))
-                    .rounded(px(6.))
-                    .cursor_pointer()
-                    .text_size(px(12.))
-                    .when(on, |d| d.bg(alpha(tw::AMBER_400, 0.25)))
-                    .when(!on, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.08))))
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_filter(value, cx)))
-                    .child(label)
-                    .test_support()
-            }))
-            .test_support();
-        deferred(options).with_priority(1)
-    });
+    let mut filter = Select::new("filter")
+        .color(tw::AMBER_500)
+        .width(150.)
+        .height(32.);
+    for (value, label) in FILTERS {
+        filter = filter.option(
+            SharedString::from(format!("filter-{value}")),
+            label,
+            value == view.filter,
+            cx.listener(move |this, _, _, cx| this.set_filter(value, cx)),
+        );
+    }
     let can_clear = view.has_any && !view.clearing;
     div()
         .flex()
@@ -59,31 +36,7 @@ fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
         .gap(px(8.))
         .px(px(16.))
         .py(px(10.))
-        .child(
-            div()
-                .relative()
-                .child(
-                    div()
-                        .id("filter")
-                        .h(px(32.))
-                        .px(px(10.))
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .rounded(px(8.))
-                        .bg(alpha(tw::BLACK, 0.35))
-                        .border_1()
-                        .border_color(alpha(tw::WHITE, 0.1))
-                        .cursor_pointer()
-                        .text_size(px(12.))
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_filter_menu(cx)))
-                        .child(icon("list-filter", 14., tw::SLATE_400))
-                        .child(filter_label(current))
-                        .child(icon("chevron-down", 14., tw::SLATE_400))
-                        .test_support(),
-                )
-                .children(menu),
-        )
+        .child(filter)
         .child(div().flex_1())
         .child(
             div()
@@ -322,9 +275,7 @@ pub fn render(
             if e.keystroke.key != "escape" {
                 return;
             }
-            if this.filter_open {
-                this.filter_open = false;
-                cx.notify();
+            if crate::widgets::close_select(window, cx) {
             } else if this.confirm {
                 this.cancel_clear(cx);
             } else {

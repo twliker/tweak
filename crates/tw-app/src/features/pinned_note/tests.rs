@@ -127,7 +127,7 @@ fn click(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) 
     let id = id.into();
     cx.update_window(h, |_, window, cx| {
         window.render_frame(cx);
-        window.click(id, cx);
+        crate::widgets::testing::click(window, id, cx);
     })
     .unwrap();
     cx.run_until_parked();
@@ -204,9 +204,9 @@ fn edits_and_saves(cx: &mut TestAppContext) {
     type_text(cx, h, &state, "오늘 목표\n도핑 체크");
     click(cx, h, "enabled");
     click(cx, h, "font-size");
-    assert!(has(cx, h, "font-options"));
+    assert!(has(cx, h, "font-size-popup"));
     click(cx, h, ("font", 18usize));
-    assert!(!has(cx, h, "font-options"));
+    assert!(!has(cx, h, "font-size-popup"));
     click(cx, h, "background");
     // 배경을 끄면 미리보기에 제목 줄이 없다
     assert!(!has(cx, h, "note-heading"));

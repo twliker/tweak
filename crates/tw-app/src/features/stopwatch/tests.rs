@@ -246,7 +246,7 @@ fn click(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) 
     let id = id.into();
     cx.update_window(h, |_, window, cx| {
         window.render_frame(cx);
-        window.click(id, cx);
+        crate::widgets::testing::click(window, id, cx);
     })
     .unwrap();
     cx.run_until_parked();
@@ -411,17 +411,17 @@ fn edits_records(cx: &mut TestAppContext) {
 
     // 계열을 바꾸면 남은 값으로 다시 셈한다
     click(cx, h, ("series", 0usize));
-    assert!(has(cx, h, "series-options"));
-    click(cx, h, ("series-opt", 3usize));
+    assert!(has(cx, h, "series-0-popup"));
+    click(cx, h, "series-0-3");
     let r = s.memory.rows.borrow()[0].record.clone();
     let expect = calc::recalculated(&base, Some("magatk"), None, None, &effects).unwrap();
     assert_eq!(
         (r.series.as_str(), r.coefficient),
         ("magatk", expect.coefficient)
     );
-    assert!(!has(cx, h, "series-options"));
+    assert!(!has(cx, h, "series-0-popup"));
     click(cx, h, ("core", 0usize));
-    click(cx, h, ("core-opt", 4usize));
+    click(cx, h, "core-0-4");
     assert_eq!(s.memory.rows.borrow()[0].record.core_master, "none");
 
     // 상세 스탯
@@ -440,7 +440,7 @@ fn edits_records(cx: &mut TestAppContext) {
     assert_eq!(view.read_with(cx, |v, _| v.records.len()), 2);
     // 주인이 지워진 예전 기록은 도핑을 몰라 다시 셈하지 않는다
     click(cx, h, ("core", 0usize));
-    click(cx, h, ("core-opt", 0usize));
+    click(cx, h, "core-0-0");
     assert_eq!(error(cx, &view).as_deref(), Some(NO_OWNER));
     assert_eq!(
         s.memory.rows.borrow()[1].record.core_master,
@@ -448,7 +448,7 @@ fn edits_records(cx: &mut TestAppContext) {
     );
     // 주인 없는 기록은 다시 셈한다
     click(cx, h, ("series", 1usize));
-    click(cx, h, ("series-opt", 5usize));
+    click(cx, h, "series-1-5");
     assert_eq!(s.memory.rows.borrow()[2].record.series, "magdef");
     assert_eq!(error(cx, &view), None);
 

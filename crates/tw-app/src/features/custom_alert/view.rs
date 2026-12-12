@@ -6,8 +6,8 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::custom_alert::{CustomAlert, Kind, OFFSETS, offset_label};
 
-use super::{CustomAlertView, SoundMenu};
-use crate::features::word_alarm::{SoundItem, sound_name};
+use super::{CustomAlertView, SoundTarget};
+use crate::features::word_alarm::sound_select;
 use crate::theme::{alpha, tw};
 use crate::widgets::{icon, switch};
 use crate::window_frame::{WindowHeader, window_header};
@@ -75,81 +75,27 @@ fn input_box(input: &Entity<InputState>) -> Div {
         .child(Input::new(input).appearance(false))
 }
 
-/// 소리 고르기 칸과 (열려 있으면) 목록. 목록은 아래 카드보다 위에 그리고 누르기를 막는다.
+/// 소리 고르기 칸
 fn sound_picker(
     id: impl Into<ElementId>,
-    menu: SoundMenu,
+    target: SoundTarget,
     current: &str,
     view: &CustomAlertView,
     cx: &mut Cx,
 ) -> Div {
-    let open = view.sound_menu.as_ref() == Some(&menu);
-    let sounds: Vec<SoundItem> = view.sounds.clone();
-    let name = sound_name(&sounds, current);
-    let current = current.to_string();
-    div()
-        .relative()
-        .flex_1()
-        .min_w_0()
-        .child(
-            div()
-                .id(id)
-                .h(px(40.))
-                .px(px(12.))
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(6.))
-                .rounded(px(12.))
-                .bg(alpha(tw::BLACK, 0.4))
-                .border_1()
-                .border_color(alpha(tw::WHITE, 0.1))
-                .cursor_pointer()
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_300))
-                .on_click(
-                    cx.listener(move |this, _, _, cx| this.toggle_sound_menu(menu.clone(), cx)),
-                )
-                .child(div().truncate().child(name))
-                .child(icon("chevron-down", 14., tw::SLATE_400))
-                .test_support(),
+    let this = cx.weak_entity();
+    div().flex_1().min_w_0().child(
+        sound_select(
+            id,
+            &view.sounds,
+            current,
+            tw::PINK_500,
+            move |file, _, cx| {
+                let _ = this.update(cx, |v, cx| v.choose_sound(&target, file, cx));
+            },
         )
-        .when(open, |d| {
-            let options = div()
-                .id("sound-options")
-                .occlude()
-                .absolute()
-                .top(px(44.))
-                .left_0()
-                .w(px(240.))
-                .max_h(px(240.))
-                .overflow_y_scroll()
-                .p(px(4.))
-                .rounded(px(12.))
-                .bg(rgb(0x111421))
-                .border_1()
-                .border_color(alpha(tw::PINK_500, 0.35))
-                .shadow_lg()
-                .children(sounds.into_iter().enumerate().map(|(i, s)| {
-                    let on = s.file == current;
-                    let file = s.file.clone();
-                    div()
-                        .id(("sound", i))
-                        .px(px(10.))
-                        .py(px(7.))
-                        .rounded(px(8.))
-                        .cursor_pointer()
-                        .text_size(px(12.))
-                        .when(on, |d| d.bg(alpha(tw::PINK_500, 0.5)))
-                        .when(!on, |d| d.hover(|s| s.bg(alpha(tw::PINK_500, 0.18))))
-                        .on_click(cx.listener(move |this, _, _, cx| this.choose_sound(&file, cx)))
-                        .child(s.name)
-                        .test_support()
-                }))
-                .test_support();
-            d.child(deferred(options).with_priority(1))
-        })
+        .height(40.),
+    )
 }
 
 fn play_button(id: impl Into<ElementId>) -> Stateful<Div> {
@@ -268,7 +214,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
         .gap(px(6.))
         .child(sound_picker(
             "form-sound",
-            SoundMenu::Form,
+            SoundTarget::Form,
             &draft.sound,
             view,
             cx,
@@ -567,7 +513,7 @@ fn card(
                 .border_color(alpha(tw::WHITE, 0.05))
                 .child(sound_picker(
                     ("card-sound", index),
-                    SoundMenu::Card(id),
+                    SoundTarget::Card(id),
                     &sound,
                     view,
                     cx,
@@ -700,11 +646,12 @@ pub fn render(view: &mut CustomAlertView, _: &mut Window, cx: &mut Cx) -> impl I
             if e.keystroke.key != "escape" {
                 return;
             }
+            if crate::widgets::close_select(window, cx) {
+                cx.stop_propagation();
+                return;
+            }
             // 열린 목록 → 확인 창 → 편집 칸 → 창 차례로 닫는다.
-            if this.sound_menu.is_some() {
-                this.sound_menu = None;
-                cx.notify();
-            } else if this.confirm_remove.is_some() {
+            if this.confirm_remove.is_some() {
                 this.cancel_remove(cx);
             } else if this.form.is_some() {
                 this.cancel_form(cx);

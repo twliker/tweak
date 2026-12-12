@@ -6,7 +6,7 @@ use gpui_kit::*;
 use tw_core::field_boss::{BOSSES, OFFSETS, TimeTag, entry_minutes, times_of};
 
 use super::FieldBossView;
-use crate::features::word_alarm::sound_name;
+use crate::features::word_alarm::sound_select;
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
 use crate::widgets::{icon, switch};
@@ -285,70 +285,19 @@ fn time_tag(
 }
 
 fn sound_picker(index: usize, name: &'static str, view: &FieldBossView, cx: &mut Cx) -> Div {
-    let current = view.settings.boss(name).sound;
-    let open = view.sound_menu.as_deref() == Some(name);
-    let sounds = view.sounds.clone();
-    let label = sound_name(&sounds, &current);
-    div()
-        .relative()
-        .flex_1()
-        .min_w_0()
-        .child(
-            div()
-                .id(("sound-select", index))
-                .h(px(38.))
-                .px(px(12.))
-                .flex()
-                .items_center()
-                .justify_between()
-                .rounded(px(12.))
-                .bg(alpha(tw::BLACK, 0.4))
-                .border_1()
-                .border_color(alpha(tw::WHITE, 0.05))
-                .cursor_pointer()
-                .text_size(px(11.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_300))
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle_sound_menu(name, cx)))
-                .child(div().truncate().child(label))
-                .child(icon("chevron-down", 14., tw::SLATE_400))
-                .test_support(),
+    let this = cx.weak_entity();
+    div().flex_1().min_w_0().child(
+        sound_select(
+            ("sound-select", index),
+            &view.sounds,
+            &view.settings.boss(name).sound,
+            tw::RED_500,
+            move |file, _, cx| {
+                let _ = this.update(cx, |v, cx| v.choose_sound(name, file, cx));
+            },
         )
-        .when(open, |d| {
-            let options = div()
-                .id("sound-options")
-                .occlude()
-                .absolute()
-                .top(px(42.))
-                .left_0()
-                .w(px(240.))
-                .max_h(px(240.))
-                .overflow_y_scroll()
-                .p(px(4.))
-                .rounded(px(12.))
-                .bg(rgb(0x111421))
-                .border_1()
-                .border_color(alpha(tw::RED_500, 0.35))
-                .shadow_lg()
-                .children(sounds.into_iter().enumerate().map(|(i, s)| {
-                    let on = s.file == current;
-                    let file = s.file.clone();
-                    div()
-                        .id(("sound", i))
-                        .px(px(10.))
-                        .py(px(7.))
-                        .rounded(px(8.))
-                        .cursor_pointer()
-                        .text_size(px(12.))
-                        .when(on, |d| d.bg(alpha(tw::RED_500, 0.5)))
-                        .when(!on, |d| d.hover(|s| s.bg(alpha(tw::RED_500, 0.18))))
-                        .on_click(cx.listener(move |this, _, _, cx| this.choose_sound(&file, cx)))
-                        .child(s.name)
-                        .test_support()
-                }))
-                .test_support();
-            d.child(deferred(options).with_priority(1))
-        })
+        .height(38.),
+    )
 }
 
 fn boss_card(
@@ -499,17 +448,15 @@ pub fn render(
         .flex_col()
         .bg(crate::theme::panel_glass())
         .text_color(rgb(tw::SLATE_200))
-        .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, cx| {
             if e.keystroke.key != "escape" {
                 return;
             }
-            if this.sound_menu.is_some() {
-                this.sound_menu = None;
-                cx.notify();
+            if crate::widgets::close_select(window, cx) {
                 cx.stop_propagation();
-            } else {
-                window.remove_window();
+                return;
             }
+            window.remove_window();
         }))
         .child(header())
         .child(

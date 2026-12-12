@@ -186,7 +186,7 @@ fn click(cx: &mut TestAppContext, handle: WindowHandle<MagicStoneView>, ids: &[&
     cx.update_window(handle.into(), |_, window, cx| {
         for id in ids {
             window.render_frame(cx);
-            window.click(SharedString::from(id.to_string()), cx);
+            crate::widgets::testing::click(window, SharedString::from(id.to_string()), cx);
         }
         window.render_frame(cx);
     })

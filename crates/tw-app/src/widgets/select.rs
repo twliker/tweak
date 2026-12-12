@@ -26,6 +26,7 @@ pub struct Select {
     color: u32,
     text: u32,
     width: Option<f32>,
+    height: f32,
     disabled: bool,
     placeholder: SharedString,
 }
@@ -46,6 +47,7 @@ impl Select {
             color: tw::PURPLE_500,
             text: tw::SLATE_100,
             width: None,
+            height: 34.,
             disabled: false,
             placeholder: "선택".into(),
         }
@@ -86,6 +88,11 @@ impl Select {
         self
     }
 
+    pub fn height(mut self, height: f32) -> Self {
+        self.height = height;
+        self
+    }
+
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
         self
@@ -95,6 +102,27 @@ impl Select {
         self.placeholder = text.into();
         self
     }
+}
+
+/// 지금 펼쳐진 고르기 칸과 그 창. 창이 Esc를 먼저 받으므로 [`close_select`]로 알려 준다.
+struct OpenSelect(WindowId, WeakEntity<SelectState>);
+impl Global for OpenSelect {}
+
+/// 이 창에 펼쳐진 고르기 칸이 있으면 접는다. 접었으면 `true`.
+pub fn close_select(window: &Window, cx: &mut App) -> bool {
+    let here = window.window_handle().window_id();
+    let Some(state) = cx
+        .try_global::<OpenSelect>()
+        .filter(|o| o.0 == here)
+        .and_then(|o| o.1.upgrade())
+    else {
+        return false;
+    };
+    state.update(cx, |s, cx| {
+        let open = std::mem::take(&mut s.open);
+        cx.notify();
+        open
+    })
 }
 
 fn popup_id(id: &ElementId) -> SharedString {
@@ -245,6 +273,8 @@ impl RenderOnce for Select {
                     handled
                 });
                 if handled {
+                    let id = window.window_handle().window_id();
+                    cx.set_global(OpenSelect(id, state.downgrade()));
                     cx.stop_propagation();
                 }
                 if let Some(pick) = picked {
@@ -257,7 +287,7 @@ impl RenderOnce for Select {
         div()
             .id(self.id)
             .relative()
-            .h(px(34.))
+            .h(px(self.height))
             .px(px(10.))
             .flex()
             .items_center()
@@ -283,11 +313,13 @@ impl RenderOnce for Select {
                 d.cursor_pointer()
                     .track_focus(&focus)
                     .on_key_down(on_key)
-                    .on_click(move |e, _, cx| {
+                    .on_click(move |e, window, cx| {
                         // 키보드는 위에서 처리한다.
                         if matches!(e, ClickEvent::Keyboard(_)) {
                             return;
                         }
+                        let id = window.window_handle().window_id();
+                        cx.set_global(OpenSelect(id, toggle.downgrade()));
                         toggle.update(cx, |s, cx| {
                             s.open = !s.open;
                             s.cursor = start;

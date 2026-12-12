@@ -216,7 +216,7 @@ fn click(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) 
             cx,
         );
         window.render_frame(cx);
-        window.click(id, cx);
+        crate::widgets::testing::click(window, id, cx);
     })
     .unwrap();
     cx.run_until_parked();
@@ -360,14 +360,9 @@ fn test_cases_use_mock_verdicts_and_alert_once(cx: &mut TestAppContext) {
 
     // 주의 판정과 소리 고르기
     click_low(cx, h, "sound-select");
-    assert!(has(cx, h, "sound-options"));
-    let view = window(cx).unwrap().1;
-    view.update(cx, |v, cx| {
-        let file = v.sounds[1].file.clone();
-        v.choose_sound(file, cx);
-    });
-    cx.run_until_parked();
-    assert!(!has(cx, h, "sound-options"));
+    assert!(has(cx, h, "sound-select-popup"));
+    click(cx, h, "sound-select-1");
+    assert!(!has(cx, h, "sound-select-popup"));
     let chosen = device(cx, tw_core::scam::SOUND_KEY).unwrap();
     assert_ne!(chosen, json!("orb.mp3"));
     click_low(cx, h, "test-suspicious");

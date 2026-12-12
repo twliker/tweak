@@ -99,7 +99,6 @@ impl Feature for AlarmHistoryFeature {
 pub struct AlarmHistoryView {
     /// 고른 종류 값 (`all`, `boss` …)
     pub filter: &'static str,
-    pub filter_open: bool,
     pub items: Vec<AlarmItem>,
     /// 종류와 관계없이 기록이 하나라도 있는지
     pub has_any: bool,
@@ -131,7 +130,6 @@ impl AlarmHistoryView {
         focus.focus(window, cx);
         let mut view = Self {
             filter: "all",
-            filter_open: false,
             items: Vec::new(),
             has_any: false,
             status: None,
@@ -173,14 +171,8 @@ impl AlarmHistoryView {
         cx.notify();
     }
 
-    pub fn toggle_filter_menu(&mut self, cx: &mut Context<Self>) {
-        self.filter_open = !self.filter_open;
-        cx.notify();
-    }
-
     pub fn set_filter(&mut self, value: &'static str, cx: &mut Context<Self>) {
         self.filter = value;
-        self.filter_open = false;
         self.refresh(cx);
     }
 

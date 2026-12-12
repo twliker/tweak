@@ -8,7 +8,7 @@ use tw_core::tools::qte::{ACHIEVEMENTS, Hit, Mode, Overlay, PRACTICE_SPEEDS, Rou
 
 use super::QteView;
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{Select, icon};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, QteView>;
@@ -275,38 +275,19 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
     let mut controls = div().flex().items_center().gap(px(8.)).w(px(STAGE + 120.));
     if g.mode == Mode::Practice {
         let enabled = g.speed_enabled();
-        controls = controls.child(
-            div()
-                .flex()
-                .gap(px(4.))
-                .children(PRACTICE_SPEEDS.iter().map(|&(ms, label)| {
-                    let active = g.practice_speed == ms;
-                    div()
-                        .id(sid("speed", ms as u32))
-                        .px(px(8.))
-                        .py(px(6.))
-                        .rounded(px(7.))
-                        .border_1()
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::BOLD)
-                        .when(active, |d| {
-                            d.border_color(alpha(tw::CYAN_400, 0.4))
-                                .text_color(rgb(tw::CYAN_400))
-                                .bg(alpha(tw::CYAN_400, 0.08))
-                        })
-                        .when(!active, |d| {
-                            d.border_color(alpha(tw::WHITE, 0.1))
-                                .text_color(rgb(tw::SLATE_400))
-                        })
-                        .when(!enabled, |d| d.opacity(0.45))
-                        .when(enabled, |d| {
-                            d.cursor_pointer()
-                                .on_click(cx.listener(move |this, _, _, cx| this.set_speed(ms, cx)))
-                        })
-                        .child(label)
-                        .test_support()
-                })),
-        );
+        let mut speed = Select::new("practice-speed")
+            .color(tw::CYAN_500)
+            .width(130.)
+            .disabled(!enabled);
+        for (ms, label) in PRACTICE_SPEEDS {
+            speed = speed.option(
+                sid("speed", ms as u32),
+                label,
+                g.practice_speed == ms,
+                cx.listener(move |this, _, _, cx| this.set_speed(ms, cx)),
+            );
+        }
+        controls = controls.child(speed);
     }
     controls = controls.child(if running {
         div()

@@ -131,8 +131,6 @@ pub struct FieldBossView {
     pub sounds: Vec<SoundItem>,
     pub volume: u8,
     pub volume_slider: Entity<SliderState>,
-    /// 소리 목록이 열린 보스
-    pub sound_menu: Option<String>,
     /// 오늘 처치 기록 (내용 → 기록)
     pub killed: HashMap<String, Killed>,
     pub target_choice: Option<String>,
@@ -186,7 +184,6 @@ impl FieldBossView {
             sounds: sound_list(&DeviceSettings::values(cx)),
             volume,
             volume_slider,
-            sound_menu: None,
             killed: HashMap::new(),
             target_choice: None,
             saving: false,
@@ -282,19 +279,8 @@ impl FieldBossView {
         self.save(ENTRY_KEY, entry.into(), cx);
     }
 
-    pub fn toggle_sound_menu(&mut self, name: &str, cx: &mut Context<Self>) {
-        self.sound_menu = if self.sound_menu.as_deref() == Some(name) {
-            None
-        } else {
-            Some(name.to_string())
-        };
-        cx.notify();
-    }
-
-    pub fn choose_sound(&mut self, file: &str, cx: &mut Context<Self>) {
-        if let Some(name) = self.sound_menu.take() {
-            self.update_boss(&name, "soundFile", file.into(), cx);
-        }
+    pub fn choose_sound(&mut self, name: &str, file: &str, cx: &mut Context<Self>) {
+        self.update_boss(name, "soundFile", file.into(), cx);
         cx.notify();
     }
 

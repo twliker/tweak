@@ -231,7 +231,7 @@ fn click(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) 
     let id = id.into();
     cx.update_window(h, |_, window, cx| {
         window.render_frame(cx);
-        window.click(id, cx);
+        crate::widgets::testing::click(window, id, cx);
     })
     .unwrap();
     cx.run_until_parked();
@@ -330,11 +330,8 @@ fn global_and_boss_settings_save(cx: &mut TestAppContext) {
 
     // 보스별 소리
     click(cx, h, ("sound-select", 0usize));
-    assert_eq!(
-        view.read_with(cx, |v, _| v.sound_menu.clone()),
-        Some("골론".into())
-    );
-    click(cx, h, ("sound", 1usize));
+    assert!(has(cx, h, "sound-select-0-popup"));
+    click(cx, h, "sound-select-0-1");
     let second = view.read_with(cx, |v, _| v.sounds[1].file.clone());
     assert_eq!(last_saved(&s).1["골론"]["soundFile"], json!(second));
     assert_eq!(last_saved(&s).1["골론"]["memo"], "남김");
@@ -359,7 +356,7 @@ fn global_and_boss_settings_save(cx: &mut TestAppContext) {
     // Esc: 소리 목록 → 창
     click(cx, h, ("sound-select", 0usize));
     press(cx, h, "escape");
-    assert!(view.read_with(cx, |v, _| v.sound_menu.is_none()));
+    assert!(!has(cx, h, "sound-select-0-popup"));
     press(cx, h, "escape");
     assert!(cx.update(|cx| !cx.global::<WindowRegistry>().is_open(ID)));
 }

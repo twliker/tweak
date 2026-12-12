@@ -339,18 +339,9 @@ impl Feature for StopwatchFeature {
     }
 }
 
-/// 표에서 연 고르기 목록
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Menu {
-    Filter,
-    Series(i64),
-    Core(i64),
-}
-
 pub struct StopwatchView {
     pub guide_open: bool,
     pub filter: RecordFilter,
-    pub menu: Option<Menu>,
     pub records: Vec<TimerRecord>,
     pub error: Option<SharedString>,
     /// 제목을 고치는 기록과 입력 칸
@@ -397,7 +388,6 @@ impl StopwatchView {
         let mut view = Self {
             guide_open: false,
             filter: RecordFilter::Current,
-            menu: None,
             records: Vec::new(),
             error: None,
             editing: None,
@@ -464,18 +454,8 @@ impl StopwatchView {
         cx.notify();
     }
 
-    pub fn open_menu(&mut self, menu: Menu, cx: &mut Context<Self>) {
-        self.menu = if self.menu == Some(menu) {
-            None
-        } else {
-            Some(menu)
-        };
-        cx.notify();
-    }
-
     pub fn set_filter(&mut self, filter: RecordFilter, cx: &mut Context<Self>) {
         self.filter = filter;
-        self.menu = None;
         self.refresh(cx);
     }
 
@@ -494,7 +474,6 @@ impl StopwatchView {
         core: Option<&str>,
         cx: &mut Context<Self>,
     ) {
-        self.menu = None;
         let result = mutate(
             id,
             Mutation::Recalculate {
@@ -580,9 +559,7 @@ impl StopwatchView {
     pub fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.editing.is_some() {
             self.cancel_edit(window, cx);
-        } else if self.menu.is_some() {
-            self.menu = None;
-            cx.notify();
+        } else if crate::widgets::close_select(window, cx) {
         } else if self.confirm_delete.is_some() {
             self.cancel_delete(cx);
         } else {

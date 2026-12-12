@@ -9,7 +9,7 @@ use tw_core::word_alarm::{
     DELETE_ALL, DELETE_ONE, GUIDE, NO_CONTEXT, NO_HISTORY, NO_KEYWORDS, context_time, row_time,
 };
 
-use super::{AlarmRow, Confirm, ContextRow, WordAlarmView, sound_name};
+use super::{AlarmRow, Confirm, ContextRow, WordAlarmView, sound_select};
 use crate::theme::{alpha, tw};
 use crate::widgets::{icon, switch};
 use crate::window_frame::{WindowHeader, window_header};
@@ -262,75 +262,19 @@ fn keywords(view: &WordAlarmView, cx: &mut Cx) -> Div {
 }
 
 fn sound(view: &WordAlarmView, cx: &mut Cx) -> Div {
-    let name = sound_name(&view.sounds, &view.sound);
-    let picker = div()
-        .relative()
-        .flex_1()
-        .child(
-            div()
-                .id("sound-select")
-                .h(px(40.))
-                .px(px(12.))
-                .flex()
-                .items_center()
-                .justify_between()
-                .rounded(px(12.))
-                .bg(alpha(tw::BLACK, 0.4))
-                .border_1()
-                .border_color(alpha(tw::WHITE, 0.1))
-                .cursor_pointer()
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.sound_open = !this.sound_open;
-                    cx.notify();
-                }))
-                .child(name)
-                .child(icon("chevron-down", 14., tw::SLATE_400))
-                .test_support(),
+    let this = cx.weak_entity();
+    let picker = div().flex_1().min_w_0().child(
+        sound_select(
+            "sound-select",
+            &view.sounds,
+            &view.sound,
+            tw::INDIGO_500,
+            move |file, _, cx| {
+                let _ = this.update(cx, |v, cx| v.choose_sound(file, cx));
+            },
         )
-        .when(view.sound_open, |d| {
-            // 아래 카드보다 위에 그리고 누르게 한다.
-            d.child(
-                deferred(
-                    div()
-                        .id("sound-options")
-                        .occlude()
-                        .absolute()
-                        .top(px(44.))
-                        .left_0()
-                        .right_0()
-                        .max_h(px(220.))
-                        .overflow_y_scroll()
-                        .p(px(4.))
-                        .rounded(px(12.))
-                        .bg(rgb(0x111421))
-                        .border_1()
-                        .border_color(alpha(tw::INDIGO_400, 0.35))
-                        .shadow_lg()
-                        .children(view.sounds.iter().enumerate().map(|(i, s)| {
-                            let file = s.file.clone();
-                            let on = s.file == view.sound;
-                            div()
-                                .id(("sound", i))
-                                .px(px(10.))
-                                .py(px(7.))
-                                .rounded(px(8.))
-                                .cursor_pointer()
-                                .text_size(px(12.))
-                                .when(on, |d| d.bg(rgb(tw::INDIGO_600)))
-                                .when(!on, |d| d.hover(|s| s.bg(alpha(tw::INDIGO_400, 0.18))))
-                                .on_click(
-                                    cx.listener(move |this, _, _, cx| this.choose_sound(&file, cx)),
-                                )
-                                .child(s.name.clone())
-                                .test_support()
-                        }))
-                        .test_support(),
-                )
-                .with_priority(1),
-            )
-        });
+        .height(40.),
+    );
     card()
         .child(label("volume-2", "알림음 및 사운드 설정"))
         .child(
@@ -688,12 +632,12 @@ pub fn render(
         .text_color(rgb(tw::SLATE_200))
         .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
             if e.keystroke.key == "escape" {
+                if crate::widgets::close_select(window, cx) {
+                    cx.stop_propagation();
+                    return;
+                }
                 if this.confirm.is_some() {
                     this.confirm_cancel(cx);
-                    cx.stop_propagation();
-                } else if this.sound_open {
-                    this.sound_open = false;
-                    cx.notify();
                     cx.stop_propagation();
                 } else {
                     window.remove_window();
