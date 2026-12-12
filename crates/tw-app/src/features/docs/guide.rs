@@ -9,6 +9,7 @@ use super::{GUIDE_TITLE, follow_link, guide_text, state};
 use crate::app_settings::AppSettings;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, GuideView>;
 
@@ -20,10 +21,7 @@ pub fn open(cx: &mut App) -> Result<AnyWindowHandle> {
             origin: point(px(160.), px(70.)),
             size: size(px(870.), px(720.)),
         })),
-        titlebar: Some(TitlebarOptions {
-            title: Some(GUIDE_TITLE.into()),
-            ..Default::default()
-        }),
+        titlebar: crate::window_frame::titlebar(GUIDE_TITLE),
         is_resizable: false,
         ..Default::default()
     };
@@ -126,47 +124,11 @@ fn nav_button(id: &'static str, label: &str, icon_name: &str, primary: bool) -> 
         .child(label.to_string())
 }
 
-fn header(cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(
-            div()
-                .size(px(34.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .bg(alpha(tw::VIOLET_500, 0.12))
-                .border_1()
-                .border_color(alpha(tw::VIOLET_500, 0.25))
-                .child(icon("book-open", 18., tw::VIOLET_300)),
-        )
-        .child(
-            div()
-                .flex_1()
-                .text_size(px(15.))
-                .font_weight(FontWeight::BLACK)
-                .child(GUIDE_TITLE),
-        )
-        .child(
-            div()
-                .id("close")
-                .p(px(5.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .child(icon("x", 17., tw::SLATE_400))
-                .test_support(),
-        )
+fn header() -> WindowHeader {
+    window_header("sparkles", tw::VIOLET_500, tw::VIOLET_400, GUIDE_TITLE)
+        .bare(22.)
+        .title_size(18.)
+        .title_color(tw::SLATE_300)
 }
 
 fn page_list(view: &GuideView, cx: &mut Cx) -> Div {
@@ -229,7 +191,7 @@ fn content(view: &GuideView, cx: &mut Cx) -> AnyElement {
             div()
                 .id("page-title")
                 .text_size(px(19.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_100))
                 .child(page.title.clone())
                 .test_support(),
@@ -271,7 +233,7 @@ fn footer(view: &GuideView, cx: &mut Cx) -> Div {
         .child(
             div()
                 .flex_1()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_500))
                 .child(format!("※ {REOPEN_NOTE}")),
         )
@@ -309,7 +271,7 @@ impl Render for GuideView {
                     window.remove_window();
                 }
             }))
-            .child(header(cx))
+            .child(header())
             .child(
                 div()
                     .flex_1()

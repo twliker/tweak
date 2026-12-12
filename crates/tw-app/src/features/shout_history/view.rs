@@ -8,65 +8,23 @@ use tw_core::shout_history::{COPIED, KINDS, NOTICE, Shout, empty_text, highlight
 use super::ShoutHistoryView;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, header_button, window_header};
 
 type Cx<'a> = Context<'a, ShoutHistoryView>;
 
-fn icon_button(id: &'static str, name: &str) -> Stateful<Div> {
-    div()
-        .id(id)
-        .p(px(5.))
-        .rounded(px(6.))
-        .cursor_pointer()
-        .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-        .child(icon(name, 16., tw::SLATE_400))
-}
-
-fn header(cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(
-            div()
-                .p(px(6.))
-                .rounded(px(8.))
-                .bg(alpha(tw::SKY_400, 0.1))
-                .border_1()
-                .border_color(alpha(tw::SKY_400, 0.2))
-                .child(icon("message-square-more", 18., tw::SKY_400)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("외치기 히스토리"),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(rgb(tw::SLATE_500))
-                        .child("최근 24시간 기록"),
-                ),
-        )
-        .child(div().flex_1())
-        .child(
-            icon_button("refresh", "refresh-cw")
-                .on_click(cx.listener(|this, _, _, cx| this.reload(cx)))
-                .test_support(),
-        )
-        .child(
-            icon_button("close", "x")
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .test_support(),
-        )
+fn header(cx: &mut Cx) -> WindowHeader {
+    window_header(
+        "message-square-more",
+        tw::SKY_500,
+        tw::SKY_400,
+        "외치기 히스토리",
+    )
+    .sub("최근 24시간 기록")
+    .action(
+        header_button("refresh", "refresh-cw", 16., tw::SLATE_400)
+            .on_click(cx.listener(|this, _, _, cx| this.reload(cx)))
+            .test_support(),
+    )
 }
 
 fn search_bar(view: &ShoutHistoryView) -> Div {
@@ -237,7 +195,7 @@ fn empty(query: &str) -> impl IntoElement + use<> {
         .child(
             div()
                 .text_size(px(14.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .italic()
                 .child(title),
         )

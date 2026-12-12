@@ -183,6 +183,9 @@ fn edits_and_saves(cx: &mut TestAppContext) {
         Target::Feature(ID)
     );
     let (h, view) = open(cx);
+    // 처음 크기에서는 모양 설정이 아래로 스크롤된다.
+    cx.simulate_window_resize(h, gpui_kit::size(gpui_kit::px(520.), gpui_kit::px(800.)));
+    cx.run_until_parked();
     assert_eq!(value(cx, &view), "기존 메모");
     assert!(!view.read_with(cx, |v, cx| v.dirty(cx)));
     // 기본 모양: 꺼짐, 14px, 흰색, 배경 켬

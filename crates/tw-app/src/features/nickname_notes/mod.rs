@@ -42,10 +42,7 @@ impl Feature for NicknameNotesFeature {
                 origin: point(px(320.), px(160.)),
                 size: size(px(420.), px(480.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("닉네임 메모".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("닉네임 메모"),
             ..Default::default()
         };
         let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {

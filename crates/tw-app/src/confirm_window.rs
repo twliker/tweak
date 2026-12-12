@@ -31,10 +31,7 @@ pub fn open(
             size(px(440.), px(230.)),
             cx,
         ))),
-        titlebar: Some(TitlebarOptions {
-            title: Some(dialog.title.into()),
-            ..Default::default()
-        }),
+        titlebar: crate::window_frame::titlebar(dialog.title),
         is_resizable: false,
         ..Default::default()
     };
@@ -105,8 +102,10 @@ impl Render for ConfirmView {
             .text_color(rgb(tw::SLATE_200))
             .child(
                 div()
+                    .id("window-header")
+                    .window_control_area(WindowControlArea::Drag)
                     .text_size(px(15.))
-                    .font_weight(FontWeight::BLACK)
+                    .font_weight(FontWeight::BOLD)
                     .whitespace_normal()
                     .child(self.dialog.message.clone()),
             )

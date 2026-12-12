@@ -157,7 +157,7 @@ pub fn render(
                 .py(px(6.))
                 .rounded(px(8.))
                 .text_size(px(12.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .cursor_pointer()
                 .when(on, |d| {
                     d.bg(alpha(tw::AMBER_500, 0.2))
@@ -222,7 +222,7 @@ pub fn render(
                         .items_center()
                         .gap(px(10.))
                         .text_size(px(20.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::WHITE))
                         .child(
                             div()
@@ -279,7 +279,7 @@ pub fn render(
                                 .min_w(px(150.))
                                 .text_center()
                                 .text_size(px(14.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::SLATE_200))
                                 .child(label)
                                 .test_support(),
@@ -298,7 +298,7 @@ pub fn render(
                         .border_1()
                         .border_color(alpha(tw::AMBER_500, 0.25))
                         .text_size(px(12.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::AMBER_300))
                         .child(total)
                         .test_support(),
@@ -371,7 +371,7 @@ pub fn render(
                                     div()
                                         .flex_none()
                                         .text_size(px(14.))
-                                        .font_weight(FontWeight::BLACK)
+                                        .font_weight(FontWeight::BOLD)
                                         .text_color(rgb(tw::AMBER_300))
                                         .child(format!("{}개", locale_number(item.count))),
                                 ),
@@ -438,7 +438,7 @@ pub fn render(
                                         .flex_none()
                                         .text_right()
                                         .text_size(px(13.))
-                                        .font_weight(FontWeight::BLACK)
+                                        .font_weight(FontWeight::BOLD)
                                         .text_color(rgb(tw::AMBER_300))
                                         .child(format!("{}개", locale_number(r.count))),
                                 )
@@ -455,7 +455,7 @@ pub fn render(
         .px(px(16.))
         .pb(px(8.))
         .text_size(px(11.))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
         .child(div().w(px(100.)).child("날짜"))
         .child(div().w(px(52.)).text_center().child("이미지"))
@@ -555,7 +555,7 @@ pub fn render(
                                         .items_center()
                                         .gap(px(8.))
                                         .text_size(px(12.))
-                                        .font_weight(FontWeight::BLACK)
+                                        .font_weight(FontWeight::BOLD)
                                         .text_color(rgb(tw::SLATE_300))
                                         .child(icon("boxes", 16., tw::AMBER_400))
                                         .child("품목별 합계"),
@@ -596,7 +596,7 @@ pub fn render(
                                 .px(px(4.))
                                 .pb(px(8.))
                                 .text_size(px(11.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::SLATE_500))
                                 .child(icon("list", 14., tw::SLATE_500))
                                 .child("일자별 기록"),

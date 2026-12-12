@@ -34,7 +34,7 @@ fn title_bar(cx: &mut Cx) -> impl IntoElement {
                 .items_center()
                 .gap(px(6.))
                 .text_size(px(10.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_400))
                 .child(icon("globe", 12., tw::INDIGO_400))
                 .child("Browser Overlay"),
@@ -101,7 +101,7 @@ fn address_row(view: &BrowserView, cx: &mut Cx) -> Div {
                 .rounded(px(4.))
                 .border_1()
                 .text_size(px(9.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .when(pass, |d| {
                     d.bg(alpha(tw::PURPLE_500, 0.2))
                         .border_color(alpha(tw::PURPLE_500, 0.4))

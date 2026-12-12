@@ -42,13 +42,9 @@ impl Feature for LuminaCorridor {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(180.), px(90.)),
-                size: size(px(900.), px(780.)),
+                size: size(px(850.), px(750.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("루미나의 회랑 길잡이".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(760.), px(560.))),
+            titlebar: crate::window_frame::titlebar("루미나의 회랑 길잡이"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

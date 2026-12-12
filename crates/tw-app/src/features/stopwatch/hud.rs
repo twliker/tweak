@@ -165,8 +165,8 @@ impl Render for StopwatchHudView {
                             .child(icon("timer", 14., INDIGO))
                             .child(
                                 div()
-                                    .text_size(px(10.))
-                                    .font_weight(FontWeight::EXTRA_BOLD)
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::BOLD)
                                     .text_color(rgb(0x94a3b8))
                                     .child(HUD_TITLE),
                             )
@@ -176,7 +176,7 @@ impl Render for StopwatchHudView {
                                         .px_1()
                                         .rounded(px(4.))
                                         .bg(rgba(0xffffff, 0.08))
-                                        .text_size(px(9.))
+                                        .text_size(px(12.))
                                         .text_color(rgb(0x94a3b8))
                                         .child(SHORTCUT),
                                 )
@@ -200,7 +200,7 @@ impl Render for StopwatchHudView {
                         div()
                             .id("stopwatch-hud-time")
                             .text_size(px(26.))
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(0xffffff))
                             .child(state.time_text())
                             .test_support(),
@@ -215,8 +215,8 @@ impl Render for StopwatchHudView {
                                 .bg(rgba(0xef4444, 0.15))
                                 .border_1()
                                 .border_color(rgba(0xef4444, 0.35))
-                                .text_size(px(9.))
-                                .font_weight(FontWeight::EXTRA_BOLD)
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(0xf87171))
                                 .child(text)
                                 .test_support(),

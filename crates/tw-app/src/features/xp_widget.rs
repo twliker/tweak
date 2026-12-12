@@ -72,7 +72,7 @@ fn row(label: &'static str, color: Rgba, value: String, dim: bool) -> Div {
         .child(
             div()
                 .text_xs()
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(color)
                 .child(label),
         )

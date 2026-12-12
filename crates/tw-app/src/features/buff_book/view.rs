@@ -10,6 +10,7 @@ use super::{BuffBookView, Modal};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, card, icon, note};
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, BuffBookView>;
 
@@ -62,34 +63,9 @@ fn action(
         .child(label.into())
 }
 
-fn header(cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(icon("zap", 18., tw::AMBER_400))
-        .child(
-            div()
-                .text_size(px(16.))
-                .font_weight(FontWeight::BLACK)
-                .child("버프 백과 & 계산기"),
-        )
-        .child(note("Buff Encyclopedia"))
-        .child(div().flex_1())
-        .child(
-            div()
-                .id("close")
-                .p(px(4.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .child(icon("x", 16., tw::SLATE_400)),
-        )
+fn header() -> WindowHeader {
+    window_header("zap", tw::AMBER_500, tw::AMBER_400, "버프 백과 & 계산기")
+        .sub("Buff Encyclopedia")
 }
 
 // ---------- 왼쪽: 버프 백과 ----------
@@ -282,7 +258,7 @@ fn summary(view: &BuffBookView) -> AnyElement {
                     .child(
                         div()
                             .text_size(px(13.))
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(total_color(color)))
                             .child(value),
                     )
@@ -308,7 +284,7 @@ fn summary(view: &BuffBookView) -> AnyElement {
                         .child(
                             div()
                                 .text_size(px(11.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::AMBER_300))
                                 .child("TOTAL BUFF EFFECT"),
                         )
@@ -409,7 +385,7 @@ fn left_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                                 .child(
                                     div()
                                         .text_size(px(14.))
-                                        .font_weight(FontWeight::BLACK)
+                                        .font_weight(FontWeight::BOLD)
                                         .child("버프 백과"),
                                 )
                                 .child(note(
@@ -597,7 +573,7 @@ fn footer(view: &BuffBookView, cx: &mut Cx) -> AnyElement {
         .child(
             div()
                 .text_size(px(13.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .child(f.title.clone()),
         )
         .child(note(f.description.clone()))
@@ -677,7 +653,7 @@ fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                             div()
                                 .flex_1()
                                 .text_size(px(14.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .child("계산 조합"),
                         )
                         .child(
@@ -724,7 +700,7 @@ fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                             div()
                                 .flex_1()
                                 .text_size(px(13.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .child("프리셋 선택 및 관리"),
                         )
                         .child(note(format!("사용자 프리셋 {}개", view.book.user_count))),
@@ -801,7 +777,7 @@ fn dialog(view: &BuffBookView, cx: &mut Cx) -> Option<impl IntoElement + use<>> 
                     .child(
                         div()
                             .text_size(px(14.))
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .child(if confirm { "확인" } else { "알림" }),
                     )
                     .child(div().text_size(px(12.)).child(modal.text()))
@@ -836,7 +812,7 @@ pub fn render(
                 }
             }
         }))
-        .child(header(cx))
+        .child(header())
         .child(div().flex_1().min_h_0().flex().child(left).child(right))
         .children(dialog(view, cx))
 }

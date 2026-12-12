@@ -14,6 +14,8 @@ use super::buff_hud::buff_image;
 use crate::feature::{Feature, FeatureId};
 use crate::recording::{self, BuffCommand, RecordingModel};
 use crate::theme;
+use crate::theme::tw;
+use crate::window_frame::{framed, window_header};
 
 pub const ID: FeatureId = FeatureId("buff-timer");
 
@@ -32,10 +34,7 @@ impl Feature for BuffTimer {
                 origin: point(px(300.), px(160.)),
                 size: size(px(360.), px(480.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("버프 타이머".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("버프 타이머"),
             ..Default::default()
         };
         let (handle, _) =
@@ -67,8 +66,8 @@ impl BuffTimerView {
     }
 }
 
-impl Render for BuffTimerView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl BuffTimerView {
+    fn content(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let states = self.model.read(cx).buffs.states.clone();
         let empty = states.is_empty();
         let rows: Vec<Stateful<Div>> = states
@@ -86,7 +85,7 @@ impl Render for BuffTimerView {
                         .items_center()
                         .justify_center()
                         .text_xs()
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(category.color()))
                         .child(s.name.chars().next().unwrap_or('?').to_string()),
                 };
@@ -178,6 +177,22 @@ impl Render for BuffTimerView {
             .when_some(self.message.clone(), |el, msg| {
                 el.child(div().text_xs().text_color(theme::danger()).child(msg))
             })
+            .into_any_element()
+    }
+}
+
+impl Render for BuffTimerView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let body = self.content(window, cx);
+        framed(
+            window_header(
+                "timer",
+                tw::ORANGE_500,
+                tw::ORANGE_400,
+                "버프 타이머 알림 설정",
+            ),
+            body,
+        )
     }
 }
 

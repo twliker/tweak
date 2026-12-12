@@ -10,6 +10,7 @@ use crate::features::launcher_view::{cloud_look, item_button};
 use crate::icons::icon_path;
 use crate::recording::{RecordingModel, server_name};
 use crate::theme::{alpha, tw};
+use crate::window_frame::{sub_text, window_header};
 
 fn icon(name: &str, size: f32, color: u32) -> Svg {
     svg()
@@ -97,6 +98,7 @@ pub fn collapsed(view: &mut ChecklistView, cx: &mut Context<ChecklistView>) -> A
     let (done, total, pct) = model::progress(&view.items);
     div()
         .id("checklist-collapsed")
+        .window_control_area(WindowControlArea::Drag)
         .w_full()
         .h(px(tw_core::app_behavior::COLLAPSED_HEIGHT as f32))
         .flex()
@@ -120,6 +122,7 @@ pub fn collapsed(view: &mut ChecklistView, cx: &mut Context<ChecklistView>) -> A
         .child(
             div()
                 .id("checklist-expand")
+                .occlude()
                 .px(px(8.))
                 .py(px(2.))
                 .rounded(px(6.))
@@ -152,132 +155,87 @@ pub fn render(
     } else {
         format!("숙제 진행: {pct}% ({done}/{total})")
     };
-    let header = div()
+    let actions = div()
         .flex()
         .items_center()
-        .justify_between()
-        .px(px(16.))
-        .py(px(12.))
+        .gap(px(6.))
+        .children(crate::cloud_sync::indicator(true, cx).map(|p| {
+            let look = cloud_look("checklist-cloud-sync-status", &p);
+            tip(item_button(&look, 28., 16.), look.label)
+                .on_click(|_, _, cx| crate::features::settings::open_cloud_sync(cx))
+                .test_support()
+        }))
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .child(
-                    div()
-                        .size(px(36.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(10.))
-                        .bg(alpha(tw::VIOLET_500, 0.1))
-                        .border_1()
-                        .border_color(alpha(tw::VIOLET_500, 0.2))
-                        .child(icon("square-check", 20., tw::VIOLET_400)),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(6.))
-                                .child(
-                                    div()
-                                        .text_size(px(14.))
-                                        .font_weight(FontWeight::BLACK)
-                                        .child("숙제 체크리스트"),
-                                )
-                                .when(view.edit_mode, |d| {
-                                    d.child(
-                                        div()
-                                            .id("mode-badge")
-                                            .px(px(6.))
-                                            .py(px(1.))
-                                            .rounded(px(4.))
-                                            .bg(alpha(tw::VIOLET_500, 0.2))
-                                            .text_size(px(10.))
-                                            .font_weight(FontWeight::BOLD)
-                                            .text_color(rgb(tw::VIOLET_300))
-                                            .child("관리 모드")
-                                            .test_support(),
-                                    )
-                                }),
-                        )
-                        .child(
-                            div()
-                                .id("progress-text")
-                                .text_size(px(11.))
-                                .text_color(rgb(tw::SLATE_400))
-                                .child(subtitle)
-                                .test_support(),
-                        ),
-                ),
+            head_button(
+                "btn-auto-collapse",
+                "chevrons-down-up",
+                "자동 접기: 15초 동안 조작이 없으면 제목줄로 접습니다",
+                super::auto_collapse_enabled(cx),
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.toggle_auto_collapse(cx)))
+            .test_support(),
         )
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(4.))
-                .children(crate::cloud_sync::indicator(true, cx).map(|p| {
-                    let look = cloud_look("checklist-cloud-sync-status", &p);
-                    tip(item_button(&look, 28., 16.), look.label)
-                        .on_click(|_, _, cx| crate::features::settings::open_cloud_sync(cx))
-                        .test_support()
+            head_button("btn-help", "circle-help", "사용 가이드", false)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.help_open = true;
+                    cx.notify();
                 }))
-                .child(
-                    head_button(
-                        "btn-auto-collapse",
-                        "chevrons-down-up",
-                        "자동 접기: 15초 동안 조작이 없으면 제목줄로 접습니다",
-                        super::auto_collapse_enabled(cx),
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_auto_collapse(cx)))
-                    .test_support(),
-                )
-                .child(
-                    head_button("btn-help", "circle-help", "사용 가이드", false)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.help_open = true;
-                            cx.notify();
-                        }))
-                        .test_support(),
-                )
-                .child(
-                    head_button("btn-profiles", "users", "프로필 관리", true)
-                        .on_click(cx.listener(|_, _, _, cx| {
-                            crate::commands::run(
-                                crate::commands::Command::ToggleFeature(
-                                    crate::features::profiles::ID,
-                                ),
-                                cx,
-                            );
-                        }))
-                        .test_support(),
-                )
-                .child(
-                    head_button("btn-reset", "refresh-cw", "전체 상태 동기화", false)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if this.profile.is_some() {
-                                this.confirm = Some(Confirm::Reset);
-                                cx.notify();
-                            }
-                        }))
-                        .test_support(),
-                )
-                .child(
-                    head_button(
-                        "btn-edit",
-                        if view.edit_mode { "check" } else { "settings" },
-                        "환경설정",
-                        false,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_edit_mode(window, cx)))
-                    .test_support(),
-                ),
+                .test_support(),
+        )
+        .child(
+            head_button("btn-profiles", "users", "프로필 관리", true)
+                .on_click(cx.listener(|_, _, _, cx| {
+                    crate::commands::run(
+                        crate::commands::Command::ToggleFeature(crate::features::profiles::ID),
+                        cx,
+                    );
+                }))
+                .test_support(),
+        )
+        .child(
+            head_button("btn-reset", "refresh-cw", "전체 상태 동기화", false)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if this.profile.is_some() {
+                        this.confirm = Some(Confirm::Reset);
+                        cx.notify();
+                    }
+                }))
+                .test_support(),
+        )
+        .child(
+            head_button(
+                "btn-edit",
+                if view.edit_mode { "check" } else { "settings" },
+                "환경설정",
+                false,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.toggle_edit_mode(window, cx)))
+            .test_support(),
         );
+    let mut header = window_header(
+        "square-check",
+        tw::VIOLET_500,
+        tw::VIOLET_400,
+        "숙제 체크리스트",
+    )
+    .sub_element(sub_text(subtitle).id("progress-text").test_support())
+    .action(actions);
+    if view.edit_mode {
+        header = header.badge(
+            div()
+                .id("mode-badge")
+                .px(px(6.))
+                .py(px(1.))
+                .rounded(px(4.))
+                .bg(alpha(tw::VIOLET_500, 0.2))
+                .text_size(px(10.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::VIOLET_300))
+                .child("관리 모드")
+                .test_support(),
+        );
+    }
     let bar = div().h(px(3.)).w_full().bg(alpha(tw::WHITE, 0.05)).child(
         div()
             .h_full()
@@ -441,7 +399,7 @@ fn section_rows(
             .border_b_1()
             .border_color(alpha(color, 0.2))
             .text_size(px(12.))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .text_color(rgb(color))
             .cursor_pointer()
             .child(icon(kind.icon(), 16., color))
@@ -848,7 +806,7 @@ fn add_form(
         .child(
             div()
                 .text_size(px(11.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::VIOLET_400))
                 .child(if editing {
                     "숙제 정보 수정"
@@ -1085,7 +1043,7 @@ fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
                 div()
                     .mb(px(4.))
                     .text_size(px(12.))
-                    .font_weight(FontWeight::BLACK)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(color))
                     .child(title),
             )
@@ -1106,7 +1064,7 @@ fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
                     .flex()
                     .justify_between()
                     .items_center()
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::BLACK).child("체크리스트 활용 가이드"))
+                    .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).child("체크리스트 활용 가이드"))
                     .child(
                         div()
                             .id("help-close")

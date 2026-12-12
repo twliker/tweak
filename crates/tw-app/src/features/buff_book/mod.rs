@@ -48,11 +48,7 @@ impl Feature for BuffBook {
                 origin: point(px(140.), px(80.)),
                 size: size(px(1080.), px(740.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("버프 백과 & 계산기".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(860.), px(560.))),
+            titlebar: crate::window_frame::titlebar("버프 백과 & 계산기"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

@@ -126,7 +126,7 @@ fn stat(label: &'static str, value: String, color: u32) -> Div {
             div()
                 .mt(px(2.))
                 .text_size(px(13.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .overflow_hidden()
                 .text_ellipsis()
@@ -169,7 +169,7 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
                 .child(
                     div()
                         .text_size(px(14.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(0x5eead4))
                         .child("오늘의 요약"),
                 )
@@ -201,7 +201,7 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
                     s.homework.remaining_count,
                 )
                 .lines()
-                .map(|l| small(l.to_string(), 0xcbd5e1).font_weight(FontWeight::EXTRA_BOLD))
+                .map(|l| small(l.to_string(), 0xcbd5e1).font_weight(FontWeight::BOLD))
                 .collect::<Vec<_>>(),
             );
     }

@@ -8,9 +8,10 @@ use tw_core::nickname_notes as rules;
 use super::{Mode, NicknameNotesView, notes};
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, card, heading, note};
+use crate::window_frame::{framed, window_header};
 
-impl Render for NicknameNotesView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl NicknameNotesView {
+    fn content(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let body = match self.mode.clone() {
             Mode::List => self.list(cx).into_any_element(),
             Mode::Edit { fixed, .. } => self.editor(fixed, cx).into_any_element(),
@@ -34,6 +35,17 @@ impl Render for NicknameNotesView {
             .gap(px(10.))
             .overflow_y_scroll()
             .child(body)
+            .into_any_element()
+    }
+}
+
+impl Render for NicknameNotesView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let body = self.content(window, cx);
+        framed(
+            window_header("sticky-note", tw::VIOLET_500, tw::VIOLET_400, "닉네임 메모"),
+            body,
+        )
     }
 }
 

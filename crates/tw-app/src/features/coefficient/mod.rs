@@ -51,13 +51,9 @@ impl Feature for CoefficientCalculator {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(120.), px(80.)),
-                size: size(px(1280.), px(900.)),
+                size: size(px(1420.), px(860.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("계수 및 명중 계산기".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(960.), px(560.))),
+            titlebar: crate::window_frame::titlebar("계수 및 명중 계산기"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

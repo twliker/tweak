@@ -12,6 +12,7 @@ use crate::icons::icon_path;
 use crate::profiles_source::{PAGE_SIZE, ProfileEntry, ProfilesSnapshot};
 use crate::recording::{self, server_name};
 use crate::theme::{alpha, tw};
+use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, ProfilesView>;
 
@@ -70,14 +71,14 @@ fn heading(icon_name: &str, text: &'static str) -> Div {
         .items_center()
         .gap(px(6.))
         .text_size(px(14.))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .child(icon(icon_name, 15., tw::VIOLET_400))
         .child(text)
 }
 
 fn note(text: impl Into<SharedString>) -> Div {
     div()
-        .text_size(px(11.))
+        .text_size(px(12.))
         .text_color(rgb(tw::SLATE_400))
         .child(text.into())
 }
@@ -103,7 +104,7 @@ fn badge(b: PendingBadge) -> Div {
         .bg(alpha(color, 0.15))
         .border_1()
         .border_color(alpha(color, 0.35))
-        .text_size(px(10.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .child(b.label())
@@ -114,35 +115,16 @@ fn line(b: Option<PendingBadge>, text: String) -> Div {
         .flex()
         .items_start()
         .gap(px(6.))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .text_color(rgb(tw::SLATE_300))
         .children(b.map(badge))
         .child(div().flex_1().min_w_0().child(text))
 }
 
-pub fn render(view: &mut ProfilesView, _window: &mut Window, cx: &mut Cx) -> AnyElement {
+pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyElement {
     let disabled = view.disabled();
-    let header = div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(18.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.06))
-        .child(icon("users", 20., tw::VIOLET_400))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("프로필"),
-                )
-                .child(note("숙제와 설정을 사용할 프로필 선택")),
-        );
+    let header = window_header("users-round", tw::WHITE, tw::SLATE_400, "프로필")
+        .sub("숙제와 설정을 사용할 프로필 선택");
 
     let mut body = div()
         .id("profiles-body")
@@ -191,13 +173,25 @@ pub fn render(view: &mut ProfilesView, _window: &mut Window, cx: &mut Cx) -> Any
                 .test_support(),
         );
         let list = profile_list(view, &s, disabled, cx);
+        // 창이 좁으면 편집 칸을 목록 아래에 놓는다.
+        let wide = window.viewport_size().width >= px(800.);
         let columns = div()
             .flex()
             .gap(px(12.))
-            .items_start()
-            .child(list.flex_1().min_w_0())
+            .when(wide, |d| d.items_start())
+            .when(!wide, |d| d.flex_col())
+            .child(if wide {
+                list.flex_1().min_w_0()
+            } else {
+                list.w_full()
+            })
             .when(view.editor_open, |d| {
-                d.child(editor(view, &s, disabled, cx).w(px(320.)).flex_none())
+                let editor = editor(view, &s, disabled, cx).flex_none();
+                d.child(if wide {
+                    editor.w(px(320.))
+                } else {
+                    editor.w_full()
+                })
             });
         body = body.child(columns);
         if !s.sessions.is_empty() {
@@ -352,7 +346,7 @@ fn profile_row(
         identity = identity.child(
             div()
                 .id(SharedString::from(format!("active-badge-{}", p.id)))
-                .text_size(px(10.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::EMERALD_400))
                 .child(if s.selection_required {
@@ -381,12 +375,12 @@ fn profile_row(
                 div()
                     .flex()
                     .justify_between()
-                    .text_size(px(10.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_400))
                     .child(label)
                     .child(pct),
             )
-            .child(div().text_size(px(11.)).child(text))
+            .child(div().text_size(px(12.)).child(text))
             .child(
                 div()
                     .h(px(4.))
@@ -649,7 +643,7 @@ fn pending_card(
         .child(
             div()
                 .id(SharedString::from(format!("summary-{sid}")))
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_300))
                 .child(match details {
                     Some(d) => model::category_summary(d),
@@ -756,7 +750,7 @@ fn pending_card(
                         model::profile_label(p),
                         chosen.as_deref() == Some(p.id.as_str()),
                     )
-                    .text_size(px(10.))
+                    .text_size(px(12.))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_target(sid2.clone(), pid.clone(), cx)
                     }))
@@ -820,7 +814,7 @@ fn disclosure(id: String, label: String, open: bool, key: String, cx: &mut Cx) -
         .flex()
         .items_center()
         .gap(px(4.))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .text_color(rgb(tw::VIOLET_300))
         .cursor_pointer()
         .child(if open { "▾" } else { "▸" })

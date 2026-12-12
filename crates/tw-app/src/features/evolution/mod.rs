@@ -60,13 +60,9 @@ impl Feature for EvolutionCalculator {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(160.), px(90.)),
-                size: size(px(1120.), px(780.)),
+                size: size(px(1040.), px(820.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("진화 재료 비용 계산기".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(900.), px(560.))),
+            titlebar: crate::window_frame::titlebar("진화 재료 비용 계산기"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

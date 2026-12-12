@@ -40,10 +40,7 @@ impl Feature for FocusedChatRoom {
                 origin: point(px(220.), px(80.)),
                 size: size(px(w), px(h)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("집중 대화방".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("집중 대화방"),
             window_min_size: Some(size(px(360.), px(360.))),
             ..Default::default()
         };

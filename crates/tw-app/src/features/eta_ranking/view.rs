@@ -8,6 +8,7 @@ use tw_core::tools::eta_ranking::{self as core, Entry, List, Medal};
 use super::EtaRankingView;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, header_button, sub_text, window_header};
 
 type Cx<'a> = Context<'a, EtaRankingView>;
 
@@ -22,59 +23,14 @@ fn medal_color(m: Medal) -> u32 {
     }
 }
 
-fn header_button(id: &'static str, icon_name: &str, size: f32) -> Stateful<Div> {
-    div()
-        .id(id)
-        .p(px(5.))
-        .rounded(px(6.))
-        .cursor_pointer()
-        .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-        .child(icon(icon_name, size, tw::SLATE_400))
-}
-
-fn header(view: &EtaRankingView, cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(
-            div()
-                .size(px(34.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .bg(alpha(tw::YELLOW_400, 0.1))
-                .border_1()
-                .border_color(alpha(tw::YELLOW_400, 0.2))
-                .child(icon("trophy", 18., tw::YELLOW_400)),
+fn header(view: &EtaRankingView, cx: &mut Cx) -> WindowHeader {
+    window_header("trophy", tw::YELLOW_500, tw::YELLOW_400, "에타 랭킹 조회")
+        .sub_element(
+            sub_text(view.board.update.clone())
+                .id("last-update")
+                .test_support(),
         )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("에타 랭킹 조회"),
-                )
-                .child(
-                    div()
-                        .id("last-update")
-                        .text_size(px(11.))
-                        .text_color(rgb(tw::SLATE_400))
-                        .child(view.board.update.clone())
-                        .test_support(),
-                ),
-        )
-        .child(div().flex_1())
-        .child(
+        .action(
             header_button(
                 "refresh",
                 if view.board.loading {
@@ -82,16 +38,12 @@ fn header(view: &EtaRankingView, cx: &mut Cx) -> Div {
                 } else {
                     "refresh-cw"
                 },
-                15.,
+                16.,
+                tw::SLATE_400,
             )
             .when(view.board.loading, |d| d.opacity(0.5))
             .on_click(cx.listener(|this, _, window, cx| this.refresh(window, cx)))
             .test_support(),
-        )
-        .child(
-            header_button("close", "x", 17.)
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .test_support(),
         )
 }
 
@@ -161,7 +113,7 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .rounded(px(8.))
         .bg(alpha(tw::AMBER_500, 0.85))
         .text_size(px(12.))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::WHITE))
         .cursor_pointer()
         .hover(|s| s.bg(rgb(tw::YELLOW_400)))
@@ -209,7 +161,7 @@ fn safety(cx: &mut Cx) -> Div {
         )
         .child(
             div()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_300))
                 .child("에타 레벨이 높다고 무조건 신뢰할 수는 없지만, 사기꾼을 거르는 최소한의 지표가 될 수 있습니다.")
@@ -227,7 +179,7 @@ fn safety(cx: &mut Cx) -> Div {
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::YELLOW_400))
                         .cursor_pointer()
@@ -259,7 +211,7 @@ fn row(i: usize, e: &Entry) -> Stateful<Div> {
                 .flex()
                 .justify_center()
                 .text_size(px(14.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(medal_color(core::medal(e.rank))))
                 .child(e.rank.to_string()),
         )
@@ -296,7 +248,7 @@ fn row(i: usize, e: &Entry) -> Stateful<Div> {
                         .flex()
                         .gap(px(4.))
                         .text_size(px(12.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .child(div().text_color(rgb(tw::SLATE_500)).child("Lv."))
                         .child(
                             div()
@@ -364,8 +316,8 @@ fn results(view: &EtaRankingView) -> Stateful<Div> {
                 .gap(px(8.))
                 .px(px(4.))
                 .mb(px(12.))
-                .text_size(px(11.))
-                .font_weight(FontWeight::BLACK)
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child(icon(
                     if search { "search" } else { "users" },
@@ -407,7 +359,7 @@ pub fn render(view: &EtaRankingView, cx: &mut Cx) -> impl IntoElement + use<> {
                     d.child(
                         div()
                             .id("stale-note")
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::AMBER_300))
                             .child(core::STALE_NOTE)
@@ -417,7 +369,7 @@ pub fn render(view: &EtaRankingView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .children(view.message.clone().map(|m| {
                     div()
                         .id("link-message")
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::RED_300))
                         .child(m)
                         .test_support()

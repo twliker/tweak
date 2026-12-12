@@ -70,11 +70,7 @@ impl Feature for ShoutHistory {
                 origin: point(px(200.), px(100.)),
                 size: size(px(450.), px(600.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("외치기 히스토리".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(360.), px(400.))),
+            titlebar: crate::window_frame::titlebar("외치기 히스토리"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

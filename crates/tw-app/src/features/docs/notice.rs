@@ -7,6 +7,7 @@ use tw_core::docs::{Notice, REOPEN_NOTE, parse_notice};
 use super::{NOTICE_TITLE, follow_link, notice_text, state};
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, NoticeView>;
 
@@ -18,10 +19,7 @@ pub fn open(cx: &mut App) -> Result<AnyWindowHandle> {
             origin: point(px(220.), px(80.)),
             size: size(px(640.), px(680.)),
         })),
-        titlebar: Some(TitlebarOptions {
-            title: Some(NOTICE_TITLE.into()),
-            ..Default::default()
-        }),
+        titlebar: crate::window_frame::titlebar(NOTICE_TITLE),
         is_resizable: false,
         ..Default::default()
     };
@@ -58,47 +56,11 @@ impl NoticeView {
     }
 }
 
-fn header(cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(
-            div()
-                .size(px(34.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .bg(alpha(tw::TEAL_400, 0.1))
-                .border_1()
-                .border_color(alpha(tw::TEAL_400, 0.25))
-                .child(icon("megaphone", 18., tw::TEAL_300)),
-        )
-        .child(
-            div()
-                .flex_1()
-                .text_size(px(15.))
-                .font_weight(FontWeight::BLACK)
-                .child(NOTICE_TITLE),
-        )
-        .child(
-            div()
-                .id("close")
-                .p(px(5.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .child(icon("x", 17., tw::SLATE_400))
-                .test_support(),
-        )
+fn header() -> WindowHeader {
+    window_header("sparkles", tw::VIOLET_500, tw::VIOLET_400, NOTICE_TITLE)
+        .bare(20.)
+        .title_size(17.)
+        .height(64.)
 }
 
 fn body(notice: &Notice) -> Stateful<Div> {
@@ -124,15 +86,15 @@ fn body(notice: &Notice) -> Stateful<Div> {
                         .py(px(2.))
                         .rounded(px(6.))
                         .bg(alpha(tw::TEAL_400, 0.15))
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::BLACK)
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::TEAL_300))
                         .child(format!("v{}", notice.version))
                         .test_support(),
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
                         .child(notice.date.clone()),
                 ),
@@ -141,7 +103,7 @@ fn body(notice: &Notice) -> Stateful<Div> {
             div()
                 .id("notice-title")
                 .text_size(px(19.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_100))
                 .child(notice.title.clone())
                 .test_support(),
@@ -208,7 +170,7 @@ impl Render for NoticeView {
                     window.remove_window();
                 }
             }))
-            .child(header(cx))
+            .child(header())
             .child(main.test_support())
             .child(
                 div()
@@ -223,7 +185,7 @@ impl Render for NoticeView {
                     .child(
                         div()
                             .flex_1()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::SLATE_500))
                             .child(format!("※ {REOPEN_NOTE}")),
                     )

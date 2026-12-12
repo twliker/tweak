@@ -12,6 +12,7 @@ use super::SienaView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, sub_text, window_header};
 
 type Cx<'a> = Context<'a, SienaView>;
 
@@ -49,7 +50,7 @@ fn chip(id: SharedString, active: bool, enabled: bool) -> Stateful<Div> {
         .py(px(4.))
         .rounded(px(7.))
         .border_1()
-        .text_size(px(11.5))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .when(active, |d| {
             d.bg(alpha(tw::PURPLE_500, 0.22))
@@ -84,7 +85,7 @@ fn action(
         .bg(alpha(color, 0.2))
         .text_color(rgb(tw::SLATE_100))
         .text_size(px(13.))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .child(label.into())
         .when(enabled, |d| {
             d.cursor_pointer().hover(|s| s.bg(alpha(color, 0.32)))
@@ -114,7 +115,7 @@ fn section(title: &'static str, icon_name: &'static str, color: u32) -> Div {
         .child(
             div()
                 .text_size(px(12.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_300))
                 .child(title),
         )
@@ -129,14 +130,14 @@ fn row(label: impl Into<SharedString>, value: impl Into<SharedString>, color: u3
         .py(px(3.))
         .child(
             div()
-                .text_size(px(11.5))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_400))
                 .child(label.into()),
         )
         .child(
             div()
                 .text_size(px(12.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(value.into()),
         )
@@ -154,7 +155,7 @@ fn boxed() -> Div {
         .border_color(alpha(tw::WHITE, 0.05))
 }
 
-fn header(v: &SienaView, cx: &mut Cx) -> Div {
+fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
     let sim = &v.sim;
     let busy = v.running();
     let mut tabs = div().flex().gap(px(4.)).ml(px(12.));
@@ -189,27 +190,19 @@ fn header(v: &SienaView, cx: &mut Cx) -> Div {
         }
         equip = equip.child(c.child(e.label()).test_support());
     }
-    div()
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .px(px(14.))
-        .py(px(10.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.06))
-        .child(icon("sparkles", 18., tw::PURPLE_400))
-        .child(
-            div()
-                .text_size(px(15.))
-                .font_weight(FontWeight::BLACK)
-                .child("시에나의 기운 강화"),
-        )
-        .child(tabs)
-        .child(div().flex_1())
-        .child(instant)
-        .child(set.child("즉시 설정").test_support())
-        .child(reset.child("초기화").test_support())
-        .child(equip)
+    window_header(
+        "sparkles",
+        tw::PURPLE_500,
+        tw::PURPLE_400,
+        "시에나의 기운 강화",
+    )
+    .title_color(tw::PURPLE_100)
+    .sub_element(sub_text("Siena's Aura Simulator").text_color(alpha(tw::PURPLE_400, 0.6)))
+    .beside(tabs)
+    .action(instant)
+    .action(set.child("즉시 설정").test_support())
+    .action(reset.child("초기화").test_support())
+    .action(equip)
 }
 
 fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
@@ -250,8 +243,8 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                             .child(
                                 div()
                                     .w(px(42.))
-                                    .text_size(px(11.))
-                                    .font_weight(FontWeight::BLACK)
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::BOLD)
                                     .text_color(rgb(tw::SLATE_500))
                                     .child(format!("슬롯 {}", i + 1)),
                             )
@@ -316,8 +309,8 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                     .justify_center()
                     .rounded(px(6.))
                     .bg(alpha(tw::BLACK, 0.6))
-                    .text_size(px(11.))
-                    .font_weight(FontWeight::BLACK)
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_400))
                     .child(EXTRA_SLOT_RANKS[i].to_string()),
             )
@@ -380,13 +373,13 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                         .border_color(alpha(rank_color, 0.6))
                         .bg(alpha(rank_color, 0.12))
                         .text_size(px(34.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .child(h.rank.clone())
                         .test_support(),
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
                         .child("현재 강화 단계"),
                 ),
@@ -399,7 +392,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .id("stat-count")
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_400))
                         .child(h.stat_count.clone())
                         .test_support(),
@@ -414,7 +407,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .id("extra-count")
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_400))
                         .child(h.extra_count.clone())
                         .test_support(),
@@ -461,8 +454,8 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
     let idle = running.is_none();
     let label = |t: &'static str| {
         div()
-            .text_size(px(11.))
-            .font_weight(FontWeight::BLACK)
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::SLATE_500))
             .child(t)
     };
@@ -496,7 +489,7 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                             div()
                                 .id("success-rate")
                                 .text_size(px(20.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::PURPLE_300))
                                 .child(sim.header().rate)
                                 .test_support(),
@@ -555,7 +548,7 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                             div()
                                 .id("lock-count")
                                 .text_size(px(18.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::AMBER_400))
                                 .child(sim.header().lock)
                                 .test_support(),
@@ -685,7 +678,7 @@ fn cost_panel(v: &SienaView) -> impl IntoElement + use<> {
             .justify_center()
             .bg(alpha(tw::PURPLE_500, 0.1))
             .text_size(px(12.))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::PURPLE_300))
             .child(t),
         CostPanel::Pay {
@@ -703,7 +696,7 @@ fn cost_panel(v: &SienaView) -> impl IntoElement + use<> {
                     .flex_1()
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::SLATE_500))
                             .child(title),
@@ -711,7 +704,7 @@ fn cost_panel(v: &SienaView) -> impl IntoElement + use<> {
                     .child(
                         div()
                             .text_size(px(12.))
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(color))
                             .child(value),
                     )
@@ -743,15 +736,15 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
             .justify_between()
             .child(
                 div()
-                    .text_size(px(11.))
-                    .font_weight(FontWeight::BLACK)
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_500))
                     .child(title),
             )
             .child(
                 div()
-                    .text_size(px(11.))
-                    .font_weight(FontWeight::BLACK)
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_400))
                     .child(format!("{}회 시도", locale(n))),
             )
@@ -817,8 +810,8 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                             div()
                                 .flex()
                                 .justify_between()
-                                .text_size(px(11.))
-                                .font_weight(FontWeight::BLACK)
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BOLD)
                                 .child(div().text_color(rgb(tw::INDIGO_400)).child(format!(
                                     "슬롯 {} ({}단계)",
                                     i + 1,
@@ -853,7 +846,7 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
             if !any {
                 slots = slots.child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_600))
                         .child("개방된 슬롯이 없습니다."),
                 );
@@ -893,7 +886,7 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                     .gap(px(8.))
                     .py(px(3.))
                     .text_size(px(12.))
-                    .font_weight(FontWeight::BLACK)
+                    .font_weight(FontWeight::BOLD)
                     .child(div().w(px(56.)).text_color(rgb(tw::SLATE_500)).child(label))
                     .child(
                         div()
@@ -920,11 +913,11 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                     .py(px(5.))
                     .rounded(px(6.))
                     .bg(alpha(tw::BLACK, 0.4))
-                    .text_size(px(11.5))
+                    .text_size(px(12.))
                     .child(div().text_color(rgb(tw::SLATE_500)).child(label))
                     .child(
                         div()
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::SLATE_300))
                             .child(locale(n)),
                     )
@@ -1061,7 +1054,7 @@ fn expectation(v: &SienaView) -> impl IntoElement + use<> {
             .child(
                 div()
                     .text_size(px(12.))
-                    .font_weight(FontWeight::BLACK)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::PURPLE_300))
                     .child("목표 단계 도달 완료"),
             ),
@@ -1085,7 +1078,7 @@ fn expectation(v: &SienaView) -> impl IntoElement + use<> {
                 .gap(px(6.))
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .child(title),
@@ -1093,7 +1086,7 @@ fn expectation(v: &SienaView) -> impl IntoElement + use<> {
                 .child(b)
                 .child(
                     div()
-                        .text_size(px(10.5))
+                        .text_size(px(12.))
                         .italic()
                         .text_color(rgb(tw::SLATE_600))
                         .child(note),
@@ -1121,7 +1114,7 @@ fn expectation(v: &SienaView) -> impl IntoElement + use<> {
                     )
                     .child(
                         div()
-                            .text_size(px(11.5))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::SLATE_500))
                             .child(core::SUMMARY_GUIDE[2]),
                     ),
@@ -1172,8 +1165,8 @@ fn right_panel(v: &SienaView) -> Div {
                             .px(px(5.))
                             .rounded(px(4.))
                             .bg(alpha(tw::WHITE, 0.1))
-                            .text_size(px(11.))
-                            .font_weight(FontWeight::BLACK)
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::WHITE))
                             .child(format!("x{}", e.count)),
                     )

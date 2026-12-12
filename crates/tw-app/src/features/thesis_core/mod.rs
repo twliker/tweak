@@ -39,13 +39,9 @@ impl Feature for ThesisCoreCalculator {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(180.), px(100.)),
-                size: size(px(860.), px(820.)),
+                size: size(px(850.), px(880.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("테시스 코어 계산기".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(720.), px(520.))),
+            titlebar: crate::window_frame::titlebar("테시스 코어 계산기"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

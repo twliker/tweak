@@ -11,6 +11,7 @@ use tw_core::tools::equipment_sim::{
 use super::{EquipmentSimView, Tab};
 use crate::theme::{alpha, tw};
 use crate::widgets::{card, icon, note, switch};
+use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, EquipmentSimView>;
 
@@ -30,7 +31,7 @@ fn chip(
         .py(px(4.))
         .rounded(px(7.))
         .border_1()
-        .text_size(px(11.5))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .when(enabled, |d| d.cursor_pointer())
         .when(!enabled, |d| d.opacity(0.45))
@@ -53,7 +54,7 @@ fn section_title(icon_name: &str, text: &str, color: u32) -> Div {
         .items_center()
         .gap(px(6.))
         .text_size(px(13.))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .child(icon(icon_name, 14., color))
         .child(text.to_string())
@@ -61,7 +62,7 @@ fn section_title(icon_name: &str, text: &str, color: u32) -> Div {
 
 fn label_text(text: impl Into<SharedString>) -> Div {
     div()
-        .text_size(px(11.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_400))
         .child(text.into())
@@ -86,7 +87,7 @@ fn badge(id: &'static str, text: String, color: u32) -> impl IntoElement + use<>
         .bg(alpha(color, 0.12))
         .border_1()
         .border_color(alpha(color, 0.35))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .child(text)
@@ -163,7 +164,7 @@ fn metric(
         .gap(px(3.))
         .child(
             div()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_400))
                 .child(title.to_string()),
         );
@@ -171,12 +172,12 @@ fn metric(
         d = d.child(if i == 0 {
             div()
                 .text_size(px(16.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(v.clone())
         } else {
             div()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_400))
                 .child(v.clone())
         });
@@ -398,7 +399,7 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             .rounded(px(8.))
             .border_1()
             .border_color(alpha(tw::WHITE, 0.1))
-            .text_size(px(11.5))
+            .text_size(px(12.))
             .child(
                 div()
                     .flex()
@@ -418,7 +419,7 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             let small = |t: &Option<String>| {
                 t.clone().map(|t| {
                     div()
-                        .text_size(px(10.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_400))
                         .child(t)
                 })
@@ -449,7 +450,7 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                             )
                             .children(r.penalty.clone().map(|p| {
                                 div()
-                                    .text_size(px(10.5))
+                                    .text_size(px(12.))
                                     .text_color(rgb(tw::RED_400))
                                     .child(p)
                             })),
@@ -588,7 +589,7 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
         .child(
             div()
                 .id("enchant-guide")
-                .text_size(px(11.5))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_300))
                 .child(res.guide.clone())
                 .test_support(),
@@ -655,7 +656,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
         .flex_wrap()
         .gap_x(px(14.))
         .gap_y(px(4.))
-        .text_size(px(11.5))
+        .text_size(px(12.))
         .text_color(rgb(tw::SLATE_300))
         .children(
             res.guide
@@ -729,7 +730,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                             div()
                                 .id("protect-max")
                                 .pb(px(6.))
-                                .text_size(px(11.5))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_400))
                                 .child(res.protect_max_label.clone())
                                 .test_support(),
@@ -785,7 +786,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                         )
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::CYAN_400))
                                 .child(s.rate.clone()),
                         ),
@@ -794,7 +795,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                     div()
                         .flex()
                         .justify_between()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_400))
                         .child("단계별 기댓값")
                         .child(
@@ -838,7 +839,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                     .child(
                         div()
                             .id("incrypt-summary")
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::SLATE_400))
                             .child(res.summary.clone())
                             .test_support(),
@@ -866,6 +867,10 @@ pub fn render(
         .bg(rgb(tw::SLATE_950))
         .text_color(rgb(tw::SLATE_200))
         .child(
+            window_header("calculator", tw::INDIGO_500, tw::INDIGO_400, "장비 기댓값 계산기")
+                .sub("강화 · 인챈트 · 인크립트 수학적 정밀 비용 분석"),
+        )
+        .child(
             div()
                 .flex()
                 .flex_col()
@@ -875,19 +880,6 @@ pub fn render(
                 .pb(px(10.))
                 .border_b_1()
                 .border_color(alpha(tw::WHITE, 0.08))
-                .child(
-                    div()
-                        .flex()
-                        .items_end()
-                        .gap(px(10.))
-                        .child(
-                            div()
-                                .text_size(px(16.))
-                                .font_weight(FontWeight::BLACK)
-                                .child("장비 기댓값 계산기"),
-                        )
-                        .child(note("강화 · 인챈트 · 인크립트 수학적 정밀 비용 분석")),
-                )
                 .child(tabs(view, cx)),
         )
         .child(

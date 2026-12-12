@@ -10,6 +10,7 @@ use crate::features::settings::Tab as SettingsTab;
 use crate::icons::icon_path;
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
+use crate::window_frame::{header_button, window_header};
 
 pub fn icon(name: &str, size: f32, color: u32) -> Svg {
     svg()
@@ -48,7 +49,7 @@ pub fn heading(icon_name: &str, color: u32, text: &str) -> Div {
         .gap(px(8.))
         .mb(px(12.))
         .text_size(px(13.))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_300))
         .child(icon(icon_name, 16., color))
         .child(text.to_string())
@@ -227,56 +228,11 @@ pub fn render_root(
     window: &mut Window,
     cx: &mut Context<DiaryView>,
 ) -> AnyElement {
-    let header = div()
-        .flex()
-        .items_center()
-        .gap(px(12.))
-        .px(px(20.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::SLATE_800, 1.0))
-        .child(
-            div()
-                .size(px(36.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(10.))
-                .bg(alpha(tw::TEAL_500, 0.1))
-                .border_1()
-                .border_color(alpha(tw::TEAL_500, 0.2))
-                .child(icon("book-heart", 20., tw::TEAL_400)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("모험 일지"),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(rgb(tw::SLATE_500))
-                        .child("Adventure Log"),
-                ),
-        )
-        .child(div().flex_1())
-        .child(dialogs::export_button(cx))
-        .child(
-            div()
-                .id("loot-settings")
-                .size(px(32.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .cursor_pointer()
-                .hover(|s| s.bg(rgb(tw::SLATE_800)))
-                .child(icon("settings", 18., tw::SLATE_400))
+    let header = window_header("book-heart", tw::TEAL_500, tw::TEAL_400, "모험 일지")
+        .sub("Adventure Log")
+        .action(dialogs::export_button(cx))
+        .action(
+            header_button("loot-settings", "settings", 20., tw::SLATE_400)
                 .on_click(cx.listener(|_, _, _, cx| {
                     open_settings_section(
                         SettingsTab::ChatLog,
@@ -287,17 +243,8 @@ pub fn render_root(
                 .tooltip_text("득템 설정".into())
                 .test_support(),
         )
-        .child(
-            div()
-                .id("data-settings")
-                .size(px(32.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .cursor_pointer()
-                .hover(|s| s.bg(rgb(tw::SLATE_800)))
-                .child(icon("database", 18., tw::SLATE_400))
+        .action(
+            header_button("data-settings", "database", 20., tw::SLATE_400)
                 .on_click(cx.listener(|_, _, _, cx| {
                     open_settings_section(SettingsTab::Data, "모험 일지 데이터 보관", cx)
                 }))

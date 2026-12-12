@@ -10,56 +10,18 @@ use crate::features::word_alarm::sound_name;
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
 use crate::widgets::{icon, switch};
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, FieldBossView>;
 
-fn header(cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.06))
-        .child(
-            div()
-                .p(px(6.))
-                .rounded(px(8.))
-                .bg(alpha(tw::RED_500, 0.1))
-                .border_1()
-                .border_color(alpha(tw::RED_500, 0.2))
-                .child(icon("alarm-clock", 18., tw::RED_400)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("필드보스 알림 설정"),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(rgb(tw::SLATE_500))
-                        .child("Boss Settings"),
-                ),
-        )
-        .child(div().flex_1())
-        .child(
-            div()
-                .id("close")
-                .p(px(5.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .child(icon("x", 18., tw::SLATE_400))
-                .test_support(),
-        )
+fn header() -> WindowHeader {
+    window_header(
+        "alarm-clock",
+        tw::RED_500,
+        tw::RED_400,
+        "필드보스 알림 설정",
+    )
+    .sub("Boss Settings")
 }
 
 fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
@@ -126,7 +88,7 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                 .child(
                     div()
                         .text_size(px(12.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_300))
                         .child("필드보스 알림 활성화"),
                 ),
@@ -345,7 +307,7 @@ fn sound_picker(index: usize, name: &'static str, view: &FieldBossView, cx: &mut
                 .border_color(alpha(tw::WHITE, 0.05))
                 .cursor_pointer()
                 .text_size(px(11.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_300))
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_sound_menu(name, cx)))
                 .child(div().truncate().child(label))
@@ -468,7 +430,7 @@ fn boss_card(
                                 .child(
                                     div()
                                         .text_size(px(12.))
-                                        .font_weight(FontWeight::BLACK)
+                                        .font_weight(FontWeight::BOLD)
                                         .text_color(rgb(tw::SLATE_100))
                                         .child(name),
                                 ),
@@ -549,7 +511,7 @@ pub fn render(
                 window.remove_window();
             }
         }))
-        .child(header(cx))
+        .child(header())
         .child(
             div()
                 .id("main-scroll")

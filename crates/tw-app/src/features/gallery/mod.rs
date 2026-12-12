@@ -39,12 +39,9 @@ impl Feature for Gallery {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(300.), px(80.)),
-                size: size(px(420.), px(720.)),
+                size: size(px(450.), px(600.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("갤러리 모니터".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("갤러리 모니터"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

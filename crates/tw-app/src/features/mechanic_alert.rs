@@ -111,12 +111,7 @@ fn pop_card(
             FontWeight::BOLD,
             crown.to_string(),
         ))
-        .child(shadow_text(
-            26. * scale,
-            0xffffff,
-            FontWeight::EXTRA_BOLD,
-            title,
-        ))
+        .child(shadow_text(26. * scale, 0xffffff, FontWeight::BOLD, title))
         .child(
             div()
                 .px_3()
@@ -247,7 +242,7 @@ fn card_body(shown: &Shown, now: i64) -> Option<Stateful<Div>> {
                 .child(shadow_text(
                     34. * pose.1,
                     0xe879f9,
-                    FontWeight::BLACK,
+                    FontWeight::BOLD,
                     "몬스터 처치 대기!",
                 ))
                 .child(shadow_text(
@@ -274,7 +269,7 @@ fn card_body(shown: &Shown, now: i64) -> Option<Stateful<Div>> {
             };
             let pose = shown.banner(now);
             banner("mech-apostle", border, pose)
-                .child(shadow_text(34. * pose.1, color, FontWeight::BLACK, title))
+                .child(shadow_text(34. * pose.1, color, FontWeight::BOLD, title))
                 .child(shadow_text(14. * pose.1, 0xe2e8f0, FontWeight::BOLD, sub))
         }
         Alert::Lokagos { exclude, zone } => lokagos_card(*exclude, *zone, shown.banner(now)),
@@ -311,7 +306,7 @@ fn zone_badge(zone: Zone, size: f32, banned: bool) -> Div {
         .child(shadow_text(
             size * 0.5,
             0xffffff,
-            FontWeight::BLACK,
+            FontWeight::BOLD,
             zone.letter(),
         ))
         .when(banned, |d| {
@@ -329,7 +324,7 @@ fn lokagos_card(exclude: bool, zone: Zone, (opacity, scale): (f32, f32)) -> Stat
             .child(shadow_text(
                 26. * scale,
                 zone.rgb(),
-                FontWeight::BLACK,
+                FontWeight::BOLD,
                 format!("{}으로 이동!", zone.color_name()),
             ))
             .child(shadow_text(
@@ -347,7 +342,7 @@ fn lokagos_card(exclude: bool, zone: Zone, (opacity, scale): (f32, f32)) -> Stat
             .child(
                 div()
                     .text_size(px(26. * scale))
-                    .font_weight(FontWeight::BLACK)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(0xef4444))
                     .line_through()
                     .child(format!("{} 피하세요!", zone.color_name())),
@@ -440,13 +435,13 @@ fn ethos(
                         .child(shadow_text(
                             17.,
                             style.color,
-                            FontWeight::BLACK,
+                            FontWeight::BOLD,
                             format!("⚡ [{password}]"),
                         ))
                         .child(shadow_text(
                             17.,
                             0xffffff,
-                            FontWeight::BLACK,
+                            FontWeight::BOLD,
                             format!("{} ({})", dir.clock, dir.name),
                         ))
                         .test_support(),

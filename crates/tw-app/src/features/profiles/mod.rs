@@ -54,12 +54,9 @@ impl Feature for Profiles {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(200.), px(80.)),
-                size: size(px(820.), px(860.)),
+                size: size(px(640.), px(520.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("TWeak 프로필".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("TWeak 프로필"),
             window_min_size: Some(size(px(560.), px(400.))),
             ..Default::default()
         };

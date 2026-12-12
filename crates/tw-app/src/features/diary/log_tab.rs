@@ -70,7 +70,7 @@ fn calendar_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElem
                 .child(label)
                 .child(
                     div()
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(strong))
                         .child(value),
                 )
@@ -101,7 +101,7 @@ fn calendar_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElem
                         .id("month-label")
                         .px(px(8.))
                         .text_size(px(16.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .child(format!("{y}. {m:02}"))
                         .test_support(),
                 )
@@ -155,7 +155,7 @@ fn calendar_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElem
                     .flex_1()
                     .text_center()
                     .text_size(px(12.))
-                    .font_weight(FontWeight::BLACK)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(c))
                     .child(t)
             }),
@@ -326,7 +326,7 @@ fn day_cell(view: &DiaryView, d: &CalendarDay, cx: &mut Context<DiaryView>) -> i
                 .child(
                     div()
                         .text_size(px(13.))
-                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(if today { tw::PURPLE_400 } else { tw::SLATE_500 }))
                         .child(d.day.to_string()),
                 )
@@ -352,7 +352,7 @@ fn day_cell(view: &DiaryView, d: &CalendarDay, cx: &mut Context<DiaryView>) -> i
                     .border_color(alpha(tw::SLATE_400, 0.12))
                     .text_center()
                     .text_size(px(10.))
-                    .font_weight(FontWeight::EXTRA_BOLD)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_400))
                     .hover(|s| s.text_color(rgb(tw::TEAL_300)))
                     .child(if expanded { "접기" } else { "더보기" })
@@ -381,7 +381,7 @@ fn week_cell(view: &DiaryView, w: &CalendarWeek, cx: &mut Context<DiaryView>) ->
         div()
             .text_center()
             .text_size(px(12.))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .text_color(rgb(if p.is_complete {
                 tw::PURPLE_400
             } else {
@@ -442,7 +442,7 @@ fn stat(label: &str, value: String, color: u32, extra: Option<String>) -> Div {
         .child(
             div()
                 .text_size(px(14.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(value),
         )
@@ -800,7 +800,7 @@ fn detail_panel(
                     div()
                         .id("detail-title")
                         .text_size(px(18.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::WHITE))
                         .child(title)
                         .test_support(),
@@ -889,7 +889,7 @@ fn content_line(log: &TimelineLog) -> Div {
                     .border_1()
                     .border_color(alpha(tw::CYAN_400, 0.3))
                     .text_size(px(10.))
-                    .font_weight(FontWeight::EXTRA_BOLD)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::CYAN_400))
                     .child(b),
             ),
@@ -1056,7 +1056,7 @@ fn group_view(
         .child(
             div()
                 .text_size(px(12.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(total_color))
                 .child(total),
         )

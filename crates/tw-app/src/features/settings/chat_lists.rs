@@ -439,7 +439,7 @@ fn badge(text: &str, color: u32) -> Div {
         .border_1()
         .border_color(crate::theme::alpha(color, 0.3))
         .bg(crate::theme::alpha(color, 0.15))
-        .text_size(px(10.))
+        .text_size(px(12.))
         .text_color(rgb(color))
         .child(text.to_string())
 }

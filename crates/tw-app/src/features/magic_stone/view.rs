@@ -10,7 +10,8 @@ use super::{AUTO_HIDE_CHOICES, MagicStoneView, SaveState};
 use crate::assets::asset_file;
 use crate::recording::{RecordingModel, now_ms};
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, heading, icon, note, switch};
+use crate::widgets::{button, card, icon, note, switch};
+use crate::window_frame::{WindowHeader, framed, window_header};
 
 type Cx<'a> = Context<'a, MagicStoneView>;
 
@@ -53,43 +54,38 @@ fn tone_color(tone: Tone) -> u32 {
     }
 }
 
-fn header(view: &MagicStoneView, cx: &mut Cx) -> Div {
+fn header(view: &MagicStoneView, cx: &mut Cx) -> WindowHeader {
     let enabled = view.state(cx).is_enabled;
-    div()
+    let overlay = div()
         .flex()
         .items_center()
-        .justify_between()
-        .child(heading("마정석 계산기"))
+        .gap(px(8.))
         .child(
             div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .id("open-settings")
-                        .cursor_pointer()
-                        .child(icon("settings", 15., tw::SLATE_400))
-                        .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
-                        .test_support(),
-                )
-                .child(note("어벤던로드 HUD"))
-                .child(
-                    switch("overlay-toggle".into(), enabled, true)
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_overlay(cx)))
-                        .test_support(),
-                )
-                .child(text(
-                    "overlay-label".into(),
-                    if enabled { "ON" } else { "OFF" }.into(),
-                    if enabled {
-                        tw::EMERALD_400
-                    } else {
-                        tw::SLATE_400
-                    },
-                    12.,
-                )),
+                .id("open-settings")
+                .cursor_pointer()
+                .child(icon("settings", 15., tw::SLATE_400))
+                .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
+                .test_support(),
         )
+        .child(
+            switch("overlay-toggle".into(), enabled, true)
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_overlay(cx)))
+                .test_support(),
+        )
+        .child(text(
+            "overlay-label".into(),
+            if enabled { "ON" } else { "OFF" }.into(),
+            if enabled {
+                tw::EMERALD_400
+            } else {
+                tw::SLATE_400
+            },
+            12.,
+        ));
+    window_header("gem", tw::ORANGE_500, tw::ORANGE_500, "마정석 계산기")
+        .sub("Magic Stone Calc")
+        .action(overlay)
 }
 
 fn signed(n: i64) -> (String, u32) {
@@ -117,7 +113,7 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                     .items_center()
                     .gap(px(2.))
                     .child(image(&core::grade_image(grade), 14.))
-                    .child(div().text_size(px(11.)).text_color(rgb(color)).child(label)),
+                    .child(div().text_size(px(12.)).text_color(rgb(color)).child(label)),
             );
         }
         regions = regions.child(
@@ -130,8 +126,8 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                         .justify_between()
                         .child(
                             div()
-                                .text_size(px(11.))
-                                .font_weight(FontWeight::BLACK)
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::AMBER_300))
                                 .child(r.region.clone()),
                         )
@@ -154,7 +150,7 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .font_weight(FontWeight::BOLD)
                     .child(image(&core::grade_image(st.grade), 16.))
                     .child(
@@ -419,7 +415,7 @@ fn diary(view: &MagicStoneView, cx: &mut Cx) -> Div {
             .bg(alpha(color, 0.15))
             .text_color(rgb(color))
             .text_size(px(13.))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .flex()
             .justify_center()
             .gap(px(6.))
@@ -493,7 +489,6 @@ pub fn render(view: &mut MagicStoneView, _window: &mut Window, cx: &mut Cx) -> i
         .flex_col()
         .gap(px(12.))
         .p(px(16.))
-        .child(header(view, cx))
         .child(session(view, cx))
         .child(calculator(view, cx))
         .child(diary(view, cx))
@@ -508,12 +503,13 @@ pub fn render(view: &mut MagicStoneView, _window: &mut Window, cx: &mut Cx) -> i
             )
         });
     let dialog = dialog(view, cx);
-    div()
+    let body = div()
         .id("magic-stone")
         .relative()
         .size_full()
         .bg(crate::theme::panel_glass())
         .text_color(crate::theme::text_primary())
         .child(main)
-        .children(dialog)
+        .children(dialog);
+    framed(header(view, cx), body)
 }

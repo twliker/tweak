@@ -48,11 +48,7 @@ impl Feature for QteChallenge {
                 origin: point(px(180.), px(80.)),
                 size: size(px(980.), px(780.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("QTE 챌린지".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(820.), px(640.))),
+            titlebar: crate::window_frame::titlebar("QTE 챌린지"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

@@ -14,6 +14,7 @@ use super::{Menu, StopwatchModel, StopwatchView, current_profile};
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+use crate::window_frame::{framed, window_header};
 use crate::window_registry::WindowRegistry;
 
 type Cx<'a> = Context<'a, StopwatchView>;
@@ -89,7 +90,7 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
         .child(
             div()
                 .text_size(px(15.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .child("클리어 타임 측정 및 기록"),
         )
         .child(div().flex_1())
@@ -225,7 +226,7 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                         .flex_col()
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_400))
                                 .child("현재 상태"),
                         )
@@ -255,7 +256,7 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .rounded(px(12.))
                 .bg(rgb(button_color))
                 .text_size(px(14.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .when(waiting, |d| d.opacity(0.4))
                 .when(!waiting, |d| d.cursor_pointer().hover(|s| s.opacity(0.85)))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_timer(cx)))
@@ -386,7 +387,7 @@ fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<>
                 .child(
                     div()
                         .text_size(px(14.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .child("시간 측정 기록 히스토리"),
                 )
                 .child(div().flex_1())
@@ -399,7 +400,7 @@ fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<>
                         .bg(alpha(tw::WHITE, 0.05))
                         .border_1()
                         .border_color(alpha(tw::WHITE, 0.1))
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_400))
                         .child(count_text(view.records.len()))
                         .test_support(),
@@ -461,8 +462,8 @@ fn table_header() -> impl IntoElement {
         .bg(alpha(tw::WHITE, 0.02))
         .border_b_1()
         .border_color(alpha(tw::WHITE, 0.06))
-        .text_size(px(10.))
-        .font_weight(FontWeight::BLACK)
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_400))
         .children(COLS.iter().enumerate().map(|(i, (label, _))| {
             let c = cell(i).child(*label);
@@ -507,7 +508,7 @@ fn stat_card(
         .bg(alpha(tw::WHITE, 0.03))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.06))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .child(
             div()
                 .font_weight(FontWeight::BOLD)
@@ -696,7 +697,7 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                             .id(("owner", index))
                             .max_w_full()
                             .truncate()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::INDIGO_300))
                             .child(owner_label(r, cx))
                             .test_support(),
@@ -706,7 +707,7 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                 cell(1).child(
                     div()
                         .id(("duration", index))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::INDIGO_300))
                         .child(format_duration(rec.duration))
                         .test_support(),
@@ -903,7 +904,7 @@ pub fn render(view: &mut StopwatchView, _: &mut Window, cx: &mut Cx) -> impl Int
         .child(history_header(view, cx))
         .child(table);
     let confirm = view.confirm_delete.is_some().then(|| confirm(cx));
-    div()
+    let body = div()
         .id("stopwatch")
         .track_focus(&view.focus)
         .relative()
@@ -923,5 +924,17 @@ pub fn render(view: &mut StopwatchView, _: &mut Window, cx: &mut Cx) -> impl Int
         .child(control(view, cx))
         .child(history)
         .children(confirm)
-        .test_support()
+        .test_support();
+    framed(
+        window_header(
+            "timer",
+            tw::INDIGO_500,
+            tw::INDIGO_400,
+            "클리어 타임 측정 및 기록",
+        )
+        .bare(16.)
+        .title_color(tw::SLATE_200)
+        .height(48.),
+        body,
+    )
 }

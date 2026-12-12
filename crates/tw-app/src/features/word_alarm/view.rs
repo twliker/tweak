@@ -12,6 +12,7 @@ use tw_core::word_alarm::{
 use super::{AlarmRow, Confirm, ContextRow, WordAlarmView, sound_name};
 use crate::theme::{alpha, tw};
 use crate::widgets::{icon, switch};
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, WordAlarmView>;
 
@@ -39,51 +40,15 @@ fn label(name: &str, text: &'static str) -> Div {
         .child(text)
 }
 
-fn header(cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .child(
-            div()
-                .p(px(6.))
-                .rounded(px(8.))
-                .bg(alpha(tw::INDIGO_400, 0.1))
-                .border_1()
-                .border_color(alpha(tw::INDIGO_400, 0.2))
-                .child(icon("bell-ring", 18., tw::INDIGO_400)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("지정 단어 알림"),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(rgb(tw::SLATE_500))
-                        .child("Word Alarm Settings"),
-                ),
-        )
-        .child(div().flex_1())
-        .child(
-            div()
-                .id("close")
-                .p(px(5.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .child(icon("x", 18., tw::SLATE_400))
-                .test_support(),
-        )
+fn header() -> WindowHeader {
+    window_header(
+        "bell-ring",
+        tw::INDIGO_500,
+        tw::INDIGO_400,
+        "지정 단어 알림",
+    )
+    .sub("Word Alarm Settings")
+    .plain()
 }
 
 fn guide() -> Div {
@@ -517,7 +482,7 @@ fn history(view: &WordAlarmView, cx: &mut Cx) -> Div {
                                 .child(
                                     div()
                                         .text_size(px(12.))
-                                        .font_weight(FontWeight::BLACK)
+                                        .font_weight(FontWeight::BOLD)
                                         .text_color(rgb(tw::SLATE_300))
                                         .child(
                                             StyledText::new(format!(
@@ -735,7 +700,7 @@ pub fn render(
                 }
             }
         }))
-        .child(header(cx))
+        .child(header())
         .when(!view.chat_log_ok, |d| {
             d.child(crate::chat_log_status::banner())
         })

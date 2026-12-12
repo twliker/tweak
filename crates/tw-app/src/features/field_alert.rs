@@ -155,7 +155,7 @@ pub fn ten_card(alert: &TenAlert, now: Instant) -> Div {
         .child(
             div()
                 .text_size(px(30. * scale))
-                .font_weight(FontWeight::EXTRA_BOLD)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(0xfef3c7))
                 .child(alert.region.clone()),
         )

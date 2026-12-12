@@ -115,14 +115,14 @@ fn alert_card(alert: &CenterAlert, now: Instant) -> Div {
                 .text_ellipsis()
                 .whitespace_nowrap()
                 .text_size(px(11. * pose.scale))
-                .font_weight(FontWeight::EXTRA_BOLD)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(0xede9fe))
                 .child(alert.name.clone()),
         )
         .child(
             div()
                 .text_size(px(11. * pose.scale))
-                .font_weight(FontWeight::EXTRA_BOLD)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(0xf87171))
                 .child("만료 5초 전!"),
         )

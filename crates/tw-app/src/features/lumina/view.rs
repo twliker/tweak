@@ -11,6 +11,7 @@ use super::LuminaView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, card, icon, note};
+use crate::window_frame::{WindowHeader, framed, header_badge, header_button, window_header};
 
 type Cx<'a> = Context<'a, LuminaView>;
 
@@ -62,50 +63,50 @@ fn tag_badge(tag: Tag) -> Div {
         .border_1()
         .border_color(alpha(color, 0.3))
         .bg(alpha(color, 0.15))
-        .text_size(px(9.5))
-        .font_weight(FontWeight::BLACK)
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .child(tag.label())
 }
 
-fn header(cx: &mut Cx) -> Div {
+fn header(cx: &mut Cx) -> WindowHeader {
     let btn = |id: &'static str, label: &'static str, primary: bool| button(id, label, primary);
-    div()
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .child(icon("compass", 18., tw::SKY_400))
-        .child(
-            div()
-                .text_size(px(15.))
-                .font_weight(FontWeight::BLACK)
-                .child("루미나의 회랑 길잡이"),
-        )
-        .child(note("Ctrl+V 로 스크린샷 붙여넣기"))
-        .child(div().flex_1())
-        .child(
+    window_header("compass", tw::SKY_500, tw::SKY_400, "루미나의 회랑 길잡이")
+        .badge(header_badge(
+            "auto-badge",
+            "자동 분석",
+            tw::SKY_500,
+            tw::SKY_400,
+        ))
+        .sub("Ctrl+V 로 스크린샷 붙여넣기")
+        .action(
             btn("paste", "붙여넣기", true)
                 .on_click(cx.listener(|this, _, _, cx| this.paste(cx)))
                 .test_support(),
         )
-        .child(
+        .action(
             btn("pick-file", "파일 선택", false)
                 .on_click(cx.listener(|this, _, _, cx| this.pick_file(cx)))
                 .test_support(),
         )
-        .child(
+        .action(
             btn("sample-1", "샘플 1", false)
                 .on_click(cx.listener(|this, _, _, cx| this.load_sample(1, cx)))
                 .test_support(),
         )
-        .child(
+        .action(
             btn("sample-2", "샘플 2", false)
                 .on_click(cx.listener(|this, _, _, cx| this.load_sample(2, cx)))
                 .test_support(),
         )
-        .child(
+        .action(
             btn("reset", "초기화", false)
                 .on_click(cx.listener(|this, _, _, cx| this.reset(cx)))
+                .test_support(),
+        )
+        .action(
+            header_button("minimize", "minus", 14., tw::SLATE_400)
+                .on_click(|_, window, _| window.minimize_window())
                 .test_support(),
         )
 }
@@ -128,7 +129,7 @@ fn drop_zone(busy: bool) -> impl IntoElement + use<> {
         .child(
             div()
                 .text_size(px(15.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .child(if busy {
                     "분석 중…"
                 } else {
@@ -235,7 +236,7 @@ fn map(view: &LuminaView, cx: &mut Cx) -> Option<impl IntoElement + use<>> {
                             .border_color(rgb(tw::SKY_400))
                             .bg(alpha(0x0f172a, if hovered { 0.15 } else { 0.45 }))
                             .text_size(px(12. * scale.max(0.8)))
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(0xf0f9ff))
                             .child(n.to_string())
                     })
@@ -310,13 +311,13 @@ fn node_tooltip(view: &LuminaView, r: usize, c: usize, scale: f32) -> impl IntoE
         .flex()
         .flex_col()
         .gap(px(4.))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .child(
             div()
                 .flex()
                 .items_center()
                 .gap(px(6.))
-                .child(div().font_weight(FontWeight::BLACK).child(format!(
+                .child(div().font_weight(FontWeight::BOLD).child(format!(
                     "{}단계 (노드 {})",
                     r + 1,
                     c + 1
@@ -399,7 +400,7 @@ fn stat(id: &'static str, label: &'static str, value: String, color: u32) -> Div
             div()
                 .id(id)
                 .text_size(px(16.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(value)
                 .test_support(),
@@ -509,7 +510,7 @@ fn summary(view: &LuminaView, cx: &mut Cx) -> Div {
                                 .px(px(6.))
                                 .rounded(px(4.))
                                 .bg(alpha(color, 0.18))
-                                .text_size(px(11.))
+                                .text_size(px(12.))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(color))
                                 .child(badge)
@@ -534,7 +535,7 @@ fn summary(view: &LuminaView, cx: &mut Cx) -> Div {
             .child(
                 div()
                     .id("reward-status")
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_300))
                     .child(status)
                     .test_support(),
@@ -545,7 +546,7 @@ fn summary(view: &LuminaView, cx: &mut Cx) -> Div {
         .child(
             div()
                 .text_size(px(13.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .child("추천 최적 경로"),
         )
         .child(tabs)
@@ -579,7 +580,7 @@ fn steps(view: &LuminaView) -> Div {
                         .bg(alpha(tw::SLATE_900, 0.6))
                         .border_1()
                         .border_color(alpha(tw::WHITE, 0.05))
-                        .text_size(px(11.5))
+                        .text_size(px(12.))
                         .child(
                             div()
                                 .size(px(20.))
@@ -590,8 +591,8 @@ fn steps(view: &LuminaView) -> Div {
                                 .justify_center()
                                 .bg(alpha(tw::SKY_400, 0.2))
                                 .text_color(rgb(tw::SKY_400))
-                                .font_weight(FontWeight::BLACK)
-                                .text_size(px(10.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_size(px(12.))
                                 .child((i + 1).to_string()),
                         )
                         .child(
@@ -610,8 +611,8 @@ fn steps(view: &LuminaView) -> Div {
                                     .px(px(5.))
                                     .rounded(px(4.))
                                     .bg(alpha(tw::AMBER_500, 0.2))
-                                    .text_size(px(9.5))
-                                    .font_weight(FontWeight::BLACK)
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::BOLD)
                                     .text_color(rgb(tw::AMBER_300))
                                     .child(format!(
                                         "연속 페널티 (-{}점)",
@@ -647,7 +648,7 @@ fn steps(view: &LuminaView) -> Div {
         .child(
             div()
                 .text_size(px(13.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .child("진행 순서 및 노드 목록"),
         )
         .child(note("1단계 → 10단계"))
@@ -681,7 +682,7 @@ pub fn render(view: &mut LuminaView, _window: &mut Window, cx: &mut Cx) -> impl 
         .child(note(
             "클리어 팁: 일반 기준 15초마다 1점씩 차감되므로 보스/기믹 미션을 빠르게 클리어할수록 최종 점수가 높아집니다.",
         ));
-    div()
+    let body = div()
         .id("lumina")
         .track_focus(&view.focus)
         .size_full()
@@ -706,7 +707,6 @@ pub fn render(view: &mut LuminaView, _window: &mut Window, cx: &mut Cx) -> impl 
                 .flex_col()
                 .gap(px(10.))
                 .p(px(14.))
-                .child(header(cx))
                 .when_some(view.message.clone(), |d, text| {
                     d.child(
                         div()
@@ -732,5 +732,6 @@ pub fn render(view: &mut LuminaView, _window: &mut Window, cx: &mut Cx) -> impl 
                         )
                         .child(side),
                 ),
-        )
+        );
+    framed(header(cx), body)
 }

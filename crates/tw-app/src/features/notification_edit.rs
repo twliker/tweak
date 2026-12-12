@@ -223,7 +223,7 @@ fn card(edit: &Edit, index: usize, view: (f32, f32), cx: &mut Cx) -> impl IntoEl
         .border_2()
         .border_dashed()
         .border_color(rgba(0x38bdf8, if dragging { 1. } else { 0.65 }))
-        .cursor_move()
+        .cursor(crate::window_look::GRAB_CURSOR)
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |this, e: &MouseDownEvent, _, _| {

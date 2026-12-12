@@ -18,6 +18,7 @@ use tw_core::xp_display::js_locale_digits;
 use crate::feature::{Feature, FeatureId};
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, card, heading, icon, note};
+use crate::window_frame::{framed, window_header};
 
 pub const ID: FeatureId = FeatureId("relic-calculator");
 
@@ -34,12 +35,9 @@ impl Feature for RelicCalculator {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(200.), px(120.)),
-                size: size(px(900.), px(720.)),
+                size: size(px(920.), px(760.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("렐릭 강화 시뮬레이션".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("렐릭 강화 시뮬레이션"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
@@ -258,7 +256,7 @@ fn metric(label: &'static str, value: String, color: u32) -> Div {
         .child(
             div()
                 .text_size(px(17.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(value),
         )
@@ -329,8 +327,8 @@ fn result(id: &'static str, outcome: &Option<Outcome>, simulated: bool) -> impl 
     div().id(id).child(body).test_support()
 }
 
-impl Render for RelicView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl RelicView {
+    fn content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let _ = window;
         let stages = relic::stages();
         let input = self.input(cx);
@@ -433,7 +431,7 @@ impl Render for RelicView {
                     .child(
                         div()
                             .text_size(px(17.))
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .child("렐릭 강화"),
                     ),
             )
@@ -505,7 +503,19 @@ impl Render for RelicView {
             .child(panel)
             .child(note(
                 "확률 출처: 테일즈위버 공식 확률형 아이템 정보 · 어빌리티 및 부가 옵션은 계산하지 않습니다.",
-            ))
+            )).into_any_element()
+    }
+}
+
+impl Render for RelicView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let body = self.content(window, cx);
+        framed(
+            window_header("gem", tw::INDIGO_500, tw::INDIGO_400, "렐릭 강화")
+                .sub("Enhancement Simulator")
+                .height(64.),
+            body,
+        )
     }
 }
 

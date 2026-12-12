@@ -80,7 +80,7 @@ pub fn card(text: &str, style: &Style, max_height: Option<f32>) -> Stateful<Div>
             .id("note-overflow")
             .mt(px(8.))
             .flex_none()
-            .text_size(px(11.))
+            .text_size(px(12.))
             .text_color(rgb(tw::SLATE_400))
             .children(OVERFLOW_HINT.lines().map(|l| div().child(l.to_string())))
             .test_support()

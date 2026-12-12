@@ -16,6 +16,8 @@ use crate::feature::{Feature, FeatureId};
 use crate::profile_switch;
 use crate::recording::{self, ProfileRow, RecordingModel, server_name};
 use crate::theme;
+use crate::theme::tw;
+use crate::window_frame::{framed, window_header};
 
 pub const ID: FeatureId = FeatureId("profile-select");
 
@@ -37,10 +39,7 @@ impl Feature for ProfileSelect {
                 origin: point(px(220.), px(200.)),
                 size: size(px(460.), px(420.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("TWeak 프로필 선택".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("TWeak 프로필 선택"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
@@ -159,8 +158,8 @@ impl ProfileSelectView {
     }
 }
 
-impl Render for ProfileSelectView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl ProfileSelectView {
+    fn content(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let m = self.model.read(cx);
         let profiles = m.profiles.clone();
         let unavailable = m.unavailable.clone();
@@ -292,5 +291,16 @@ impl Render for ProfileSelectView {
                         .child(text),
                 )
             })
+            .into_any_element()
+    }
+}
+
+impl Render for ProfileSelectView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let body = self.content(window, cx);
+        framed(
+            window_header("users-round", tw::VIOLET_500, tw::VIOLET_400, "프로필 선택"),
+            body,
+        )
     }
 }

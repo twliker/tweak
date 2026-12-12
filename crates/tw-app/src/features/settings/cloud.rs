@@ -334,7 +334,7 @@ impl CloudSyncCard {
                             .px(px(10.))
                             .py(px(4.))
                             .rounded_full()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .bg(alpha(
                                 if i == current {
                                     tw::BLUE_400
@@ -604,7 +604,7 @@ impl CloudSyncCard {
                 el.child(
                     div()
                         .id(id)
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::BLUE_400))
                         .cursor_pointer()
                         .child(if shown {
@@ -626,7 +626,7 @@ impl CloudSyncCard {
                             .p(px(8.))
                             .rounded(px(6.))
                             .bg(alpha(tw::BLACK, 0.3))
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .child(text),
                     )
                 })

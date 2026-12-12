@@ -9,6 +9,7 @@ use tw_core::tools::qte::{ACHIEVEMENTS, Hit, Mode, Overlay, PRACTICE_SPEEDS, Rou
 use super::QteView;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, QteView>;
 
@@ -35,7 +36,7 @@ fn panel() -> Div {
 fn small_label(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(9.5))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
         .child(text.into())
 }
@@ -48,7 +49,7 @@ fn side_title(title: &str, sub: &str) -> Div {
         .child(
             div()
                 .text_size(px(13.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_200))
                 .child(title.to_string()),
         )
@@ -134,14 +135,14 @@ fn hud_cell(id: &'static str, label: &str, value: String, color: u32) -> impl In
             div()
                 .id(id)
                 .text_size(px(17.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(value)
                 .test_support(),
         )
 }
 
-fn header(view: &QteView, cx: &mut Cx) -> Div {
+fn header(view: &QteView, cx: &mut Cx) -> WindowHeader {
     let mode = view.game.mode;
     let tab = |id: &'static str, label: &'static str, m: Mode, cx: &mut Cx| {
         let active = mode == m;
@@ -152,7 +153,7 @@ fn header(view: &QteView, cx: &mut Cx) -> Div {
             .rounded(px(7.))
             .cursor_pointer()
             .text_size(px(12.))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .when(active, |d| {
                 d.bg(alpha(tw::CYAN_400, 0.14))
                     .text_color(rgb(tw::CYAN_400))
@@ -166,68 +167,41 @@ fn header(view: &QteView, cx: &mut Cx) -> Div {
             .test_support()
     };
     let sound_on = view.game.records.sound_enabled;
-    div()
+    let tabs = div()
         .flex()
-        .items_center()
-        .justify_between()
-        .px(px(16.))
-        .py(px(10.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .child(icon("crosshair", 20., tw::CYAN_400))
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .text_size(px(15.))
-                                .font_weight(FontWeight::BLACK)
-                                .child("QTE 챌린지"),
-                        )
-                        .child(small_label("ONE ROTATION · LEFT CLICK")),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(4.))
-                        .ml(px(10.))
-                        .p(px(3.))
-                        .rounded(px(9.))
-                        .bg(alpha(tw::SLATE_900, 0.8))
-                        .child(tab("practice-tab", "실전 연습", Mode::Practice, cx))
-                        .child(tab("challenge-tab", "챌린지", Mode::Challenge, cx)),
-                ),
-        )
-        .child(
-            div()
-                .id("sound-toggle")
-                .p(px(6.))
-                .rounded(px(8.))
-                .border_1()
-                .cursor_pointer()
-                .border_color(if sound_on {
-                    alpha(tw::CYAN_400, 0.3)
-                } else {
-                    alpha(tw::WHITE, 0.1)
-                })
-                .child(icon(
-                    if sound_on { "volume-2" } else { "volume-x" },
-                    16.,
-                    if sound_on {
-                        tw::CYAN_400
-                    } else {
-                        tw::SLATE_400
-                    },
-                ))
-                .on_click(cx.listener(|this, _, _, cx| this.toggle_sound(cx)))
-                .test_support(),
-        )
+        .gap(px(4.))
+        .ml(px(10.))
+        .p(px(3.))
+        .rounded(px(9.))
+        .bg(alpha(tw::SLATE_900, 0.8))
+        .child(tab("practice-tab", "실전 연습", Mode::Practice, cx))
+        .child(tab("challenge-tab", "챌린지", Mode::Challenge, cx));
+    let sound = div()
+        .id("sound-toggle")
+        .p(px(6.))
+        .rounded(px(8.))
+        .border_1()
+        .cursor_pointer()
+        .border_color(if sound_on {
+            alpha(tw::CYAN_400, 0.3)
+        } else {
+            alpha(tw::WHITE, 0.1)
+        })
+        .child(icon(
+            if sound_on { "volume-2" } else { "volume-x" },
+            16.,
+            if sound_on {
+                tw::CYAN_400
+            } else {
+                tw::SLATE_400
+            },
+        ))
+        .on_click(cx.listener(|this, _, _, cx| this.toggle_sound(cx)))
+        .test_support();
+    window_header("crosshair", tw::CYAN_500, tw::CYAN_300, "QTE 챌린지")
+        .sub("ONE ROTATION · LEFT CLICK")
+        .beside(tabs)
+        .action(sound)
 }
 
 fn overlay_color(o: Option<Overlay>) -> u32 {
@@ -285,7 +259,7 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                                 Some(Overlay::Ready) => 22.,
                                 _ => 24.,
                             }))
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(overlay_color(overlay_style)))
                             .child(overlay_text)
                             .test_support(),
@@ -349,7 +323,7 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
             .bg(alpha(tw::SLATE_800, 0.75))
             .text_color(rgb(tw::SLATE_400))
             .text_size(px(12.5))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .cursor_pointer()
             .child(icon("square", 13., tw::SLATE_400))
             .child("중지")
@@ -368,7 +342,7 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
             .bg(rgb(tw::BLUE_600))
             .text_color(rgb(tw::WHITE))
             .text_size(px(12.5))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .cursor_pointer()
             .child(icon("play", 14., tw::WHITE))
             .child(g.start_label())
@@ -402,7 +376,7 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                 .bg(alpha(bg, 0.13))
                 .text_color(rgb(fg))
                 .text_size(px(10.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .child(label)
                 .test_support()
         }))
@@ -433,7 +407,7 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                     div()
                         .w(px(44.))
                         .text_size(px(9.5))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::AMBER_400))
                         .child("FEVER"),
                 )
@@ -458,7 +432,7 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                         .id("fever-rounds")
                         .min_w(px(48.))
                         .text_size(px(10.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::AMBER_300))
                         .child(hud.fever_text)
                         .test_support(),
@@ -475,7 +449,7 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .text_size(px(14.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_200))
                         .child(g.caption.0.clone()),
                 )
@@ -517,7 +491,7 @@ fn aside(view: &QteView) -> Div {
                 div()
                     .id(id)
                     .text_size(px(18.))
-                    .font_weight(FontWeight::BLACK)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_100))
                     .child(value)
                     .test_support(),
@@ -585,7 +559,7 @@ fn aside(view: &QteView) -> Div {
                                     .child(
                                         div()
                                             .text_size(px(11.5))
-                                            .font_weight(FontWeight::BLACK)
+                                            .font_weight(FontWeight::BOLD)
                                             .text_color(rgb(if on {
                                                 tw::SLATE_300
                                             } else {
@@ -617,7 +591,7 @@ fn aside(view: &QteView) -> Div {
                         .text_color(rgb(tw::SLATE_400))
                         .child(
                             div()
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::SLATE_300))
                                 .child(strong),
                         )

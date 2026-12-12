@@ -10,6 +10,7 @@ use super::PinnedNoteView;
 use super::hud::card;
 use crate::theme::{alpha, tw};
 use crate::widgets::{icon, note, switch};
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, PinnedNoteView>;
 
@@ -42,53 +43,10 @@ fn card_box() -> Div {
         .border_color(alpha(tw::WHITE, 0.08))
 }
 
-fn header(cx: &mut Cx) -> impl IntoElement + use<> {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.06))
-        .child(
-            div()
-                .p(px(6.))
-                .rounded(px(8.))
-                .bg(alpha(tw::AMBER_400, 0.1))
-                .border_1()
-                .border_color(alpha(tw::AMBER_400, 0.2))
-                .child(icon("sticky-note", 18., tw::AMBER_400)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("고정 메모"),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(rgb(tw::SLATE_500))
-                        .child("게임 화면에 표시할 메모"),
-                ),
-        )
-        .child(div().flex_1())
-        .child(
-            div()
-                .id("close")
-                .p(px(5.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|this, _, window, cx| this.request_close(window, cx)))
-                .child(icon("x", 18., tw::SLATE_400))
-                .test_support(),
-        )
+fn header(cx: &mut Cx) -> WindowHeader {
+    window_header("sticky-note", tw::WHITE, tw::SLATE_400, "고정 메모")
+        .sub("게임 화면에 표시할 메모")
+        .on_close(cx.listener(|this, _, window, cx| this.request_close(window, cx)))
 }
 
 fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
@@ -151,7 +109,7 @@ fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
             div().flex().justify_end().child(
                 div()
                     .id("length")
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_500))
                     .child(length_text(&text))
                     .test_support(),

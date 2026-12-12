@@ -103,12 +103,9 @@ impl Feature for PinnedNoteFeature {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(260.), px(100.)),
-                size: size(px(560.), px(640.)),
+                size: size(px(520.), px(560.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("고정 메모".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("고정 메모"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

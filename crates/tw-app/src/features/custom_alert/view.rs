@@ -10,6 +10,7 @@ use super::{CustomAlertView, SoundMenu};
 use crate::features::word_alarm::{SoundItem, sound_name};
 use crate::theme::{alpha, tw};
 use crate::widgets::{icon, switch};
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, CustomAlertView>;
 
@@ -31,64 +32,21 @@ fn pink_button(id: impl Into<ElementId>) -> Stateful<Div> {
         .text_color(rgb(tw::PINK_400))
 }
 
-fn header(view: &CustomAlertView, cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.06))
-        .child(
-            div()
-                .p(px(6.))
-                .rounded(px(8.))
-                .bg(alpha(tw::PINK_500, 0.1))
-                .border_1()
-                .border_color(alpha(tw::PINK_500, 0.2))
-                .child(icon("megaphone", 18., tw::PINK_400)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("커스텀 알림"),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(rgb(tw::SLATE_500))
-                        .child("Custom Alert"),
-                ),
-        )
-        .child(div().flex_1())
-        .when(view.form.is_none(), |d| {
-            d.child(
-                pink_button("add-btn")
-                    .px(px(14.))
-                    .py(px(8.))
-                    .on_click(cx.listener(|this, _, window, cx| this.open_add(window, cx)))
-                    .child(icon("plus", 16., tw::PINK_400))
-                    .child("알림 추가")
-                    .test_support(),
-            )
-        })
-        .child(
-            div()
-                .id("close")
-                .p(px(5.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .child(icon("x", 18., tw::SLATE_400))
-                .test_support(),
-        )
+fn header(view: &CustomAlertView, cx: &mut Cx) -> WindowHeader {
+    let header =
+        window_header("megaphone", tw::PINK_500, tw::PINK_400, "커스텀 알림").sub("Custom Alert");
+    if view.form.is_some() {
+        return header;
+    }
+    header.action(
+        pink_button("add-btn")
+            .px(px(14.))
+            .py(px(8.))
+            .on_click(cx.listener(|this, _, window, cx| this.open_add(window, cx)))
+            .child(icon("plus", 16., tw::PINK_400))
+            .child("알림 추가")
+            .test_support(),
+    )
 }
 
 fn field_label(name: &str, text: &'static str) -> Div {
@@ -96,7 +54,7 @@ fn field_label(name: &str, text: &'static str) -> Div {
         .flex()
         .items_center()
         .gap(px(4.))
-        .text_size(px(10.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_400))
         .child(icon(name, 14., tw::PINK_400))
@@ -338,7 +296,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
         .child(field_label("volume-2", "알림 볼륨"))
         .child(
             div()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::PINK_400))
                 .child(format!("{volume}%")),
@@ -387,7 +345,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
                     .items_center()
                     .gap(px(6.))
                     .text_size(px(12.))
-                    .font_weight(FontWeight::BLACK)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::PINK_400))
                     .child(icon("bell", 16., tw::PINK_400))
                     .child(if edit.is_some() {
@@ -480,7 +438,7 @@ fn card_title(alert: &CustomAlert) -> Div {
                 .child(
                     div()
                         .text_size(px(16.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::PINK_400))
                         .child(alert.time_text()),
                 )
@@ -492,7 +450,7 @@ fn card_title(alert: &CustomAlert) -> Div {
                         .bg(alpha(kind_color, 0.1))
                         .border_1()
                         .border_color(alpha(kind_color, 0.2))
-                        .text_size(px(9.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(kind_color))
                         .child(badge),
@@ -512,7 +470,7 @@ fn card_title(alert: &CustomAlert) -> Div {
                         .py(px(2.))
                         .rounded(px(8.))
                         .bg(alpha(tw::PINK_500, 0.1))
-                        .text_size(px(10.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::PINK_400))
                         .child(alert.offsets_text()),

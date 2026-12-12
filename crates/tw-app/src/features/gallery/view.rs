@@ -9,20 +9,11 @@ use super::GalleryView;
 use crate::gallery_board::GalleryBoard;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, header_badge, header_button, sub_text, window_header};
 
 type Cx<'a> = Context<'a, GalleryView>;
 
 const ACCENT: u32 = tw::PURPLE_400;
-
-fn icon_button(id: &'static str, name: &str, color: u32) -> Stateful<Div> {
-    div()
-        .id(id)
-        .p(px(5.))
-        .rounded(px(6.))
-        .cursor_pointer()
-        .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-        .child(icon(name, 16., color))
-}
 
 fn field(input: &Entity<InputState>) -> Div {
     div()
@@ -50,7 +41,7 @@ fn add_button(id: &'static str, busy: bool) -> Stateful<Div> {
         .hover(|s| s.bg(rgb(tw::PURPLE_500)))
         .cursor_pointer()
         .text_size(px(12.))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::WHITE))
         .when(busy, |d| d.opacity(0.5))
         .child(if busy { "..." } else { "추가" })
@@ -61,99 +52,57 @@ fn section(name: &str, text: &'static str) -> Div {
         .flex()
         .items_center()
         .gap(px(6.))
-        .text_size(px(11.))
-        .font_weight(FontWeight::BLACK)
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
         .child(icon(name, 12., tw::SLATE_500))
         .child(text)
 }
 
-fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> Div {
+fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> WindowHeader {
     let badge = if view.keywords.is_empty() {
         "전체 알림".to_string()
     } else {
         format!("키워드 {}", view.keywords.len())
     };
-    div()
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .px(px(14.))
-        .py(px(10.))
-        .child(icon("bell", 18., ACCENT))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .child(
-                            div()
-                                .text_size(px(14.))
-                                .font_weight(FontWeight::BLACK)
-                                .child("갤러리 모니터"),
-                        )
-                        .child(
-                            div()
-                                .id("keyword-badge")
-                                .px(px(6.))
-                                .rounded(px(8.))
-                                .bg(alpha(
-                                    ACCENT,
-                                    if view.keywords.is_empty() { 0.2 } else { 0.6 },
-                                ))
-                                .text_size(px(9.))
-                                .font_weight(FontWeight::BLACK)
-                                .child(badge)
-                                .test_support(),
-                        ),
-                )
-                .child(
-                    div()
-                        .id("conn-status")
-                        .text_size(px(9.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(if connected {
-                            tw::SLATE_500
-                        } else {
-                            tw::RED_500
-                        }))
-                        .child(if checking {
-                            "Checking..."
-                        } else if connected {
-                            "Connected"
-                        } else {
-                            "Disconnected"
-                        })
-                        .test_support(),
-                ),
+    let status = if checking {
+        "Checking..."
+    } else if connected {
+        "Connected"
+    } else {
+        "Disconnected"
+    };
+    window_header("bell", tw::PURPLE_500, tw::PURPLE_400, "갤러리 모니터")
+        .badge(header_badge(
+            "keyword-badge",
+            badge,
+            tw::PURPLE_500,
+            tw::PURPLE_400,
+        ))
+        .sub_element(
+            sub_text(status)
+                .id("conn-status")
+                .when(!connected, |d| d.text_color(rgb(tw::RED_500)))
+                .test_support(),
         )
-        .child(div().flex_1())
-        .child(
-            icon_button("keyword-settings", "settings", tw::SLATE_400)
+        .action(
+            header_button("keyword-settings", "settings", 16., tw::SLATE_400)
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
                 .test_support(),
         )
-        .child(
-            icon_button(
+        .action(
+            header_button(
                 "notify-toggle",
                 if view.notify { "bell" } else { "bell-off" },
+                16.,
                 if view.notify { ACCENT } else { tw::SLATE_600 },
             )
             .on_click(cx.listener(|this, _, _, cx| this.toggle_notify(cx)))
             .test_support(),
         )
-        .child(
-            icon_button("refresh", "refresh-cw", tw::SLATE_400)
+        .action(
+            header_button("refresh", "refresh-cw", 16., tw::SLATE_400)
                 .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
-                .test_support(),
-        )
-        .child(
-            icon_button("close", "x", tw::SLATE_400)
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
                 .test_support(),
         )
 }
@@ -191,15 +140,15 @@ fn guide(view: &GalleryView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .id("guide-title")
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::BLACK)
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::PURPLE_300))
                         .child(title)
                         .test_support(),
                 )
                 .child(
                     div()
-                        .text_size(px(10.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
                         .overflow_hidden()
                         .text_ellipsis()
@@ -216,7 +165,7 @@ fn guide(view: &GalleryView, cx: &mut Cx) -> Div {
                 .rounded(px(8.))
                 .bg(alpha(ACCENT, 0.2))
                 .cursor_pointer()
-                .text_size(px(10.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::PURPLE_300))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
@@ -261,7 +210,7 @@ fn keyword_editor(view: &GalleryView, cx: &mut Cx) -> impl IntoElement + use<> {
                         .rounded(px(8.))
                         .bg(alpha(ACCENT, 0.15))
                         .cursor_pointer()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::PURPLE_300))
                         .on_click(cx.listener(move |this, _, _, cx| this.remove_keyword(i, cx)))
@@ -283,7 +232,7 @@ fn watched(view: &GalleryView, rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Di
                 .rounded(px(12.))
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.05))
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_600))
                 .child(NO_WATCHED),
         )
@@ -317,7 +266,7 @@ fn watched(view: &GalleryView, rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Di
                         )
                         .child(
                             div()
-                                .text_size(px(9.))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_600))
                                 .child(format!("#{no}")),
                         ),
@@ -335,8 +284,8 @@ fn watched(view: &GalleryView, rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Di
                         .child(
                             div()
                                 .id(("watched-count", no as usize))
-                                .text_size(px(11.))
-                                .font_weight(FontWeight::BLACK)
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::PURPLE_300))
                                 .child(if count >= 0 {
                                     count.to_string()
@@ -390,7 +339,7 @@ fn posts(posts: Vec<Post>, cx: &mut Cx) -> Div {
                 .py(px(24.))
                 .flex()
                 .justify_center()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_600))
                 .child(NO_POSTS),
         )
@@ -410,10 +359,11 @@ fn posts(posts: Vec<Post>, cx: &mut Cx) -> Div {
                 .on_click(cx.listener(move |this, _, _, cx| this.open_post(no, cx)))
                 .child(
                     div()
-                        .w(px(52.))
+                        .w(px(60.))
                         .flex_none()
-                        .text_size(px(9.))
-                        .font_weight(FontWeight::BLACK)
+                        .whitespace_nowrap()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_600))
                         .child(format!("#{no}")),
                 )
@@ -432,8 +382,8 @@ fn posts(posts: Vec<Post>, cx: &mut Cx) -> Div {
                     d.child(
                         div()
                             .flex_none()
-                            .text_size(px(11.))
-                            .font_weight(FontWeight::BLACK)
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::PURPLE_400))
                             .child(format!("[{}]", p.reply_count)),
                     )
@@ -485,7 +435,7 @@ pub fn render(view: &mut GalleryView, _: &mut Window, cx: &mut Cx) -> impl IntoE
                     .py(px(6.))
                     .rounded(px(8.))
                     .bg(alpha(tw::AMBER_400, 0.1))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::AMBER_300))
                     .child(m)
                     .test_support(),

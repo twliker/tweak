@@ -48,10 +48,7 @@ impl Feature for ImportWizard {
                 origin: point(px(240.), px(120.)),
                 size: size(px(620.), px(720.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("TWeak 데이터 가져오기".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("TWeak 데이터 가져오기"),
             ..Default::default()
         };
         let (handle, _) = gpui_kit::open_window(options, cx, |_, cx| cx.new(ImportView::new))?;

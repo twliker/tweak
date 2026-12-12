@@ -9,20 +9,11 @@ use super::TradeView;
 use crate::theme::{alpha, tw};
 use crate::trade_board::TradeBoard;
 use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, header_badge, header_button, window_header};
 
 type Cx<'a> = Context<'a, TradeView>;
 
 const ACCENT: u32 = tw::EMERALD_400;
-
-fn icon_button(id: &'static str, name: &str, color: u32) -> Stateful<Div> {
-    div()
-        .id(id)
-        .p(px(5.))
-        .rounded(px(6.))
-        .cursor_pointer()
-        .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-        .child(icon(name, 16., color))
-}
 
 fn field(input: &Entity<InputState>) -> Div {
     div()
@@ -39,7 +30,7 @@ fn field(input: &Entity<InputState>) -> Div {
         .child(Input::new(input).appearance(false))
 }
 
-fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> Div {
+fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowHeader {
     let count = view.settings.keywords.len();
     let badge = if count == 0 {
         "키워드 미등록".to_string()
@@ -47,112 +38,83 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> Div {
         format!("키워드 {count}")
     };
     let server = server_name(&view.settings.server).unwrap_or("서버 확인중");
-    div()
+    let (tint, color) = if count == 0 {
+        (tw::RED_500, tw::RED_400)
+    } else {
+        (tw::EMERALD_500, tw::EMERALD_400)
+    };
+    let status = div()
         .flex()
-        .items_center()
-        .gap(px(8.))
-        .px(px(14.))
-        .py(px(10.))
-        .child(icon("store", 18., ACCENT))
+        .gap(px(6.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
         .child(
             div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .child(
-                            div()
-                                .text_size(px(14.))
-                                .font_weight(FontWeight::BLACK)
-                                .child("거래 게시판 모니터"),
-                        )
-                        .child(
-                            div()
-                                .id("keyword-badge")
-                                .px(px(6.))
-                                .rounded(px(8.))
-                                .bg(alpha(if count == 0 { tw::RED_500 } else { ACCENT }, 0.25))
-                                .text_size(px(9.))
-                                .font_weight(FontWeight::BLACK)
-                                .child(badge)
-                                .test_support(),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .gap(px(6.))
-                        .text_size(px(9.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(
-                            div()
-                                .id("server-badge")
-                                .cursor_pointer()
-                                .text_color(rgb(tw::SLATE_400))
-                                .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
-                                .child(server)
-                                .test_support(),
-                        )
-                        .child(
-                            div()
-                                .id("conn-status")
-                                .text_color(rgb(if connected {
-                                    tw::SLATE_500
-                                } else {
-                                    tw::RED_500
-                                }))
-                                .child(if busy {
-                                    "Checking..."
-                                } else if connected {
-                                    "Connected"
-                                } else {
-                                    "Disconnected"
-                                })
-                                .test_support(),
-                        ),
-                ),
-        )
-        .child(div().flex_1())
-        .child(
-            icon_button("trade-settings", "settings", tw::SLATE_400)
+                .id("server-badge")
+                .cursor_pointer()
+                .text_color(rgb(tw::SLATE_400))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
+                .child(server)
                 .test_support(),
         )
         .child(
-            icon_button(
-                "notify-toggle",
-                if view.settings.notify {
-                    "bell"
+            div()
+                .id("conn-status")
+                .text_color(rgb(if connected {
+                    tw::SLATE_500
                 } else {
-                    "bell-off"
-                },
-                if view.settings.notify {
-                    ACCENT
+                    tw::RED_500
+                }))
+                .child(if busy {
+                    "Checking..."
+                } else if connected {
+                    "Connected"
                 } else {
-                    tw::SLATE_600
-                },
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.toggle_notify(cx)))
+                    "Disconnected"
+                })
+                .test_support(),
+        );
+    window_header(
+        "store",
+        tw::EMERALD_500,
+        tw::EMERALD_400,
+        "거래 게시판 모니터",
+    )
+    .badge(header_badge("keyword-badge", badge, tint, color))
+    .sub_element(status)
+    .action(
+        header_button("trade-settings", "settings", 16., tw::SLATE_400)
+            .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
             .test_support(),
+    )
+    .action(
+        header_button(
+            "notify-toggle",
+            if view.settings.notify {
+                "bell"
+            } else {
+                "bell-off"
+            },
+            16.,
+            if view.settings.notify {
+                ACCENT
+            } else {
+                tw::SLATE_600
+            },
         )
-        .child(
-            icon_button("open-shouts", "megaphone", tw::SLATE_400)
-                .on_click(cx.listener(|this, _, _, cx| this.open_shouts(cx)))
-                .test_support(),
-        )
-        .child(
-            icon_button("refresh", "refresh-cw", tw::SLATE_400)
-                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
-                .test_support(),
-        )
-        .child(
-            icon_button("close", "x", tw::SLATE_400)
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .test_support(),
-        )
+        .on_click(cx.listener(|this, _, _, cx| this.toggle_notify(cx)))
+        .test_support(),
+    )
+    .action(
+        header_button("open-shouts", "megaphone", 16., tw::SLATE_400)
+            .on_click(cx.listener(|this, _, _, cx| this.open_shouts(cx)))
+            .test_support(),
+    )
+    .action(
+        header_button("refresh", "refresh-cw", 16., tw::SLATE_400)
+            .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
+            .test_support(),
+    )
 }
 
 fn guide(view: &TradeView, cx: &mut Cx) -> Div {
@@ -199,8 +161,8 @@ fn guide(view: &TradeView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .id("guide-title")
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::BLACK)
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(color))
                         .child(title)
                         .test_support(),
@@ -208,7 +170,7 @@ fn guide(view: &TradeView, cx: &mut Cx) -> Div {
                 .when(!sub.is_empty(), |d| {
                     d.child(
                         div()
-                            .text_size(px(10.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::SLATE_500))
                             .overflow_hidden()
                             .text_ellipsis()
@@ -226,7 +188,7 @@ fn guide(view: &TradeView, cx: &mut Cx) -> Div {
                 .rounded(px(8.))
                 .bg(alpha(color, 0.2))
                 .cursor_pointer()
-                .text_size(px(10.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
@@ -249,8 +211,8 @@ fn editor(view: &TradeView, cx: &mut Cx) -> impl IntoElement + use<> {
         .border_color(alpha(tw::WHITE, 0.08))
         .child(
             div()
-                .text_size(px(11.))
-                .font_weight(FontWeight::BLACK)
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child("모니터링 서버"),
         )
@@ -279,8 +241,8 @@ fn editor(view: &TradeView, cx: &mut Cx) -> impl IntoElement + use<> {
         )
         .child(
             div()
-                .text_size(px(11.))
-                .font_weight(FontWeight::BLACK)
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child("알림 키워드"),
         )
@@ -299,7 +261,7 @@ fn editor(view: &TradeView, cx: &mut Cx) -> impl IntoElement + use<> {
                         .bg(rgb(tw::EMERALD_600))
                         .cursor_pointer()
                         .text_size(px(12.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::WHITE))
                         .on_click(cx.listener(|this, _, window, cx| this.add_keyword(window, cx)))
                         .child("추가")
@@ -315,7 +277,7 @@ fn editor(view: &TradeView, cx: &mut Cx) -> impl IntoElement + use<> {
                     .rounded(px(8.))
                     .bg(alpha(ACCENT, 0.15))
                     .cursor_pointer()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::EMERALD_300))
                     .on_click(cx.listener(move |this, _, _, cx| this.remove_keyword(i, cx)))
@@ -341,7 +303,7 @@ fn post_list(view: &TradeView, posts: &[TradePost], cx: &mut Cx) -> impl IntoEle
                 .py(px(24.))
                 .flex()
                 .justify_center()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_600))
                 .child(empty),
         )
@@ -382,7 +344,7 @@ fn post_list(view: &TradeView, posts: &[TradePost], cx: &mut Cx) -> impl IntoEle
                             div()
                                 .flex()
                                 .gap(px(8.))
-                                .text_size(px(10.))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_500))
                                 .child(p.writer.clone())
                                 .child(
@@ -395,7 +357,7 @@ fn post_list(view: &TradeView, posts: &[TradePost], cx: &mut Cx) -> impl IntoEle
                 .child(
                     div()
                         .flex_none()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
                         .child(p.date.clone()),
                 )
@@ -435,7 +397,7 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
                     .py(px(6.))
                     .rounded(px(8.))
                     .bg(alpha(tw::AMBER_400, 0.1))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::AMBER_300))
                     .child(m)
                     .test_support(),
@@ -447,8 +409,8 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
                 .flex()
                 .items_center()
                 .gap(px(6.))
-                .text_size(px(11.))
-                .font_weight(FontWeight::BLACK)
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child(icon("list", 12., tw::SLATE_500))
                 .child("최근 게시글"),

@@ -10,6 +10,7 @@ use super::{Confirm, EditKind, HuntingView};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, card, heading, icon, note, switch};
+use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, HuntingView>;
 
@@ -132,7 +133,7 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                         .items_center()
                         .justify_center()
                         .text_size(px(10.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .map(|b| match image {
                             Some(path) => {
@@ -394,7 +395,7 @@ fn results(view: &HuntingView) -> Div {
             div()
                 .id("xp-per-hour-eok")
                 .text_size(px(28.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::TEAL_300))
                 .child(hunting_exp::format_eok(r.per_hour))
                 .test_support(),
@@ -581,7 +582,7 @@ pub fn render(view: &mut HuntingView, _window: &mut Window, cx: &mut Cx) -> impl
             "지속시간은 참고 정보이며 계산에는 포함되지 않습니다. 도핑 증가율은 합산하고, 해피아워는 최종 경험치에 1.5배로 적용합니다. 경험의 정수는 1개당 100억 경험치로 환산합니다.",
         ));
     let dialog = dialog(view, cx);
-    div()
+    let body = div()
         .id("hunting-exp")
         .relative()
         .size_full()
@@ -590,5 +591,15 @@ pub fn render(view: &mut HuntingView, _window: &mut Window, cx: &mut Cx) -> impl
         .text_color(crate::theme::text_primary())
         .child(left)
         .child(right)
-        .children(dialog)
+        .children(dialog);
+    framed(
+        window_header(
+            "sparkles",
+            tw::TEAL_500,
+            tw::TEAL_400,
+            "사냥 도핑 & 예상 경험치",
+        )
+        .sub("Hunting EXP Calculator"),
+        body,
+    )
 }

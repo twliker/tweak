@@ -9,6 +9,7 @@ use super::ThesisCoreView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, card, icon, note};
+use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, ThesisCoreView>;
 
@@ -154,7 +155,7 @@ fn value(id: &'static str, text: String, color: u32, size: f32) -> impl IntoElem
     div()
         .id(id)
         .text_size(px(size))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .child(text)
         .test_support()
@@ -427,7 +428,7 @@ fn details(d: &Display) -> Div {
                     div()
                         .flex_1()
                         .text_right()
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::CYAN_400))
                         .child(r.expect.clone()),
                 )
@@ -439,7 +440,7 @@ fn details(d: &Display) -> Div {
 
 pub fn render(view: &mut ThesisCoreView, _window: &mut Window, cx: &mut Cx) -> impl IntoElement {
     let d = view.display();
-    div()
+    let body = div()
         .id("thesis-core")
         .size_full()
         .overflow_y_scroll()
@@ -463,5 +464,10 @@ pub fn render(view: &mut ThesisCoreView, _window: &mut Window, cx: &mut Cx) -> i
                     .child(text)
                     .test_support(),
             )
-        })
+        });
+    framed(
+        window_header("cpu", tw::CYAN_500, tw::CYAN_400, "테시스 코어 계산기")
+            .sub("Tesis Core Expectation Calc"),
+        body,
+    )
 }

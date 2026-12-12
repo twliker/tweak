@@ -10,6 +10,8 @@ use gpui_kit::*;
 const THEME_JSON: &str = include_str!("../assets/themes/tweak.json");
 const THEME_NAME: &str = "TWeak Dark";
 
+/// 도구 창 바탕 `.panel-glass` (`--bg-panel`)
+pub const PANEL: u32 = 0x12121c;
 /// Panel Glass `rgba(15, 18, 30, 0.96)`
 pub fn panel_glass() -> Rgba {
     rgba(0x0f121ef5)
@@ -88,6 +90,12 @@ pub mod tw {
     pub const ORANGE_300: u32 = 0xfdba74;
     pub const ORANGE_400: u32 = 0xfb923c;
     pub const ORANGE_500: u32 = 0xf97316;
+    pub const LIME_400: u32 = 0xa3e635;
+    pub const LIME_500: u32 = 0x84cc16;
+    pub const SKY_500: u32 = 0x0ea5e9;
+    pub const YELLOW_500: u32 = 0xeab308;
+    pub const PURPLE_100: u32 = 0xf3e8ff;
+    pub const ROSE_500: u32 = 0xf43f5e;
     pub const ORANGE_700: u32 = 0xc2410c;
     pub const PURPLE_300: u32 = 0xd8b4fe;
     pub const PURPLE_400: u32 = 0xc084fc;

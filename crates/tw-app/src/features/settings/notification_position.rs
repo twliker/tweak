@@ -51,7 +51,7 @@ pub fn contents(el: Div, cx: &mut Context<SettingsView>) -> Div {
                     .py(px(2.))
                     .rounded_full()
                     .bg(alpha(tw::WHITE, 0.06))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(color))
                     .child(text)
                     .test_support(),

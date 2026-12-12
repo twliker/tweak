@@ -46,13 +46,9 @@ impl Feature for HuntingExpCalculator {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(180.), px(110.)),
-                size: size(px(960.), px(720.)),
+                size: size(px(940.), px(780.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("사냥 도핑 & 예상 경험치".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(820.), px(560.))),
+            titlebar: crate::window_frame::titlebar("사냥 도핑 & 예상 경험치"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

@@ -12,6 +12,7 @@ use super::{CoefficientView, Modal};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, card, icon, note};
+use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, CoefficientView>;
 
@@ -155,7 +156,7 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                     .text_size(px(11.))
                     .child(
                         div()
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::SLATE_300))
                             .child(format!("{}:", l.label)),
                     )
@@ -219,7 +220,7 @@ fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
         div()
             .id(id)
             .text_size(px(22.))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .text_color(rgb(color))
             .child(text)
             .test_support()
@@ -416,7 +417,7 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
                     .px(px(8.))
                     .pt(px(6.))
                     .text_size(px(10.5))
-                    .font_weight(FontWeight::BLACK)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_500))
                     .child(group.to_string()),
             );
@@ -650,7 +651,7 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
                 .child(
                     div()
                         .text_size(px(10.5))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(color))
                         .child(g.status.label()),
                 ),
@@ -701,7 +702,7 @@ fn guide(out: &Output) -> Div {
         .child(
             div()
                 .text_size(px(13.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .child("콘텐츠 가이드"),
         );
     for (i, g) in out.guide.iter().enumerate() {
@@ -749,7 +750,7 @@ fn dialog(view: &CoefficientView, cx: &mut Cx) -> Option<impl IntoElement + use<
                     .child(
                         div()
                             .text_size(px(14.))
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .child(title),
                     )
                     .child(div().text_size(px(12.)).child(message))
@@ -800,12 +801,17 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
             )
         });
     let dialog = dialog(view, cx);
-    div()
+    let body = div()
         .id("coefficient")
         .relative()
         .size_full()
         .bg(crate::theme::panel_glass())
         .text_color(crate::theme::text_primary())
         .child(main)
-        .children(dialog)
+        .children(dialog);
+    framed(
+        window_header("calculator", tw::INDIGO_500, tw::INDIGO_400, "계수 계산기")
+            .sub("Coefficient Calculator"),
+        body,
+    )
 }

@@ -38,12 +38,9 @@ impl Feature for DiscordAlarm {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(280.), px(80.)),
-                size: size(px(440.), px(720.)),
+                size: size(px(450.), px(950.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("디스코드 알림 설정".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("디스코드 알림 설정"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

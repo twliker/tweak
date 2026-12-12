@@ -198,7 +198,7 @@ fn badge(state: &BuffState, opacity: f32, pulse: f32, pose: Pose) -> Div {
             .bg(rgba(category.color(), 0.22))
             .text_color(rgba(category.color(), 1.))
             .text_xs()
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .child(category.label()),
     };
     let inset = CELL * (1. - scale) / 2.;
@@ -243,7 +243,7 @@ fn badge(state: &BuffState, opacity: f32, pulse: f32, pose: Pose) -> Div {
                             div()
                                 .text_size(px(9. * scale))
                                 .line_height(px(9. * scale))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(colors.time)
                                 .child(badge_time(state.remaining_ms)),
                         ),

@@ -84,12 +84,9 @@ impl Feature for AlarmHistoryFeature {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(260.), px(90.)),
-                size: size(px(440.), px(640.)),
+                size: size(px(620.), px(550.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("알림 기록".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("알림 기록"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

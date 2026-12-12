@@ -21,68 +21,79 @@ pub fn button(
 ) -> Stateful<Div> {
     div()
         .id(id)
+        .min_h(px(34.))
         .px(px(10.))
-        .py(px(5.))
-        .rounded(px(6.))
+        .py(px(7.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(12.))
         .border_1()
         .flex_none()
         .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
+        .line_height(relative(1.4))
+        .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
         .when(primary, |d| {
-            d.bg(alpha(tw::VIOLET_500, 0.25))
-                .border_color(alpha(tw::VIOLET_500, 0.55))
-                .text_color(rgb(tw::VIOLET_300))
-                .hover(|s| s.bg(alpha(tw::VIOLET_500, 0.35)))
+            d.bg(rgb(tw::PURPLE_600))
+                .border_color(alpha(tw::WHITE, 0.))
+                .text_color(rgb(tw::WHITE))
+                .hover(|s| s.bg(rgb(tw::PURPLE_500)))
         })
         .when(!primary, |d| {
-            d.border_color(alpha(tw::WHITE, 0.12))
+            d.bg(alpha(tw::WHITE, 0.03))
+                .border_color(alpha(tw::WHITE, 0.12))
                 .text_color(rgb(tw::SLATE_300))
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)).text_color(rgb(tw::WHITE)))
         })
         .child(label.into())
 }
 
 pub fn card() -> Div {
     div()
-        .p(px(14.))
-        .rounded(px(12.))
+        .p(px(16.))
+        .rounded(px(16.))
         .bg(alpha(tw::WHITE, 0.03))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.08))
         .flex()
         .flex_col()
-        .gap(px(10.))
+        .gap(px(16.))
 }
 
 pub fn heading(text: impl Into<SharedString>) -> Div {
     div()
-        .text_size(px(13.))
-        .font_weight(FontWeight::BLACK)
-        .text_color(rgb(tw::VIOLET_300))
+        .text_size(px(14.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::WHITE))
         .child(text.into())
 }
 
 pub fn note(text: impl Into<SharedString>) -> Div {
     div()
-        .text_size(px(11.))
+        .text_size(px(12.))
+        .line_height(relative(1.65))
         .text_color(rgb(tw::SLATE_400))
         .child(text.into())
 }
 
-/// 켜기·끄기 칸.
+/// 켜기·끄기 칸 (`.ui-switch`)
 pub fn switch(id: SharedString, on: bool, enabled: bool) -> Stateful<Div> {
     div()
         .id(id)
         .flex_none()
-        .w(px(38.))
+        .w(px(36.))
         .h(px(20.))
         .rounded(px(10.))
-        .p(px(2.))
+        .p(px(3.))
         .flex()
-        .when(on, |d| d.justify_end().bg(alpha(tw::VIOLET_500, 0.8)))
-        .when(!on, |d| d.bg(alpha(tw::WHITE, 0.15)))
+        .when(on, |d| d.justify_end().bg(rgb(tw::PURPLE_500)))
+        .when(!on, |d| d.bg(alpha(tw::WHITE, 0.1)))
         .when(enabled, |d| d.cursor_pointer())
         .when(!enabled, |d| d.opacity(0.4))
-        .child(div().size(px(16.)).rounded(px(8.)).bg(rgb(tw::WHITE)))
+        .child(div().size(px(14.)).rounded(px(7.)).bg(rgb(if on {
+            tw::WHITE
+        } else {
+            tw::SLATE_300
+        })))
 }

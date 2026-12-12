@@ -47,11 +47,7 @@ impl Feature for EquipmentDictionary {
                 origin: point(px(120.), px(60.)),
                 size: size(px(1120.), px(800.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("장비 사전".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(860.), px(560.))),
+            titlebar: crate::window_frame::titlebar("장비 사전"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

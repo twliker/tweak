@@ -41,12 +41,9 @@ impl Feature for ScamDetector {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(360.), px(60.)),
-                size: size(px(460.), px(760.)),
+                size: size(px(480.), px(780.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("사기꾼 탐지".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("사기꾼 탐지"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

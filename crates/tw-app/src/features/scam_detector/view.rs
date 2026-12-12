@@ -14,6 +14,7 @@ use crate::scam_ai::{Job, ScamAi};
 use crate::scam_board::{self, AiState, ScamBoard};
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, icon, switch};
+use crate::window_frame::window_header;
 use tw_core::scam_model::{self, GPU_CHOICES};
 
 type Cx<'a> = Context<'a, ScamDetectorView>;
@@ -26,7 +27,7 @@ fn section_title(name: &str, text: &str) -> Div {
         .items_center()
         .gap(px(6.))
         .text_size(px(11.))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
         .child(icon(name, 14., tw::SLATE_500))
         .child(text.to_string())
@@ -168,7 +169,7 @@ fn message_row(m: &Message) -> Div {
             .rounded(px(4.))
             .bg(alpha(color, 0.6))
             .text_size(px(9.))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::WHITE))
             .child(text)
     });
@@ -193,7 +194,7 @@ fn message_row(m: &Message) -> Div {
                     .rounded(px(4.))
                     .bg(alpha(tw::RED_500, 0.3))
                     .text_size(px(9.))
-                    .font_weight(FontWeight::BLACK)
+                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::RED_300))
                     .child("⚠️ 사칭주의"),
             )
@@ -948,30 +949,18 @@ pub fn render(
             }
         }))
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(14.))
-                .py(px(10.))
-                .child(icon("shield-alert", 18., ACCENT))
-                .child(
+            window_header("shield-alert", tw::RED_500, tw::RED_400, "사기꾼 탐지")
+                .bare(16.)
+                .height(48.)
+                .badge(
                     div()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("사기꾼 탐지"),
-                )
-                .child(div().flex_1())
-                .child(
-                    div()
-                        .id("close")
-                        .p(px(5.))
-                        .rounded(px(6.))
-                        .cursor_pointer()
-                        .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                        .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                        .child(icon("x", 16., tw::SLATE_400))
-                        .test_support(),
+                        .px(px(6.))
+                        .rounded(px(3.))
+                        .bg(rgb(tw::AMBER_500))
+                        .text_size(px(9.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::BLACK))
+                        .child("BETA"),
                 ),
         )
         .child(

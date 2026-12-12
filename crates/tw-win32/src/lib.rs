@@ -5,6 +5,8 @@
 #[cfg(windows)]
 mod child;
 #[cfg(windows)]
+mod cursor;
+#[cfg(windows)]
 mod dpapi;
 #[cfg(windows)]
 mod events;
@@ -37,6 +39,8 @@ mod zorder;
 
 #[cfg(windows)]
 pub use child::{HiddenChild, run_hidden, spawn_hidden};
+#[cfg(windows)]
+pub use cursor::use_cursor_images;
 #[cfg(windows)]
 pub use dpapi::{protect, unprotect};
 #[cfg(windows)]

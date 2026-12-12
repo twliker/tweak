@@ -265,7 +265,7 @@ pub fn item_button(look: &ItemLook, size: f32, icon_size: f32) -> Stateful<Div> 
     let content = match &look.text {
         Some(text) => div()
             .text_size(px(14.))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .text_color(rgb(look.color))
             .child(text.clone())
             .into_any_element(),

@@ -327,12 +327,9 @@ impl Feature for StopwatchFeature {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(220.), px(80.)),
-                size: size(px(820.), px(680.)),
+                size: size(px(870.), px(750.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("시간 측정".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("시간 측정"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

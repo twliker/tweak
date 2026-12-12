@@ -139,10 +139,7 @@ pub fn open(tool: &'static WebTool, cx: &mut App) -> Result<AnyWindowHandle> {
             origin: point(px(160.), px(80.)),
             size: size(px(sizing.width as f32), px(sizing.height as f32)),
         })),
-        titlebar: Some(TitlebarOptions {
-            title: Some(tool.title.into()),
-            ..Default::default()
-        }),
+        titlebar: crate::window_frame::titlebar(tool.title),
         window_min_size: Some(size(
             px(sizing.min_width as f32),
             px(sizing.min_height as f32),

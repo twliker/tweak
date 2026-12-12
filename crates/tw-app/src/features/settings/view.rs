@@ -32,7 +32,7 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> Div {
                 div()
                     .id("search-empty")
                     .p(px(6.))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_500))
                     .child("일치하는 설정 항목이 없습니다.")
                     .test_support(),
@@ -59,7 +59,7 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> Div {
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::VIOLET_300))
                         .child(e.category),
                 )
@@ -151,7 +151,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
                 .child(
                     div()
                         .text_size(px(17.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .child(view.tab.label()),
                 )
                 .when(schema::fields(view.tab).next().is_some(), |d| {
@@ -341,7 +341,7 @@ fn shortcuts(cx: &mut Cx) -> Div {
                         )
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_500))
                                 .child(s.detail),
                         ),
@@ -738,7 +738,7 @@ fn hotkeys(view: &SettingsView, cx: &mut Cx) -> Div {
                     .test_support(),
                 )
                 .when_some(status, |el, (text, color)| {
-                    el.child(div().text_size(px(11.)).text_color(rgb(color)).child(text))
+                    el.child(div().text_size(px(12.)).text_color(rgb(color)).child(text))
                 }),
         );
     }

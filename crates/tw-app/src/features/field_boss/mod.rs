@@ -97,12 +97,9 @@ impl Feature for BossSettingsFeature {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(240.), px(80.)),
-                size: size(px(480.), px(760.)),
+                size: size(px(460.), px(780.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("필드보스 알림 설정".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("필드보스 알림 설정"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

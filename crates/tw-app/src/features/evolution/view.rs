@@ -12,6 +12,7 @@ use super::{Confirm, EclipseField, EvolutionView, input_number};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, card, heading, icon, note};
+use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, EvolutionView>;
 
@@ -564,7 +565,7 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                             div()
                                 .id("total-cost")
                                 .text_size(px(22.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::AMBER_300))
                                 .child(format!("{} 시드", evo::format_seed(r.total_seed)))
                                 .test_support(),
@@ -696,7 +697,7 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .text_size(px(14.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::AMBER_300))
                         .child(format!("{} 시드", evo::format_seed(r.result.total_seed))),
                 )
@@ -824,7 +825,7 @@ pub fn render(view: &mut EvolutionView, _window: &mut Window, cx: &mut Cx) -> im
         });
     let aside = history(view, cx);
     let dialog = dialog(view, cx);
-    div()
+    let body = div()
         .id("evolution")
         .relative()
         .size_full()
@@ -833,5 +834,15 @@ pub fn render(view: &mut EvolutionView, _window: &mut Window, cx: &mut Cx) -> im
         .text_color(crate::theme::text_primary())
         .child(main)
         .child(aside)
-        .children(dialog)
+        .children(dialog);
+    framed(
+        window_header(
+            "trending-up",
+            tw::LIME_500,
+            tw::LIME_400,
+            "진화 재료 비용 계산기",
+        )
+        .sub("TOTAL EVOLUTION BUDGET"),
+        body,
+    )
 }

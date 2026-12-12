@@ -17,6 +17,8 @@ use super::xp_view::detail_text;
 use crate::feature::{Feature, FeatureId};
 use crate::recording::{self, RecordingModel, XpCommand};
 use crate::theme;
+use crate::theme::tw;
+use crate::window_frame::{framed, window_header};
 
 pub const ID: FeatureId = FeatureId("xp-detail");
 
@@ -33,12 +35,9 @@ impl Feature for XpDetail {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(260.), px(140.)),
-                size: size(px(420.), px(640.)),
+                size: size(px(420.), px(940.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("경험치 HUD".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("경험치 HUD"),
             ..Default::default()
         };
         let (handle, _) =
@@ -100,8 +99,8 @@ fn stat(label: &'static str, value: String, color: Rgba) -> Div {
         )
 }
 
-impl Render for XpDetailView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+impl XpDetailView {
+    fn content(&mut self, _: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let m = self.model.read(cx);
         let blocked = m.selection_required || m.active.is_none();
         let stats = m.xp.clone();
@@ -115,12 +114,14 @@ impl Render for XpDetailView {
             .bg(theme::panel_glass())
             .text_color(theme::text_primary());
         let Some(stats) = stats else {
-            return root.child(
-                div()
-                    .text_sm()
-                    .text_color(theme::text_secondary())
-                    .child("기록 엔진을 기다리는 중입니다."),
-            );
+            return root
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme::text_secondary())
+                        .child("기록 엔진을 기다리는 중입니다."),
+                )
+                .into_any_element();
         };
         let d = detail_text(&stats, now);
         let start = tw_core::xp_display::clock_text(stats.start_time, &tw_win32::SystemLocalOffset);
@@ -256,7 +257,7 @@ impl Render for XpDetailView {
                                     .child(
                                         div()
                                             .text_base()
-                                            .font_weight(FontWeight::BLACK)
+                                            .font_weight(FontWeight::BOLD)
                                             .child(d.elapsed),
                                     ),
                             ),
@@ -342,6 +343,17 @@ impl Render for XpDetailView {
         .when_some(self.message.clone(), |el, msg| {
             el.child(div().text_xs().text_color(theme::danger()).child(msg))
         })
+        .into_any_element()
+    }
+}
+
+impl Render for XpDetailView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let body = self.content(window, cx);
+        framed(
+            window_header("activity", tw::BLUE_500, tw::BLUE_400, "경험치 HUD"),
+            body,
+        )
     }
 }
 

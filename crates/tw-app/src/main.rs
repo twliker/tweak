@@ -69,6 +69,8 @@ mod updater;
 mod wake;
 mod web;
 mod widgets;
+mod window_frame;
+mod window_look;
 mod window_registry;
 
 use std::path::PathBuf;
@@ -109,6 +111,7 @@ fn main() {
         .run(|cx| {
             gpui_kit::init(cx);
             theme::apply(cx);
+            window_look::init(cx);
             // 다시 시작했으면 이전 프로세스가 데이터를 닫을 때까지 기다리고,
             // 준비한 백업 복구는 설정·DB를 열기 전에 적용한다.
             data_backup::wait_for_previous();
@@ -210,6 +213,15 @@ fn main() {
                 .launcher_id();
             for id in [features::hud::ID, launcher] {
                 commands::execute(Command::OpenFeature(id), cx);
+            }
+            // 화면 대조용: `TWEAK_OPEN=기능,기능`으로 창을 바로 연다 (개발 빌드만).
+            #[cfg(debug_assertions)]
+            if let Ok(ids) = std::env::var("TWEAK_OPEN") {
+                for id in ids.split(',') {
+                    let id: &'static str = Box::leak(id.trim().to_string().into_boxed_str());
+                    commands::run(Command::OpenFeature(feature::FeatureId(id)), cx);
+                }
+                return;
             }
             // 가져오기 결과를 아직 보지 않았거나, 처음 쓰는데 기존 앱 데이터가 있으면 마법사를 연다.
             let unseen = import_flow::load_result(&data).is_some_and(|r| !r.seen);

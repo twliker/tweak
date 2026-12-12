@@ -118,12 +118,9 @@ impl Feature for CustomAlertFeature {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(240.), px(80.)),
-                size: size(px(620.), px(720.)),
+                size: size(px(580.), px(640.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("사용자 지정 알림".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("사용자 지정 알림"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

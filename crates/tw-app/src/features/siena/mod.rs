@@ -39,11 +39,7 @@ impl Feature for SienaAura {
                 origin: point(px(120.), px(60.)),
                 size: size(px(1230.), px(930.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("시에나의 기운 시뮬레이터".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(1060.), px(720.))),
+            titlebar: crate::window_frame::titlebar("시에나의 기운 시뮬레이터"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

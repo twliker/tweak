@@ -71,10 +71,7 @@ impl Feature for ContentsChecker {
                 origin: point(px(160.), px(60.)),
                 size: size(px(w as f32), px(h as f32)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("TWeak 숙제 체크리스트".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("TWeak 숙제 체크리스트"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

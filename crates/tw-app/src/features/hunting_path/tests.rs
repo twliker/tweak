@@ -437,10 +437,10 @@ fn segment_popup_sets_line_color(cx: &mut TestAppContext) {
     assert_eq!(saves(&s), 1);
     assert!(!visible(cx, h, "segment-popup"));
 
-    // 팝업 밖(머리)을 누르면 닫힌다
+    // 팝업 밖을 누르면 닫힌다
     map_down(cx, h, 400., 150., MouseButton::Right, false);
     assert!(visible(cx, h, "segment-popup"));
-    down(cx, h, point(px(300.), px(10.)), MouseButton::Left, false);
+    down(cx, h, point(px(4.), px(400.)), MouseButton::Left, false);
     assert!(!visible(cx, h, "segment-popup"));
     view.read_with(cx, |v, _| assert_eq!(v.sim.popup, None));
     assert_eq!(saves(&s), 1);

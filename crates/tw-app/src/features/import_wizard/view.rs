@@ -10,6 +10,7 @@ use super::{CleanupAction, ImportView, Step, ZipUse};
 use crate::import_flow::{Prepared, ResultView, kind_label};
 use crate::recording::{self, server_name};
 use crate::theme::{alpha, tw};
+use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, ImportView>;
 
@@ -64,7 +65,7 @@ fn note(text: impl Into<SharedString>) -> Div {
 fn title(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(14.))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .child(text.into())
 }
 
@@ -145,18 +146,13 @@ fn modified(source: &LegacySource) -> String {
 }
 
 pub fn render(view: &mut ImportView, _window: &mut Window, cx: &mut Cx) -> AnyElement {
-    let header = div()
-        .flex()
-        .flex_col()
-        .gap(px(2.))
-        .px(px(18.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.06))
-        .child(title("TW-Overlay 데이터 가져오기"))
-        .child(note(
-            "기존 앱의 프로필·숙제·모험 일지·설정을 TWeak으로 가져옵니다. 원본은 읽기만 하고 바꾸지 않습니다.",
-        ));
+    let header = window_header(
+        "import",
+        tw::VIOLET_500,
+        tw::VIOLET_400,
+        "TW-Overlay 데이터 가져오기",
+    )
+    .sub("원본은 읽기만 하고 바꾸지 않습니다");
     let body = match view.step.clone() {
         Step::Choose => choose(view, cx).into_any_element(),
         Step::Working => div()

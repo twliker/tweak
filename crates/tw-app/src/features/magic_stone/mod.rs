@@ -58,13 +58,9 @@ impl Feature for MagicStoneCalculator {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(220.), px(110.)),
-                size: size(px(520.), px(860.)),
+                size: size(px(400.), px(800.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("마정석 계산기".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(440.), px(480.))),
+            titlebar: crate::window_frame::titlebar("마정석 계산기"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

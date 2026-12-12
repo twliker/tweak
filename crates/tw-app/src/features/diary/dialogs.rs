@@ -281,7 +281,7 @@ fn backdrop(id: &'static str, card: Div) -> AnyElement {
 fn title(text: &str) -> Div {
     div()
         .text_size(px(16.))
-        .font_weight(FontWeight::BLACK)
+        .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_100))
         .child(text.to_string())
 }

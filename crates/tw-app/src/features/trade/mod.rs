@@ -39,12 +39,9 @@ impl Feature for Trade {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(320.), px(80.)),
-                size: size(px(440.), px(720.)),
+                size: size(px(450.), px(600.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("거래 게시판 모니터".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("거래 게시판 모니터"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

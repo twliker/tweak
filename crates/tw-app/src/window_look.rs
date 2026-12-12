@@ -1,0 +1,84 @@
+//! 모든 창에 똑같이 들어가는 겉모양: 글꼴·숫자 폭·줄 간격·커서 (기존 `style.css`의 `body`와 커서 규칙).
+//!
+//! - 글꼴은 `Inter`(앱에 넣어 둔 굵기별 고정 글꼴, `tools/make_inter_static.py`) → `Noto Sans KR` → 맑은 고딕 순서다. 한글 글꼴은 이 컴퓨터에 있는 것을 쓴다.
+//! - 새 창은 [`WindowLook`]이 gpui-kit 창 뿌리에 끼어들어 스스로 적용되므로, 창마다 따로 부르지 않는다.
+
+use std::borrow::Cow;
+
+use gpui_kit::base::{Root, RootPlugin};
+use gpui_kit::*;
+
+use crate::assets::{asset_file, assets_dir};
+
+pub const FONT_FAMILY: &str = "TWeak Inter";
+/// 기존 앱이 받아 쓰는 굵기 (400·600·700)
+const FONT_FILES: [&str; 3] = [
+    "TWeakInter-Regular.ttf",
+    "TWeakInter-SemiBold.ttf",
+    "TWeakInter-Bold.ttf",
+];
+const KOREAN_FONTS: [&str; 2] = ["Noto Sans KR", "Malgun Gothic"];
+
+/// 체크 칸·접는 줄에 쓰는 커서. 그림은 [`tw_win32::use_cursor_images`]가 바꾼다.
+pub const HOVER_CURSOR: CursorStyle = CursorStyle::Crosshair;
+/// 끌어서 옮기는 곳
+pub const GRAB_CURSOR: CursorStyle = CursorStyle::ResizeRow;
+
+struct WindowLook {
+    cursor_ready: bool,
+}
+
+impl RootPlugin for WindowLook {
+    fn prepare(&mut self, window: &mut Window, _cx: &mut Context<Self>) {
+        if self.cursor_ready {
+            return;
+        }
+        self.cursor_ready = true;
+        if let Some(hwnd) = crate::platform::raw_hwnd(window) {
+            tw_win32::use_cursor_images(hwnd, &assets_dir().join("cursors"));
+        }
+    }
+
+    fn style(&self, surface: &mut Stateful<Div>, _window: &mut Window, _cx: &mut App) {
+        let text = &mut surface.style().text;
+        text.font_family = Some(FONT_FAMILY.into());
+        text.font_fallbacks = Some(korean_fonts());
+        text.font_features = Some(tabular_numbers());
+        text.line_height = Some(relative(1.5));
+    }
+}
+
+impl Render for WindowLook {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        Empty
+    }
+}
+
+pub fn korean_fonts() -> FontFallbacks {
+    FontFallbacks::from_fonts(KOREAN_FONTS.iter().map(|f| f.to_string()).collect())
+}
+
+/// `font-variant-numeric: tabular-nums`
+fn tabular_numbers() -> FontFeatures {
+    FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
+}
+
+/// 창을 열기 전에 한 번 부른다.
+pub fn init(cx: &mut App) {
+    let fonts: Vec<_> = FONT_FILES
+        .iter()
+        .filter_map(|name| match asset_file(&format!("fonts/{name}")) {
+            Some(file) => std::fs::read(file).ok().map(Cow::Owned),
+            None => {
+                eprintln!("[글꼴] fonts/{name}이 없습니다");
+                None
+            }
+        })
+        .collect();
+    if let Err(e) = cx.text_system().add_fonts(fonts) {
+        eprintln!("[글꼴] 글꼴을 등록하지 못했습니다: {e:#}");
+    }
+    Root::register_plugin(cx, |_, _| WindowLook {
+        cursor_ready: false,
+    });
+}

@@ -43,11 +43,7 @@ impl Feature for EquipmentSimulator {
                 origin: point(px(140.), px(70.)),
                 size: size(px(960.), px(820.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("장비 기댓값 계산기".into()),
-                ..Default::default()
-            }),
-            window_min_size: Some(size(px(760.), px(560.))),
+            titlebar: crate::window_frame::titlebar("장비 기댓값 계산기"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

@@ -85,12 +85,9 @@ impl Feature for SettingsPanel {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(160.), px(120.)),
-                size: size(px(860.), px(680.)),
+                size: size(px(1100.), px(720.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("TWeak 환경 설정".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("TWeak 환경 설정"),
             window_min_size: Some(size(px(800.), px(600.))),
             ..Default::default()
         };
@@ -887,6 +884,16 @@ impl DraftHolder for SettingsView {
 
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        view::render(self, window, cx)
+        let body = view::render(self, window, cx).into_any_element();
+        crate::window_frame::framed(
+            crate::window_frame::window_header(
+                "sliders-horizontal",
+                crate::theme::tw::PURPLE_500,
+                crate::theme::tw::PURPLE_500,
+                "환경 설정",
+            )
+            .sub("Settings"),
+            body,
+        )
     }
 }

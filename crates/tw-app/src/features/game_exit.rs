@@ -121,10 +121,7 @@ impl Feature for GameExitReminder {
                 size(px(500.), px(560.)),
                 cx,
             ))),
-            titlebar: Some(TitlebarOptions {
-                title: Some("TWeak 게임 종료 안내".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("TWeak 게임 종료 안내"),
             is_resizable: false,
             ..Default::default()
         };
@@ -250,6 +247,8 @@ impl Render for ExitView {
             .text_color(rgb(tw::SLATE_200))
             .child(
                 div()
+                    .id("window-header")
+                    .window_control_area(WindowControlArea::Drag)
                     .flex()
                     .items_center()
                     .gap(px(10.))
@@ -257,7 +256,7 @@ impl Render for ExitView {
                     .child(
                         div()
                             .text_size(px(18.))
-                            .font_weight(FontWeight::BLACK)
+                            .font_weight(FontWeight::BOLD)
                             .child("게임 종료 안내"),
                     ),
             )

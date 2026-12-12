@@ -57,10 +57,7 @@ impl Feature for Diary {
                 origin: point(px(120.), px(60.)),
                 size: size(px(1400.), px(920.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("TWeak 모험 일지".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("TWeak 모험 일지"),
             window_min_size: Some(size(px(900.), px(650.))),
             ..Default::default()
         };

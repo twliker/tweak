@@ -274,7 +274,7 @@ fn slider_row(
                 .flex()
                 .items_center()
                 .justify_between()
-                .text_size(px(10.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_400))
                 .child(
@@ -329,7 +329,7 @@ impl Render for OverlayView {
                     .py(px(8.))
                     .border_b_1()
                     .border_color(alpha(tw::WHITE, 0.08))
-                    .cursor(CursorStyle::OpenHand)
+                    .cursor(crate::window_look::GRAB_CURSOR)
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(|this, _: &MouseDownEvent, _, _| this.start_drag()),
@@ -339,8 +339,8 @@ impl Render for OverlayView {
                             .flex()
                             .items_center()
                             .gap(px(4.))
-                            .text_size(px(10.))
-                            .font_weight(FontWeight::BLACK)
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::EMERALD_300))
                             .child(icon("grip-vertical", 12., tw::SLATE_500))
                             .child("오버레이 제어"),
@@ -355,7 +355,7 @@ impl Render for OverlayView {
                             .py(px(3.))
                             .rounded(px(6.))
                             .bg(alpha(tw::EMERALD_400, 0.15))
-                            .text_size(px(10.))
+                            .text_size(px(12.))
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::EMERALD_400))
                             .cursor_pointer()
@@ -392,7 +392,7 @@ impl Render for OverlayView {
                     ))
                     .children(self.message.clone().map(|m| {
                         div()
-                            .text_size(px(10.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::RED_300))
                             .child(m)
                     })),

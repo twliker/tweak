@@ -45,10 +45,7 @@ impl Feature for EtaRanking {
                 origin: point(px(180.), px(90.)),
                 size: size(px(680.), px(720.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("에타 랭킹 조회".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("에타 랭킹 조회"),
             window_min_size: Some(size(px(520.), px(560.))),
             ..Default::default()
         };

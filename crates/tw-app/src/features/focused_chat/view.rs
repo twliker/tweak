@@ -30,8 +30,10 @@ fn icon_button(id: &'static str, name: &str) -> Stateful<Div> {
         .child(icon(name, 18., tw::SLATE_300))
 }
 
-fn header(view: &FocusedChatView, cx: &mut Cx) -> Div {
+fn header(view: &FocusedChatView, cx: &mut Cx) -> Stateful<Div> {
     div()
+        .id("window-header")
+        .window_control_area(WindowControlArea::Drag)
         .flex()
         .items_center()
         .gap(px(12.))
@@ -60,7 +62,7 @@ fn header(view: &FocusedChatView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .text_size(px(14.))
-                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::WHITE))
                         .child("집중 대화방"),
                 )
@@ -84,11 +86,13 @@ fn header(view: &FocusedChatView, cx: &mut Cx) -> Div {
                     "chevron-up"
                 },
             )
+            .occlude()
             .on_click(cx.listener(|this, _, _, cx| this.toggle_panel(cx)))
             .test_support(),
         )
         .child(
             icon_button("close", "x")
+                .occlude()
                 .on_click(cx.listener(|_, _, window, _| window.remove_window()))
                 .test_support(),
         )
@@ -179,7 +183,7 @@ fn field_group(
                 .text_size(px(12.))
                 .child(
                     div()
-                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_300))
                         .child(label),
                 )
@@ -224,7 +228,7 @@ fn field_group(
                         .hover(|s| s.bg(rgb(tw::PURPLE_500)))
                         .cursor_pointer()
                         .text_size(px(13.))
-                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::WHITE))
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.submit(field, window, cx)),
@@ -409,7 +413,7 @@ fn bubble(
         .child(
             div()
                 .text_size(px(12.))
-                .font_weight(FontWeight::EXTRA_BOLD)
+                .font_weight(FontWeight::BOLD)
                 .truncate()
                 .text_color(rgb(if mine { tw::YELLOW_400 } else { tw::SLATE_200 }))
                 .id(("sender", index))
@@ -429,7 +433,7 @@ fn bubble(
                 .border_color(alpha(color, 0.25))
                 .bg(alpha(color, 0.12))
                 .text_size(px(10.))
-                .font_weight(FontWeight::EXTRA_BOLD)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(channel_label(item.channel)),
         )
@@ -529,7 +533,7 @@ fn empty(has_targets: bool) -> impl IntoElement + use<> {
                     div()
                         .mb(px(8.))
                         .text_size(px(14.))
-                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::WHITE))
                         .child(title),
                 )

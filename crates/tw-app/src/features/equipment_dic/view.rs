@@ -10,7 +10,8 @@ use tw_core::tools::equipment_dic::{self as core, DetailBody, Item, NO_STATS, Pa
 use super::EquipmentDicView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{icon, note};
+use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, EquipmentDicView>;
 
@@ -78,23 +79,8 @@ fn remove_button(id: SharedString) -> Stateful<Div> {
         .child(icon("x", 12., tw::SLATE_400))
 }
 
-fn header() -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(icon("shield", 18., tw::FUCHSIA_400))
-        .child(
-            div()
-                .text_size(px(16.))
-                .font_weight(FontWeight::BLACK)
-                .child("장비 사전"),
-        )
-        .child(note("Equipment Dictionary"))
+fn header() -> WindowHeader {
+    window_header("shield", tw::PINK_500, tw::PINK_400, "장비 사전").sub("Equipment Dictionary")
 }
 
 // ---------- 왼쪽 ----------
@@ -265,7 +251,7 @@ fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
                 .child(
                     div()
                         .text_size(px(9.5))
-                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .truncate()
                         .child(item.category.clone()),
@@ -443,7 +429,7 @@ fn meta_cell(n: usize, label: &str, value: String) -> AnyElement {
         .child(
             div()
                 .text_size(px(13.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .child(value),
         )
         .test_support()
@@ -554,7 +540,7 @@ fn stats_block(item: &Item) -> Div {
                 .items_center()
                 .gap(px(6.))
                 .text_size(px(13.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .child(icon("sliders-horizontal", 14., tw::FUCHSIA_400))
                 .child("능력치 상세"),
         )
@@ -643,7 +629,7 @@ fn detail(item: &Item, cx: &mut Cx) -> impl IntoElement + use<> {
                             div()
                                 .id("detail-name")
                                 .text_size(px(20.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .child(item.name.clone())
                                 .test_support(),
                         )
@@ -683,7 +669,7 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                 .px(px(12.))
                 .py(px(10.))
                 .text_size(px(12.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_400))
                 .child("비교 항목"),
         )
@@ -711,7 +697,7 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                         .max_w(px(110.))
                         .truncate()
                         .text_size(px(12.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .child(item.name.clone()),
                 )
                 .into_any_element()
@@ -752,14 +738,14 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                         .when(cell.winner, |d| {
                             d.bg(alpha(tw::BLUE_500, 0.1))
                                 .text_color(rgb(tw::YELLOW_400))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                         })
                         .when(!cell.winner, |d| d.text_color(rgb(tw::SLATE_300)))
                         .child(cell.base)
                         .children(cell.limit.map(|l| {
                             div()
                                 .text_size(px(10.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::EMERALD_400))
                                 .child(format!("(맥스 {l})"))
                         }))
@@ -792,7 +778,7 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                         .items_center()
                         .gap(px(6.))
                         .text_size(px(14.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .child(icon("git-compare", 15., tw::BLUE_400))
                         .child("장비 비교표"),
                 )

@@ -8,6 +8,7 @@ use tw_core::discord::{GUIDE, GUIDE_TITLE, NO_RULES};
 use super::DiscordAlarmView;
 use crate::theme::{alpha, tw};
 use crate::widgets::{icon, switch};
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, DiscordAlarmView>;
 
@@ -79,40 +80,10 @@ fn action(id: &'static str, text: &'static str, icon_name: Option<&str>) -> Stat
         .child(text)
 }
 
-fn header(cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .child(
-            div()
-                .p(px(6.))
-                .rounded(px(8.))
-                .bg(alpha(ACCENT, 0.1))
-                .border_1()
-                .border_color(alpha(ACCENT, 0.2))
-                .child(icon("send", 18., ACCENT)),
-        )
-        .child(
-            div()
-                .text_size(px(15.))
-                .font_weight(FontWeight::BLACK)
-                .child("디스코드 알림 설정"),
-        )
-        .child(div().flex_1())
-        .child(
-            div()
-                .id("close")
-                .p(px(5.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .child(icon("x", 18., tw::SLATE_400))
-                .test_support(),
-        )
+fn header() -> WindowHeader {
+    window_header("send", tw::CYAN_500, tw::CYAN_400, "디스코드 알림 설정")
+        .sub("Discord Webhook Settings")
+        .plain()
 }
 
 fn guide() -> Div {
@@ -255,7 +226,7 @@ fn rules(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
                 .justify_center()
                 .rounded(px(12.))
                 .bg(alpha(tw::WHITE, 0.05))
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_600))
                 .child(NO_RULES),
         )
@@ -289,7 +260,7 @@ fn rules(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
                             div()
                                 .flex()
                                 .gap(px(12.))
-                                .text_size(px(11.))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_500))
                                 .child(format!("🎯 대상: {}", r.targets_text()))
                                 .child(format!("👤 발신인: {}", r.sender_text())),
@@ -364,7 +335,7 @@ pub fn render(
                 window.remove_window();
             }
         }))
-        .child(header(cx))
+        .child(header())
         .child(body)
         .test_support()
 }

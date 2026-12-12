@@ -176,12 +176,9 @@ impl Feature for WordAlarm {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(260.), px(80.)),
-                size: size(px(420.), px(720.)),
+                size: size(px(450.), px(950.)),
             })),
-            titlebar: Some(TitlebarOptions {
-                title: Some("지정 단어 알림".into()),
-                ..Default::default()
-            }),
+            titlebar: crate::window_frame::titlebar("지정 단어 알림"),
             ..Default::default()
         };
         let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {

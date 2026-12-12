@@ -7,20 +7,23 @@
     {
       "name": "TWeak Dark",
       "mode": "dark",
+      "radius": 12,
+      "radius.lg": 12,
       "colors": {
         "background": "#0f121e",
         "foreground": "#ffffff",
         "muted.background": "#1e233c",
-        "muted.foreground": "#cbd5e1",
+        "muted.foreground": "#94a3b8",
         "border": "#ffffff1f",
         "input.border": "#ffffff1f",
+        "input.background": "#00000066",
         "ring": "#a855f7",
         "caret": "#ffffff",
         "selection.background": "#a855f766",
 
-        "primary.background": "#a855f7",
+        "primary.background": "#9333ea",
         "primary.foreground": "#ffffff",
-        "primary.hover.background": "#9333ea",
+        "primary.hover.background": "#a855f7",
         "primary.active.background": "#7e22ce",
 
         "secondary.background": "#ffffff0d",
@@ -40,7 +43,7 @@
         "warning.background": "#facc15",
         "warning.foreground": "#0f121e",
 
-        "popover.background": "#141423",
+        "popover.background": "#12121c",
         "popover.foreground": "#ffffff",
         "list.background": "#0f121e",
         "list.active.background": "#a855f733",
@@ -69,6 +72,8 @@
         "chart.5": "#fbbf24",
         "chart.grid": "#ffffff14",
 
+        "scrollbar.background": "#00000000",
+        "scrollbar.thumb.background": "#334155",
         "link.foreground": "#60a5fa",
         "link.hover.foreground": "#93c5fd",
         "link.active.foreground": "#3b82f6"

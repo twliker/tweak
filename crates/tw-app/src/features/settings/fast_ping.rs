@@ -138,7 +138,7 @@ impl Render for FastPingCard {
                                         div()
                                             .id("fast-ping-status")
                                             .text_size(px(15.))
-                                            .font_weight(FontWeight::BLACK)
+                                            .font_weight(FontWeight::BOLD)
                                             .text_color(rgb(color))
                                             .child(text)
                                             .test_support(),
@@ -176,7 +176,7 @@ impl Render for FastPingCard {
                     div()
                         .id("fast-ping-source")
                         .cursor_pointer()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
                         .hover(|s| s.text_color(rgb(tw::BLUE_400)))
                         .child("정보 출처: 파덕의 IT 블로그 (네이글 알고리즘 최적화)")

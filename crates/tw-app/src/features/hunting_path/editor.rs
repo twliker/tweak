@@ -14,6 +14,7 @@ use super::map::{MapBounds, canvas_frame, map_layer};
 use super::{ID, TITLE, hex_color, overlay, parse_color, run_effects, stored, swap_window};
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, icon, note};
+use crate::window_frame::{WindowHeader, sub_text, window_header};
 
 type Cx<'a> = Context<'a, EditorView>;
 
@@ -34,10 +35,7 @@ pub fn open(
             origin: origin.unwrap_or(point(px(140.), px(60.))),
             size: size(px(860.), px(800.)),
         })),
-        titlebar: Some(TitlebarOptions {
-            title: Some(TITLE.into()),
-            ..Default::default()
-        }),
+        titlebar: crate::window_frame::titlebar(TITLE),
         is_resizable: false,
         ..Default::default()
     };
@@ -283,7 +281,7 @@ impl Render for EditorView {
 
 // ---------- 그리기 ----------
 
-fn header(view: &EditorView, cx: &mut Cx) -> Div {
+fn header(view: &EditorView, cx: &mut Cx) -> WindowHeader {
     let tabs = view.sim.grounds.iter().enumerate().map(|(i, g)| {
         let active = view.sim.current == Some(i);
         div()
@@ -294,7 +292,7 @@ fn header(view: &EditorView, cx: &mut Cx) -> Div {
             .rounded(px(8.))
             .border_1()
             .text_size(px(12.))
-            .font_weight(FontWeight::BLACK)
+            .font_weight(FontWeight::BOLD)
             .cursor_pointer()
             .when(active, |d| {
                 d.bg(alpha(tw::EMERALD_400, 0.2))
@@ -310,52 +308,14 @@ fn header(view: &EditorView, cx: &mut Cx) -> Div {
             .child(g.name.clone())
             .test_support()
     });
-    div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(10.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(
-            div()
-                .size(px(34.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .bg(alpha(tw::EMERALD_400, 0.1))
-                .border_1()
-                .border_color(alpha(tw::EMERALD_400, 0.2))
-                .child(icon("map", 18., tw::EMERALD_400)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .text_color(rgb(tw::EMERALD_100))
-                        .child(TITLE),
-                )
-                .child(
-                    div()
-                        .text_size(px(10.))
-                        .font_weight(FontWeight::BLACK)
-                        .text_color(alpha(tw::EMERALD_400, 0.6))
-                        .child("Hunting Path Simulator"),
-                ),
-        )
-        .child(
+    window_header("map", tw::EMERALD_500, tw::EMERALD_400, TITLE)
+        .title_color(tw::EMERALD_100)
+        .sub_element(sub_text("Hunting Path Simulator").text_color(alpha(tw::EMERALD_400, 0.6)))
+        .beside(
             div()
                 .flex()
                 .h(px(40.))
-                .ml(px(16.))
+                .ml(px(12.))
                 .p(px(4.))
                 .gap(px(2.))
                 .rounded(px(12.))
@@ -363,18 +323,6 @@ fn header(view: &EditorView, cx: &mut Cx) -> Div {
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.05))
                 .children(tabs),
-        )
-        .child(div().flex_1())
-        .child(
-            div()
-                .id("close")
-                .p(px(4.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .child(icon("x", 17., tw::SLATE_400))
-                .test_support(),
         )
 }
 
@@ -545,8 +493,8 @@ fn controls(view: &EditorView, cx: &mut Cx) -> Div {
                 .bg(alpha(tw::EMERALD_400, 0.1))
                 .border_1()
                 .border_color(alpha(tw::EMERALD_400, 0.2))
-                .text_size(px(11.))
-                .font_weight(FontWeight::BLACK)
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::EMERALD_400))
                 .cursor_pointer()
                 .hover(|s| s.bg(alpha(tw::EMERALD_400, 0.2)))
@@ -604,7 +552,7 @@ fn guide(cx: &mut Cx) -> Div {
                 .flex()
                 .flex_col()
                 .gap(px(2.))
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_500))
                 .child(
                     div()
@@ -633,8 +581,8 @@ fn guide(cx: &mut Cx) -> Div {
                 .bg(alpha(tw::RED_500, 0.1))
                 .border_1()
                 .border_color(alpha(tw::RED_500, 0.2))
-                .text_size(px(11.))
-                .font_weight(FontWeight::BLACK)
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::RED_400))
                 .cursor_pointer()
                 .hover(|s| s.bg(alpha(tw::RED_500, 0.2)))
@@ -795,7 +743,7 @@ fn render(view: &EditorView, viewport: Size<Pixels>, cx: &mut Cx) -> impl IntoEl
                 .children(view.message.clone().map(|m| {
                     div()
                         .id("message")
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::RED_300))
                         .child(m)
                         .test_support()

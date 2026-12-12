@@ -10,56 +10,12 @@ use tw_core::local_time::to_local;
 use super::{AlarmHistoryView, AlarmItem};
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, AlarmHistoryView>;
 
-fn header(cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.06))
-        .child(
-            div()
-                .p(px(6.))
-                .rounded(px(8.))
-                .bg(alpha(tw::AMBER_400, 0.1))
-                .border_1()
-                .border_color(alpha(tw::AMBER_400, 0.2))
-                .child(icon("clock", 18., tw::AMBER_400)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("알림 기록"),
-                )
-                .child(
-                    div()
-                        .text_size(px(11.))
-                        .text_color(rgb(tw::SLATE_500))
-                        .child("최근 200건까지 표시"),
-                ),
-        )
-        .child(div().flex_1())
-        .child(
-            div()
-                .id("close")
-                .p(px(5.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .child(icon("x", 18., tw::SLATE_400))
-                .test_support(),
-        )
+fn header() -> WindowHeader {
+    window_header("history", tw::WHITE, tw::SLATE_400, "알림 기록").sub("최근 200건까지 표시")
 }
 
 fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
@@ -136,7 +92,7 @@ fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
                 .py(px(3.))
                 .rounded(px(8.))
                 .bg(alpha(tw::WHITE, 0.06))
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_300))
                 .child(count_text(view.items.len()))
                 .test_support(),
@@ -151,7 +107,7 @@ fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
                 .gap(px(4.))
                 .rounded(px(8.))
                 .border_1()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .border_color(alpha(tw::RED_500, 0.4))
                 .bg(alpha(tw::RED_500, 0.12))
@@ -211,7 +167,7 @@ fn entry(index: usize, item: &AlarmItem) -> impl IntoElement + use<> {
                         )
                         .child(
                             div()
-                                .text_size(px(10.))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_500))
                                 .child(ko_datetime(&to_local(local, item.recorded_at))),
                         ),
@@ -226,7 +182,7 @@ fn entry(index: usize, item: &AlarmItem) -> impl IntoElement + use<> {
                     d.child(
                         div()
                             .id(("missed", index))
-                            .text_size(px(10.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::SLATE_500))
                             .child(missed_line(&to_local(local, item.scheduled_at)))
                             .test_support(),
@@ -262,7 +218,7 @@ fn empty(view: &AlarmHistoryView, cx: &mut Cx) -> impl IntoElement + use<> {
                     .rounded(px(8.))
                     .bg(alpha(tw::WHITE, 0.08))
                     .cursor_pointer()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .on_click(cx.listener(|this, _, _, cx| this.set_filter("all", cx)))
                     .child("전체 알림 보기")
                     .test_support(),
@@ -377,7 +333,7 @@ pub fn render(
             }
             cx.stop_propagation();
         }))
-        .child(header(cx))
+        .child(header())
         .child(toolbar(view, cx))
         .when_some(status, |d, s| {
             d.child(
@@ -385,7 +341,7 @@ pub fn render(
                     .id("status")
                     .px(px(16.))
                     .pb(px(6.))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::AMBER_300))
                     .child(s)
                     .test_support(),

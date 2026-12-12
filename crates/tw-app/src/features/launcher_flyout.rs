@@ -211,7 +211,7 @@ impl Render for FlyoutView {
                             .child(
                                 div()
                                     .text_size(px(11.))
-                                    .font_weight(FontWeight::BLACK)
+                                    .font_weight(FontWeight::BOLD)
                                     .text_color(rgb(color))
                                     .child(category.label),
                             ),

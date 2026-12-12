@@ -7,52 +7,14 @@ use tw_core::tools::abbreviation::{CHIPS, Term};
 
 use super::{AbbreviationView, SOURCES};
 use crate::theme::{alpha, tw};
-use crate::widgets::{icon, note};
+use crate::widgets::icon;
+use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, AbbreviationView>;
 
-fn header(cx: &mut Cx) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(10.))
-        .px(px(16.))
-        .py(px(12.))
-        .border_b_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(
-            div()
-                .p(px(6.))
-                .rounded(px(8.))
-                .bg(alpha(tw::BLUE_500, 0.1))
-                .border_1()
-                .border_color(alpha(tw::BLUE_500, 0.2))
-                .child(icon("book-open", 18., tw::BLUE_400)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::BLACK)
-                        .child("테일즈 약어 사전"),
-                )
-                .child(note("Tales Dictionary")),
-        )
-        .child(div().flex_1())
-        .child(
-            div()
-                .id("close")
-                .p(px(4.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                .child(icon("x", 16., tw::SLATE_400))
-                .test_support(),
-        )
+fn header() -> WindowHeader {
+    window_header("book-open", tw::BLUE_500, tw::BLUE_400, "테일즈 약어 사전")
+        .sub("Tales Dictionary")
 }
 
 fn chips(view: &AbbreviationView, cx: &mut Cx) -> Div {
@@ -68,7 +30,7 @@ fn chips(view: &AbbreviationView, cx: &mut Cx) -> Div {
                 .py(px(5.))
                 .rounded(px(8.))
                 .border_1()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .cursor_pointer()
                 .when(active, |d| {
@@ -133,7 +95,7 @@ fn card(index: usize, term: &Term) -> impl IntoElement + use<> {
                         .py(px(3.))
                         .rounded(px(6.))
                         .bg(alpha(tw::WHITE, 0.05))
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .child(term.category.clone()),
@@ -158,8 +120,8 @@ fn card(index: usize, term: &Term) -> impl IntoElement + use<> {
                             .bg(alpha(tw::BLUE_500, 0.08))
                             .border_1()
                             .border_color(alpha(tw::BLUE_500, 0.15))
-                            .text_size(px(11.))
-                            .font_weight(FontWeight::EXTRA_BOLD)
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::BLUE_400))
                             .child(a.abbr.to_uppercase()),
                     ),
@@ -298,6 +260,6 @@ pub fn render(view: &mut AbbreviationView, cx: &mut Cx) -> impl IntoElement + us
                 window.remove_window();
             }
         }))
-        .child(header(cx))
+        .child(header())
         .child(body)
 }

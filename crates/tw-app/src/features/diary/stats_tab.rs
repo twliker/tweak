@@ -52,7 +52,7 @@ fn card(icon_name: &str, color: u32, label: &str, value: String, unit: String) -
                 .child(
                     div()
                         .text_size(px(28.))
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::WHITE))
                         .child(value),
                 )
@@ -102,7 +102,7 @@ pub fn render(
                 .items_center()
                 .gap(px(12.))
                 .text_size(px(22.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::WHITE))
                 .child(
                     div()
@@ -174,7 +174,7 @@ pub fn render(
             div()
                 .id("stats-grade")
                 .text_size(px(36.))
-                .font_weight(FontWeight::BLACK)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(grade_color(stats.grade)))
                 .child(stats.grade)
                 .test_support(),
@@ -433,7 +433,7 @@ pub fn render(
                         .child(
                             div()
                                 .text_size(px(14.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::ORANGE_300))
                                 .child(seed_text(*a)),
                         )
@@ -505,7 +505,7 @@ pub fn render(
                             div()
                                 .id("stats-total-seed")
                                 .text_size(px(20.))
-                                .font_weight(FontWeight::BLACK)
+                                .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::WHITE))
                                 .child(seed_text(stats.total_seed))
                                 .test_support(),
@@ -719,7 +719,7 @@ fn month_lists(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElemen
                 .child(
                     div()
                         .flex_none()
-                        .font_weight(FontWeight::BLACK)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::ORANGE_300))
                         .child(seed_text(r.amount)),
                 ),
@@ -764,7 +764,7 @@ fn month_lists(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElemen
                                         .rounded(px(4.))
                                         .bg(rgb(tw::SLATE_800))
                                         .text_size(px(11.))
-                                        .font_weight(FontWeight::BLACK)
+                                        .font_weight(FontWeight::BOLD)
                                         .text_color(rgb(tw::SLATE_500))
                                         .child("Auto"),
                                 )
@@ -784,7 +784,7 @@ fn month_lists(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElemen
                                 .child(
                                     div()
                                         .text_size(px(13.))
-                                        .font_weight(FontWeight::BLACK)
+                                        .font_weight(FontWeight::BOLD)
                                         .text_color(alpha(tw::ORANGE_300, 0.6))
                                         .child(seed_text(g.total).replace(" 시드", "")),
                                 )
