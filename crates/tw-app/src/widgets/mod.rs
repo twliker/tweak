@@ -110,6 +110,16 @@ pub fn check_mark(on: bool, size: f32, color: u32) -> Div {
         })
 }
 
+/// 계산기 창의 작은 입력 칸 (13px 굵은 글자, 8px 모서리). 공용 입력 칸(`.ui-input`)은 `Input`을 그대로 쓴다.
+pub fn tool_input(
+    state: &Entity<gpui_kit::component::input::InputState>,
+) -> gpui_kit::component::input::Input {
+    gpui_kit::component::input::Input::new(state)
+        .text_size(px(13.))
+        .font_weight(FontWeight::BOLD)
+        .rounded(px(8.))
+}
+
 /// 켜기·끄기 칸 (`.ui-switch`)
 pub fn switch(id: SharedString, on: bool, enabled: bool) -> Stateful<Div> {
     colored_switch(id, on, enabled, tw::PURPLE_500)

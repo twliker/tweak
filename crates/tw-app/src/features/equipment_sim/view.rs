@@ -1,6 +1,5 @@
 //! 장비 기댓값 계산기 창 그리기.
 
-use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::equipment_sim::{
@@ -10,7 +9,7 @@ use tw_core::tools::equipment_sim::{
 
 use super::{EquipmentSimView, Tab};
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, card, icon, note, switch};
+use crate::widgets::{Select, card, icon, note, switch, tool_input};
 use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, EquipmentSimView>;
@@ -23,11 +22,11 @@ fn section_title(icon_name: &str, text: &str, color: u32) -> Div {
     div()
         .flex()
         .items_center()
-        .gap(px(6.))
-        .text_size(px(13.))
+        .gap(px(8.))
+        .text_size(px(16.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
-        .child(icon(icon_name, 14., color))
+        .child(icon(icon_name, 16., color))
         .child(text.to_string())
 }
 
@@ -93,13 +92,18 @@ fn number_field(view: &EquipmentSimView, f: Field, label: String) -> Div {
     let enabled = view.forms.enabled(f);
     div()
         .flex_1()
-        .min_w(px(150.))
+        .min_w(px(120.))
         .flex()
         .flex_col()
         .gap(px(4.))
         .when(!enabled, |d| d.opacity(0.5))
         .child(label_text(label))
-        .child(Input::new(view.input(f)).disabled(!enabled))
+        .child(
+            tool_input(view.input(f))
+                .h(px(34.))
+                .text_right()
+                .disabled(!enabled),
+        )
 }
 
 fn fee_label(f: Field, c: Currency) -> String {
@@ -190,24 +194,26 @@ fn metrics(tab: &str, items: &[(String, Vec<String>)], colors: [u32; 4]) -> Div 
 }
 
 fn tabs(view: &EquipmentSimView, cx: &mut Cx) -> Div {
-    div().flex().gap(px(6.)).children(Tab::ALL.iter().map(|&t| {
+    div().flex().gap(px(8.)).children(Tab::ALL.iter().map(|&t| {
         let active = view.tab == t;
         div()
             .id(sid("tab", t.key()))
             .flex()
             .items_center()
-            .gap(px(6.))
+            .flex_1()
+            .justify_center()
+            .gap(px(8.))
             .px(px(12.))
-            .py(px(7.))
-            .rounded(px(8.))
+            .py(px(10.))
+            .rounded(px(12.))
             .border_1()
             .cursor_pointer()
-            .text_size(px(12.5))
+            .text_size(px(14.))
             .font_weight(FontWeight::BOLD)
             .when(active, |d| {
-                d.bg(alpha(tw::VIOLET_500, 0.25))
-                    .border_color(alpha(tw::VIOLET_500, 0.55))
-                    .text_color(rgb(tw::VIOLET_300))
+                d.bg(alpha(tw::INDIGO_500, 0.3))
+                    .border_color(alpha(tw::INDIGO_500, 0.7))
+                    .text_color(rgb(tw::SLATE_100))
             })
             .when(!active, |d| {
                 d.border_color(alpha(tw::WHITE, 0.1))
@@ -216,11 +222,11 @@ fn tabs(view: &EquipmentSimView, cx: &mut Cx) -> Div {
             })
             .child(icon(
                 t.icon(),
-                14.,
-                if active {
-                    tw::VIOLET_300
-                } else {
-                    tw::SLATE_400
+                16.,
+                match t {
+                    Tab::Enhance => tw::AMBER_300,
+                    Tab::Enchant => tw::CYAN_400,
+                    Tab::Incrypt => tw::ROSE_400,
                 },
             ))
             .child(t.label())
@@ -361,19 +367,30 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             "강화 수수료 재화 및 재료 단가 설정",
             tw::SLATE_300,
         ))
-        .child(currency_row("enhance-cur", e.currency, cx, |f, c| {
-            f.enhance.currency = c
-        }))
-        .child(price_grid(
-            view,
-            &[
-                Field::Enhance(EnhancePrice::Fee),
-                Field::Enhance(EnhancePrice::Stone),
-                Field::Enhance(EnhancePrice::Talisman),
-                Field::Enhance(EnhancePrice::Scroll),
-            ],
-            e.currency,
-        ));
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(px(10.))
+                .child(
+                    currency_row("enhance-cur", e.currency, cx, |f, c| f.enhance.currency = c)
+                        .flex_none()
+                        .w(px(170.)),
+                )
+                .child(
+                    price_grid(
+                        view,
+                        &[
+                            Field::Enhance(EnhancePrice::Fee),
+                            Field::Enhance(EnhancePrice::Stone),
+                            Field::Enhance(EnhancePrice::Talisman),
+                            Field::Enhance(EnhancePrice::Scroll),
+                        ],
+                        e.currency,
+                    )
+                    .flex_1(),
+                ),
+        );
     let mut result = card()
         .child(
             div()
@@ -465,7 +482,16 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                                     .child(p)
                             })),
                     )
-                    .child(cell(2).child(Input::new(&view.stage_inputs[r.stage]).w(px(110.))))
+                    .child(
+                        cell(2).child(
+                            tool_input(&view.stage_inputs[r.stage])
+                                .w(px(96.))
+                                .h(px(26.))
+                                .text_size(px(12.))
+                                .rounded(px(4.))
+                                .text_right(),
+                        ),
+                    )
                     .child(
                         cell(3)
                             .font_weight(FontWeight::BOLD)
@@ -617,18 +643,29 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             "인챈트 수수료 재화 및 주문서 단가 설정",
             tw::SLATE_300,
         ))
-        .child(currency_row("enchant-cur", c.currency, cx, |f, c| {
-            f.enchant.currency = c
-        }))
-        .child(price_grid(
-            view,
-            &[
-                Field::Enchant(EnchantPrice::Fee),
-                Field::Enchant(EnchantPrice::Scroll),
-                Field::Enchant(EnchantPrice::Enhance),
-            ],
-            c.currency,
-        ));
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(px(10.))
+                .child(
+                    currency_row("enchant-cur", c.currency, cx, |f, c| f.enchant.currency = c)
+                        .flex_none()
+                        .w(px(170.)),
+                )
+                .child(
+                    price_grid(
+                        view,
+                        &[
+                            Field::Enchant(EnchantPrice::Fee),
+                            Field::Enchant(EnchantPrice::Scroll),
+                            Field::Enchant(EnchantPrice::Enhance),
+                        ],
+                        c.currency,
+                    )
+                    .flex_1(),
+                ),
+        );
     let result = card()
         .child(
             div()
@@ -764,19 +801,32 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             "인크립트 수수료 재화 및 장비/주문서 단가 설정",
             tw::SLATE_300,
         ))
-        .child(currency_row("incrypt-cur", i.currency, cx, |f, c| {
-            f.incrypt.set_currency(c)
-        }))
-        .child(price_grid(
-            view,
-            &[
-                Field::Incrypt(IncryptPrice::Fee),
-                Field::Incrypt(IncryptPrice::Scroll),
-                Field::Incrypt(IncryptPrice::Protect),
-                Field::Incrypt(IncryptPrice::Equip),
-            ],
-            i.currency,
-        ));
+        .child(
+            div()
+                .flex()
+                .items_end()
+                .gap(px(10.))
+                .child(
+                    currency_row("incrypt-cur", i.currency, cx, |f, c| {
+                        f.incrypt.set_currency(c)
+                    })
+                    .flex_none()
+                    .w(px(170.)),
+                )
+                .child(
+                    price_grid(
+                        view,
+                        &[
+                            Field::Incrypt(IncryptPrice::Fee),
+                            Field::Incrypt(IncryptPrice::Scroll),
+                            Field::Incrypt(IncryptPrice::Protect),
+                            Field::Incrypt(IncryptPrice::Equip),
+                        ],
+                        i.currency,
+                    )
+                    .flex_1(),
+                ),
+        );
     let steps = div()
         .flex()
         .flex_wrap()

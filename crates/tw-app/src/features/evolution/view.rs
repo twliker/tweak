@@ -1,6 +1,6 @@
 //! 진화 재료 비용 계산기 창 그리기.
 
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::evolution::{
@@ -11,7 +11,7 @@ use tw_core::xp_display::js_locale_digits;
 use super::{Confirm, EclipseField, EvolutionView, input_number};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, card, heading, icon, note};
+use crate::widgets::{Select, button, card, check_mark, heading, icon, note, tool_input};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, EvolutionView>;
@@ -46,22 +46,27 @@ fn item_image(name: &str, size: f32) -> Div {
 fn chip(id: SharedString, label: impl Into<SharedString>, active: bool) -> Stateful<Div> {
     div()
         .id(id)
-        .px(px(10.))
-        .py(px(5.))
-        .rounded(px(7.))
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .justify_center()
+        .px(px(6.))
+        .py(px(9.))
+        .rounded(px(8.))
         .border_1()
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .cursor_pointer()
         .when(active, |d| {
-            d.bg(alpha(tw::INDIGO_500, 0.28))
-                .border_color(alpha(tw::INDIGO_400, 0.6))
-                .text_color(rgb(tw::INDIGO_300))
+            d.bg(alpha(tw::LIME_600, 0.14))
+                .border_color(alpha(tw::LIME_400, 0.45))
+                .text_color(rgb(tw::LIME_200))
         })
         .when(!active, |d| {
-            d.border_color(alpha(tw::WHITE, 0.1))
-                .text_color(rgb(tw::SLATE_400))
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+            d.bg(rgb(tw::SLATE_900))
+                .border_color(rgb(tw::SLATE_700))
+                .text_color(rgb(tw::SLATE_500))
+                .hover(|s| s.border_color(rgb(tw::SLATE_600)))
         })
         .child(label.into())
 }
@@ -71,7 +76,7 @@ fn selector(view: &EvolutionView, cx: &mut Cx) -> Div {
         Category::Weapon => "weapon".to_string(),
         Category::Equipment => view.part.clone(),
     };
-    let mut options = div().flex().flex_wrap().gap(px(6.));
+    let mut options = div().flex().gap(px(6.));
     for (id, label) in std::iter::once(("weapon", "무기")).chain(PARTS) {
         let option = id.to_string();
         options = options.child(
@@ -101,31 +106,51 @@ fn selector(view: &EvolutionView, cx: &mut Cx) -> Div {
             cx.listener(move |this, _, window, cx| this.set_to(i, window, cx)),
         );
     }
-    card().child(options).child(
+    let tier = |label: &'static str, select: Select| {
         div()
-            .flex()
-            .gap(px(12.))
-            .items_start()
-            .child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .child(note("EVOLUTION START"))
-                    .child(from),
-            )
-            .child(icon("arrow-right", 16., tw::LIME_400).mt(px(30.)))
-            .child(
-                div()
-                    .flex_1()
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .child(note("EVOLUTION TARGET"))
-                    .child(to),
-            ),
-    )
+            .flex_1()
+            .min_w_0()
+            .px(px(12.))
+            .py(px(10.))
+            .rounded(px(12.))
+            .border_1()
+            .border_color(rgb(tw::SLATE_700))
+            .bg(linear_gradient(
+                135.,
+                linear_color_stop(alpha(tw::SLATE_800, 0.92), 0.),
+                linear_color_stop(alpha(tw::SLATE_900, 0.72), 1.),
+            ))
+            .text_size(px(11.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_500))
+            .child(label)
+            .child(div().mt(px(6.)).child(select.height(36.)))
+    };
+    let row = || {
+        div()
+            .flex_none()
+            .px(px(14.))
+            .border_b_1()
+            .border_color(rgb(tw::SLATE_800))
+    };
+    div()
+        .flex_none()
+        .child(
+            row()
+                .py(px(13.))
+                .bg(alpha(tw::SLATE_900, 0.78))
+                .child(options),
+        )
+        .child(
+            row()
+                .py(px(14.))
+                .flex()
+                .items_center()
+                .gap(px(16.))
+                .child(tier("EVOLUTION START", from))
+                .child(icon("arrow-right", 20., tw::LIME_400))
+                .child(tier("EVOLUTION TARGET", to)),
+        )
 }
 
 fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
@@ -159,9 +184,10 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                 div()
                     .px(px(5.))
                     .rounded(px(4.))
-                    .bg(alpha(tw::INDIGO_500, 0.12))
+                    .bg(rgb(tw::SLATE_800))
                     .text_size(px(10.))
-                    .text_color(rgb(tw::INDIGO_300))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_400))
                     .child(evo::step_label(step).to_string()),
             );
         }
@@ -170,12 +196,15 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .id(sid("material", i))
                 .flex()
                 .items_center()
-                .gap(px(10.))
-                .px(px(8.))
-                .py(px(6.))
-                .rounded(px(9.))
-                .bg(alpha(tw::WHITE, 0.025))
-                .child(item_image(&m.name, 34.))
+                .gap(px(9.))
+                .min_h(px(64.))
+                .px(px(10.))
+                .py(px(9.))
+                .rounded(px(11.))
+                .border_1()
+                .border_color(alpha(tw::SLATE_700, 0.62))
+                .bg(alpha(tw::SLATE_950, 0.45))
+                .child(item_image(&m.name, 42.))
                 .child(
                     div()
                         .flex_1()
@@ -199,12 +228,9 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                                     .gap(px(5.))
                                     .cursor_pointer()
                                     .text_size(px(11.))
-                                    .text_color(rgb(tw::AMBER_300))
-                                    .child(icon(
-                                        if elso { "square-check" } else { "square" },
-                                        13.,
-                                        tw::AMBER_300,
-                                    ))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(tw::PURPLE_400))
+                                    .child(check_mark(elso, 13., tw::PURPLE_500))
                                     .child("엘소 구입 (개당 23,000)")
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.set_elso(!elso, window, cx)
@@ -216,26 +242,27 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                 )
                 .child(
                     div()
-                        .w(px(70.))
+                        .w(px(50.))
                         .text_right()
-                        .text_size(px(12.))
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_300))
                         .child(format!("×{}", js_locale_digits(m.quantity, 0))),
                 )
                 .child(
                     div()
-                        .w(px(110.))
-                        .child(Input::new(price_state).disabled(by_elso)),
+                        .w(px(105.))
+                        .child(tool_input(price_state).h(px(38.)).disabled(by_elso)),
                 )
                 .child(
                     div()
                         .id(sid("subtotal", i))
-                        .w(px(130.))
+                        .w(px(110.))
                         .text_right()
-                        .text_size(px(12.))
+                        .text_size(px(13.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(if by_elso || price > 0.0 {
-                            tw::AMBER_300
+                            tw::LIME_400
                         } else {
                             tw::SLATE_600
                         }))
@@ -278,13 +305,15 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
         .child(
             div()
                 .flex()
-                .gap(px(10.))
-                .text_size(px(10.))
+                .gap(px(9.))
+                .px(px(11.))
+                .text_size(px(11.))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child(div().flex_1().child("재료"))
-                .child(div().w(px(70.)).text_right().child("수량"))
-                .child(div().w(px(110.)).child("단가(만원)"))
-                .child(div().w(px(130.)).text_right().child("소계")),
+                .child(div().w(px(50.)).text_right().child("수량"))
+                .child(div().w(px(105.)).text_center().child("단가(만원)"))
+                .child(div().w(px(110.)).text_right().child("소계")),
         )
         .child(list)
 }
@@ -298,18 +327,24 @@ fn field(
 ) -> Div {
     let mut row = div().flex().gap(px(6.));
     for state in inputs {
-        row = row.child(div().flex_1().child(Input::new(state)));
+        row = row.child(div().flex_1().child(tool_input(state)));
     }
     div()
         .flex()
         .flex_col()
-        .gap(px(4.))
+        .gap(px(7.))
+        .p(px(10.))
+        .rounded(px(10.))
+        .border_1()
+        .border_color(alpha(tw::SLATE_700, 0.55))
+        .bg(alpha(tw::SLATE_950, 0.38))
         .child(
             div()
                 .flex()
                 .justify_between()
                 .text_size(px(12.))
-                .text_color(rgb(tw::SLATE_300))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_400))
                 .child(label)
                 .child(
                     div()
@@ -322,9 +357,11 @@ fn field(
         .child(
             div()
                 .id(sid("sub", id))
+                .text_right()
                 .text_size(px(11.))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(if seed > 0.0 {
-                    tw::AMBER_300
+                    tw::LIME_400
                 } else {
                     tw::SLATE_600
                 }))
@@ -338,7 +375,7 @@ fn extras(view: &EvolutionView, cx: &App) -> Div {
     let value = |key: &str| input_number(input(key).read(cx).value().as_ref());
     let man = |key: &str| (value(key) * 10_000.0).round();
     let scroll = (value("enchantScrollCount") * man("enchantScrollUnitPriceMan")).round();
-    let mut grid = div().flex().flex_col().gap(px(10.)).child(field(
+    let mut grid = div().grid().grid_cols(2).gap(px(9.)).child(field(
         "enchantScroll",
         "인챈트 주문서",
         "개수 × 단가",
@@ -373,14 +410,14 @@ fn radio(id: SharedString, title: &'static str, sub: &'static str, on: bool) -> 
         .border_1()
         .cursor_pointer()
         .when(on, |d| {
-            d.border_color(alpha(tw::INDIGO_400, 0.6))
-                .bg(alpha(tw::INDIGO_500, 0.14))
+            d.border_color(alpha(tw::LIME_400, 0.44))
+                .bg(alpha(tw::LIME_600, 0.16))
         })
         .when(!on, |d| d.border_color(alpha(tw::WHITE, 0.08)))
         .child(icon(
             if on { "circle-dot" } else { "circle" },
             14.,
-            if on { tw::INDIGO_300 } else { tw::SLATE_500 },
+            if on { tw::LIME_200 } else { tw::SLATE_500 },
         ))
         .child(
             div()
@@ -451,6 +488,13 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
         );
     }
     card()
+        .flex_none()
+        .bg(linear_gradient(
+            145.,
+            linear_color_stop(alpha(0x713f12, 0.12), 0.),
+            linear_color_stop(alpha(tw::SLATE_900, 0.86), 1.),
+        ))
+        .border_color(alpha(tw::YELLOW_400, 0.22))
         .id("eclipse-card")
         .child(heading("어비스 → 이클립스 전용 비용"))
         .child(note("베이스 장비 확보 방식 (택 1)"))
@@ -496,7 +540,7 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
                         div()
                             .text_size(px(12.))
                             .font_weight(FontWeight::BOLD)
-                            .text_color(rgb(tw::AMBER_300))
+                            .text_color(rgb(tw::LIME_400))
                             .child("6억 5,000만 시드 · 고정"),
                     ),
             )
@@ -537,12 +581,21 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
         .as_ref()
         .and_then(|id| view.records.iter().find(|r| &r.id == id))
         .map(|r| r.title.clone());
-    card()
+    div()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(9.))
+        .px(px(14.))
+        .py(px(12.))
+        .border_t_1()
+        .border_color(rgb(tw::SLATE_800))
+        .bg(alpha(tw::SLATE_900, 0.96))
         .child(
             div()
                 .flex()
                 .justify_between()
-                .items_end()
+                .items_center()
                 .child(
                     div()
                         .flex()
@@ -566,9 +619,10 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                         .child(
                             div()
                                 .id("total-cost")
-                                .text_size(px(22.))
+                                .text_size(px(26.))
+                                .line_height(relative(1.2))
                                 .font_weight(FontWeight::BOLD)
-                                .text_color(rgb(tw::AMBER_300))
+                                .text_color(rgb(tw::LIME_400))
                                 .child(format!("{} 시드", evo::format_seed(r.total_seed)))
                                 .test_support(),
                         )
@@ -577,7 +631,7 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                                 div()
                                     .id("total-elso")
                                     .text_size(px(12.))
-                                    .text_color(rgb(tw::TEAL_300))
+                                    .text_color(rgb(tw::PURPLE_400))
                                     .child(format!("+ {} 엘소", js_locale_digits(r.total_elso, 0)))
                                     .test_support(),
                             )
@@ -589,7 +643,7 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                 div()
                     .id("editing-status")
                     .text_size(px(12.))
-                    .text_color(rgb(tw::INDIGO_300))
+                    .text_color(rgb(tw::LIME_200))
                     .child(format!("'{title}' 이력을 수정 중입니다."))
                     .test_support(),
             )
@@ -599,7 +653,7 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .flex()
                 .gap(px(6.))
                 .items_center()
-                .child(div().flex_1().child(Input::new(&view.title)))
+                .child(div().flex_1().child(tool_input(&view.title).h(px(38.))))
                 .when(view.editing.is_some(), |d| {
                     d.child(
                         button("cancel-edit", "수정 취소", false)
@@ -610,17 +664,24 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                     )
                 })
                 .child(
-                    button(
-                        "save-history",
-                        if view.editing.is_some() {
+                    div()
+                        .id("save-history")
+                        .px(px(13.))
+                        .py(px(10.))
+                        .rounded(px(8.))
+                        .bg(rgb(tw::LIME_400))
+                        .hover(|s| s.bg(rgb(0xbef264)))
+                        .cursor_pointer()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(0x172103))
+                        .child(if view.editing.is_some() {
                             "계산 이력 변경 저장"
                         } else {
                             "계산 이력 저장"
-                        },
-                        true,
-                    )
-                    .on_click(cx.listener(|this, _, window, cx| this.save_history(window, cx)))
-                    .test_support(),
+                        })
+                        .on_click(cx.listener(|this, _, window, cx| this.save_history(window, cx)))
+                        .test_support(),
                 ),
         )
 }
@@ -636,9 +697,15 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
         .flex_col()
         .gap(px(8.));
     if records.is_empty() {
-        list = list.child(note(
-            "저장된 계산 이력이 없습니다.\n제목과 함께 현재 계산값을 저장해 보세요.",
-        ));
+        list = list.child(
+            div()
+                .py(px(58.))
+                .text_center()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_500))
+                .child("저장된 계산 이력이 없습니다.\n제목과 함께 현재 계산값을 저장해 보세요."),
+        );
     }
     for r in records {
         let editing = view.editing.as_deref() == Some(r.id.as_str());
@@ -659,8 +726,8 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .rounded(px(10.))
                 .border_1()
                 .when(editing, |d| {
-                    d.border_color(alpha(tw::INDIGO_400, 0.6))
-                        .bg(alpha(tw::INDIGO_500, 0.1))
+                    d.border_color(alpha(tw::LIME_400, 0.44))
+                        .bg(alpha(tw::LIME_600, 0.1))
                 })
                 .when(!editing, |d| {
                     d.border_color(alpha(tw::WHITE, 0.08))
@@ -684,7 +751,7 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
                             d.child(
                                 div()
                                     .text_size(px(10.))
-                                    .text_color(rgb(tw::INDIGO_300))
+                                    .text_color(rgb(tw::LIME_200))
                                     .child("수정 중"),
                             )
                         }),
@@ -700,14 +767,14 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
                     div()
                         .text_size(px(14.))
                         .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(tw::AMBER_300))
+                        .text_color(rgb(tw::LIME_400))
                         .child(format!("{} 시드", evo::format_seed(r.result.total_seed))),
                 )
                 .when(r.result.total_elso > 0.0, |d| {
                     d.child(
                         div()
                             .text_size(px(11.))
-                            .text_color(rgb(tw::TEAL_300))
+                            .text_color(rgb(tw::PURPLE_400))
                             .child(format!(
                                 "+ {} 엘소",
                                 js_locale_digits(r.result.total_elso, 0)
@@ -744,18 +811,32 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
         );
     }
     div()
-        .w(px(300.))
+        .w(px(330.))
         .flex_none()
         .h_full()
         .flex()
         .flex_col()
-        .gap(px(8.))
-        .p(px(14.))
         .border_l_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(heading("계산 이력"))
-        .child(note("계산 당시 모든 단가와 선택값을 함께 저장합니다."))
-        .child(list)
+        .border_color(rgb(tw::SLATE_800))
+        .bg(alpha(tw::SLATE_950, 0.72))
+        .child(
+            div()
+                .flex_none()
+                .p(px(15.))
+                .border_b_1()
+                .border_color(rgb(tw::SLATE_800))
+                .text_size(px(16.))
+                .font_weight(FontWeight::BLACK)
+                .child("계산 이력")
+                .child(
+                    div()
+                        .mt(px(5.))
+                        .text_size(px(11.))
+                        .text_color(rgb(tw::SLATE_500))
+                        .child("계산 당시 모든 단가와 선택값을 함께 저장합니다."),
+                ),
+        )
+        .child(list.p(px(10.)))
 }
 
 fn dialog(view: &EvolutionView, cx: &mut Cx) -> Option<impl IntoElement + use<>> {
@@ -800,31 +881,40 @@ fn dialog(view: &EvolutionView, cx: &mut Cx) -> Option<impl IntoElement + use<>>
 }
 
 pub fn render(view: &mut EvolutionView, _window: &mut Window, cx: &mut Cx) -> impl IntoElement {
-    let main = div()
+    let scroll = div()
         .id("evolution-main")
         .flex_1()
-        .min_w_0()
-        .h_full()
+        .min_h_0()
         .overflow_y_scroll()
         .flex()
         .flex_col()
         .gap(px(12.))
-        .p(px(16.))
+        .p(px(14.))
+        .child(materials(view, cx).flex_none())
+        .child(extras(view, cx).flex_none())
+        .when(view.eclipse_included(), |d| d.child(eclipse(view, cx)));
+    let main = div()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .flex()
+        .flex_col()
         .child(selector(view, cx))
-        .child(materials(view, cx))
-        .child(extras(view, cx))
-        .when(view.eclipse_included(), |d| d.child(eclipse(view, cx)))
-        .child(footer(view, cx))
+        .child(scroll)
         .when_some(view.message.clone(), |d, text| {
             d.child(
                 div()
                     .id("message")
+                    .flex_none()
+                    .px(px(14.))
+                    .py(px(6.))
                     .text_size(px(12.))
                     .text_color(rgb(tw::RED_400))
                     .child(text)
                     .test_support(),
             )
-        });
+        })
+        .child(footer(view, cx));
     let aside = history(view, cx);
     let dialog = dialog(view, cx);
     let body = div()

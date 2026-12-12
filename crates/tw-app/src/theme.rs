@@ -90,8 +90,10 @@ pub mod tw {
     pub const ORANGE_300: u32 = 0xfdba74;
     pub const ORANGE_400: u32 = 0xfb923c;
     pub const ORANGE_500: u32 = 0xf97316;
+    pub const LIME_200: u32 = 0xd9f99d;
     pub const LIME_400: u32 = 0xa3e635;
     pub const LIME_500: u32 = 0x84cc16;
+    pub const LIME_600: u32 = 0x65a30d;
     pub const SKY_500: u32 = 0x0ea5e9;
     pub const YELLOW_500: u32 = 0xeab308;
     pub const PURPLE_100: u32 = 0xf3e8ff;
