@@ -424,16 +424,7 @@ impl Coordinator {
     }
 
     fn transaction<T>(&self, f: impl FnOnce() -> Result<T, SyncError>) -> Result<T, SyncError> {
-        /// 저장소 오류와 동기화 오류를 함께 나른다.
-        struct Failure(SyncError);
-        impl<E: std::fmt::Display> From<E> for Failure {
-            fn from(e: E) -> Self {
-                Failure(SyncError::msg(format!("프로필 저장소 오류: {e}")))
-            }
-        }
-        self.store
-            .transaction(|| f().map_err(Failure))
-            .map_err(|e| e.0)
+        crate::error::transaction(self.store, f)
     }
 
     fn is_bound(&self, account: &str) -> Result<bool, SyncError> {

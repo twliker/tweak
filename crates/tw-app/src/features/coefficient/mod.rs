@@ -139,6 +139,16 @@ impl CoefficientView {
                 this.reload(window, cx);
             }
         });
+        subscriptions.push(crate::profile_applied::watch(
+            window,
+            cx,
+            |this, applied, window, cx| {
+                if applied.tools_changed {
+                    this.reload(window, cx);
+                }
+            },
+        ));
+        crate::tool_drafts::watch(ID, "계수 계산기", |v: &Self| v.modal.is_some(), cx);
         let mut view = Self {
             tools: profile_tools::tools(cx),
             catalog: Rc::new(st::catalog(DICTIONARY_JSON)),

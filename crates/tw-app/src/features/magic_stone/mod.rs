@@ -120,7 +120,7 @@ impl MagicStoneView {
         local: Rc<dyn LocalOffset>,
     ) -> Self {
         let counts = std::array::from_fn(|_| cx.new(|cx| InputState::new(window, cx)));
-        let subscriptions = counts
+        let mut subscriptions: Vec<Subscription> = counts
             .iter()
             .map(|s| {
                 cx.subscribe(s, |_, _, e: &InputEvent, cx| {
@@ -130,6 +130,14 @@ impl MagicStoneView {
                 })
             })
             .collect();
+        subscriptions.push(crate::profile_applied::watch(
+            window,
+            cx,
+            |this, _, _, cx| {
+                this.auto_hide = Self::saved_auto_hide(cx);
+                cx.notify();
+            },
+        ));
         let model = RecordingModel::global(cx);
         let observe = cx.observe(&model, |_, _, cx| cx.notify());
         let auto_hide = Self::saved_auto_hide(cx);

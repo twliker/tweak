@@ -94,6 +94,20 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             section(ChatLog, super::SHOUT_SECTION),
         ),
         (
+            super::CLOUD_SECTION,
+            &[
+                "구글",
+                "동기화",
+                "로그인",
+                "드라이브",
+                "클라우드",
+                "google",
+                "sync",
+                "drive",
+            ],
+            section(Data, super::CLOUD_SECTION),
+        ),
+        (
             super::SHARE_SECTION,
             &["공유", "내보내기", "가져오기", "배치", "외관"],
             section(Data, super::SHARE_SECTION),

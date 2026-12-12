@@ -12,7 +12,8 @@
 //!   열고 닫은 상태(`contentsCheckerEnabled`)를 저장해 "숙제창 상태 유지 및 자동 복원"에 쓴다([`crate::app_behavior`]).
 //! - 자동 접기(`contentsAutoCollapse`, 제목줄의 접기 단추·환경 설정): 마지막 조작 후 15초가 지나고 마우스가 창 밖이며
 //!   확인 창·도움말·관리 모드·입력 중이 아니면 제목줄로 접는다. 마우스를 올리거나 펼치기를 누르면 펼친다.
-//! - 옮기지 않은 것: 클라우드 동기화 표시(5단계), 끌어서 순서 바꾸기(올리기·내리기 단추로 대신).
+//! - Google 동기화를 연결했으면 제목줄에 상태를 보이고, 누르면 환경 설정의 Google 동기화를 연다.
+//! - 옮기지 않은 것: 끌어서 순서 바꾸기(올리기·내리기 단추로 대신).
 
 pub mod model;
 mod view;
@@ -218,6 +219,9 @@ impl ChecklistView {
                 cx.notify();
             }),
         );
+        if let Some(cloud) = crate::cloud_sync::CloudBoard::try_global(cx) {
+            subscriptions.push(cx.observe(&cloud, |_, _, cx| cx.notify()));
+        }
         crate::exit_guard::watch(ID, "숙제", cx);
         profile_switch::watch(ID, "숙제", window, cx);
         view._subscriptions = subscriptions;

@@ -6,6 +6,7 @@ use gpui_kit::*;
 
 use super::model::{self, ItemView, SectionKind};
 use super::{ChecklistView, Confirm};
+use crate::features::launcher_view::{cloud_look, item_button};
 use crate::icons::icon_path;
 use crate::recording::{RecordingModel, server_name};
 use crate::theme::{alpha, tw};
@@ -220,6 +221,12 @@ pub fn render(
                 .flex()
                 .items_center()
                 .gap(px(4.))
+                .children(crate::cloud_sync::indicator(true, cx).map(|p| {
+                    let look = cloud_look("checklist-cloud-sync-status", &p);
+                    tip(item_button(&look, 28., 16.), look.label)
+                        .on_click(|_, _, cx| crate::features::settings::open_cloud_sync(cx))
+                        .test_support()
+                }))
                 .child(
                     head_button(
                         "btn-auto-collapse",

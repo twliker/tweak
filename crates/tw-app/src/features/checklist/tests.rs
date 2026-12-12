@@ -555,3 +555,29 @@ fn auto_collapse_size_and_open_state(cx: &mut TestAppContext) {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[gpui_kit::test]
+fn shows_cloud_sync_only_when_linked(cx: &mut TestAppContext) {
+    use crate::cloud_sync::{CloudBoard, presentation::Status};
+    setup(cx);
+    let board = cx.update(CloudBoard::init);
+    let (handle, _) = open(cx);
+    let shown = |cx: &mut TestAppContext| {
+        cx.run_until_parked();
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.try_find("checklist-cloud-sync-status").is_some()
+        })
+        .unwrap()
+    };
+    assert!(!shown(cx));
+    board.update(cx, |b, cx| {
+        b.status = Status {
+            linked: true,
+            auto: true,
+            ..Default::default()
+        };
+        cx.notify();
+    });
+    assert!(shown(cx));
+}

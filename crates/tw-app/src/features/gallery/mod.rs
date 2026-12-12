@@ -97,6 +97,14 @@ impl GalleryView {
         if let Some(board) = GalleryBoard::try_global(cx) {
             subscriptions.push(cx.observe(&board, |_, _, cx| cx.notify()));
         }
+        subscriptions.push(crate::profile_applied::watch(
+            window,
+            cx,
+            |this, _, _, cx| {
+                this.load(cx);
+                cx.notify();
+            },
+        ));
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut view = Self {

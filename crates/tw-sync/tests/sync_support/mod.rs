@@ -1,5 +1,6 @@
 //! 동기화 스케줄러 시험 도구: 메모리 안의 클라우드, 가상 시각, 프로필 저장소를 가진 가짜 PC.
 //!
+//! `tw-app`의 동기화 서비스 테스트도 다른 PC 역할로 쓴다.
 //! 네트워크·실제 계정은 쓰지 않는다. 저장소는 메모리 DB이고, 되돌린 DB 시험만 임시 폴더의 파일을 연다.
 
 use std::cell::{Cell, RefCell};
@@ -141,7 +142,7 @@ async fn opened(closed: &Cell<bool>) {
     .await
 }
 
-struct MemoryDrive(Rc<World>);
+pub struct MemoryDrive(pub Rc<World>);
 
 impl Transport for MemoryDrive {
     fn scan(&self, cursor: Option<String>) -> LocalFuture<'_, Result<Scan, SyncError>> {

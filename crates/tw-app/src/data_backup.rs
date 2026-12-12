@@ -47,13 +47,19 @@ pub fn startup(data_dir: &Path, now_ms: i64) -> Option<(String, bool)> {
         t.year, t.month, t.day, t.hour, t.minute, t.second
     );
     match data_backup::apply_pending(data_dir, &stamp)? {
-        Applied::Restored { files, rollback } => Some((
-            format!(
-                "백업에서 파일 {files}개를 복구했습니다. 복구 전 데이터는 {}에 남겨 두었습니다.",
-                rollback.display()
-            ),
-            false,
-        )),
+        Applied::Restored { files, rollback } => {
+            let generation = format!("{now_ms}-{}", std::process::id());
+            if let Err(e) = data_backup::mark_restored(data_dir, &generation) {
+                eprintln!("[복구] 동기화 표시를 남기지 못했습니다: {e}");
+            }
+            Some((
+                format!(
+                    "백업에서 파일 {files}개를 복구했습니다. 복구 전 데이터는 {}에 남겨 두었습니다.",
+                    rollback.display()
+                ),
+                false,
+            ))
+        }
         Applied::RolledBack(e) => Some((
             format!("복구하지 못해 원래 데이터로 되돌렸습니다: {e}"),
             true,

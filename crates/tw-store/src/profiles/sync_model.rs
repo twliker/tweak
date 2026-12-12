@@ -27,6 +27,8 @@ use super::validate::{self, CellStatus, MAX_CELLS, MAX_FILE_BYTES};
 use super::{ClockStamp, ProfileError, ProfileStore, Result};
 use crate::js;
 
+/// 앱이 첫 프로필에 넣은 초기값 (`app_meta`)
+const SEEDED_SETTINGS: &str = "seeded_profile_settings";
 const DAY_MS: f64 = 86_400_000.0;
 const LEGACY_SYNC_ID_PREFIX: &str = "legacy-character-";
 const LEGACY_MEMO_SEPARATOR: &str = "\n---\n";
@@ -566,6 +568,7 @@ impl ProfileStore<'_> {
     }
 
     /// 실제 사용자 데이터가 없는 기본 슬롯인지 (기존 `isPristineProfilePlaceholder`). Google 가져오기에서 이 슬롯만 재사용한다.
+    /// 앱이 처음 넣은 값([`Self::seed_setting`])은 사용자가 바꾼 것으로 치지 않는다.
     pub fn is_pristine_placeholder(&self, id: &str) -> Result<bool> {
         let Some(profile) = self.list(false)?.into_iter().find(|p| p.id == id) else {
             return Ok(false);
@@ -587,8 +590,17 @@ impl ProfileStore<'_> {
         {
             return Ok(false);
         }
+        let seeded: Map<String, Value> = self
+            .app_meta(SEEDED_SETTINGS)?
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
         for k in PROFILE_SETTING_KEYS {
             if k == "userServer" {
+                continue;
+            }
+            if let (Some(a), Some(b)) = (projected.values.get(k), seeded.get(k))
+                && js::equal(a, b)
+            {
                 continue;
             }
             match (projected.values.get(k), self.options.defaults.values.get(k)) {
@@ -617,6 +629,14 @@ impl ProfileStore<'_> {
             &Value::Array(projected.homework),
             &Value::Array(defaults),
         ))
+    }
+
+    /// 새 저장소의 빈 프로필에 앱이 정한 초기값을 넣는다. 넣은 값은 빈 프로필 판정에서 기본값으로 본다.
+    pub fn seed_setting(&self, k: &str, value: &Value) -> Result<()> {
+        for profile in self.list(false)? {
+            self.save_setting(&profile.id, k, Some(value))?;
+        }
+        self.set_app_meta(SEEDED_SETTINGS, &json!({ k: value }).to_string())
     }
 
     fn meta_or(&self, k: &str, fallback: Value) -> Result<Value> {

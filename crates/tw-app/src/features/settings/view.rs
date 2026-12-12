@@ -202,6 +202,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
             .child(section_card(view, super::SHOUT_SECTION, lit, card()).child(view.shout.clone())),
         Tab::Hotkeys => body.child(hotkeys(view, cx)),
         Tab::Data => body
+            .child(section_card(view, super::CLOUD_SECTION, lit, div()).child(view.cloud.clone()))
             .child(section_card(view, super::SHARE_SECTION, lit, card()).child(view.share.clone()))
             .child(data(view, cx)),
         Tab::Optimize => body.child(view.fast_ping.clone()),
@@ -296,7 +297,7 @@ fn section_titles(tab: Tab) -> Vec<&'static str> {
             super::SHOUT_SECTION,
         ]),
         Tab::Hud => titles.extend([super::NOTIFICATION_SECTION, super::TODAY_SECTION]),
-        Tab::Data => titles.push(super::SHARE_SECTION),
+        Tab::Data => titles.extend([super::CLOUD_SECTION, super::SHARE_SECTION]),
         _ => {}
     }
     titles

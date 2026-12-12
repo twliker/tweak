@@ -18,14 +18,14 @@
 //!   Ctrl 또는 Alt가 없는 조합, 영문자·숫자가 아닌 키, 다른 동작과 겹치는 조합은 받지 않고
 //!   이유를 보여 준 뒤 계속 입력을 기다린다(`tw_core::rebind`). 저장은 `AppSettings::update`가 바로 한다.
 //! - 데이터: 기존 TW-Overlay 데이터 가져오기·프로필 관리 창 열기, 오버레이 위치 초기화, 이 PC 설정을 어디서 시작했는지.
-//!   배치·외관·알림을 파일로 주고받는 "선택한 설정 공유"([`share`]).
+//!   배치·외관·알림을 파일로 주고받는 "선택한 설정 공유"([`share`]). Google 동기화 연결과 확인할 변경([`cloud`]).
 //! - 알림: 필드·콘텐츠 알림과 보스 기믹(에토스·제2사도·로카고스)의 켜기·알림음·음량, 에토스 화살표 모양과
 //!   "화면 미리보기". HUD: 경험의 정수·효율 하락·버프 알림음과 음량.
 //! - 소리: 게임이 꺼져도 알림 받기, 숙제·계산기 효과음 볼륨(음소거 단추), 커스텀 알림음 관리([`sounds`]). 앱 동작: 윈도우 시작 시 실행.
-//! - 옮기지 않은 것(뒤 묶음, `docs/feature-parity.md`): 자동 업데이트, 창 투명도·글꼴, Google 동기화 등.
 
 pub mod chat_lists;
 pub mod chat_look;
+mod cloud;
 mod fast_ping;
 pub mod loot_keywords;
 mod notification_position;
@@ -68,6 +68,7 @@ pub const SHOUT_SECTION: &str = "인게임 외치기(Shout) 알림 키워드";
 pub const NOTIFICATION_SECTION: &str = "알림 마우스 드래그 위치 설정";
 pub const TODAY_SECTION: &str = "오늘의 요약 HUD 세부 설정";
 pub const SHARE_SECTION: &str = "선택한 설정 공유";
+pub const CLOUD_SECTION: &str = "Google 동기화";
 /// 기본 채팅 로그 위치 (기존 앱과 같다)
 pub const DEFAULT_LOG_DIR: &str = r"C:\Nexon\TalesWeaver\ChatLog";
 
@@ -149,10 +150,26 @@ pub struct SettingsView {
     pub shout: Entity<shout_keywords::ShoutKeywordsEditor>,
     pub share: Entity<share::ShareEditor>,
     pub fast_ping: Entity<fast_ping::FastPingCard>,
+    pub cloud: Entity<cloud::CloudSyncCard>,
     pub today: Entity<today_summary::TodaySummaryEditor>,
     /// 빠른 검색 칸
     pub search: Entity<InputState>,
     _subscriptions: Vec<Subscription>,
+}
+
+/// 환경 설정을 열고 Google 동기화를 보인다 (실행 창·숙제 창의 동기화 표시, 다시 로그인 알림).
+pub fn open_cloud_sync(cx: &mut App) {
+    // 부른 화면을 그리는 중일 수 있어 지금 일이 끝난 다음에 연다.
+    cx.defer(|cx| {
+        let result = crate::window_registry::WindowRegistry::open_with::<SettingsView>(
+            ID,
+            cx,
+            |v, _, cx| v.jump(Jump::Section(Tab::Data, CLOUD_SECTION), cx),
+        );
+        if let Err(e) = result {
+            eprintln!("[동기화] 환경 설정을 열지 못했습니다: {e:#}");
+        }
+    });
 }
 
 /// "기능별 상세 설정" 바로가기가 하는 일
@@ -282,6 +299,7 @@ impl SettingsView {
         let shout = cx.new(|cx| shout_keywords::ShoutKeywordsEditor::new(window, cx));
         let share = cx.new(|_| share::ShareEditor::new());
         let fast_ping = cx.new(|_| fast_ping::FastPingCard::default());
+        let cloud = cx.new(cloud::CloudSyncCard::new);
         let today = cx.new(|cx| today_summary::TodaySummaryEditor::new(window, cx));
         let notifications = crate::notification_edit::EditBoard::global(cx);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("설정 검색..."));
@@ -309,6 +327,11 @@ impl SettingsView {
         if let Some(updater) = crate::updater::Updater::try_global(cx) {
             subscriptions.push(cx.observe(&updater, |_, _, cx| cx.notify()));
         }
+        subscriptions.push(crate::profile_applied::watch(
+            window,
+            cx,
+            |this, _, _, cx| this.reload_profile(cx),
+        ));
         // 프로필을 바꾸면 그 프로필의 설정을 다시 읽는다.
         if let Some(h) = cx.try_global::<crate::recording::RecordingModelHandle>() {
             let model = h.0.clone();
@@ -349,6 +372,7 @@ impl SettingsView {
             shout,
             share,
             fast_ping,
+            cloud,
             today,
             search,
             _subscriptions: subscriptions,

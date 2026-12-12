@@ -212,6 +212,11 @@ impl CustomAlertView {
                 }
             }));
         }
+        subscriptions.push(crate::profile_applied::watch(
+            window,
+            cx,
+            |this, _, _, cx| this.load(cx),
+        ));
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut view = Self {

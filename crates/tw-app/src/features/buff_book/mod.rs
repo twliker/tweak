@@ -141,7 +141,21 @@ impl BuffBookView {
                     _ => {}
                 },
             ),
+            crate::profile_applied::watch(window, cx, |this, applied, window, cx| {
+                if applied.tools_changed {
+                    this.run(window, cx, |b, s| {
+                        b.external_change(s);
+                        Ok(())
+                    });
+                }
+            }),
         ];
+        crate::tool_drafts::watch(
+            ID,
+            "버프 백과",
+            |v: &Self| v.modal.is_some() || v.book.has_active_mode(),
+            cx,
+        );
         let model = RecordingModel::global(cx);
         let observe = cx.observe_in(&model, window, |this, model, window, cx| {
             let active = model.read(cx).active.clone();

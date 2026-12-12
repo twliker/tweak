@@ -113,6 +113,7 @@ impl Render for SidebarView {
             active: false,
             pending: false,
             text: None,
+            effect: Default::default(),
         };
         let entity = self.board.clone();
         let mut column = div()

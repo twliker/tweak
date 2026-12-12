@@ -6,6 +6,7 @@
 //!   사이드바 쪽에서는 "일지 기록" 단추. 아니면 종 아이콘과 문구만 보인다.
 //! - 같은 알림(이름·사용자 지정 여부·출현 시각·시점이 같음)이 떠 있는 동안 다시 오면 새로 띄우지 않고 "같은 알림 N회"를 센다.
 //! - 보스 토스트는 출현 알림이면 60초, N분 전 알림이면 30초, 나머지는 5초 뒤 닫힌다. 일지에 기록하는 중이면 5초씩 미룬다.
+//! - Google 로그인이 끊기면 "Google 로그인이 필요합니다"를 30초 띄운다. 사이드바 쪽에서는 "동기화 설정 열기" 단추가 있다.
 //! - 일지 기록은 `[이름] HH:MM 스폰 처치 완료`를 출현 시각(없으면 지금 시각)으로 남긴다. 이미 있으면 "이미 기록됨!".
 //!   기록하면 1초, 이미 있으면 1.5초 뒤 닫힌다. 실패하면 "기록 실패 · 다시 시도"와 안내를 보인다.
 
@@ -23,6 +24,11 @@ pub const REAL_BOSSES: [&str; 6] = [
 
 /// 사이드 모드일 때 토스트를 게임 화면에 띄울지 (기기 설정)
 pub const ON_OVERLAY_KEY: &str = "showSidebarToastOnOverlay";
+
+pub const LOGIN_TITLE: &str = "Google 로그인이 필요합니다";
+pub const LOGIN_TEXT: &str = "다시 로그인하면 멈춘 동기화를 이어서 진행합니다.";
+pub const LOGIN_BUTTON: &str = "동기화 설정 열기";
+const LOGIN_MS: i64 = 30_000;
 
 pub const CUSTOM_MS: i64 = 5_000;
 pub const BOSS_SPAWN_MS: i64 = 60_000;
@@ -55,6 +61,8 @@ pub struct Request {
     pub offset: Option<i64>,
     /// 알릴 때 이미 일지에 처치 기록이 있었는지
     pub already_recorded: bool,
+    /// Google에 다시 로그인하라는 안내
+    pub login: bool,
 }
 
 impl Request {
@@ -67,6 +75,14 @@ impl Request {
         }
     }
 
+    /// Google에 다시 로그인하라는 안내
+    pub fn google_login() -> Self {
+        Self {
+            login: true,
+            ..Self::message(LOGIN_TITLE)
+        }
+    }
+
     /// 필드보스 출현 알림
     pub fn boss(name: &str, time: &str, offset: i64, already_recorded: bool) -> Self {
         Self {
@@ -75,6 +91,7 @@ impl Request {
             spawn_time: Some(time.into()),
             offset: Some(offset),
             already_recorded,
+            login: false,
         }
     }
 
@@ -108,7 +125,9 @@ impl Request {
 
     /// 자동으로 닫힐 때까지 (밀리초)
     pub fn duration_ms(&self) -> i64 {
-        if !self.is_real_boss() {
+        if self.login {
+            LOGIN_MS
+        } else if !self.is_real_boss() {
             CUSTOM_MS
         } else if self.offset.unwrap_or(0) == 0 {
             BOSS_SPAWN_MS
@@ -359,6 +378,7 @@ mod tests {
         assert!(!custom.is_real_boss());
         assert_eq!(custom.title(), ("골론".into(), None));
         assert_eq!(custom.duration_ms(), 5_000);
+        assert_eq!(Request::google_login().duration_ms(), 30_000);
         // 보스 들어 보기: 보스 토스트지만 시각이 없다
         let preview = Request::preview("혼란한 대지");
         assert!(preview.is_real_boss());

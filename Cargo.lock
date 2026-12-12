@@ -8196,6 +8196,7 @@ version = "0.0.1"
 dependencies = [
  "anyhow",
  "encoding_rs",
+ "getrandom 0.4.3",
  "gpui-kit",
  "image",
  "raw-window-handle",
@@ -8205,6 +8206,7 @@ dependencies = [
  "tw-core",
  "tw-import",
  "tw-store",
+ "tw-sync",
  "tw-win32",
  "wry",
 ]

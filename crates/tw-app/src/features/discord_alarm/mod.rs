@@ -100,6 +100,10 @@ impl DiscordAlarmView {
                     this.add_rule(window, cx);
                 }
             }),
+            crate::profile_applied::watch(window, cx, |this, _, _, cx| {
+                this.load(cx);
+                cx.notify();
+            }),
         ];
         let focus = cx.focus_handle();
         focus.focus(window, cx);

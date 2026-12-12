@@ -1,6 +1,6 @@
 //! 동기화 오류. 종류에 따라 다시 시도하는 방법이 다르다.
 
-use tw_store::profiles::ProfileError;
+use tw_store::profiles::{ProfileError, ProfileStore};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SyncError {
@@ -60,6 +60,21 @@ impl std::fmt::Display for SyncError {
 }
 
 impl std::error::Error for SyncError {}
+
+/// 쓰기 묶음. 동기화 오류를 그대로 돌려준다.
+pub fn transaction<T>(
+    store: &ProfileStore<'_>,
+    f: impl FnOnce() -> Result<T, SyncError>,
+) -> Result<T, SyncError> {
+    /// 저장소 오류와 동기화 오류를 함께 나른다.
+    struct Failure(SyncError);
+    impl<E: std::fmt::Display> From<E> for Failure {
+        fn from(e: E) -> Self {
+            Failure(SyncError::msg(format!("프로필 저장소 오류: {e}")))
+        }
+    }
+    store.transaction(|| f().map_err(Failure)).map_err(|e| e.0)
+}
 
 impl From<ProfileError> for SyncError {
     fn from(e: ProfileError) -> Self {

@@ -7,7 +7,8 @@
 //! - 1초마다: 게임 상태 전달, 채팅 로그 주기 확인과 감시 타이머, 기록 다시 시도, HUD 틱. 1분마다 HUD 상태를 저장한다.
 //! - 저장소·엔진은 앱이 끝날 때까지 산다(`'static`). 화면은 [`RecordingModel`]만 구독하고, 동작은 [`with_engine`]으로 한다.
 //! - 버프 경고는 프로필의 버프 알림 설정에 따라 화면 알림·알람 이력·소리로 낸다([`crate::buff_board`]).
-//! - 이 단계에서 아직 하지 않는 것: 인터넷 시각 보정(PC 시계를 쓴다), 폴더 이벤트 감시(1초 주기 확인으로 대신), 버프 밖의 소리·데스크톱 알림.
+//! - 저장하는 시각은 인터넷 시각으로 보정한다([`crate::internet_time`]). 확인하지 못했으면 PC 시계다.
+//! - 이 단계에서 아직 하지 않는 것: 폴더 이벤트 감시(1초 주기 확인으로 대신), 버프 밖의 소리·데스크톱 알림.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -38,8 +39,8 @@ use tw_store::profiles::lifecycle::GameState;
 use tw_store::profiles::parser_events::ParsedEventReplay;
 use tw_store::profiles::service::{ProfileConfiguration, SelectionPatch};
 use tw_store::profiles::{
-    ClockStamp, ProfileClock, ProfileDefaults, ProfileOptions, ProfileStore, RandomIds,
-    create_new_store, parse_profile_defaults,
+    ProfileDefaults, ProfileOptions, ProfileStore, RandomIds, create_new_store,
+    parse_profile_defaults,
 };
 use tw_store::recording::{ChecklistSession, DiaryRecorder, RecordNotifier};
 use tw_store::today_summary::load_today_summary;
@@ -77,21 +78,6 @@ pub fn now_ms() -> i64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_millis() as i64)
-}
-
-/// PC 시계 (인터넷 시각 보정은 아직 하지 않는다).
-struct PcClock;
-impl ProfileClock for PcClock {
-    fn stamp(&self) -> ClockStamp {
-        ClockStamp {
-            utc_ms: now_ms(),
-            source: "unverified".into(),
-            uncertainty_ms: None,
-        }
-    }
-    fn now_ms(&self) -> i64 {
-        now_ms()
-    }
 }
 
 /// 화면에 보이는 프로필 하나.
@@ -281,10 +267,10 @@ impl HudEnv for Env {
         now_ms()
     }
     fn corrected_now(&self) -> i64 {
-        now_ms()
+        crate::internet_time::clock().0.now().utc_ms
     }
     fn to_corrected(&self, local_ms: i64) -> i64 {
-        local_ms
+        crate::internet_time::clock().0.to_corrected(local_ms)
     }
     fn settings(&self) -> HudSettings {
         self.settings.borrow().clone()
@@ -590,7 +576,7 @@ pub fn validate_store(path: &Path, device: &str) -> Result<usize, String> {
     let options = ProfileOptions {
         device_id: device.to_string(),
         defaults: profile_defaults()?,
-        clock: Box::new(PcClock),
+        clock: Box::new(crate::internet_time::clock().clone()),
         ids: Box::new(RandomIds),
     };
     let store = ProfileStore::open(&db, &options).map_err(|e| e.to_string())?;
@@ -602,12 +588,9 @@ pub fn validate_store(path: &Path, device: &str) -> Result<usize, String> {
 fn seed_default_loot(store: &ProfileStore<'_>) -> Result<(), String> {
     use tw_core::loot_keywords::KEY;
     let defaults = serde_json::json!(crate::loot_items::default_names());
-    for profile in store.list(false).map_err(|e| e.to_string())? {
-        store
-            .save_setting(&profile.id, KEY, Some(&defaults))
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    store
+        .seed_setting(KEY, &defaults)
+        .map_err(|e| e.to_string())
 }
 
 fn build(data_dir: &Path) -> Result<Engine, String> {
@@ -625,7 +608,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
     let options: &'static ProfileOptions = leak(ProfileOptions {
         device_id: device,
         defaults,
-        clock: Box::new(PcClock),
+        clock: Box::new(crate::internet_time::clock().clone()),
         ids: Box::new(RandomIds),
     });
     let store: &'static ProfileStore<'static> =
@@ -875,6 +858,12 @@ pub fn with_engine<T>(cx: &mut App, f: impl FnOnce(&mut Engine) -> T) -> Option<
     };
     refresh_model(cx);
     result
+}
+
+/// 엔진을 읽기만 한다 (화면을 다시 그리게 하지 않는다). 엔진이 없거나 다른 동작 중이면 `None`.
+pub fn read_engine<T>(cx: &App, f: impl FnOnce(&Engine) -> T) -> Option<T> {
+    let engine = cx.try_global::<EngineHandle>()?.0.try_borrow().ok()?;
+    engine.as_ref().map(f)
 }
 
 fn refresh_model(cx: &mut App) {
@@ -1859,8 +1848,8 @@ pub fn shutdown(cx: &mut App) {
 #[cfg(test)]
 mod notify_tests {
     use super::{
-        ChatEvent, ChatEventKind, PcClock, ProfileOptions, ProfileStore, RandomIds,
-        create_new_store, profile_defaults, seed_default_loot, watch_shouts,
+        ChatEvent, ChatEventKind, ProfileOptions, ProfileStore, RandomIds, create_new_store,
+        profile_defaults, seed_default_loot, watch_shouts,
     };
     use tw_core::chat::ShoutKind;
 
@@ -1902,7 +1891,7 @@ mod notify_tests {
         let options = ProfileOptions {
             device_id: "test".into(),
             defaults,
-            clock: Box::new(PcClock),
+            clock: Box::new(crate::internet_time::clock().clone()),
             ids: Box::new(RandomIds),
         };
         let store = ProfileStore::open(&db, &options).unwrap();
@@ -1914,6 +1903,13 @@ mod notify_tests {
         assert!(registered().is_empty());
         seed_default_loot(&store).unwrap();
         assert_eq!(registered(), crate::loot_items::default_names());
+        // 처음 넣은 값은 빈 프로필로 본다. 사용자가 바꾸면 아니다.
+        let id = store.list(false).unwrap()[0].id.clone();
+        assert!(store.is_pristine_placeholder(&id).unwrap());
+        store
+            .save_setting(&id, "lootKeywords", Some(&serde_json::json!(["직접 넣음"])))
+            .unwrap();
+        assert!(!store.is_pristine_placeholder(&id).unwrap());
         drop(store);
         drop(db);
         let _ = std::fs::remove_dir_all(&dir);

@@ -336,6 +336,37 @@ impl<'a> ProfileService<'a> {
         self.hooks.changed();
     }
 
+    /// 저장·전환·복구 중인지
+    pub fn is_busy(&self) -> bool {
+        self.busy
+    }
+
+    /// 동기화 반영과 함께 정한 선택을 이 PC에 저장한다. 새로 골라야 하게 됐으면 자동 기록의 귀속을 푼다.
+    pub fn accept_sync_commit(&mut self, next: &ProfileSelection) -> Msg<()> {
+        if *next == self.config.selection() {
+            return Ok(());
+        }
+        let was_required =
+            self.selection_pending || self.config.selection().selection_required != Some(false);
+        let patch = SelectionPatch {
+            session_id: None,
+            active_profile_id: Some(next.active_profile_id.clone()),
+            selection_required: Some(next.selection_required),
+        };
+        let saved = self.config.save_selection(&patch);
+        if !saved {
+            self.config.accept_persistent_commit(next);
+        }
+        if !was_required && next.selection_required != Some(false) {
+            msg(self.accept_sync_selection())?;
+        }
+        if saved {
+            Ok(())
+        } else {
+            Err("프로필 선택을 저장하지 못했습니다.".into())
+        }
+    }
+
     /// 원격 교체와 함께 선택 대기가 확정된 뒤 다음 자동 기록의 귀속을 해제한다.
     pub fn accept_sync_selection(&mut self) -> Result<()> {
         self.sync_selection_revision += 1;

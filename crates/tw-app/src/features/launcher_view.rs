@@ -10,6 +10,7 @@ use tw_core::launcher::{
 };
 
 use crate::assets::asset_file;
+use crate::cloud_sync::presentation::Presentation;
 use crate::launcher_board::{LauncherBoard, Target, is_active, menu_target};
 use crate::window_registry::WindowRegistry;
 
@@ -91,6 +92,37 @@ pub struct ItemLook {
     pub pending: bool,
     /// 사용자 사이트의 글자 아이콘
     pub text: Option<String>,
+    pub effect: Effect,
+}
+
+/// 아이콘을 그리는 방식
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Effect {
+    #[default]
+    None,
+    /// 아이콘 대신 빛나는 점
+    Dot,
+    /// 도는 아이콘
+    Spin,
+}
+
+/// 동기화 상태 칸 (숙제 창도 같은 모양을 쓴다)
+pub fn cloud_look(key: &str, p: &Presentation) -> ItemLook {
+    ItemLook {
+        key: key.into(),
+        label: p.label.clone(),
+        icon: p.icon.unwrap_or("circle").into(),
+        image: None,
+        color: p.tone.color(),
+        active: false,
+        pending: false,
+        text: None,
+        effect: match p.icon {
+            None => Effect::Dot,
+            Some("refresh-cw") => Effect::Spin,
+            Some(_) => Effect::None,
+        },
+    }
 }
 
 fn menu_look(
@@ -140,6 +172,7 @@ fn menu_look(
         active,
         pending,
         text: None,
+        effect: Effect::None,
     }
 }
 
@@ -154,6 +187,7 @@ pub fn item_look(item: &LauncherItem, board: &LauncherBoard, cx: &App) -> ItemLo
         active: false,
         pending: false,
         text: None,
+        effect: Effect::None,
     };
     match item {
         LauncherItem::HideDock => plain(
@@ -204,6 +238,17 @@ pub fn item_look(item: &LauncherItem, board: &LauncherBoard, cx: &App) -> ItemLo
             menu.action,
             cx,
         ),
+        LauncherItem::CloudSync => {
+            let key = if board.mode().is_dock() {
+                "dock-cloud-sync-status"
+            } else {
+                "cloud-sync-status"
+            };
+            board.cloud.as_ref().map_or_else(
+                || plain(key, "Google 동기화", "cloud", "slate-400"),
+                |p| cloud_look(key, p),
+            )
+        }
         LauncherItem::Settings => {
             let mut look = plain("settings-btn", "환경 설정", "settings", "slate-400");
             look.active = cx
@@ -224,7 +269,32 @@ pub fn item_button(look: &ItemLook, size: f32, icon_size: f32) -> Stateful<Div> 
             .text_color(rgb(look.color))
             .child(text.clone())
             .into_any_element(),
-        None => glyph(&look.icon, look.image, look.color, icon_size),
+        None => match look.effect {
+            Effect::None => glyph(&look.icon, look.image, look.color, icon_size),
+            Effect::Dot => div()
+                .size(px(10.))
+                .rounded_full()
+                .bg(rgb(look.color))
+                .shadow(vec![BoxShadow {
+                    color: rgba(look.color, 0.6).into(),
+                    offset: point(px(0.), px(0.)),
+                    blur_radius: px(8.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
+                .into_any_element(),
+            Effect::Spin => svg()
+                .path(icon_path(&look.icon))
+                .size(px(icon_size))
+                .flex_none()
+                .text_color(rgb(look.color))
+                .with_animation(
+                    SharedString::from(format!("{}-spin", look.key)),
+                    Animation::new(std::time::Duration::from_secs(1)).repeat(),
+                    |el, t| el.with_transformation(Transformation::rotate(percentage(t))),
+                )
+                .into_any_element(),
+        },
     };
     div()
         .id(SharedString::from(look.key.clone()))
@@ -282,6 +352,13 @@ pub fn activate(item: &LauncherItem, board: Entity<LauncherBoard>, cx: &mut App)
                 crate::features::browser_overlay::show(Some(slot.url), cx);
             }
         }
+        LauncherItem::CloudSync => {
+            board.update(cx, |b, cx| {
+                b.close_flyout();
+                cx.notify();
+            });
+            crate::features::settings::open_cloud_sync(cx);
+        }
         LauncherItem::Settings => {
             board.update(cx, |b, cx| {
                 b.close_flyout();
@@ -293,11 +370,22 @@ pub fn activate(item: &LauncherItem, board: Entity<LauncherBoard>, cx: &mut App)
     }
 }
 
+/// 동기화 상태를 환경 설정 앞에 넣는다.
+fn with_cloud(mut items: Vec<LauncherItem>, board: &LauncherBoard) -> Vec<LauncherItem> {
+    if board.cloud.is_some()
+        && let Some(i) = items.iter().position(|i| *i == LauncherItem::Settings)
+    {
+        items.insert(i, LauncherItem::CloudSync);
+    }
+    items
+}
+
 /// Dock 줄 (빈 줄 제외)
 pub fn dock_rows(board: &LauncherBoard) -> Vec<Vec<LauncherItem>> {
     dock_layout(&board.settings.hidden, board.settings.quick_slots.len())
         .into_iter()
         .filter(|r| !r.is_empty())
+        .map(|r| with_cloud(r, board))
         .collect()
 }
 
@@ -324,7 +412,7 @@ pub fn sidebar_rows(board: &LauncherBoard) -> Vec<LauncherItem> {
     }
     let (top, bottom) = sidebar_layout(&board.settings.hidden);
     let slots = (0..board.settings.quick_slots.len()).map(LauncherItem::QuickSlot);
-    top.into_iter().chain(slots).chain(bottom).collect()
+    with_cloud(top.into_iter().chain(slots).chain(bottom).collect(), board)
 }
 
 /// 사이드바 창 높이 (맨 위 접기 단추 + 칸들)
@@ -432,6 +520,11 @@ mod tests {
                 "link",
                 "BookOpenCheck",
                 "database",
+                "circle-alert",
+                "cloud-upload",
+                "cloud-download",
+                "refresh-cw",
+                "cloud",
             ])
         {
             let path = icon_path(icon);
@@ -482,6 +575,17 @@ mod tests {
                 top: (30. + 8. + 2. * 40. + 20. - 50.) as i32
             })
         );
+        // 동기화를 연결하면 환경 설정 앞에 상태 칸이 생긴다.
+        board.cloud = crate::cloud_sync::presentation::presentation(
+            &crate::cloud_sync::presentation::Status {
+                linked: true,
+                ..Default::default()
+            },
+            false,
+        );
+        let rows = sidebar_rows(&board);
+        assert_eq!(rows.len(), 20);
+        assert_eq!(rows[17], super::LauncherItem::CloudSync);
         board.toggle_sidebar();
         assert!(sidebar_rows(&board).is_empty());
         assert_eq!(sidebar_height(0), 56.);

@@ -210,7 +210,7 @@ pub fn render(view: &mut ProfilesView, _window: &mut Window, cx: &mut Cx) -> Any
                 .justify_between()
                 .gap(px(8.))
                 .child(note(
-                    "모험일지는 이 PC에 보관됩니다. 프로필·숙제·환경설정의 Google 동기화는 이후 지원합니다.",
+                    "모험일지는 이 PC에 보관됩니다. 프로필·숙제·환경설정은 환경설정에서 Google 동기화를 연결할 수 있습니다.",
                 ))
                 .child(
                     button("btn-import", "TW-Overlay 데이터 가져오기", false)

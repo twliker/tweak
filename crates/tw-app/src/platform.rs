@@ -85,6 +85,8 @@ pub fn start(mut platform: Platform, cx: &mut App) {
             }
             let quit = cx.update(|cx| tick(&mut platform, &model, poll, cx));
             if quit {
+                let updating = cx.update(|cx| crate::updater::installing(cx));
+                crate::cloud_sync::flush(updating, cx).await;
                 cx.update(crate::recording::shutdown);
                 cx.update(crate::scam_ai::shutdown);
                 cx.update(crate::updater::shutdown);

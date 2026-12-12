@@ -10,8 +10,9 @@ use std::ffi::c_void;
 use windows::Win32::Networking::WinHttp::{
     WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_ADDREQ_FLAG_ADD, WINHTTP_ADDREQ_FLAG_REPLACE,
     WINHTTP_DISABLE_REDIRECTS, WINHTTP_FLAG_SECURE, WINHTTP_OPEN_REQUEST_FLAGS,
-    WINHTTP_OPTION_DECOMPRESSION, WINHTTP_OPTION_DISABLE_FEATURE, WINHTTP_QUERY_CONTENT_LENGTH,
-    WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_QUERY_LOCATION, WINHTTP_QUERY_STATUS_CODE,
+    WINHTTP_OPTION_DECOMPRESSION, WINHTTP_OPTION_DISABLE_FEATURE, WINHTTP_QUERY_AGE,
+    WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_QUERY_DATE, WINHTTP_QUERY_FLAG_NUMBER,
+    WINHTTP_QUERY_LOCATION, WINHTTP_QUERY_RETRY_AFTER, WINHTTP_QUERY_STATUS_CODE,
     WINHTTP_QUERY_STATUS_TEXT, WinHttpAddRequestHeaders, WinHttpCloseHandle, WinHttpConnect,
     WinHttpOpen, WinHttpOpenRequest, WinHttpQueryDataAvailable, WinHttpQueryHeaders,
     WinHttpReadData, WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetOption,
@@ -139,6 +140,49 @@ pub struct HttpHead {
     /// 넘어가기 응답의 `Location`
     pub location: Option<String>,
     pub content_length: Option<u64>,
+    pub date: Option<String>,
+    pub age: Option<String>,
+    pub retry_after: Option<String>,
+}
+
+/// 한도까지만 받은 응답
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HttpReply {
+    pub head: HttpHead,
+    pub body: Vec<u8>,
+    /// 본문이 `limit`을 넘어 다 받지 않았다
+    pub overflow: bool,
+}
+
+/// 요청을 보내고 본문을 `limit`바이트까지만 받는다. 넘어가기를 따르지 않는다(Google 로그인·Drive).
+pub fn http_exchange(
+    method: &str,
+    url: &str,
+    headers: &[(&str, &str)],
+    body: Option<&[u8]>,
+    limit: usize,
+) -> Result<HttpReply, String> {
+    let (mut out, mut overflow) = (Vec::new(), false);
+    let head = send(
+        method,
+        url,
+        headers,
+        body,
+        TIMEOUT_MS,
+        false,
+        &mut |chunk| {
+            overflow = out.len() + chunk.len() > limit;
+            if !overflow {
+                out.extend_from_slice(chunk);
+            }
+            !overflow
+        },
+    )?;
+    Ok(HttpReply {
+        head,
+        body: out,
+        overflow,
+    })
 }
 
 /// 요청을 보내고 본문을 조각마다 `on_chunk`에 넘긴다. `on_chunk`가 `false`를 돌려주면 그만 받는다.
@@ -284,6 +328,9 @@ fn send(
             location: query_text(request.0, WINHTTP_QUERY_LOCATION),
             content_length: query_text(request.0, WINHTTP_QUERY_CONTENT_LENGTH)
                 .and_then(|t| t.trim().parse().ok()),
+            date: query_text(request.0, WINHTTP_QUERY_DATE),
+            age: query_text(request.0, WINHTTP_QUERY_AGE),
+            retry_after: query_text(request.0, WINHTTP_QUERY_RETRY_AFTER),
         };
 
         let mut buffer = Vec::new();

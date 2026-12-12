@@ -2,7 +2,7 @@
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use tw_core::alert_toast::Toast;
+use tw_core::alert_toast::{LOGIN_BUTTON, LOGIN_TEXT, Toast};
 use tw_core::notification_layout::{Align, Group};
 
 use crate::alert_toast::ToastBoard;
@@ -10,6 +10,7 @@ use crate::widgets::icon;
 
 const BOSS_COLOR: u32 = 0xa855f7;
 const BELL_COLOR: u32 = 0xfbbf24;
+const LOGIN_COLOR: u32 = 0xfb7185;
 
 fn rgba(hex: u32, a: f32) -> Rgba {
     let mut c = gpui_kit::rgb(hex);
@@ -46,6 +47,13 @@ impl ToastView {
 pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
     let id = t.id as usize;
     let boss = t.request.is_real_boss();
+    let look = if t.request.login {
+        ("circle-alert", LOGIN_COLOR)
+    } else if boss {
+        ("skull", BOSS_COLOR)
+    } else {
+        ("bell-ring", BELL_COLOR)
+    };
     let (name, before) = t.request.title();
     let heading = div()
         .flex()
@@ -59,11 +67,7 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
                 .items_start()
                 .gap(px(10.))
                 .pt(px(2.))
-                .child(div().pt(px(2.)).child(icon(
-                    if boss { "skull" } else { "bell-ring" },
-                    16.,
-                    if boss { BOSS_COLOR } else { BELL_COLOR },
-                )))
+                .child(div().pt(px(2.)).child(icon(look.0, 16., look.1)))
                 .child(
                     div()
                         .id(("toast-name", id))
@@ -165,6 +169,46 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
                     .test_support(),
             )
     });
+    let login = t.request.login.then(|| {
+        let toast = t.id;
+        div()
+            .mt_2()
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap_2()
+            .child(
+                div()
+                    .w_full()
+                    .text_size(px(11.))
+                    .text_color(rgb(0x94a3b8))
+                    .child(LOGIN_TEXT),
+            )
+            .when(interactive, |el| {
+                el.child(
+                    div()
+                        .id(("toast-login", id))
+                        .px_3()
+                        .py(px(6.))
+                        .rounded(px(8.))
+                        .border_1()
+                        .border_color(rgba(LOGIN_COLOR, 0.4))
+                        .bg(rgba(LOGIN_COLOR, 0.1))
+                        .hover(|s| s.bg(rgba(LOGIN_COLOR, 0.3)))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(LOGIN_COLOR))
+                        .cursor_pointer()
+                        .child(LOGIN_BUTTON)
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            crate::alert_toast::close(toast, cx);
+                            crate::features::settings::open_cloud_sync(cx);
+                        })
+                        .test_support(),
+                )
+            })
+    });
     div()
         .id(("toast", id))
         .w(px(300.))
@@ -173,9 +217,17 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
         .rounded(px(12.))
         .bg(rgba(0x0f121e, 0.85))
         .border_1()
-        .border_color(rgba(BOSS_COLOR, 0.3))
+        .border_color(rgba(
+            if t.request.login {
+                LOGIN_COLOR
+            } else {
+                BOSS_COLOR
+            },
+            0.3,
+        ))
         .shadow_lg()
         .child(heading)
+        .children(login)
         .when_some(record, |el, r| el.child(r))
         .when_some(t.repeat_text(), |el, text| {
             el.child(

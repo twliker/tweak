@@ -15,4 +15,4 @@ pub mod error;
 pub mod http;
 pub mod login;
 
-pub use error::SyncError;
+pub use error::{SyncError, transaction};

@@ -122,6 +122,16 @@ fn affected(change: &Change, cx: &App) -> VecDeque<Entry> {
         .collect()
 }
 
+/// 저장 안 한 입력이나 끝나지 않은 작업이 있는 창 이름 (Google 동기화 반영 전에 확인한다)
+pub fn first_unsaved(cx: &App) -> Option<&'static str> {
+    let switch = cx.try_global::<Switch>()?;
+    switch
+        .entries
+        .iter()
+        .find(|e| (e.state)(cx).is_some_and(|(state, _)| state != DraftState::Clean))
+        .map(|e| e.label)
+}
+
 /// 이 일을 하기 전에 물을 것이 있는지. 없으면 바로 하면 된다.
 pub fn needs_asking(change: &Change, cx: &App) -> bool {
     cx.try_global::<Switch>()

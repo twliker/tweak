@@ -452,6 +452,14 @@ fn launch(cx: &mut App) {
     }
 }
 
+/// 설치 파일을 이미 실행했거나 끝낼 때 실행할 것인지 (설치가 앱이 끝나기를 기다린다)
+pub fn installing(cx: &App) -> bool {
+    Updater::try_global(cx).is_some_and(|u| {
+        let u = u.read(cx);
+        u.launched.get() || u.pending_install.is_some()
+    })
+}
+
 /// TWeak을 끝낼 때: 받아 두고 설치하지 못한 업데이트가 있으면 설치를 시작한다.
 pub fn shutdown(cx: &mut App) {
     let Some(updater) = Updater::try_global(cx) else {

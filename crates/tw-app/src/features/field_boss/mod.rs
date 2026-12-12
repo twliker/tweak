@@ -178,6 +178,7 @@ impl FieldBossView {
             cx.observe(&RecordingModel::global(cx), |this, _, cx| {
                 this.reload_kills(cx)
             }),
+            crate::profile_applied::watch(window, cx, |this, _, _, cx| this.load(cx)),
         ];
         let focus = cx.focus_handle();
         focus.focus(window, cx);

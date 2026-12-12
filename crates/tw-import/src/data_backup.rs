@@ -36,6 +36,9 @@ const MAX_ZIP: u64 = 5 * 1024 * 1024 * 1024;
 /// 백업에 넣지 않는 최상위 폴더 (대소문자 무시).
 const SKIP_DIRS: &[&str] = &[BACKUPS, "models", "bin"];
 
+/// 이 PC에만 두는 파일 (소문자). 다른 PC에서 복구하면 로그인 정보나 같은 기기 ID가 옮겨 가기 때문이다.
+const DEVICE_FILES: &[&str] = &["google_auth.enc", "google_user.json", "device-state.json"];
+
 fn invalid(m: impl Into<String>) -> ImportError {
     ImportError::Corrupt(m.into())
 }
@@ -51,7 +54,10 @@ pub fn skipped(rel: &[&str], is_dir: bool) -> bool {
     }
     let name = rel.last().unwrap_or(top).to_ascii_lowercase();
     let db = DB_FILE.to_ascii_lowercase();
-    rel.len() == 1 && (name == format!("{db}-wal") || name == format!("{db}-shm"))
+    rel.len() == 1
+        && (name == format!("{db}-wal")
+            || name == format!("{db}-shm")
+            || DEVICE_FILES.contains(&name.as_str()))
         || [".tmp", ".partial", ".restore-tmp"]
             .iter()
             .any(|s| name.ends_with(s))
@@ -419,10 +425,57 @@ pub fn apply_pending(data_dir: &Path, stamp: &str) -> Option<Applied> {
     Some(outcome)
 }
 
+/// 복구한 DB에 표시를 남긴다 (기존 `restore_generation`). 저장소를 열 때 이 표시를 보고 이 PC의 동기화 순번을
+/// 새로 시작해, 복구 전에 보낸 변경과 섞이지 않게 한다.
+pub fn mark_restored(data_dir: &Path, generation: &str) -> Result<()> {
+    let path = data_dir.join(DB_FILE);
+    if !path.exists() {
+        return Ok(());
+    }
+    let db = rusqlite::Connection::open(path)?;
+    let known: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='app_meta')",
+        [],
+        |r| r.get(0),
+    )?;
+    if known {
+        db.execute(
+            "INSERT OR REPLACE INTO app_meta(key,value) VALUES('restore_generation',?1)",
+            [generation],
+        )?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use tw_core::local_time::FixedOffset;
+
+    #[test]
+    fn device_files_stay_and_restore_is_marked() {
+        for name in ["google_auth.enc", "Google_User.json", "device-state.json"] {
+            assert!(skipped(&[name], false), "{name}");
+        }
+        assert!(!skipped(&["device-config.json"], false));
+        let t = temp("mark");
+        mark_restored(&t.0, "a").unwrap();
+        assert!(!t.0.join(DB_FILE).exists(), "DB를 만들지 않는다");
+        let db = rusqlite::Connection::open(t.0.join(DB_FILE)).unwrap();
+        mark_restored(&t.0, "a").unwrap();
+        db.execute_batch("CREATE TABLE app_meta(key TEXT PRIMARY KEY, value TEXT)")
+            .unwrap();
+        mark_restored(&t.0, "a").unwrap();
+        mark_restored(&t.0, "b").unwrap();
+        let v: String = db
+            .query_row(
+                "SELECT value FROM app_meta WHERE key='restore_generation'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(v, "b");
+    }
 
     struct Temp(PathBuf);
     impl Drop for Temp {

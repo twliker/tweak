@@ -168,6 +168,22 @@ impl HuntingView {
                 }
             }));
         }
+        subscriptions.push(crate::profile_applied::watch(
+            window,
+            cx,
+            |this, _, window, cx| {
+                // 적던 것이 있거나 이 프로필의 값이 그대로면 다시 읽지 않는다 (숫자 칸은 벗어날 때 저장한다).
+                let fresh = this
+                    .source
+                    .clone()
+                    .and_then(|s| s.current(cx).ok().flatten());
+                let same =
+                    fresh.as_ref().map(|p| &p.values) == this.profile.as_ref().map(|p| &p.values);
+                if this.draft_state(cx) == DraftState::Clean && !same {
+                    this.load(window, cx);
+                }
+            },
+        ));
         let mut view = Self {
             source: settings_source::source(cx),
             profile: None,

@@ -384,3 +384,15 @@ fn boss_toast_records_to_profile(cx: &mut TestAppContext) {
         Some("본캐 · 하이아칸에 기록되어 있습니다.")
     );
 }
+
+#[gpui_kit::test]
+fn login_toast_opens_the_cloud_settings(cx: &mut TestAppContext) {
+    let _s = setup(cx, false);
+    let id = show(cx, Request::google_login());
+    sync(cx);
+    let h = window(cx);
+    assert!(!has(cx, h, ("toast-record", id)));
+    click(cx, h, ("toast-login", id));
+    assert!(is_open(cx, features::settings::ID));
+    assert!(!has(cx, h, ("toast-login", id)));
+}

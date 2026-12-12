@@ -193,6 +193,12 @@ impl PinnedNoteView {
                 }
             }),
             cx.observe(&GameModel::global(cx), |_, _, cx| cx.notify()),
+            // 적던 것이 있으면 그대로 두고, 저장하면 그 내용이 남는다.
+            crate::profile_applied::watch(window, cx, |this, _, window, cx| {
+                if !this.dirty(cx) {
+                    this.load(window, cx);
+                }
+            }),
         ];
         crate::exit_guard::guard_close(ID, "고정 메모", window, cx);
         profile_switch::watch(ID, "고정 메모", window, cx);

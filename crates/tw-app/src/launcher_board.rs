@@ -12,6 +12,7 @@ use tw_core::launcher::{LauncherMode, MenuAction};
 use tw_store::launcher_settings::{LauncherSettings, launcher_settings};
 
 use crate::alert_sound::AlertSound;
+use crate::cloud_sync::presentation::Presentation;
 use crate::commands::Command;
 use crate::device_settings::DeviceSettings;
 use crate::feature::FeatureId;
@@ -29,6 +30,8 @@ pub struct LauncherBoard {
     pub hint: Option<(usize, String)>,
     /// 사이드바 크기가 바뀌어 창을 다시 만들어야 함
     pub reopen: bool,
+    /// 동기화 상태 표시 (연결했을 때만)
+    pub cloud: Option<Presentation>,
 }
 
 impl LauncherBoard {
@@ -130,6 +133,35 @@ impl LauncherBoard {
     pub fn global(cx: &App) -> Entity<LauncherBoard> {
         cx.global::<LauncherBoardHandle>().0.clone()
     }
+}
+
+/// 동기화 상태 표시를 바꾼다. 칸이 생기거나 없어지면 크기가 달라지므로 열려 있는 실행 창을 다시 만든다.
+pub fn set_cloud(next: Option<Presentation>, cx: &mut App) {
+    let Some(board) = cx.try_global::<LauncherBoardHandle>().map(|h| h.0.clone()) else {
+        return;
+    };
+    let (changed, resized, launcher) = {
+        let b = board.read(cx);
+        (
+            b.cloud != next,
+            b.cloud.is_some() != next.is_some(),
+            b.launcher_id(),
+        )
+    };
+    if !changed {
+        return;
+    }
+    let open = cx
+        .try_global::<WindowRegistry>()
+        .is_some_and(|w| w.is_open(launcher));
+    board.update(cx, |b, cx| {
+        b.cloud = next;
+        b.reopen |= resized && open;
+        if resized {
+            b.hint = None;
+        }
+        cx.notify();
+    });
 }
 
 /// 메뉴를 눌렀을 때 할 일.

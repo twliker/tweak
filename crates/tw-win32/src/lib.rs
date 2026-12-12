@@ -5,6 +5,8 @@
 #[cfg(windows)]
 mod child;
 #[cfg(windows)]
+mod dpapi;
+#[cfg(windows)]
 mod events;
 #[cfg(windows)]
 mod files;
@@ -25,6 +27,8 @@ mod registry;
 #[cfg(windows)]
 mod screen;
 #[cfg(windows)]
+mod session;
+#[cfg(windows)]
 mod shell;
 #[cfg(windows)]
 mod sound;
@@ -34,11 +38,15 @@ mod zorder;
 #[cfg(windows)]
 pub use child::{HiddenChild, run_hidden, spawn_hidden};
 #[cfg(windows)]
+pub use dpapi::{protect, unprotect};
+#[cfg(windows)]
 pub use events::{PlatformEvent, PlatformEvents};
 #[cfg(windows)]
 pub use files::Win32FileIdentity;
 #[cfg(windows)]
-pub use http::{HttpHead, HttpResponse, http_get, http_post, http_stream};
+pub use http::{
+    HttpHead, HttpReply, HttpResponse, http_exchange, http_get, http_post, http_stream,
+};
 #[cfg(windows)]
 pub use local_time::SystemLocalOffset;
 #[cfg(windows)]
@@ -54,7 +62,11 @@ pub use registry::{UninstallKey, delete_run_entry, run_entries, set_run_entry, u
 #[cfg(windows)]
 pub use screen::{cursor_position, left_button_down, monitor_scale, on_screen, work_area};
 #[cfg(windows)]
-pub use shell::{BalloonEvent, open_url, take_balloon_events, tray_balloon, watch_balloons};
+pub use session::{network_online, session_locked};
+#[cfg(windows)]
+pub use shell::{
+    BalloonEvent, open_url, reveal_file, take_balloon_events, tray_balloon, watch_balloons,
+};
 #[cfg(windows)]
 pub use sound::{init_com_for_tools, play_sound, probe_sound, sound_playing};
 #[cfg(windows)]

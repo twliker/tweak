@@ -121,6 +121,8 @@ pub enum LauncherItem {
     QuickSlot(usize),
     /// 시스템 메뉴
     System(&'static Menu),
+    /// Google 동기화 상태 (연결했을 때만 실행 창이 환경 설정 앞에 넣는다)
+    CloudSync,
     Settings,
     Quit,
 }
