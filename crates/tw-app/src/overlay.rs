@@ -14,6 +14,7 @@
 //! - 설정에서 위치를 초기화하면 기본 위치로 돌아간다.
 
 use gpui_kit::*;
+use tw_core::notification_layout::Group;
 use tw_core::{
     GameEvent, GameWindow, HudAnchor, Rect, RelativePosition, SNAP_DISTANCE, Size, place_hud, snap,
 };
@@ -38,6 +39,8 @@ pub enum OverlayPlacement {
     Movable(RelativePosition),
     /// 게임 창 전체를 덮는다 (기믹 알림: 가운데 화살표·테두리 빛). 크기는 게임 창을 따른다.
     Cover,
+    /// 사용자가 정한 알림 위치(환경 설정 › 알림 위치). 정하지 않았으면 고정 위치
+    Notification(Group, HudAnchor),
 }
 
 /// 오버레이 창을 마우스가 통과하는지.
@@ -67,6 +70,20 @@ fn target_rect(spec: &OverlaySpec, size: Size, game: Rect, scale: f32, cx: &App)
     match spec.placement {
         OverlayPlacement::Pinned(anchor) => place_hud(game, size, anchor.scaled(scale)),
         OverlayPlacement::Cover => game,
+        OverlayPlacement::Notification(group, anchor) => {
+            let view = (game.width as f32 / scale, game.height as f32 / scale);
+            let Some((x, y)) = crate::notification_edit::axes(group, view, cx) else {
+                return place_hud(game, size, anchor.scaled(scale));
+            };
+            let x = x.start(size.width as f32 / scale) * scale;
+            let y = y.start(size.height as f32 / scale) * scale;
+            Rect::new(
+                game.x + x.round() as i32,
+                game.y + y.round() as i32,
+                size.width,
+                size.height,
+            )
+        }
         OverlayPlacement::Movable(default) => {
             if !follows_game(cx)
                 && let Some((x, y)) = fixed_position(cx, spec.feature.0)
@@ -116,17 +133,32 @@ fn save_fixed_position(cx: &mut App, feature: &str, x: i32, y: i32) {
     let _ = DeviceSettings::set(cx, FIXED_POSITIONS_KEY, Some(Value::Object(map)));
 }
 
-/// 따라가기를 끈 동안: 화면 위치를 저장하고, 다시 켤 때 같은 자리가 되도록 상대 위치를 맞춘다.
-fn remember_fixed(
+/// 화면 위치를 지운다 (게임 기준 자리를 직접 정했을 때).
+pub fn forget_fixed_position(cx: &mut App, feature: &str) {
+    let Some(mut map) =
+        DeviceSettings::get(cx, FIXED_POSITIONS_KEY).and_then(|v| v.as_object().cloned())
+    else {
+        return;
+    };
+    if map.remove(feature).is_some() {
+        let _ = DeviceSettings::set(cx, FIXED_POSITIONS_KEY, Some(Value::Object(map)));
+    }
+}
+
+/// 놓인 자리를 게임 기준 상대 위치로 저장하고, 따라가기를 끈 동안이면 화면 위치도 저장한다
+/// (다시 켤 때 같은 자리가 된다).
+pub fn save_position(
     cx: &mut App,
     feature: &'static str,
     corner: tw_core::GameCorner,
     game: Rect,
     rect: Rect,
 ) {
-    save_fixed_position(cx, feature, rect.x, rect.y);
+    if !follows_game(cx) {
+        save_fixed_position(cx, feature, rect.x, rect.y);
+    }
     let position = RelativePosition::from_screen(corner, game, rect.x, rect.y);
-    if AppSettings::get(cx).positions.get(feature) != Some(&position) {
+    if AppSettings::try_get(cx).is_some_and(|s| s.positions.get(feature) != Some(&position)) {
         AppSettings::update(cx, |s| {
             s.positions.insert(feature.to_string(), position);
         });
@@ -254,8 +286,15 @@ impl<V: Render> OverlayFrame<V> {
         });
         // 위치 초기화 같은 설정 변경을 바로 반영한다.
         let settings = cx.observe_global::<AppSettings>(|this, cx| this.follow(cx));
-        let device =
-            cx.observe_global::<crate::device_settings::DeviceSettings>(|this, cx| this.resize(cx));
+        let device = cx.observe_global::<crate::device_settings::DeviceSettings>(|this, cx| {
+            this.resize(cx);
+            // "게임창 따라가기"를 끄면 지금 자리를 바로 화면 위치로 남긴다.
+            this.follow(cx);
+            // 정한 자리에 따라 알림을 창의 어느 쪽에 붙일지가 바뀐다.
+            if matches!(this.spec.placement, OverlayPlacement::Notification(..)) {
+                cx.notify();
+            }
+        });
         // 전체 창 숨기기·복원
         cx.default_global::<crate::all_windows::AllWindows>();
         let hidden =
@@ -311,7 +350,7 @@ impl<V: Render> OverlayFrame<V> {
         {
             let feature = self.spec.feature.0;
             let bounds = game.bounds;
-            cx.defer(move |cx| remember_fixed(cx, feature, default.corner, bounds, target));
+            cx.defer(move |cx| save_position(cx, feature, default.corner, bounds, target));
         }
         if !self.visible {
             overlay.set_visible(true);
@@ -402,15 +441,7 @@ impl<V: Render> OverlayFrame<V> {
         self.placed = Some(rect);
 
         if let OverlayPlacement::Movable(default) = self.spec.placement {
-            let position =
-                RelativePosition::from_screen(default.corner, game.bounds, rect.x, rect.y);
-            let key = self.spec.feature.0.to_string();
-            AppSettings::update(cx, |s| {
-                s.positions.insert(key, position);
-            });
-            if !follows_game(cx) {
-                save_fixed_position(cx, self.spec.feature.0, rect.x, rect.y);
-            }
+            save_position(cx, self.spec.feature.0, default.corner, game.bounds, rect);
         }
     }
 }
@@ -436,5 +467,55 @@ impl<V: Render> Render for OverlayFrame<V> {
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.end_drag(cx)),
             )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::TestAppContext;
+    use serde_json::json;
+    use tw_core::notification_layout::{Group, KEY};
+    use tw_core::{HudAnchor, Rect, Size};
+
+    use super::{ClickMode, OverlayPlacement, OverlaySpec, target_rect};
+    use crate::device_settings::DeviceSettings;
+    use crate::feature::FeatureId;
+
+    #[gpui_kit::test]
+    fn notification_overlays_use_the_chosen_place(cx: &mut TestAppContext) {
+        let dir = std::env::temp_dir().join(format!("tweak-overlay-notif-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // 배율 2: 게임 창은 논리 1280×720
+        let game = Rect::new(100, 50, 2560, 1440);
+        let spec = OverlaySpec {
+            feature: FeatureId("시험"),
+            width: 300.,
+            height: 200.,
+            placement: OverlayPlacement::Notification(
+                Group::Buff,
+                HudAnchor::TopRight {
+                    margin_x: 10,
+                    margin_y: 20,
+                },
+            ),
+            click: ClickMode::Always,
+        };
+        let at = |cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                let r = target_rect(&spec, Size::new(600, 400), game, 2., cx);
+                (r.x, r.y)
+            })
+        };
+        cx.update(|cx| DeviceSettings::init(&dir, cx));
+        assert_eq!(at(cx), (100 + 2560 - 600 - 20, 50 + 40));
+        // 버프 카드(240×64)의 가로 가운데와 위쪽에 맞춘다.
+        let value = json!({"center": "default", "buff": {"left": 100, "top": 60}, "hunting": "default", "toast": "default"});
+        cx.update(|cx| DeviceSettings::set(cx, KEY, Some(value)).unwrap());
+        assert_eq!(at(cx), (100 + (220 - 150) * 2, 50 + 120));
+        let value = json!({"center": "default", "buff": "bottom-right", "hunting": "default", "toast": "default"});
+        cx.update(|cx| DeviceSettings::set(cx, KEY, Some(value)).unwrap());
+        assert_eq!(at(cx), (100 + 2560 - 24 - 600, 50 + 1440 - 24 - 400));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

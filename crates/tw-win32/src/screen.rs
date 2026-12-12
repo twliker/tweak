@@ -3,8 +3,9 @@
 use tw_core::Rect;
 use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Gdi::{
-    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromRect,
+    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITOR_DEFAULTTONULL, MONITORINFO, MonitorFromRect,
 };
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
@@ -21,14 +22,37 @@ pub fn left_button_down() -> bool {
     (unsafe { GetAsyncKeyState(i32::from(VK_LBUTTON.0)) } as u16) & 0x8000 != 0
 }
 
-/// `rect`와 가장 많이 겹치는 모니터의 작업 영역(작업 표시줄 제외).
-pub fn work_area(rect: Rect) -> Option<Rect> {
-    let r = RECT {
+fn win_rect(rect: Rect) -> RECT {
+    RECT {
         left: rect.x,
         top: rect.y,
         right: rect.right(),
         bottom: rect.bottom(),
+    }
+}
+
+/// `rect`가 어느 모니터에든 걸치는지.
+pub fn on_screen(rect: Rect) -> bool {
+    !unsafe { MonitorFromRect(&win_rect(rect), MONITOR_DEFAULTTONULL) }.is_invalid()
+}
+
+/// `rect`와 가장 많이 겹치는 모니터의 화면 배율 (모르면 1).
+pub fn monitor_scale(rect: Rect) -> f32 {
+    let (mut x, mut y) = (0, 0);
+    let read = unsafe {
+        let monitor = MonitorFromRect(&win_rect(rect), MONITOR_DEFAULTTONEAREST);
+        GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y)
     };
+    if read.is_ok() && x > 0 {
+        x as f32 / 96.
+    } else {
+        1.
+    }
+}
+
+/// `rect`와 가장 많이 겹치는 모니터의 작업 영역(작업 표시줄 제외).
+pub fn work_area(rect: Rect) -> Option<Rect> {
+    let r = win_rect(rect);
     unsafe {
         let monitor = MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST);
         let mut info = MONITORINFO {

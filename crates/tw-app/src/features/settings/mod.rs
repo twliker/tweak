@@ -27,12 +27,14 @@
 pub mod chat_lists;
 pub mod chat_look;
 pub mod loot_keywords;
+mod notification_position;
 mod profile_value;
 mod schema;
 pub mod search;
 pub mod share;
 pub mod shout_keywords;
 mod sounds;
+mod today_summary;
 mod view;
 
 #[cfg(test)]
@@ -62,6 +64,8 @@ pub const ID: FeatureId = FeatureId("settings");
 pub const LOG_FOLDER_SECTION: &str = "채팅 로그 폴더";
 pub const LOOT_SECTION: &str = "득템 알림 및 모험일지 기록 키워드";
 pub const SHOUT_SECTION: &str = "인게임 외치기(Shout) 알림 키워드";
+pub const NOTIFICATION_SECTION: &str = "알림 마우스 드래그 위치 설정";
+pub const TODAY_SECTION: &str = "오늘의 요약 HUD 세부 설정";
 pub const SHARE_SECTION: &str = "선택한 설정 공유";
 /// 기본 채팅 로그 위치 (기존 앱과 같다)
 pub const DEFAULT_LOG_DIR: &str = r"C:\Nexon\TalesWeaver\ChatLog";
@@ -85,10 +89,10 @@ impl Feature for SettingsPanel {
                 title: Some("TWeak 환경 설정".into()),
                 ..Default::default()
             }),
-            window_min_size: Some(size(px(760.), px(560.))),
+            window_min_size: Some(size(px(800.), px(600.))),
             ..Default::default()
         };
-        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
             // 입력을 받는 중에 창을 닫아도 단축키가 다시 등록되게 한다.
             window.on_window_should_close(cx, |_, cx| {
                 AppSettings::set_capturing_hotkey(cx, false);
@@ -143,6 +147,7 @@ pub struct SettingsView {
     pub loot: Entity<loot_keywords::LootKeywordsEditor>,
     pub shout: Entity<shout_keywords::ShoutKeywordsEditor>,
     pub share: Entity<share::ShareEditor>,
+    pub today: Entity<today_summary::TodaySummaryEditor>,
     /// 빠른 검색 칸
     pub search: Entity<InputState>,
     _subscriptions: Vec<Subscription>,
@@ -274,6 +279,8 @@ impl SettingsView {
         let loot = cx.new(|cx| loot_keywords::LootKeywordsEditor::new(window, cx));
         let shout = cx.new(|cx| shout_keywords::ShoutKeywordsEditor::new(window, cx));
         let share = cx.new(|_| share::ShareEditor::new());
+        let today = cx.new(|cx| today_summary::TodaySummaryEditor::new(window, cx));
+        let notifications = crate::notification_edit::EditBoard::global(cx);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("설정 검색..."));
         let mut subscriptions = vec![
             cx.subscribe_in(
@@ -290,6 +297,9 @@ impl SettingsView {
                     _ => {}
                 },
             ),
+            cx.observe(&notifications, |_, _, cx| cx.notify()),
+            // 창을 닫으면 알림 위치 편집도 취소한다.
+            cx.on_release(|_, cx| crate::notification_edit::cancel(cx)),
             cx.observe_global::<AppSettings>(|_, cx| cx.notify()),
             cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
         ];
@@ -335,6 +345,7 @@ impl SettingsView {
             loot,
             shout,
             share,
+            today,
             search,
             _subscriptions: subscriptions,
         };
@@ -812,7 +823,10 @@ impl SettingsView {
         // 따라가기를 끈 동안의 화면 위치도 지운다 (기본 위치로 돌아간 뒤 그 자리에 머문다).
         let _ = DeviceSettings::set(cx, tw_core::app_behavior::FIXED_POSITIONS_KEY, None);
         AppSettings::update(cx, |s| s.positions.clear());
-        self.message = Some(("오버레이 위치를 기본 위치로 되돌렸습니다.".into(), false));
+        self.message = Some((
+            "오버레이와 도구 창 위치를 기본 위치로 되돌렸습니다.".into(),
+            false,
+        ));
         cx.notify();
     }
 }

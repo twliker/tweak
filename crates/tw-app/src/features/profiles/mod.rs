@@ -61,9 +61,10 @@ impl Feature for Profiles {
                 title: Some("TWeak 프로필".into()),
                 ..Default::default()
             }),
+            window_min_size: Some(size(px(560.), px(400.))),
             ..Default::default()
         };
-        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
             cx.new(|cx| ProfilesView::new(window, cx))
         })?;
         Ok(handle)

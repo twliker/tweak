@@ -11,10 +11,11 @@
 use tw_core::Rect;
 use windows::Win32::Foundation::{COLORREF, HWND, RECT};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GWL_STYLE, GetWindowLongPtrW, GetWindowRect, IsWindowVisible, LWA_ALPHA, SW_HIDE,
-    SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE,
-    SWP_NOZORDER, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    WS_CAPTION, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_POPUP, WS_THICKFRAME,
+    GWL_EXSTYLE, GWL_STYLE, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
+    LWA_ALPHA, SW_HIDE, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetLayeredWindowAttributes, SetWindowLongPtrW,
+    SetWindowPos, ShowWindow, WS_CAPTION, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
+    WS_POPUP, WS_THICKFRAME,
 };
 
 /// GPUI 창의 HWND를 감싼 오버레이 조작 핸들.
@@ -136,6 +137,13 @@ impl OverlayWindow {
 
     pub fn is_visible(&self) -> bool {
         unsafe { IsWindowVisible(self.hwnd()) }.as_bool()
+    }
+
+    /// 보이고, 최소화·최대화하지 않았는지.
+    pub fn is_normal(&self) -> bool {
+        self.is_visible()
+            && !unsafe { IsIconic(self.hwnd()) }.as_bool()
+            && !unsafe { IsZoomed(self.hwnd()) }.as_bool()
     }
 
     /// 물리 픽셀 좌표로 옮기고 크기를 맞춘다. 포커스와 z-order는 바꾸지 않는다.

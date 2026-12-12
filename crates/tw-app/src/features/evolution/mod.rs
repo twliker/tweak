@@ -69,7 +69,7 @@ impl Feature for EvolutionCalculator {
             window_min_size: Some(size(px(900.), px(560.))),
             ..Default::default()
         };
-        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
             cx.new(|cx| EvolutionView::new(window, cx))
         })?;
         Ok(handle)

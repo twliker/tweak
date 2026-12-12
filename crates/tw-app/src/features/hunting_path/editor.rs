@@ -11,7 +11,7 @@ use tw_core::tools::hunting_path::{
 };
 
 use super::map::{MapBounds, canvas_frame, map_layer};
-use super::{TITLE, hex_color, overlay, parse_color, run_effects, stored, swap_window};
+use super::{ID, TITLE, hex_color, overlay, parse_color, run_effects, stored, swap_window};
 use crate::theme::{alpha, tw};
 use crate::widgets::{button, icon, note};
 
@@ -27,6 +27,8 @@ pub fn open(
     origin: Option<Point<Pixels>>,
     cx: &mut App,
 ) -> Result<AnyWindowHandle> {
+    // 오버레이에서 돌아올 때는 그 자리에, 아니면 기억한 자리에 연다.
+    let here = origin.is_some();
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds {
             origin: origin.unwrap_or(point(px(140.), px(60.))),
@@ -39,9 +41,13 @@ pub fn open(
         is_resizable: false,
         ..Default::default()
     };
-    let (handle, _) = gpui_kit::open_window(options, cx, move |window, cx| {
-        cx.new(|cx| EditorView::new(sim, window, cx))
-    })?;
+    let build =
+        move |window: &mut Window, cx: &mut App| cx.new(|cx| EditorView::new(sim, window, cx));
+    let (handle, _) = if here {
+        crate::tool_window::open_here(ID, options, cx, build)
+    } else {
+        crate::tool_window::open(ID, options, cx, build)
+    }?;
     Ok(handle)
 }
 

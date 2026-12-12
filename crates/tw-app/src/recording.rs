@@ -47,9 +47,10 @@ use tw_store::today_summary::load_today_summary;
 use crate::alert_sound::{self, DEFAULT_SOUND};
 use crate::buff_board::{BuffAlertSettings, BuffBoard, warning_actions};
 use crate::chat_board::ChatBoard;
+use crate::device_settings::DeviceSettings;
 use crate::field_board::{FieldBoard, FieldSettings, TEN_TOAST, ten_log_message, ten_sound};
 use crate::game_model::GameModel;
-use crate::today_board::TodayBoard;
+use crate::today_board::{TodayBoard, TodayMode};
 use tw_core::alert_toast::Request as ToastRequest;
 use tw_core::mechanic_alert::{Alert, AlertKind, sound_choice};
 use tw_core::trackers::abandoned::AbandonedEffect;
@@ -800,6 +801,7 @@ pub fn init(data_dir: &Path, cx: &mut App) {
         }
     };
     cx.set_global(EngineHandle(RefCell::new(engine)));
+    watch_today_mode(cx);
     refresh_model(cx);
 }
 
@@ -1683,10 +1685,29 @@ pub fn today_tick(cx: &mut App) {
 
 /// 오늘 요약 접힘 → 펼침 → 숨김 (Ctrl+Shift+Y).
 pub fn cycle_today_summary(cx: &mut App) {
+    let mode = RecordingModel::global(cx).read(cx).today.mode.next();
+    for (key, on) in mode.settings() {
+        let _ = DeviceSettings::set(cx, key, Some(on.into()));
+    }
+    set_today_mode(mode, cx);
+}
+
+fn set_today_mode(mode: TodayMode, cx: &mut App) {
     RecordingModel::global(cx).update(cx, |m, cx| {
-        m.today.cycle();
-        cx.notify();
+        if m.today.set_mode(mode) {
+            cx.notify();
+        }
     });
+}
+
+/// 오늘 요약의 표시·접힘을 이 PC 설정에 맞추고, 설정이 바뀌면 따라간다.
+pub fn watch_today_mode(cx: &mut App) {
+    let apply = |cx: &mut App| {
+        let mode = TodayMode::from_settings(&DeviceSettings::values(cx));
+        set_today_mode(mode, cx);
+    };
+    apply(cx);
+    cx.observe_global::<DeviceSettings>(apply).detach();
 }
 
 /// 채팅 메인 창 보이기·숨기기 (Ctrl+Shift+H). 끄면 보조 창도 닫고, 켜면 켜 두었던 보조 창도 연다.

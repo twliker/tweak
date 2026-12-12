@@ -3,6 +3,7 @@
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::alert_toast::Toast;
+use tw_core::notification_layout::{Align, Group};
 
 use crate::alert_toast::ToastBoard;
 use crate::widgets::icon;
@@ -192,6 +193,16 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
 
 impl Render for ToastView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let own = if self.align_end {
+            Align::End
+        } else {
+            Align::Start
+        };
+        // 사이드바 옆 창은 알림 위치 설정을 따르지 않는다.
+        let aligned = (!self.interactive)
+            .then(|| crate::notification_edit::aligned(Group::Toast, cx))
+            .flatten()
+            .unwrap_or((own, Align::Center));
         let (items, now) = self
             .board
             .as_ref()
@@ -212,9 +223,7 @@ impl Render for ToastView {
             .size_full()
             .flex()
             .flex_col()
-            .justify_center()
-            .when(self.align_end, |el| el.items_end())
-            .when(!self.align_end, |el| el.items_start())
+            .map(|el| crate::notification_edit::align(el, aligned))
             .gap(px(10.))
             .children(items.iter().map(|t| {
                 let left = t.left(now);

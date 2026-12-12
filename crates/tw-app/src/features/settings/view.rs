@@ -180,6 +180,12 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
             .child(exit_message(view, cx))
             .child(browser_home(view, cx))
             .child(super::sounds::custom_sounds_card(view, cx)),
+        Tab::Hud => body
+            .child(super::notification_position::contents(
+                section_card(view, super::NOTIFICATION_SECTION, lit, card()),
+                cx,
+            ))
+            .child(section_card(view, super::TODAY_SECTION, lit, card()).child(view.today.clone())),
         Tab::Alerts => body.child(ethos_preview(cx)).child(shortcuts(cx)),
         Tab::Chat => body
             .child(view.chat_look.clone())
@@ -202,7 +208,6 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
             let update = update_card(cx);
             body.child(about(view, cx)).children(update)
         }
-        _ => body,
     };
     if let Some((text, error)) = view.message.clone() {
         body = body.child(
@@ -289,6 +294,7 @@ fn section_titles(tab: Tab) -> Vec<&'static str> {
             super::LOOT_SECTION,
             super::SHOUT_SECTION,
         ]),
+        Tab::Hud => titles.extend([super::NOTIFICATION_SECTION, super::TODAY_SECTION]),
         Tab::Data => titles.push(super::SHARE_SECTION),
         _ => {}
     }

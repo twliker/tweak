@@ -48,7 +48,7 @@ pub use process::{is_packaged, running_process_names, wait_for_exit};
 #[cfg(windows)]
 pub use registry::{UninstallKey, delete_run_entry, run_entries, set_run_entry, uninstall_keys};
 #[cfg(windows)]
-pub use screen::{cursor_position, left_button_down, work_area};
+pub use screen::{cursor_position, left_button_down, monitor_scale, on_screen, work_area};
 #[cfg(windows)]
 pub use shell::{BalloonEvent, open_url, take_balloon_events, tray_balloon, watch_balloons};
 #[cfg(windows)]

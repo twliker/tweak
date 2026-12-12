@@ -46,7 +46,7 @@ impl Feature for DiscordAlarm {
             }),
             ..Default::default()
         };
-        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
             cx.new(|cx| DiscordAlarmView::new(window, cx))
         })?;
         Ok(handle)

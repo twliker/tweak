@@ -10,6 +10,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::HudAnchor;
 use tw_core::boss_entry::EntryWindow;
+use tw_core::notification_layout::{Align, Group};
 
 use crate::feature::{Feature, FeatureId};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
@@ -38,10 +39,13 @@ impl Feature for BossEntryHud {
             feature: ID,
             width: WIDTH,
             height: HEIGHT,
-            placement: OverlayPlacement::Pinned(HudAnchor::TopRight {
-                margin_x: 24,
-                margin_y: 90,
-            }),
+            placement: OverlayPlacement::Notification(
+                Group::Hunting,
+                HudAnchor::TopRight {
+                    margin_x: 24,
+                    margin_y: 90,
+                },
+            ),
             click: ClickMode::Always,
         };
         overlay::open(spec, cx, |_, cx| cx.new(BossEntryView::new))
@@ -127,6 +131,8 @@ pub fn card(index: usize, w: &EntryWindow, now: i64) -> impl IntoElement + use<>
 
 impl Render for BossEntryView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let aligned = crate::notification_edit::aligned(Group::Hunting, cx)
+            .unwrap_or((Align::Start, Align::Start));
         let m = self.model.read(cx);
         let now = m.boss_entry_at;
         div()
@@ -134,6 +140,7 @@ impl Render for BossEntryView {
             .size_full()
             .flex()
             .flex_col()
+            .map(|el| crate::notification_edit::align(el, aligned))
             .gap_2()
             .children(
                 m.boss_entry

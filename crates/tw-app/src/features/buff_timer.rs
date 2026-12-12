@@ -38,7 +38,8 @@ impl Feature for BuffTimer {
             }),
             ..Default::default()
         };
-        let (handle, _) = gpui_kit::open_window(options, cx, |_, cx| cx.new(BuffTimerView::new))?;
+        let (handle, _) =
+            crate::tool_window::open(ID, options, cx, |_, cx| cx.new(BuffTimerView::new))?;
         Ok(handle)
     }
 }

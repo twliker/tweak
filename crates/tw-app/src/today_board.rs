@@ -3,10 +3,12 @@
 //! 기능 계약
 //! - 고른 프로필이 있을 때만 요약이 있다. 숨김이 아니면 일지가 바뀐 뒤, 프로필이 바뀐 뒤, 1분마다 다시 읽는다.
 //! - Ctrl+Shift+Y는 접힘 → 펼침 → 숨김 → 접힘 순서로 바꾼다. 처음은 접힘이다(기존 기본값).
-//!   이 상태 저장(`showTodaySummaryHud`·`todaySummaryCollapsed`)은 설정 묶음(8)에서 옮긴다.
+//!   상태는 이 PC 설정(`showTodaySummaryHud`·`todaySummaryCollapsed`)에 저장하고, 설정 창에서 바꿔도 바로 따른다.
 
 use std::time::{Duration, Instant};
 
+use serde_json::{Map, Value};
+use tw_core::today_display::{COLLAPSED_KEY, SHOW_KEY};
 use tw_store::today_summary::TodaySummary;
 
 /// 바뀐 게 없어도 다시 읽는 간격 (기존 1분마다 날짜 확인)
@@ -18,6 +20,35 @@ pub enum TodayMode {
     Collapsed,
     Expanded,
     Hidden,
+}
+
+impl TodayMode {
+    pub fn from_settings(values: &Map<String, Value>) -> Self {
+        let on = |key| values.get(key).and_then(Value::as_bool) != Some(false);
+        match (on(SHOW_KEY), on(COLLAPSED_KEY)) {
+            (false, _) => Self::Hidden,
+            (true, true) => Self::Collapsed,
+            (true, false) => Self::Expanded,
+        }
+    }
+
+    /// 저장할 설정. 숨길 때는 접힘을 그대로 둔다.
+    pub fn settings(self) -> Vec<(&'static str, bool)> {
+        match self {
+            Self::Hidden => vec![(SHOW_KEY, false)],
+            Self::Collapsed => vec![(SHOW_KEY, true), (COLLAPSED_KEY, true)],
+            Self::Expanded => vec![(SHOW_KEY, true), (COLLAPSED_KEY, false)],
+        }
+    }
+
+    /// Ctrl+Shift+Y의 다음 상태
+    pub fn next(self) -> Self {
+        match self {
+            Self::Hidden => Self::Collapsed,
+            Self::Collapsed => Self::Expanded,
+            Self::Expanded => Self::Hidden,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -32,16 +63,14 @@ pub struct TodayBoard {
 }
 
 impl TodayBoard {
-    /// Ctrl+Shift+Y
-    pub fn cycle(&mut self) {
-        self.mode = match self.mode {
-            TodayMode::Hidden => TodayMode::Collapsed,
-            TodayMode::Collapsed => TodayMode::Expanded,
-            TodayMode::Expanded => TodayMode::Hidden,
-        };
-        if self.mode == TodayMode::Collapsed {
-            self.dirty = true;
+    /// 상태를 바꾼다. 숨겼다가 보이면 다시 읽는다. 바뀌었는지 돌려준다.
+    pub fn set_mode(&mut self, mode: TodayMode) -> bool {
+        if self.mode == mode {
+            return false;
         }
+        self.dirty |= self.mode == TodayMode::Hidden;
+        self.mode = mode;
+        true
     }
 
     /// 지금 다시 읽어야 하는지.
@@ -81,14 +110,26 @@ mod tests {
         assert!(b.wants_hud() && !b.needs_refresh(Some("p1"), t0));
         assert!(b.needs_refresh(Some("p2"), t0));
         assert!(b.needs_refresh(Some("p1"), t0 + REFRESH_EVERY));
-        b.cycle();
+        b.set_mode(b.mode.next());
         assert_eq!(b.mode, TodayMode::Expanded);
-        b.cycle();
+        b.set_mode(b.mode.next());
         assert!(!b.wants_hud() && !b.needs_refresh(Some("p2"), t0));
-        b.cycle();
+        b.set_mode(b.mode.next());
         assert_eq!(b.mode, TodayMode::Collapsed);
         assert!(b.dirty);
         b.set(None, None, t0);
         assert!(!b.wants_hud());
+    }
+
+    #[test]
+    fn mode_is_kept_in_settings() {
+        assert_eq!(TodayMode::from_settings(&Map::new()), TodayMode::Collapsed);
+        for mode in [TodayMode::Collapsed, TodayMode::Expanded, TodayMode::Hidden] {
+            let mut values = Map::new();
+            for (k, v) in mode.settings() {
+                values.insert(k.into(), v.into());
+            }
+            assert_eq!(TodayMode::from_settings(&values), mode);
+        }
     }
 }

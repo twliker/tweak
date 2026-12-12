@@ -5,17 +5,19 @@
 //! - 펼침: 최근 자동 감지 숙제 한 줄, SEED 순수익·획득 ELSO·기록 아이템 종류·보스 처치 칸,
 //!   오늘 획득 아이템 3개(외 n종), 프로필 숙제 진행과 남은 숙제 3개(외 n개 미완료).
 //! - 고른 프로필이 있고 숨김(Ctrl+Shift+Y)이 아닐 때만 창이 있다. 기본 위치는 게임 창 왼쪽 위에서 아래로 200.
+//! - 불투명도(`todaySummaryOpacity`, 20~100%)를 카드 전체에 적용한다.
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::loot_record::group_thousands;
 use tw_core::today_display::{
-    Row, compact_text, date_label, detected_count, elso_text, format_seed, homework_progress,
-    homework_rows, homework_title, loot_rows,
+    OPACITY_KEY, Row, compact_text, date_label, detected_count, elso_text, format_seed,
+    homework_progress, homework_rows, homework_title, loot_rows, opacity_percent,
 };
 use tw_core::{GameCorner, RelativePosition};
 use tw_store::today_summary::TodaySummary;
 
+use crate::device_settings::DeviceSettings;
 use crate::feature::{Feature, FeatureId};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::recording::RecordingModel;
@@ -65,8 +67,7 @@ impl TodaySummaryView {
         Self {
             model,
             _observe: observe,
-            _settings: cx
-                .observe_global::<crate::device_settings::DeviceSettings>(|_, cx| cx.notify()),
+            _settings: cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
         }
     }
 }
@@ -288,6 +289,7 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
 impl Render for TodaySummaryView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let shortcuts = crate::app_behavior::hud_shortcuts_visible(cx);
+        let opacity = opacity_percent(DeviceSettings::get(cx, OPACITY_KEY).as_ref()) as f32 / 100.;
         let today = &self.model.read(cx).today;
         div()
             .size_full()
@@ -295,7 +297,7 @@ impl Render for TodaySummaryView {
             .flex_col()
             .items_start()
             .when_some(today.summary.as_ref(), |el, s| {
-                el.child(body(s, today.mode, shortcuts))
+                el.child(body(s, today.mode, shortcuts).opacity(opacity))
             })
     }
 }

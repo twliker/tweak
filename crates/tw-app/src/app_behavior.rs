@@ -43,6 +43,7 @@ pub fn clean_old_diary(cx: &App, now_ms: i64) -> Option<String> {
 /// 앱 시작 때 (일지 저장소를 연 뒤).
 pub fn init(cx: &mut App) {
     clean_and_report(cx, "boot");
+    watch_follow(cx);
     let mut last = keep_days(cx);
     cx.observe_global::<DeviceSettings>(move |cx| {
         let now = keep_days(cx);
@@ -57,6 +58,19 @@ pub fn init(cx: &mut App) {
             cx.background_executor().timer(CLEAN_EVERY).await;
             cx.update(|cx| clean_and_report(cx, "interval_timer"));
         }
+    })
+    .detach();
+}
+
+/// "게임창 따라가기"를 켜면 끈 동안 쓰던 화면 위치를 지운다. 다음에 끌 때 그때 자리에서 다시 시작한다.
+pub fn watch_follow(cx: &mut App) {
+    let mut last = crate::overlay::follows_game(cx);
+    cx.observe_global::<DeviceSettings>(move |cx| {
+        let now = crate::overlay::follows_game(cx);
+        if now && !std::mem::replace(&mut last, now) {
+            let _ = DeviceSettings::set(cx, tw_core::app_behavior::FIXED_POSITIONS_KEY, None);
+        }
+        last = now;
     })
     .detach();
 }

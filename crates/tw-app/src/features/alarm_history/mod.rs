@@ -92,7 +92,7 @@ impl Feature for AlarmHistoryFeature {
             }),
             ..Default::default()
         };
-        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
             cx.new(|cx| AlarmHistoryView::new(window, cx))
         })?;
         Ok(handle)

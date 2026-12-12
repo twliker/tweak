@@ -2,6 +2,23 @@
 
 use crate::loot_record::group_thousands;
 
+/// HUD 표시·접힘(둘 다 기본 켬)·불투명도(0.2~1) 설정 키
+pub const SHOW_KEY: &str = "showTodaySummaryHud";
+pub const COLLAPSED_KEY: &str = "todaySummaryCollapsed";
+pub const OPACITY_KEY: &str = "todaySummaryOpacity";
+pub const OPACITY_RANGE: (i32, i32) = (20, 100);
+/// 설정에서 적을 수 있는 자리의 범위 (±)
+pub const POSITION_LIMIT: i32 = 2_000;
+
+/// 저장한 불투명도 (백분율). 없거나 이상하면 100.
+pub fn opacity_percent(value: Option<&serde_json::Value>) -> i32 {
+    value
+        .and_then(serde_json::Value::as_f64)
+        .filter(|v| v.is_finite())
+        .map_or(OPACITY_RANGE.1, |v| (v * 100.).round() as i32)
+        .clamp(OPACITY_RANGE.0, OPACITY_RANGE.1)
+}
+
 /// 목록에 보이는 득템 수·남은 숙제 수
 pub const MAX_VISIBLE_LOOT_ITEMS: usize = 3;
 pub const MAX_VISIBLE_HOMEWORK_ITEMS: usize = 3;
@@ -129,6 +146,16 @@ pub fn detected_count(current: f64, max: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opacity_stays_in_range() {
+        let at = |v: serde_json::Value| opacity_percent(Some(&v));
+        assert_eq!(opacity_percent(None), 100);
+        assert_eq!(at(serde_json::json!(0.55)), 55);
+        assert_eq!(at(serde_json::json!(0.01)), 20);
+        assert_eq!(at(serde_json::json!(3)), 100);
+        assert_eq!(at(serde_json::json!("0.5")), 100);
+    }
 
     #[test]
     fn texts() {

@@ -13,6 +13,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::HudAnchor;
 use tw_core::field_hud_display::supply_pad_image;
+use tw_core::notification_layout::{Align, Group};
 
 use super::abandoned_hud::rgba;
 use crate::assets::asset_file;
@@ -42,7 +43,10 @@ impl Feature for FieldAlert {
             feature: ID,
             width: WIDTH,
             height: HEIGHT,
-            placement: OverlayPlacement::Pinned(HudAnchor::TopCenterRatio { permille: 300 }),
+            placement: OverlayPlacement::Notification(
+                Group::Center,
+                HudAnchor::TopCenterRatio { permille: 300 },
+            ),
             click: ClickMode::Always,
         };
         overlay::open(spec, cx, |_, cx| cx.new(FieldAlertView::new))
@@ -169,6 +173,8 @@ pub fn ten_card(alert: &TenAlert, now: Instant) -> Div {
 
 impl Render for FieldAlertView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let aligned = crate::notification_edit::aligned(Group::Center, cx)
+            .unwrap_or((Align::Center, Align::Start));
         let field = &self.model.read(cx).field;
         let now = Instant::now();
         if field.ten_alert.is_some() {
@@ -180,7 +186,7 @@ impl Render for FieldAlertView {
             .size_full()
             .flex()
             .flex_col()
-            .items_center()
+            .map(|el| crate::notification_edit::align(el, aligned))
             .gap_3()
             .when(!colors.is_empty(), |el| el.child(supply_card(&colors)))
             .when_some(field.ten_alert.as_ref(), |el, a| el.child(ten_card(a, now)))

@@ -105,7 +105,7 @@ impl Feature for BossSettingsFeature {
             }),
             ..Default::default()
         };
-        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
             cx.new(|cx| FieldBossView::new(window, cx))
         })?;
         Ok(handle)

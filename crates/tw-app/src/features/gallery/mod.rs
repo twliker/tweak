@@ -47,7 +47,7 @@ impl Feature for Gallery {
             }),
             ..Default::default()
         };
-        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
             cx.new(|cx| GalleryView::new(window, cx))
         })?;
         Ok(handle)

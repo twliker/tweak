@@ -1382,3 +1382,289 @@ fn shares_settings_by_file(cx: &mut TestAppContext) {
     });
     assert_eq!(status(cx), "지원하는 설정 공유 파일이 아닙니다.");
 }
+
+mod hud_cards {
+    use std::time::Duration;
+
+    use gpui_kit::{AnyWindowHandle, ElementId, point};
+    use tw_core::notification_layout::{Align, Group, Positions, Spot};
+    use tw_core::{GameCorner, GameEvent, GameWindow, GameWindowId, Rect, RelativePosition};
+
+    use super::*;
+    use crate::features::{notification_edit, sync_overlays, today_summary};
+    use crate::game_model::GameModel;
+    use crate::notification_edit::{self as edit, EditBoard, NOT_RUNNING, Status};
+    use crate::recording::RecordingModel;
+    use crate::today_board::TodayMode;
+
+    /// 게임 창을 켜거나 끈다.
+    fn game(cx: &mut TestAppContext, on: bool) {
+        cx.update(|cx| {
+            GameModel::global(cx).update(cx, |m, cx| {
+                let window = GameWindow {
+                    id: GameWindowId(1),
+                    pid: 1,
+                    bounds: Rect::new(0, 0, 1280, 720),
+                    minimized: false,
+                };
+                m.game = on.then_some(window);
+                cx.emit(if on {
+                    GameEvent::Found(window)
+                } else {
+                    GameEvent::Lost
+                });
+            })
+        });
+        cx.run_until_parked();
+    }
+
+    fn sync(cx: &mut TestAppContext) {
+        cx.update(sync_overlays);
+        cx.run_until_parked();
+    }
+
+    fn editing(cx: &mut TestAppContext) -> bool {
+        sync(cx);
+        let wanted = cx.update(|cx| edit::wanted(cx));
+        let open = cx.update(|cx| cx.global::<WindowRegistry>().is_open(notification_edit::ID));
+        assert_eq!(wanted, open);
+        open
+    }
+
+    fn editor(cx: &mut TestAppContext) -> AnyWindowHandle {
+        assert!(editing(cx));
+        let windows = cx.update(|cx| cx.windows());
+        windows
+            .into_iter()
+            .find(|h| {
+                cx.update_window(*h, |_, window, cx| {
+                    window.render_frame(cx);
+                    window.try_find("notif-edit-toolbar").is_some()
+                })
+                .unwrap_or(false)
+            })
+            .expect("편집 창")
+    }
+
+    fn press(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) {
+        cx.update_window(h, |_, window, cx| {
+            window.render_frame(cx);
+            window.click(id, cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+    }
+
+    fn saved(cx: &mut TestAppContext) -> Positions {
+        cx.update(|cx| edit::positions(cx))
+    }
+
+    fn status(cx: &mut TestAppContext) -> Status {
+        cx.update(|cx| EditBoard::global(cx).read(cx).status)
+    }
+
+    /// 카드 `index`를 (dx, dy)만큼 끈다.
+    fn drag(cx: &mut TestAppContext, h: AnyWindowHandle, index: usize, dx: f32, dy: f32) {
+        cx.update_window(h, |_, window, cx| {
+            window.render_frame(cx);
+            let card = window.find(("notif-edit-card", index)).bounds();
+            let from = card.origin + point(px(20.), px(50.));
+            window.drag(from, from + point(px(dx), px(dy)), cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn notification_positions_are_dragged_and_saved(cx: &mut TestAppContext) {
+        let _s = setup(cx, "notif");
+        cx.update(GameModel::init);
+        let (handle, view) = open(cx);
+        view.update(cx, |v, cx| v.select_tab(Tab::Hud, cx));
+        // 게임이 없으면 까닭을 보이고 시작하지 않는다.
+        click(cx, handle, &["notif-start"]);
+        assert!(!editing(cx));
+        assert!(visible(cx, handle, "notif-error"));
+        cx.update(|cx| {
+            let b = EditBoard::global(cx);
+            assert_eq!(b.read(cx).error.as_deref(), Some(NOT_RUNNING));
+        });
+
+        game(cx, true);
+        click(cx, handle, &["notif-start"]);
+        assert!(!visible(cx, handle, "notif-start"));
+        let h = editor(cx);
+        press(cx, h, "notif-edit-snap");
+        // 버프 카드를 끌면 자리가 바뀌지만 저장하기 전에는 실제 알림은 그대로다.
+        let default =
+            tw_core::notification_layout::edit_card(Group::Buff, Spot::Default, (960., 720.));
+        drag(cx, h, 1, -60., 100.);
+        let moved = Spot::Point {
+            left: f64::from(default.0 - 60),
+            top: f64::from(default.1 + 100),
+        };
+        cx.update(|cx| {
+            let b = EditBoard::global(cx);
+            let e = b.read(cx).edit.as_ref().unwrap();
+            assert_eq!(e.positions.get(Group::Buff), moved);
+            assert_eq!(
+                e.selection.as_ref(),
+                "🔔 버프 만료 알림 위치를 이동했습니다"
+            );
+            assert!(e.dragging.is_none());
+        });
+        assert_eq!(saved(cx), Positions::default());
+        // 취소하면 버린다.
+        press(cx, h, "notif-edit-cancel");
+        assert!(!editing(cx));
+        assert_eq!(saved(cx), Positions::default());
+
+        // 다시 시작해 옮기고 설정 창에서 저장한다.
+        click(cx, handle, &["notif-start"]);
+        let h = editor(cx);
+        press(cx, h, "notif-edit-snap");
+        drag(cx, h, 1, -60., 100.);
+        drag(cx, h, 3, -5_000., -5_000.);
+        click(cx, handle, &["notif-save"]);
+        assert!(!editing(cx));
+        assert_eq!(status(cx), Status::Saved);
+        cx.executor().advance_clock(Duration::from_secs(4));
+        cx.run_until_parked();
+        assert_eq!(status(cx), Status::Idle);
+        let p = saved(cx);
+        assert_eq!(p.get(Group::Buff), moved);
+        assert_eq!(
+            p.get(Group::Toast),
+            Spot::Point {
+                left: 12.,
+                top: 12.
+            }
+        );
+        assert_eq!(p.get(Group::Center), Spot::Default);
+        cx.update(|cx| {
+            assert_eq!(
+                edit::aligned(Group::Toast, cx),
+                Some((Align::Start, Align::Center))
+            );
+            assert_eq!(edit::aligned(Group::Center, cx), None);
+        });
+
+        // 카드 하나만, 또는 모두 기본 위치로
+        click(cx, handle, &["notif-start"]);
+        let h = editor(cx);
+        press(cx, h, ("notif-edit-card-reset", 1usize));
+        press(cx, h, "notif-edit-save");
+        let p = saved(cx);
+        assert_eq!(p.get(Group::Buff), Spot::Default);
+        assert_ne!(p.get(Group::Toast), Spot::Default);
+        click(cx, handle, &["notif-reset"]);
+        assert_eq!(saved(cx), Positions::default());
+        assert_eq!(status(cx), Status::Reset);
+    }
+
+    #[gpui_kit::test]
+    fn edit_ends_with_escape_game_and_settings_window(cx: &mut TestAppContext) {
+        let _s = setup(cx, "notif-end");
+        cx.update(GameModel::init);
+        let (handle, view) = open(cx);
+        game(cx, true);
+        let start = |cx: &mut TestAppContext| {
+            cx.update(|cx| EditBoard::global(cx).update(cx, |b, cx| b.start(cx)));
+            assert!(editing(cx));
+        };
+        start(cx);
+        let h = editor(cx);
+        cx.update_window(h, |_, window, cx| window.press("escape", cx))
+            .unwrap();
+        assert!(!editing(cx));
+        start(cx);
+        game(cx, false);
+        assert!(!editing(cx));
+        game(cx, true);
+        start(cx);
+        drop(view);
+        handle
+            .update(cx, |_, window, _| window.remove_window())
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!editing(cx));
+    }
+
+    #[gpui_kit::test]
+    fn today_summary_card(cx: &mut TestAppContext) {
+        let _s = setup(cx, "today");
+        cx.update(|cx| {
+            GameModel::init(cx);
+            recording::watch_today_mode(cx);
+        });
+        let mode = |cx: &mut TestAppContext| {
+            cx.update(|cx| RecordingModel::global(cx).read(cx).today.mode)
+        };
+        let at = |cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                AppSettings::get(cx)
+                    .positions
+                    .get(today_summary::ID.0)
+                    .copied()
+            })
+        };
+        let (handle, view) = open(cx);
+        view.update(cx, |v, cx| v.select_tab(Tab::Hud, cx));
+        assert_eq!(mode(cx), TodayMode::Collapsed);
+        click(cx, handle, &["today-collapsed"]);
+        assert_eq!(mode(cx), TodayMode::Expanded);
+        click(cx, handle, &["today-show"]);
+        assert_eq!(mode(cx), TodayMode::Hidden);
+        // 단축키도 같은 설정을 바꾼다: 숨김 → 접힘 → 펼침
+        cx.update(recording::cycle_today_summary);
+        assert_eq!(mode(cx), TodayMode::Collapsed);
+        cx.update(recording::cycle_today_summary);
+        let d = device(cx);
+        assert_eq!(d["showTodaySummaryHud"], json!(true));
+        assert_eq!(d["todaySummaryCollapsed"], json!(false));
+
+        click(
+            cx,
+            handle,
+            &[
+                "today-opacity-plus",
+                "today-opacity-minus",
+                "today-opacity-minus",
+            ],
+        );
+        assert_eq!(device(cx)["todaySummaryOpacity"], json!(0.9));
+
+        let today = view.read_with(cx, |v, _| v.today.clone());
+        let left = today.read_with(cx, |t, _| t.inputs[0].clone());
+        let type_in = |cx: &mut TestAppContext, text: &str| {
+            let text = text.to_string();
+            handle
+                .update(cx, |_, window, cx| {
+                    left.update(cx, |i, cx| {
+                        i.set_value(text, window, cx);
+                        cx.emit(gpui_kit::component::input::InputEvent::Change);
+                    })
+                })
+                .unwrap();
+            cx.run_until_parked();
+        };
+        type_in(cx, "150");
+        let place = |x| Some(RelativePosition::new(GameCorner::TopLeft, x, 200));
+        assert_eq!(at(cx), place(150));
+        type_in(cx, "9999");
+        assert_eq!(at(cx), place(2_000));
+        type_in(cx, "글자");
+        assert_eq!(at(cx), place(2_000));
+        // HUD를 끌어 옮기면 칸도 바뀐다.
+        cx.update(|cx| {
+            AppSettings::update(cx, |s| {
+                s.positions
+                    .insert(today_summary::ID.0.into(), place(77).unwrap());
+            })
+        });
+        cx.run_until_parked();
+        left.read_with(cx, |i, _| assert_eq!(i.value().as_ref(), "77"));
+        click(cx, handle, &["today-position-reset"]);
+        assert_eq!(at(cx), None);
+    }
+}

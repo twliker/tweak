@@ -44,6 +44,7 @@ pub mod lumina;
 pub mod magic_stone;
 pub mod mechanic_alert;
 pub mod nickname_notes;
+pub mod notification_edit;
 pub mod pinned_note;
 pub mod profile_select;
 pub mod profiles;
@@ -91,6 +92,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(boss_entry_hud::BossEntryHud);
     registry.register(stopwatch::hud::StopwatchHud);
     registry.register(today_summary::TodaySummaryHud);
+    registry.register(notification_edit::NotificationEdit);
     for window in ChatWindow::ALL {
         registry.register(chat_overlay::ChatOverlay(window));
     }
@@ -155,7 +157,8 @@ pub fn sync_overlays(cx: &mut App) {
     let entry = boss_entry_hud::wanted(cx);
     let timer = stopwatch::hud::wanted(cx);
     let effect = crate::effect_stage::wanted(cx);
-    let wanted: [(FeatureId, bool); 16] = {
+    let edit = crate::notification_edit::wanted(cx);
+    let wanted: [(FeatureId, bool); 17] = {
         let m = RecordingModel::global(cx).read(cx);
         let now = now_ms();
         [
@@ -175,6 +178,7 @@ pub fn sync_overlays(cx: &mut App) {
             (boss_entry_hud::ID, entry),
             (stopwatch::hud::HUD_ID, timer),
             (effect_overlay::ID, effect),
+            (notification_edit::ID, edit),
         ]
     };
     for (id, want) in wanted {

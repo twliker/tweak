@@ -150,13 +150,14 @@ pub fn open(tool: &'static WebTool, cx: &mut App) -> Result<AnyWindowHandle> {
         ..Default::default()
     };
     let mut parent = None;
-    let (handle, view) = gpui_kit::open_window(options, cx, |window, cx| {
-        parent = platform::raw_hwnd(window);
-        let view = cx.new(|cx| WebToolView::new(tool, cx));
-        let focus = view.read(cx).focus.clone();
-        window.focus(&focus, cx);
-        view
-    })?;
+    let (handle, view) =
+        crate::tool_window::open(FeatureId(tool.id), options, cx, |window, cx| {
+            parent = platform::raw_hwnd(window);
+            let view = cx.new(|cx| WebToolView::new(tool, cx));
+            let focus = view.read(cx).focus.clone();
+            window.focus(&focus, cx);
+            view
+        })?;
     let host = host(cx);
     let bounds = core::content_bounds(sizing.width, sizing.height);
     let escape = Rc::new(Cell::new(false));

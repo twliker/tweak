@@ -47,7 +47,7 @@ impl Feature for FocusedChatRoom {
             window_min_size: Some(size(px(360.), px(360.))),
             ..Default::default()
         };
-        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+        let (handle, _) = crate::tool_window::open(ID, options, cx, |window, cx| {
             cx.new(|cx| FocusedChatView::new(window, cx))
         })?;
         Ok(handle)

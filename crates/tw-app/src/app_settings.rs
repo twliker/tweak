@@ -49,6 +49,11 @@ impl AppSettings {
         &cx.global::<AppSettings>().settings
     }
 
+    /// 지금 설정. 아직 열지 않았으면(화면 테스트) `None`.
+    pub fn try_get(cx: &App) -> Option<&Settings> {
+        cx.try_global::<AppSettings>().map(|s| &s.settings)
+    }
+
     /// 지금 단축키. 설정을 아직 열지 않았으면(화면 테스트) 기본값.
     pub fn hotkeys(cx: &App) -> Vec<(tw_core::hotkey::HotkeyAction, tw_core::hotkey::KeyChord)> {
         cx.try_global::<AppSettings>()

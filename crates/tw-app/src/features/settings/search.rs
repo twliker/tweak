@@ -151,6 +151,16 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             T(Hud),
         ),
         (
+            super::NOTIFICATION_SECTION,
+            &["알림 위치", "알람 위치", "알림", "위치", "드래그", "배치"],
+            section(Hud, super::NOTIFICATION_SECTION),
+        ),
+        (
+            super::TODAY_SECTION,
+            &["오늘", "요약", "불투명도", "투명도", "접힘", "위치"],
+            section(Hud, super::TODAY_SECTION),
+        ),
+        (
             "글로벌 단축키 일괄 설정",
             &["단축키", "핫키", "키"],
             T(Hotkeys),

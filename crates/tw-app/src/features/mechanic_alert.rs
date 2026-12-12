@@ -17,6 +17,7 @@ use gpui_kit::*;
 use tw_core::mechanic_alert::{
     Alert, AlertKind, ApostlePhase, EthosStyle, Shown, Zone, apostle_phase, ethos_direction,
 };
+use tw_core::notification_layout::Group;
 use tw_core::trackers::xp_session::QuestType;
 
 use super::abandoned_hud::rgba;
@@ -28,6 +29,8 @@ use crate::recording::{RecordingModel, now_ms};
 use crate::widgets::icon;
 
 pub const ID: FeatureId = FeatureId("mechanic-alert");
+/// 에토스 화살표 묶음의 크기
+const ETHOS_BOX: f32 = 260.;
 
 pub struct MechanicAlert;
 
@@ -380,10 +383,16 @@ fn lokagos_card(exclude: bool, zone: Zone, (opacity, scale): (f32, f32)) -> Stat
         .child(body)
 }
 
-/// 에토스 화살표와 안내 글 (창 크기 `view` 안의 절대 위치).
-fn ethos(password: &str, style: EthosStyle, view: Size<Pixels>, now: i64, at: i64) -> Option<Div> {
+/// 에토스 화살표와 안내 글. `(cx_, cy_)`는 화살표가 도는 가운데, `width`는 창 너비다.
+fn ethos(
+    password: &str,
+    style: EthosStyle,
+    (cx_, cy_): (f32, f32),
+    width: f32,
+    now: i64,
+    at: i64,
+) -> Option<Div> {
     let dir = ethos_direction(password)?;
-    let (cx_, cy_) = (f32::from(view.width) / 2., f32::from(view.height) / 2.);
     let rad = (dir.degrees as f32).to_radians();
     let (x, y) = (
         cx_ + rad.sin() * style.radius,
@@ -412,8 +421,8 @@ fn ethos(password: &str, style: EthosStyle, view: Size<Pixels>, now: i64, at: i6
         layer = layer.child(
             div()
                 .absolute()
-                .left_0()
-                .right_0()
+                .left(px(cx_ - width / 2.))
+                .w(px(width))
                 .top(px(top.max(8.)))
                 .flex()
                 .justify_center()
@@ -455,7 +464,14 @@ impl Render for MechanicAlertView {
             // 나타나고 사라지는 동안·남은 초·맥박을 매 프레임 다시 그린다.
             window.request_animation_frame();
         }
-        let view = window.viewport_size();
+        let s = window.viewport_size();
+        let view = (f32::from(s.width), f32::from(s.height));
+        let axes = crate::notification_edit::axes(Group::Center, view, cx);
+        // 화살표 묶음(260×260)의 가운데
+        let center = axes.map_or((view.0 / 2., view.1 / 2.), |(x, y)| {
+            let half = ETHOS_BOX / 2.;
+            (x.start(ETHOS_BOX) + half, y.start(ETHOS_BOX) + half)
+        });
         let style = EthosStyle::from_values(&DeviceSettings::values(cx));
         let flash = board.get(AlertKind::Lokagos).map(|s| {
             let border = match s.alert {
@@ -478,9 +494,8 @@ impl Render for MechanicAlertView {
         });
         let cards = board.shown.iter().filter_map(|s| card(s, now));
         let arrow = board.get(AlertKind::Ethos).and_then(|s| match &s.alert {
-            Alert::Ethos { password } => {
-                ethos(password, style, view, now, s.at).map(|layer| layer.opacity(s.banner(now).0))
-            }
+            Alert::Ethos { password } => ethos(password, style, center, view.0, now, s.at)
+                .map(|layer| layer.opacity(s.banner(now).0)),
             _ => None,
         });
         div()
@@ -490,12 +505,17 @@ impl Render for MechanicAlertView {
             .child(
                 div()
                     .absolute()
-                    .left_0()
-                    .right_0()
-                    .top(relative(0.26))
                     .flex()
                     .flex_col()
-                    .items_center()
+                    .map(|el| match axes {
+                        None => el.left_0().right_0().top(relative(0.26)).items_center(),
+                        // 창만 한 상자를 옮겨, 카드 크기와 관계없이 정한 자리에 맞춘다.
+                        Some((x, y)) => crate::notification_edit::align(el, (x.align, y.align))
+                            .left(px(x.start(view.0)))
+                            .top(px(y.start(view.1)))
+                            .w(px(view.0))
+                            .h(px(view.1)),
+                    })
                     .gap_3()
                     .children(cards),
             )

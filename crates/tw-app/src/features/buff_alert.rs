@@ -11,6 +11,7 @@ use std::time::Instant;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::HudAnchor;
+use tw_core::notification_layout::{Align, Group};
 
 use super::buff_hud::buff_image;
 use crate::buff_board::{CenterAlert, ToggleToast};
@@ -39,7 +40,10 @@ impl Feature for BuffAlert {
             feature: ID,
             width: WIDTH,
             height: HEIGHT,
-            placement: OverlayPlacement::Pinned(HudAnchor::TopCenterRatio { permille: 320 }),
+            placement: OverlayPlacement::Notification(
+                Group::Buff,
+                HudAnchor::TopCenterRatio { permille: 320 },
+            ),
             click: ClickMode::Always,
         };
         overlay::open(spec, cx, |_, cx| cx.new(BuffAlertView::new))
@@ -156,6 +160,8 @@ fn toast_card(toast: &ToggleToast) -> Div {
 
 impl Render for BuffAlertView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let aligned = crate::notification_edit::aligned(Group::Buff, cx)
+            .unwrap_or((Align::Center, Align::Start));
         let board = &self.model.read(cx).buffs;
         let now = Instant::now();
         if !board.alerts.is_empty() || board.toast.is_some() {
@@ -166,7 +172,7 @@ impl Render for BuffAlertView {
             .size_full()
             .flex()
             .flex_col()
-            .items_center()
+            .map(|el| crate::notification_edit::align(el, aligned))
             .gap(px(6.))
             .when_some(board.toast.as_ref(), |el, t| {
                 let left = t.left(now);

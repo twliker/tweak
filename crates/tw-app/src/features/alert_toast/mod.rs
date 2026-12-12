@@ -4,7 +4,7 @@
 //! - 사이드 모드(오른쪽·왼쪽 사이드바)이면 사이드바 바로 바깥 옆([`SIDE_ID`])에 띄운다. 닫기 단추와
 //!   보스 토스트의 "일지 기록" 단추를 누를 수 있다.
 //! - Dock 모드이거나 "사이드 모드일 때 게임 화면에 알림 표시"(기기 설정 `showSidebarToastOnOverlay`)가 켜져 있으면
-//!   게임 화면 오른쪽 아래([`OVERLAY_ID`])에 띄운다. 이쪽은 읽기 전용이라 마우스가 늘 통과한다.
+//!   게임 화면 오른쪽 아래나 사용자가 정한 "독 알림" 자리([`OVERLAY_ID`])에 띄운다. 이쪽은 읽기 전용이라 마우스가 늘 통과한다.
 //! - 떠 있는 토스트가 있을 때만 창이 있다([`crate::features::sync_overlays`]).
 
 mod view;
@@ -16,6 +16,7 @@ use gpui_kit::*;
 use tw_core::HudAnchor;
 use tw_core::alert_toast::ON_OVERLAY_KEY;
 use tw_core::launcher::LauncherMode;
+use tw_core::notification_layout::Group;
 
 pub use view::ToastView;
 
@@ -122,10 +123,13 @@ impl Feature for OverlayToasts {
             feature: OVERLAY_ID,
             width: WIDTH,
             height: OVERLAY_HEIGHT,
-            placement: OverlayPlacement::Pinned(HudAnchor::BottomRight {
-                margin_x: OVERLAY_RIGHT,
-                margin_y: OVERLAY_BOTTOM,
-            }),
+            placement: OverlayPlacement::Notification(
+                Group::Toast,
+                HudAnchor::BottomRight {
+                    margin_x: OVERLAY_RIGHT,
+                    margin_y: OVERLAY_BOTTOM,
+                },
+            ),
             click: ClickMode::Always,
         };
         overlay::open(spec, cx, |_, cx| {
