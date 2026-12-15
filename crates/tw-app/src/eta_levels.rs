@@ -3,7 +3,7 @@
 //! 기능 계약
 //! - 앱을 켜면 데이터 폴더에 저장해 둔 랭킹 자료를 읽고, 오늘(PC 날짜) 것이 아니면 새로 받아 저장한다
 //!   (에타 랭킹 조회 창과 같은 자료·같은 [`crate::features::eta_ranking::EtaData`]).
-//! - 매일 낮 12시가 지나면 한 번 새로 받는다. 받지 못하면 있던 자료를 그대로 쓴다.
+//! - 매일 낮 12시가 지나면 한 번 새로 받는다(12시 넘어 켰으면 다음 날 12시부터). 받지 못하면 있던 자료를 그대로 쓴다.
 //! - 채팅 보낸 사람이 내 서버(`userServer`) 자료에 앞뒤 공백을 뺀 똑같은 닉네임으로 있으면 그 레벨을 준다.
 
 use std::sync::Arc;
@@ -112,6 +112,13 @@ pub fn start(cx: &mut App) {
         return;
     }
     load(false, cx);
+    // 원본은 켤 때 다음 낮 12시에 갱신을 건다. 12시가 지난 뒤 켰으면 오늘은 다시 받지 않는다.
+    let now = local_now();
+    if now.hour >= 12
+        && let Some(levels) = EtaLevels::global(cx)
+    {
+        levels.update(cx, |l, _| l.last_noon = Some(now.date_key()));
+    }
     cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(NOON_CHECK).await;

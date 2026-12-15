@@ -130,10 +130,10 @@ pub fn parse_post_list(html: &str) -> Vec<Post> {
     ROW.captures_iter(html)
         .filter_map(|c| {
             let no: i64 = c[1].parse().ok().filter(|n| *n > 0)?;
+            // 원본처럼 공지·설문 표시는 줄 전체에서 찾는다.
             let whole = c.get(0)?.as_str();
-            let tag_end = whole.find('>').unwrap_or(whole.len());
             let body = &c[2];
-            if NOTICE_ROW.is_match(&whole[..tag_end]) || AD.is_match(body) {
+            if NOTICE_ROW.is_match(whole) || AD.is_match(body) {
                 return None;
             }
             let title = html_text(TITLE.captures(body)?.get(1)?.as_str());
@@ -467,6 +467,19 @@ mod tests {
             comment_body(9, "e1").contains("&no=9&")
                 && comment_body(9, "e1").contains("e_s_n_o=e1")
         );
+    }
+
+    #[test]
+    fn notice_mark_anywhere_in_the_row_skips_it() {
+        let html = page(&[
+            row(5, "공지 글", None, "운영", "").replace(
+                "<td class=\"gall_num\">",
+                "<td data-type=\"icon_notice\" class=\"gall_num\">",
+            ),
+            row(6, "보통 글", None, "철수", ""),
+        ]);
+        let nos: Vec<i64> = parse_post_list(&html).iter().map(|p| p.no).collect();
+        assert_eq!(nos, [6]);
     }
 
     #[test]

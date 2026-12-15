@@ -463,9 +463,11 @@ impl Session {
         })
     }
 
-    /// 말이 10분 없었나 (테스트 세션은 아니다)
+    /// 말이 10분 없었나. 테스트 세션은 첫 말을 받은 뒤부터 잰다
+    /// (원본은 세션을 열 때는 테스트만 빼고, 말이 올 때마다 모든 세션의 시간을 다시 건다).
     pub fn inactive(&self, now: i64) -> bool {
-        !self.is_test && now - self.last_message_at >= INACTIVITY_TIMEOUT_MS
+        (!self.is_test || !self.messages.is_empty())
+            && now - self.last_message_at >= INACTIVITY_TIMEOUT_MS
     }
 
     /// 분석을 시작한다. 실패하면 되돌릴 새 말 수를 돌려준다.

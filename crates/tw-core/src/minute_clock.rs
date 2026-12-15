@@ -2,6 +2,7 @@
 //!
 //! 기능 계약
 //! - 자주(1초쯤마다) 불러도 분이 바뀌었을 때만 한 번 "지금 분"을 돌려준다. 같은 분이나 시계가 거꾸로 가면 아무것도 없다.
+//!   처음 부른 분은 기준만 잡고 돌려주지 않는다 (원본도 켠 뒤 다음 분 00초에 처음 검사한다).
 //! - 앞선 검사와 이번 검사 사이에 통째로 지나간 분(지금 분 제외, 최근 24시간까지)은 "놓친 분"으로 따로 돌려준다.
 //!   앱이 절전 등으로 멈췄던 동안의 알림을 울리지 않고 기록만 하는 데 쓴다. 처음 검사에는 놓친 분이 없다.
 //! - 분마다 한 번만 돌려주므로 쓰는 쪽은 같은 분에 같은 알림을 두 번 울리지 않는다.
@@ -35,12 +36,10 @@ impl MinuteClock {
             return None;
         }
         self.last_minute = Some(minute);
-        let missed = match last {
-            Some(l) => ((l + 1).max(minute - LOOKBACK_MINUTES)..minute)
-                .map(|m| m * MINUTE_MS)
-                .collect(),
-            None => Vec::new(),
-        };
+        let l = last?;
+        let missed = ((l + 1).max(minute - LOOKBACK_MINUTES)..minute)
+            .map(|m| m * MINUTE_MS)
+            .collect();
         Some(Minutes {
             missed,
             now: now_ms,
@@ -69,13 +68,8 @@ mod tests {
     fn ticks_once_per_minute_and_lists_skipped_minutes() {
         let mut c = MinuteClock::default();
         let base = 1_000 * MINUTE_MS;
-        assert_eq!(
-            c.tick(base + 5),
-            Some(Minutes {
-                missed: vec![],
-                now: base + 5
-            })
-        );
+        // 처음 분은 기준만 잡는다.
+        assert_eq!(c.tick(base + 5), None);
         assert_eq!(c.tick(base + 59_000), None);
         assert_eq!(c.tick(base - 1), None);
         assert_eq!(c.tick(base + MINUTE_MS).unwrap().missed, Vec::<i64>::new());

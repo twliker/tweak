@@ -216,3 +216,17 @@ fn sessions_queue() {
     assert!(all.queue.is_empty());
     assert_eq!(all.close("없음", |_| true, 0), None);
 }
+
+#[test]
+fn test_sessions_time_out_after_their_last_message() {
+    let mut s = Session::new("t.html", true, 0);
+    // 말이 오기 전에는 원본처럼 시간을 재지 않는다.
+    assert!(!s.inactive(INACTIVITY_TIMEOUT_MS * 2));
+    let msg = super::parse_line(
+        r##"<font color="white">[1시 2분 3초]</font><font color="#ffffff">상대: 안녕</font>"##,
+    )
+    .unwrap();
+    s.push(msg, 1_000);
+    assert!(!s.inactive(1_000 + INACTIVITY_TIMEOUT_MS - 1));
+    assert!(s.inactive(1_000 + INACTIVITY_TIMEOUT_MS));
+}

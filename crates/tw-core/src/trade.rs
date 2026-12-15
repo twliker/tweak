@@ -169,45 +169,41 @@ fn script_articles(source: &str, fldid: &str) -> Vec<TradePost> {
 /// 게시판 목록·검색 결과 읽기 (기존 `parsePostList`).
 /// 게시판 목록은 스크립트의 `articles.push(...)`를 먼저 읽고, 없으면(검색 결과도) `datanum` 링크를 읽는다.
 pub fn parse_post_list(html: &str, fldid: &str, is_search: bool) -> Vec<TradePost> {
+    // 원본처럼: 정규식으로 스크립트를 찾았으면 그 글을 먼저 두고 링크 글도 이어 읽는다(같은 번호는 앞 것).
+    // 정규식이 맞지 않아 선언 뒤 5만 바이트에서 찾은 경우에만 글이 있으면 바로 돌려준다.
+    let mut posts: Vec<TradePost> = Vec::new();
     if !is_search {
-        let script = SCRIPT
-            .captures(html)
-            .map(|c| script_articles(&c[1], fldid))
-            .or_else(|| {
-                // 정규식이 맞지 않을 때의 대안: 선언 뒤 5만 바이트 안에서 찾는다.
-                let start = html.find("var articles = [];")?;
-                html[start..].find("});\n")?;
-                let mut end = (start + 50_000).min(html.len());
-                while !html.is_char_boundary(end) {
-                    end -= 1;
-                }
-                Some(script_articles(&html[start..end], fldid))
-            });
-        if let Some(posts) = script
-            && !posts.is_empty()
+        if let Some(c) = SCRIPT.captures(html) {
+            posts = script_articles(&c[1], fldid);
+        } else if let Some(start) = html.find("var articles = [];")
+            && html[start..].contains("});\n")
         {
-            return posts;
+            let mut end = (start + 50_000).min(html.len());
+            while !html.is_char_boundary(end) {
+                end -= 1;
+            }
+            posts = script_articles(&html[start..end], fldid);
+            if !posts.is_empty() {
+                return posts;
+            }
         }
     }
-    let mut seen = BTreeSet::new();
-    let mut posts: Vec<TradePost> = ANCHOR
-        .captures_iter(html)
-        .filter_map(|c| {
-            let no: i64 = c[1].parse().ok().filter(|n| *n > 0)?;
-            let title = html_text(&c[2]);
-            if title.chars().count() < 2 || title.contains("새글") || title.contains("첨부파일")
-            {
-                return None;
-            }
-            seen.insert(no).then(|| TradePost {
-                no,
-                title,
-                writer: String::new(),
-                date: String::new(),
-                url: post_url(fldid, no),
-            })
+    posts.extend(ANCHOR.captures_iter(html).filter_map(|c| {
+        let no: i64 = c[1].parse().ok().filter(|n| *n > 0)?;
+        let title = html_text(&c[2]);
+        if title.chars().count() < 2 || title.contains("새글") || title.contains("첨부파일") {
+            return None;
+        }
+        Some(TradePost {
+            no,
+            title,
+            writer: String::new(),
+            date: String::new(),
+            url: post_url(fldid, no),
         })
-        .collect();
+    }));
+    let mut seen = BTreeSet::new();
+    posts.retain(|p| seen.insert(p.no));
     let mut writers: Vec<String> = NICK.captures_iter(html).map(|c| html_text(&c[1])).collect();
     if writers.is_empty() {
         writers = SEARCH_NICK
@@ -550,6 +546,22 @@ mod tests {
 
     fn kw(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn script_list_also_reads_links_and_nick_classes_like_the_original() {
+        // 정규식으로 찾은 스크립트 글 뒤에 링크 글을 잇고, 작성자 칸이 있으면 그 값으로 덮는다.
+        let html = r#"<script>var articles = [];
+articles.push({ dataid: '501', title: '%EA%B2%80', author: '%EC%B2%A0%EC%88%98' });
+var other = 1;</script>
+<a href="/x?datanum=501">검 판매</a><a href="/x?datanum=502">방패 판매</a>
+<span class="nick">영희</span><span class="nick">민수</span>"#;
+        let list = parse_post_list(html, "RyXp", false);
+        let got: Vec<(i64, &str, &str)> = list
+            .iter()
+            .map(|p| (p.no, p.title.as_str(), p.writer.as_str()))
+            .collect();
+        assert_eq!(got, [(501, "검", "영희"), (502, "방패 판매", "민수")]);
     }
 
     #[test]
