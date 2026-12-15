@@ -569,3 +569,12 @@ fn loot_summary_height_drags_and_saves(cx: &mut TestAppContext) {
         Some("92")
     );
 }
+
+#[test]
+fn timeline_grows_only_near_the_end() {
+    use super::should_grow;
+    assert!(!should_grow(80, 200, 1000., 0.), "맨 위");
+    assert!(should_grow(80, 200, 1000., -860.), "아래까지 140 남음");
+    assert!(!should_grow(200, 200, 1000., -1000.), "다 보임");
+    assert!(!should_grow(80, 200, 0., 0.), "스크롤할 수 없음");
+}

@@ -845,6 +845,8 @@ fn detail_panel(
     panel
         .id("detail")
         .overflow_y_scroll()
+        .track_scroll(&view.detail_scroll)
+        .on_scroll(cx.listener(|this, _, _, cx| this.grow_timeline_near_end(cx)))
         .child(head)
         .child(summary)
         .when(!weekly, |p| p.child(add_record_area(view, cx)))
@@ -1160,7 +1162,6 @@ fn group_view(
 
 fn timeline(view: &DiaryView, weekly: bool, cx: &mut Context<DiaryView>) -> impl IntoElement {
     let shown = view.timeline.len().min(view.timeline_limit);
-    let rest = view.timeline.len() - shown;
     let mut list = div().id("timeline").flex().flex_col().test_support();
     if view.timeline.is_empty() {
         list = list.child(
@@ -1190,26 +1191,6 @@ fn timeline(view: &DiaryView, weekly: bool, cx: &mut Context<DiaryView>) -> impl
             }
         };
         list = list.child(el);
-    }
-    if rest > 0 {
-        list = list.child(
-            div()
-                .id("timeline-more")
-                .py(px(8.))
-                .text_center()
-                .rounded(px(8.))
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_400))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
-                .child(format!("더 보기 (남은 {}건)", locale_number(rest as i64)))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.timeline_limit += super::TIMELINE_CHUNK;
-                    cx.notify();
-                }))
-                .test_support(),
-        );
     }
     div()
         .flex()

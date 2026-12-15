@@ -39,6 +39,12 @@ pub const ID: FeatureId = FeatureId("diary");
 /// 타임라인을 한 번에 그리는 줄 수 (기존 80줄씩 이어 그리기)
 pub const TIMELINE_CHUNK: usize = 80;
 
+/// 타임라인을 더 보일 때인가: 남은 항목이 있고, 스크롤할 수 있으며, 맨 아래까지 150px 이하로 남았다.
+/// `offset`은 GPUI처럼 아래로 내릴수록 음수다.
+pub fn should_grow(limit: usize, len: usize, max: f32, offset: f32) -> bool {
+    limit < len && max > 0. && max + offset <= 150.
+}
+
 pub struct Diary;
 
 impl Feature for Diary {
@@ -144,6 +150,8 @@ pub struct DiaryView {
     pub detail: Option<Detail>,
     pub timeline: Vec<TimelineEntry>,
     pub timeline_limit: usize,
+    /// 상세 칸 스크롤 (맨 아래에 가까워지면 타임라인을 더 보인다)
+    pub detail_scroll: ScrollHandle,
     pub open_groups: HashSet<usize>,
     pub open_cells: HashSet<String>,
     pub open_seed_groups: HashSet<String>,
@@ -175,6 +183,17 @@ impl LocalOffset for PcLocal {
 }
 
 impl DiaryView {
+    /// 상세 칸을 맨 아래 150px 안쪽까지 내렸고 아직 보이지 않은 타임라인이 있으면 80개 더 보인다
+    /// (기존 `renderNextTimelineChunk` 스크롤 처리).
+    pub fn grow_timeline_near_end(&mut self, cx: &mut Context<Self>) {
+        let max = f32::from(self.detail_scroll.max_offset().y);
+        let offset = f32::from(self.detail_scroll.offset().y);
+        if should_grow(self.timeline_limit, self.timeline.len(), max, offset) {
+            self.timeline_limit += TIMELINE_CHUNK;
+            cx.notify();
+        }
+    }
+
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         Self::with_clock(window, cx, Rc::new(PcLocal), now_ms())
     }
@@ -222,6 +241,7 @@ impl DiaryView {
             detail: None,
             timeline: Vec::new(),
             timeline_limit: TIMELINE_CHUNK,
+            detail_scroll: ScrollHandle::new(),
             open_groups: HashSet::new(),
             open_cells: HashSet::new(),
             open_seed_groups: HashSet::new(),
