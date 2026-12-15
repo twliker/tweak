@@ -13,7 +13,8 @@
 //!   줄에 마우스를 올렸을 때 보인다.
 //! - 검색(돋보기 단추·Ctrl+F): 오늘 로그 전체에서 보낸 사람·본문·시각에 검색어가 든 채팅을 지금 탭의 표시 조건으로
 //!   500개까지 찾아 검색어를 강조해 보인다. Enter로 찾고, Esc·닫기·"실시간 복귀"로 돌아간다. 탭을 바꾸면 다시 찾는다.
-//! - 이전 채팅: 목록 맨 위의 "이전 채팅 더 보기"로 오늘 로그에서 150개씩 더 읽어 앞에 붙인다(기존 위로 스크롤해 더 읽기).
+//! - 이전 채팅: 맨 위(5px 안)까지 올리면 오늘 로그에서 150개씩 더 읽어 앞에 붙이고, 보던 줄이 그 자리에 남는다.
+//!   창을 채우지 못하면 채울 때까지 더 읽는다(기존 `loadMoreHistory`). 검색 중이거나 끝까지 읽었으면 읽지 않는다.
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -104,6 +105,12 @@ pub struct ChatOverlayView {
     scroll: ScrollHandle,
     /// 마지막으로 그린 줄 수와 맨 끝 번호 (새 줄이 왔는지)
     last_tail: Option<u64>,
+    /// 이전 채팅을 읽는 중 (한 번만 읽게)
+    loading_older: bool,
+    /// 이전 채팅을 앞에 붙이기 전의 (최대 스크롤, 스크롤) — 보던 줄을 그 자리에 두려고
+    older_anchor: Option<(Pixels, Pixels)>,
+    /// 지난번에 그린 줄 수. 같아야 스크롤 크기가 지금 줄에 맞게 재어진 것이다.
+    drawn_rows: usize,
     /// 크기 조절 손잡이와 마지막으로 저장한 크기·시각
     pub grip: Grip,
     grip_saved: Option<((f32, f32), std::time::Instant)>,
@@ -145,6 +152,9 @@ impl ChatOverlayView {
             game,
             scroll: ScrollHandle::new(),
             last_tail: None,
+            loading_older: false,
+            older_anchor: None,
+            drawn_rows: 0,
             grip: Grip::default(),
             grip_saved: None,
             chrome,
@@ -191,6 +201,30 @@ impl ChatOverlayView {
         self.search_input
             .update(cx, |s, cx| s.set_value("", win, cx));
         self.last_tail = None;
+    }
+
+    /// 이전 채팅을 더 읽는다 (맨 위까지 올렸을 때·창을 채우지 못했을 때).
+    pub fn load_older(&mut self, cx: &mut Context<Self>) {
+        let view = &self.board.read(cx).views[self.window.index()];
+        if self.loading_older || view.search.is_some() || view.reached_end {
+            return;
+        }
+        self.loading_older = true;
+        self.older_anchor = Some((self.scroll.max_offset().y, self.scroll.offset().y));
+        let window = self.window;
+        let me = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            crate::chat_board::load_older(window, cx);
+            let _ = me.update(cx, |this, cx| {
+                this.loading_older = false;
+                cx.notify();
+            });
+        });
+    }
+
+    /// 맨 위(5px 안)를 보고 있는지 (기존 `scrollTop <= 5`).
+    fn at_top(&self) -> bool {
+        self.scroll.offset().y >= px(-5.)
     }
 
     /// 맨 아래(4px 안)를 보고 있는지.
@@ -558,6 +592,29 @@ impl Render for ChatOverlayView {
         };
         let family = ChatFontBook::family(&window_look.font_key, cx);
         let toast = board.copy_toast(std::time::Instant::now());
+        let measured = self.drawn_rows == rows.len();
+        self.drawn_rows = rows.len();
+        // 앞에 붙은 만큼 내려 보던 줄을 그 자리에 둔다.
+        if let Some((old_max, old_offset)) = self.older_anchor
+            && !self.loading_older
+            && measured
+        {
+            let grown = self.scroll.max_offset().y - old_max;
+            if grown > px(0.) {
+                self.scroll.set_offset(point(px(0.), old_offset - grown));
+                self.older_anchor = None;
+            } else if self.last_tail.is_some() {
+                self.older_anchor = None;
+            }
+        }
+        // 창을 채우지 못하면 더 읽는다.
+        if measured
+            && !rows.is_empty()
+            && self.last_tail.is_some()
+            && self.scroll.max_offset().y <= px(1.)
+        {
+            self.load_older(cx);
+        }
         let tail = rows.last().map(|(i, _)| i.seq);
         if tail != self.last_tail {
             if self.last_tail.is_none() || self.at_bottom() {
@@ -585,32 +642,16 @@ impl Render for ChatOverlayView {
             .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
+            .on_scroll(cx.listener(|this, _, _, cx| {
+                if this.at_top() {
+                    this.load_older(cx);
+                }
+            }))
             .px_2()
             .py_1()
             .flex()
             .flex_col()
             .gap(px(2.))
-            .when(
-                view.search.is_none() && !view.reached_end && !click_through,
-                |el| {
-                    el.child(
-                        div()
-                            .id("load-older")
-                            .w_full()
-                            .py(px(3.))
-                            .flex()
-                            .justify_center()
-                            .rounded(px(4.))
-                            .cursor_pointer()
-                            .text_size(px(11.))
-                            .text_color(rgb(0x7dd3fc))
-                            .hover(|s| s.bg(rgba(0xffffff, 0.06)))
-                            .child("이전 채팅 더 보기")
-                            .on_click(move |_, _, cx| crate::chat_board::load_older(window, cx))
-                            .test_support(),
-                    )
-                },
-            )
             .when(rows.is_empty(), |el| {
                 el.child(
                     div()
@@ -1215,7 +1256,7 @@ mod tests {
                 b.publish(&chat("닉1", "말399"), true, 2);
             });
         });
-        let handle = cx.update(|cx| {
+        let (handle, chat_view) = cx.update(|cx| {
             let options = WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds {
                     origin: Point::default(),
@@ -1227,7 +1268,6 @@ mod tests {
                 cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, win, cx))
             })
             .expect("open window")
-            .0
         });
         cx.run_until_parked();
         let click = |cx: &mut TestAppContext, id: &'static str| {
@@ -1248,23 +1288,39 @@ mod tests {
                     .collect::<Vec<_>>()
             })
         };
-        assert_eq!(rows(cx).len(), 2);
-        // 이전 채팅 150개씩 (이미 보이는 2개는 건너뛴다)
-        click(cx, "load-older");
+        // 두 줄로는 창을 채우지 못해 이전 채팅 150개를 더 읽는다 (이미 보이는 2개는 건너뛴다).
+        let older = |cx: &mut TestAppContext| {
+            cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+                .unwrap();
+            cx.run_until_parked();
+        };
+        older(cx);
+        older(cx);
         let r = rows(cx);
         assert_eq!(r.len(), 152);
         assert_eq!(r[0], "말248");
         assert_eq!(r[149], "말397");
-        click(cx, "load-older");
-        click(cx, "load-older");
+        // 창이 찼으므로 그려도 더 읽지 않는다
+        older(cx);
+        assert_eq!(rows(cx).len(), 152);
+        // 맨 위까지 올리면 150개씩 더
+        let up = |cx: &mut TestAppContext| {
+            cx.update_window(handle, |_, window, cx| {
+                chat_view.update(cx, |v, cx| {
+                    v.scroll.set_offset(gpui_kit::point(px(0.), px(0.)));
+                    v.load_older(cx);
+                });
+                window.render_frame(cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+        };
+        up(cx);
+        up(cx);
+        up(cx);
         let r = rows(cx);
         assert_eq!(r.len(), 400);
         assert_eq!(r[0], "말0");
-        cx.update_window(handle, |_, window, cx| {
-            window.render_frame(cx);
-            assert!(window.try_find("load-older").is_none());
-        })
-        .unwrap();
         // 검색: 닉2의 말 중 "말39"가 든 것
         click(cx, "search-open");
         cx.update(|cx| crate::chat_board::search(ChatWindow::Main, "말39", cx));
@@ -1282,7 +1338,8 @@ mod tests {
         assert_eq!(rows(cx).len(), 11);
         // 실시간 복귀
         click(cx, "search-exit");
-        assert_eq!(rows(cx).len(), 2);
+        // 실시간 2줄로 돌아간 뒤 창을 채우려고 다시 150개를 읽는다 (기존 `loadMoreHistory(true)`)
+        assert_eq!(rows(cx).len(), 152);
         assert!(cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search.is_none()));
     }
 
