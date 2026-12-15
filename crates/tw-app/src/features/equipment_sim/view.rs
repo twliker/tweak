@@ -9,7 +9,7 @@ use tw_core::tools::equipment_sim::{
 
 use super::{EquipmentSimView, Tab};
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, card, icon, input_height, note, switch, tool_input};
+use crate::widgets::{Select, card, check_mark, icon, input_height, note, tool_input};
 use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, EquipmentSimView>;
@@ -348,16 +348,20 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                         .flex()
                         .items_center()
                         .gap(px(6.))
+                        // 원본 `<label><input type="checkbox">노패널티 강화권 사용</label>`: 줄 전체를 누른다.
+                        .id("toggle-nopenalty")
+                        .cursor_pointer()
+                        .child(check_mark(no_penalty, 16., tw::AMBER_500))
                         .child(
-                            switch("toggle-nopenalty".into(), no_penalty, true)
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.edit(window, cx, |f| {
-                                        f.enhance.no_penalty = !f.enhance.no_penalty
-                                    })
-                                }))
-                                .test_support(),
+                            div()
+                                .text_size(px(12.))
+                                .text_color(rgb(tw::SLATE_400))
+                                .child("노패널티 강화권 사용"),
                         )
-                        .child(label_text("노패널티 강화권 사용")),
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.edit(window, cx, |f| f.enhance.no_penalty = !f.enhance.no_penalty)
+                        }))
+                        .test_support(),
                 ),
         )
         .child(options)
@@ -791,6 +795,36 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                                 .test_support(),
                         )
                         .test_support(),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .justify_between()
+                        .gap(px(8.))
+                        .child(label_text("장비 파괴 시 교체 지속"))
+                        .child(
+                            div()
+                                .id("replace-equip")
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .pb(px(8.))
+                                .cursor_pointer()
+                                .child(check_mark(view.replace_equip, 16., tw::ROSE_500))
+                                .child(
+                                    div()
+                                        .text_size(px(12.))
+                                        .text_color(rgb(tw::SLATE_300))
+                                        .child("새 장비로 계속 시도"),
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.replace_equip = !this.replace_equip;
+                                    cx.notify();
+                                }))
+                                .test_support(),
+                        ),
                 ),
         )
         .child(guide)

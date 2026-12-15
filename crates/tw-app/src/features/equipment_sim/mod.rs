@@ -92,6 +92,8 @@ pub struct EquipmentSimView {
     pub inputs: Vec<(Field, Entity<InputState>)>,
     /// 강화 구간별 1회 수수료 칸 (0~19강)
     pub stage_inputs: Vec<Entity<InputState>>,
+    /// 인크립트 "장비 파괴 시 교체 지속" 체크. 원본도 값을 읽지 않고 늘 새 장비로 계속 계산한다(화면만 같음).
+    pub replace_equip: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -148,6 +150,7 @@ impl EquipmentSimView {
             forms,
             inputs,
             stage_inputs,
+            replace_equip: true,
             _subscriptions: subscriptions,
         };
         view.sync_inputs(window, cx);
