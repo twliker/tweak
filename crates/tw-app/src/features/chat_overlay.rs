@@ -494,7 +494,7 @@ fn tab_button(
         .pb(px(6.))
         .border_b_2()
         .border_color(if active {
-            rgb(0x34d399).into()
+            rgb(0x34d399)
         } else {
             rgba(0xffffff, 0.)
         })
