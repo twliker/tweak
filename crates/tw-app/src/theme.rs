@@ -118,7 +118,6 @@ pub mod tw {
     pub const EMERALD_400: u32 = 0x34d399;
     pub const EMERALD_100: u32 = 0xd1fae5;
     pub const EMERALD_300: u32 = 0x6ee7b7;
-    pub const EMERALD_600: u32 = 0x059669;
     pub const EMERALD_500: u32 = 0x10b981;
     pub const GREEN_500: u32 = 0x22c55e;
     pub const FUCHSIA_400: u32 = 0xe879f9;

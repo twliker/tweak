@@ -44,6 +44,7 @@ pub mod launcher_view;
 pub mod lumina;
 pub mod magic_stone;
 pub mod mechanic_alert;
+pub mod monitor_prefs;
 pub mod nickname_notes;
 pub mod notification_edit;
 pub mod pinned_note;

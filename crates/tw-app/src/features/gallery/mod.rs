@@ -3,7 +3,8 @@
 //! 기능 계약
 //! - 머리: 키워드 표시(`전체 알림`/`키워드 N`), 키워드 설정 열기, 알림 켜기·끄기(종 모양), 새로고침, 닫기. 연결 상태(Connected/Disconnected).
 //! - 안내 띠: 키워드가 없으면 "모든 새 글 알림을 수신 중입니다"와 "키워드 추가", 있으면 "N개의 키워드를 감시 중입니다"·키워드 목록과 "설정 변경".
-//! - 키워드 설정 칸: 넣고 Enter·추가, 칩의 ×로 빼기. 바뀔 때마다 프로필 공통 설정(`galleryKeywords`)에 바로 저장한다.
+//! - 키워드 설정 대화상자([`super::monitor_prefs`]): 넣고 Enter·추가, 칩으로 빼기, 저장하면 프로필 공통 설정(`galleryKeywords`)에
+//!   연 뒤 더하고 뺀 것만 적용한다. 닫기·Esc는 초안을 버린다.
 //! - 감시 글: 번호나 주소를 넣고 Enter·추가(숫자가 없으면 안내), 줄을 누르면 글을 브라우저로 열고 휴지통으로 뺀다. 댓글 수를 모르면 `?`.
 //! - 최신 글 20개: 번호·제목·댓글 수, 누르면 브라우저로 연다.
 //! - 창을 열면 바로 확인하고(기존 `refreshGallery`) 메뉴의 새 활동 점을 지운다. 켜기·키워드는 프로필을 고른 뒤 바꿀 수 있다.
@@ -55,8 +56,8 @@ pub struct GalleryView {
     pub profile: Option<String>,
     pub notify: bool,
     pub keywords: Vec<String>,
-    /// 키워드 설정 칸을 펼쳤는가
-    pub editing: bool,
+    /// 키워드 설정 대화상자
+    pub prefs: super::monitor_prefs::PrefsDialog,
     pub watch_input: Entity<InputState>,
     pub keyword_input: Entity<InputState>,
     pub adding: bool,
@@ -86,7 +87,7 @@ impl GalleryView {
                 window,
                 |this, _, e: &InputEvent, window, cx| {
                     if let InputEvent::PressEnter { .. } = e {
-                        this.add_keyword(window, cx);
+                        super::monitor_prefs::add_from_input(this, window, cx);
                     }
                 },
             ),
@@ -108,7 +109,7 @@ impl GalleryView {
             profile: None,
             notify: false,
             keywords: Vec::new(),
-            editing: false,
+            prefs: Default::default(),
             watch_input,
             keyword_input,
             adding: false,
@@ -119,6 +120,10 @@ impl GalleryView {
         };
         view.load(cx);
         gallery_board::clear_unseen(cx);
+        // 개발용 화면 확인: `TWEAK_DIALOG=prefs`면 설정 대화상자를 연 채로 시작한다.
+        if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("prefs") {
+            view.open_prefs(cx);
+        }
         gallery_board::check(cx).detach();
         view
     }
@@ -161,28 +166,14 @@ impl GalleryView {
         gallery_board::check(cx).detach();
     }
 
-    pub fn toggle_editing(&mut self, cx: &mut Context<Self>) {
-        self.editing = !self.editing;
+    /// 키워드 설정 대화상자를 연다.
+    pub fn open_prefs(&mut self, cx: &mut Context<Self>) {
+        self.load(cx);
+        self.prefs.open(self.keywords.clone(), None);
+        if self.profile.is_none() {
+            self.prefs.status = self.message.clone();
+        }
         cx.notify();
-    }
-
-    pub fn add_keyword(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = self.keyword_input.read(cx).value().to_string();
-        let mut list = self.keywords.clone();
-        if tw_core::word_alarm::add_keyword(&mut list, &text)
-            && self.save(KEYWORDS_KEY, Value::from(list), cx)
-        {
-            self.keyword_input
-                .update(cx, |s, cx| s.set_value("", window, cx));
-        }
-    }
-
-    pub fn remove_keyword(&mut self, index: usize, cx: &mut Context<Self>) {
-        let mut list = self.keywords.clone();
-        if index < list.len() {
-            list.remove(index);
-            self.save(KEYWORDS_KEY, Value::from(list), cx);
-        }
     }
 
     pub fn add_watch(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -219,6 +210,36 @@ impl GalleryView {
         self.message = crate::links::open_link(&gallery::view_url(no), cx)
             .err()
             .map(|e| format!("글을 열지 못했습니다. {e}").into());
+        cx.notify();
+    }
+}
+
+impl super::monitor_prefs::PrefsHost for GalleryView {
+    fn prefs(&mut self) -> &mut super::monitor_prefs::PrefsDialog {
+        &mut self.prefs
+    }
+    fn keyword_input(&self) -> Entity<InputState> {
+        self.keyword_input.clone()
+    }
+    fn save_prefs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use tw_core::monitor_prefs::{SAVE_FAILED, merge_keywords};
+        super::monitor_prefs::add_from_input(self, window, cx);
+        let Some(change) = self.prefs.draft.as_ref().map(|d| d.change()) else {
+            return;
+        };
+        if change.is_empty() {
+            self.prefs.close();
+            cx.notify();
+            return;
+        }
+        // 그사이 다른 곳에서 바뀐 목록에 적용한다.
+        self.load(cx);
+        let list = merge_keywords(&self.keywords, &change);
+        if self.save(KEYWORDS_KEY, Value::from(list), cx) {
+            self.prefs.close();
+        } else {
+            self.prefs.status = Some(self.message.clone().unwrap_or(SAVE_FAILED.into()));
+        }
         cx.notify();
     }
 }

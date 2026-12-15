@@ -41,6 +41,7 @@ pub mod loot_keywords;
 pub mod loot_record;
 pub mod mechanic_alert;
 pub mod minute_clock;
+pub mod monitor_prefs;
 pub mod motion;
 pub mod nickname_notes;
 pub mod notification_layout;

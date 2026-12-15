@@ -332,18 +332,26 @@ fn no_keywords_or_notify_off_skips_search(cx: &mut TestAppContext) {
 
     // 키워드를 모두 지우면 검색하지 않는다
     click(cx, h, "guide-btn");
-    assert!(has(cx, h, "trade-editor"));
+    assert!(has(cx, h, "prefs-dialog"));
     click(cx, h, ("remove-keyword", 0usize));
+    click(cx, h, "prefs-save");
     assert_eq!(value(&s, KEYWORDS_KEY), json!([]));
     click(cx, h, "refresh");
     assert_eq!(searches(&s.web), 1);
 
     // 더하기 (Enter·추가)
+    click(cx, h, "guide-btn");
     let input = view.read_with(cx, |v, _| v.keyword_input.clone());
     type_into(cx, h, input, " 불꽃 ");
     click(cx, h, "add-keyword");
-    assert_eq!(value(&s, KEYWORDS_KEY), json!(["불꽃"]));
     assert!(has(cx, h, ("remove-keyword", 0usize)));
+    assert_eq!(
+        value(&s, KEYWORDS_KEY),
+        json!([]),
+        "저장 전에는 바꾸지 않는다"
+    );
+    click(cx, h, "prefs-save");
+    assert_eq!(value(&s, KEYWORDS_KEY), json!(["불꽃"]));
 
     // 외치기 히스토리
     click(cx, h, "open-shouts");
@@ -380,7 +388,20 @@ fn server_change_resets_and_failures_disconnect(cx: &mut TestAppContext) {
     s.web
         .reply("fldid=Siwv", 200, &list(&[(9, "네냐플 글", "b")]));
     click(cx, h, "server-badge");
+    click(cx, h, "prefs-server");
     click(cx, h, "server-Siwv");
+    assert!(
+        s.profiles
+            .profile
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .values
+            .get(SERVER_KEY)
+            .is_none_or(|v| v == &json!("RyXp")),
+        "저장 전에는 바꾸지 않는다"
+    );
+    click(cx, h, "prefs-save");
     assert_eq!(value(&s, SERVER_KEY), json!("Siwv"));
     assert_eq!(device(cx, LAST_SEEN_KEY), Some(json!(0)));
     assert_eq!(device(cx, STATE_KEY).unwrap()["server"], json!("Siwv"));

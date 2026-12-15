@@ -364,18 +364,43 @@ fn failures_toggle_and_keywords(cx: &mut TestAppContext) {
 
     // 키워드
     click(cx, h, "guide-btn");
-    assert!(has(cx, h, "keyword-editor"));
+    assert!(has(cx, h, "prefs-dialog"));
     let input = view.read_with(cx, |v, _| v.keyword_input.clone());
-    type_into(cx, h, input, " 방패 ");
+    type_into(cx, h, input.clone(), " 방패 ");
     click(cx, h, "add-keyword");
-    assert_eq!(
-        s.profiles.profile.borrow().as_ref().unwrap().values[KEYWORDS_KEY],
-        json!(["방패"])
-    );
     assert!(has(cx, h, ("remove-keyword", 0usize)));
-    click(cx, h, ("remove-keyword", 0usize));
+    // 저장 전에는 바꾸지 않는다
+    assert!(
+        s.profiles
+            .profile
+            .borrow()
+            .as_ref()
+            .unwrap()
+            .values
+            .get(KEYWORDS_KEY)
+            .is_none_or(|v| v == &json!([]))
+    );
+    // 저장하면 남은 입력도 더한다
+    type_into(cx, h, input, "투구");
+    click(cx, h, "prefs-save");
     assert_eq!(
         s.profiles.profile.borrow().as_ref().unwrap().values[KEYWORDS_KEY],
-        json!([])
+        json!(["방패", "투구"])
+    );
+    assert!(!has(cx, h, "prefs-dialog"));
+    // 빼고 닫으면 버린다, 저장하면 적용한다
+    click(cx, h, "guide-btn");
+    click(cx, h, ("remove-keyword", 0usize));
+    click(cx, h, "prefs-close");
+    assert_eq!(
+        s.profiles.profile.borrow().as_ref().unwrap().values[KEYWORDS_KEY],
+        json!(["방패", "투구"])
+    );
+    click(cx, h, "guide-btn");
+    click(cx, h, ("remove-keyword", 0usize));
+    click(cx, h, "prefs-save");
+    assert_eq!(
+        s.profiles.profile.borrow().as_ref().unwrap().values[KEYWORDS_KEY],
+        json!(["투구"])
     );
 }

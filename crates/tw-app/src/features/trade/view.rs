@@ -1,6 +1,5 @@
 //! 거래 게시판 모니터 그리기.
 
-use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::trade::{NO_POSTS, NO_RESULTS, SERVERS, TradePost, filter, server_name};
@@ -14,10 +13,6 @@ use crate::window_frame::{WindowHeader, header_badge, header_button, window_head
 type Cx<'a> = Context<'a, TradeView>;
 
 const ACCENT: u32 = tw::EMERALD_400;
-
-fn field(input: &Entity<InputState>) -> Div {
-    div().flex_1().min_w_0().child(dark_input(input, 34.))
-}
 
 fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowHeader {
     let count = view.settings.keywords.len();
@@ -42,7 +37,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                 .id("server-badge")
                 .cursor_pointer()
                 .text_color(rgb(tw::BLUE_400))
-                .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
+                .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
                 .child(server)
                 .test_support(),
         )
@@ -74,7 +69,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
     .action(
         header_button("trade-settings", "settings", 16., tw::SLATE_400)
             .w(px(26.))
-            .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
+            .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
             .test_support(),
     )
     .action(
@@ -184,101 +179,10 @@ fn guide(view: &TradeView, cx: &mut Cx) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
-                .on_click(cx.listener(|this, _, _, cx| this.toggle_editing(cx)))
+                .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
                 .child(button)
                 .test_support(),
         )
-}
-
-fn editor(view: &TradeView, cx: &mut Cx) -> impl IntoElement + use<> {
-    let current = view.settings.server.clone();
-    div()
-        .id("trade-editor")
-        .flex()
-        .flex_col()
-        .gap(px(8.))
-        .p(px(10.))
-        .rounded(px(12.))
-        .bg(alpha(tw::WHITE, 0.03))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .child(
-            div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_500))
-                .child("모니터링 서버"),
-        )
-        .child(
-            div()
-                .flex()
-                .gap(px(6.))
-                .children(SERVERS.iter().map(|(id, name)| {
-                    let on = *id == current;
-                    let id: &'static str = id;
-                    div()
-                        .id(SharedString::from(format!("server-{id}")))
-                        .px(px(12.))
-                        .py(px(5.))
-                        .rounded(px(8.))
-                        .border_1()
-                        .border_color(alpha(ACCENT, if on { 0.6 } else { 0.15 }))
-                        .bg(alpha(ACCENT, if on { 0.2 } else { 0.03 }))
-                        .cursor_pointer()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .on_click(cx.listener(move |this, _, _, cx| this.choose_server(id, cx)))
-                        .child(*name)
-                        .test_support()
-                })),
-        )
-        .child(
-            div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_500))
-                .child("알림 키워드"),
-        )
-        .child(
-            div()
-                .flex()
-                .gap(px(6.))
-                .child(field(&view.keyword_input))
-                .child(
-                    div()
-                        .id("add-keyword")
-                        .px(px(14.))
-                        .flex()
-                        .items_center()
-                        .rounded(px(10.))
-                        .bg(rgb(tw::EMERALD_600))
-                        .cursor_pointer()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(tw::WHITE))
-                        .on_click(cx.listener(|this, _, window, cx| this.add_keyword(window, cx)))
-                        .child("추가")
-                        .test_support(),
-                ),
-        )
-        .child(div().flex().flex_wrap().gap(px(6.)).children(
-            view.settings.keywords.iter().enumerate().map(|(i, k)| {
-                div()
-                    .id(("remove-keyword", i))
-                    .px(px(8.))
-                    .py(px(3.))
-                    .rounded(px(8.))
-                    .bg(alpha(ACCENT, 0.15))
-                    .cursor_pointer()
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(tw::EMERALD_300))
-                    .on_click(cx.listener(move |this, _, _, cx| this.remove_keyword(i, cx)))
-                    .child(format!("{k} ×"))
-                    .test_support()
-            }),
-        ))
-        .test_support()
 }
 
 fn post_list(view: &TradeView, posts: &[TradePost], cx: &mut Cx) -> impl IntoElement + use<> {
@@ -368,7 +272,13 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
         })
         .unwrap_or((Vec::new(), true, false));
     let header = header(view, connected, busy, cx);
-    let editor = view.editing.then(|| editor(view, cx));
+    let dialog = super::super::monitor_prefs::render(
+        &view.prefs,
+        "거래 게시판 설정",
+        &view.keyword_input,
+        Some(&SERVERS),
+        cx,
+    );
     let list = post_list(view, &posts, cx);
     let body = div()
         .id("main-scroll")
@@ -380,7 +290,6 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
         .gap(px(12.))
         .p(px(16.))
         .child(guide(view, cx))
-        .children(editor)
         .when_some(view.message.clone(), |d, m| {
             d.child(
                 div()
@@ -416,12 +325,19 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
         .flex_col()
         .bg(crate::theme::panel_glass())
         .text_color(rgb(tw::SLATE_200))
-        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
+        .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
             if e.keystroke.key == "escape" {
-                window.remove_window();
+                if this.prefs.is_open() {
+                    this.prefs.close();
+                    cx.stop_propagation();
+                    cx.notify();
+                } else {
+                    window.remove_window();
+                }
             }
         }))
         .child(header)
         .child(body)
+        .children(dialog)
         .test_support()
 }
