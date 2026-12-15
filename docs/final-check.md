@@ -61,6 +61,12 @@ Google 로그인 정보를 넣어 빌드하기(PowerShell, tweak 폴더에서. �
 $e = Get-Content ..\tw-overlay\src\env.json -Raw | ConvertFrom-Json; $env:TWEAK_GOOGLE_CLIENT_ID = $e.GOOGLE_CLIENT_ID; $env:TWEAK_GOOGLE_CLIENT_SECRET = $e.GOOGLE_CLIENT_SECRET; cargo build --release -p tw-app
 ```
 
+## 화면 비교
+
+- [ ] 사이드바·Dock: 분류 아이콘에 마우스를 올리면 메뉴가 열리고, 메뉴로 옮겨 가도 닫히지 않으며, 벗어나면 닫힌다
+- [ ] 채팅 창 머리줄의 오늘 로그 열기·설정 단추
+- [ ] 남은 화면 차이와 이유는 [`ui-parity.md`](ui-parity.md)를 본다
+
 ## 지금은 확인할 수 없는 것
 
 TWeak 설치 파일과 릴리스 저장소가 아직 없다. 자동 업데이트, 설치본의 자동 실행, 사용 통계 전송은 출시 준비(6단계)에서 확인한다.
