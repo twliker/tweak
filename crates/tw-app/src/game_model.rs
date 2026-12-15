@@ -4,6 +4,7 @@
 //! 상태가 바뀔 때 [`GameEvent`]를 그대로 내보낸다.
 
 use gpui_kit::*;
+use tw_core::game_mode::WindowMode;
 use tw_core::{GameEvent, GameWindow, HotkeyAction, ZOrderState};
 
 #[derive(Default)]
@@ -15,6 +16,10 @@ pub struct GameModel {
     pub unavailable_hotkeys: Vec<HotkeyAction>,
     /// hook으로 받은 게임 창 변경 횟수 (진단용)
     pub moves: u64,
+    /// 확정된 게임 화면 모드 (창모드·창모드 전체화면)
+    pub mode: WindowMode,
+    /// 화면 모드가 바뀌는 중 (보조 창을 옮기거나 자리를 저장하지 않는다)
+    pub mode_transitioning: bool,
 }
 
 impl EventEmitter<GameEvent> for GameModel {}

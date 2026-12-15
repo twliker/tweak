@@ -191,20 +191,26 @@ pub fn read(cx: &mut App) -> Result<Current, String> {
             values.insert(f.key.into(), v);
         }
     }
-    let positions = &AppSettings::get(cx).positions;
-    let windows: Map<String, Value> = WINDOWS
-        .iter()
-        .filter_map(|(name, id)| {
-            let p = positions
-                .get(id.0)
-                .filter(|p| p.corner == GameCorner::TopRight)?;
-            Some((
-                name.to_string(),
-                json!({"offsetX": p.offset_x, "offsetY": p.offset_y}),
-            ))
-        })
-        .collect();
-    values.insert(POSITIONS.into(), Value::Object(windows));
+    let settings = AppSettings::get(cx);
+    let positions = &settings.positions;
+    let windows =
+        |map: &std::collections::BTreeMap<String, RelativePosition>| -> Map<String, Value> {
+            WINDOWS
+                .iter()
+                .filter_map(|(name, id)| {
+                    let p = map.get(id.0).filter(|p| p.corner == GameCorner::TopRight)?;
+                    Some((
+                        name.to_string(),
+                        json!({"offsetX": p.offset_x, "offsetY": p.offset_y}),
+                    ))
+                })
+                .collect()
+        };
+    values.insert(POSITIONS.into(), Value::Object(windows(positions)));
+    values.insert(
+        FULLSCREEN.into(),
+        Value::Object(windows(&settings.fullscreen_positions)),
+    );
     for slot in &HUDS {
         let at = positions
             .get(slot.feature.0)
@@ -222,7 +228,6 @@ pub fn read(cx: &mut App) -> Result<Current, String> {
         })
         .collect();
     values.insert(FIXED.into(), Value::Object(fixed));
-    values.remove(FULLSCREEN);
     values.remove(QUEST_HUD);
     Ok(Current {
         profile: profile.id,
@@ -232,18 +237,6 @@ pub fn read(cx: &mut App) -> Result<Current, String> {
 
 /// 파일의 값을 TWeak 모양에 맞춘다. 쓰지 못해 뺀 항목의 이름을 돌려준다.
 pub fn adapt(share: &mut Share) -> Vec<&'static str> {
-    if let Some(Value::Object(full)) = share.settings.shift_remove(FULLSCREEN) {
-        let windowed = share
-            .settings
-            .entry(POSITIONS)
-            .or_insert_with(|| json!({}))
-            .as_object_mut();
-        if let Some(windowed) = windowed {
-            for (name, at) in full {
-                windowed.entry(name).or_insert(at);
-            }
-        }
-    }
     FIELDS
         .iter()
         .filter(|f| f.key == QUEST_HUD && share.settings.shift_remove(f.key).is_some())
@@ -255,6 +248,7 @@ pub fn adapt(share: &mut Share) -> Vec<&'static str> {
 pub fn apply(profile: &str, patch: &Map<String, Value>, cx: &mut App) -> Result<(), String> {
     let mut undo: Vec<(&'static str, Option<Value>)> = Vec::new();
     let mut positions: Vec<(FeatureId, RelativePosition)> = Vec::new();
+    let mut fullscreen: Vec<(FeatureId, RelativePosition)> = Vec::new();
     let mut failed = None;
     let source = settings_source::source(cx).ok_or("프로필 설정을 쓸 수 없습니다.")?;
     let before = source
@@ -266,8 +260,13 @@ pub fn apply(profile: &str, patch: &Map<String, Value>, cx: &mut App) -> Result<
         let Some(value) = patch.get(f.key) else {
             continue;
         };
-        if f.key == POSITIONS {
-            positions.extend(WINDOWS.iter().filter_map(|(name, id)| {
+        if f.key == POSITIONS || f.key == FULLSCREEN {
+            let list = if f.key == POSITIONS {
+                &mut positions
+            } else {
+                &mut fullscreen
+            };
+            list.extend(WINDOWS.iter().filter_map(|(name, id)| {
                 let at = value.get(name)?;
                 let at = RelativePosition::new(
                     GameCorner::TopRight,
@@ -311,10 +310,13 @@ pub fn apply(profile: &str, patch: &Map<String, Value>, cx: &mut App) -> Result<
         }
         return Err(format!("설정을 저장하지 못했습니다: {e}"));
     }
-    if !positions.is_empty() {
+    if !positions.is_empty() || !fullscreen.is_empty() {
         AppSettings::update(cx, |s| {
             for (id, at) in positions {
                 s.positions.insert(id.0.to_string(), at);
+            }
+            for (id, at) in fullscreen {
+                s.fullscreen_positions.insert(id.0.to_string(), at);
             }
         });
     }

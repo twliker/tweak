@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::*;
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+use tw_core::game_mode::{ModeController, ModeResult, Observation, WindowMode, carry_positions};
 use tw_core::{
     GameEvent, GameSignal, GameTracker, GameWindowId, GameWindowLocator, HotkeyAction, KeyChord,
     ZOrderController, ZOrderNative,
@@ -35,6 +36,47 @@ pub struct Platform {
     pub focused: bool,
     /// 게임이 앞에 없을 때 쓸 마지막 앞쪽 크기
     pub foreground_size: tw_core::ForegroundSize,
+    /// 창모드·창모드 전체화면 판정
+    pub mode: ModeController,
+    /// 창 자리를 준비해 둔 화면 모드 (게임이 끝나면 비운다)
+    pub active_mode: Option<WindowMode>,
+    /// 화면 모드 판정의 시각 기준
+    pub epoch: Instant,
+}
+
+/// 게임 화면 모드를 확인한다. 새 모드로 확정되면 그 모드의 창 자리를 준비한다 (기존 `activateGameWindowMode`):
+/// 전체화면 자리가 아직 없는 창은 앞 모드에서 보던 화면 자리를 그대로 옮겨 적는다.
+fn observe_mode(platform: &mut Platform, game: tw_core::GameWindow, cx: &mut App) -> ModeResult {
+    let observation = Observation {
+        bounds: game.bounds,
+        display: tw_win32::monitor_bounds(game.bounds).unwrap_or(game.bounds),
+        caption: tw_win32::has_caption(game.id.0),
+        scale: tw_win32::monitor_scale(game.bounds),
+    };
+    let now = platform.epoch.elapsed().as_millis() as u64;
+    let result = platform.mode.observe(observation, now);
+    if !result.transitioning && platform.active_mode != Some(result.mode) {
+        if result.mode == WindowMode::Fullscreen && cx.has_global::<AppSettings>() {
+            let source = platform.active_mode.unwrap_or(WindowMode::Windowed);
+            let from = result
+                .previous_stable
+                .filter(|_| result.changed)
+                .unwrap_or(game.bounds);
+            let settings = AppSettings::get(cx);
+            let windows: std::collections::BTreeMap<_, _> = settings
+                .positions_for(source)
+                .iter()
+                .filter(|(key, _)| crate::overlay::per_mode(key))
+                .map(|(k, v)| (k.clone(), *v))
+                .collect();
+            let mut full = settings.fullscreen_positions.clone();
+            if carry_positions(&windows, &mut full, from, game.bounds) {
+                AppSettings::update(cx, |s| s.fullscreen_positions = full);
+            }
+        }
+        platform.active_mode = Some(result.mode);
+    }
+    result
 }
 
 /// 앞에 있는 창이 게임 창이나 TWeak 창인지 (기존 `isGameOrAppForeground`).
@@ -83,7 +125,8 @@ pub fn start(mut platform: Platform, cx: &mut App) {
         loop {
             cx.background_executor().timer(FRAME).await;
             // 사라짐·최소화 판정을 확인할 때는 0.1초 뒤 다시 본다 (기존 `POLLING_FAST_MS`).
-            let recheck = platform.tracker.needs_recheck() && last_poll.elapsed() >= RECHECK;
+            let recheck = (platform.tracker.needs_recheck() || platform.mode.is_transitioning())
+                && last_poll.elapsed() >= RECHECK;
             let poll = recheck || last_poll.elapsed() >= POLL;
             if poll {
                 last_poll = Instant::now();
@@ -152,6 +195,9 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 .tracker
                 .current()
                 .map(|g| platform.foreground_size.resolve(g, fg != 0 && g.id.0 == fg));
+            let mode = game
+                .filter(|g| !g.minimized)
+                .map(|g| observe_mode(platform, g, cx));
             let event = match (event, game) {
                 (GameEvent::Found(_), Some(g)) => GameEvent::Found(g),
                 (GameEvent::Moved(_), Some(g)) => GameEvent::Moved(g),
@@ -159,12 +205,21 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 (GameEvent::Restored(_), Some(g)) => GameEvent::Restored(g),
                 (GameEvent::Lost, _) => {
                     platform.foreground_size.reset();
+                    platform.mode.reset();
+                    platform.active_mode = None;
                     GameEvent::Lost
                 }
                 (event, None) => event,
             };
             model.update(cx, |m, cx| {
                 m.game = game;
+                if let Some(r) = mode {
+                    m.mode = r.mode;
+                    m.mode_transitioning = r.transitioning;
+                } else if game.is_none() {
+                    m.mode = WindowMode::Windowed;
+                    m.mode_transitioning = false;
+                }
                 if matches!(event, GameEvent::Moved(_)) {
                     m.moves += 1;
                 }
@@ -172,6 +227,22 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 cx.notify();
             });
             zorder_due = true;
+        }
+    }
+
+    // 전환 중이면 변화가 없어도 다시 보고, 확정되면 새 모드 자리로 옮기게 알린다 (기존 `isGameWindowModeTransitioning`).
+    if poll
+        && platform.mode.is_transitioning()
+        && let Some(game) = model.read(cx).game.filter(|g| !g.minimized)
+    {
+        let r = observe_mode(platform, game, cx);
+        if !r.transitioning {
+            model.update(cx, |m, cx| {
+                m.mode = r.mode;
+                m.mode_transitioning = false;
+                cx.emit(GameEvent::Moved(game));
+                cx.notify();
+            });
         }
     }
 

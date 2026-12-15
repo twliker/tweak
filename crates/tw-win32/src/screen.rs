@@ -52,6 +52,32 @@ pub fn monitor_scale(rect: Rect) -> f32 {
 
 /// `rect`와 가장 많이 겹치는 모니터의 작업 영역(작업 표시줄 제외).
 pub fn work_area(rect: Rect) -> Option<Rect> {
+    monitor_rects(rect).map(|(_, work)| work)
+}
+
+/// `rect`와 가장 많이 겹치는 모니터 전체 영역(작업 표시줄 포함).
+pub fn monitor_bounds(rect: Rect) -> Option<Rect> {
+    monitor_rects(rect).map(|(full, _)| full)
+}
+
+/// 창에 제목줄(`WS_CAPTION`)이 있는지. 창이 없으면 `None`.
+pub fn has_caption(hwnd: u64) -> Option<bool> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GWL_STYLE, GetWindowLongPtrW, IsWindow, WS_CAPTION,
+    };
+    let hwnd = HWND(hwnd as usize as *mut _);
+    // SAFETY: 창 스타일만 읽는다.
+    unsafe {
+        if !IsWindow(Some(hwnd)).as_bool() {
+            return None;
+        }
+        let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
+        Some(style & WS_CAPTION.0 == WS_CAPTION.0)
+    }
+}
+
+fn monitor_rects(rect: Rect) -> Option<(Rect, Rect)> {
     let r = win_rect(rect);
     unsafe {
         let monitor = MonitorFromRect(&r, MONITOR_DEFAULTTONEAREST);
@@ -62,7 +88,7 @@ pub fn work_area(rect: Rect) -> Option<Rect> {
         if !GetMonitorInfoW(monitor, &mut info).as_bool() {
             return None;
         }
-        let w = info.rcWork;
-        Some(Rect::new(w.left, w.top, w.right - w.left, w.bottom - w.top))
+        let to = |w: RECT| Rect::new(w.left, w.top, w.right - w.left, w.bottom - w.top);
+        Some((to(info.rcMonitor), to(info.rcWork)))
     }
 }

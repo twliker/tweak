@@ -190,6 +190,11 @@ fn find(feature: FeatureId) -> Option<&'static Tool> {
     TOOLS.iter().find(|t| t.feature == feature)
 }
 
+/// 도구 창인지 (화면 모드마다 자리를 따로 둔다).
+pub fn is_tool(feature: &str) -> bool {
+    TOOLS.iter().any(|t| t.feature.0 == feature)
+}
+
 struct Entry {
     window: WindowId,
     frame: Option<Rc<dyn Frame>>,
@@ -377,8 +382,7 @@ fn resolve(
         .then(|| overlay::fixed_position(cx, key))
         .flatten();
     let rect = at(fixed.unwrap_or_else(|| {
-        AppSettings::try_get(cx)
-            .and_then(|s| s.positions.get(key).copied())
+        overlay::saved_position(cx, key)
             .unwrap_or_else(|| {
                 let px = |v: i32| (v as f32 * scale).round() as i32;
                 RelativePosition::new(GameCorner::TopRight, px(tool.offset_x), px(OFFSET_Y))
@@ -538,7 +542,8 @@ impl Tracker {
             return;
         };
         cx.default_global::<ToolWindows>().last_game = Some(game);
-        if self.settling.is_some() || !self.normal() {
+        // 화면 모드가 바뀌는 동안은 옮기지 않는다 (기존 `skipPositionSync`).
+        if self.settling.is_some() || !self.normal() || overlay::mode_transitioning(cx) {
             return;
         }
         let Some(now) = self.frame.as_ref().and_then(|f| f.bounds()) else {

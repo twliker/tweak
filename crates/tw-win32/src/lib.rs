@@ -72,7 +72,10 @@ pub use process::{is_packaged, running_process_names, wait_for_exit};
 #[cfg(windows)]
 pub use registry::{UninstallKey, delete_run_entry, run_entries, set_run_entry, uninstall_keys};
 #[cfg(windows)]
-pub use screen::{cursor_position, left_button_down, monitor_scale, on_screen, work_area};
+pub use screen::{
+    cursor_position, has_caption, left_button_down, monitor_bounds, monitor_scale, on_screen,
+    work_area,
+};
 #[cfg(windows)]
 pub use session::{network_online, session_locked};
 #[cfg(windows)]

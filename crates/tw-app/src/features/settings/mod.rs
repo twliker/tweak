@@ -958,7 +958,10 @@ impl SettingsView {
     fn reset_positions(&mut self, cx: &mut Context<Self>) {
         // 따라가기를 끈 동안의 화면 위치도 지운다 (기본 위치로 돌아간 뒤 그 자리에 머문다).
         let _ = DeviceSettings::set(cx, tw_core::app_behavior::FIXED_POSITIONS_KEY, None);
-        AppSettings::update(cx, |s| s.positions.clear());
+        AppSettings::update(cx, |s| {
+            s.positions.clear();
+            s.fullscreen_positions.clear();
+        });
         self.message = Some((
             "오버레이와 도구 창 위치를 기본 위치로 되돌렸습니다.".into(),
             false,

@@ -15,6 +15,7 @@
 //! - `Movable` 창이 어느 화면에도 걸치지 않으면(모니터를 뺐을 때 등) 게임 창 화면 가운데로 되돌리고 저장한다.
 
 use gpui_kit::*;
+use tw_core::game_mode::WindowMode;
 use tw_core::notification_layout::Group;
 use tw_core::{
     GameEvent, GameWindow, HudAnchor, Rect, RelativePosition, SNAP_DISTANCE, Size, place_hud, snap,
@@ -91,15 +92,52 @@ fn target_rect(spec: &OverlaySpec, size: Size, game: Rect, scale: f32, cx: &App)
             {
                 return Rect::new(x, y, size.width, size.height);
             }
-            let position = AppSettings::get(cx)
-                .positions
-                .get(spec.feature.0)
-                .copied()
-                .unwrap_or(default);
+            let position = saved_position(cx, spec.feature.0).unwrap_or(default);
             let (x, y) = position.to_screen(game);
             Rect::new(x, y, size.width, size.height)
         }
     }
+}
+
+/// 게임 화면 모드마다 자리를 따로 두는 창: 기존 앱의 보조 창(`windowedFullscreenPositions` 대상).
+/// 게임 화면 안의 HUD는 모드와 관계없이 한 자리를 쓴다.
+const PER_MODE_WINDOWS: [&str; 5] = [
+    crate::features::chat_overlay::MAIN_ID.0,
+    crate::features::chat_overlay::SUB1_ID.0,
+    crate::features::chat_overlay::SUB2_ID.0,
+    crate::features::browser_overlay::ID.0,
+    crate::features::pinned_note::HUD_ID.0,
+];
+
+/// 화면 모드마다 자리를 따로 두는 창인지.
+pub fn per_mode(feature: &str) -> bool {
+    PER_MODE_WINDOWS.contains(&feature) || crate::tool_window::is_tool(feature)
+}
+
+/// 이 창의 자리를 어느 화면 모드 목록에 두는지.
+pub fn position_mode(cx: &App, feature: &str) -> WindowMode {
+    if per_mode(feature) {
+        cx.try_global::<crate::game_model::GameModelHandle>()
+            .map(|m| m.0.read(cx).mode)
+            .unwrap_or_default()
+    } else {
+        WindowMode::Windowed
+    }
+}
+
+/// 지금 화면 모드에서 저장해 둔 자리.
+pub fn saved_position(cx: &App, feature: &str) -> Option<RelativePosition> {
+    let mode = position_mode(cx, feature);
+    AppSettings::try_get(cx)?
+        .positions_for(mode)
+        .get(feature)
+        .copied()
+}
+
+/// 게임 화면 모드가 바뀌는 중인지 (보조 창을 옮기지 않는다).
+pub fn mode_transitioning(cx: &App) -> bool {
+    cx.try_global::<crate::game_model::GameModelHandle>()
+        .is_some_and(|m| m.0.read(cx).mode_transitioning)
 }
 
 /// 설정에서 크기를 읽는 오버레이 (논리 픽셀 너비·높이). 이 PC 설정이 바뀌면 다시 읽어 창 크기를 맞춘다.
@@ -159,9 +197,11 @@ pub fn save_position(
         save_fixed_position(cx, feature, rect.x, rect.y);
     }
     let position = RelativePosition::from_screen(corner, game, rect.x, rect.y);
-    if AppSettings::try_get(cx).is_some_and(|s| s.positions.get(feature) != Some(&position)) {
+    if saved_position(cx, feature) != Some(position) && AppSettings::try_get(cx).is_some() {
+        let mode = position_mode(cx, feature);
         AppSettings::update(cx, |s| {
-            s.positions.insert(feature.to_string(), position);
+            s.positions_for_mut(mode)
+                .insert(feature.to_string(), position);
         });
     }
 }
@@ -333,7 +373,8 @@ impl<V: Render> OverlayFrame<V> {
             self.hide();
             return;
         }
-        if self.drag.is_some() {
+        // 화면 모드가 바뀌는 동안은 옮기지 않는다 (기존 `skipPositionSync`).
+        if self.drag.is_some() || mode_transitioning(cx) {
             return;
         }
         let mut target = target_rect(
@@ -495,6 +536,53 @@ mod tests {
     use super::{ClickMode, OverlayPlacement, OverlaySpec, target_rect};
     use crate::device_settings::DeviceSettings;
     use crate::feature::FeatureId;
+
+    #[gpui_kit::test]
+    fn fullscreen_keeps_its_own_window_positions(cx: &mut TestAppContext) {
+        use tw_core::game_mode::WindowMode;
+        use tw_core::{GameCorner, RelativePosition};
+
+        use crate::app_settings::AppSettings;
+        use crate::features::{chat_overlay, xp_widget};
+        cx.update(|cx| {
+            crate::game_model::GameModel::init(cx);
+            AppSettings::init(
+                Box::new(crate::app_settings::memory::MemorySettings::default()),
+                cx,
+            );
+            let at = |x| RelativePosition::new(GameCorner::TopRight, x, 0);
+            AppSettings::update(cx, |s| {
+                s.positions.insert(chat_overlay::MAIN_ID.0.into(), at(-1));
+                s.positions.insert(xp_widget::ID.0.into(), at(-2));
+                s.fullscreen_positions
+                    .insert(chat_overlay::MAIN_ID.0.into(), at(-3));
+            });
+            let main = chat_overlay::MAIN_ID.0;
+            assert_eq!(super::saved_position(cx, main), Some(at(-1)));
+            crate::game_model::GameModel::global(cx).update(cx, |m, _| {
+                m.mode = WindowMode::Fullscreen;
+            });
+            // 보조 창은 전체화면 자리, 게임 화면 안 HUD는 한 자리
+            assert_eq!(super::saved_position(cx, main), Some(at(-3)));
+            assert_eq!(super::saved_position(cx, xp_widget::ID.0), Some(at(-2)));
+            assert_eq!(super::saved_position(cx, "diary"), None);
+            // 전체화면에서 옮기면 전체화면 목록에만 저장한다.
+            let game = Rect::new(0, 0, 1920, 1080);
+            super::save_position(
+                cx,
+                "diary",
+                GameCorner::TopRight,
+                game,
+                Rect::new(1500, 40, 10, 10),
+            );
+            assert!(
+                AppSettings::get(cx)
+                    .fullscreen_positions
+                    .contains_key("diary")
+            );
+            assert!(!AppSettings::get(cx).positions.contains_key("diary"));
+        });
+    }
 
     #[gpui_kit::test]
     fn notification_overlays_use_the_chosen_place(cx: &mut TestAppContext) {

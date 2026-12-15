@@ -10,8 +10,10 @@ use crate::position::RelativePosition;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
-    /// 기능 id → 사용자가 옮겨 둔 오버레이 위치
+    /// 기능 id → 사용자가 옮겨 둔 오버레이 위치 (창모드)
     pub positions: BTreeMap<String, RelativePosition>,
+    /// 창모드 전체화면에서의 위치 (기존 `windowedFullscreenPositions`)
+    pub fullscreen_positions: BTreeMap<String, RelativePosition>,
     /// 동작별 단축키 (순서 = 등록 순서)
     pub hotkeys: Vec<(HotkeyAction, KeyChord)>,
 }
@@ -20,7 +22,31 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             positions: BTreeMap::new(),
+            fullscreen_positions: BTreeMap::new(),
             hotkeys: default_bindings(),
+        }
+    }
+}
+
+impl Settings {
+    /// 게임 화면 모드의 위치 목록
+    pub fn positions_for(
+        &self,
+        mode: crate::game_mode::WindowMode,
+    ) -> &BTreeMap<String, RelativePosition> {
+        match mode {
+            crate::game_mode::WindowMode::Windowed => &self.positions,
+            crate::game_mode::WindowMode::Fullscreen => &self.fullscreen_positions,
+        }
+    }
+
+    pub fn positions_for_mut(
+        &mut self,
+        mode: crate::game_mode::WindowMode,
+    ) -> &mut BTreeMap<String, RelativePosition> {
+        match mode {
+            crate::game_mode::WindowMode::Windowed => &mut self.positions,
+            crate::game_mode::WindowMode::Fullscreen => &mut self.fullscreen_positions,
         }
     }
 }

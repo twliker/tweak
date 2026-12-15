@@ -208,6 +208,9 @@ fn main() {
                     applied_hotkeys: Vec::new(),
                     focused: false,
                     foreground_size: Default::default(),
+                    mode: Default::default(),
+                    active_mode: None,
+                    epoch: std::time::Instant::now(),
                 },
                 cx,
             );

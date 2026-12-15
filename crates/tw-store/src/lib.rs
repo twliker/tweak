@@ -170,6 +170,8 @@ struct SettingsFile {
     version: u32,
     #[serde(default)]
     positions: BTreeMap<String, PositionDto>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    fullscreen_positions: BTreeMap<String, PositionDto>,
     #[serde(default)]
     hotkeys: BTreeMap<String, String>,
 }
@@ -185,24 +187,8 @@ impl SettingsFile {
     fn from_settings(s: &Settings) -> Self {
         Self {
             version: FORMAT_VERSION,
-            positions: s
-                .positions
-                .iter()
-                .map(|(id, p)| {
-                    let corner = match p.corner {
-                        GameCorner::TopLeft => "top_left",
-                        GameCorner::TopRight => "top_right",
-                        GameCorner::BottomLeft => "bottom_left",
-                        GameCorner::BottomRight => "bottom_right",
-                    };
-                    let dto = PositionDto {
-                        corner: corner.into(),
-                        x: p.offset_x,
-                        y: p.offset_y,
-                    };
-                    (id.clone(), dto)
-                })
-                .collect(),
+            positions: to_dtos(&s.positions),
+            fullscreen_positions: to_dtos(&s.fullscreen_positions),
             // 단축키가 없는 동작은 빈 값으로 남겨 해제한 것을 기억한다.
             hotkeys: HotkeyAction::ALL
                 .iter()
@@ -218,20 +204,8 @@ impl SettingsFile {
     }
 
     fn into_settings(self) -> Settings {
-        let positions = self
-            .positions
-            .into_iter()
-            .filter_map(|(id, p)| {
-                let corner = match p.corner.as_str() {
-                    "top_left" => GameCorner::TopLeft,
-                    "top_right" => GameCorner::TopRight,
-                    "bottom_left" => GameCorner::BottomLeft,
-                    "bottom_right" => GameCorner::BottomRight,
-                    _ => return None,
-                };
-                Some((id, RelativePosition::new(corner, p.x, p.y)))
-            })
-            .collect();
+        let positions = from_dtos(self.positions);
+        let fullscreen_positions = from_dtos(self.fullscreen_positions);
 
         // 저장된 조합 중 유효하고 서로 겹치지 않는 것만 쓰고, 빠진 동작은 기본값으로 채운다.
         // 빈 값은 사용자가 해제한 것이므로 그대로 둔다.
@@ -254,8 +228,48 @@ impl SettingsFile {
                 hotkeys.push((action, chord));
             }
         }
-        Settings { positions, hotkeys }
+        Settings {
+            positions,
+            fullscreen_positions,
+            hotkeys,
+        }
     }
+}
+
+fn to_dtos(positions: &BTreeMap<String, RelativePosition>) -> BTreeMap<String, PositionDto> {
+    positions
+        .iter()
+        .map(|(id, p)| {
+            let corner = match p.corner {
+                GameCorner::TopLeft => "top_left",
+                GameCorner::TopRight => "top_right",
+                GameCorner::BottomLeft => "bottom_left",
+                GameCorner::BottomRight => "bottom_right",
+            };
+            let dto = PositionDto {
+                corner: corner.into(),
+                x: p.offset_x,
+                y: p.offset_y,
+            };
+            (id.clone(), dto)
+        })
+        .collect()
+}
+
+fn from_dtos(positions: BTreeMap<String, PositionDto>) -> BTreeMap<String, RelativePosition> {
+    positions
+        .into_iter()
+        .filter_map(|(id, p)| {
+            let corner = match p.corner.as_str() {
+                "top_left" => GameCorner::TopLeft,
+                "top_right" => GameCorner::TopRight,
+                "bottom_left" => GameCorner::BottomLeft,
+                "bottom_right" => GameCorner::BottomRight,
+                _ => return None,
+            };
+            Some((id, RelativePosition::new(corner, p.x, p.y)))
+        })
+        .collect()
 }
 
 #[cfg(test)]

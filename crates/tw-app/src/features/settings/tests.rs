@@ -1349,6 +1349,7 @@ fn shares_settings_by_file(cx: &mut TestAppContext) {
             keys,
             [
                 "positions",
+                "windowedFullscreenPositions",
                 "fixedWindowPositions",
                 "xpWidgetPos",
                 "essenceAlertEnabled",
@@ -1374,8 +1375,10 @@ fn shares_settings_by_file(cx: &mut TestAppContext) {
             p[chat_overlay::MAIN_ID.0],
             RelativePosition::new(GameCorner::TopRight, -300, 10)
         );
+        // 전체화면 위치는 전체화면 목록에 따로 둔다 (기존 `windowedFullscreenPositions`).
+        assert!(!p.contains_key("diary"));
         assert_eq!(
-            p["diary"],
+            AppSettings::get(cx).fullscreen_positions["diary"],
             RelativePosition::new(GameCorner::TopRight, -700, 30)
         );
         let xp = p[xp_widget::ID.0];
