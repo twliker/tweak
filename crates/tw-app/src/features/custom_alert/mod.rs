@@ -145,7 +145,7 @@ pub struct CustomAlertView {
     pub sounds: Vec<SoundItem>,
     /// 편집 중이면 (고치는 알림 아이디, 값)
     pub form: Option<(Option<String>, Draft)>,
-    pub time: Entity<InputState>,
+    pub time: Entity<gpui_kit::component::time_field::TimeFieldState>,
     pub minute: Entity<InputState>,
     pub message_input: Entity<InputState>,
     pub form_volume: Entity<SliderState>,
@@ -163,7 +163,7 @@ impl CustomAlertView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         crate::exit_guard::watch(ID, "사용자 지정 알림", cx);
         profile_switch::watch(ID, "사용자 지정 알림", window, cx);
-        let time = cx.new(|cx| InputState::new(window, cx).placeholder("09:00"));
+        let time = crate::widgets::date_time::time_state(window, cx);
         let minute = cx.new(|cx| InputState::new(window, cx).placeholder("0"));
         let message_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("예: 일일퀘스트 시작!"));
@@ -232,6 +232,10 @@ impl CustomAlertView {
             _subscriptions: subscriptions,
         };
         view.load(cx);
+        // 개발용 화면 확인: `TWEAK_DIALOG=add`면 추가 칸을 연 채로 시작한다.
+        if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("add") {
+            view.open_add(window, cx);
+        }
         view
     }
 
@@ -331,7 +335,7 @@ impl CustomAlertView {
             draft.minute.clone(),
             draft.message.clone(),
         );
-        self.time.update(cx, |s, cx| s.set_value(time, window, cx));
+        crate::widgets::date_time::set_time_text(&self.time, &time, window, cx);
         self.minute
             .update(cx, |s, cx| s.set_value(minute, window, cx));
         self.message_input
@@ -387,7 +391,7 @@ impl CustomAlertView {
         let Some((edit, mut draft)) = self.form.clone() else {
             return;
         };
-        draft.time = self.time.read(cx).value().to_string();
+        draft.time = crate::widgets::date_time::time_text(&self.time, cx);
         draft.minute = self.minute.read(cx).value().to_string();
         draft.message = self.message_input.read(cx).value().to_string();
         let fields = match draft.validate() {

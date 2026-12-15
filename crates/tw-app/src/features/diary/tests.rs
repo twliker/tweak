@@ -331,6 +331,19 @@ fn set_text(
         .unwrap();
 }
 
+fn set_date(
+    handle: WindowHandle<DiaryView>,
+    cx: &mut TestAppContext,
+    pick: impl Fn(&DiaryView) -> Entity<gpui_kit::component::date_picker::DatePickerState>,
+    text: &str,
+) {
+    handle
+        .update(cx, |view, window, cx| {
+            crate::widgets::date_time::set_date_text(&pick(view), text, window, cx);
+        })
+        .unwrap();
+}
+
 #[gpui_kit::test]
 fn exports_checked_range_to_html(cx: &mut TestAppContext) {
     setup(cx);
@@ -345,8 +358,14 @@ fn exports_checked_range_to_html(cx: &mut TestAppContext) {
     .unwrap();
     view.read_with(cx, |v, cx| {
         let d = v.export.as_ref().unwrap();
-        assert_eq!(d.start.read(cx).value().to_string(), "2026-12-01");
-        assert_eq!(d.end.read(cx).value().to_string(), "2026-12-05");
+        assert_eq!(
+            crate::widgets::date_time::date_text(&d.start, cx),
+            "2026-12-01"
+        );
+        assert_eq!(
+            crate::widgets::date_time::date_text(&d.end, cx),
+            "2026-12-05"
+        );
         assert!(v.export_ready(cx).is_none());
     });
 
@@ -381,7 +400,7 @@ fn exports_checked_range_to_html(cx: &mut TestAppContext) {
     });
 
     // 기간을 바꾸면 다시 확인해야 저장할 수 있다.
-    set_text(
+    set_date(
         handle,
         cx,
         |v| v.export.as_ref().unwrap().end.clone(),
@@ -410,7 +429,7 @@ fn exports_checked_range_to_html(cx: &mut TestAppContext) {
     std::fs::remove_dir_all(&root).unwrap();
 
     // 잘못된 기간
-    set_text(
+    set_date(
         handle,
         cx,
         |v| v.export.as_ref().unwrap().start.clone(),

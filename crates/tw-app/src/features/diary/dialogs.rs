@@ -7,9 +7,10 @@
 //! - 이전 프로필 정리: 프로필 기능을 쓸 때 조회 범위 줄에 버튼이 있다. 목록에서 "무시하기" → "미배정으로 옮기기"
 //!   두 번 눌러야 옮긴다. 옮기면 조회 범위를 미배정 기록으로 바꿔 다시 읽는다.
 
+use crate::widgets::date_time;
+use gpui_kit::component::date_picker::DatePickerState;
 use std::path::Path;
 
-use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::diary_export::{self, ExportSnapshot};
@@ -21,8 +22,8 @@ use super::{DiaryView, Scope};
 use crate::theme::{alpha, tw};
 
 pub struct ExportDialog {
-    pub start: Entity<InputState>,
-    pub end: Entity<InputState>,
+    pub start: Entity<DatePickerState>,
+    pub end: Entity<DatePickerState>,
     /// 확인한 (시작, 끝, 조회 범위, 자료)
     pub checked: Option<(String, String, Scope, ExportSnapshot)>,
     /// (문구, 오류)
@@ -56,16 +57,9 @@ impl DiaryView {
         }
         let first = format!("{}01", &self.today[..8]);
         let today = self.today.clone();
-        let input = |value: String, window: &mut Window, cx: &mut Context<Self>| {
-            cx.new(|cx| {
-                InputState::new(window, cx)
-                    .placeholder("YYYY-MM-DD")
-                    .default_value(value)
-            })
-        };
         self.export = Some(ExportDialog {
-            start: input(first, window, cx),
-            end: input(today, window, cx),
+            start: date_time::date_state(&first, window, cx),
+            end: date_time::date_state(&today, window, cx),
             checked: None,
             status: None,
             task: None,
@@ -81,8 +75,8 @@ impl DiaryView {
     fn export_range(&self, cx: &App) -> Option<(String, String)> {
         let d = self.export.as_ref()?;
         Some((
-            d.start.read(cx).value().trim().to_string(),
-            d.end.read(cx).value().trim().to_string(),
+            date_time::date_text(&d.start, cx),
+            date_time::date_text(&d.end, cx),
         ))
     }
 
@@ -312,7 +306,7 @@ pub fn render_export(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<An
         .scope_label(cx)
         .unwrap_or_else(|| "전체 기록".to_string());
     let ready = view.export_ready(cx).is_some();
-    let field = |label: &'static str, id: &'static str, input: &Entity<InputState>| {
+    let field = |label: &'static str, id: &'static str, input: &Entity<DatePickerState>| {
         div()
             .id(id)
             .flex_1()
@@ -320,7 +314,7 @@ pub fn render_export(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<An
             .flex_col()
             .gap(px(4.))
             .child(note(label))
-            .child(Input::new(input))
+            .child(date_time::date_field(input))
             .test_support()
     };
     let save = div()

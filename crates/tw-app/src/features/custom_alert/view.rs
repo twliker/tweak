@@ -61,6 +61,20 @@ fn field_label(name: &str, text: &'static str) -> Div {
         .child(text)
 }
 
+/// 시각 칸 (원본 `input[type="time"]`)
+fn time_box(state: &Entity<gpui_kit::component::time_field::TimeFieldState>) -> Div {
+    div()
+        .h(px(40.))
+        .px(px(8.))
+        .flex()
+        .items_center()
+        .rounded(px(12.))
+        .bg(alpha(tw::BLACK, 0.4))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.1))
+        .child(crate::widgets::date_time::time_field(state))
+}
+
 fn input_box(input: &Entity<InputState>) -> Div {
     div()
         .h(px(40.))
@@ -202,7 +216,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
     let when_input = match draft.kind {
         Kind::Daily => column(
             field_label("clock", "목표 시각 (HH:MM)"),
-            input_box(&view.time),
+            time_box(&view.time),
         ),
         Kind::Hourly => column(field_label("clock", "매시 몇 분"), input_box(&view.minute)),
     };

@@ -143,8 +143,13 @@ fn fill(
 ) {
     let text = text.to_string();
     cx.update_window(h, |_, window, cx| {
+        if which == "time" {
+            let state = view.read(cx).time.clone();
+            crate::widgets::date_time::set_time_text(&state, &text, window, cx);
+            window.render_frame(cx);
+            return;
+        }
         let input = match which {
-            "time" => view.read(cx).time.clone(),
             "minute" => view.read(cx).minute.clone(),
             _ => view.read(cx).message_input.clone(),
         };
@@ -299,7 +304,7 @@ fn edits_keeping_unknown_fields(cx: &mut TestAppContext) {
         view.read_with(cx, |v, cx| (
             v.form.as_ref().and_then(|(id, _)| id.clone()),
             v.message_input.read(cx).value().to_string(),
-            v.time.read(cx).value().to_string()
+            crate::widgets::date_time::time_text(&v.time, cx)
         )),
         (Some("a".into()), "일퀘".into(), "09:00".into())
     );
