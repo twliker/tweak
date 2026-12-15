@@ -323,7 +323,7 @@ const FOCUS_RESTORE_DELAY: Duration = Duration::from_millis(100);
 fn schedule_game_focus(cx: &mut App) {
     cx.spawn(async move |cx| {
         cx.background_executor().timer(FOCUS_RESTORE_DELAY).await;
-        let _ = cx.update(|cx| {
+        cx.update(|cx| {
             if cx.has_global::<crate::commands::QuitRequested>() || crate::all_windows::hidden(cx) {
                 return;
             }
