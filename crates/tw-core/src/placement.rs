@@ -29,6 +29,11 @@ pub enum HudAnchor {
     TopCenterRatio {
         permille: i32,
     },
+    /// 오른쪽에서 `margin_x`, 세로 가운데가 위에서 게임 창 높이의 천분율인 곳 (기존 독 알림 `top: 66.6%`)
+    RightCenterRatio {
+        margin_x: i32,
+        permille: i32,
+    },
     /// 가로 가운데에서 `shift_x`만큼 옮긴 위치. 위(`top`) 또는 아래에서 `margin_y` (Dock·Dock 메뉴)
     CenterShift {
         top: bool,
@@ -69,6 +74,10 @@ impl HudAnchor {
                 margin_y: s(margin_y),
             },
             HudAnchor::TopCenterRatio { permille } => HudAnchor::TopCenterRatio { permille },
+            HudAnchor::RightCenterRatio { margin_x, permille } => HudAnchor::RightCenterRatio {
+                margin_x: s(margin_x),
+                permille,
+            },
             HudAnchor::CenterShift {
                 top,
                 shift_x,
@@ -110,6 +119,10 @@ pub fn place_hud(game: Rect, hud: Size, anchor: HudAnchor) -> Rect {
         HudAnchor::TopCenterRatio { permille } => (
             game.x + (game.width - hud.width) / 2,
             game.y + game.height * permille / 1000,
+        ),
+        HudAnchor::RightCenterRatio { margin_x, permille } => (
+            game.right() - margin_x - hud.width,
+            game.y + game.height * permille / 1000 - hud.height / 2,
         ),
         HudAnchor::CenterShift {
             top,
@@ -182,6 +195,21 @@ mod tests {
         // 기존 가운데 알림: 위에서 32%
         let r = place_hud(GAME, HUD, HudAnchor::TopCenterRatio { permille: 320 });
         assert_eq!(r, Rect::new(100 + 490, 50 + 230, 300, 120));
+    }
+
+    #[test]
+    fn right_center_ratio() {
+        // 기존 독 알림: 오른쪽 31, 세로 가운데가 위에서 66.6%
+        let r = place_hud(
+            GAME,
+            HUD,
+            HudAnchor::RightCenterRatio {
+                margin_x: 31,
+                permille: 666,
+            },
+        );
+        assert_eq!(r.x, GAME.right() - 31 - 300);
+        assert_eq!(r.y, 50 + GAME.height * 666 / 1000 - 60);
     }
 
     #[test]

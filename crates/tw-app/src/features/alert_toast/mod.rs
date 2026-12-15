@@ -32,9 +32,10 @@ const SIDE_HEIGHT: f32 = 520.;
 /// 사이드바 옆 창의 위쪽 여백 (기존은 사이드바 세로 가운데)
 const SIDE_TOP: i32 = 120;
 const OVERLAY_HEIGHT: f32 = 440.;
-/// 게임 화면 오른쪽 여백 (기존 `right: 31px`)
-const OVERLAY_RIGHT: i32 = 21;
-const OVERLAY_BOTTOM: i32 = 80;
+/// 게임 화면 오른쪽 여백 (기존 `right: 31px`, 카드 폭 320을 창 폭 340에 오른쪽 맞춤)
+const OVERLAY_RIGHT: i32 = 31;
+/// 토스트 묶음의 세로 가운데 (기존 `top: 66.6%; transform: translateY(-50%)`)
+const OVERLAY_CENTER_PERMILLE: i32 = 666;
 
 /// 토스트를 띄울 곳
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,9 +126,9 @@ impl Feature for OverlayToasts {
             height: OVERLAY_HEIGHT,
             placement: OverlayPlacement::Notification(
                 Group::Toast,
-                HudAnchor::BottomRight {
+                HudAnchor::RightCenterRatio {
                     margin_x: OVERLAY_RIGHT,
-                    margin_y: OVERLAY_BOTTOM,
+                    permille: OVERLAY_CENTER_PERMILLE,
                 },
             ),
             click: ClickMode::Always,

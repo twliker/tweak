@@ -440,6 +440,7 @@ fn kills_go_to_chosen_profile(cx: &mut TestAppContext) {
         view.read_with(cx, |v, _| v.record_message.as_ref().map(|m| m.to_string())),
         Some("기록할 프로필을 선택하세요.".into())
     );
+    click(cx, h, "target-select");
     click(cx, h, ("target", 1usize));
     assert_eq!(
         s.diary.read.borrow().clone().map(|(_, f)| f),

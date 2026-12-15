@@ -158,36 +158,21 @@ fn record_target(view: &FieldBossView, cx: &mut Cx) -> Option<Div> {
     }
     let target = view.target(cx);
     let profiles = RecordingModel::global(cx).read(cx).profiles.clone();
-    let mut chips = div().flex().flex_wrap().gap(px(4.));
+    // 기존 `diary-profile-target diary-profile-compact`: 작은 카드 안에 제목과 고르기 칸
+    let mut select = crate::widgets::Select::new("target-select")
+        .height(30.)
+        .color(tw::BLUE_500)
+        .placeholder("프로필 선택");
     for (i, p) in profiles.iter().enumerate() {
-        let ok = crate::diary_target::can_record(p);
-        let on = target.as_deref() == Some(p.id.as_str());
+        if !crate::diary_target::can_record(p) {
+            continue;
+        }
         let id = p.id.clone();
-        chips = chips.child(
-            div()
-                .id(("target", i))
-                .px(px(8.))
-                .py(px(3.))
-                .rounded(px(8.))
-                .border_1()
-                .text_size(px(12.))
-                .when(on, |d| {
-                    d.bg(alpha(tw::BLUE_500, 0.2))
-                        .border_color(alpha(tw::BLUE_400, 0.5))
-                        .text_color(rgb(tw::BLUE_400))
-                })
-                .when(!on, |d| {
-                    d.border_color(alpha(tw::WHITE, 0.1))
-                        .text_color(rgb(tw::SLATE_400))
-                })
-                .when(!ok, |d| d.opacity(0.4))
-                .when(ok, |d| {
-                    d.cursor_pointer().on_click(
-                        cx.listener(move |this, _, _, cx| this.choose_target(id.clone(), cx)),
-                    )
-                })
-                .child(crate::diary_target::profile_label(&p.id, cx))
-                .test_support(),
+        select = select.option(
+            ("target", i),
+            crate::diary_target::profile_label(&p.id, cx),
+            target.as_deref() == Some(p.id.as_str()),
+            cx.listener(move |this, _, _, cx| this.choose_target(id.clone(), cx)),
         );
     }
     Some(
@@ -195,17 +180,18 @@ fn record_target(view: &FieldBossView, cx: &mut Cx) -> Option<Div> {
             .flex()
             .flex_col()
             .gap(px(4.))
+            .p(px(8.))
+            .rounded(px(10.))
+            .bg(alpha(tw::SLATE_900, 0.6))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.08))
             .child(
                 div()
                     .text_size(px(12.))
-                    .text_color(rgb(tw::SLATE_500))
-                    .child(if target.is_none() {
-                        "기록할 프로필을 선택하세요."
-                    } else {
-                        "처치를 기록할 프로필"
-                    }),
+                    .text_color(rgb(tw::SLATE_300))
+                    .child("새 수동 기록을 저장할 프로필"),
             )
-            .child(chips),
+            .child(div().text_size(px(12.)).child(select)),
     )
 }
 
