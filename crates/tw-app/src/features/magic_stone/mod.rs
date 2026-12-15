@@ -91,6 +91,9 @@ pub struct MagicStoneView {
     model: Entity<RecordingModel>,
     /// 직접 입력, 하급, 중급, 상급, 최상급
     pub counts: [Entity<InputState>; 5],
+    /// 오버레이 위치 칸 (Left·Bottom). "적용"을 눌러야 저장한다 (기존 `applyArPos`).
+    pub pos_left: Entity<InputState>,
+    pub pos_bottom: Entity<InputState>,
     pub auto_hide: i64,
     pub confirm_reset: bool,
     /// 직접 고른 일지 저장 프로필 (없으면 지금 프로필)
@@ -114,7 +117,12 @@ impl MagicStoneView {
         cx: &mut Context<Self>,
         local: Rc<dyn LocalOffset>,
     ) -> Self {
-        let counts = std::array::from_fn(|_| cx.new(|cx| InputState::new(window, cx)));
+        let counts =
+            std::array::from_fn(|_| cx.new(|cx| InputState::new(window, cx).placeholder("0")));
+        let (left, bottom) =
+            crate::settings_share::hud_position(crate::features::abandoned_hud::ID, cx);
+        let pos_left = cx.new(|cx| InputState::new(window, cx).default_value(left.to_string()));
+        let pos_bottom = cx.new(|cx| InputState::new(window, cx).default_value(bottom.to_string()));
         let mut subscriptions: Vec<Subscription> = counts
             .iter()
             .map(|s| {
@@ -141,6 +149,8 @@ impl MagicStoneView {
             local,
             model,
             counts,
+            pos_left,
+            pos_bottom,
             auto_hide,
             confirm_reset: false,
             target_choice: None,
@@ -187,6 +197,18 @@ impl MagicStoneView {
             source.save(&profile.id, key, Some(value), cx)
         })();
         self.message = result.err();
+        cx.notify();
+    }
+
+    /// 위치 칸의 값을 저장한다. 숫자로 읽지 못하면 0 (기존 `parseInt(...) || 0`).
+    pub fn apply_position(&mut self, cx: &mut Context<Self>) {
+        let left = leading_int(&self.pos_left.read(cx).value());
+        let bottom = leading_int(&self.pos_bottom.read(cx).value());
+        crate::settings_share::set_hud_position(
+            crate::features::abandoned_hud::ID,
+            (left, bottom),
+            cx,
+        );
         cx.notify();
     }
 
@@ -314,4 +336,20 @@ impl Render for MagicStoneView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         view::render(self, window, cx)
     }
+}
+
+/// 앞쪽 정수만 읽는다 (`parseInt`). 없으면 0.
+pub fn leading_int(text: &str) -> i32 {
+    let t = text.trim();
+    let (sign, digits) = match t.strip_prefix('-') {
+        Some(rest) => (-1, rest),
+        None => (1, t.strip_prefix('+').unwrap_or(t)),
+    };
+    let end = digits
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(digits.len());
+    digits[..end]
+        .parse::<i64>()
+        .map(|n| (sign * n).clamp(i32::MIN as i64, i32::MAX as i64) as i32)
+        .unwrap_or(0)
 }

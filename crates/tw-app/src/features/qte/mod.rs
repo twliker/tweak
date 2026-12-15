@@ -86,6 +86,8 @@ pub struct QteView {
     pub last_sound: Option<Sound>,
     /// 기록을 저장하지 못했을 때
     pub message: Option<String>,
+    /// 마우스 그림의 왼쪽 단추를 누른 때 (기존 `.pressed`, 0.12초 동안 눌린 모양)
+    pub pressed_at: Option<Instant>,
 }
 
 impl QteView {
@@ -101,6 +103,7 @@ impl QteView {
             frame_task: None,
             last_sound: None,
             message: None,
+            pressed_at: None,
         }
     }
 
@@ -220,6 +223,7 @@ impl QteView {
         if self.game.phase != Phase::Active {
             return;
         }
+        self.pressed_at = Some(Instant::now());
         let next = self.game.press(self.elapsed_ms(cx));
         if next != Schedule::None {
             self.frame_task = None;

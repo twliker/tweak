@@ -76,7 +76,27 @@ fn arc_path(center: Point<Pixels>, r: f32, start: f32, sweep: f32, width: f32) -
 }
 
 /// 판 그림 (바탕 고리, 안내 고리, 파란색·노란색 구간, 바늘)
-fn dial(round: Option<Round>, needle: f32) -> impl IntoElement {
+/// 바늘 (기존 `.needle`, 마우스 그림 위). 라운드 중이 아니면 흐리게.
+fn needle_layer(needle: f32, active: bool) -> impl IntoElement {
+    canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let c = bounds.center();
+            let mut b = PathBuilder::stroke(px(4. * SCALE));
+            b.move_to(at(c, 12. * SCALE, needle));
+            b.line_to(at(c, 106. * SCALE, needle));
+            if let Ok(p) = b.build() {
+                window.paint_path(p, alpha(tw::SLATE_100, if active { 1. } else { 0.35 }));
+            }
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size(px(STAGE))
+}
+
+fn dial(round: Option<Round>) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds, _, window, _| {
@@ -106,12 +126,6 @@ fn dial(round: Option<Round>, needle: f32) -> impl IntoElement {
                 ) {
                     window.paint_path(p, rgb(tw::YELLOW_400));
                 }
-            }
-            let mut b = PathBuilder::stroke(px(4. * SCALE));
-            b.move_to(at(c, 12. * SCALE, needle));
-            b.line_to(at(c, 106. * SCALE, needle));
-            if let Ok(p) = b.build() {
-                window.paint_path(p, rgb(tw::SLATE_100));
             }
         },
     )
@@ -221,12 +235,79 @@ fn hit_colors(h: Hit) -> (u32, u32) {
     }
 }
 
+/// 가운데 마우스 그림 (기존 `.mouse-core`). 왼쪽 단추가 누를 곳이다.
+fn mouse(pressed: bool, failed: bool) -> Div {
+    let left = if failed {
+        0xfb7185
+    } else if pressed {
+        0x0891b2
+    } else {
+        0x22d3ee
+    };
+    div()
+        .relative()
+        .w(px(86.))
+        .h(px(112.))
+        .flex()
+        .justify_center()
+        .rounded(px(43.))
+        .border(px(5.))
+        .border_color(rgb(0xe2e8f0))
+        .bg(alpha(0xf8fafc, 0.97))
+        .shadow(vec![
+            BoxShadow {
+                color: alpha(0x0891b2, 0.32).into(),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(7.),
+                inset: false,
+            },
+            BoxShadow {
+                color: alpha(0x22d3ee, 0.28).into(),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(25.),
+                spread_radius: px(0.),
+                inset: false,
+            },
+        ])
+        .child(
+            div()
+                .w(px(34.))
+                .h(px(37.))
+                .mt(px(3.))
+                .border_r_2()
+                .border_color(rgb(0x94a3b8))
+                .rounded_tl(px(24.))
+                .bg(rgb(left)),
+        )
+        .child(
+            div()
+                .w(px(34.))
+                .h(px(37.))
+                .mt(px(3.))
+                .rounded_tr(px(24.))
+                .bg(rgb(0xf8fafc)),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(px(37.))
+                .left(px(4.))
+                .right(px(4.))
+                .h(px(3.))
+                .bg(rgb(0x94a3b8)),
+        )
+}
+
 fn play_area(view: &QteView, cx: &mut Cx) -> Div {
     let g = &view.game;
     let hud = g.hud();
     let fever_on = g.fever_glow;
     let needle = view.needle(cx) as f32;
     let (overlay_text, overlay_style) = g.overlay.clone();
+    let pressed = view
+        .pressed_at
+        .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(120));
     let border = if g.stage_failed {
         alpha(tw::RED_500, 0.6)
     } else if g.stage_active {
@@ -242,7 +323,17 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
         .border_2()
         .border_color(border)
         .cursor_pointer()
-        .child(dial(g.round, needle))
+        .child(dial(g.round))
+        .child(
+            div()
+                .absolute()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(mouse(pressed, g.stage_failed)),
+        )
+        .child(needle_layer(needle, g.stage_active))
         .child(
             div()
                 .absolute()

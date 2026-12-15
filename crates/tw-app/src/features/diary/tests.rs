@@ -317,20 +317,6 @@ fn without_engine_shows_reason(cx: &mut TestAppContext) {
     });
 }
 
-fn set_text(
-    handle: WindowHandle<DiaryView>,
-    cx: &mut TestAppContext,
-    pick: impl Fn(&DiaryView) -> Entity<gpui_kit::component::input::InputState>,
-    text: &str,
-) {
-    let text = text.to_string();
-    handle
-        .update(cx, |view, window, cx| {
-            pick(view).update(cx, |s, cx| s.set_value(text.clone(), window, cx));
-        })
-        .unwrap();
-}
-
 fn set_date(
     handle: WindowHandle<DiaryView>,
     cx: &mut TestAppContext,

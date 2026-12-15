@@ -392,3 +392,12 @@ fn records_revenue_to_chosen_profile(cx: &mut TestAppContext) {
         "실패 뒤 다시 시도할 수 있다"
     );
 }
+
+#[test]
+fn position_reads_like_parse_int() {
+    use super::leading_int;
+    assert_eq!(leading_int("200"), 200);
+    assert_eq!(leading_int(" -15px"), -15);
+    assert_eq!(leading_int("abc"), 0);
+    assert_eq!(leading_int(""), 0);
+}

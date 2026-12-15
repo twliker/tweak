@@ -1,6 +1,6 @@
 //! 마정석 계산기 창 그리기.
 
-use gpui_kit::component::input::Input;
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::field_hud_display::{Tone, broadcast_age};
@@ -11,7 +11,7 @@ use crate::assets::asset_file;
 use crate::features::field_rows as rows;
 use crate::recording::{RecordingModel, now_ms};
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, card, icon, note, switch};
+use crate::widgets::{Select, button, card, icon, input_height, note, switch};
 use crate::window_frame::{WindowHeader, framed, header_button, window_header};
 
 type Cx<'a> = Context<'a, MagicStoneView>;
@@ -107,25 +107,72 @@ fn action(id: &'static str, name: &str, label: &'static str, color: u32) -> Stat
         .child(label)
 }
 
+/// 오버레이 위치 한 줄: `Left [  px] Bottom [  px] [적용]` (원본 그대로)
+fn position_row(view: &MagicStoneView, cx: &mut Cx) -> Div {
+    let field = |label: &'static str, state: &Entity<InputState>| {
+        div()
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_400))
+                    .child(label),
+            )
+            .child(
+                div().w(px(76.)).child(input_height(
+                    Input::new(state)
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .rounded(px(6.))
+                        .bg(rgb(tw::SLATE_800))
+                        .border_color(rgb(tw::SLATE_600))
+                        .text_right()
+                        .suffix(
+                            div()
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(tw::SLATE_500))
+                                .child("px"),
+                        ),
+                    26.,
+                )),
+            )
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(12.))
+        .child(field("Left", &view.pos_left))
+        .child(field("Bottom", &view.pos_bottom))
+        .child(
+            action("apply-pos", "check", "적용", tw::AMBER_300)
+                .on_click(cx.listener(|this, _, _, cx| this.apply_position(cx)))
+                .test_support(),
+        )
+}
+
 /// 원본의 입력 줄 (`.stone-item`)
 fn stone_row(direct: bool) -> Div {
-    let color = if direct {
-        tw::ORANGE_500
+    let (bg, border) = if direct {
+        (alpha(tw::ORANGE_500, 0.05), alpha(tw::ORANGE_500, 0.2))
     } else {
-        tw::SLATE_500
+        (alpha(tw::SLATE_800, 0.3), alpha(tw::SLATE_700, 0.5))
     };
     div()
         .flex()
         .items_center()
         .justify_between()
         .gap(px(12.))
-        .px(px(12.))
-        .py(px(8.))
+        .p(px(12.))
+        .mb(px(8.))
         .rounded(px(12.))
-        .bg(alpha(color, 0.06))
+        .bg(bg)
         .border_1()
-        .border_color(alpha(color, 0.2))
-        .when(direct, |d| d.mb(px(8.)))
+        .border_color(border)
+        .when(direct, |d| d.mb(px(16.)))
 }
 
 fn signed(n: i64) -> (String, u32) {
@@ -298,7 +345,7 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                 .mt(px(6.))
                 .text_color(rgb(tw::SLATE_300)),
         )
-        .child(rows::position(crate::features::abandoned_hud::ID, cx))
+        .child(position_row(view, cx))
         .child(
             div()
                 .flex()
@@ -377,7 +424,23 @@ fn calculator(view: &MagicStoneView, cx: &mut Cx) -> Div {
                         )
                         .child(note(*sub)),
                 )
-                .child(div().w(px(120.)).child(Input::new(&view.counts[i]))),
+                .child(
+                    // 원본 `.input-field`: 100px, 오른쪽 정렬, 14px 굵게
+                    div().w(px(100.)).child(input_height(
+                        Input::new(&view.counts[i])
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_right()
+                            .rounded(px(8.))
+                            .bg(alpha(tw::SLATE_800, 0.5))
+                            .border_color(if i == 0 {
+                                alpha(tw::ORANGE_500, 0.3)
+                            } else {
+                                rgb(tw::SLATE_700)
+                            }),
+                        38.,
+                    )),
+                ),
         );
     }
     let totals = view.totals(cx);
