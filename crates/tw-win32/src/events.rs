@@ -3,6 +3,9 @@
 //! WINEVENT_OUTOFCONTEXT 콜백과 RegisterHotKey(hwnd 없음)의 WM_HOTKEY는 등록한 스레드의
 //! 메시지 루프로 온다. 그래서 등록, 메시지 루프, 해제를 모두 같은 스레드에서 한다.
 //! drop하면 훅과 단축키를 해제하므로 다시 시작해도 콜백이 중복되지 않는다.
+//!
+//! Windows 종료·로그오프는 최상위 창에만 알려 주므로 이 스레드에 보이지 않는 창을 하나 둔다
+//! (기존 `query-session-end`·`session-end`). 끝낼 때는 앱이 저장을 마쳤다고 알릴 때까지(최대 5초) 기다린다.
 
 use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -10,12 +13,17 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
 use tw_core::{HotkeyAction, KeyChord};
+use windows::Win32::Foundation::LRESULT;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     HOT_KEY_MODIFIERS, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey,
     UnregisterHotKey,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, RegisterClassW, WINDOW_EX_STYLE, WM_ENDSESSION,
+    WM_QUERYENDSESSION, WNDCLASSW, WS_POPUP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, EVENT_OBJECT_LOCATIONCHANGE, EVENT_SYSTEM_FOREGROUND,
@@ -36,6 +44,96 @@ pub enum PlatformEvent {
     HotkeyUnavailable(HotkeyAction),
     /// 등록하지 못했던 단축키를 다시 시도해서 등록함
     HotkeyAvailable(HotkeyAction),
+    /// Windows가 종료·로그오프해도 되는지 묻는다 (지금 상태를 저장해 둔다)
+    SessionQuery,
+    /// Windows가 곧 끝난다. 저장을 마치면 [`session_end_done`]을 부른다.
+    SessionEnd,
+}
+
+/// 끝내기 전 저장을 마쳤는지 (종료 창이 기다린다)
+static SESSION_DONE: (Mutex<bool>, std::sync::Condvar) =
+    (Mutex::new(false), std::sync::Condvar::new());
+/// 저장을 기다리는 최대 시간
+const SESSION_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Windows 종료 전 저장을 마쳤다고 알린다.
+pub fn session_end_done() {
+    let (done, signal) = &SESSION_DONE;
+    if let Ok(mut d) = done.lock() {
+        *d = true;
+        signal.notify_all();
+    }
+}
+
+unsafe extern "system" fn session_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    match msg {
+        WM_QUERYENDSESSION => {
+            send(PlatformEvent::SessionQuery);
+            LRESULT(1)
+        }
+        WM_ENDSESSION if wparam.0 != 0 => {
+            let (done, signal) = &SESSION_DONE;
+            if let Ok(mut d) = done.lock() {
+                *d = false;
+            }
+            send(PlatformEvent::SessionEnd);
+            if let Ok(d) = done.lock() {
+                let _ = signal.wait_timeout_while(d, SESSION_WAIT, |d| !*d);
+            }
+            LRESULT(0)
+        }
+        _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    }
+}
+
+fn send(event: PlatformEvent) {
+    SENDER.with(|s| {
+        if let Some(tx) = s.borrow().as_ref() {
+            let _ = tx.send(event);
+        }
+    });
+}
+
+/// 시험에서 종료 알림을 직접 보내려고 기억해 둔 창
+#[cfg(test)]
+static SESSION_HWND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+/// 종료 알림을 받을 보이지 않는 최상위 창
+fn session_window() -> Option<HWND> {
+    let class = windows::core::w!("TWeakSessionWatch");
+    // SAFETY: 이 스레드에서 만들고 이 스레드에서 없앤다.
+    unsafe {
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(session_proc),
+            lpszClassName: class,
+            ..Default::default()
+        };
+        RegisterClassW(&wc);
+        CreateWindowExW(
+            WINDOW_EX_STYLE(0),
+            class,
+            windows::core::w!("TWeak"),
+            WS_POPUP,
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            None,
+            None,
+        )
+        .ok()
+        .inspect(|_h| {
+            #[cfg(test)]
+            SESSION_HWND.store(_h.0 as isize, std::sync::atomic::Ordering::SeqCst);
+        })
+    }
 }
 
 fn chord_to_win32(chord: KeyChord) -> (HOT_KEY_MODIFIERS, u32) {
@@ -215,6 +313,7 @@ fn run(
     .filter(|h| !h.is_invalid())
     .collect();
 
+    let session = session_window();
     let mut hotkeys = HotkeyTable::new(bindings, &tx);
     // hwnd 없는 타이머는 이 스레드의 메시지 큐로 WM_TIMER를 보낸다.
     let retry_timer = unsafe { SetTimer(None, 0, HOTKEY_RETRY_MS, None) };
@@ -246,6 +345,11 @@ fn run(
         let _ = KillTimer(None, retry_timer);
     }
     hotkeys.unregister_all();
+    if let Some(hwnd) = session {
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+    }
     for hook in hooks {
         unsafe {
             let _ = UnhookWinEvent(hook);
@@ -279,4 +383,50 @@ unsafe extern "system" fn win_event_proc(
             let _ = tx.send(event);
         }
     });
+}
+
+#[cfg(test)]
+mod session_tests {
+    use super::*;
+    use windows::Win32::UI::WindowsAndMessaging::SendMessageW;
+
+    #[test]
+    fn session_end_waits_for_the_app_to_save() {
+        let events = PlatformEvents::start(Vec::new());
+        let hwnd = (0..200)
+            .find_map(|_| {
+                let h = SESSION_HWND.load(std::sync::atomic::Ordering::SeqCst);
+                if h == 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                    None
+                } else {
+                    Some(h)
+                }
+            })
+            .expect("session window");
+        let send = move |msg: u32, w: usize| {
+            // SAFETY: 이 시험이 만든 창에만 보낸다.
+            unsafe { SendMessageW(HWND(hwnd as *mut _), msg, Some(WPARAM(w)), Some(LPARAM(0))) }
+        };
+        assert_eq!(send(WM_QUERYENDSESSION, 0).0, 1);
+        let wait = |want: PlatformEvent| {
+            (0..200).any(|_| {
+                let got = events.drain().any(|e| e == want);
+                if !got {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+                got
+            })
+        };
+        assert!(wait(PlatformEvent::SessionQuery));
+        // 끝낼 때는 저장을 마쳤다고 알릴 때까지 돌아오지 않는다.
+        let started = std::time::Instant::now();
+        let ender = std::thread::spawn(move || send(WM_ENDSESSION, 1));
+        assert!(wait(PlatformEvent::SessionEnd));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!ender.is_finished());
+        session_end_done();
+        ender.join().unwrap();
+        assert!(started.elapsed() < SESSION_WAIT);
+    }
 }

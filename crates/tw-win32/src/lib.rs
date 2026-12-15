@@ -48,7 +48,7 @@ pub use cursor::use_cursor_images;
 #[cfg(windows)]
 pub use dpapi::{protect, unprotect};
 #[cfg(windows)]
-pub use events::{PlatformEvent, PlatformEvents};
+pub use events::{PlatformEvent, PlatformEvents, session_end_done};
 #[cfg(windows)]
 pub use files::Win32FileIdentity;
 #[cfg(windows)]

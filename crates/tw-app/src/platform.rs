@@ -178,6 +178,17 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 }
                 cx.notify();
             }),
+            // Windows 종료·로그오프 (기존 `persistForSessionEndQuery`·`stopForSessionEnd`)
+            PlatformEvent::SessionQuery => {
+                if let Some(Err(e)) = crate::recording::with_engine(cx, |e| e.rec.checkpoint()) {
+                    eprintln!("[종료] Windows 종료 전 상태를 저장하지 못했습니다: {e}");
+                }
+            }
+            PlatformEvent::SessionEnd => {
+                crate::recording::shutdown(cx);
+                crate::scam_ai::shutdown(cx);
+                tw_win32::session_end_done();
+            }
             PlatformEvent::HotkeyAvailable(action) => model.update(cx, |m, cx| {
                 m.unavailable_hotkeys.retain(|&a| a != action);
                 cx.notify();
