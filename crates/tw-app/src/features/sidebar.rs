@@ -5,7 +5,8 @@
 //! - 맨 위 접기 단추, 분류 아이콘(숙제는 바로가기), 사용자 사이트, 시스템 메뉴, 환경 설정, 앱 종료.
 //!   접으면 접기 단추만 남는다.
 //! - 칸에 마우스를 올리면 바깥 옆에 이름 안내가, 분류에는 분류 메뉴 창이 그 칸 옆에 열린다.
-//! - 게임 창 높이만큼 길고 시스템 메뉴는 아래쪽에 붙는다.
+//! - 게임 창 높이 − 30만큼 길고 시스템 메뉴는 아래쪽에 붙는다. 분류·퀵슬롯은 가운데에서 스크롤된다
+//!   (기존 `.sidebar-scroll-area`). 게임 창이 작아도 사이드바는 게임 창 아래로 나가지 않는다.
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -58,6 +59,7 @@ impl Feature for Sidebar {
 
 pub struct SidebarView {
     board: Entity<LauncherBoard>,
+    scroll: ScrollHandle,
     _subscriptions: [Subscription; 3],
 }
 
@@ -72,6 +74,7 @@ impl SidebarView {
         ];
         Self {
             board,
+            scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         }
     }
@@ -100,7 +103,7 @@ impl Render for SidebarView {
         };
         let folded = board.sidebar_collapsed;
         let entity = self.board.clone();
-        let mut column = div()
+        let column = div()
             .size_full()
             .flex()
             .flex_col()
@@ -131,7 +134,27 @@ impl Render for SidebarView {
                             .test_support(),
                     ),
             );
-        let mut spaced = false;
+        let middle_board = self.board.clone();
+        let handle = self.scroll.clone();
+        let mut middle = div()
+            .id("sidebar-scroll")
+            .flex_1()
+            .min_h_0()
+            .w_full()
+            .flex()
+            .flex_col()
+            .items_center()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .on_scroll(move |_, _, cx| {
+                // 스크롤이 반영된 뒤 위치를 읽도록 미룬다.
+                let board = middle_board.clone();
+                let handle = handle.clone();
+                cx.defer(move |cx| {
+                    board.update(cx, |b, _| b.sidebar_scroll = f32::from(-handle.offset().y));
+                });
+            });
+        let mut bottom: Vec<AnyElement> = Vec::new();
         for (row, item) in sidebar_rows(&board).into_iter().enumerate() {
             let look = item_look(&item, &board, cx);
             let entity = self.board.clone();
@@ -150,28 +173,31 @@ impl Render for SidebarView {
                     16.,
                 ),
             };
-            // 시스템 메뉴부터는 아래쪽에 붙인다.
-            if !spaced && matches!(item, LauncherItem::System(_)) {
-                spaced = true;
-                column = column.child(div().flex_1());
+            let at_bottom = super::launcher_view::is_bottom(&item);
+            let cell = div()
+                .h(px(sidebar_row_height(&item)))
+                .flex_none()
+                .flex()
+                .items_center()
+                .when(matches!(item, LauncherItem::QuickSlot(0)), |el| {
+                    el.mt(px(SIDEBAR_SLOT_GAP))
+                })
+                .child(
+                    button
+                        .on_hover(hover)
+                        .on_click(move |_, _, cx| activate(&item, entity.clone(), cx))
+                        .test_support(),
+                );
+            // 시스템 메뉴부터는 아래쪽에 고정한다.
+            if at_bottom {
+                bottom.push(cell.into_any_element());
+            } else {
+                middle = middle.child(cell);
             }
-            column = column.child(
-                div()
-                    .h(px(sidebar_row_height(&item)))
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .when(matches!(item, LauncherItem::QuickSlot(0)), |el| {
-                        el.mt(px(SIDEBAR_SLOT_GAP))
-                    })
-                    .child(
-                        button
-                            .on_hover(hover)
-                            .on_click(move |_, _, cx| activate(&item, entity.clone(), cx))
-                            .test_support(),
-                    ),
-            );
         }
-        column.child(div().h(px(SIDEBAR_END)).flex_none())
+        column
+            .child(middle)
+            .children(bottom)
+            .child(div().h(px(SIDEBAR_END)).flex_none())
     }
 }

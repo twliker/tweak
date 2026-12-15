@@ -201,6 +201,7 @@ fn main() {
                     events: tw_win32::PlatformEvents::start(Vec::new()),
                     applied_hotkeys: Vec::new(),
                     focused: false,
+                    foreground_size: Default::default(),
                 },
                 cx,
             );

@@ -72,7 +72,7 @@ pub mod word_alarm;
 pub mod xp_display;
 pub mod zorder;
 
-pub use game::{GameWindow, GameWindowId, GameWindowLocator, is_game_window};
+pub use game::{ForegroundSize, GameWindow, GameWindowId, GameWindowLocator, is_game_window};
 pub use geometry::{Rect, Size};
 pub use hotkey::{
     BindingError, HotkeyAction, KeyChord, active_bindings, default_bindings, rebind, unbind,

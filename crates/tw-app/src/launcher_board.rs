@@ -39,6 +39,8 @@ pub struct LauncherBoard {
     pub reopen: bool,
     /// 동기화 상태 표시 (연결했을 때만)
     pub cloud: Option<Presentation>,
+    /// 사이드바 가운데 메뉴를 내린 만큼(px). 메뉴 창·이름 안내를 그 칸 옆에 맞추려고 둔다.
+    pub sidebar_scroll: f32,
 }
 
 impl LauncherBoard {

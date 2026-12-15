@@ -32,6 +32,8 @@ pub struct Platform {
     pub applied_hotkeys: Vec<(HotkeyAction, KeyChord)>,
     /// 게임 창이나 TWeak 창이 앞에 있는지 (단축키는 이때만 등록한다)
     pub focused: bool,
+    /// 게임이 앞에 없을 때 쓸 마지막 앞쪽 크기
+    pub foreground_size: tw_core::ForegroundSize,
 }
 
 /// 앞에 있는 창이 게임 창이나 TWeak 창인지 (기존 `isGameOrAppForeground`).
@@ -142,7 +144,22 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
 
     for signal in signals {
         if let Some(event) = platform.tracker.handle(signal) {
-            let game = platform.tracker.current();
+            let fg = platform.zorder.native().foreground();
+            let game = platform
+                .tracker
+                .current()
+                .map(|g| platform.foreground_size.resolve(g, fg != 0 && g.id.0 == fg));
+            let event = match (event, game) {
+                (GameEvent::Found(_), Some(g)) => GameEvent::Found(g),
+                (GameEvent::Moved(_), Some(g)) => GameEvent::Moved(g),
+                (GameEvent::Minimized(_), Some(g)) => GameEvent::Minimized(g),
+                (GameEvent::Restored(_), Some(g)) => GameEvent::Restored(g),
+                (GameEvent::Lost, _) => {
+                    platform.foreground_size.reset();
+                    GameEvent::Lost
+                }
+                (event, None) => event,
+            };
             model.update(cx, |m, cx| {
                 m.game = game;
                 if matches!(event, GameEvent::Moved(_)) {

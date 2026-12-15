@@ -600,7 +600,7 @@ pub fn sidebar_rows(board: &LauncherBoard) -> Vec<LauncherItem> {
     with_cloud(top.into_iter().chain(slots).chain(bottom).collect(), board)
 }
 
-fn is_bottom(item: &LauncherItem) -> bool {
+pub fn is_bottom(item: &LauncherItem) -> bool {
     matches!(
         item,
         LauncherItem::System(_)
@@ -623,24 +623,27 @@ fn rows_height(rows: &[LauncherItem]) -> f32 {
     rows.iter().map(sidebar_row_height).sum()
 }
 
-/// 사이드바 창 크기: 게임 창 높이에 맞추되 칸이 잘리지 않게 한다.
+/// 사이드바 창 크기: 게임 창 높이 − 30 (기존 `calculateSidebarBounds`). 칸이 다 들어가지 않으면
+/// 가운데 메뉴가 스크롤된다. 게임 창이 없을 때만 칸이 다 들어가는 높이로 둔다.
 pub fn sidebar_size(cx: &App) -> (f32, f32) {
     let board = LauncherBoard::global(cx).read(cx);
-    let game = GameModel::global(cx).read(cx).game.map_or(0., |g| {
-        g.bounds.height as f32 / tw_win32::monitor_scale(g.bounds) - SIDEBAR_TOP as f32
-    });
+    let game = GameModel::global(cx)
+        .read(cx)
+        .game
+        .map(|g| g.bounds.height as f32 / tw_win32::monitor_scale(g.bounds) - SIDEBAR_TOP as f32);
     let width = if board.sidebar_collapsed {
         SIDEBAR_FOLDED
     } else {
         SIDEBAR_WIDTH
     };
     let least = SIDEBAR_TOGGLE + SIDEBAR_SLOT_GAP + rows_height(&sidebar_rows(board)) + SIDEBAR_END;
-    (width, game.max(least).round())
+    (width, game.unwrap_or(least).max(1.).round())
 }
 
 /// 사이드바 `row`번째 칸(접기 단추 다음부터 0) 가운데의 게임 창 위쪽 기준 높이.
 /// 시스템 메뉴는 아래쪽에 붙으므로 사이드바 높이가 필요하다.
-fn sidebar_row_center(rows: &[LauncherItem], row: usize, height: f32) -> f32 {
+/// 위쪽 칸은 가운데 메뉴를 내린 만큼(`scroll`) 올라간다.
+fn sidebar_row_center(rows: &[LauncherItem], row: usize, height: f32, scroll: f32) -> f32 {
     let Some(item) = rows.get(row) else {
         return SIDEBAR_TOP as f32;
     };
@@ -650,6 +653,7 @@ fn sidebar_row_center(rows: &[LauncherItem], row: usize, height: f32) -> f32 {
     } else {
         let slot = matches!(item, LauncherItem::QuickSlot(_));
         SIDEBAR_TOGGLE + rows_height(&rows[..row]) + if slot { SIDEBAR_SLOT_GAP } else { 0. } + half
+            - scroll
     };
     SIDEBAR_TOP as f32 + y
 }
@@ -708,7 +712,7 @@ pub fn flyout_anchor(board: &LauncherBoard, category: &str, height: f32) -> Opti
         let rows = sidebar_rows(board);
         let row = rows.iter().position(is_it)?;
         // 분류 칸은 위쪽에 있어서 사이드바 높이와 상관없다.
-        let top = sidebar_row_center(&rows, row, 0.) - height / 2.;
+        let top = sidebar_row_center(&rows, row, 0., board.sidebar_scroll) - height / 2.;
         Some(HudAnchor::Beside {
             left: mode == LauncherMode::SidebarLeft,
             gap_x: 44,
@@ -731,7 +735,12 @@ pub fn hint_anchor(board: &LauncherBoard, index: usize, sidebar_height: f32) -> 
             margin_y: edge + 6,
         }
     } else {
-        let center = sidebar_row_center(&sidebar_rows(board), index, sidebar_height);
+        let center = sidebar_row_center(
+            &sidebar_rows(board),
+            index,
+            sidebar_height,
+            board.sidebar_scroll,
+        );
         HudAnchor::Beside {
             left: mode == LauncherMode::SidebarLeft,
             gap_x: 42,
@@ -857,6 +866,25 @@ mod tests {
                 top: 30 + 800 - 32 - 14
             }
         );
+        // 가운데 메뉴를 내리면 위쪽 칸의 메뉴 창은 따라 올라가고, 아래에 붙은 칸은 그대로다.
+        board.sidebar_scroll = 20.;
+        assert_eq!(
+            flyout_anchor(&board, "monitoring", 100.),
+            Some(HudAnchor::Beside {
+                left: false,
+                gap_x: 44,
+                top: (30. + 31. + 40. + 20. - 50. - 20.) as i32
+            })
+        );
+        assert_eq!(
+            hint_anchor(&board, 18, 800.),
+            HudAnchor::Beside {
+                left: false,
+                gap_x: 42,
+                top: 30 + 800 - 32 - 14
+            }
+        );
+        board.sidebar_scroll = 0.;
         // 동기화를 연결하면 환경 설정 앞에 상태 칸이 생긴다.
         board.cloud = crate::cloud_sync::presentation::presentation(
             &crate::cloud_sync::presentation::Status {

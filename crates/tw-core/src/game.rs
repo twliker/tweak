@@ -55,9 +55,64 @@ pub fn is_game_window(title: &str, exe_path: Option<&str>) -> bool {
     })
 }
 
+/// 게임이 앞에 없을 때 줄어든 크기 대신 마지막으로 앞에 있을 때의 크기를 쓴다
+/// (기존 `resolvePhysicalGameRect`: 비활성일 때 해상도가 줄어드는 것을 막는다). 위치는 그대로 쓴다.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ForegroundSize(Option<(i32, i32)>);
+
+impl ForegroundSize {
+    /// 앞에 있으면 크기를 기억하고, 기억한 크기가 있으면 그것으로 바꾼 창을 돌려준다.
+    pub fn resolve(&mut self, game: GameWindow, foreground: bool) -> GameWindow {
+        if foreground {
+            self.0 = Some((game.bounds.width, game.bounds.height));
+        }
+        let mut resolved = game;
+        if let Some((width, height)) = self.0 {
+            resolved.bounds.width = width;
+            resolved.bounds.height = height;
+        }
+        resolved
+    }
+
+    /// 게임이 끝나면 잊는다 (기존 `resetGameSessionState`).
+    pub fn reset(&mut self) {
+        self.0 = None;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_foreground_size_while_inactive() {
+        let game = |w, h| GameWindow {
+            id: GameWindowId(1),
+            pid: 1,
+            bounds: Rect::new(10, 20, w, h),
+            minimized: false,
+        };
+        let mut size = ForegroundSize::default();
+        // 아직 앞에 온 적이 없으면 지금 크기
+        assert_eq!(
+            size.resolve(game(800, 600), false).bounds,
+            Rect::new(10, 20, 800, 600)
+        );
+        assert_eq!(
+            size.resolve(game(1600, 900), true).bounds,
+            Rect::new(10, 20, 1600, 900)
+        );
+        // 뒤로 가서 줄어도 앞에 있을 때 크기
+        assert_eq!(
+            size.resolve(game(800, 450), false).bounds,
+            Rect::new(10, 20, 1600, 900)
+        );
+        size.reset();
+        assert_eq!(
+            size.resolve(game(800, 450), false).bounds,
+            Rect::new(10, 20, 800, 450)
+        );
+    }
 
     #[test]
     fn accepts_title_and_process_match() {
