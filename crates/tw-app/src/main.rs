@@ -211,9 +211,7 @@ fn main() {
             let launcher = launcher_board::LauncherBoard::global(cx)
                 .read(cx)
                 .launcher_id();
-            for id in [features::hud::ID, launcher] {
-                commands::execute(Command::OpenFeature(id), cx);
-            }
+            commands::execute(Command::OpenFeature(launcher), cx);
             // 화면 대조용: `TWEAK_OPEN=기능,기능`으로 창을 바로 열고 `TWEAK_PROFILE=이름`으로 프로필을, `TWEAK_PAGE=쪽`으로 설정 쪽을 고른다 (개발 빌드만).
             #[cfg(debug_assertions)]
             if let Ok(ids) = std::env::var("TWEAK_OPEN") {
@@ -227,6 +225,13 @@ fn main() {
                     if let Some(id) = id {
                         recording::with_engine(cx, |e| e.rec.select(&id));
                     }
+                }
+                // `TWEAK_FLYOUT=분류`: 마우스를 올린 것처럼 분류 메뉴 창을 연다.
+                if let Ok(name) = std::env::var("TWEAK_FLYOUT")
+                    && let Some(c) = tw_core::launcher::category(&name)
+                {
+                    launcher_board::LauncherBoard::global(cx)
+                        .update(cx, |b, _| b.open_flyout(c.id));
                 }
                 for id in ids.split(',') {
                     let id: &'static str = Box::leak(id.trim().to_string().into_boxed_str());

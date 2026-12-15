@@ -273,6 +273,7 @@ impl<V: Render> OverlayFrame<V> {
         let game = cx.subscribe(&model, |this, _, event: &GameEvent, cx| match *event {
             GameEvent::Found(g) | GameEvent::Moved(g) | GameEvent::Restored(g) => {
                 this.game = Some(g);
+                this.resize(cx);
                 this.follow(cx);
             }
             GameEvent::Minimized(g) => {

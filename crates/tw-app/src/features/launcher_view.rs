@@ -11,6 +11,7 @@ use tw_core::launcher::{
 
 use crate::assets::asset_file;
 use crate::cloud_sync::presentation::Presentation;
+use crate::game_model::GameModel;
 use crate::launcher_board::{LauncherBoard, Target, is_active, menu_target};
 use crate::window_registry::WindowRegistry;
 
@@ -19,24 +20,38 @@ pub const DOCK_ITEM: f32 = 44.;
 pub const DOCK_GAP: f32 = 6.;
 pub const DOCK_PAD_X: f32 = 12.;
 pub const DOCK_PAD_Y: f32 = 8.;
-/// Dock 위쪽 안내 줄 (마우스를 올린 칸 이름)
-pub const DOCK_CAPTION: f32 = 18.;
-pub const DOCK_ROW_GAP: f32 = 4.;
+/// 줄 사이 (간격 4 + 가로선 5 + 간격 4)
+pub const DOCK_ROW_GAP: f32 = 13.;
+/// Dock 폭 (기존 `max-width: 780px`)
+pub const DOCK_WIDTH: f32 = 780.;
 /// Dock과 게임 창 가장자리 사이
 pub const DOCK_MARGIN: i32 = 16;
 
-/// 사이드바 폭·칸 (기존 창 폭 50px, 단추 38px)
-pub const SIDEBAR_WIDTH: f32 = 50.;
+/// 사이드바 폭 (기존 38px, 접으면 20px)
+pub const SIDEBAR_WIDTH: f32 = 38.;
+pub const SIDEBAR_FOLDED: f32 = 20.;
+/// 위쪽 접기 단추 자리와 칸 높이
+pub const SIDEBAR_TOGGLE: f32 = 31.;
 pub const SIDEBAR_ROW: f32 = 40.;
-pub const SIDEBAR_PAD: f32 = 8.;
+/// 사용자 사이트 칸과 앞 여백
+pub const SIDEBAR_SLOT: f32 = 42.;
+pub const SIDEBAR_SLOT_GAP: f32 = 1.;
+/// 아래쪽(시스템 메뉴) 칸
+pub const SIDEBAR_SYSTEM: f32 = 34.;
+pub const SIDEBAR_END: f32 = 12.;
 /// 게임 창 위에서 내려오는 거리 (기존 `gameRect.y + 30`)
 pub const SIDEBAR_TOP: i32 = 30;
 
 /// 분류 메뉴 칩
-pub const CHIP_WIDTH: f32 = 180.;
-pub const CHIP_HEIGHT: f32 = 34.;
-pub const FLYOUT_PAD: f32 = 8.;
-pub const FLYOUT_TITLE: f32 = 20.;
+pub const CHIP_HEIGHT: f32 = 30.;
+pub const CHIP_GAP: f32 = 6.;
+/// 안쪽 여백 8 + 테두리
+pub const FLYOUT_PAD: f32 = 9.5;
+/// Dock 메뉴 창의 가장 넓은 안쪽 폭 (넘으면 다음 줄)
+const FLYOUT_MAX: f32 = 840.;
+
+const SLATE: u32 = 0x94a3b8;
+const SLATE_DIM: u32 = 0x475569;
 
 pub use crate::icons::icon_path;
 pub use crate::theme::alpha as rgba;
@@ -86,7 +101,10 @@ pub struct ItemLook {
     pub label: String,
     pub icon: String,
     pub image: Option<&'static str>,
+    /// 마우스를 올렸을 때의 색
     pub color: u32,
+    /// 평소 색 (켜짐·꺼짐을 나타내는 칸은 상태에 따라 다르다)
+    pub rest: u32,
     pub active: bool,
     /// 아직 옮기지 않은 메뉴
     pub pending: bool,
@@ -114,6 +132,7 @@ pub fn cloud_look(key: &str, p: &Presentation) -> ItemLook {
         icon: p.icon.unwrap_or("circle").into(),
         image: None,
         color: p.tone.color(),
+        rest: p.tone.color(),
         active: false,
         pending: false,
         text: None,
@@ -169,6 +188,14 @@ fn menu_look(
         icon: icon.to_string(),
         image: None,
         color: tw_color(color),
+        rest: match action {
+            MenuAction::ToggleMasterMute if active => 0xf87171,
+            MenuAction::ToggleClickThrough if active => 0x4ade80,
+            MenuAction::ToggleOverlay if active => 0xffffff,
+            MenuAction::ToggleChatOverlay if active => 0x34d399,
+            MenuAction::ToggleOverlay | MenuAction::ToggleChatOverlay => SLATE_DIM,
+            _ => SLATE,
+        },
         active,
         pending,
         text: None,
@@ -184,6 +211,7 @@ pub fn item_look(item: &LauncherItem, board: &LauncherBoard, cx: &App) -> ItemLo
         icon: icon.to_string(),
         image: None,
         color: tw_color(color),
+        rest: SLATE,
         active: false,
         pending: false,
         text: None,
@@ -260,44 +288,63 @@ pub fn item_look(item: &LauncherItem, board: &LauncherBoard, cx: &App) -> ItemLo
     }
 }
 
-/// 실행 창 칸 단추. 부르는 쪽이 누르기·마우스 올리기를 붙이고 마지막에 `test_support()`를 부른다.
-pub fn item_button(look: &ItemLook, size: f32, icon_size: f32) -> Stateful<Div> {
-    let content = match &look.text {
-        Some(text) => div()
+/// 칸 안의 그림. `group`에 마우스를 올리면 메뉴 색이 된다.
+fn content(look: &ItemLook, icon_size: f32, hover_size: f32, group: &SharedString) -> AnyElement {
+    let color = look.color;
+    if let Some(text) = &look.text {
+        return div()
             .text_size(px(14.))
-            .font_weight(FontWeight::BOLD)
-            .text_color(rgb(look.color))
+            .font_weight(FontWeight::BLACK)
+            .text_color(rgb(look.rest))
+            .group_hover(group.clone(), |s| s.text_color(rgb(color)))
             .child(text.clone())
-            .into_any_element(),
-        None => match look.effect {
-            Effect::None => glyph(&look.icon, look.image, look.color, icon_size),
-            Effect::Dot => div()
-                .size(px(10.))
-                .rounded_full()
-                .bg(rgb(look.color))
-                .shadow(vec![BoxShadow {
-                    color: rgba(look.color, 0.6).into(),
-                    offset: point(px(0.), px(0.)),
-                    blur_radius: px(8.),
-                    spread_radius: px(0.),
-                    inset: false,
-                }])
-                .into_any_element(),
-            Effect::Spin => svg()
+            .into_any_element();
+    }
+    match look.effect {
+        Effect::None => match look.image.and_then(asset_file) {
+            Some(path) => img(path).size(px(icon_size)).into_any_element(),
+            None => svg()
                 .path(icon_path(&look.icon))
                 .size(px(icon_size))
                 .flex_none()
-                .text_color(rgb(look.color))
-                .with_animation(
-                    SharedString::from(format!("{}-spin", look.key)),
-                    Animation::new(std::time::Duration::from_secs(1)).repeat(),
-                    |el, t| el.with_transformation(Transformation::rotate(percentage(t))),
-                )
+                .text_color(rgb(look.rest))
+                .group_hover(group.clone(), |s| {
+                    s.text_color(rgb(color)).size(px(hover_size))
+                })
                 .into_any_element(),
         },
-    };
+        Effect::Dot => div()
+            .size(px(10.))
+            .rounded_full()
+            .bg(rgb(look.rest))
+            .shadow(vec![BoxShadow {
+                color: rgba(look.rest, 0.8).into(),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(8.),
+                spread_radius: px(0.),
+                inset: false,
+            }])
+            .into_any_element(),
+        Effect::Spin => svg()
+            .path(icon_path(&look.icon))
+            .size(px(icon_size))
+            .flex_none()
+            .text_color(rgb(look.rest))
+            .with_animation(
+                SharedString::from(format!("{}-spin", look.key)),
+                Animation::new(std::time::Duration::from_secs(1)).repeat(),
+                |el, t| el.with_transformation(Transformation::rotate(percentage(t))),
+            )
+            .into_any_element(),
+    }
+}
+
+/// 사이드바 칸 단추. 부르는 쪽이 누르기·마우스 올리기를 붙이고 마지막에 `test_support()`를 부른다.
+pub fn item_button(look: &ItemLook, size: f32, icon_size: f32) -> Stateful<Div> {
+    let group = SharedString::from(look.key.clone());
     div()
-        .id(SharedString::from(look.key.clone()))
+        .id(group.clone())
+        .group(group.clone())
         .relative()
         .flex_none()
         .size(px(size))
@@ -306,20 +353,134 @@ pub fn item_button(look: &ItemLook, size: f32, icon_size: f32) -> Stateful<Div> 
         .justify_center()
         .rounded(px(10.))
         .cursor_pointer()
-        .when(look.active, |el| el.bg(rgba(look.color, 0.18)))
         .when(look.pending, |el| el.opacity(0.35))
-        .hover(|s| s.bg(rgba(0xffffff, 0.08)))
-        .child(content)
-        .when(look.active, |el| {
+        .hover(|s| s.bg(rgba(0xffffff, 0.05)))
+        .child(content(look, icon_size, icon_size, &group))
+}
+
+/// 사이드바의 사용자 사이트 칸 (기존 `.tw-slot`)
+pub fn slot_button(look: &ItemLook, external: bool) -> Stateful<Div> {
+    let group = SharedString::from(look.key.clone());
+    let white = ItemLook {
+        color: 0xffffff,
+        rest: 0xffffff,
+        ..look.clone()
+    };
+    div()
+        .id(group.clone())
+        .group(group.clone())
+        .relative()
+        .flex_none()
+        .size(px(28.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(rgb(0xffffff))
+        .bg(rgba(0xffffff, 0.12))
+        .cursor_pointer()
+        .hover(|s| s.bg(rgb(0x2e1065)).border_color(rgb(0xc084fc)))
+        .child(content(&white, 16., 16., &group))
+        .when(external, |el| {
             el.child(
                 div()
                     .absolute()
-                    .bottom(px(3.))
-                    .size(px(4.))
+                    .top(px(-3.))
+                    .right(px(-3.))
+                    .size(px(7.))
                     .rounded_full()
-                    .bg(rgb(look.color)),
+                    .bg(rgb(0xa855f7))
+                    .border_1()
+                    .border_color(rgb(0x0f172a)),
             )
         })
+}
+
+/// Dock 칸 단추: 마우스를 올리면 떠오르며 커지고, 열린 창은 아래 점으로 보인다 (기존 `.dock-item`).
+pub fn dock_button(look: &ItemLook) -> Stateful<Div> {
+    let group = SharedString::from(look.key.clone());
+    let color = look.color;
+    div()
+        .id(group.clone())
+        .group(group.clone())
+        .relative()
+        .flex_none()
+        .size(px(DOCK_ITEM))
+        .cursor_pointer()
+        .when(look.pending, |el| el.opacity(0.35))
+        .child(
+            div()
+                .relative()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(12.))
+                .border_1()
+                .border_color(rgba(0xffffff, 0.))
+                .group_hover(group.clone(), |s| {
+                    s.top(px(-5.))
+                        .bg(rgba(color, 0.15))
+                        .border_color(rgba(0xffffff, 0.12))
+                })
+                .child(content(look, 20., 25., &group))
+                .when(look.active, |el| {
+                    el.child(
+                        div()
+                            .absolute()
+                            .bottom(px(1.5))
+                            .left(px(19.))
+                            .size(px(4.))
+                            .rounded_full()
+                            .bg(rgb(color))
+                            .shadow(vec![BoxShadow {
+                                color: rgb(color).into(),
+                                offset: point(px(0.), px(0.)),
+                                blur_radius: px(6.),
+                                spread_radius: px(0.),
+                                inset: false,
+                            }]),
+                    )
+                }),
+        )
+}
+
+/// 칸에 마우스를 올리고 벗어날 때: 분류는 메뉴 창을, 나머지는 이름 안내를 보인다.
+pub fn hover_item(
+    item: &LauncherItem,
+    index: usize,
+    label: String,
+    board: Entity<LauncherBoard>,
+) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+    let category = match item {
+        LauncherItem::Category { category, .. } => Some(category.id),
+        _ => None,
+    };
+    move |hovered, _, cx| {
+        board.update(cx, |b, cx| {
+            match (category, *hovered) {
+                (Some(id), true) => b.open_flyout(id),
+                (Some(id), false) if b.flyout == Some(id) => {
+                    b.leave_flyout(std::time::Instant::now())
+                }
+                (Some(_), false) => return,
+                (None, true) => {
+                    if !b.set_hint(Some((index, label.clone()))) {
+                        return;
+                    }
+                }
+                (None, false) => {
+                    // 이미 다른 칸으로 옮겨 갔으면 그대로 둔다.
+                    if b.hint.as_ref().is_none_or(|(i, _)| *i != index) {
+                        return;
+                    }
+                    b.set_hint(None);
+                }
+            }
+            cx.notify();
+        });
+    }
 }
 
 /// 칸을 눌렀을 때.
@@ -330,7 +491,7 @@ pub fn activate(item: &LauncherItem, board: Entity<LauncherBoard>, cx: &mut App)
         LauncherItem::Category { category, .. } => {
             let id = category.id;
             board.update(cx, |b, cx| {
-                b.toggle_flyout(id);
+                b.open_flyout(id);
                 cx.notify();
             });
         }
@@ -395,14 +556,38 @@ fn row_width(n: usize) -> f32 {
 
 /// Dock 창 크기 (논리 픽셀)
 pub fn dock_size(rows: &[Vec<LauncherItem>]) -> (f32, f32) {
-    let widest = rows.iter().map(|r| row_width(r.len())).fold(220., f32::max);
+    let widest = rows.iter().map(|r| row_width(r.len())).fold(0., f32::max);
     let n = rows.len() as f32;
-    let height = DOCK_PAD_Y * 2.
-        + DOCK_CAPTION
-        + n * DOCK_ITEM
-        + (n - 1.).max(0.)
-        + (2. * n - 1.).max(0.) * DOCK_ROW_GAP;
-    (widest + DOCK_PAD_X * 2., height)
+    (
+        (widest + DOCK_PAD_X * 2.).max(DOCK_WIDTH),
+        DOCK_PAD_Y * 2. + n * DOCK_ITEM + (n - 1.).max(0.) * DOCK_ROW_GAP,
+    )
+}
+
+/// Dock 칸(줄을 이어 센 번호)의 가운데에서 벗어난 가로 거리와 Dock 위쪽 기준 높이
+fn dock_item_place(rows: &[Vec<LauncherItem>], index: usize) -> Option<(f32, f32)> {
+    let mut left = index;
+    for (r, row) in rows.iter().enumerate() {
+        if left < row.len() {
+            let x =
+                left as f32 * (DOCK_ITEM + DOCK_GAP) + DOCK_ITEM / 2. - row_width(row.len()) / 2.;
+            return Some((x, DOCK_PAD_Y + r as f32 * (DOCK_ITEM + DOCK_ROW_GAP)));
+        }
+        left -= row.len();
+    }
+    None
+}
+
+/// Dock 칸의 바깥쪽 모서리가 게임 창 가장자리에서 떨어진 거리와 가로 거리
+fn dock_item_edge(board: &LauncherBoard, index: usize) -> Option<(i32, i32)> {
+    let rows = dock_rows(board);
+    let (shift, top) = dock_item_place(&rows, index)?;
+    let from_edge = if board.mode() == LauncherMode::DockTop {
+        top + DOCK_ITEM
+    } else {
+        dock_size(&rows).1 - top
+    };
+    Some((shift.round() as i32, DOCK_MARGIN + from_edge.round() as i32))
 }
 
 /// 사이드바 위·아래 칸과 사용자 사이트
@@ -415,65 +600,143 @@ pub fn sidebar_rows(board: &LauncherBoard) -> Vec<LauncherItem> {
     with_cloud(top.into_iter().chain(slots).chain(bottom).collect(), board)
 }
 
-/// 사이드바 창 높이 (맨 위 접기 단추 + 칸들)
-pub fn sidebar_height(rows: usize) -> f32 {
-    SIDEBAR_PAD * 2. + (rows + 1) as f32 * SIDEBAR_ROW
-}
-
-/// 분류 메뉴 창 크기: Dock은 가로로 3칸씩, 사이드바는 세로 한 줄.
-pub fn flyout_size(menus: usize, mode: LauncherMode) -> (f32, f32) {
-    let cols = if mode.is_dock() { menus.clamp(1, 3) } else { 1 };
-    let rows = menus.div_ceil(cols).max(1);
-    (
-        FLYOUT_PAD * 2. + cols as f32 * CHIP_WIDTH + (cols - 1) as f32 * DOCK_GAP,
-        FLYOUT_PAD * 2.
-            + FLYOUT_TITLE
-            + DOCK_GAP
-            + rows as f32 * CHIP_HEIGHT
-            + (rows - 1) as f32 * DOCK_GAP,
+fn is_bottom(item: &LauncherItem) -> bool {
+    matches!(
+        item,
+        LauncherItem::System(_)
+            | LauncherItem::CloudSync
+            | LauncherItem::Settings
+            | LauncherItem::Quit
     )
 }
 
-/// 사이드바 `row`번째 칸(접기 단추 다음부터 0) 가운데의 게임 창 위쪽 기준 높이
-fn sidebar_row_center(row: usize) -> f32 {
-    SIDEBAR_TOP as f32 + SIDEBAR_PAD + (row + 1) as f32 * SIDEBAR_ROW + SIDEBAR_ROW / 2.
+/// 사이드바 칸 높이
+pub fn sidebar_row_height(item: &LauncherItem) -> f32 {
+    match item {
+        LauncherItem::QuickSlot(_) => SIDEBAR_SLOT,
+        LauncherItem::System(_) | LauncherItem::CloudSync => SIDEBAR_SYSTEM,
+        _ => SIDEBAR_ROW,
+    }
+}
+
+fn rows_height(rows: &[LauncherItem]) -> f32 {
+    rows.iter().map(sidebar_row_height).sum()
+}
+
+/// 사이드바 창 크기: 게임 창 높이에 맞추되 칸이 잘리지 않게 한다.
+pub fn sidebar_size(cx: &App) -> (f32, f32) {
+    let board = LauncherBoard::global(cx).read(cx);
+    let game = GameModel::global(cx).read(cx).game.map_or(0., |g| {
+        g.bounds.height as f32 / tw_win32::monitor_scale(g.bounds) - SIDEBAR_TOP as f32
+    });
+    let width = if board.sidebar_collapsed {
+        SIDEBAR_FOLDED
+    } else {
+        SIDEBAR_WIDTH
+    };
+    let least = SIDEBAR_TOGGLE + SIDEBAR_SLOT_GAP + rows_height(&sidebar_rows(board)) + SIDEBAR_END;
+    (width, game.max(least).round())
+}
+
+/// 사이드바 `row`번째 칸(접기 단추 다음부터 0) 가운데의 게임 창 위쪽 기준 높이.
+/// 시스템 메뉴는 아래쪽에 붙으므로 사이드바 높이가 필요하다.
+fn sidebar_row_center(rows: &[LauncherItem], row: usize, height: f32) -> f32 {
+    let Some(item) = rows.get(row) else {
+        return SIDEBAR_TOP as f32;
+    };
+    let half = sidebar_row_height(item) / 2.;
+    let y = if is_bottom(item) {
+        height - SIDEBAR_END - rows_height(&rows[row..]) + half
+    } else {
+        let slot = matches!(item, LauncherItem::QuickSlot(_));
+        SIDEBAR_TOGGLE + rows_height(&rows[..row]) + if slot { SIDEBAR_SLOT_GAP } else { 0. } + half
+    };
+    SIDEBAR_TOP as f32 + y
+}
+
+/// 메뉴 칩 폭. 창 크기를 먼저 정해야 해서 글자 수로 잰다(11px 굵은 글씨).
+fn chip_width(label: &str) -> f32 {
+    let text: f32 = label
+        .chars()
+        .map(|c| match c {
+            ' ' => 3.4,
+            c if c.is_ascii() => 6.9,
+            _ => 10.4,
+        })
+        .sum();
+    (14. + CHIP_GAP + 24. + 2. + text + 4.).ceil()
+}
+
+/// 분류 메뉴 창 크기: 사이드바는 세로 한 줄, Dock은 가로로 놓고 넘치면 다음 줄.
+pub fn flyout_size(labels: &[&str], mode: LauncherMode) -> (f32, f32) {
+    let widths = labels.iter().map(|l| chip_width(l));
+    let (inner, rows) = if mode.is_dock() {
+        let (mut widest, mut line, mut rows) = (0f32, 0f32, 1usize);
+        for w in widths {
+            let next = if line == 0. { w } else { line + CHIP_GAP + w };
+            if next > FLYOUT_MAX {
+                rows += 1;
+                line = w;
+            } else {
+                line = next;
+            }
+            widest = widest.max(line);
+        }
+        (widest, rows)
+    } else {
+        (widths.fold(0., f32::max), labels.len().max(1))
+    };
+    (
+        FLYOUT_PAD * 2. + inner,
+        FLYOUT_PAD * 2. + rows as f32 * CHIP_HEIGHT + (rows - 1) as f32 * CHIP_GAP,
+    )
 }
 
 /// 분류 메뉴 창 위치. 실행 창에서 그 분류 칸 옆(Dock은 위·아래, 사이드바는 바깥 옆).
 pub fn flyout_anchor(board: &LauncherBoard, category: &str, height: f32) -> Option<HudAnchor> {
     let mode = board.mode();
+    let is_it = |it: &LauncherItem| matches!(it, LauncherItem::Category { category: c, .. } if c.id == category);
     if mode.is_dock() {
-        let rows = dock_rows(board);
-        let (width, dock_height) = dock_size(&rows);
-        let normal = rows.first()?;
-        let i = normal.iter().position(
-            |it| matches!(it, LauncherItem::Category { category: c, .. } if c.id == category),
-        )?;
-        let left = (width - row_width(normal.len())) / 2.;
-        let center = left + i as f32 * (DOCK_ITEM + DOCK_GAP) + DOCK_ITEM / 2.;
+        let index = dock_rows(board).iter().flatten().position(is_it)?;
+        let (shift_x, edge) = dock_item_edge(board, index)?;
         Some(HudAnchor::CenterShift {
             top: mode == LauncherMode::DockTop,
-            shift_x: (center - width / 2.).round() as i32,
-            margin_y: DOCK_MARGIN + dock_height.round() as i32 + 8,
+            shift_x,
+            margin_y: edge + 12,
         })
     } else {
-        let row = sidebar_rows(board).iter().position(
-            |it| matches!(it, LauncherItem::Category { category: c, .. } if c.id == category),
-        )?;
+        let rows = sidebar_rows(board);
+        let row = rows.iter().position(is_it)?;
+        // 분류 칸은 위쪽에 있어서 사이드바 높이와 상관없다.
+        let top = sidebar_row_center(&rows, row, 0.) - height / 2.;
         Some(HudAnchor::Beside {
             left: mode == LauncherMode::SidebarLeft,
-            gap_x: SIDEBAR_WIDTH as i32 + 4,
-            top: (sidebar_row_center(row) - height / 2.).max(0.).round() as i32,
+            gap_x: 44,
+            top: top.max(SIDEBAR_TOP as f32 + 8.).round() as i32,
         })
     }
 }
 
-/// 사이드바 안내 창 위치
-pub fn hint_anchor(board: &LauncherBoard, row: usize) -> HudAnchor {
-    HudAnchor::Beside {
-        left: board.mode() == LauncherMode::SidebarLeft,
-        gap_x: SIDEBAR_WIDTH as i32 + 4,
-        top: (sidebar_row_center(row) - 14.).round() as i32,
+/// 이름 안내 창 높이
+pub const HINT_HEIGHT: f32 = 28.;
+
+/// 이름 안내 창 위치 (`sidebar_height`는 사이드바 높이)
+pub fn hint_anchor(board: &LauncherBoard, index: usize, sidebar_height: f32) -> HudAnchor {
+    let mode = board.mode();
+    if mode.is_dock() {
+        let (shift_x, edge) = dock_item_edge(board, index).unwrap_or_default();
+        HudAnchor::CenterShift {
+            top: mode == LauncherMode::DockTop,
+            shift_x,
+            margin_y: edge + 6,
+        }
+    } else {
+        let center = sidebar_row_center(&sidebar_rows(board), index, sidebar_height);
+        HudAnchor::Beside {
+            left: mode == LauncherMode::SidebarLeft,
+            gap_x: 42,
+            top: (center - HINT_HEIGHT / 2.).round() as i32,
+        }
     }
 }
 
@@ -486,7 +749,7 @@ mod tests {
     // `use super::*`는 gpui_kit의 `test` 모듈로 `#[test]`를 가린다.
     use super::{
         CATEGORIES, LauncherBoard, LauncherMode, dock_rows, dock_size, flyout_anchor, flyout_size,
-        icon_path, sidebar_height, sidebar_rows,
+        hint_anchor, icon_path, sidebar_rows,
     };
     use gpui_kit::SharedString;
     use tw_core::HudAnchor;
@@ -545,24 +808,34 @@ mod tests {
         // 일반(숨기기+분류 7+숙제), 사이트 2, 시스템 9
         assert_eq!(rows.iter().map(Vec::len).collect::<Vec<_>>(), vec![9, 2, 9]);
         let (w, h) = dock_size(&rows);
-        assert_eq!(w, 12. * 2. + 9. * 44. + 8. * 6.);
-        assert_eq!(h, 8. * 2. + 18. + 3. * 44. + 2. + 5. * 4.);
-        // 첫 분류(기록)는 Dock 숨기기 다음 칸: 가운데에서 왼쪽으로 3칸.
-        let a = flyout_anchor(&board, "records", 100.).unwrap();
+        assert_eq!((w, h), (780., 8. * 2. + 3. * 44. + 2. * 13.));
+        // 첫 분류(기록)는 Dock 숨기기 다음 칸: 가운데에서 왼쪽으로 3칸. 칸 위 12.
         assert_eq!(
-            a,
-            HudAnchor::CenterShift {
+            flyout_anchor(&board, "records", 100.),
+            Some(HudAnchor::CenterShift {
                 top: false,
                 shift_x: -150,
-                margin_y: 16 + h as i32 + 8
+                margin_y: 16 + h as i32 - 8 + 12
+            })
+        );
+        // 이름 안내: 둘째 줄 첫 칸(사이트)
+        assert_eq!(
+            hint_anchor(&board, 9, 0.),
+            HudAnchor::CenterShift {
+                top: false,
+                shift_x: -25,
+                margin_y: 16 + h as i32 - 8 - 57 + 6
             }
         );
         assert!(flyout_anchor(&board, "homework", 100.).is_none());
-        assert_eq!(
-            flyout_size(7, LauncherMode::DockBottom),
-            (16. + 540. + 12., 16. + 20. + 6. + 3. * 34. + 12.)
-        );
-        assert_eq!(flyout_size(2, LauncherMode::SidebarRight).0, 16. + 180.);
+        // 사이드바는 세로로, Dock은 가로로 놓고 넘치면 줄을 바꾼다.
+        let labels = ["모험 일지", "경험치 HUD"];
+        let (column, tall) = flyout_size(&labels, LauncherMode::SidebarRight);
+        let (line, low) = flyout_size(&labels, LauncherMode::DockBottom);
+        assert!(line > column && tall > low);
+        assert_eq!((tall, low), (19. + 66., 19. + 30.));
+        let (_, wrapped) = flyout_size(&["아주 긴 메뉴 이름입니다"; 8], LauncherMode::DockBottom);
+        assert_eq!(wrapped, 19. + 66.);
 
         let mut board = LauncherBoard::default();
         // 사이드바: 분류 7 + 숙제 + 사이트 2 + 시스템 7 + 설정·종료
@@ -571,9 +844,18 @@ mod tests {
             flyout_anchor(&board, "monitoring", 100.),
             Some(HudAnchor::Beside {
                 left: false,
-                gap_x: 54,
-                top: (30. + 8. + 2. * 40. + 20. - 50.) as i32
+                gap_x: 44,
+                top: (30. + 31. + 40. + 20. - 50.) as i32
             })
+        );
+        // 종료는 맨 아래에 붙는다.
+        assert_eq!(
+            hint_anchor(&board, 18, 800.),
+            HudAnchor::Beside {
+                left: false,
+                gap_x: 42,
+                top: 30 + 800 - 32 - 14
+            }
         );
         // 동기화를 연결하면 환경 설정 앞에 상태 칸이 생긴다.
         board.cloud = crate::cloud_sync::presentation::presentation(
@@ -588,6 +870,5 @@ mod tests {
         assert_eq!(rows[17], super::LauncherItem::CloudSync);
         board.toggle_sidebar();
         assert!(sidebar_rows(&board).is_empty());
-        assert_eq!(sidebar_height(0), 56.);
     }
 }

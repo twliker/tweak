@@ -126,7 +126,7 @@ fn dock_runs_menus(cx: &mut TestAppContext) {
     assert!(!is_open(cx, launcher_flyout::IDS[0]));
 
     // 알림 설정 분류의 버프 타이머
-    cx.update(|cx| LauncherBoard::global(cx).update(cx, |b, _| b.toggle_flyout("alarms")));
+    cx.update(|cx| LauncherBoard::global(cx).update(cx, |b, _| b.open_flyout("alarms")));
     sync(cx);
     assert!(is_open(cx, launcher_flyout::IDS[2]));
     let alarms = window(cx, 600., 200., |cx| launcher_flyout::FlyoutView::new(2, cx));
@@ -139,7 +139,7 @@ fn dock_runs_menus(cx: &mut TestAppContext) {
     assert!(is_open(cx, buff_timer::ID));
 
     // Ctrl+Shift+D: Dock을 숨기면 분류 메뉴 창도 닫힌다.
-    cx.update(|cx| LauncherBoard::global(cx).update(cx, |b, _| b.toggle_flyout("calculators")));
+    cx.update(|cx| LauncherBoard::global(cx).update(cx, |b, _| b.open_flyout("calculators")));
     sync(cx);
     assert!(is_open(cx, launcher_flyout::IDS[3]));
     cx.update(|cx| crate::commands::run(crate::commands::Command::ToggleDock, cx));
@@ -160,10 +160,10 @@ fn sidebar_flyouts_hints_and_collapse(cx: &mut TestAppContext) {
     assert!(is_open(cx, sidebar::ID) && !is_open(cx, features::dock::ID));
 
     // 다른 분류를 누르면 앞 메뉴 창은 닫히고 새 창이 열린다.
-    cx.update(|cx| LauncherBoard::global(cx).update(cx, |b, _| b.toggle_flyout("alarms")));
+    cx.update(|cx| LauncherBoard::global(cx).update(cx, |b, _| b.open_flyout("alarms")));
     sync(cx);
     assert!(is_open(cx, launcher_flyout::IDS[2]));
-    cx.update(|cx| LauncherBoard::global(cx).update(cx, |b, _| b.toggle_flyout("minigame")));
+    cx.update(|cx| LauncherBoard::global(cx).update(cx, |b, _| b.open_flyout("minigame")));
     sync(cx);
     sync(cx);
     assert!(!is_open(cx, launcher_flyout::IDS[2]) && is_open(cx, launcher_flyout::IDS[7]));

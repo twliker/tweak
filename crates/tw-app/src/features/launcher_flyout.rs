@@ -1,18 +1,19 @@
 //! 분류 메뉴 창 (기존 사이드바 `.flyout-submenu`·Dock `.dock-flyout-submenu`).
 //!
 //! 기능 계약
-//! - 분류 칸을 누르면 그 분류의 숨기지 않은 메뉴를 칩(아이콘·이름)으로 보인다. Dock은 칸 위(위쪽 Dock은 아래)에
-//!   가로 3개씩, 사이드바는 바깥 옆에 세로로.
+//! - 분류 칸에 마우스를 올리면 그 분류의 숨기지 않은 메뉴를 칩(아이콘·이름)으로 보인다. Dock은 칸 위(위쪽 Dock은 아래)에
+//!   가로로, 사이드바는 바깥 옆에 세로로. 칸과 이 창을 모두 벗어나면 닫힌다.
+//! - 칩에 마우스를 올리면 창 테두리가 그 칩 색이 된다.
 //! - 칩을 누르면 실행하고 창을 닫는다. 아직 옮기지 않은 메뉴는 흐리게 "준비 중"으로 보이고 누르지 않는다.
-//! - 분류마다 기능 ID가 따로라서, 다른 분류를 누르면 앞 창은 닫히고 새 창이 열린다.
+//! - 분류마다 기능 ID가 따로라서, 다른 분류로 옮기면 앞 창은 닫히고 새 창이 열린다.
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::launcher::LauncherItem;
 
 use super::launcher_view::{
-    CHIP_HEIGHT, CHIP_WIDTH, DOCK_GAP, FLYOUT_PAD, FLYOUT_TITLE, category_at, dock_rows,
-    flyout_anchor, flyout_size, glyph, rgba, sidebar_rows, tw_color,
+    CHIP_GAP, CHIP_HEIGHT, FLYOUT_PAD, category_at, dock_rows, flyout_anchor, flyout_size, glyph,
+    rgba, sidebar_rows, tw_color,
 };
 use crate::feature::{Feature, FeatureId};
 use crate::launcher_board::{LauncherBoard, Target, is_active, menu_target, run_menu};
@@ -62,7 +63,8 @@ impl Feature for LauncherFlyout {
     fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
         let category = category_at(self.0);
         let board = LauncherBoard::global(cx).read(cx).clone();
-        let (width, height) = flyout_size(menus(&board, category.id).len(), board.mode());
+        let labels: Vec<&str> = menus(&board, category.id).iter().map(|m| m.label).collect();
+        let (width, height) = flyout_size(&labels, board.mode());
         let anchor = flyout_anchor(&board, category.id, height)
             .ok_or_else(|| anyhow::anyhow!("{} 분류 칸이 없습니다", category.id))?;
         let spec = OverlaySpec {
@@ -81,6 +83,8 @@ impl Feature for LauncherFlyout {
 
 pub struct FlyoutView {
     index: usize,
+    /// 마우스를 올린 칩
+    hovered: Option<&'static str>,
     board: Entity<LauncherBoard>,
     _subscriptions: Vec<Subscription>,
 }
@@ -102,6 +106,7 @@ impl FlyoutView {
         }
         Self {
             index,
+            hovered: None,
             board,
             _subscriptions: subscriptions,
         }
@@ -112,7 +117,8 @@ impl Render for FlyoutView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let category = category_at(self.index);
         let board = self.board.read(cx).clone();
-        let color = tw_color(category.color);
+        let dock = board.mode().is_dock();
+        let mut color = tw_color(category.color);
         let gallery_unseen =
             crate::gallery_board::GalleryBoard::try_global(cx).is_some_and(|g| g.read(cx).unseen);
         let trade_unseen =
@@ -124,51 +130,54 @@ impl Render for FlyoutView {
                 let active = is_active(menu.action, cx);
                 let chip_color = tw_color(menu.color);
                 let action = menu.action;
+                let id = menu.id;
+                if self.hovered == Some(id) {
+                    color = chip_color;
+                }
                 div()
                     .id(menu.id)
-                    .w(px(CHIP_WIDTH))
+                    .relative()
+                    .flex_none()
                     .h(px(CHIP_HEIGHT))
                     .flex()
                     .items_center()
-                    .gap(px(8.))
-                    .px(px(10.))
+                    .gap(px(CHIP_GAP))
+                    .px(px(12.))
                     .rounded(px(10.))
                     .border_1()
-                    .border_color(rgba(chip_color, if active { 0.6 } else { 0.15 }))
-                    .bg(rgba(chip_color, if active { 0.18 } else { 0.06 }))
+                    .border_color(rgba(chip_color, if active { 0.5 } else { 0.2 }))
+                    .bg(rgba(chip_color, if active { 0.18 } else { 0.08 }))
+                    .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                        if *hovered {
+                            this.hovered = Some(id);
+                        } else if this.hovered == Some(id) {
+                            this.hovered = None;
+                        }
+                        cx.notify();
+                    }))
                     .when(pending, |el| el.opacity(0.4))
                     .when(!pending, |el| {
                         el.cursor_pointer()
-                            .hover(|s| s.bg(rgba(chip_color, 0.2)))
+                            .hover(|s| {
+                                s.bg(rgba(chip_color, 0.18))
+                                    .border_color(rgba(chip_color, 0.5))
+                            })
                             .on_click(move |_, _, cx| run_menu(action, cx))
                     })
-                    .child(glyph(menu.icon, menu.image, chip_color, 15.))
+                    .child(glyph(menu.icon, menu.image, chip_color, 14.))
                     .child(
                         div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_size(px(12.))
+                            .text_size(px(11.))
                             .font_weight(FontWeight::BOLD)
-                            .text_color(rgb(0xe2e8f0))
-                            .overflow_hidden()
-                            .text_ellipsis()
+                            .text_color(rgb(chip_color))
                             .whitespace_nowrap()
                             .child(menu.label),
                     )
-                    .when(pending, |el| {
-                        el.child(
-                            div()
-                                .flex_none()
-                                .text_size(px(9.))
-                                .text_color(rgb(0x94a3b8))
-                                .child("준비 중"),
-                        )
-                    })
                     .when(
                         (menu.id == "gallery-btn" && gallery_unseen)
                             || (menu.id == "trade-btn" && trade_unseen),
                         |el| {
-                            el.relative().child(
+                            el.child(
                                 div()
                                     .id("noti-badge")
                                     .absolute()
@@ -185,57 +194,34 @@ impl Render for FlyoutView {
                     .into_any_element()
             })
             .collect();
-        let board_entity = self.board.clone();
+        let entity = self.board.clone();
         div()
+            .id("flyout")
             .size_full()
             .flex()
-            .flex_col()
-            .gap(px(DOCK_GAP))
-            .p(px(FLYOUT_PAD))
-            .rounded(px(14.))
-            .bg(rgba(0x0f172a, 0.96))
+            .map(|d| {
+                if dock {
+                    d.flex_wrap().justify_center().content_center()
+                } else {
+                    d.flex_col()
+                }
+            })
+            .gap(px(CHIP_GAP))
+            .p(px(FLYOUT_PAD - 1.))
+            .rounded(px(if dock { 16. } else { 14. }))
+            .bg(rgba(if dock { 0x0f121e } else { 0x0f172a }, 0.96))
             .border_1()
             .border_color(rgba(color, 0.3))
-            .child(
-                div()
-                    .h(px(FLYOUT_TITLE))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .child(glyph(category.icon, None, color, 13.))
-                            .child(
-                                div()
-                                    .text_size(px(11.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(rgb(color))
-                                    .child(category.label),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .id("flyout-close")
-                            .px(px(6.))
-                            .rounded(px(4.))
-                            .cursor_pointer()
-                            .text_size(px(11.))
-                            .text_color(rgb(0x94a3b8))
-                            .hover(|s| s.bg(rgba(0xef4444, 0.6)))
-                            .on_click(move |_, _, cx| {
-                                board_entity.update(cx, |b, cx| {
-                                    b.close_flyout();
-                                    cx.notify();
-                                })
-                            })
-                            .child("✕")
-                            .test_support(),
-                    ),
-            )
-            .child(div().flex().flex_wrap().gap(px(DOCK_GAP)).children(chips))
+            .on_hover(move |hovered, _, cx| {
+                entity.update(cx, |b, _| {
+                    if *hovered {
+                        b.hold_flyout();
+                    } else {
+                        b.leave_flyout(std::time::Instant::now());
+                    }
+                })
+            })
+            .children(chips)
     }
 }
 

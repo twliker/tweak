@@ -1,9 +1,12 @@
-//! 사이드바 이름 안내 (기존 사이드바 `#tooltip`). 칸에 마우스를 올리면 사이드바 바깥 옆에 이름을 보인다.
+//! 칸 이름 안내 (기존 사이드바 `#tooltip`·Dock `.dock-tooltip`). 칸에 마우스를 올리면 사이드바 바깥 옆이나
+//! Dock 칸 위(위쪽 Dock은 아래)에 이름을 보인다.
 //! 마우스는 늘 통과한다.
 
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use tw_core::launcher::LauncherMode;
 
-use super::launcher_view::{hint_anchor, rgba};
+use super::launcher_view::{HINT_HEIGHT, hint_anchor, rgba, sidebar_size};
 use crate::feature::{Feature, FeatureId};
 use crate::launcher_board::LauncherBoard;
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
@@ -32,9 +35,9 @@ impl Feature for LauncherHint {
         cx.set_global(HintRow(row));
         let spec = OverlaySpec {
             feature: ID,
-            width: 260.,
-            height: 28.,
-            placement: OverlayPlacement::Pinned(hint_anchor(&board, row)),
+            width: 350.,
+            height: HINT_HEIGHT,
+            placement: OverlayPlacement::Pinned(hint_anchor(&board, row, sidebar_size(cx).1)),
             click: ClickMode::Always,
         };
         overlay::open(spec, cx, |_, cx| cx.new(HintView::new))
@@ -66,22 +69,39 @@ impl Render for HintView {
             .as_ref()
             .map(|(_, l)| l.clone())
             .unwrap_or_default();
-        let left = self.board.read(cx).mode() == tw_core::launcher::LauncherMode::SidebarLeft;
+        let mode = self.board.read(cx).mode();
+        let dock = mode.is_dock();
+        let text = div()
+            .whitespace_nowrap()
+            .border_1()
+            .map(|d| {
+                if dock {
+                    d.px(px(9.))
+                        .py(px(5.))
+                        .rounded(px(8.))
+                        .bg(rgba(0x0f121e, 0.95))
+                        .border_color(rgba(0xffffff, 0.08))
+                        .text_size(px(10.))
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .text_color(rgb(0xede9fe))
+                } else {
+                    d.px(px(8.))
+                        .py(px(2.))
+                        .rounded(px(6.))
+                        .bg(rgba(0x12121c, 0.95))
+                        .border_color(rgba(0xffffff, 0.15))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(rgb(0xffffff))
+                }
+            })
+            .child(label);
         let row = div().size_full().flex().items_center();
-        let row = if left { row.justify_end() } else { row };
-        row.child(
-            div()
-                .px(px(10.))
-                .py(px(4.))
-                .rounded(px(6.))
-                .bg(rgba(0x0f172a, 0.95))
-                .border_1()
-                .border_color(rgba(0xffffff, 0.1))
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(0xe2e8f0))
-                .whitespace_nowrap()
-                .child(label),
-        )
+        match mode {
+            _ if dock => row.justify_center(),
+            LauncherMode::SidebarLeft => row.justify_end(),
+            _ => row,
+        }
+        .child(text)
     }
 }

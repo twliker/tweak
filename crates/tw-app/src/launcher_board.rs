@@ -2,10 +2,12 @@
 //!
 //! 기능 계약
 //! - 실행 방식·숨긴 메뉴·사용자 사이트·전체 음소거는 가져온 기존 설정에서 시작한다(설정 화면은 8묶음).
-//! - 분류 아이콘을 누르면 그 분류의 메뉴 창이 열리고, 같은 분류를 다시 누르거나 메뉴를 고르면 닫힌다.
-//!   기존 앱은 마우스를 올리면 열었지만, 창이 따로인 TWeak에서는 누르는 방식으로 바꿨다.
+//! - 분류 아이콘에 마우스를 올리면 그 분류의 메뉴 창이 열리고, 아이콘과 메뉴 창을 모두 벗어나거나 메뉴를 고르면 닫힌다.
+//!   메뉴 창이 따로라서 건너가는 동안 닫히지 않도록 잠깐([`FLYOUT_GRACE`]) 기다린다.
 //! - 아직 옮기지 않은 메뉴는 흐리게 보이고 "준비 중"으로 안내하며, 눌러도 아무것도 하지 않는다.
 //! - 사이드바 접기는 사이드바를 맨 위 단추 하나로 줄인다(크기가 바뀌므로 창을 다시 만든다).
+
+use std::time::{Duration, Instant};
 
 use gpui_kit::{App, AppContext as _, BorrowAppContext as _, Entity, Global};
 use tw_core::launcher::{LauncherMode, MenuAction};
@@ -20,12 +22,17 @@ use crate::features;
 use crate::game_model::GameModel;
 use crate::window_registry::WindowRegistry;
 
+/// 아이콘을 벗어난 뒤 메뉴 창을 닫기까지 기다리는 시간
+pub const FLYOUT_GRACE: Duration = Duration::from_millis(250);
+
 #[derive(Clone, Debug, Default)]
 pub struct LauncherBoard {
     pub settings: LauncherSettings,
     pub sidebar_collapsed: bool,
     /// 열린 분류 메뉴 (분류 ID)
     pub flyout: Option<&'static str>,
+    /// 마우스가 아이콘·메뉴 창을 벗어난 때
+    left_at: Option<Instant>,
     /// 사이드바에서 마우스를 올린 줄과 안내 문구
     pub hint: Option<(usize, String)>,
     /// 사이드바 크기가 바뀌어 창을 다시 만들어야 함
@@ -56,22 +63,39 @@ impl LauncherBoard {
         }
     }
 
-    pub fn toggle_flyout(&mut self, category: &'static str) {
-        self.flyout = if self.flyout == Some(category) {
-            None
-        } else {
-            Some(category)
-        };
+    /// 분류 아이콘에 마우스를 올렸다.
+    pub fn open_flyout(&mut self, category: &'static str) {
+        self.flyout = Some(category);
+        self.left_at = None;
         self.hint = None;
+    }
+
+    /// 열린 메뉴 창 안으로 들어왔다.
+    pub fn hold_flyout(&mut self) {
+        self.left_at = None;
+    }
+
+    /// 아이콘이나 메뉴 창을 벗어났다.
+    pub fn leave_flyout(&mut self, now: Instant) {
+        if self.flyout.is_some() {
+            self.left_at = Some(now);
+        }
+    }
+
+    /// 벗어난 지 오래됐는지 (매 프레임 확인)
+    pub fn flyout_expired(&self, now: Instant) -> bool {
+        self.left_at
+            .is_some_and(|t| now.duration_since(t) >= FLYOUT_GRACE)
     }
 
     pub fn close_flyout(&mut self) {
         self.flyout = None;
+        self.left_at = None;
     }
 
     pub fn toggle_sidebar(&mut self) {
         self.sidebar_collapsed = !self.sidebar_collapsed;
-        self.flyout = None;
+        self.close_flyout();
         self.hint = None;
         self.reopen = true;
     }
@@ -295,15 +319,22 @@ mod tests {
     #[test]
     fn flyout_and_sidebar_state() {
         let mut b = LauncherBoard::default();
-        b.toggle_flyout("records");
+        let now = Instant::now();
+        b.open_flyout("records");
         assert_eq!(b.flyout, Some("records"));
-        b.toggle_flyout("alarms");
+        // 벗어나도 잠깐은 열려 있고, 메뉴 창으로 들어오면 닫지 않는다.
+        b.leave_flyout(now);
+        assert!(!b.flyout_expired(now) && b.flyout_expired(now + FLYOUT_GRACE));
+        b.hold_flyout();
+        assert!(!b.flyout_expired(now + FLYOUT_GRACE));
+        b.open_flyout("alarms");
         assert_eq!(b.flyout, Some("alarms"));
-        b.toggle_flyout("alarms");
-        assert_eq!(b.flyout, None);
+        b.close_flyout();
+        b.leave_flyout(now);
+        assert!(!b.flyout_expired(now + FLYOUT_GRACE));
         assert!(b.set_hint(Some((2, "모험 일지".into()))));
         assert!(!b.set_hint(Some((2, "모험 일지".into()))));
-        b.toggle_flyout("records");
+        b.open_flyout("records");
         b.toggle_sidebar();
         assert!(b.sidebar_collapsed && b.reopen && b.flyout.is_none() && b.hint.is_none());
         assert_eq!(b.launcher_id(), features::sidebar::ID);

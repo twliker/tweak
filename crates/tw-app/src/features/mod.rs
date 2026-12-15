@@ -201,14 +201,19 @@ fn sync_launcher(cx: &mut App) {
     else {
         return;
     };
-    let (launcher, flyout, hint, reopen, sidebar) = {
+    if board.read(cx).flyout_expired(std::time::Instant::now()) {
+        board.update(cx, |b, cx| {
+            b.close_flyout();
+            cx.notify();
+        });
+    }
+    let (launcher, flyout, hint, reopen) = {
         let b = board.read(cx);
         (
             b.launcher_id(),
             b.flyout,
             b.hint.as_ref().map(|(row, _)| *row),
             b.reopen,
-            !b.mode().is_dock(),
         )
     };
     let is_open = |id: FeatureId, cx: &App| cx.global::<WindowRegistry>().is_open(id);
@@ -234,7 +239,7 @@ fn sync_launcher(cx: &mut App) {
             });
         }
     }
-    let want = shown && sidebar && hint.is_some();
+    let want = shown && hint.is_some();
     let open = is_open(launcher_hint::ID, cx);
     let moved = open
         && hint.is_some_and(|row| {
