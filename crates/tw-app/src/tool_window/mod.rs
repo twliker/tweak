@@ -355,6 +355,28 @@ fn schedule_game_focus(cx: &mut App) {
     .detach();
 }
 
+/// 게임이 없을 때 모니터 구성이 바뀌면: 어느 화면에도 걸치지 않는 도구 창을 주 모니터 가운데로 옮긴다.
+/// 게임 기준 자리를 알 수 없으므로 저장하지 않는다 (기존 `recoverVisibleWindowsWithoutGame`).
+pub fn recover_offscreen(cx: &mut App) {
+    let Some(work) = tw_win32::primary_work_area() else {
+        return;
+    };
+    let frames: Vec<Rc<dyn Frame>> = cx
+        .try_global::<ToolWindows>()
+        .map(|t| t.open.iter().filter_map(|e| e.frame.clone()).collect())
+        .unwrap_or_default();
+    for frame in frames {
+        let Some(now) = frame.bounds().filter(|_| frame.is_normal()) else {
+            continue;
+        };
+        if tw_win32::on_screen(now) {
+            continue;
+        }
+        let (x, y) = center_over(RectSize::new(now.width, now.height), work, work);
+        frame.place(Rect::new(x, y, now.width, now.height));
+    }
+}
+
 /// 자리를 잡을 기준이 되는 게임 창 (최소화했으면 없다)
 fn game_rect(cx: &App) -> Option<Rect> {
     let model = cx.try_global::<GameModelHandle>()?;

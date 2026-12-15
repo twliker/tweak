@@ -92,3 +92,40 @@ fn monitor_rects(rect: Rect) -> Option<(Rect, Rect)> {
         Some((to(info.rcMonitor), to(info.rcWork)))
     }
 }
+
+/// 모니터 구성 (자리·작업 영역·배율). 바뀌면 창 자리를 다시 확인한다 (기존 `display-added`·`display-removed`·
+/// `display-metrics-changed`).
+pub fn display_signature() -> Vec<(Rect, Rect, u32)> {
+    use windows::Win32::Foundation::{LPARAM, TRUE};
+    use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, HDC, HMONITOR};
+    use windows::core::BOOL;
+
+    unsafe extern "system" fn each(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+        // SAFETY: `data`는 아래에서 넘긴 Vec이다.
+        let out = unsafe { &mut *(data.0 as *mut Vec<(Rect, Rect, u32)>) };
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: 모니터 정보만 읽는다.
+        if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
+            let (mut x, mut y) = (0, 0);
+            let _ = unsafe { GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut x, &mut y) };
+            let to = |w: RECT| Rect::new(w.left, w.top, w.right - w.left, w.bottom - w.top);
+            out.push((to(info.rcMonitor), to(info.rcWork), x));
+        }
+        TRUE
+    }
+    let mut out: Vec<(Rect, Rect, u32)> = Vec::new();
+    // SAFETY: 콜백은 이 호출 안에서만 `out`을 쓴다.
+    unsafe {
+        let _ = EnumDisplayMonitors(None, None, Some(each), LPARAM(&mut out as *mut _ as isize));
+    }
+    out.sort_by_key(|(r, _, _)| (r.x, r.y));
+    out
+}
+
+/// 주 모니터 작업 영역
+pub fn primary_work_area() -> Option<Rect> {
+    work_area(Rect::new(0, 0, 1, 1))
+}

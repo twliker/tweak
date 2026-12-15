@@ -42,6 +42,45 @@ pub struct Platform {
     pub active_mode: Option<WindowMode>,
     /// 화면 모드 판정의 시각 기준
     pub epoch: Instant,
+    /// 앞 창이 누구였는지: 게임·TWeak·다른 프로그램 (작업 표시줄로 TWeak 창을 고를 때 게임을 같이 올린다)
+    pub foreground_owner: Option<Owner>,
+    /// 마지막으로 본 모니터 구성과, 바뀐 뒤 아직 안정되길 기다리는지
+    pub displays: Vec<(tw_core::Rect, tw_core::Rect, u32)>,
+    pub displays_pending: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Owner {
+    Game,
+    App,
+    External,
+}
+
+/// 앞 창이 바뀌었을 때: 다른 프로그램에서 TWeak 도구 창으로 옮겨 왔으면(작업 표시줄·Alt+Tab) 게임을 그 뒤에 같이
+/// 올린다. 사이드바·Dock·HUD 같은 게임 위 창은 제외한다 (기존 `activateGameBehindAppWindow`).
+fn foreground_changed(platform: &mut Platform, fg: u64, cx: &mut App) {
+    let game = platform.tracker.current().filter(|g| !g.minimized);
+    let ours: Vec<u64> = cx
+        .windows()
+        .into_iter()
+        .filter_map(|h| h.update(cx, |_, w, _| raw_hwnd(w)).ok().flatten())
+        .map(|h| h as u64)
+        .collect();
+    let owner = if game.is_some_and(|g| g.id.0 == fg) {
+        Owner::Game
+    } else if ours.contains(&fg) {
+        Owner::App
+    } else {
+        Owner::External
+    };
+    let before = platform.foreground_owner.replace(owner);
+    if before == Some(Owner::External)
+        && owner == Owner::App
+        && let Some(game) = game
+        && !cx.global::<WindowRegistry>().overlay_ids().contains(&fg)
+    {
+        tw_win32::activate_game_behind(game.id.0, fg);
+    }
 }
 
 /// 게임 화면 모드를 확인한다. 새 모드로 확정되면 그 모드의 창 자리를 준비한다 (기존 `activateGameWindowMode`):
@@ -170,7 +209,10 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
             | PlatformEvent::MinimizeEnd(id) => {
                 signals.push(GameSignal::WindowChanged(GameWindowId(id)))
             }
-            PlatformEvent::Foreground(_) => zorder_due = true,
+            PlatformEvent::Foreground(fg) => {
+                foreground_changed(platform, fg, cx);
+                zorder_due = true;
+            }
             PlatformEvent::Hotkey(action) => commands.push(Command::from(action)),
             PlatformEvent::HotkeyUnavailable(action) => model.update(cx, |m, cx| {
                 if !m.unavailable_hotkeys.contains(&action) {
@@ -238,6 +280,22 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 cx.notify();
             });
             zorder_due = true;
+        }
+    }
+
+    // 모니터 구성이 바뀌고 한 번 더 같으면(안정되면) 창 자리를 다시 확인한다 (기존 `scheduleDisplayChangeRecovery`).
+    // 게임이 있으면 모든 창을 게임 기준으로 다시 놓고(화면 밖이면 가운데로), 없으면 화면 밖 도구 창만 주 모니터 가운데로.
+    if poll {
+        let now = tw_win32::display_signature();
+        if now != platform.displays {
+            platform.displays = now;
+            platform.displays_pending = true;
+        } else if platform.displays_pending {
+            platform.displays_pending = false;
+            match model.read(cx).game.filter(|g| !g.minimized) {
+                Some(game) => model.update(cx, |_, cx| cx.emit(GameEvent::Moved(game))),
+                None => crate::tool_window::recover_offscreen(cx),
+            }
         }
     }
 

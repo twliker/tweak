@@ -52,7 +52,7 @@ pub use events::{PlatformEvent, PlatformEvents, session_end_done};
 #[cfg(windows)]
 pub use files::Win32FileIdentity;
 #[cfg(windows)]
-pub use focus::restore_game_focus;
+pub use focus::{activate_game_behind, restore_game_focus};
 #[cfg(windows)]
 pub use http::{
     HttpHead, HttpReply, HttpResponse, http_exchange, http_get, http_post, http_stream,
@@ -73,8 +73,8 @@ pub use process::{is_packaged, running_process_names, wait_for_exit};
 pub use registry::{UninstallKey, delete_run_entry, run_entries, set_run_entry, uninstall_keys};
 #[cfg(windows)]
 pub use screen::{
-    cursor_position, has_caption, left_button_down, monitor_bounds, monitor_scale, on_screen,
-    work_area,
+    cursor_position, display_signature, has_caption, left_button_down, monitor_bounds,
+    monitor_scale, on_screen, primary_work_area, work_area,
 };
 #[cfg(windows)]
 pub use session::{network_online, session_locked};

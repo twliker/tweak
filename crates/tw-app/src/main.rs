@@ -211,6 +211,9 @@ fn main() {
                     mode: Default::default(),
                     active_mode: None,
                     epoch: std::time::Instant::now(),
+                    displays: tw_win32::display_signature(),
+                    displays_pending: false,
+                    foreground_owner: None,
                 },
                 cx,
             );
