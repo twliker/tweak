@@ -5,7 +5,8 @@
 //! - 한 줄: 시각(`HH:MM`), 채널 표시(NPC 대사는 빼고), 발신자(채널 색), 사칭 주의 표시(전각 쌍점 닉네임), `:`, 본문.
 //!   발신자를 누르면 닉네임을 복사하고 "복사됨"을 1.5초 보인다.
 //! - 마우스 통과(Ctrl+Shift+T)일 때는 제목줄·탭을 숨기고 채팅만 보인다. 통과가 아니면 탭을 고르고,
-//!   메인 창에서 보조 창을 켜고 끄며, 닫기 단추로 닫는다.
+//!   메인 창에서 보조 창을 켜고 끄며, 닫기 단추로 닫는다. 제목줄에서 오늘 채팅 로그 파일을 열고(파일이 있을 때만),
+//!   환경 설정의 채팅 창 구성 쪽을 연다.
 //! - 기본 위치는 게임 창 오른쪽 위에서 왼쪽으로 460, 아래로 450(메인)·240(보조 1)·40(보조 2).
 //! - 창 모양은 이 PC 설정을 따른다 ([`tw_store::chat_look`]): 창별 글꼴·글자 크기·배경 불투명도(마우스를 올리면
 //!   +25%)·너비·높이(바꾸면 창 크기도 바로 바뀐다), 채널별 글씨색·닉네임 색. 간단 표시면 시각을 숨기고
@@ -93,7 +94,7 @@ impl Feature for ChatOverlay {
 }
 
 /// 움직이는 동안 제목줄과 탭 칸 높이의 위 한계 (탭 세 줄까지)
-const CHROME_HEIGHT: f32 = 110.;
+const CHROME_HEIGHT: f32 = 66.;
 
 pub struct ChatOverlayView {
     window: ChatWindow,
@@ -430,29 +431,103 @@ fn chat_row(
     )
 }
 
-/// 제목줄·탭 단추.
-fn header_button(
-    id: impl Into<ElementId>,
+/// 제목줄 아이콘 단추 (기존 `.new-win-btn`)
+fn icon_action(
+    id: &'static str,
+    name: &str,
+    hover: u32,
+    active: bool,
+    on_click: impl Fn(&mut App) + 'static,
+) -> impl IntoElement {
+    let group = SharedString::from(format!("chat-{id}"));
+    div()
+        .id(id)
+        .group(group.clone())
+        .p(px(4.))
+        .rounded(px(4.))
+        .cursor_pointer()
+        .hover(|s| s.bg(rgba(0xffffff, 0.1)))
+        .child(
+            svg()
+                .path(crate::icons::icon_path(name))
+                .size(px(14.))
+                .text_color(rgb(if active { hover } else { 0x94a3b8 }))
+                .group_hover(group, move |s| s.text_color(rgb(hover))),
+        )
+        .on_click(move |_, _, cx| on_click(cx))
+        .test_support()
+}
+
+/// 보조 창 단추 (`SUB 1`·`SUB 2`)
+fn sub_button(
+    id: &'static str,
+    label: &'static str,
+    on: bool,
+    on_click: impl Fn(&mut App) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .px(px(6.))
+        .py(px(2.))
+        .rounded(px(4.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(if on { 0x34d399 } else { 0x94a3b8 }))
+        .cursor_pointer()
+        .hover(|s| s.text_color(rgb(0x34d399)))
+        .child(label)
+        .on_click(move |_, _, cx| on_click(cx))
+        .test_support()
+}
+
+/// 탭 (기존 `.tab-item`)
+fn tab_button(
+    index: usize,
     label: impl Into<SharedString>,
     active: bool,
     on_click: impl Fn(&mut App) + 'static,
 ) -> impl IntoElement {
     div()
-        .id(id)
-        .px_2()
-        .py(px(2.))
-        .rounded(px(4.))
-        .text_size(px(11.))
-        .cursor_pointer()
-        .bg(if active {
-            rgba(0x38bdf8, 0.25)
+        .id(("tab", index))
+        .px(px(12.))
+        .pt(px(8.))
+        .pb(px(6.))
+        .border_b_2()
+        .border_color(if active {
+            rgb(0x34d399).into()
         } else {
-            rgba(0xffffff, 0.06)
+            rgba(0xffffff, 0.)
         })
-        .text_color(rgb(0xe2e8f0))
+        .text_size(px(11.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(if active { 0x34d399 } else { 0x94a3b8 }))
+        .whitespace_nowrap()
+        .cursor_pointer()
+        .hover(|s| s.text_color(rgb(0xf8fafc)))
         .child(label.into())
         .on_click(move |_, _, cx| on_click(cx))
         .test_support()
+}
+
+/// 오늘 채팅 로그 파일을 연다 (기존 `chat-open-today-log`). 파일이 없으면 아무것도 하지 않는다.
+pub fn open_today_log(cx: &mut App) {
+    let Some(dir) = cx
+        .try_global::<crate::recording::RecordingModelHandle>()
+        .and_then(|h| h.0.read(cx).chat_log_dir.clone())
+    else {
+        return;
+    };
+    let today =
+        tw_core::local_time::to_local(crate::recording::local(), crate::recording::now_ms());
+    let path = dir.join(format!(
+        "TWChatLog_{}.html",
+        today.date_key().replace('-', "_")
+    ));
+    if path.is_file()
+        && let Err(e) = crate::links::open_file(&path, cx)
+    {
+        eprintln!("[채팅] 오늘 로그를 열지 못했습니다: {e}");
+    }
 }
 
 impl Render for ChatOverlayView {
@@ -564,31 +639,49 @@ impl Render for ChatOverlayView {
             }));
         let search_bar = (view.search_open && !click_through).then(|| {
             let input = self.search_input.clone();
+            // 기존 `.search-container`
             div()
-                .px_2()
-                .py_1()
+                .px(px(8.))
+                .py(px(6.))
                 .flex()
                 .items_center()
-                .gap_1()
-                .child(div().flex_1().text_size(px(12.)).child({
+                .gap(px(6.))
+                .bg(rgba(0x0f172a, 0.85))
+                .border_b_1()
+                .border_color(rgba(0xffffff, 0.08))
+                .child(div().flex_1().min_w_0().child({
                     use gpui_kit::component::Sizable as _;
-                    gpui_kit::component::input::Input::new(&self.search_input).small()
+                    gpui_kit::component::input::Input::new(&self.search_input)
+                        .small()
+                        .text_size(px(12.))
+                        .rounded(px(6.))
+                        .bg(rgba(0x000000, 0.35))
+                        .border_color(rgba(0xffffff, 0.12))
+                        .cleanable(true)
                 }))
-                .child(header_button("search-run", "검색", false, move |cx| {
-                    let q = input.read(cx).value().to_string();
-                    crate::chat_board::search(window, &q, cx);
-                }))
+                .child(icon_action(
+                    "search-run",
+                    "search",
+                    0x38bdf8,
+                    true,
+                    move |cx| {
+                        let q = input.read(cx).value().to_string();
+                        crate::chat_board::search(window, &q, cx);
+                    },
+                ))
                 .child(
                     div()
                         .id("search-close")
-                        .px_2()
-                        .py(px(2.))
+                        .p(px(3.))
                         .rounded(px(4.))
-                        .text_size(px(11.))
                         .cursor_pointer()
-                        .bg(rgba(0xffffff, 0.06))
-                        .text_color(rgb(0xe2e8f0))
-                        .child("✕")
+                        .hover(|s| s.bg(rgba(0xffffff, 0.1)))
+                        .child(
+                            svg()
+                                .path(crate::icons::icon_path("x"))
+                                .size(px(14.))
+                                .text_color(rgb(0x94a3b8)),
+                        )
                         .on_click(cx.listener(|this, _, win, cx| this.close_search(win, cx)))
                         .test_support(),
                 )
@@ -681,78 +774,131 @@ impl Render for ChatOverlayView {
                 el.child(
                     bar.child(
                         div()
-                            .px_2()
-                            .py_1()
+                            .h(px(28.))
+                            .px(px(10.))
                             .flex()
                             .items_center()
-                            .gap_1()
+                            .justify_between()
+                            .bg(rgba(0x000000, 0.2))
                             .border_b_1()
                             .border_color(rgba(0xffffff, 0.08))
                             .child(
                                 div()
-                                    .flex_1()
-                                    .text_size(px(12.))
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(6.))
+                                    .text_size(px(11.))
                                     .font_weight(FontWeight::BOLD)
-                                    .text_color(rgb(0x38bdf8))
-                                    .child(window.title()),
+                                    .text_color(rgb(0x94a3b8))
+                                    .child(
+                                        svg()
+                                            .path(crate::icons::icon_path("message-square"))
+                                            .size(px(14.))
+                                            .text_color(rgb(0x34d399)),
+                                    )
+                                    .child(match window {
+                                        ChatWindow::Main => "CHAT HISTORY (MAIN)",
+                                        ChatWindow::Sub1 => "CHAT HISTORY (SUB 1)",
+                                        ChatWindow::Sub2 => "CHAT HISTORY (SUB 2)",
+                                    }),
                             )
-                            .child({
-                                let b = b.clone();
-                                header_button("search-open", "검색", view.search_open, move |cx| {
-                                    b.update(cx, |b, cx| {
-                                        if b.views[window.index()].search_open {
-                                            b.close_search(window);
-                                        } else {
-                                            b.open_search(window);
-                                        }
-                                        cx.notify();
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(6.))
+                                    .child(icon_action(
+                                        "open-log",
+                                        "external-link",
+                                        0x38bdf8,
+                                        false,
+                                        open_today_log,
+                                    ))
+                                    .child({
+                                        let b = b.clone();
+                                        icon_action(
+                                            "search-open",
+                                            "search",
+                                            0x38bdf8,
+                                            view.search_open,
+                                            move |cx| {
+                                                b.update(cx, |b, cx| {
+                                                    if b.views[window.index()].search_open {
+                                                        b.close_search(window);
+                                                    } else {
+                                                        b.open_search(window);
+                                                    }
+                                                    cx.notify();
+                                                })
+                                            },
+                                        )
                                     })
-                                })
-                            })
-                            .child(header_button("open-notes", "메모", false, |cx| {
-                                crate::features::nickname_notes::open_list(cx)
-                            }))
-                            .when(window == ChatWindow::Main, |el| {
-                                let (b1, b2) = (b.clone(), b.clone());
-                                el.child(header_button(
-                                    "open-sub1",
-                                    "보조 1",
-                                    open[1],
-                                    move |cx| {
-                                        b1.update(cx, |b, cx| {
-                                            b.toggle_sub(ChatWindow::Sub1);
+                                    .child(icon_action(
+                                        "open-settings",
+                                        "settings",
+                                        0x34d399,
+                                        false,
+                                        |cx| {
+                                            crate::features::settings::open_page("chat-windows", cx)
+                                        },
+                                    ))
+                                    .child(icon_action(
+                                        "open-notes",
+                                        "sticky-note",
+                                        0xf8fafc,
+                                        false,
+                                        crate::features::nickname_notes::open_list,
+                                    ))
+                                    .child(
+                                        div()
+                                            .w(px(1.))
+                                            .h(px(12.))
+                                            .mx(px(2.))
+                                            .bg(rgba(0xffffff, 0.1)),
+                                    )
+                                    .when(window == ChatWindow::Main, |el| {
+                                        let (b1, b2) = (b.clone(), b.clone());
+                                        el.child(sub_button(
+                                            "open-sub1",
+                                            "SUB 1",
+                                            open[1],
+                                            move |cx| {
+                                                b1.update(cx, |b, cx| {
+                                                    b.toggle_sub(ChatWindow::Sub1);
+                                                    cx.notify();
+                                                })
+                                            },
+                                        ))
+                                        .child(
+                                            sub_button("open-sub2", "SUB 2", open[2], move |cx| {
+                                                b2.update(cx, |b, cx| {
+                                                    b.toggle_sub(ChatWindow::Sub2);
+                                                    cx.notify();
+                                                })
+                                            }),
+                                        )
+                                    })
+                                    .child(icon_action("close", "x", 0xef4444, false, move |cx| {
+                                        b.update(cx, |b, cx| {
+                                            b.close(window);
                                             cx.notify();
                                         })
-                                    },
-                                ))
-                                .child(header_button(
-                                    "open-sub2",
-                                    "보조 2",
-                                    open[2],
-                                    move |cx| {
-                                        b2.update(cx, |b, cx| {
-                                            b.toggle_sub(ChatWindow::Sub2);
-                                            cx.notify();
-                                        })
-                                    },
-                                ))
-                            })
-                            .child(header_button("close", "✕", false, move |cx| {
-                                b.update(cx, |b, cx| {
-                                    b.close(window);
-                                    cx.notify();
-                                })
-                            })),
+                                    })),
+                            ),
                     )
                     .child(
-                        div().px_2().py_1().flex().flex_wrap().gap_1().children(
-                            tabs.into_iter().enumerate().map(|(i, (id, label))| {
+                        div()
+                            .flex()
+                            .overflow_hidden()
+                            .bg(rgba(0x000000, 0.15))
+                            .border_b_1()
+                            .border_color(rgba(0xffffff, 0.08))
+                            .children(tabs.into_iter().enumerate().map(|(i, (id, label))| {
                                 let selected = id == current;
-                                header_button(("tab", i), label, selected, move |cx| {
+                                tab_button(i, label, selected, move |cx| {
                                     crate::chat_board::select_tab(window, &id, cx)
                                 })
-                            }),
-                        ),
+                            })),
                     ),
                 )
             })
@@ -824,6 +970,36 @@ mod tests {
             features::register_all(&mut registry);
             cx.set_global(registry);
         });
+    }
+
+    /// 오늘 로그 파일이 있으면 그 파일을, 없으면 아무것도 열지 않는다.
+    #[gpui_kit::test]
+    fn opens_todays_log_only_when_present(cx: &mut TestAppContext) {
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        setup(cx);
+        let dir = std::env::temp_dir().join(format!("tw-chat-today-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let opened = Rc::new(RefCell::new(Vec::<String>::new()));
+        let seen = opened.clone();
+        cx.update(|cx| {
+            cx.set_global(crate::links::LinkOpenerHandle(Rc::new(move |p: &str| {
+                seen.borrow_mut().push(p.to_string());
+                Ok(())
+            })));
+            RecordingModel::global(cx).update(cx, |m, _| m.chat_log_dir = Some(dir.clone()));
+        });
+        cx.update(super::open_today_log);
+        assert!(opened.borrow().is_empty());
+        let today = tw_core::local_time::to_local(recording::local(), recording::now_ms());
+        let file = dir.join(format!(
+            "TWChatLog_{}.html",
+            today.date_key().replace('-', "_")
+        ));
+        std::fs::write(&file, "").unwrap();
+        cx.update(super::open_today_log);
+        assert_eq!(*opened.borrow(), vec![file.to_string_lossy().to_string()]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn is_open(cx: &mut TestAppContext, id: FeatureId) -> bool {

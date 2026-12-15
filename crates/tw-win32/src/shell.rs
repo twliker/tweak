@@ -31,6 +31,28 @@ pub fn open_url(url: &str) -> Result<(), String> {
     }
 }
 
+/// 파일을 연결된 프로그램으로 연다 (기존 `shell.openPath`).
+pub fn open_file(path: &std::path::Path) -> Result<(), String> {
+    if !path.is_file() {
+        return Err("파일을 찾지 못했습니다".into());
+    }
+    let result = unsafe {
+        ShellExecuteW(
+            None,
+            w!("open"),
+            &HSTRING::from(path.as_os_str()),
+            None,
+            None,
+            SW_SHOWNORMAL,
+        )
+    };
+    if result.0 as isize > 32 {
+        Ok(())
+    } else {
+        Err(format!("파일을 열지 못했습니다 ({})", result.0 as isize))
+    }
+}
+
 /// 파일이 든 폴더를 탐색기로 열고 그 파일을 고른다.
 pub fn reveal_file(path: &std::path::Path) -> Result<(), String> {
     if !path.is_file() || path.to_string_lossy().contains('"') {

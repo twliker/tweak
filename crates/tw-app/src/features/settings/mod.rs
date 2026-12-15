@@ -172,6 +172,23 @@ pub fn open_sounds(cx: &mut App) {
     open_section(SOUND_SECTION, cx);
 }
 
+/// 환경 설정을 열고 그 쪽(`pages`의 ID)을 보인다.
+pub fn open_page(page: &'static str, cx: &mut App) {
+    let Some(place) = pages::find(page) else {
+        return;
+    };
+    cx.defer(move |cx| {
+        let result = crate::window_registry::WindowRegistry::open_with::<SettingsView>(
+            ID,
+            cx,
+            move |v, _, cx| v.select_page(place, cx),
+        );
+        if let Err(e) = result {
+            eprintln!("[설정] 환경 설정을 열지 못했습니다: {e:#}");
+        }
+    });
+}
+
 /// 환경 설정을 열고 그 조각이 있는 쪽을 보인다.
 pub fn open_section(section: &'static str, cx: &mut App) {
     // 부른 화면을 그리는 중일 수 있어 지금 일이 끝난 다음에 연다.

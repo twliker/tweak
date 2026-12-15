@@ -331,7 +331,7 @@ pub fn sections(view: &XpDetailView, cx: &mut Cx) -> Vec<AnyElement> {
                 .flex_1()
                 .min_w_0()
                 .border_color(alpha(tw::BLUE_500, 0.3))
-                .child(label("실시간 페이스 (5m)", tw::BLUE_400))
+                .child(label("실시간 페이스 (5M)", tw::BLUE_400))
                 .child(xp_value(stats.moving_epm as f64, 17., tw::BLUE_400)),
         )
         .into_any_element(),

@@ -69,7 +69,8 @@ pub use screen::{cursor_position, left_button_down, monitor_scale, on_screen, wo
 pub use session::{network_online, session_locked};
 #[cfg(windows)]
 pub use shell::{
-    BalloonEvent, open_url, reveal_file, take_balloon_events, tray_balloon, watch_balloons,
+    BalloonEvent, open_file, open_url, reveal_file, take_balloon_events, tray_balloon,
+    watch_balloons,
 };
 #[cfg(windows)]
 pub use sound::{init_com_for_tools, play_sound, probe_sound, sound_playing};
