@@ -22,6 +22,7 @@ use crate::window_registry::WindowRegistry;
 
 const FRAME: Duration = Duration::from_millis(16);
 const POLL: Duration = Duration::from_secs(1);
+const RECHECK: Duration = Duration::from_millis(100);
 
 /// 플랫폼 구현 묶음. 구체 타입은 `main`에서만 고른다.
 pub struct Platform {
@@ -81,7 +82,9 @@ pub fn start(mut platform: Platform, cx: &mut App) {
         let mut last_poll = Instant::now() - POLL;
         loop {
             cx.background_executor().timer(FRAME).await;
-            let poll = last_poll.elapsed() >= POLL;
+            // 사라짐·최소화 판정을 확인할 때는 0.1초 뒤 다시 본다 (기존 `POLLING_FAST_MS`).
+            let recheck = platform.tracker.needs_recheck() && last_poll.elapsed() >= RECHECK;
+            let poll = recheck || last_poll.elapsed() >= POLL;
             if poll {
                 last_poll = Instant::now();
             }
@@ -201,12 +204,23 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     crate::features::sync_overlays(cx);
     crate::alert_sound::pump(cx);
     commands.extend(Tray::drain_commands(cx));
+    if cx
+        .try_global::<Instance>()
+        .is_some_and(|i| i.0.take_signal())
+    {
+        commands.push(Command::ShowApp);
+    }
     Tray::pump_balloons(cx);
     for command in commands {
         commands::run(command, cx);
     }
     cx.has_global::<QuitRequested>()
 }
+
+/// 먼저 켠 앱의 표시. 두 번째 실행이 알리면 창을 보인다.
+pub struct Instance(pub tw_win32::InstanceLock);
+
+impl Global for Instance {}
 
 /// GPUI 창에서 Win32 HWND 값을 꺼낸다.
 ///

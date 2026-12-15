@@ -37,6 +37,9 @@ pub enum Command {
     ToggleAllWindows,
     /// 실행 메뉴 하나 (트레이)
     Menu(tw_core::launcher::MenuAction),
+    /// 트레이 아이콘 두 번 클릭·두 번째 실행: 숨긴 창을 복원하고, 게임이 있으면 실행 창을 보인다
+    /// (기존 `tray.on('double-click')`·`second-instance`)
+    ShowApp,
     Quit,
 }
 
@@ -81,6 +84,7 @@ impl Command {
             Command::BrowserHome => "go_home".into(),
             Command::ToggleDock => "toggle_dock".into(),
             Command::ToggleAllWindows => "toggle_all_windows".into(),
+            Command::ShowApp => "toggle_sidebar".into(),
             Command::Menu(_) | Command::Quit => return None,
         })
     }
@@ -143,6 +147,18 @@ pub fn execute(command: Command, cx: &mut App) {
         }
         Command::ToggleAllWindows => {
             crate::all_windows::toggle(cx);
+            Ok(())
+        }
+        Command::ShowApp => {
+            if crate::all_windows::hidden(cx) {
+                crate::all_windows::reveal(cx);
+            } else if crate::game_model::GameModel::global(cx)
+                .read(cx)
+                .game
+                .is_some()
+            {
+                crate::features::sync_overlays(cx);
+            }
             Ok(())
         }
         Command::Menu(action) => {

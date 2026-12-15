@@ -8,7 +8,7 @@
 
 use gpui_kit::*;
 use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
-use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
+use tray_icon::{Icon, TrayIcon, TrayIconBuilder, TrayIconEvent};
 use tw_core::launcher::{TrayEntry, tray_layout};
 
 use crate::commands::Command;
@@ -139,20 +139,23 @@ impl Tray {
         }
     }
 
-    /// 쌓인 메뉴 선택을 명령으로 바꿔 꺼낸다.
+    /// 쌓인 메뉴 선택과 아이콘 두 번 클릭을 명령으로 바꿔 꺼낸다.
     pub fn drain_commands(cx: &App) -> Vec<Command> {
         let Some(tray) = cx.try_global::<Tray>() else {
             return Vec::new();
         };
-        MenuEvent::receiver()
+        let double_clicks = TrayIconEvent::receiver()
             .try_iter()
-            .filter_map(|event| {
-                tray.items
-                    .iter()
-                    .find(|(id, _)| *id == event.id)
-                    .map(|(_, command)| *command)
-            })
-            .collect()
+            .filter(|e| matches!(e, TrayIconEvent::DoubleClick { .. }))
+            .map(|_| Command::ShowApp);
+        let mut commands: Vec<Command> = double_clicks.collect();
+        commands.extend(MenuEvent::receiver().try_iter().filter_map(|event| {
+            tray.items
+                .iter()
+                .find(|(id, _)| *id == event.id)
+                .map(|(_, command)| *command)
+        }));
+        commands
     }
 }
 

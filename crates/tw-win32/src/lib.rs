@@ -13,7 +13,11 @@ mod events;
 #[cfg(windows)]
 mod files;
 #[cfg(windows)]
+mod focus;
+#[cfg(windows)]
 mod http;
+#[cfg(windows)]
+mod instance;
 #[cfg(windows)]
 mod local_time;
 #[cfg(windows)]
@@ -48,9 +52,13 @@ pub use events::{PlatformEvent, PlatformEvents};
 #[cfg(windows)]
 pub use files::Win32FileIdentity;
 #[cfg(windows)]
+pub use focus::restore_game_focus;
+#[cfg(windows)]
 pub use http::{
     HttpHead, HttpReply, HttpResponse, http_exchange, http_get, http_post, http_stream,
 };
+#[cfg(windows)]
+pub use instance::{InstanceLock, acquire_instance};
 #[cfg(windows)]
 pub use local_time::SystemLocalOffset;
 #[cfg(windows)]

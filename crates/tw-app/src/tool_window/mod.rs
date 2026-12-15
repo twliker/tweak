@@ -304,6 +304,7 @@ fn register(window: WindowId, tracker: Entity<Tracker>, cx: &mut App) {
             // 놓자마자 닫아도 마지막 자리를 남긴다.
             let entry = open.remove(i);
             entry.tracker.update(cx, |t, cx| t.finish(false, cx));
+            schedule_game_focus(cx);
         });
         cx.global_mut::<ToolWindows>()._closed = Some(closed);
     }
@@ -313,6 +314,40 @@ fn register(window: WindowId, tracker: Entity<Tracker>, cx: &mut App) {
         frame,
         tracker,
     });
+}
+
+/// 창을 닫으면 0.1초 뒤 게임에 포커스를 돌려준다 (기존 `focusController.scheduleRestore`).
+/// 종료 중·전체 창 숨김 중·게임이 없거나 최소화했으면 하지 않는다.
+const FOCUS_RESTORE_DELAY: Duration = Duration::from_millis(100);
+
+fn schedule_game_focus(cx: &mut App) {
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(FOCUS_RESTORE_DELAY).await;
+        let _ = cx.update(|cx| {
+            if cx.has_global::<crate::commands::QuitRequested>() || crate::all_windows::hidden(cx) {
+                return;
+            }
+            let Some(game) = cx
+                .try_global::<GameModelHandle>()
+                .and_then(|m| m.0.read(cx).game)
+                .filter(|g| !g.minimized)
+            else {
+                return;
+            };
+            let ours: Vec<u64> = cx
+                .windows()
+                .into_iter()
+                .filter_map(|h| {
+                    h.update(cx, |_, w, _| crate::platform::raw_hwnd(w))
+                        .ok()
+                        .flatten()
+                })
+                .map(|h| h as u64)
+                .collect();
+            tw_win32::restore_game_focus(game.id.0, &ours);
+        });
+    })
+    .detach();
 }
 
 /// 자리를 잡을 기준이 되는 게임 창 (최소화했으면 없다)

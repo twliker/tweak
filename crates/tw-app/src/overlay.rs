@@ -12,6 +12,7 @@
 //!   `fixedWindowPositions`에 저장한다. 게임 창이 움직여도 옮기지 않고, 상대 위치는 다시 켤 때 같은 자리에
 //!   있도록 맞춰 둔다.
 //! - 설정에서 위치를 초기화하면 기본 위치로 돌아간다.
+//! - `Movable` 창이 어느 화면에도 걸치지 않으면(모니터를 뺐을 때 등) 게임 창 화면 가운데로 되돌리고 저장한다.
 
 use gpui_kit::*;
 use tw_core::notification_layout::Group;
@@ -335,13 +336,26 @@ impl<V: Render> OverlayFrame<V> {
         if self.drag.is_some() {
             return;
         }
-        let target = target_rect(
+        let mut target = target_rect(
             &self.spec,
             self.physical_size(),
             game.bounds,
             self.scale,
             cx,
         );
+        // 어느 화면에도 걸치지 않으면 게임 창 화면 가운데로 되돌리고 그 자리를 저장한다
+        // (기존 `recoverCompletelyOffscreenWindow`).
+        if let OverlayPlacement::Movable(default) = self.spec.placement
+            && !tw_win32::on_screen(target)
+        {
+            let work = tw_win32::work_area(game.bounds).unwrap_or(game.bounds);
+            let size = Size::new(target.width, target.height);
+            let (x, y) = tw_core::tool_windows::center_over(size, work, work);
+            target = Rect::new(x, y, target.width, target.height);
+            let feature = self.spec.feature.0;
+            let bounds = game.bounds;
+            cx.defer(move |cx| save_position(cx, feature, default.corner, bounds, target));
+        }
         if self.placed != Some(target) {
             overlay.set_bounds(target);
             self.placed = Some(target);

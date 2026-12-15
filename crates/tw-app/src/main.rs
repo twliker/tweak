@@ -115,6 +115,12 @@ fn main() {
             // 다시 시작했으면 이전 프로세스가 데이터를 닫을 때까지 기다리고,
             // 준비한 백업 복구는 설정·DB를 열기 전에 적용한다.
             data_backup::wait_for_previous();
+            // 이미 켜져 있으면 그 앱에 알리고 끝낸다 (기존 `requestSingleInstanceLock`).
+            let Some(instance) = tw_win32::acquire_instance(&data_dir().to_string_lossy()) else {
+                cx.quit();
+                return;
+            };
+            cx.set_global(platform::Instance(instance));
             let restore_notice = data_backup::startup(&data_dir(), recording::now_ms());
             if let Some((text, _)) = &restore_notice {
                 eprintln!("[복구] {text}");

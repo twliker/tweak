@@ -5,6 +5,9 @@
 //!   두 경로는 같은 상태 규칙을 따른다(기존 TW-Overlay `tracker.ts`와 같음).
 //! - 출력은 상태가 실제로 바뀐 경우에만 [`GameEvent`] 하나다. 같은 상태가 반복되면 아무것도 내지 않는다.
 //! - 다른 창의 hook 신호는 무시한다. 찾은 창이 사라지면 `Lost`를 내고, 다음 폴링에서 다시 찾는다.
+//! - 보이던 게임이 최소화됐거나, 찾은 게임이 사라졌다는 판정은 연달아 [`CONFIRM_SAMPLES`]번 같아야 낸다
+//!   (기존 `TRANSIENT_STATE_CONFIRM_SAMPLES`: 순간 오판으로 창을 숨기거나 종료 안내를 띄우지 않는다).
+//!   확인을 기다리는 동안은 [`GameTracker::needs_recheck`]가 참이라 곧 다시 본다.
 //! - 회귀: 이 파일의 테스트(가짜 locator).
 
 use crate::game::{GameWindow, GameWindowId, GameWindowLocator};
@@ -31,10 +34,15 @@ pub enum GameEvent {
     Lost,
 }
 
+/// 사라짐·최소화를 확정하는 연속 판정 수
+pub const CONFIRM_SAMPLES: u8 = 2;
+
 /// 게임 창 하나를 추적한다. 플랫폼 접근은 [`GameWindowLocator`]로만 한다.
 pub struct GameTracker<L> {
     locator: L,
     current: Option<GameWindow>,
+    /// 사라짐·최소화로 본 연속 횟수 (확정 전)
+    pending: u8,
 }
 
 impl<L: GameWindowLocator> GameTracker<L> {
@@ -42,7 +50,13 @@ impl<L: GameWindowLocator> GameTracker<L> {
         Self {
             locator,
             current: None,
+            pending: 0,
         }
+    }
+
+    /// 사라짐·최소화 판정을 확인하려고 곧 다시 봐야 하는지.
+    pub fn needs_recheck(&self) -> bool {
+        self.pending > 0
     }
 
     pub fn current(&self) -> Option<GameWindow> {
@@ -61,6 +75,20 @@ impl<L: GameWindowLocator> GameTracker<L> {
                 .or_else(|| self.locator.find()),
             (GameSignal::Poll, None) => self.locator.find(),
         };
+        let leaving = match (self.current, next) {
+            (Some(_), None) => true,
+            (Some(before), Some(after)) => {
+                before.id == after.id && !before.minimized && after.minimized
+            }
+            _ => false,
+        };
+        if leaving {
+            self.pending += 1;
+            if self.pending < CONFIRM_SAMPLES {
+                return None;
+            }
+        }
+        self.pending = 0;
         let event = transition(self.current, next);
         self.current = next;
         event
@@ -143,15 +171,33 @@ mod tests {
             Some(GameEvent::Moved(game(7, 50, false)))
         );
         screen.set(Some(game(7, 50, true)));
+        // 한 번은 확인을 기다린다.
+        assert_eq!(t.handle(GameSignal::WindowChanged(id)), None);
+        assert!(t.needs_recheck());
         assert_eq!(
-            t.handle(GameSignal::WindowChanged(id)),
+            t.handle(GameSignal::Poll),
             Some(GameEvent::Minimized(game(7, 50, true)))
         );
+        assert!(!t.needs_recheck());
         screen.set(Some(game(7, 50, false)));
         assert_eq!(
             t.handle(GameSignal::WindowChanged(id)),
             Some(GameEvent::Restored(game(7, 50, false)))
         );
+    }
+
+    #[test]
+    fn one_wrong_sample_does_not_hide_the_game() {
+        let screen = FakeScreen::default();
+        screen.set(Some(game(7, 0, false)));
+        let mut t = GameTracker::new(screen.clone());
+        t.handle(GameSignal::Poll);
+        screen.set(None);
+        assert_eq!(t.handle(GameSignal::Poll), None);
+        screen.set(Some(game(7, 0, false)));
+        assert_eq!(t.handle(GameSignal::Poll), None);
+        assert!(!t.needs_recheck());
+        assert_eq!(t.current(), Some(game(7, 0, false)));
     }
 
     #[test]
@@ -172,6 +218,7 @@ mod tests {
         t.handle(GameSignal::Poll);
 
         screen.set(None);
+        assert_eq!(t.handle(GameSignal::Poll), None);
         assert_eq!(t.handle(GameSignal::Poll), Some(GameEvent::Lost));
         assert_eq!(t.current(), None);
         screen.set(Some(game(9, 0, false)));
