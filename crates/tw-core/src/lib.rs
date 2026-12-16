@@ -72,6 +72,7 @@ pub mod window_resize;
 pub mod word_alarm;
 pub mod xp_display;
 pub mod zorder;
+pub mod zorder_group;
 
 pub use game::{ForegroundSize, GameWindow, GameWindowId, GameWindowLocator, is_game_window};
 pub use geometry::{Rect, Size};
@@ -84,3 +85,4 @@ pub use settings::{LoadSource, LoadedSettings, SaveError, Settings, SettingsRepo
 pub use snap::{SNAP_DISTANCE, SnapResult, snap};
 pub use tracker::{GameEvent, GameSignal, GameTracker};
 pub use zorder::{InsertAfter, ZOrderController, ZOrderNative, ZOrderState};
+pub use zorder_group::{GroupParts, RecentWindows, ordered_group};

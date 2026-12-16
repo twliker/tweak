@@ -20,6 +20,7 @@ use crate::commands::{self, Command, QuitRequested};
 use crate::game_model::GameModel;
 use crate::tray::Tray;
 use crate::window_registry::WindowRegistry;
+use crate::zorder_windows;
 
 const FRAME: Duration = Duration::from_millis(16);
 const POLL: Duration = Duration::from_secs(1);
@@ -47,6 +48,10 @@ pub struct Platform {
     /// 마지막으로 본 모니터 구성과, 바뀐 뒤 아직 안정되길 기다리는지
     pub displays: Vec<(tw_core::Rect, tw_core::Rect, u32)>,
     pub displays_pending: bool,
+    /// 보조 창의 최근 순서 (z-order 묶음에서 최근 창이 위)
+    pub recent: tw_core::RecentWindows,
+    /// 마우스가 Dock 위에 있어 Dock을 보조 창 위로 올렸는지
+    pub dock_interactive: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -60,12 +65,10 @@ pub enum Owner {
 /// 올린다. 사이드바·Dock·HUD 같은 게임 위 창은 제외한다 (기존 `activateGameBehindAppWindow`).
 fn foreground_changed(platform: &mut Platform, fg: u64, cx: &mut App) {
     let game = platform.tracker.current().filter(|g| !g.minimized);
-    let ours: Vec<u64> = cx
-        .windows()
-        .into_iter()
-        .filter_map(|h| h.update(cx, |_, w, _| raw_hwnd(w)).ok().flatten())
-        .map(|h| h as u64)
-        .collect();
+    let ours = zorder_windows::our_windows(cx);
+    if ours.contains(&fg) {
+        platform.recent.focus(fg);
+    }
     let owner = if game.is_some_and(|g| g.id.0 == fg) {
         Owner::Game
     } else if ours.contains(&fg) {
@@ -191,7 +194,8 @@ pub fn start(mut platform: Platform, cx: &mut App) {
 fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut App) -> bool {
     let mut signals = Vec::new();
     let mut commands = Vec::new();
-    let mut zorder_due = poll;
+    // 게임·TWeak 창 사이 순서를 다시 맞출 일 (주기 확인은 게임이 보일 때만 맞춘다: 기존 폴링 경로)
+    let mut zorder_due = zorder_windows::take_request();
     let events: Vec<PlatformEvent> = platform.events.drain().collect();
     if poll
         || events
@@ -279,7 +283,12 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 cx.emit(event);
                 cx.notify();
             });
-            zorder_due = true;
+            // 최소화·종료로 게임이 안 보이게 되면 Topmost만 풀고 다시 올리지 않는다 (기존 `releaseGameZOrder`).
+            if matches!(event, GameEvent::Minimized(_) | GameEvent::Lost) {
+                platform.zorder.release();
+            } else {
+                zorder_due = true;
+            }
         }
     }
 
@@ -315,10 +324,28 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
         }
     }
 
-    if zorder_due && let Some(game) = platform.tracker.current() {
-        let mut overlays = cx.global::<WindowRegistry>().overlay_ids();
-        overlays.retain(|&id| platform.zorder.native().is_visible(id));
-        let state = platform.zorder.reconcile(game.id.0, &overlays);
+    // 마우스가 Dock 위로 들어오거나 나가면 Dock 자리를 바꾼다 (기존 `setDockInteractive`).
+    let dock_hovered = zorder_windows::dock_hovered(platform.zorder.native().as_ref(), cx);
+    if dock_hovered != platform.dock_interactive {
+        platform.dock_interactive = dock_hovered;
+        zorder_due = true;
+    }
+
+    // 사용자가 창을 끄는 중이면 다른 프로그램으로 넘어간 때만 맞춘다 (기존 `isAnyUserDragging`).
+    if let Some(game) = platform.tracker.current()
+        && (zorder_due || (poll && !game.minimized))
+        && (platform.foreground_owner == Some(Owner::External) || !zorder_windows::user_dragging())
+    {
+        let group = zorder_windows::group(
+            &mut platform.recent,
+            platform.dock_interactive,
+            platform.zorder.native().as_ref(),
+            cx,
+        );
+        let state = platform.zorder.reconcile(game.id.0, &group);
+        if let Some(report) = platform.zorder.take_report() {
+            eprintln!("{report}");
+        }
         if model.read(cx).zorder != Some(state) {
             model.update(cx, |m, cx| {
                 m.zorder = Some(state);

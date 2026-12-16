@@ -208,11 +208,14 @@ impl OverlayView {
         let cursor = self.platform.cursor();
         if let Some(drag) = self.drag {
             match cursor {
-                Some((x, y)) if self.platform.left_down() => self.platform.move_to(
-                    self.hwnd,
-                    drag.window.0 + x - drag.cursor.0,
-                    drag.window.1 + y - drag.cursor.1,
-                ),
+                Some((x, y)) if self.platform.left_down() => {
+                    self.platform.move_to(
+                        self.hwnd,
+                        drag.window.0 + x - drag.cursor.0,
+                        drag.window.1 + y - drag.cursor.1,
+                    );
+                    crate::zorder_windows::note_user_drag();
+                }
                 _ => self.drag = None,
             }
         }

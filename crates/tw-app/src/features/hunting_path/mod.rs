@@ -196,6 +196,8 @@ impl OverlayPlatform for Win32Overlay {
         if let Some(h) = hwnd {
             tw_win32::OverlayWindow::from_raw(h).set_click_through(on);
         }
+        // 기존 `set-always-on-top`: 오버레이 모드도 맨 위에 고정하지 않고 묶음 순서로 맞춘다.
+        crate::zorder_windows::request();
     }
     fn bounds(&self, hwnd: Option<isize>) -> Option<(i32, i32, i32, i32)> {
         let r = tw_win32::OverlayWindow::from_raw(hwnd?).bounds()?;

@@ -112,6 +112,8 @@ pub struct ZOrderController<N> {
     native: N,
     state: ZOrderState,
     last_group: Vec<WindowId>,
+    /// 마지막으로 순서를 고친 기록 (기존 `[Z_ORDER] Overlay-only …` 로그)
+    report: Option<String>,
 }
 
 impl<N: ZOrderNative> ZOrderController<N> {
@@ -120,6 +122,7 @@ impl<N: ZOrderNative> ZOrderController<N> {
             native,
             state: ZOrderState::Inactive,
             last_group: Vec::new(),
+            report: None,
         }
     }
 
@@ -129,6 +132,11 @@ impl<N: ZOrderNative> ZOrderController<N> {
 
     pub fn native(&self) -> &N {
         &self.native
+    }
+
+    /// 순서를 고쳤으면 그 기록을 꺼낸다 (고칠 것이 없던 호출은 남기지 않는다).
+    pub fn take_report(&mut self) -> Option<String> {
+        self.report.take()
     }
 
     /// `overlays`는 위에서 아래 순서다.
@@ -168,7 +176,8 @@ impl<N: ZOrderNative> ZOrderController<N> {
         target: ZOrderState,
     ) {
         let focused = target.is_game_or_app_focused();
-        let desired_topmost = focused || self.native.is_topmost(game);
+        let game_topmost = self.native.is_topmost(game);
+        let desired_topmost = focused || game_topmost;
         let band_ok = group
             .iter()
             .all(|&h| self.native.is_topmost(h) == desired_topmost);
@@ -182,16 +191,28 @@ impl<N: ZOrderNative> ZOrderController<N> {
         } else {
             InsertAfter::NotTopmost
         };
+        let mut ok = true;
         for &h in group {
             if self.native.is_topmost(h) != desired_topmost {
-                self.native.set_after(h, band);
+                ok &= self.native.set_after(h, band);
             }
         }
         let mut after = anchor;
         for &h in group {
-            self.native.set_after(h, after);
+            ok &= self.native.set_after(h, after);
             after = InsertAfter::Window(h);
         }
+        ok &= group
+            .iter()
+            .all(|&h| self.native.is_topmost(h) == desired_topmost)
+            && self.stack_intact(group, game, focused);
+        self.report = Some(format!(
+            "[Z_ORDER] Overlay-only {:?}->{:?} {} foreground={fg} anchor={anchor:?} game={game} gameTopmost={} overlayTopmost={desired_topmost}",
+            self.state,
+            target,
+            if ok { "succeeded" } else { "failed" },
+            game_topmost,
+        ));
     }
 
     fn placement_anchor(
@@ -451,5 +472,170 @@ mod tests {
             resolve_state(GAME, &[HUD], 0, Some(LEFT), None),
             ZOrderState::ExternalGameMonitor
         );
+    }
+
+    /// 기존 `checkWindowFocusControllerContracts`의 z-order 시나리오를 그대로 옮긴 가짜 창 관계.
+    /// "바로 위 창" 표만 두고, 쓰기는 그 표만 고친다 (기존 시험과 같은 규칙).
+    struct OriginalFake {
+        foreground: WindowId,
+        topmost: std::collections::HashSet<WindowId>,
+        above: std::collections::HashMap<WindowId, WindowId>,
+        rects: std::collections::HashMap<WindowId, Rect>,
+        hidden: WindowId,
+        calls: Vec<(WindowId, InsertAfter)>,
+    }
+
+    impl ZOrderNative for OriginalFake {
+        fn foreground(&self) -> WindowId {
+            self.foreground
+        }
+        fn rect(&self, id: WindowId) -> Option<Rect> {
+            self.rects.get(&id).copied()
+        }
+        fn window_above(&self, id: WindowId) -> WindowId {
+            self.above.get(&id).copied().unwrap_or(0)
+        }
+        fn is_topmost(&self, id: WindowId) -> bool {
+            self.topmost.contains(&id)
+        }
+        fn is_visible(&self, id: WindowId) -> bool {
+            id != self.hidden
+        }
+        fn set_after(&mut self, id: WindowId, after: InsertAfter) -> bool {
+            self.calls.push((id, after));
+            match after {
+                InsertAfter::NotTopmost => {
+                    self.topmost.remove(&id);
+                }
+                InsertAfter::Topmost => {
+                    self.topmost.insert(id);
+                }
+                InsertAfter::Window(a) if self.topmost.contains(&a) => {
+                    self.topmost.insert(id);
+                }
+                _ => {}
+            }
+            let above = match after {
+                InsertAfter::Window(a) => a,
+                _ => 0,
+            };
+            self.above.insert(id, above);
+            true
+        }
+    }
+
+    #[test]
+    fn original_regression_scenario_in_both_window_modes() {
+        for base in [100u64, 200] {
+            let game = base;
+            let first = base + 1;
+            let second = base + 2;
+            let hidden = base + 3;
+            let ext_a = base + 4;
+            let ext_b = base + 5;
+            let taskbar = base + 6;
+            let fake = OriginalFake {
+                foreground: game,
+                topmost: Default::default(),
+                above: [
+                    (game, hidden),
+                    (hidden, second),
+                    (second, first),
+                    (first, 0),
+                ]
+                .into_iter()
+                .collect(),
+                rects: [
+                    (game, Rect::new(0, 0, 100, 100)),
+                    (ext_a, Rect::new(10, 0, 80, 100)),
+                    (ext_b, Rect::new(20, 0, 60, 100)),
+                    (taskbar, Rect::new(0, 90, 100, 10)),
+                ]
+                .into_iter()
+                .collect(),
+                hidden,
+                calls: Vec::new(),
+            };
+            let group = [first, second];
+            let mut z = ZOrderController::new(fake);
+
+            // 게임 활성 동안 우리 창만 Topmost로 올린다.
+            assert_eq!(z.reconcile(game, &group), ZOrderState::GameActive);
+            let n = z.native();
+            assert!(n.topmost.contains(&first) && n.topmost.contains(&second));
+            assert!(n.calls.contains(&(first, InsertAfter::Topmost)));
+            assert!(n.calls.iter().all(|c| c.0 != game));
+            assert!(z.take_report().is_some());
+
+            // A와 B가 게임 위에 있을 때 우리 창 하나가 A를 뚫고 올라온 회귀: A 아래·게임 위로 묶음만 복원.
+            let set = |z: &mut ZOrderController<OriginalFake>, pairs: &[(WindowId, WindowId)]| {
+                for &(k, v) in pairs {
+                    z.native.above.insert(k, v);
+                }
+            };
+            z.native.foreground = ext_b;
+            set(
+                &mut z,
+                &[
+                    (game, second),
+                    (second, hidden),
+                    (hidden, ext_a),
+                    (ext_a, first),
+                    (first, ext_b),
+                    (ext_b, 0),
+                ],
+            );
+            let before = z.native().calls.len();
+            assert_eq!(z.reconcile(game, &group), ZOrderState::ExternalGameMonitor);
+            let repair = &z.native().calls[before..];
+            assert!(repair.contains(&(first, InsertAfter::Window(ext_a))));
+            assert!(repair.contains(&(second, InsertAfter::Window(first))));
+            assert!(repair.iter().all(|c| ![game, ext_a, ext_b].contains(&c.0)));
+            assert!(z.take_report().is_some_and(|r| r.contains("succeeded")));
+
+            // 정상 순서에서 B를 다른 모니터로 옮겨도 쓰지 않는다.
+            set(
+                &mut z,
+                &[
+                    (game, second),
+                    (second, first),
+                    (first, ext_a),
+                    (ext_a, ext_b),
+                    (ext_b, 0),
+                ],
+            );
+            z.native.rects.insert(ext_b, Rect::new(200, 0, 100, 100));
+            let before = z.native().calls.len();
+            assert_eq!(z.reconcile(game, &group), ZOrderState::ExternalOtherMonitor);
+            assert_eq!(z.native().calls.len(), before);
+            assert!(z.take_report().is_none());
+            assert!(!z.native().topmost.contains(&first) && !z.native().topmost.contains(&second));
+
+            // Topmost 작업 표시줄은 anchor로 삼지 않고 우리 창을 일반 계층에 둔다.
+            z.native.foreground = taskbar;
+            z.native.topmost.insert(taskbar);
+            z.native.topmost.insert(first);
+            set(&mut z, &[(game, taskbar), (taskbar, first)]);
+            let before = z.native().calls.len();
+            z.reconcile(game, &group);
+            let repair = &z.native().calls[before..];
+            assert!(repair.contains(&(first, InsertAfter::NotTopmost)));
+            assert!(repair.contains(&(first, InsertAfter::Top)));
+
+            // 게임 자체가 Topmost일 때만 우리 창을 같은 계층에 둔다.
+            z.native.foreground = game;
+            z.native.topmost.insert(game);
+            z.native.topmost.remove(&first);
+            z.native.topmost.remove(&second);
+            set(&mut z, &[(game, 0)]);
+            let before = z.native().calls.len();
+            z.reconcile(game, &group);
+            let repair = &z.native().calls[before..];
+            assert!(repair.contains(&(first, InsertAfter::Topmost)));
+            assert!(repair.iter().all(|c| c.0 != game));
+
+            z.release();
+            assert_eq!(z.state(), ZOrderState::Inactive);
+        }
     }
 }

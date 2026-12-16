@@ -72,6 +72,7 @@ mod widgets;
 mod window_frame;
 mod window_look;
 mod window_registry;
+mod zorder_windows;
 
 use std::path::PathBuf;
 
@@ -214,6 +215,8 @@ fn main() {
                     displays: tw_win32::display_signature(),
                     displays_pending: false,
                     foreground_owner: None,
+                    recent: Default::default(),
+                    dock_interactive: false,
                 },
                 cx,
             );

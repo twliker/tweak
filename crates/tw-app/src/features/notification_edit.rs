@@ -48,6 +48,7 @@ impl Feature for NotificationEdit {
             view
         })?;
         cx.global_mut::<WindowRegistry>().raise_overlay(ID);
+        crate::zorder_windows::request();
         Ok(handle)
     }
 }

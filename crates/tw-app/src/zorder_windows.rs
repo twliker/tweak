@@ -1,0 +1,222 @@
+//! z-order 묶음에 넣을 TWeak 창을 모은다 (기존 `getAllWindowHwnds`·`isAnyUserDragging`·`bringGameAndOverlaysToTop`).
+//!
+//! 기능 계약
+//! - 보이는 TWeak 창을 모두 넣는다. 도구 창·채팅 오버레이·브라우저 오버레이·사냥 동선 오버레이는 보조 창,
+//!   사이드바(와 사이드바 메뉴·안내 창)·Dock(과 Dock 메뉴·안내 창)·나머지 게임 위 HUD는 각자 자리에 둔다.
+//!   순서 규칙은 `tw_core::zorder_group`이 정한다.
+//! - 마우스가 Dock 창 위에 있는 동안 Dock을 보조 창 위로 올린다 (기존 독 입력 영역 판정).
+//! - 사용자가 창을 끄는 중에는 다른 프로그램이 앞에 오지 않는 한 순서를 고치지 않는다.
+//! - 클릭 투과 전환·알림 위치 편집·사냥 동선 오버레이 전환처럼 순서가 흔들릴 수 있는 일은 [`request`]로
+//!   다음 프레임에 바로 다시 맞추게 한다 (기존 `reconcileGameAttachedWindows`).
+
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Instant;
+
+use gpui_kit::*;
+use tw_core::launcher::LauncherMode;
+use tw_core::{GroupParts, RecentWindows, ZOrderNative, ordered_group};
+
+use crate::feature::FeatureId;
+use crate::features::{
+    browser_overlay, chat_overlay, dock, launcher_flyout, launcher_hint, sidebar,
+};
+use crate::launcher_board::LauncherBoard;
+use crate::platform::raw_hwnd;
+use crate::window_registry::WindowRegistry;
+
+static REQUESTED: AtomicBool = AtomicBool::new(false);
+
+/// 다음 프레임에 z-order를 다시 맞춘다.
+pub fn request() {
+    REQUESTED.store(true, Ordering::Relaxed);
+}
+
+pub fn take_request() -> bool {
+    REQUESTED.swap(false, Ordering::Relaxed)
+}
+
+/// 마지막으로 창을 끈 시각 (기준 시각부터 ms, 0은 없음)
+static DRAG_AT: AtomicU64 = AtomicU64::new(0);
+/// 마지막 끌기 움직임 뒤 이 시간까지는 끄는 중으로 본다 (놓는 이벤트를 놓쳐도 저절로 풀린다).
+const DRAG_GRACE_MS: u64 = 300;
+
+fn now_ms() -> u64 {
+    static EPOCH: OnceLock<Instant> = OnceLock::new();
+    EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64 + 1
+}
+
+/// 사용자가 창을 끌고 있다.
+pub fn note_user_drag() {
+    DRAG_AT.store(now_ms(), Ordering::Relaxed);
+}
+
+pub fn user_dragging() -> bool {
+    dragging_at(DRAG_AT.load(Ordering::Relaxed), now_ms())
+}
+
+fn dragging_at(at: u64, now: u64) -> bool {
+    at != 0 && now.saturating_sub(at) < DRAG_GRACE_MS
+}
+
+/// 묶음 안에서 창이 놓이는 자리.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Sub,
+    Sidebar,
+    Dock,
+    GameOverlay,
+}
+
+/// 오버레이 기능이 놓이는 자리. 기존 사이드바·Dock 창 안에 있던 메뉴·안내는 그 실행 창과 함께 움직이고,
+/// 기존 게임 오버레이 창 하나에 있던 HUD·알림은 맨 아래에 둔다.
+pub fn part_of(feature: FeatureId, mode: LauncherMode) -> Part {
+    let launcher_extra = feature == launcher_hint::ID || launcher_flyout::IDS.contains(&feature);
+    let dock_mode = matches!(mode, LauncherMode::DockBottom | LauncherMode::DockTop);
+    if feature == sidebar::ID || (launcher_extra && !dock_mode) {
+        Part::Sidebar
+    } else if feature == dock::ID || launcher_extra {
+        Part::Dock
+    } else if [
+        chat_overlay::MAIN_ID,
+        chat_overlay::SUB1_ID,
+        chat_overlay::SUB2_ID,
+        browser_overlay::ID,
+    ]
+    .contains(&feature)
+    {
+        Part::Sub
+    } else {
+        Part::GameOverlay
+    }
+}
+
+/// 열린 TWeak 창 전부의 HWND.
+pub fn our_windows(cx: &mut App) -> Vec<u64> {
+    cx.windows()
+        .into_iter()
+        .filter_map(|h| h.update(cx, |_, w, _| raw_hwnd(w)).ok().flatten())
+        .map(|h| h as u64)
+        .collect()
+}
+
+/// 보이는 오버레이를 자리별로 (각 자리 안에서는 위→아래, 실행 창 자체는 그 메뉴·안내보다 아래).
+fn overlay_parts(native: &dyn ZOrderNative, cx: &App) -> Vec<(Part, u64)> {
+    let mode = LauncherBoard::global(cx).read(cx).mode();
+    let mut parts: Vec<(Part, bool, u64)> = cx
+        .global::<WindowRegistry>()
+        .overlay_entries()
+        .into_iter()
+        .filter(|&(_, id)| native.is_visible(id))
+        .map(|(feature, id)| {
+            let launcher = feature == sidebar::ID || feature == dock::ID;
+            (part_of(feature, mode), launcher, id)
+        })
+        .collect();
+    parts.sort_by_key(|&(_, launcher, _)| launcher);
+    parts.into_iter().map(|(part, _, id)| (part, id)).collect()
+}
+
+/// 마우스가 Dock(이나 Dock 메뉴) 창 위에 있는지.
+pub fn dock_hovered(native: &dyn ZOrderNative, cx: &App) -> bool {
+    let Some((x, y)) = tw_win32::cursor_position() else {
+        return false;
+    };
+    overlay_parts(native, cx)
+        .into_iter()
+        .filter(|&(part, _)| part == Part::Dock)
+        .filter_map(|(_, id)| native.rect(id))
+        .any(|r| x >= r.x && x < r.right() && y >= r.y && y < r.bottom())
+}
+
+/// 지금 보이는 TWeak 창의 z-order 묶음 (위→아래).
+pub fn group(
+    recent: &mut RecentWindows,
+    dock_interactive: bool,
+    native: &dyn ZOrderNative,
+    cx: &mut App,
+) -> Vec<u64> {
+    let ours = our_windows(cx);
+    let visible: Vec<u64> = ours
+        .iter()
+        .copied()
+        .filter(|&id| native.is_visible(id))
+        .collect();
+    recent.sync(&ours, &visible);
+    let overlays = overlay_parts(native, cx);
+    let registered: Vec<u64> = cx.global::<WindowRegistry>().overlay_ids();
+    let subs: Vec<u64> = visible
+        .iter()
+        .copied()
+        .filter(|id| !registered.contains(id) || overlays.contains(&(Part::Sub, *id)))
+        .collect();
+    let of = |part: Part| -> Vec<u64> {
+        overlays
+            .iter()
+            .filter(|(p, _)| *p == part)
+            .map(|&(_, id)| id)
+            .collect()
+    };
+    ordered_group(&GroupParts {
+        subs: recent.newest_first(&subs),
+        sidebar: of(Part::Sidebar),
+        dock: of(Part::Dock),
+        game_overlay: of(Part::GameOverlay),
+        dock_interactive,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    // `gpui_kit::*`의 `test` 매크로와 겹치지 않게 필요한 것만 가져온다.
+    use super::{
+        DRAG_GRACE_MS, Part, dragging_at, note_user_drag, part_of, request, take_request,
+        user_dragging,
+    };
+    use crate::features::{
+        browser_overlay, buff_hud, chat_overlay, dock, launcher_flyout, launcher_hint, sidebar,
+        xp_widget,
+    };
+    use tw_core::launcher::LauncherMode;
+
+    #[test]
+    fn launcher_menus_follow_their_launcher() {
+        let flyout = launcher_flyout::IDS[0];
+        assert_eq!(part_of(flyout, LauncherMode::SidebarRight), Part::Sidebar);
+        assert_eq!(
+            part_of(launcher_hint::ID, LauncherMode::SidebarLeft),
+            Part::Sidebar
+        );
+        assert_eq!(part_of(flyout, LauncherMode::DockBottom), Part::Dock);
+        assert_eq!(
+            part_of(launcher_hint::ID, LauncherMode::DockTop),
+            Part::Dock
+        );
+        assert_eq!(part_of(sidebar::ID, LauncherMode::DockTop), Part::Sidebar);
+        assert_eq!(part_of(dock::ID, LauncherMode::SidebarRight), Part::Dock);
+    }
+
+    #[test]
+    fn chat_and_browser_overlays_are_sub_windows_and_huds_stay_at_the_bottom() {
+        let mode = LauncherMode::SidebarRight;
+        assert_eq!(part_of(chat_overlay::SUB2_ID, mode), Part::Sub);
+        assert_eq!(part_of(browser_overlay::ID, mode), Part::Sub);
+        assert_eq!(part_of(buff_hud::ID, mode), Part::GameOverlay);
+        assert_eq!(part_of(xp_widget::ID, mode), Part::GameOverlay);
+    }
+
+    #[test]
+    fn drag_flag_clears_itself() {
+        assert!(!dragging_at(0, 5_000));
+        assert!(dragging_at(5_000, 5_000 + DRAG_GRACE_MS - 1));
+        assert!(!dragging_at(5_000, 5_000 + DRAG_GRACE_MS));
+        note_user_drag();
+        assert!(user_dragging());
+    }
+
+    #[test]
+    fn request_is_taken_once() {
+        request();
+        assert!(take_request());
+    }
+}

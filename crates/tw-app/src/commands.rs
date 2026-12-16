@@ -187,6 +187,8 @@ fn toggle_xp(cx: &mut App) -> Result<()> {
 }
 
 fn toggle_click_through(cx: &mut App) {
+    // 창 스타일이 바뀌면 순서를 바로 다시 맞춘다 (기존 클릭 투과 전환 뒤 재정렬).
+    crate::zorder_windows::request();
     let model = GameModel::global(cx);
     let enabled = !model.read(cx).click_through;
     for entry in cx.global::<WindowRegistry>().overlays() {

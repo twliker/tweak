@@ -65,6 +65,14 @@ impl WindowRegistry {
         self.overlays.iter().map(|o| o.window.id()).collect()
     }
 
+    /// 오버레이 기능과 창 HWND (z-order 위→아래).
+    pub fn overlay_entries(&self) -> Vec<(FeatureId, u64)> {
+        self.overlays
+            .iter()
+            .map(|o| (o.feature, o.window.id()))
+            .collect()
+    }
+
     /// 오버레이 창은 열리는 시점에 직접 등록한다(창 생성 클로저 안에서 HWND를 얻기 때문).
     pub fn register_overlay(&mut self, entry: OverlayEntry) {
         self.overlays.retain(|o| o.feature != entry.feature);

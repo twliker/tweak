@@ -463,6 +463,7 @@ impl<V: Render> OverlayFrame<V> {
         );
         overlay.set_bounds(rect);
         self.placed = Some(rect);
+        crate::zorder_windows::note_user_drag();
     }
 
     /// 놓은 자리에서 스냅하고 게임 기준 상대 위치로 저장한다.
