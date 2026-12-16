@@ -1,0 +1,293 @@
+//! 게임 위 HUD 위치 편집 상태 (기존 `gameOverlayEditSession.ts`, `game-overlay/edit-mode.ts`,
+//! `settings.html`의 `startHudEditMode`·`stopHudEditMode`·`resetHudPositionsToDefault`).
+//!
+//! 기능 계약
+//! - 게임 위 HUD(고정 메모·오늘의 요약·경험치·어벤던로드·발굴지·버프)는 평소 늘 마우스가 통과한다.
+//!   전역 클릭 투과(Ctrl+Shift+T)는 채팅 창·브라우저 오버레이만 바꾼다.
+//! - 환경 설정 › HUD 위치의 "위치 설정 시작"으로만 옮길 수 있다. 게임 창이 없거나 전체 숨김이면 시작하지 않는다.
+//! - 편집하는 동안 HUD를 모두 보이고(내용이 없으면 자리만), 끌어 옮긴다. "모서리 맞춤"(기본 켬)이면 맞춘다.
+//! - 저장하면 옮긴 자리를 남기고, 취소·설정 창 닫기·위치 초기화·게임 창 잃음은 시작 전 자리로 되돌린다.
+//! - 알림 위치 편집과 함께 하지 않는다.
+
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+use gpui_kit::*;
+use serde_json::Value;
+use tw_core::RelativePosition;
+use tw_core::app_behavior::FIXED_POSITIONS_KEY;
+
+use crate::app_settings::AppSettings;
+use crate::device_settings::DeviceSettings;
+use crate::feature::FeatureId;
+use crate::features::{
+    abandoned_hud, buff_hud, digsite_hud, pinned_note, today_summary, xp_widget,
+};
+use crate::game_model::GameModelHandle;
+use tw_core::GameEvent;
+
+/// 게임을 켜지 않았을 때 (기존 안내 글)
+pub const NOT_RUNNING: &str = "테일즈위버가 실행 중일 때만 게임 오버레이 위치를 설정할 수 있습니다. 게임을 먼저 실행해 주세요.";
+/// 도구 줄 처음 글
+pub const START_TEXT: &str = "이동할 HUD를 선택하세요";
+
+/// 편집하는 HUD와 이름표 (기존 `HUD_ITEMS` 순서)
+pub const HUDS: [(FeatureId, &str); 6] = [
+    (pinned_note::HUD_ID, "📝 고정 메모"),
+    (today_summary::ID, "📋 오늘의 요약 HUD"),
+    (xp_widget::ID, "📈 경험치 HUD"),
+    (abandoned_hud::ID, "💎 어벤던로드 HUD"),
+    (digsite_hud::ID, "⛏️ 발굴지 현황 HUD"),
+    (buff_hud::ID, "🧪 버프 HUD"),
+];
+
+/// HUD 이름표
+pub fn label(feature: FeatureId) -> &'static str {
+    HUDS.iter()
+        .find(|(id, _)| *id == feature)
+        .map_or("HUD", |(_, l)| l)
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Status {
+    #[default]
+    Idle,
+    Saved,
+}
+
+/// 편집 시작 때 자리 (취소하면 되돌린다)
+#[derive(Clone, Default)]
+struct Snapshot {
+    windowed: BTreeMap<String, RelativePosition>,
+    fullscreen: BTreeMap<String, RelativePosition>,
+    fixed: BTreeMap<String, Value>,
+}
+
+pub struct Edit {
+    pub snap: bool,
+    /// 도구 줄 왼쪽 글 (고른 HUD 이름)
+    pub selection: SharedString,
+    /// 끄는 중인 HUD
+    pub dragging: Option<FeatureId>,
+    snapshot: Snapshot,
+}
+
+#[derive(Default)]
+pub struct HudBoard {
+    pub edit: Option<Edit>,
+    pub status: Status,
+    /// 설정 카드에 보일 실패 글
+    pub error: Option<SharedString>,
+    status_timer: Option<Task<()>>,
+    _game: Option<Subscription>,
+}
+
+struct HudBoardHandle(Entity<HudBoard>);
+
+impl Global for HudBoardHandle {}
+
+type Cx<'a> = Context<'a, HudBoard>;
+
+fn snapshot(cx: &App) -> Snapshot {
+    let mut s = Snapshot::default();
+    if let Some(settings) = AppSettings::try_get(cx) {
+        for (id, _) in HUDS {
+            if let Some(p) = settings.positions.get(id.0) {
+                s.windowed.insert(id.0.into(), *p);
+            }
+            if let Some(p) = settings.fullscreen_positions.get(id.0) {
+                s.fullscreen.insert(id.0.into(), *p);
+            }
+        }
+    }
+    if let Some(map) =
+        DeviceSettings::get(cx, FIXED_POSITIONS_KEY).and_then(|v| v.as_object().cloned())
+    {
+        for (id, _) in HUDS {
+            if let Some(v) = map.get(id.0) {
+                s.fixed.insert(id.0.into(), v.clone());
+            }
+        }
+    }
+    s
+}
+
+/// HUD 자리를 `snapshot`대로 되돌린다 (없던 자리는 지워 기본 위치로).
+fn restore(snapshot: &Snapshot, cx: &mut App) {
+    if AppSettings::try_get(cx).is_some() {
+        let s = snapshot.clone();
+        AppSettings::update(cx, move |settings| {
+            for (id, _) in HUDS {
+                match s.windowed.get(id.0) {
+                    Some(p) => settings.positions.insert(id.0.into(), *p),
+                    None => settings.positions.remove(id.0),
+                };
+                match s.fullscreen.get(id.0) {
+                    Some(p) => settings.fullscreen_positions.insert(id.0.into(), *p),
+                    None => settings.fullscreen_positions.remove(id.0),
+                };
+            }
+        });
+    }
+    let mut map = DeviceSettings::get(cx, FIXED_POSITIONS_KEY)
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default();
+    let before = map.clone();
+    for (id, _) in HUDS {
+        match snapshot.fixed.get(id.0) {
+            Some(v) => map.insert(id.0.into(), v.clone()),
+            None => map.remove(id.0),
+        };
+    }
+    if map != before {
+        let value = (!map.is_empty()).then_some(Value::Object(map));
+        let _ = DeviceSettings::set(cx, FIXED_POSITIONS_KEY, value);
+    }
+}
+
+impl HudBoard {
+    pub fn global(cx: &mut App) -> Entity<Self> {
+        if let Some(h) = cx.try_global::<HudBoardHandle>() {
+            return h.0.clone();
+        }
+        let board = cx.new(|cx: &mut Cx| {
+            let model = cx.try_global::<GameModelHandle>().map(|h| h.0.clone());
+            Self {
+                _game: model.map(|m| {
+                    cx.subscribe(&m, |this: &mut Self, _, e: &GameEvent, cx| {
+                        if matches!(e, GameEvent::Lost) {
+                            this.cancel(cx);
+                        }
+                    })
+                }),
+                ..Default::default()
+            }
+        });
+        cx.set_global(HudBoardHandle(board.clone()));
+        board
+    }
+
+    /// 편집을 시작한다. 게임 창이 없거나 전체 숨김이면 까닭을 남기고 시작하지 않는다.
+    pub fn start(&mut self, cx: &mut Cx) {
+        if self.edit.is_some() {
+            return;
+        }
+        let running = cx
+            .try_global::<GameModelHandle>()
+            .is_some_and(|h| h.0.read(cx).game.is_some());
+        self.show(Status::Idle, cx);
+        if !running || crate::all_windows::hidden(cx) {
+            self.error = Some(NOT_RUNNING.into());
+            return;
+        }
+        // 알림 위치 편집과 함께 하지 않는다 (기존 `cancelNotificationEdit`).
+        crate::notification_edit::cancel(cx);
+        self.edit = Some(Edit {
+            snap: true,
+            selection: START_TEXT.into(),
+            dragging: None,
+            snapshot: snapshot(cx),
+        });
+        crate::zorder_windows::request();
+        cx.notify();
+    }
+
+    fn show(&mut self, status: Status, cx: &mut Cx) {
+        self.status = status;
+        self.error = None;
+        self.status_timer = (status == Status::Saved).then(|| {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(Duration::from_millis(3_000))
+                    .await;
+                let _ = this.update(cx, |this, cx| {
+                    this.status = Status::Idle;
+                    cx.notify();
+                });
+            })
+        });
+        cx.notify();
+    }
+
+    pub fn toggle_snap(&mut self, cx: &mut Cx) {
+        if let Some(e) = &mut self.edit {
+            e.snap = !e.snap;
+            cx.notify();
+        }
+    }
+
+    /// HUD를 누르기 시작했다.
+    pub fn grab(&mut self, feature: FeatureId, cx: &mut Cx) {
+        if let Some(e) = &mut self.edit {
+            e.selection = label(feature).into();
+            e.dragging = Some(feature);
+            cx.notify();
+        }
+    }
+
+    /// HUD를 놓았다.
+    pub fn release(&mut self, cx: &mut Cx) {
+        if let Some(e) = &mut self.edit
+            && e.dragging.take().is_some()
+        {
+            cx.notify();
+        }
+    }
+
+    /// 옮긴 자리를 남기고 끝낸다 (자리는 끌 때 이미 저장했다).
+    pub fn save(&mut self, cx: &mut Cx) {
+        if self.edit.take().is_some() {
+            self.show(Status::Saved, cx);
+            crate::zorder_windows::request();
+        }
+    }
+
+    /// 시작 전 자리로 되돌리고 끝낸다.
+    pub fn cancel(&mut self, cx: &mut Cx) {
+        if let Some(edit) = self.edit.take() {
+            restore(&edit.snapshot, cx);
+            self.show(Status::Idle, cx);
+            crate::zorder_windows::request();
+        }
+    }
+
+    /// HUD 자리를 기본 위치로 되돌린다. 편집 중이면 먼저 취소한다 (기존 `reset-game-overlay-positions`).
+    pub fn reset_saved(&mut self, cx: &mut Cx) {
+        self.cancel(cx);
+        restore(&Snapshot::default(), cx);
+        // 도전과제 HUD는 옮기지 않지만 초기화에는 들어간다 (기존 `forgeQuestHudPos`).
+        if AppSettings::try_get(cx).is_some() {
+            let quest = crate::features::quest_hud::ID.0;
+            AppSettings::update(cx, |s| {
+                s.positions.remove(quest);
+                s.fullscreen_positions.remove(quest);
+            });
+        }
+        self.show(Status::Idle, cx);
+    }
+}
+
+/// 편집 중인지
+pub fn editing(cx: &App) -> bool {
+    cx.try_global::<HudBoardHandle>()
+        .is_some_and(|h| h.0.read(cx).edit.is_some())
+}
+
+/// 편집 중이면 "모서리 맞춤"을 따른다
+pub fn snap(cx: &App) -> Option<bool> {
+    cx.try_global::<HudBoardHandle>()
+        .and_then(|h| h.0.read(cx).edit.as_ref().map(|e| e.snap))
+}
+
+/// 편집 중 끄는 HUD
+pub fn dragging(cx: &App) -> Option<FeatureId> {
+    cx.try_global::<HudBoardHandle>()
+        .and_then(|h| h.0.read(cx).edit.as_ref().and_then(|e| e.dragging))
+}
+
+/// 편집을 버린다 (설정 창을 닫을 때, 알림 위치 편집을 시작할 때).
+pub fn cancel(cx: &mut App) {
+    if editing(cx) {
+        HudBoard::global(cx).update(cx, |b, cx| b.cancel(cx));
+    }
+}

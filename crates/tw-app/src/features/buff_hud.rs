@@ -59,7 +59,7 @@ impl Feature for BuffHud {
             width: WIDTH,
             height: HEIGHT,
             placement: OverlayPlacement::Movable(DEFAULT_POSITION),
-            click: ClickMode::FollowsGlobal,
+            click: ClickMode::Hud,
         };
         overlay::open(spec, cx, |_, cx| cx.new(BuffHudView::new))
     }
@@ -258,17 +258,7 @@ fn badge(state: &BuffState, opacity: f32, pulse: f32, pose: Pose) -> Div {
 }
 
 fn shortcut(label: &'static str) -> Div {
-    div()
-        .px(px(4.5))
-        .py(px(1.))
-        .rounded(px(4.))
-        .text_size(px(10.))
-        .font_weight(FontWeight::BOLD)
-        .text_color(rgba(0xe2e8f0, 0.85))
-        .bg(rgba(0x0f172a, 0.65))
-        .border_1()
-        .border_color(rgba(0xffffff, 0.16))
-        .child(label)
+    crate::widgets::hud_shortcut(label)
 }
 
 impl Render for BuffHudView {

@@ -46,7 +46,7 @@ impl Feature for DigsiteHud {
             width: WIDTH,
             height: HEIGHT,
             placement: OverlayPlacement::Movable(DEFAULT_POSITION),
-            click: ClickMode::FollowsGlobal,
+            click: ClickMode::Hud,
         };
         overlay::open(spec, cx, |_, cx| cx.new(DigsiteHudView::new))
     }

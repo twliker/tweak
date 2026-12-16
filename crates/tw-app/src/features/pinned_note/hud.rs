@@ -42,7 +42,7 @@ impl Feature for PinnedNoteHud {
             width: HUD_WIDTH,
             height: HUD_HEIGHT,
             placement: OverlayPlacement::Movable(DEFAULT_POSITION),
-            click: ClickMode::FollowsGlobal,
+            click: ClickMode::Hud,
         };
         overlay::open(spec, cx, |_, cx| cx.new(PinnedNoteHudView::new))
     }

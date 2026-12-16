@@ -37,6 +37,7 @@ mod gallery_board;
 mod game_model;
 mod highlight;
 mod history_sync;
+mod hud_edit;
 mod icons;
 mod import_flow;
 mod import_host;

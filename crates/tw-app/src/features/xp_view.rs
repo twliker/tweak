@@ -6,8 +6,6 @@
 use tw_core::trackers::xp_session::{PauseReason, XpStats};
 use tw_core::xp_display::*;
 
-use crate::recording::QuestView;
-
 /// 측정 시간: 쉬기 전까지 쌓인 시간 + 지금 측정 중이면 이번 구간.
 pub fn elapsed_ms(stats: &XpStats, now_ms: i64) -> i64 {
     stats.accumulated_time
@@ -49,29 +47,6 @@ pub fn widget_text(stats: &XpStats, now_ms: i64) -> WidgetText {
             if stats.is_active { "" } else { " ⏸" }
         ),
         paused: !stats.is_active,
-    }
-}
-
-/// 도전과제 줄: `대장간 도전과제 120/1500 · 18:42 남음`.
-pub fn quest_text(quest: &QuestView, now_ms: i64) -> String {
-    let remaining = quest.start_time + 1_200_000 - now_ms;
-    format!(
-        "{} 도전과제 {}/{} · {} 남음",
-        quest.quest.name(),
-        quest.current_kills,
-        quest.quest.target(),
-        remaining_text(remaining)
-    )
-}
-
-/// 남은 시간: 1분 이상 `m:ss`, 미만 `ss초` (기존 `formatMs`).
-pub fn remaining_text(ms: i64) -> String {
-    let total = (ms.max(0) + 999) / 1000;
-    let (m, s) = (total / 60, total % 60);
-    if m > 0 {
-        format!("{m}:{s:02}")
-    } else {
-        format!("{s}초")
     }
 }
 
@@ -117,7 +92,6 @@ pub fn detail_text(stats: &XpStats, now_ms: i64) -> DetailText {
 #[cfg(test)]
 mod tests {
     use tw_core::trackers::efficiency::{EfficiencyState, EfficiencyStatus};
-    use tw_core::trackers::xp_session::QuestType;
 
     use super::*;
 
@@ -177,19 +151,5 @@ mod tests {
         assert_eq!((d.status, d.button), ("측정 중", "일시정지"));
         assert_eq!(d.chart.len(), 30);
         assert_eq!(d.efficiency_status, "현재 사냥 기준 준비 중");
-    }
-
-    #[test]
-    fn quest_line() {
-        let q = QuestView {
-            quest: QuestType::Forge,
-            start_time: 0,
-            current_kills: 120,
-        };
-        assert_eq!(
-            quest_text(&q, 78_000),
-            "대장간 도전과제 120/1500 · 18:42 남음"
-        );
-        assert_eq!(remaining_text(42_100), "43초");
     }
 }

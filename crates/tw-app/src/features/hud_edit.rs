@@ -1,0 +1,180 @@
+//! HUD 위치 편집 화면 (기존 `game-overlay/edit-mode.ts`의 `#hud-edit-toolbar`와 `body.hud-edit-mode` 어둡게 덮기).
+//! 상태는 [`crate::hud_edit`]가 맡는다.
+//!
+//! 기능 계약
+//! - 편집하는 동안 게임 창 전체를 옅게 어둡게 덮는다(마우스는 통과). HUD는 그 위에 보인다.
+//! - 게임 창 위 가운데(위에서 12)에 도구 줄: 고른 HUD 이름, "모서리 맞춤"(기본 켬), 저장, 취소.
+
+use gpui_kit::*;
+use tw_core::HudAnchor;
+
+use super::abandoned_hud::rgba;
+use crate::feature::{Feature, FeatureId};
+use crate::hud_edit::HudBoard;
+use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
+use crate::theme::tw;
+use crate::widgets::{button, switch};
+
+pub const BAR_ID: FeatureId = FeatureId("hud-edit-bar");
+pub const SHADE_ID: FeatureId = FeatureId("hud-edit-shade");
+
+const BAR_WIDTH: f32 = 560.;
+const BAR_HEIGHT: f32 = 72.;
+
+pub struct HudEditBar;
+
+impl Feature for HudEditBar {
+    fn id(&self) -> FeatureId {
+        BAR_ID
+    }
+    fn title(&self) -> &'static str {
+        "HUD 위치 설정"
+    }
+    fn show_in_dock(&self) -> bool {
+        false
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let spec = OverlaySpec {
+            feature: BAR_ID,
+            width: BAR_WIDTH,
+            height: BAR_HEIGHT,
+            placement: OverlayPlacement::Pinned(HudAnchor::CenterShift {
+                top: true,
+                shift_x: 0,
+                margin_y: 0,
+            }),
+            click: ClickMode::Never,
+        };
+        let handle = overlay::open(spec, cx, |_, cx| cx.new(HudEditBarView::new))?;
+        crate::zorder_windows::request();
+        Ok(handle)
+    }
+}
+
+pub struct HudEditShade;
+
+impl Feature for HudEditShade {
+    fn id(&self) -> FeatureId {
+        SHADE_ID
+    }
+    fn title(&self) -> &'static str {
+        "HUD 위치 설정 배경"
+    }
+    fn show_in_dock(&self) -> bool {
+        false
+    }
+    fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+        let spec = OverlaySpec {
+            feature: SHADE_ID,
+            width: 960.,
+            height: 720.,
+            placement: OverlayPlacement::Cover,
+            click: ClickMode::Always,
+        };
+        let handle = overlay::open(spec, cx, |_, cx| cx.new(|_| HudEditShadeView))?;
+        // 어둡게 덮는 창은 HUD 아래에 둔다.
+        cx.global_mut::<crate::window_registry::WindowRegistry>()
+            .lower_overlay(SHADE_ID);
+        crate::zorder_windows::request();
+        Ok(handle)
+    }
+}
+
+pub struct HudEditShadeView;
+
+impl Render for HudEditShadeView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().bg(rgba(0x0f172a, 0.45))
+    }
+}
+
+pub struct HudEditBarView {
+    board: Entity<HudBoard>,
+    _observe: Subscription,
+}
+
+type Cx<'a> = Context<'a, HudEditBarView>;
+
+impl HudEditBarView {
+    pub fn new(cx: &mut Cx) -> Self {
+        let board = HudBoard::global(cx);
+        Self {
+            _observe: cx.observe(&board, |_, _, cx| cx.notify()),
+            board,
+        }
+    }
+
+    fn act(&self, work: impl FnOnce(&mut HudBoard, &mut Context<HudBoard>), cx: &mut Cx) {
+        self.board.update(cx, work);
+    }
+}
+
+impl Render for HudEditBarView {
+    fn render(&mut self, _: &mut Window, cx: &mut Cx) -> impl IntoElement {
+        let edit = self
+            .board
+            .read(cx)
+            .edit
+            .as_ref()
+            .map(|e| (e.selection.clone(), e.snap));
+        let root = div().size_full().flex().justify_center().pt(px(12.));
+        let Some((selection, snap)) = edit else {
+            return root;
+        };
+        root.child(
+            div()
+                .id("hud-edit-toolbar")
+                .h_full()
+                .max_h(px(BAR_HEIGHT - 16.))
+                .px(px(16.))
+                .py(px(12.))
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .rounded(px(12.))
+                .bg(rgba(0x0f121e, 0.96))
+                .border_1()
+                .border_color(rgba(0xffffff, 0.12))
+                .shadow(vec![BoxShadow {
+                    color: rgba(0x000000, 0.53).into(),
+                    offset: point(px(0.), px(4.)),
+                    blur_radius: px(16.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
+                .text_size(px(12.))
+                .text_color(rgb(tw::WHITE))
+                .child(
+                    div()
+                        .id("hud-edit-selection")
+                        .whitespace_nowrap()
+                        .child(selection)
+                        .test_support(),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(
+                            switch("hud-edit-snap".into(), snap, true)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.act(|b, cx| b.toggle_snap(cx), cx)
+                                }))
+                                .test_support(),
+                        )
+                        .child("모서리 맞춤"),
+                )
+                .child(
+                    button("hud-edit-save", "저장", true)
+                        .on_click(cx.listener(|this, _, _, cx| this.act(|b, cx| b.save(cx), cx)))
+                        .test_support(),
+                )
+                .child(
+                    button("hud-edit-cancel", "취소", false)
+                        .on_click(cx.listener(|this, _, _, cx| this.act(|b, cx| b.cancel(cx), cx)))
+                        .test_support(),
+                ),
+        )
+    }
+}

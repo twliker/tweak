@@ -14,6 +14,7 @@
 //! - 설정에서 위치를 초기화하면 기본 위치로 돌아간다.
 //! - `Movable` 창이 어느 화면에도 걸치지 않으면(모니터를 뺐을 때 등) 게임 창 화면 가운데로 되돌리고 저장한다.
 
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::game_mode::WindowMode;
 use tw_core::notification_layout::Group;
@@ -48,12 +49,14 @@ pub enum OverlayPlacement {
 /// 오버레이 창을 마우스가 통과하는지.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClickMode {
-    /// 전역 클릭 투과(Ctrl+Shift+T)를 따른다 (옮길 수 있는 HUD)
+    /// 전역 클릭 투과(Ctrl+Shift+T)를 따른다 (채팅 창·브라우저 오버레이, 기존 `applyClickThrough`)
     FollowsGlobal,
     /// 늘 누를 수 있다 (Dock)
     Never,
     /// 늘 통과한다 (화면 가운데 알림처럼 게임 조작을 막으면 안 되는 것)
     Always,
+    /// 게임 위 HUD: 늘 통과하고, HUD 위치 편집 중에만 누를 수 있다 ([`crate::hud_edit`])
+    Hud,
 }
 
 /// 오버레이 창 설정. 크기는 논리 픽셀이다.
@@ -276,6 +279,7 @@ pub fn open_sized<V: Render>(
                 ClickMode::FollowsGlobal => model.read(cx).click_through,
                 ClickMode::Never => false,
                 ClickMode::Always => true,
+                ClickMode::Hud => !crate::hud_edit::editing(cx),
             };
             overlay.set_click_through(click_through);
             cx.update_global::<WindowRegistry, _>(|reg, _| {
@@ -288,7 +292,19 @@ pub fn open_sized<V: Render>(
         }
         let content = build(window, cx);
         let scale = window.scale_factor();
-        cx.new(|cx| OverlayFrame::new(spec, size_source, overlay, scale, content, model, cx))
+        let handle = window.window_handle();
+        cx.new(|cx| {
+            OverlayFrame::new(
+                spec,
+                size_source,
+                overlay,
+                scale,
+                content,
+                model,
+                handle,
+                cx,
+            )
+        })
     })?;
     clear_root_background(handle, cx);
     Ok(handle)
@@ -313,10 +329,16 @@ struct OverlayFrame<V> {
     /// 마지막으로 옮긴 위치 (같은 위치면 다시 옮기지 않음)
     placed: Option<Rect>,
     drag: Option<Drag>,
+    /// 이 창 (Win32로 옮긴 뒤 GPUI에 크기를 다시 읽게 한다)
+    handle: AnyWindowHandle,
     _subscriptions: [Subscription; 4],
+    /// HUD 위치 편집 상태 (HUD 창만)
+    _hud: Option<Subscription>,
 }
 
 impl<V: Render> OverlayFrame<V> {
+    // 창을 만들 때만 부르는 내부 생성자라 묶음 구조체를 따로 두지 않는다.
+    #[allow(clippy::too_many_arguments)]
     fn new(
         spec: OverlaySpec,
         size_source: Option<SizeSource>,
@@ -324,6 +346,7 @@ impl<V: Render> OverlayFrame<V> {
         scale: f32,
         content: Entity<V>,
         model: Entity<GameModel>,
+        handle: AnyWindowHandle,
         cx: &mut Context<Self>,
     ) -> Self {
         let game = cx.subscribe(&model, |this, _, event: &GameEvent, cx| match *event {
@@ -356,6 +379,19 @@ impl<V: Render> OverlayFrame<V> {
         cx.default_global::<crate::all_windows::AllWindows>();
         let hidden =
             cx.observe_global::<crate::all_windows::AllWindows>(|this, cx| this.follow(cx));
+        let hud = (spec.click == ClickMode::Hud).then(|| {
+            let board = crate::hud_edit::HudBoard::global(cx);
+            cx.observe(&board, |this: &mut Self, board, cx| {
+                let editing = board.read(cx).edit.is_some();
+                if let Some(overlay) = this.overlay {
+                    overlay.set_click_through(!editing);
+                }
+                if !editing {
+                    this.drag = None;
+                }
+                cx.notify();
+            })
+        });
         let mut frame = Self {
             spec,
             size_source,
@@ -366,7 +402,9 @@ impl<V: Render> OverlayFrame<V> {
             visible: true,
             placed: None,
             drag: None,
+            handle,
             _subscriptions: [game, settings, device, hidden],
+            _hud: hud,
         };
         frame.follow(cx);
         frame
@@ -415,6 +453,12 @@ impl<V: Render> OverlayFrame<V> {
         if self.placed != Some(target) {
             overlay.set_bounds(target);
             self.placed = Some(target);
+            // 이 창을 그리는 중에 옮기면 GPUI가 크기 바뀜 알림(WM_SIZE)을 놓쳐서, 다른 입력이 올
+            // 때까지 예전 크기로 그렸다(처음 켤 때 사이드바가 작게 보임, 실기에서 발견).
+            let handle = self.handle;
+            cx.defer(move |cx| {
+                let _ = handle.update(cx, |_, window, cx| window.bounds_changed(cx));
+            });
         }
         if let OverlayPlacement::Movable(default) = self.spec.placement
             && !follows_game(cx)
@@ -451,8 +495,14 @@ impl<V: Render> OverlayFrame<V> {
         self.visible = false;
     }
 
-    fn movable(&self) -> bool {
+    /// 끌어 옮길 수 있는지. HUD는 위치 편집 중에만 옮긴다.
+    fn movable(&self, cx: &App) -> bool {
         matches!(self.spec.placement, OverlayPlacement::Movable(_))
+            && (self.spec.click != ClickMode::Hud || crate::hud_edit::editing(cx))
+    }
+
+    fn hud_editing(&self, cx: &App) -> bool {
+        self.spec.click == ClickMode::Hud && crate::hud_edit::editing(cx)
     }
 
     fn start_drag(&mut self) {
@@ -502,7 +552,13 @@ impl<V: Render> OverlayFrame<V> {
             .filter(|o| o.window != overlay && o.window.is_visible())
             .filter_map(|o| o.window.bounds())
             .collect();
-        let rect = if snap_enabled(cx) {
+        // HUD 위치 편집 중이면 도구 줄의 "모서리 맞춤"을 따른다.
+        let snapping = if self.spec.click == ClickMode::Hud {
+            crate::hud_edit::snap(cx).unwrap_or(false)
+        } else {
+            snap_enabled(cx)
+        };
+        let rect = if snapping {
             let area = tw_win32::work_area(rect).unwrap_or(game.bounds);
             let snapped = snap(rect, &peers, area, SNAP_DISTANCE);
             Rect::new(snapped.x, snapped.y, rect.width, rect.height)
@@ -520,15 +576,79 @@ impl<V: Render> OverlayFrame<V> {
 
 impl<V: Render> Render for OverlayFrame<V> {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let frame = div().size_full().child(self.content.clone());
-        if !self.movable() {
+        let editing = self.hud_editing(cx);
+        let feature = self.spec.feature;
+        let dragging = editing && crate::hud_edit::dragging(cx) == Some(feature);
+        let frame = div()
+            .id("overlay-frame")
+            .size_full()
+            .relative()
+            .child(self.content.clone())
+            // HUD 위치 편집: 점선 테두리·빛과 이름표 (기존 `.hud-draggable`, `.hud-edit-badge`).
+            // 내용이 없는 HUD도 잡을 수 있게 자리를 옅게 칠한다.
+            .when(editing, |d| {
+                let (line, glow) = if dragging {
+                    (0x38bdf8, 0.6)
+                } else {
+                    (0xa855f7, 0.4)
+                };
+                d.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(6.))
+                        .border_2()
+                        .border_dashed()
+                        .border_color(crate::theme::alpha(line, 0.75))
+                        .bg(crate::theme::alpha(line, 0.08))
+                        .shadow(vec![BoxShadow {
+                            color: crate::theme::alpha(line, glow).into(),
+                            offset: point(px(0.), px(0.)),
+                            blur_radius: px(20.),
+                            spread_radius: px(0.),
+                            inset: false,
+                        }]),
+                )
+                .child(
+                    div()
+                        .id("hud-edit-badge")
+                        .absolute()
+                        .top(px(4.))
+                        .left(px(4.))
+                        .px(px(8.))
+                        .py(px(2.))
+                        .rounded(px(6.))
+                        .bg(linear_gradient(
+                            135.,
+                            linear_color_stop(rgb(0xa855f7), 0.),
+                            linear_color_stop(rgb(0x6366f1), 1.),
+                        ))
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .text_color(rgb(0xffffff))
+                        .whitespace_nowrap()
+                        .child(crate::hud_edit::label(feature)),
+                )
+            });
+        if !self.movable(cx) {
             return frame;
         }
         // 클릭 투과가 켜져 있으면 마우스 입력이 오지 않으므로, 끈 상태에서만 옮길 수 있다.
         frame
+            .cursor(if dragging {
+                CursorStyle::ClosedHand
+            } else {
+                CursorStyle::OpenHand
+            })
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, _, _, _| this.start_drag()),
+                cx.listener(move |this, _, _, cx| {
+                    this.start_drag();
+                    if this.hud_editing(cx) {
+                        let board = crate::hud_edit::HudBoard::global(cx);
+                        board.update(cx, |b, cx| b.grab(feature, cx));
+                    }
+                }),
             )
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, _| {
                 if this.drag.is_some() && event.pressed_button == Some(MouseButton::Left) {
@@ -537,7 +657,13 @@ impl<V: Render> Render for OverlayFrame<V> {
             }))
             .on_mouse_up(
                 MouseButton::Left,
-                cx.listener(|this, _, _, cx| this.end_drag(cx)),
+                cx.listener(|this, _, _, cx| {
+                    this.end_drag(cx);
+                    if this.hud_editing(cx) {
+                        let board = crate::hud_edit::HudBoard::global(cx);
+                        board.update(cx, |b, cx| b.release(cx));
+                    }
+                }),
             )
     }
 }

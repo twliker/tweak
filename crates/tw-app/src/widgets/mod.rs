@@ -62,6 +62,30 @@ pub fn button(
         .child(label.into())
 }
 
+/// 게임 위 HUD의 단축키 안내 배지 (기존 `.hud-shortcut-badge`: 10px 굵은 글씨, 어두운 바탕, 옅은 테두리, 모서리 4).
+pub fn hud_shortcut(text: &'static str) -> Div {
+    div()
+        .flex_none()
+        .px(px(4.5))
+        .py(px(1.))
+        .rounded(px(4.))
+        .border_1()
+        .border_color(crate::theme::alpha(0xffffff, 0.16))
+        .bg(crate::theme::alpha(0x0f172a, 0.65))
+        .shadow(vec![BoxShadow {
+            color: crate::theme::alpha(0x000000, 0.35).into(),
+            offset: point(px(0.), px(1.)),
+            blur_radius: px(2.),
+            spread_radius: px(0.),
+            inset: false,
+        }])
+        .text_size(px(10.))
+        .line_height(px(11.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(crate::theme::alpha(0xe2e8f0, 0.85))
+        .child(text)
+}
+
 pub fn card() -> Div {
     div()
         .p(px(16.))

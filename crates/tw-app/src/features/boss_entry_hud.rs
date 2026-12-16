@@ -4,6 +4,7 @@
 //! - 혼란한 대지·파멸의 기원 출현부터 입장 마감까지 게임 화면 오른쪽 위(오른쪽 24·위 90)에
 //!   보스 이름, "입장 마감까지 M:SS", 남은 비율 막대를 보인다. 60초 이하면 빨간 글씨·테두리.
 //! - 1초마다 기록 엔진이 다시 셈한다([`crate::recording::boss_entry_tick`]). 보일 안내가 있을 때만 창이 있다.
+//! - 그 아래에 획득 경험치 감소 알림을 받은 뒤 12초 동안 보인다(기존 `#xp-efficiency-alert`).
 //! - 읽기 전용이라 마우스가 늘 통과한다.
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -18,9 +19,11 @@ use crate::recording::RecordingModel;
 
 pub const ID: FeatureId = FeatureId("boss-entry-hud");
 const WIDTH: f32 = 310.;
-const HEIGHT: f32 = 180.;
+// 입장 안내 여러 개와 경험치 감소 알림이 함께 들어가는 높이
+const HEIGHT: f32 = 420.;
 const BOSS: u32 = 0xf87171;
-const FEATURE: u32 = 0xc4b5fd;
+/// 기존 `--ui-xp`
+const XP: u32 = 0x60a5fa;
 
 pub struct BossEntryHud;
 
@@ -54,7 +57,8 @@ impl Feature for BossEntryHud {
 
 /// 보일 안내가 있는지
 pub fn wanted(cx: &App) -> bool {
-    !RecordingModel::global(cx).read(cx).boss_entry.is_empty()
+    let m = RecordingModel::global(cx).read(cx);
+    !m.boss_entry.is_empty() || m.visible_efficiency_alert().is_some()
 }
 
 pub struct BossEntryView {
@@ -79,36 +83,81 @@ fn rgba(hex: u32, a: f32) -> Rgba {
     c
 }
 
-/// 안내 카드 하나 (기존 `.hunting-assist-card`)
-pub fn card(index: usize, w: &EntryWindow, now: i64) -> impl IntoElement + use<> {
-    let urgent = w.urgent(now);
+/// 사냥 안내 카드 틀 (기존 `.hunting-assist-card.ui-hud-card`)
+fn assist_card() -> Div {
     div()
-        .id(("entry", index))
         .w_full()
-        .px_3()
-        .py(px(10.))
+        .px(px(16.))
+        .py(px(12.))
         .rounded(px(12.))
-        .bg(rgba(0x0c0816, 0.86))
+        .bg(rgba(0x0f121e, 0.96))
         .border_1()
-        .border_color(if urgent {
-            rgba(BOSS, 0.5)
-        } else {
-            rgba(0xffffff, 0.1)
-        })
+        .border_color(rgba(0xffffff, 0.12))
+        .shadow(vec![BoxShadow {
+            color: rgba(0x000000, 0.5).into(),
+            offset: point(px(0.), px(10.)),
+            blur_radius: px(30.),
+            spread_radius: px(0.),
+            inset: false,
+        }])
+        .text_size(px(14.))
+        .text_color(rgb(0xcbd5e1))
+}
+
+/// 카드 제목 (기존 `.hunting-assist-label`)
+fn assist_label(text: impl Into<SharedString>, color: u32) -> Div {
+    div()
+        .mb(px(4.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(color))
+        .child(text.into())
+}
+
+/// 획득 경험치 감소 알림 (기존 `#xp-efficiency-alert`, 받은 뒤 12초)
+fn efficiency_card(average: i64, current: f64, drop: i64) -> impl IntoElement {
+    assist_card()
+        .id("xp-efficiency-alert")
+        .child(assist_label("획득 경험치 감소", XP))
         .child(
             div()
-                .mb_1()
-                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
-                .text_color(rgb(FEATURE))
-                .child(w.name.clone()),
+                .text_color(rgb(0xffffff))
+                .child("버프·도핑을 확인하세요"),
         )
+        .child(
+            div()
+                .mt(px(8.))
+                .text_size(px(12.))
+                .line_height(px(19.))
+                .child(tw_core::xp_display::efficiency_alert_comparison(
+                    average, current, drop,
+                )),
+        )
+        .child(
+            div()
+                .mt(px(4.))
+                .text_size(px(12.))
+                .line_height(px(19.))
+                .text_color(rgb(0x94a3b8))
+                .child("사냥터를 바꿨다면 경험치 HUD에서 기준을 다시 측정하세요."),
+        )
+        .test_support()
+}
+
+/// 안내 카드 하나 (기존 `.hunting-assist-card`, 보스 색)
+pub fn card(index: usize, w: &EntryWindow, now: i64) -> impl IntoElement + use<> {
+    let urgent = w.urgent(now);
+    assist_card()
+        .id(("entry", index))
+        .when(urgent, |d| d.border_color(rgba(BOSS, 0.5)))
+        .child(assist_label(w.name.clone(), BOSS))
         .child(
             div()
                 .id(("entry-time", index))
                 .text_size(px(16.))
                 .font_weight(FontWeight::BOLD)
-                .text_color(if urgent { rgb(BOSS) } else { rgb(0xf1f5f9) })
+                .text_color(if urgent { rgb(BOSS) } else { rgb(0xffffff) })
                 .child(w.remaining_text(now))
                 .test_support(),
         )
@@ -118,7 +167,7 @@ pub fn card(index: usize, w: &EntryWindow, now: i64) -> impl IntoElement + use<>
                 .h(px(3.))
                 .w_full()
                 .rounded(px(4.))
-                .bg(rgba(0xffffff, 0.1))
+                .bg(rgba(0xffffff, 0.08))
                 .overflow_hidden()
                 .child(div().h_full().w(relative(w.fraction(now))).bg(rgb(BOSS))),
         )
@@ -148,6 +197,9 @@ impl Render for BossEntryView {
                     .enumerate()
                     .map(|(i, w)| card(i, w, now)),
             )
+            .when_some(m.visible_efficiency_alert(), |d, a| {
+                d.child(efficiency_card(a.average, a.current, a.drop_percent))
+            })
             .test_support()
     }
 }

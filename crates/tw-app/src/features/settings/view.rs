@@ -134,7 +134,7 @@ fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<A
         Card::NotificationPosition => {
             super::notification_position::contents(paint(card()), cx).into_any_element()
         }
-        Card::OverlayReset => overlay_reset(cx).into_any_element(),
+        Card::HudPosition => super::hud_position::contents(paint(card()), cx).into_any_element(),
         Card::TodaySummary => paint(card()).child(view.today.clone()).into_any_element(),
         Card::ChatLook(_) => view.chat_look.clone().into_any_element(),
         Card::ChatLists(_) => view.chat_lists.clone().into_any_element(),
@@ -779,21 +779,6 @@ fn profiles(cx: &mut Cx) -> Div {
                     .test_support(),
             ),
         )
-}
-
-fn overlay_reset(cx: &mut Cx) -> Div {
-    card()
-                .child(heading("오버레이 위치"))
-                .child(note(
-                    "클릭 투과를 끄면 HUD를 끌어서 옮길 수 있습니다. 옮긴 위치는 게임 창을 기준으로 기억합니다.",
-                ))
-                .child(
-                    div().flex().child(
-                        button("reset-positions", "위치 초기화", false)
-                            .on_click(cx.listener(|this, _, _, cx| this.reset_positions(cx)))
-                            .test_support(),
-                    ),
-                )
 }
 
 /// 전체 데이터 백업·복구 (기존 설정 › 데이터의 "전체 데이터 백업 및 복구").

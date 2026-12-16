@@ -48,7 +48,7 @@ impl Feature for TodaySummaryHud {
             width: WIDTH,
             height: HEIGHT,
             placement: OverlayPlacement::Movable(DEFAULT_POSITION),
-            click: ClickMode::FollowsGlobal,
+            click: ClickMode::Hud,
         };
         overlay::open(spec, cx, |_, cx| cx.new(TodaySummaryView::new))
     }
@@ -174,7 +174,7 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
                         .child("오늘의 요약"),
                 )
                 .when(shortcuts, |d| {
-                    d.child(small("C+S+Y", 0x64748b).text_size(px(9.)))
+                    d.child(crate::widgets::hud_shortcut("C+S+Y"))
                 }),
         )
         .child(small(date_label(&s.date), 0xcbd5e1));

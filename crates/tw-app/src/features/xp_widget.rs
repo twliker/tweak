@@ -1,20 +1,22 @@
-//! 게임 위 경험치 위젯 (기존 `game-overlay.html`의 `#xp-hud`, 경험치 감소 알림, 도전과제 진행).
+//! 게임 위 경험치 위젯 (기존 `game-overlay.html`의 `#xp-hud`).
 //!
 //! 기능 계약
 //! - 측정 상태, 총 경험치, 분당 경험치, 잡은 몬스터, 경과 시간을 보인다. 측정 중이 아니면 경과 시간 뒤에 `⏸`를 붙이고 흐리게 한다.
 //! - Ctrl+Shift+Z로 측정을 시작하면 보이고 멈추면 숨긴다(기존 단축키 계약). Dock에는 버튼이 없다.
-//! - 경험치 감소 알림은 받은 뒤 12초 동안, 도전과제는 진행 중에만 아래에 붙여 보인다.
+//! - 위에 단축키 안내(C+S+Z, C+S+X)를 보인다(HUD 단축키 표시를 끄면 숨김).
+//! - 경험치 감소 알림은 사냥 안내 칸([`super::boss_entry_hud`]), 도전과제는 따로 창([`super::quest_hud`])에 보인다(기존과 같음).
 //! - 기본 위치는 게임 창 왼쪽 아래에서 오른쪽으로 200(기존 `xpWidgetPos`의 left 200, bottom 0).
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::{GameCorner, RelativePosition};
 
-use super::xp_view::{quest_text, widget_text};
+use super::xp_view::widget_text;
 use crate::feature::{Feature, FeatureId};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::recording::RecordingModel;
 use crate::theme;
+use crate::widgets;
 
 pub const ID: FeatureId = FeatureId("xp-widget");
 const WIDTH: f32 = 210.;
@@ -55,7 +57,7 @@ impl Feature for XpWidget {
             width: WIDTH,
             height: HEIGHT,
             placement: OverlayPlacement::Movable(DEFAULT_POSITION),
-            click: ClickMode::FollowsGlobal,
+            click: ClickMode::Hud,
         };
         overlay::open(spec, cx, |_, cx| cx.new(XpWidgetView::new))
     }
@@ -77,26 +79,26 @@ impl XpWidgetView {
     }
 }
 
-fn row(label: &'static str, color: Rgba, value: String, dim: bool) -> Div {
+fn row(label: &'static str, color: u32, value: String, dim: bool) -> Div {
     div()
         .flex()
         .items_center()
         .gap_2()
         .child(
             div()
-                .text_xs()
-                .font_weight(FontWeight::BOLD)
-                .text_color(color)
+                .text_size(px(9.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(color))
                 .child(label),
         )
         .child(
             div()
-                .text_xs()
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(if dim {
                     theme::text_secondary()
                 } else {
-                    theme::text_primary()
+                    rgb(0xffffff)
                 })
                 .child(value),
         )
@@ -104,56 +106,71 @@ fn row(label: &'static str, color: Rgba, value: String, dim: bool) -> Div {
 
 impl Render for XpWidgetView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let shortcuts = crate::app_behavior::hud_shortcuts_visible(cx);
         let m = self.model.read(cx);
         let now = crate::recording::now_ms();
+        // 기존 `.xp-hud`: 내용만큼의 카드를 창 왼쪽 아래에 붙인다 (bottom 기준 자리).
         let card = div()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(px(2.))
+            .px(px(16.))
+            .py(px(10.))
+            .rounded(px(12.))
+            .bg(theme::alpha(0x0f121e, 0.85))
+            .border_1()
+            .border_color(theme::alpha(0xffffff, 0.15))
+            .shadow(vec![BoxShadow {
+                color: theme::alpha(0x000000, 0.4).into(),
+                offset: point(px(0.), px(8.)),
+                blur_radius: px(24.),
+                spread_radius: px(0.),
+                inset: false,
+            }]);
+        let root = div()
             .size_full()
             .flex()
             .flex_col()
-            .gap_0p5()
-            .p_2()
-            .rounded_lg()
-            .bg(theme::hud_glass())
-            .border_1()
-            .border_color(theme::border_subtle());
+            .justify_end()
+            .items_start();
         let Some(stats) = m.xp.clone() else {
-            return card.child(
-                div()
-                    .text_xs()
-                    .text_color(theme::text_secondary())
-                    .child("측정할 프로필을 기다리는 중"),
+            return root.child(
+                card.child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(0x94a3b8))
+                        .child("측정할 프로필을 기다리는 중"),
+                ),
             );
         };
         let w = widget_text(&stats, now);
-        let alert = m.visible_efficiency_alert().map(|a| {
-            tw_core::xp_display::efficiency_alert_comparison(a.average, a.current, a.drop_percent)
-        });
-        let quest = m.quest.as_ref().map(|q| quest_text(q, now));
-        card.child(
-            div()
-                .text_xs()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(if w.idle {
-                    theme::revenue()
-                } else {
-                    theme::text_secondary()
-                })
-                .child(w.activity),
-        )
-        .child(row("총 경험치", theme::brand(), w.total, false))
-        .child(row("분당 경험치", theme::success(), w.epm, false))
-        .child(row("잡은 몬스터", theme::danger(), w.kills, false))
-        .child(row("경과 시간", theme::revenue(), w.elapsed, w.paused))
-        .when_some(quest, |el, q| {
-            el.child(div().text_xs().text_color(theme::brand()).child(q))
-        })
-        .when_some(alert, |el, a| {
-            el.child(
+        root.child(
+            card.child(
                 div()
-                    .text_xs()
-                    .text_color(theme::danger())
-                    .child(format!("버프·도핑을 확인하세요 · {a}")),
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    // 기존 `#xp-activity-label`: 평소 흐린 글씨, 사냥이 멈췄으면 노랑
+                    .text_color(rgb(if w.idle { 0xfbbf24 } else { 0x94a3b8 }))
+                    .child(w.activity),
             )
-        })
+            .when(shortcuts, |d| {
+                d.child(
+                    div()
+                        .w_full()
+                        .mb(px(2.))
+                        .flex()
+                        .justify_end()
+                        .gap_1()
+                        .child(widgets::hud_shortcut("C+S+Z"))
+                        .child(widgets::hud_shortcut("C+S+X")),
+                )
+            })
+            .child(row("총 경험치", 0x818cf8, w.total, false))
+            .child(row("분당 경험치", 0x34d399, w.epm, false))
+            .child(row("잡은 몬스터", 0xfb7185, w.kills, false))
+            .child(row("경과 시간", 0xfbbf24, w.elapsed, w.paused)),
+        )
     }
 }

@@ -127,6 +127,8 @@ impl EditBoard {
             self.error = Some(NOT_RUNNING.into());
             return;
         }
+        // HUD 위치 편집과 함께 하지 않는다.
+        crate::hud_edit::cancel(cx);
         self.edit = Some(Edit {
             positions: positions(cx),
             snap: true,

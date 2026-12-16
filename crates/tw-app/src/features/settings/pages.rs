@@ -6,8 +6,8 @@
 use super::chat_lists::ListsPart;
 use super::chat_look::LookPart;
 use super::{
-    CLOUD_SECTION, LOG_FOLDER_SECTION, LOOT_SECTION, NOTIFICATION_SECTION, SHARE_SECTION,
-    SHOUT_SECTION, SOUND_SECTION, TODAY_SECTION,
+    CLOUD_SECTION, HUD_POSITION_SECTION, LOG_FOLDER_SECTION, LOOT_SECTION, NOTIFICATION_SECTION,
+    SHARE_SECTION, SHOUT_SECTION, SOUND_SECTION, TODAY_SECTION,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +24,7 @@ pub enum Card {
     BrowserHome,
     QuickSlots,
     NotificationPosition,
-    OverlayReset,
+    HudPosition,
     TodaySummary,
     ChatLook(LookPart),
     ChatLists(ListsPart),
@@ -76,6 +76,7 @@ impl Card {
     pub fn section(self) -> Option<&'static str> {
         Some(match self {
             Card::NotificationPosition => NOTIFICATION_SECTION,
+            Card::HudPosition => HUD_POSITION_SECTION,
             Card::TodaySummary => TODAY_SECTION,
             Card::LogFolder => LOG_FOLDER_SECTION,
             Card::Loot => LOOT_SECTION,
@@ -173,7 +174,7 @@ pub static GROUPS: &[Group] = &[
             page(
                 "hud-position",
                 "HUD 위치",
-                &[C(Card::OverlayReset), C(Card::NotificationPosition)],
+                &[C(Card::HudPosition), C(Card::NotificationPosition)],
             ),
             page("today-summary", "오늘 요약", &[C(Card::TodaySummary)]),
         ],

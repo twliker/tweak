@@ -416,22 +416,6 @@ fn rejects_duplicate_and_unsafe_chords(cx: &mut TestAppContext) {
     assert!(!cx.update(|cx| cx.global::<AppSettings>().capturing_hotkey));
 }
 
-#[gpui_kit::test]
-fn resets_overlay_positions(cx: &mut TestAppContext) {
-    let s = setup(cx, "positions");
-    let (handle, _) = open(cx);
-    cx.update(|cx| {
-        AppSettings::update(cx, |st| {
-            st.positions.insert(
-                "status-hud".into(),
-                tw_core::RelativePosition::new(tw_core::GameCorner::TopRight, -10, 10),
-            );
-        })
-    });
-    click(cx, handle, &["group-data", "reset-positions"]);
-    assert!(s.hotkeys.0.borrow().as_ref().unwrap().positions.is_empty());
-}
-
 /// 열린 기능 창의 화면 `V`에서 값을 읽는다.
 fn read_view<V: 'static, T>(cx: &mut TestAppContext, f: impl Fn(&V) -> T) -> Option<T> {
     let windows = cx.update(|cx| cx.windows());
@@ -1358,6 +1342,7 @@ fn shares_settings_by_file(cx: &mut TestAppContext) {
                 "windowedFullscreenPositions",
                 "fixedWindowPositions",
                 "xpWidgetPos",
+                "forgeQuestHudPos",
                 "essenceAlertEnabled",
                 "essenceAlertVolume"
             ]
@@ -1719,6 +1704,94 @@ mod hud_cards {
         left.read_with(cx, |i, _| assert_eq!(i.value().as_ref(), "77"));
         click(cx, handle, &["today-position-reset"]);
         assert_eq!(at(cx), None);
+    }
+
+    /// HUD 위치 편집: 평소 HUD는 늘 통과하고, 설정에서 시작해야 옮긴다. 취소하면 되돌리고 저장하면 남긴다.
+    #[gpui_kit::test]
+    fn hud_positions_are_edited_from_settings(cx: &mut TestAppContext) {
+        use crate::features::{buff_hud, hud_edit as bar, xp_widget};
+        use crate::hud_edit::{self as hud, HudBoard};
+
+        let s = setup(cx, "hud-edit");
+        cx.update(GameModel::init);
+        let (handle, view) = open(cx);
+        view.update(cx, |v, cx| {
+            v.select_page(
+                crate::features::settings::pages::find("hud-position").unwrap(),
+                cx,
+            )
+        });
+        let at = |x| RelativePosition::new(GameCorner::BottomLeft, x, 0);
+        let xp = |cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                crate::app_settings::AppSettings::try_get(cx)
+                    .unwrap()
+                    .positions
+                    .get(xp_widget::ID.0)
+                    .copied()
+            })
+        };
+        let set_xp = |cx: &mut TestAppContext, p: RelativePosition| {
+            cx.update(|cx| {
+                crate::app_settings::AppSettings::update(cx, |st| {
+                    st.positions.insert(xp_widget::ID.0.into(), p);
+                    st.positions.insert("status-hud".into(), p);
+                })
+            })
+        };
+        let open_now = |cx: &mut TestAppContext, id| {
+            sync(cx);
+            cx.update(|cx| cx.global::<WindowRegistry>().is_open(id))
+        };
+        set_xp(cx, at(5));
+        // 게임이 없으면 까닭을 보이고 시작하지 않는다.
+        click(cx, handle, &["hud-start"]);
+        assert!(!cx.update(|cx| hud::editing(cx)));
+        assert!(visible(cx, handle, "hud-error"));
+        cx.update(|cx| {
+            let b = HudBoard::global(cx);
+            assert_eq!(b.read(cx).error.as_deref(), Some(hud::NOT_RUNNING));
+        });
+        // 시작하면 HUD를 모두 열고 도구 줄과 어둡게 덮기를 띄운다. 알림 위치 편집은 끝낸다.
+        game(cx, true);
+        click(cx, handle, &["notif-start"]);
+        assert!(editing(cx));
+        click(cx, handle, &["hud-start"]);
+        assert!(cx.update(|cx| hud::editing(cx)));
+        assert!(!editing(cx));
+        assert!(open_now(cx, buff_hud::ID));
+        assert!(open_now(cx, bar::BAR_ID));
+        assert!(open_now(cx, bar::SHADE_ID));
+        assert!(visible(cx, handle, "hud-save"));
+        // 끌어 옮긴 뒤 취소하면 시작 전 자리로 되돌린다.
+        set_xp(cx, at(40));
+        click(cx, handle, &["hud-cancel"]);
+        assert!(!cx.update(|cx| hud::editing(cx)));
+        assert_eq!(xp(cx), Some(at(5)));
+        assert!(!open_now(cx, bar::BAR_ID));
+        assert!(!open_now(cx, buff_hud::ID), "버프가 없으면 다시 닫는다");
+        // 저장하면 남긴다.
+        click(cx, handle, &["hud-start"]);
+        set_xp(cx, at(60));
+        click(cx, handle, &["hud-save"]);
+        assert_eq!(xp(cx), Some(at(60)));
+        cx.update(|cx| assert_eq!(HudBoard::global(cx).read(cx).status, hud::Status::Saved));
+        // 기본 위치로 초기화는 HUD 자리만 지운다.
+        click(cx, handle, &["hud-reset"]);
+        assert_eq!(xp(cx), None);
+        assert!(
+            s.hotkeys
+                .0
+                .borrow()
+                .as_ref()
+                .unwrap()
+                .positions
+                .contains_key("status-hud")
+        );
+        // 게임 창을 잃으면 편집을 취소한다.
+        click(cx, handle, &["hud-start"]);
+        game(cx, false);
+        assert!(!cx.update(|cx| hud::editing(cx)));
     }
 }
 

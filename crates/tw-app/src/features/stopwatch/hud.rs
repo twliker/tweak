@@ -171,15 +171,7 @@ impl Render for StopwatchHudView {
                                     .child(HUD_TITLE),
                             )
                             .when(shortcuts, |d| {
-                                d.child(
-                                    div()
-                                        .px_1()
-                                        .rounded(px(4.))
-                                        .bg(rgba(0xffffff, 0.08))
-                                        .text_size(px(12.))
-                                        .text_color(rgb(0x94a3b8))
-                                        .child(SHORTCUT),
-                                )
+                                d.child(crate::widgets::hud_shortcut(SHORTCUT))
                             }),
                     )
                     .when(!name.is_empty(), |el| {

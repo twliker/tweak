@@ -28,6 +28,7 @@ pub mod chat_look;
 mod cloud;
 mod fast_ping;
 mod history_sync;
+mod hud_position;
 mod launcher_menus;
 pub mod loot_keywords;
 mod nav;
@@ -73,6 +74,7 @@ pub const LOG_FOLDER_SECTION: &str = "채팅 로그 폴더";
 pub const LOOT_SECTION: &str = "득템 알림 및 모험일지 기록 키워드";
 pub const SHOUT_SECTION: &str = "인게임 외치기(Shout) 알림 키워드";
 pub const NOTIFICATION_SECTION: &str = "알림 마우스 드래그 위치 설정";
+pub const HUD_POSITION_SECTION: &str = "HUD 마우스 드래그 위치 설정";
 pub const TODAY_SECTION: &str = "오늘의 요약 HUD 세부 설정";
 pub const SHARE_SECTION: &str = "선택한 설정 공유";
 /// 소리 묶음 (설정 표의 묶음 이름)
@@ -340,6 +342,7 @@ impl SettingsView {
         let cloud = cx.new(cloud::CloudSyncCard::new);
         let today = cx.new(|cx| today_summary::TodaySummaryEditor::new(window, cx));
         let notifications = crate::notification_edit::EditBoard::global(cx);
+        let huds = crate::hud_edit::HudBoard::global(cx);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("설정 검색..."));
         let mut subscriptions = vec![
             cx.subscribe_in(
@@ -357,8 +360,12 @@ impl SettingsView {
                 },
             ),
             cx.observe(&notifications, |_, _, cx| cx.notify()),
-            // 창을 닫으면 알림 위치 편집도 취소한다.
-            cx.on_release(|_, cx| crate::notification_edit::cancel(cx)),
+            cx.observe(&huds, |_, _, cx| cx.notify()),
+            // 창을 닫으면 위치 편집도 취소한다 (기존 `beforeunload`의 `stopHudEditMode(false)`).
+            cx.on_release(|_, cx| {
+                crate::notification_edit::cancel(cx);
+                crate::hud_edit::cancel(cx);
+            }),
             cx.observe_global::<AppSettings>(|_, cx| cx.notify()),
             cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
         ];
@@ -957,20 +964,6 @@ impl SettingsView {
         self.stop_capture(cx);
         AppSettings::update(cx, |s| s.hotkeys = default_bindings());
         self.message = Some(("단축키를 기본값으로 되돌렸습니다.".into(), false));
-        cx.notify();
-    }
-
-    fn reset_positions(&mut self, cx: &mut Context<Self>) {
-        // 따라가기를 끈 동안의 화면 위치도 지운다 (기본 위치로 돌아간 뒤 그 자리에 머문다).
-        let _ = DeviceSettings::set(cx, tw_core::app_behavior::FIXED_POSITIONS_KEY, None);
-        AppSettings::update(cx, |s| {
-            s.positions.clear();
-            s.fullscreen_positions.clear();
-        });
-        self.message = Some((
-            "오버레이와 도구 창 위치를 기본 위치로 되돌렸습니다.".into(),
-            false,
-        ));
         cx.notify();
     }
 }

@@ -84,6 +84,11 @@ impl WindowRegistry {
         self.overlays.sort_by_key(|o| o.feature != feature);
     }
 
+    /// 오버레이 창을 다른 오버레이 창 뒤로 보낸다 (HUD 위치 편집의 어둡게 덮기).
+    pub fn lower_overlay(&mut self, feature: FeatureId) {
+        self.overlays.sort_by_key(|o| o.feature == feature);
+    }
+
     /// 기능 창을 연다. 이미 열려 있으면 앞으로 가져온다.
     /// 전체 창을 숨긴 동안이면 숨김을 먼저 푼다.
     pub fn open(feature: FeatureId, cx: &mut App) -> Result<()> {

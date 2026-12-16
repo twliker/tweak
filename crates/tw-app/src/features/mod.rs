@@ -32,6 +32,7 @@ pub mod focused_chat;
 pub mod gallery;
 pub mod game_exit;
 pub mod hud;
+pub mod hud_edit;
 pub mod hunting_exp;
 pub mod hunting_path;
 pub mod import_wizard;
@@ -51,6 +52,7 @@ pub mod pinned_note;
 pub mod profile_select;
 pub mod profiles;
 pub mod qte;
+pub mod quest_hud;
 pub mod relic;
 pub mod scam_detector;
 pub mod settings;
@@ -140,6 +142,9 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(nickname_notes::NicknameNotesFeature);
     registry.register(pinned_note::PinnedNoteFeature);
     registry.register(pinned_note::PinnedNoteHud);
+    registry.register(hud_edit::HudEditBar);
+    registry.register(quest_hud::QuestHud);
+    registry.register(hud_edit::HudEditShade);
     registry.register(dock::Dock);
     registry.register(sidebar::Sidebar);
     for index in 0..launcher_flyout::IDS.len() {
@@ -161,28 +166,34 @@ pub fn sync_overlays(cx: &mut App) {
     let effect = crate::effect_stage::wanted(cx);
     let edit = crate::notification_edit::wanted(cx);
     let xp = xp_widget::wanted(cx);
-    let wanted: [(FeatureId, bool); 18] = {
+    // HUD 위치 편집 중이면 HUD를 모두 연다 (기존 편집 모드의 숨김 해제).
+    let hud_edit = crate::hud_edit::editing(cx);
+    let quest = quest_hud::wanted(cx);
+    let wanted: [(FeatureId, bool); 21] = {
         let m = RecordingModel::global(cx).read(cx);
         let now = now_ms();
         [
-            (xp_widget::ID, xp),
-            (buff_hud::ID, m.buffs.wants_hud()),
+            (xp_widget::ID, xp || hud_edit),
+            (buff_hud::ID, m.buffs.wants_hud() || hud_edit),
             (buff_alert::ID, m.buffs.wants_alerts()),
-            (abandoned_hud::ID, m.field.wants_abandoned()),
-            (digsite_hud::ID, m.field.wants_digsite(now)),
+            (abandoned_hud::ID, m.field.wants_abandoned() || hud_edit),
+            (digsite_hud::ID, m.field.wants_digsite(now) || hud_edit),
             (field_alert::ID, m.field.wants_center(now)),
             (mechanic_alert::ID, m.mechanic.wants(now)),
-            (today_summary::ID, m.today.wants_hud()),
+            (today_summary::ID, m.today.wants_hud() || hud_edit),
             (chat_overlay::MAIN_ID, chat[0]),
             (chat_overlay::SUB1_ID, chat[1]),
             (chat_overlay::SUB2_ID, chat[2]),
-            (pinned_note::HUD_ID, note),
+            (pinned_note::HUD_ID, note || hud_edit),
             (alert_toast::SIDE_ID, side_toast),
             (alert_toast::OVERLAY_ID, overlay_toast),
             (boss_entry_hud::ID, entry),
             (stopwatch::hud::HUD_ID, timer),
             (effect_overlay::ID, effect),
             (notification_edit::ID, edit),
+            (hud_edit::SHADE_ID, hud_edit),
+            (hud_edit::BAR_ID, hud_edit),
+            (quest_hud::ID, quest),
         ]
     };
     for (id, want) in wanted {

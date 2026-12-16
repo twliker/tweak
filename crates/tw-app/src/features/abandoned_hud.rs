@@ -52,7 +52,7 @@ impl Feature for AbandonedHud {
             width: WIDTH,
             height: HEIGHT,
             placement: OverlayPlacement::Movable(DEFAULT_POSITION),
-            click: ClickMode::FollowsGlobal,
+            click: ClickMode::Hud,
         };
         overlay::open(spec, cx, |_, cx| cx.new(AbandonedHudView::new))
     }
@@ -167,12 +167,7 @@ pub fn body(state: &AbandonedState, now: i64, shortcuts: bool) -> Div {
                         .child("어벤던로드"),
                 )
                 .when(shortcuts, |d| {
-                    d.child(
-                        div()
-                            .text_size(px(9.))
-                            .text_color(rgb(0x64748b))
-                            .child("C+S+A"),
-                    )
+                    d.child(crate::widgets::hud_shortcut("C+S+A"))
                 }),
         )
         .children(regions.into_iter().map(|r| {

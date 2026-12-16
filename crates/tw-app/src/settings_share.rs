@@ -29,7 +29,6 @@ const POSITIONS: &str = "positions";
 /// 기존 앱의 화면 고정 위치 키
 const FIXED: &str = "fixedWindowPositions";
 const FULLSCREEN: &str = "windowedFullscreenPositions";
-const QUEST_HUD: &str = "forgeQuestHudPos";
 
 /// 기존 창 이름과 TWeak 기능
 const WINDOWS: [(&str, FeatureId); 10] = [
@@ -70,7 +69,7 @@ const fn slot(
     }
 }
 
-const HUDS: [HudSlot; 6] = [
+const HUDS: [HudSlot; 7] = [
     slot(
         "xpWidgetPos",
         xp_widget::ID,
@@ -112,6 +111,13 @@ const HUDS: [HudSlot; 6] = [
         pinned_note::HUD_DEFAULT_POSITION,
         "top",
         390,
+    ),
+    slot(
+        "forgeQuestHudPos",
+        quest_hud::ID,
+        quest_hud::DEFAULT_POSITION,
+        "bottom",
+        215,
     ),
 ];
 
@@ -228,7 +234,6 @@ pub fn read(cx: &mut App) -> Result<Current, String> {
         })
         .collect();
     values.insert(FIXED.into(), Value::Object(fixed));
-    values.remove(QUEST_HUD);
     Ok(Current {
         profile: profile.id,
         values,
@@ -236,12 +241,9 @@ pub fn read(cx: &mut App) -> Result<Current, String> {
 }
 
 /// 파일의 값을 TWeak 모양에 맞춘다. 쓰지 못해 뺀 항목의 이름을 돌려준다.
-pub fn adapt(share: &mut Share) -> Vec<&'static str> {
-    FIELDS
-        .iter()
-        .filter(|f| f.key == QUEST_HUD && share.settings.shift_remove(f.key).is_some())
-        .map(|f| f.label)
-        .collect()
+pub fn adapt(_share: &mut Share) -> Vec<&'static str> {
+    // 기존 앱의 HUD 위치는 모두 옮길 수 있다 (도전과제 HUD도 따로 창이 있다).
+    Vec::new()
 }
 
 /// 고른 값을 저장한다. 하나라도 저장하지 못하면 앞서 바꾼 값을 되돌린다.
