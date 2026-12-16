@@ -45,6 +45,7 @@ pub fn open(sim: Simulator, origin: Point<Pixels>, cx: &mut App) -> Result<AnyWi
         platform.prepare(hwnd);
         cx.new(|cx| OverlayView::new(sim, hwnd, platform, window, cx))
     })?;
+    crate::overlay::clear_root_background(handle, cx);
     Ok(handle)
 }
 

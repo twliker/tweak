@@ -214,6 +214,20 @@ pub fn open<V: Render>(
     open_sized(spec, None, cx, build)
 }
 
+/// 투명 창의 바닥을 비운다. gpui-component의 Root 플러그인이 모든 창 바닥을 테마 배경색으로
+/// 칠해서, 투명 창이 창 크기만큼 어두운 사각형으로 보였다(실기에서 발견). Root 자체 스타일은
+/// 플러그인 기본값 뒤에 적용되므로 여기서 투명으로 덮어쓴다.
+pub fn clear_root_background(handle: AnyWindowHandle, cx: &mut App) {
+    let _ = handle.update(cx, |_, window, cx| {
+        if let Some(Some(root)) = window.root::<gpui_kit::base::Root>() {
+            root.update(cx, |root, cx| {
+                root.style().background = Some(gpui_kit::transparent_black().into());
+                cx.notify();
+            });
+        }
+    });
+}
+
 /// [`open`]과 같고, `size`가 있으면 처음 크기를 거기서 읽고 설정이 바뀔 때 따라간다.
 pub fn open_sized<V: Render>(
     mut spec: OverlaySpec,
@@ -276,6 +290,7 @@ pub fn open_sized<V: Render>(
         let scale = window.scale_factor();
         cx.new(|cx| OverlayFrame::new(spec, size_source, overlay, scale, content, model, cx))
     })?;
+    clear_root_background(handle, cx);
     Ok(handle)
 }
 

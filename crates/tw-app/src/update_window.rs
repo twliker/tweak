@@ -73,7 +73,10 @@ pub fn sync(cx: &mut App) {
                 })
             });
             match opened {
-                Ok((handle, _)) => cx.global_mut::<SplashWindow>().0 = Some(handle),
+                Ok((handle, _)) => {
+                    crate::overlay::clear_root_background(handle, cx);
+                    cx.global_mut::<SplashWindow>().0 = Some(handle)
+                }
                 Err(e) => eprintln!("[UPDATER] 업데이트 창을 열지 못했습니다: {e:#}"),
             }
         }
