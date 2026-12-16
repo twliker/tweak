@@ -66,6 +66,7 @@ mod tool_store;
 mod tool_window;
 mod trade_board;
 mod tray;
+mod update_window;
 mod updater;
 mod wake;
 mod web;
@@ -103,6 +104,10 @@ fn data_dir() -> PathBuf {
 fn main() {
     // 관리자 권한으로 네트워크 값만 바꾸고 끝내는 실행
     if let Some(code) = fast_ping::run_helper() {
+        std::process::exit(code);
+    }
+    // Store 업데이트를 마치고 앞 프로세스가 끝나면 새 패키지를 켜는 실행 (기존 Store 도우미의 다시 켜기)
+    if let Some(code) = updater::run_relaunch_helper() {
         std::process::exit(code);
     }
     // 창을 모두 닫아도 트레이에 남는다. 종료는 트레이 메뉴의 "TWeak 종료"로만 한다.
@@ -200,85 +205,162 @@ fn main() {
                 }),
                 cx,
             );
-            updater::start(cx);
-            // 단축키는 게임·TWeak 창이 앞에 올 때 등록한다 (첫 확인은 바로 한다).
-            platform::start(
-                Platform {
-                    tracker: GameTracker::new(Box::new(tw_win32::Win32GameLocator)),
-                    zorder: ZOrderController::new(Box::new(tw_win32::Win32ZOrder)),
-                    events: tw_win32::PlatformEvents::start(Vec::new()),
-                    applied_hotkeys: Vec::new(),
-                    focused: false,
-                    foreground_size: Default::default(),
-                    mode: Default::default(),
-                    active_mode: None,
-                    epoch: std::time::Instant::now(),
-                    displays: tw_win32::display_signature(),
-                    displays_pending: false,
-                    foreground_owner: None,
-                    recent: Default::default(),
-                    dock_interactive: false,
+            // 기존처럼 업데이트를 확인한 뒤 앱에 들어간다. 프로필 데이터를 준비하지 못했으면 들어가지 않는다.
+            let launch = Launch {
+                data: data.clone(),
+                fresh,
+                import_host: import_host.clone(),
+            };
+            let failed = recording::RecordingModel::global(cx)
+                .read(cx)
+                .unavailable
+                .clone();
+            match failed {
+                Some(error) => startup_failure(error.to_string(), cx),
+                None => updater::start(move |cx| launch_main_app(launch, cx), cx),
+            }
+        });
+}
+
+/// 앱에 들어갈 때 쓸 값
+struct Launch {
+    data: std::path::PathBuf,
+    fresh: bool,
+    import_host: std::rc::Rc<import_host::Win32Import>,
+}
+
+/// 앱에 들어간다 (기존 `launchMainApp`): 게임 감시·트레이·실행 창·시작 안내.
+fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
+    let Launch {
+        data,
+        fresh,
+        import_host,
+    } = launch;
+    // 단축키는 게임·TWeak 창이 앞에 올 때 등록한다 (첫 확인은 바로 한다).
+    platform::start(
+        Platform {
+            tracker: GameTracker::new(Box::new(tw_win32::Win32GameLocator)),
+            zorder: ZOrderController::new(Box::new(tw_win32::Win32ZOrder)),
+            events: tw_win32::PlatformEvents::start(Vec::new()),
+            applied_hotkeys: Vec::new(),
+            focused: false,
+            foreground_size: Default::default(),
+            mode: Default::default(),
+            active_mode: None,
+            epoch: std::time::Instant::now(),
+            displays: tw_win32::display_signature(),
+            displays_pending: false,
+            foreground_owner: None,
+            recent: Default::default(),
+            dock_interactive: false,
+        },
+        cx,
+    );
+    if let Err(e) = Tray::init(cx) {
+        eprintln!("[tray] 트레이 아이콘을 만들지 못했습니다: {e:#}");
+    }
+
+    let launcher = launcher_board::LauncherBoard::global(cx)
+        .read(cx)
+        .launcher_id();
+    commands::execute(Command::OpenFeature(launcher), cx);
+    // 화면 대조용: `TWEAK_OPEN=기능,기능`으로 창을 바로 열고 `TWEAK_PROFILE=이름`으로 프로필을, `TWEAK_PAGE=쪽`으로 설정 쪽을 고른다 (개발 빌드만).
+    #[cfg(debug_assertions)]
+    if let Ok(ids) = std::env::var("TWEAK_OPEN") {
+        if let Ok(name) = std::env::var("TWEAK_PROFILE") {
+            let id = recording::RecordingModel::global(cx)
+                .read(cx)
+                .profiles
+                .iter()
+                .find(|p| p.name == name)
+                .map(|p| p.id.clone());
+            if let Some(id) = id {
+                recording::with_engine(cx, |e| e.rec.select(&id));
+            }
+        }
+        // `TWEAK_FLYOUT=분류`: 마우스를 올린 것처럼 분류 메뉴 창을 연다.
+        if let Ok(name) = std::env::var("TWEAK_FLYOUT")
+            && let Some(c) = tw_core::launcher::category(&name)
+        {
+            launcher_board::LauncherBoard::global(cx).update(cx, |b, _| b.open_flyout(c.id));
+        }
+        for id in ids.split(',') {
+            let id: &'static str = Box::leak(id.trim().to_string().into_boxed_str());
+            commands::run(Command::OpenFeature(feature::FeatureId(id)), cx);
+        }
+        if let Some(place) = std::env::var("TWEAK_PAGE")
+            .ok()
+            .and_then(|p| features::settings::pages::find(&p))
+        {
+            let _ = window_registry::WindowRegistry::open_with::<features::settings::SettingsView>(
+                features::settings::ID,
+                cx,
+                |v, _, cx| v.select_page(place, cx),
+            );
+        }
+        return;
+    }
+    // 가져오기 결과를 아직 보지 않았거나, 처음 쓰는데 기존 앱 데이터가 있으면 마법사를 연다.
+    let unseen = import_flow::load_result(&data).is_some_and(|r| !r.seen);
+    let wizard = unseen
+        || (fresh
+            && import_host::ImportHost::sources(&*import_host)
+                .iter()
+                .any(|s| s.has_database));
+    if wizard {
+        commands::run(Command::OpenFeature(features::import_wizard::ID), cx);
+    }
+    // 처음이면 사용 가이드, 아니면 확인하지 않은 업데이트 안내 (마법사와 겹치면 다음에)
+    features::docs::open_on_startup(wizard, cx);
+    // 지난번에 브라우저 오버레이를 열어 둔 채 끝냈으면 다시 연다.
+    features::browser_overlay::restore(cx);
+}
+
+/// 프로필 데이터 준비 실패 (기존 `handleProfileStartupFailure`): 앱에 들어가지 않고 끝낸다. 업데이트를 받을 수 있는
+/// 설치본이면 끝내기 전에 새 버전을 확인할지 묻고, 확인하면 새 버전을 받아 설치하거나(없거나 실패하면) 끝낸다.
+fn startup_failure(error: String, cx: &mut gpui_kit::App) {
+    eprintln!("[BOOT] 프로필 준비 실패: {error}");
+    let reason = format!("{error}\n\n원본과 backups 폴더는 보존됩니다.");
+    let can_check = updater::can_check_after_startup_failure(cx);
+    let dialog = if can_check {
+        confirm_window::Dialog {
+            id: "startup-failure-button",
+            title: "프로필 데이터 준비 실패",
+            message: "프로필 데이터를 준비하지 못해 앱을 시작할 수 없습니다.".into(),
+            detail: format!(
+                "{reason}\n\n이 문제를 고친 새 버전이 나왔을 수 있습니다. [새 버전 확인]을 누르면 업데이트를 확인해, \
+                 새 버전이 있으면 받아서 설치한 뒤 다시 시작하고 없으면 앱을 종료합니다.\n\
+                 새 버전으로도 계속 실패하면 저장 공간과 폴더 권한을 확인해 주세요."
+            ),
+            buttons: vec!["새 버전 확인", "종료"],
+            cancel: 1,
+        }
+    } else {
+        confirm_window::Dialog {
+            id: "startup-failure-button",
+            title: "프로필 데이터 준비 실패",
+            message: "프로필 데이터를 준비하지 못해 앱을 시작할 수 없습니다.".into(),
+            detail: format!("{reason} 앱을 종료한 뒤 저장 공간과 폴더 권한을 확인해 주세요."),
+            buttons: vec!["확인"],
+            cancel: 0,
+        }
+    };
+    let answer = move |i: usize, cx: &mut gpui_kit::App| {
+        if can_check && i == 0 {
+            eprintln!("[BOOT] 프로필 준비 실패 뒤 새 버전을 확인합니다.");
+            updater::check_after_startup_failure(
+                |cx| {
+                    eprintln!("[BOOT] 새 버전을 설치하지 않고 앱을 종료합니다.");
+                    platform::quit(cx);
                 },
                 cx,
             );
-            if let Err(e) = Tray::init(cx) {
-                eprintln!("[tray] 트레이 아이콘을 만들지 못했습니다: {e:#}");
-            }
-
-            let launcher = launcher_board::LauncherBoard::global(cx)
-                .read(cx)
-                .launcher_id();
-            commands::execute(Command::OpenFeature(launcher), cx);
-            // 화면 대조용: `TWEAK_OPEN=기능,기능`으로 창을 바로 열고 `TWEAK_PROFILE=이름`으로 프로필을, `TWEAK_PAGE=쪽`으로 설정 쪽을 고른다 (개발 빌드만).
-            #[cfg(debug_assertions)]
-            if let Ok(ids) = std::env::var("TWEAK_OPEN") {
-                if let Ok(name) = std::env::var("TWEAK_PROFILE") {
-                    let id = recording::RecordingModel::global(cx)
-                        .read(cx)
-                        .profiles
-                        .iter()
-                        .find(|p| p.name == name)
-                        .map(|p| p.id.clone());
-                    if let Some(id) = id {
-                        recording::with_engine(cx, |e| e.rec.select(&id));
-                    }
-                }
-                // `TWEAK_FLYOUT=분류`: 마우스를 올린 것처럼 분류 메뉴 창을 연다.
-                if let Ok(name) = std::env::var("TWEAK_FLYOUT")
-                    && let Some(c) = tw_core::launcher::category(&name)
-                {
-                    launcher_board::LauncherBoard::global(cx)
-                        .update(cx, |b, _| b.open_flyout(c.id));
-                }
-                for id in ids.split(',') {
-                    let id: &'static str = Box::leak(id.trim().to_string().into_boxed_str());
-                    commands::run(Command::OpenFeature(feature::FeatureId(id)), cx);
-                }
-                if let Some(place) = std::env::var("TWEAK_PAGE")
-                    .ok()
-                    .and_then(|p| features::settings::pages::find(&p))
-                {
-                    let _ = window_registry::WindowRegistry::open_with::<
-                        features::settings::SettingsView,
-                    >(features::settings::ID, cx, |v, _, cx| {
-                        v.select_page(place, cx)
-                    });
-                }
-                return;
-            }
-            // 가져오기 결과를 아직 보지 않았거나, 처음 쓰는데 기존 앱 데이터가 있으면 마법사를 연다.
-            let unseen = import_flow::load_result(&data).is_some_and(|r| !r.seen);
-            let wizard = unseen
-                || (fresh
-                    && import_host::ImportHost::sources(&*import_host)
-                        .iter()
-                        .any(|s| s.has_database));
-            if wizard {
-                commands::run(Command::OpenFeature(features::import_wizard::ID), cx);
-            }
-            // 처음이면 사용 가이드, 아니면 확인하지 않은 업데이트 안내 (마법사와 겹치면 다음에)
-            features::docs::open_on_startup(wizard, cx);
-            // 지난번에 브라우저 오버레이를 열어 둔 채 끝냈으면 다시 연다.
-            features::browser_overlay::restore(cx);
-        });
+        } else {
+            platform::quit(cx);
+        }
+    };
+    if let Err(e) = confirm_window::open(dialog, answer, cx) {
+        eprintln!("[BOOT] 프로필 준비 실패 안내를 표시하지 못했습니다: {e:#}");
+        platform::quit(cx);
+    }
 }

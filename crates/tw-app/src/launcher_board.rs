@@ -159,6 +159,10 @@ impl LauncherBoard {
     pub fn global(cx: &App) -> Entity<LauncherBoard> {
         cx.global::<LauncherBoardHandle>().0.clone()
     }
+
+    pub fn try_global(cx: &App) -> Option<Entity<LauncherBoard>> {
+        cx.try_global::<LauncherBoardHandle>().map(|h| h.0.clone())
+    }
 }
 
 /// 동기화 상태 표시를 바꾼다. 칸이 생기거나 없어지면 크기가 달라지므로 열려 있는 실행 창을 다시 만든다.

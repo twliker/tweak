@@ -130,7 +130,7 @@ impl Tray {
     }
 
     /// 풍선 알림을 누르거나 사라진 일을 처리한다.
-    pub fn pump_balloons(cx: &App) {
+    pub fn pump_balloons(cx: &mut App) {
         for event in tw_win32::take_balloon_events() {
             match event {
                 tw_win32::BalloonEvent::Clicked => notify::clicked(cx),

@@ -7,6 +7,7 @@
 //! 보이므로 마지막 알림의 주소만 기억하고, 누르면 열고, 사라지거나 주소 없는 알림이 뜨면 잊는다.
 
 use std::cell::RefCell;
+use std::rc::Rc;
 
 use gpui_kit::{App, Global};
 
@@ -16,8 +17,15 @@ pub trait DesktopNotifier {
 
 pub struct Notifier {
     notifier: Box<dyn DesktopNotifier>,
-    /// 지금 보이는 알림을 누르면 열 주소
-    link: RefCell<Option<String>>,
+    /// 지금 보이는 알림을 누르면 할 일
+    link: RefCell<Option<Click>>,
+}
+
+/// 알림을 누르면 할 일
+#[derive(Clone)]
+enum Click {
+    Link(String),
+    Action(Rc<dyn Fn(&mut App)>),
 }
 impl Global for Notifier {}
 
@@ -37,22 +45,39 @@ pub fn show_link(title: &str, body: &str, link: Option<&str>, cx: &App) {
     let Some(n) = cx.try_global::<Notifier>() else {
         return;
     };
+    remember(n, title, body, link.map(|l| Click::Link(l.into())));
+}
+
+/// 누르면 `action`을 하는 알림 (기존 업데이트 알림: 누르면 환경 설정을 연다)
+pub fn show_action(title: &str, body: &str, action: impl Fn(&mut App) + 'static, cx: &App) {
+    let Some(n) = cx.try_global::<Notifier>() else {
+        return;
+    };
+    remember(n, title, body, Some(Click::Action(Rc::new(action))));
+}
+
+fn remember(n: &Notifier, title: &str, body: &str, click: Option<Click>) {
     match n.notifier.show(title, body) {
-        Ok(()) => *n.link.borrow_mut() = link.map(String::from),
+        Ok(()) => *n.link.borrow_mut() = click,
         Err(e) => eprintln!("[알림] {e}"),
     }
 }
 
-/// 알림을 눌렀다: 기억한 주소를 연다.
-pub fn clicked(cx: &App) {
-    let Some(link) = cx
+/// 알림을 눌렀다: 기억한 주소를 열거나 할 일을 한다.
+pub fn clicked(cx: &mut App) {
+    let Some(click) = cx
         .try_global::<Notifier>()
         .and_then(|n| n.link.borrow_mut().take())
     else {
         return;
     };
-    if let Err(e) = crate::links::open_link(&link, cx) {
-        eprintln!("[알림] 글을 열지 못했습니다: {e}");
+    match click {
+        Click::Link(link) => {
+            if let Err(e) = crate::links::open_link(&link, cx) {
+                eprintln!("[알림] 글을 열지 못했습니다: {e}");
+            }
+        }
+        Click::Action(action) => action(cx),
     }
 }
 

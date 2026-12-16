@@ -267,7 +267,7 @@ fn searches_keywords_notifies_and_marks_menu(cx: &mut TestAppContext) {
     assert!(!board(cx, |b| b.unseen));
     // 알림을 누르면 그 글을 연다
     let opened = s.links.borrow().len();
-    cx.update(|cx| notify::clicked(cx));
+    cx.update(notify::clicked);
     assert_eq!(s.links.borrow().len(), opened + 1);
     assert!(s.links.borrow().last().unwrap().contains("101"));
 

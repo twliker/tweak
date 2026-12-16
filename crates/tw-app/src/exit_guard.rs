@@ -45,6 +45,8 @@ struct Asking {
     /// 다시 보여 줄 창
     reveal: FeatureId,
     action: Action,
+    /// 진행하지 않기로 했을 때 (업데이트 설치를 미룸)
+    declined: Option<Action>,
 }
 
 #[derive(Default)]
@@ -115,12 +117,25 @@ pub fn may_close(feature: FeatureId, window: &mut Window, cx: &mut App) -> bool 
 /// 저장 안 한 입력을 확인한 뒤 `action`을 한다.
 /// 부른 화면을 고치는 중일 수 있어 지금 일이 끝난 다음에 확인한다.
 pub fn request(purpose: Purpose, action: impl FnOnce(&mut App) + 'static, cx: &mut App) {
-    cx.defer(move |cx| ask(purpose, Box::new(action), cx));
+    cx.defer(move |cx| ask(purpose, Box::new(action), None, cx));
 }
 
-fn ask(purpose: Purpose, action: Action, cx: &mut App) {
+/// [`request`]와 같고, 진행하지 않기로 하면 `declined`를 부른다 (이미 묻는 중이었어도).
+pub fn request_or(
+    purpose: Purpose,
+    action: impl FnOnce(&mut App) + 'static,
+    declined: impl FnOnce(&mut App) + 'static,
+    cx: &mut App,
+) {
+    cx.defer(move |cx| ask(purpose, Box::new(action), Some(Box::new(declined)), cx));
+}
+
+fn ask(purpose: Purpose, action: Action, declined: Option<Action>, cx: &mut App) {
     if cx.default_global::<Guard>().asking.is_some() {
         show(cx);
+        if let Some(declined) = declined {
+            declined(cx);
+        }
         return;
     }
     let readers: Vec<(FeatureId, &'static str, ReadState)> = cx
@@ -147,7 +162,9 @@ fn ask(purpose: Purpose, action: Action, cx: &mut App) {
         question,
         reveal,
         action,
+        declined,
     });
+    crate::all_windows::set_update_yield(true, cx);
     show(cx);
 }
 
@@ -155,7 +172,11 @@ fn ask(purpose: Purpose, action: Action, cx: &mut App) {
 fn show(cx: &mut App) {
     if let Err(e) = WindowRegistry::open(ID, cx) {
         eprintln!("[SHUTDOWN] 저장하지 않은 입력을 확인하지 못했습니다: {e:#}");
-        cx.global_mut::<Guard>().asking = None;
+        let asking = cx.global_mut::<Guard>().asking.take();
+        crate::all_windows::set_update_yield(false, cx);
+        if let Some(declined) = asking.and_then(|a| a.declined) {
+            declined(cx);
+        }
     }
 }
 
@@ -164,10 +185,16 @@ fn answer(proceed: bool, cx: &mut App) {
     let Some(asking) = cx.global_mut::<Guard>().asking.take() else {
         return;
     };
+    crate::all_windows::set_update_yield(false, cx);
     if proceed {
         (asking.action)(cx);
-    } else if let Err(e) = WindowRegistry::open(asking.reveal, cx) {
-        eprintln!("[SHUTDOWN] 입력 중인 창을 보이지 못했습니다: {e:#}");
+    } else {
+        if let Err(e) = WindowRegistry::open(asking.reveal, cx) {
+            eprintln!("[SHUTDOWN] 입력 중인 창을 보이지 못했습니다: {e:#}");
+        }
+        if let Some(declined) = asking.declined {
+            declined(cx);
+        }
     }
 }
 
@@ -217,7 +244,7 @@ mod tests {
     };
     use tw_core::exit_guard::{DraftState, Purpose};
 
-    use super::{CloseGuard, DraftHolder, ExitGuard, ID, guard_close, request};
+    use super::{CloseGuard, DraftHolder, ExitGuard, ID, guard_close, request, request_or};
     use crate::feature::{Feature, FeatureId, FeatureRegistry};
     use crate::window_registry::WindowRegistry;
 
@@ -352,5 +379,58 @@ mod tests {
         // 닫힌 창의 등록은 묻지 않는다
         ask(cx, Purpose::Quit);
         assert_eq!(done.get(), 5);
+    }
+
+    /// 업데이트 설치를 미루면 미룬 일을 한다. 묻는 동안은 업데이트 잠금이 양보한다.
+    #[gpui_kit::test]
+    fn declined_update_runs_the_fallback(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::recording::init_without_engine(cx);
+            WindowRegistry::init(cx);
+            let mut registry = FeatureRegistry::default();
+            registry.register(EditorFeature);
+            registry.register(ExitGuard);
+            cx.set_global(registry);
+            crate::all_windows::set_update_lock(true, &[], cx);
+        });
+        let (done, declined) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+        let ask = |cx: &mut TestAppContext| {
+            let (d, n) = (done.clone(), declined.clone());
+            cx.update(|cx| {
+                request_or(
+                    Purpose::Update,
+                    move |_| d.set(d.get() + 1),
+                    move |_| n.set(n.get() + 1),
+                    cx,
+                )
+            });
+            cx.run_until_parked();
+        };
+        cx.update(|cx| WindowRegistry::open(EDITOR, cx)).unwrap();
+        set(cx, DraftState::Dirty);
+        ask(cx);
+        assert!(is_open(cx, ID));
+        assert!(cx.update(|cx| crate::all_windows::update_yielding(cx)));
+        assert!(!cx.update(|cx| crate::all_windows::hidden(cx)));
+        // 계속 사용 = 미룸
+        press(cx, 0);
+        cx.run_until_parked();
+        assert_eq!((done.get(), declined.get()), (0, 1));
+        assert!(!cx.update(|cx| crate::all_windows::update_yielding(cx)));
+        assert!(cx.update(|cx| crate::all_windows::hidden(cx)));
+        // 버리고 진행
+        ask(cx);
+        press(cx, 1);
+        cx.run_until_parked();
+        assert_eq!((done.get(), declined.get()), (1, 1));
+        // 잠긴 동안은 전체 숨기기를 바꾸지 않고, 풀면 원래대로다.
+        cx.update(|cx| {
+            assert!(crate::all_windows::toggle(cx));
+            assert!(crate::all_windows::hidden(cx));
+            crate::all_windows::set_update_lock(false, &[], cx);
+            assert!(!crate::all_windows::hidden(cx));
+            assert!(!crate::all_windows::update_locked(cx));
+        });
     }
 }

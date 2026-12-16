@@ -168,6 +168,31 @@ pub fn take_balloon_events() -> Vec<BalloonEvent> {
         .unwrap_or_default()
 }
 
+/// 작업 표시줄 단추에 진행률을 보인다 (`None`이면 지운다) (기존 `BrowserWindow.setProgressBar`).
+pub fn set_taskbar_progress(hwnd: isize, fraction: Option<f64>) -> Result<(), String> {
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+    use windows::Win32::UI::Shell::{ITaskbarList3, TBPF_NOPROGRESS, TBPF_NORMAL, TaskbarList};
+    // SAFETY: COM은 GPUI가 UI 스레드에서 이미 초기화했다. 받은 인터페이스는 이 함수 안에서만 쓴다.
+    unsafe {
+        let list: ITaskbarList3 = CoCreateInstance(&TaskbarList, None, CLSCTX_INPROC_SERVER)
+            .map_err(|e| e.to_string())?;
+        list.HrInit().map_err(|e| e.to_string())?;
+        let hwnd = HWND(hwnd as *mut _);
+        match fraction {
+            Some(f) => {
+                list.SetProgressState(hwnd, TBPF_NORMAL)
+                    .map_err(|e| e.to_string())?;
+                let done = (f.clamp(0.0, 1.0) * 1000.0).round() as u64;
+                list.SetProgressValue(hwnd, done, 1000)
+                    .map_err(|e| e.to_string())
+            }
+            None => list
+                .SetProgressState(hwnd, TBPF_NOPROGRESS)
+                .map_err(|e| e.to_string()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod balloon_tests {
     use super::*;

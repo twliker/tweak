@@ -151,6 +151,20 @@ impl WindowRegistry {
         }
     }
 
+    /// 열린 기능 창의 Win32 핸들
+    pub fn hwnd(feature: FeatureId, cx: &mut App) -> Option<isize> {
+        let handle = cx
+            .try_global::<WindowRegistry>()?
+            .windows
+            .iter()
+            .find(|w| w.feature == feature)
+            .map(|w| w.handle)?;
+        handle
+            .update(cx, |_, window, _| crate::platform::raw_hwnd(window))
+            .ok()
+            .flatten()
+    }
+
     fn handle_of(feature: FeatureId, cx: &App) -> Option<AnyWindowHandle> {
         cx.global::<WindowRegistry>()
             .windows

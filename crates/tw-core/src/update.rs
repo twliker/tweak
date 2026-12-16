@@ -306,6 +306,151 @@ pub fn releases_url(repo: &str) -> Option<String> {
         .then(|| format!("https://api.github.com/repos/{owner}/{name}/releases?per_page=30"))
 }
 
+/// 켤 때 확인을 기다리는 시간 (기존 5초): 넘으면 앱을 시작한다.
+pub const STARTUP_CHECK_TIMEOUT_MS: u64 = 5_000;
+/// 시작 실패 뒤 확인을 기다리는 시간 (기존 `STARTUP_FAILURE_CHECK_TIMEOUT_MS`)
+pub const STARTUP_FAILURE_CHECK_TIMEOUT_MS: u64 = 20_000;
+/// 시작 실패 뒤 받기가 멈춰 있어도 되는 시간 (기존 `STARTUP_FAILURE_DOWNLOAD_STALL_MS`)
+pub const STARTUP_FAILURE_DOWNLOAD_STALL_MS: u64 = 120_000;
+/// 최신이거나 확인에 실패했을 때 앱을 시작하기 전 기다림 (기존 600ms)
+pub const READY_DELAY_MS: u64 = 600;
+/// 받은 뒤 설치를 시작하기 전 기다림 (기존 1.5초)
+pub const INSTALL_DELAY_MS: u64 = 1_500;
+/// Store 설치를 마치고 끝내기 전 기다림 (기존 500ms)
+pub const STORE_QUIT_DELAY_MS: u64 = 500;
+
+/// 새 버전 알림 (기존 Windows 알림 문구). Store는 버전을 모를 수 있다.
+pub fn notification(version: Option<&str>) -> (&'static str, String) {
+    (
+        "TWeak 업데이트 알림",
+        match version {
+            Some(v) => format!("새로운 버전 v{v}이(가) 출시되었습니다."),
+            None => "새로운 버전이 Microsoft Store에 출시되었습니다.".into(),
+        },
+    )
+}
+
+/// 시험판을 쓰는 중 새 시험판이면 알림 없이 표시만 한다 (기존 CASE 0).
+pub fn silent_offer(current: &str, target: &str) -> bool {
+    is_beta(current) && is_beta(target)
+}
+
+/// Store 업데이트를 켤 때 바로 설치할지 (기존 `resolveStoreUpdateStartupAction`).
+/// Partner Center의 필수 지정은 자동 업데이트 설정보다 앞선다.
+pub fn store_installs_now(mandatory: bool, auto_enabled: bool) -> bool {
+    mandatory || auto_enabled
+}
+
+/// Windows 패키지의 네 자리 버전에서 표시용 마지막 `.0`만 뺀다 (기존 `normalizeStorePackageVersion`).
+pub fn normalize_store_version(version: Option<&str>) -> Option<String> {
+    let v = version?.trim();
+    let v = v
+        .strip_prefix('v')
+        .or_else(|| v.strip_prefix('V'))
+        .unwrap_or(v);
+    if v.is_empty() {
+        return None;
+    }
+    let parts: Vec<&str> = v.split('.').collect();
+    let four = parts.len() == 4
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        && parts[3] == "0";
+    Some(if four {
+        v[..v.len() - 2].to_string()
+    } else {
+        v.to_string()
+    })
+}
+
+/// 업데이트 창(기존 스플래시)에 보일 상태
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SplashStatus {
+    Checking {
+        store: bool,
+    },
+    Latest,
+    /// 새 버전 발견, 받을 준비
+    Found {
+        version: Option<String>,
+        mandatory: bool,
+        store: bool,
+    },
+    Downloading {
+        percent: u8,
+        mandatory: bool,
+    },
+    /// 받았고 설치한다
+    Ready,
+    /// 필수 Store 업데이트를 설치하지 못했다 (다시 시도·Store 열기 단추)
+    StoreActionRequired,
+    /// 확인·받기에 실패했다 (앱을 시작한다)
+    Error,
+}
+
+/// 업데이트 창 문구 (가운데 줄, 왼쪽 아래, 오른쪽 아래) (기존 `splash.html`)
+pub fn splash_text(status: &SplashStatus) -> (String, &'static str, String) {
+    match status {
+        SplashStatus::Checking { store } => (
+            "업데이트 확인 중...".into(),
+            if *store {
+                "Microsoft Store"
+            } else {
+                "Auto Updater"
+            },
+            "Checking".into(),
+        ),
+        SplashStatus::Latest => (
+            "최신 버전입니다. 앱을 시작합니다".into(),
+            "System Engine",
+            "Ready".into(),
+        ),
+        SplashStatus::Found {
+            version,
+            mandatory,
+            store,
+        } => (
+            format!(
+                "새 버전 v{} 발견! 다운로드 준비 중...",
+                version.as_deref().unwrap_or("")
+            ),
+            if *mandatory {
+                "Mandatory Update"
+            } else if *store {
+                "Microsoft Store"
+            } else {
+                "Auto Update"
+            },
+            "Updating".into(),
+        ),
+        SplashStatus::Downloading { percent, mandatory } => (
+            format!("업데이트 다운로드 중... {percent}%"),
+            if *mandatory {
+                "Mandatory Update"
+            } else {
+                "Downloading"
+            },
+            format!("{percent}%"),
+        ),
+        SplashStatus::Ready => (
+            "업데이트 설치 중... 잠시만 기다려주세요".into(),
+            "Update Complete",
+            "Restarting".into(),
+        ),
+        SplashStatus::StoreActionRequired => (
+            "필수 업데이트를 설치해야 앱을 사용할 수 있습니다".into(),
+            "Mandatory Update",
+            "Action Required".into(),
+        ),
+        SplashStatus::Error => (
+            "업데이트 확인 완료 — 앱을 시작합니다".into(),
+            "System Engine",
+            "Starting".into(),
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -321,6 +466,68 @@ mod tests {
             draft: false,
             installer: None,
         }
+    }
+
+    #[test]
+    fn store_policy_and_texts() {
+        assert!(store_installs_now(true, false));
+        assert!(store_installs_now(false, true));
+        assert!(!store_installs_now(false, false));
+        assert_eq!(
+            normalize_store_version(Some("3.4.2.0")).as_deref(),
+            Some("3.4.2")
+        );
+        assert_eq!(
+            normalize_store_version(Some("v3.4.2.1")).as_deref(),
+            Some("3.4.2.1")
+        );
+        assert_eq!(
+            normalize_store_version(Some(" 1.0.0 ")).as_deref(),
+            Some("1.0.0")
+        );
+        assert_eq!(normalize_store_version(Some("")), None);
+        assert_eq!(normalize_store_version(None), None);
+        assert!(silent_offer("1.0.0-beta.1", "1.0.0-beta.2"));
+        assert!(!silent_offer("1.0.0-beta.1", "1.0.0"));
+        assert!(!silent_offer("1.0.0", "1.0.1-beta.1"));
+        assert_eq!(
+            notification(Some("1.2.3")).1,
+            "새로운 버전 v1.2.3이(가) 출시되었습니다."
+        );
+        assert_eq!(
+            notification(None).1,
+            "새로운 버전이 Microsoft Store에 출시되었습니다."
+        );
+        let t = |s| splash_text(&s);
+        assert_eq!(
+            t(SplashStatus::Checking { store: true }).1,
+            "Microsoft Store"
+        );
+        assert_eq!(
+            t(SplashStatus::Found {
+                version: Some("1.0.1".into()),
+                mandatory: false,
+                store: false
+            })
+            .0,
+            "새 버전 v1.0.1 발견! 다운로드 준비 중..."
+        );
+        assert_eq!(
+            t(SplashStatus::Downloading {
+                percent: 42,
+                mandatory: true
+            }),
+            (
+                "업데이트 다운로드 중... 42%".into(),
+                "Mandatory Update",
+                "42%".into()
+            )
+        );
+        assert_eq!(t(SplashStatus::Ready).2, "Restarting");
+        assert_eq!(
+            t(SplashStatus::Error).0,
+            "업데이트 확인 완료 — 앱을 시작합니다"
+        );
     }
 
     #[test]

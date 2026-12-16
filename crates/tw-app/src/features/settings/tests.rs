@@ -1105,6 +1105,12 @@ fn update_card_checks_and_installs(cx: &mut TestAppContext) {
     assert!(visible(cx, handle, "update-notes"));
     click(cx, handle, &["update-download"]);
     cx.run_until_parked();
+    // 받은 뒤 1.5초 있다가 설치한다 (기존과 같다).
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(
+            tw_core::update::INSTALL_DELAY_MS,
+        ));
+    cx.run_until_parked();
     assert_eq!(host.launched.borrow().len(), 1);
     // 자동 업데이트 설정 (기본 켬)
     assert!(visible(cx, handle, "toggle-autoUpdateEnabled"));

@@ -37,8 +37,16 @@ features = [
   "Win32_NetworkManagement_Ndis",
   "Win32_Security_Cryptography",
   "Win32_Storage_Packaging_Appx",
+  "Win32_System_Recovery",
+  "Services_Store",
   "Foundation",
   "Media",
   "Media_Core",
   "Media_Playback",
 ]
+
+[target.'cfg(windows)'.dependencies.windows-future]
+version = "0.3"
+
+[target.'cfg(windows)'.dependencies.windows-collections]
+version = "0.3"

@@ -5,22 +5,95 @@
 //! - 다시 누르면 기억한 창만 보이고, 오버레이는 게임 창 상태에 맞춰 다시 놓인다.
 //! - 숨긴 동안 기능 창을 열면 전체 숨김을 먼저 푼다([`crate::window_registry::WindowRegistry::open`]).
 //! - 상태 규칙은 [`tw_core::hidden_windows`].
+//! - 업데이트 잠금(기존 `setMandatoryUpdateLock`): 잠그는 동안 업데이트 창만 두고 보이던 창을 숨겼다가, 풀 때 다시 보인다.
+//!   잠긴 동안은 전체 숨기기를 바꾸지 않고, 게임을 따라가는 창도 나타나지 않는다. 저장하지 않은 입력을 묻는 동안은
+//!   잠금이 양보해 입력 창을 보일 수 있다(기존 `whileSplashYieldsToPrompt`).
 
 use gpui_kit::*;
 use tw_core::hidden_windows::HiddenWindows;
 
 #[derive(Default)]
-pub struct AllWindows(pub HiddenWindows);
+pub struct AllWindows(pub HiddenWindows, pub UpdateLock);
+
+#[derive(Default)]
+pub struct UpdateLock {
+    locked: bool,
+    /// 잠그며 숨긴 창
+    hidden: Vec<u64>,
+    /// 저장하지 않은 입력을 묻는 중
+    yielding: bool,
+}
 
 impl Global for AllWindows {}
 
 pub fn hidden(cx: &App) -> bool {
     cx.try_global::<AllWindows>()
-        .is_some_and(|w| w.0.is_hidden())
+        .is_some_and(|w| w.0.is_hidden() || (w.1.locked && !w.1.yielding))
 }
 
-/// 숨겼으면 복원하고, 아니면 숨긴다. 숨긴 상태를 돌려준다.
+/// 업데이트로 잠겼는지
+pub fn update_locked(cx: &App) -> bool {
+    cx.try_global::<AllWindows>().is_some_and(|w| w.1.locked)
+}
+
+/// 저장하지 않은 입력을 묻느라 잠금이 양보 중인지
+pub fn update_yielding(cx: &App) -> bool {
+    cx.try_global::<AllWindows>()
+        .is_some_and(|w| w.1.locked && w.1.yielding)
+}
+
+/// 업데이트 잠금을 걸거나 푼다. `keep`은 숨기지 않을 창(업데이트 창)이다.
+pub fn set_update_lock(lock: bool, keep: &[isize], cx: &mut App) {
+    cx.default_global::<AllWindows>();
+    if cx.global::<AllWindows>().1.locked == lock {
+        return;
+    }
+    if lock {
+        let mut visible = Vec::new();
+        for handle in cx.windows() {
+            let Ok(Some(hwnd)) =
+                handle.update(cx, |_, window, _| crate::platform::raw_hwnd(window))
+            else {
+                continue;
+            };
+            let w = tw_win32::OverlayWindow::from_raw(hwnd);
+            if !keep.contains(&hwnd) && w.is_visible() {
+                w.set_visible(false);
+                visible.push(hwnd as u64);
+            }
+        }
+        cx.update_global::<AllWindows, _>(|w, _| {
+            w.1 = UpdateLock {
+                locked: true,
+                hidden: visible,
+                yielding: false,
+            }
+        });
+    } else {
+        let restore = cx.update_global::<AllWindows, _>(|w, _| std::mem::take(&mut w.1).hidden);
+        // 사용자가 모두 숨겨 둔 상태면 그대로 둔다.
+        if !hidden(cx) {
+            for hwnd in restore {
+                tw_win32::OverlayWindow::from_raw(hwnd as isize).set_visible(true);
+            }
+        }
+    }
+    crate::tray::Tray::refresh(cx);
+}
+
+/// 저장하지 않은 입력을 묻는 동안 잠금을 양보한다.
+pub fn set_update_yield(yielding: bool, cx: &mut App) {
+    cx.default_global::<AllWindows>();
+    if cx.global::<AllWindows>().1.yielding != yielding {
+        cx.update_global::<AllWindows, _>(|w, _| w.1.yielding = yielding);
+    }
+}
+
+/// 숨겼으면 복원하고, 아니면 숨긴다. 숨긴 상태를 돌려준다. 업데이트로 잠긴 동안은 바꾸지 않는다.
 pub fn toggle(cx: &mut App) -> bool {
+    if update_locked(cx) {
+        return hidden(cx);
+    }
     if hidden(cx) {
         reveal(cx);
     } else {
@@ -30,9 +103,12 @@ pub fn toggle(cx: &mut App) -> bool {
     hidden(cx)
 }
 
-/// 숨긴 상태면 복원한다.
+/// 숨긴 상태면 복원한다 (업데이트 잠금은 풀지 않는다).
 pub fn reveal(cx: &mut App) {
-    if !hidden(cx) {
+    if !cx
+        .try_global::<AllWindows>()
+        .is_some_and(|w| w.0.is_hidden())
+    {
         return;
     }
     let windows = {

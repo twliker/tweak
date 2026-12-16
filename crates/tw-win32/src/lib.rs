@@ -39,6 +39,8 @@ mod shell;
 #[cfg(windows)]
 mod sound;
 #[cfg(windows)]
+mod store_update;
+#[cfg(windows)]
 mod zorder;
 
 #[cfg(windows)]
@@ -80,10 +82,15 @@ pub use screen::{
 pub use session::{network_online, session_locked};
 #[cfg(windows)]
 pub use shell::{
-    BalloonEvent, open_file, open_url, reveal_file, take_balloon_events, tray_balloon,
-    watch_balloons,
+    BalloonEvent, open_file, open_url, reveal_file, set_taskbar_progress, take_balloon_events,
+    tray_balloon, watch_balloons,
 };
 #[cfg(windows)]
 pub use sound::{init_com_for_tools, play_sound, probe_sound, sound_playing};
+#[cfg(windows)]
+pub use store_update::{
+    StoreCheck, StoreInstall, activate_package_app, current_app_user_model_id,
+    register_store_restart, store_check, store_install,
+};
 #[cfg(windows)]
 pub use zorder::Win32ZOrder;

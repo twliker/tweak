@@ -234,8 +234,8 @@ fn opening_checks_sets_baseline_then_notifies(cx: &mut TestAppContext) {
     );
     assert!(!board(cx, |b| b.unseen));
     // 알림을 누르면 그 글을 한 번 연다
-    cx.update(|cx| notify::clicked(cx));
-    cx.update(|cx| notify::clicked(cx));
+    cx.update(notify::clicked);
+    cx.update(notify::clicked);
     assert_eq!(
         s.links.borrow().last().map(String::as_str),
         Some("https://gall.dcinside.com/mini/board/view/?id=talesweaver&no=101")

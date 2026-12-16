@@ -884,9 +884,26 @@ fn update_card(cx: &mut Context<SettingsView>) -> Option<Div> {
             Some(why.clone()),
             false,
         ),
-        State::Store => (
-            "Microsoft Store가 업데이트합니다.".into(),
-            Some("\"업데이트 확인\"을 누르면 스토어의 업데이트 화면을 엽니다.".into()),
+        State::StoreAvailable { version, mandatory } => (
+            format!(
+                "{}Microsoft Store에 새 버전{}이(가) 있습니다.",
+                if *mandatory { "[필수] " } else { "" },
+                version
+                    .as_deref()
+                    .map(|v| format!(" v{v}"))
+                    .unwrap_or_default()
+            ),
+            None,
+            false,
+        ),
+        State::StoreInstalling { percent, .. } => (
+            format!("Microsoft Store 업데이트 설치 중… {percent}%"),
+            None,
+            false,
+        ),
+        State::StoreReady => (
+            "업데이트를 설치했습니다. 다시 시작합니다.".into(),
+            None,
             false,
         ),
         State::Checking => ("업데이트 확인 중…".into(), None, false),
@@ -939,9 +956,14 @@ fn update_card(cx: &mut Context<SettingsView>) -> Option<Div> {
         _ => None,
     };
     let action = match &state {
-        State::Available(_) => Some(("update-download", "받아서 설치")),
+        State::Available(_) | State::StoreAvailable { .. } => {
+            Some(("update-download", "받아서 설치"))
+        }
         State::Downloaded { .. } => Some(("update-install", "다시 시작해 설치")),
-        State::Checking | State::Downloading { .. } => None,
+        State::Checking
+        | State::Downloading { .. }
+        | State::StoreInstalling { .. }
+        | State::StoreReady => None,
         _ => Some(("update-check", "업데이트 확인")),
     };
     Some(

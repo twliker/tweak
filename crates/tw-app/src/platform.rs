@@ -160,7 +160,34 @@ fn sync_hotkeys(platform: &mut Platform, model: &Entity<GameModel>, cx: &mut App
     });
 }
 
+/// 감시 루프가 돈다 (앱에 들어왔다)
+pub struct Running;
+impl Global for Running {}
+
+/// TWeak을 끝낸다. 앱에 들어오기 전(업데이트 창·시작 실패)이면 감시 루프 없이 같은 순서로 정리하고 끝낸다.
+pub fn quit(cx: &mut App) {
+    if cx.has_global::<Running>() {
+        cx.set_global(QuitRequested);
+        return;
+    }
+    if cx.has_global::<QuitRequested>() {
+        return;
+    }
+    cx.set_global(QuitRequested);
+    cx.spawn(async move |cx| {
+        let updating = cx.update(|cx| crate::updater::installing(cx));
+        crate::cloud_sync::flush(updating, cx).await;
+        cx.update(crate::history_sync::shutdown);
+        cx.update(crate::recording::shutdown);
+        cx.update(crate::scam_ai::shutdown);
+        cx.update(crate::updater::shutdown);
+        cx.update(|cx| cx.quit());
+    })
+    .detach();
+}
+
 pub fn start(mut platform: Platform, cx: &mut App) {
+    cx.set_global(Running);
     let model = GameModel::global(cx);
     cx.spawn(async move |cx| {
         let mut last_poll = Instant::now() - POLL;
