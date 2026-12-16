@@ -231,10 +231,8 @@ impl CloudSync {
             if now != playing
                 && let Some(s) = service.upgrade()
             {
+                // 보이게 되면 `activity_changed`가 바로 확인한다 (기존 `game-started` 요청과 같다).
                 s.coordinator.activity_changed(now == Some(true));
-                if playing.is_none() {
-                    s.coordinator.request();
-                }
             }
             playing = now;
         })
