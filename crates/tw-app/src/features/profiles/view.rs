@@ -30,24 +30,38 @@ fn button(
     label: impl Into<SharedString>,
     primary: bool,
 ) -> Stateful<Div> {
+    // 기존 `.ui-button`(프로필 창은 32px 높이·12px 글자), 주 단추는 `.ui-button-primary`
     div()
         .id(id)
+        .min_h(px(32.))
+        .flex()
+        .items_center()
+        .justify_center()
         .px(px(10.))
         .py(px(5.))
-        .rounded(px(6.))
+        .rounded(px(12.))
         .border_1()
         .flex_none()
         .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
+        .font_weight(FontWeight::SEMIBOLD)
+        .whitespace_nowrap()
         .cursor_pointer()
         .when(primary, |d| {
-            d.bg(alpha(tw::VIOLET_500, 0.25))
-                .border_color(alpha(tw::VIOLET_500, 0.55))
-                .text_color(rgb(tw::VIOLET_300))
-                .hover(|s| s.bg(alpha(tw::VIOLET_500, 0.35)))
+            d.bg(rgb(tw::PURPLE_600))
+                .border_color(alpha(tw::WHITE, 0.))
+                .text_color(rgb(tw::WHITE))
+                .shadow(vec![BoxShadow {
+                    color: alpha(0x581c87, 0.2).into(),
+                    offset: point(px(0.), px(4.)),
+                    blur_radius: px(12.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
+                .hover(|s| s.bg(rgb(tw::PURPLE_500)))
         })
         .when(!primary, |d| {
-            d.border_color(alpha(tw::WHITE, 0.12))
+            d.bg(alpha(tw::WHITE, 0.03))
+                .border_color(alpha(tw::WHITE, 0.12))
                 .text_color(rgb(tw::SLATE_300))
                 .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
         })
@@ -140,36 +154,30 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
     if let Some(s) = view.snapshot.clone() {
         let required = s.selection_required;
         body = body.child(
+            // 기존 `#selection-notice.ui-inset`: 선택이 필요하면 보라 바탕 (`data-required`)
             div()
                 .id("notice")
                 .flex()
                 .items_center()
-                .gap(px(6.))
-                .p(px(10.))
-                .rounded(px(8.))
-                .bg(alpha(
-                    if required {
-                        tw::AMBER_500
-                    } else {
-                        tw::VIOLET_500
-                    },
-                    0.1,
-                ))
-                .text_size(px(12.))
-                .text_color(rgb(if required {
-                    tw::AMBER_300
+                .gap(px(8.))
+                .px(px(10.))
+                .py(px(8.))
+                .rounded(px(12.))
+                .border_1()
+                .border_color(if required {
+                    alpha(tw::VIOLET_400, 0.22)
                 } else {
-                    tw::SLATE_200
-                }))
-                .child(icon(
-                    "info",
-                    14.,
-                    if required {
-                        tw::AMBER_400
-                    } else {
-                        tw::VIOLET_400
-                    },
-                ))
+                    alpha(tw::WHITE, 0.08)
+                })
+                .bg(if required {
+                    alpha(tw::VIOLET_400, 0.08)
+                } else {
+                    alpha(tw::BLACK, 0.4)
+                })
+                .text_size(px(12.))
+                .line_height(relative(1.6))
+                .text_color(rgb(tw::SLATE_300))
+                .child(icon("info", 16., tw::VIOLET_400))
                 .child(model::selection_notice(&s))
                 .test_support(),
         );
@@ -222,14 +230,14 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
         );
     }
 
+    // 기존 `footer`: 알릴 글도 다시 불러오기도 없으면 숨긴다.
+    let show_footer = view.load_failed || view.status.as_ref().is_some_and(|s| !s.0.is_empty());
     let footer = div()
         .flex()
         .items_center()
-        .justify_between()
-        .gap(px(8.))
-        .px(px(18.))
-        .py(px(10.))
-        .min_h(px(44.))
+        .gap(px(10.))
+        .px(px(16.))
+        .py(px(8.))
         .border_t_1()
         .border_color(alpha(tw::WHITE, 0.06))
         .child(
@@ -259,7 +267,7 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
         .text_color(rgb(tw::SLATE_200))
         .child(header)
         .child(body.test_support())
-        .child(footer);
+        .when(show_footer, |d| d.child(footer));
     div()
         .size_full()
         .relative()
@@ -332,29 +340,43 @@ fn profile_row(
     cx: &mut Cx,
 ) -> impl IntoElement {
     let editing = view.editor_open && view.editing.as_deref() == Some(p.id.as_str());
+    // 기존 `.profile-identity`: 이름·서버·사용 표시를 한 줄로 (넘치면 줄바꿈)
     let mut identity = div()
+        .flex_1()
+        .min_w_0()
         .flex()
-        .flex_col()
-        .gap(px(2.))
-        .min_w(px(120.))
+        .flex_wrap()
+        .items_baseline()
+        .gap_x(px(10.))
+        .gap_y(px(6.))
         .child(
             div()
-                .text_size(px(13.))
+                .text_size(px(14.))
                 .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::WHITE))
                 .child(model::display_name(p).to_string()),
         )
-        .child(note(if p.server.is_some() {
-            server_name(p.server)
-        } else {
-            "사용하려면 서버를 선택하세요."
-        }));
+        .child(
+            div()
+                .text_size(px(12.))
+                .line_height(relative(1.5))
+                .text_color(rgb(tw::SLATE_300))
+                .child(if p.server.is_some() {
+                    server_name(p.server)
+                } else {
+                    "사용하려면 서버를 선택하세요."
+                }),
+        );
     if s.active == p.id {
         identity = identity.child(
             div()
                 .id(SharedString::from(format!("active-badge-{}", p.id)))
+                .flex()
+                .items_center()
+                .gap(px(5.))
                 .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::EMERALD_400))
+                .text_color(rgb(tw::VIOLET_400))
+                .child(div().size(px(5.)).rounded_full().bg(rgb(tw::VIOLET_400)))
                 .child(if s.selection_required {
                     "마지막 사용 프로필"
                 } else {
@@ -369,44 +391,53 @@ fn profile_row(
         .as_ref()
         .and_then(|h| h.profiles.get(&p.id))
         .copied();
-    let period = |label: &'static str, key: &'static str, value| {
+    // 기존 `.profile-progress-period`: 일일은 경험치 색, 주간은 숙제 색 막대
+    let period = |label: &'static str, key: &'static str, accent: u32, value| {
         let (pct, text, ratio) = model::progress_text(value, unavailable && !s.busy);
         div()
             .id(SharedString::from(format!("progress-{}-{key}", p.id)))
+            .flex_1()
+            .min_w_0()
             .flex()
             .flex_col()
-            .gap(px(2.))
-            .w(px(90.))
+            .gap(px(4.))
             .child(
                 div()
                     .flex()
                     .justify_between()
+                    .gap(px(8.))
                     .text_size(px(12.))
-                    .text_color(rgb(tw::SLATE_400))
+                    .text_color(rgb(tw::SLATE_300))
                     .child(label)
                     .child(pct),
             )
-            .child(div().text_size(px(12.)).child(text))
             .child(
                 div()
-                    .h(px(4.))
-                    .rounded(px(2.))
-                    .bg(alpha(tw::WHITE, 0.08))
-                    .child(
-                        div()
-                            .h_full()
-                            .rounded(px(2.))
-                            .bg(rgb(tw::VIOLET_500))
-                            .w(relative(ratio)),
-                    ),
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgb(tw::WHITE))
+                    .child(text),
+            )
+            .child(
+                div()
+                    .h(px(5.))
+                    .rounded(px(12.))
+                    .overflow_hidden()
+                    .bg(alpha(tw::WHITE, 0.12))
+                    .child(div().h_full().bg(rgb(accent)).w(relative(ratio))),
             )
             .test_support()
     };
     let homework = div()
         .flex()
-        .gap(px(10.))
-        .child(period("일일", "daily", progress.map(|p| p.daily)))
-        .child(period("주간", "weekly", progress.map(|p| p.weekly)));
+        .gap(px(12.))
+        .child(period("일일", "daily", 0x60a5fa, progress.map(|p| p.daily)))
+        .child(period(
+            "주간",
+            "weekly",
+            0xa78bfa,
+            progress.map(|p| p.weekly),
+        ));
     let mut actions = div().flex().gap(px(6.)).items_center();
     if view.order_mode {
         for (up, label) in [(true, "↑"), (false, "↓")] {
@@ -445,32 +476,41 @@ fn profile_row(
                     .test_support(),
             );
     }
+    // 기존 `.profile-row`: 위 줄은 이름과 단추, 아래 줄은 일일·주간 숙제 현황
     let row = div()
         .id(SharedString::from(format!("profile-{}", p.id)))
         .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(10.))
-        .p(px(10.))
-        .rounded(px(10.))
+        .flex_col()
+        .gap(px(8.))
+        .px(px(12.))
+        .py(px(10.))
+        .rounded(px(12.))
+        .bg(alpha(tw::BLACK, 0.4))
         .border_1()
-        .border_color(alpha(
-            if editing { tw::VIOLET_500 } else { tw::WHITE },
-            if editing { 0.5 } else { 0.06 },
-        ))
-        .when(view.order_mode && !disabled, |d| {
-            d.child(drag_handle(
-                SharedString::from(format!("drag-{}", p.id)),
-                DragRow {
-                    group: PROFILE_ROWS.into(),
-                    id: p.id.clone().into(),
-                    label: model::display_name(p).to_string().into(),
-                },
-            ))
+        .border_color(if editing {
+            rgb(tw::PURPLE_500)
+        } else {
+            alpha(tw::WHITE, 0.08)
         })
-        .child(identity)
-        .child(homework)
-        .child(actions);
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .when(view.order_mode && !disabled, |d| {
+                    d.child(drag_handle(
+                        SharedString::from(format!("drag-{}", p.id)),
+                        DragRow {
+                            group: PROFILE_ROWS.into(),
+                            id: p.id.clone().into(),
+                            label: model::display_name(p).to_string().into(),
+                        },
+                    ))
+                })
+                .child(identity)
+                .child(actions.flex_none()),
+        )
+        .child(homework);
     let (view, target) = (cx.entity(), p.id.clone());
     drop_row(row, PROFILE_ROWS, p.id.clone(), move |d, after, _, cx| {
         view.update(cx, |this, cx| this.drop_profile(&d.id, &target, after, cx));

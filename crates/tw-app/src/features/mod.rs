@@ -49,7 +49,6 @@ pub mod monitor_prefs;
 pub mod nickname_notes;
 pub mod notification_edit;
 pub mod pinned_note;
-pub mod profile_select;
 pub mod profiles;
 pub mod qte;
 pub mod quest_hud;
@@ -80,7 +79,6 @@ use crate::window_registry::WindowRegistry;
 
 pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(hud::StatusHud);
-    registry.register(profile_select::ProfileSelect);
     registry.register(xp_detail::XpDetail);
     registry.register(xp_widget::XpWidget);
     registry.register(buff_timer::BuffTimer);

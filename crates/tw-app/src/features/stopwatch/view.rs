@@ -136,7 +136,7 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
         .child(
             small_button("select-profile", tw::SLATE_500)
                 .on_click(cx.listener(|_, _, _, cx| {
-                    let _ = WindowRegistry::open(crate::features::profile_select::ID, cx);
+                    let _ = WindowRegistry::open(crate::features::profiles::ID, cx);
                 }))
                 .child("프로필 선택")
                 .test_support(),

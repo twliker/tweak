@@ -1,22 +1,23 @@
 //! 문서 화면 테스트 (메모리 본 기록, 가짜 링크 열기, 바꿔 넣는 문서 글).
 
 use std::cell::RefCell;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{AnyWindowHandle, AppContext as _, Entity, SharedString, TestAppContext};
-use tw_core::docs::{HOTKEYS_PLACEHOLDER, open_links, parse_notice, split_pages};
+use tw_core::docs::{notice_sections, parse_notice};
 
-use super::guide::GuideView;
+use super::guide::{GuideView, TABS};
 use super::notice::NoticeView;
 use super::{
-    DocState, DocStateHandle, DocTextsHandle, GUIDE_ID, GUIDE_MD, NOTICE_ID, NOTICE_MD,
-    follow_link, startup_target,
+    DocState, DocStateHandle, DocTextsHandle, GUIDE_ID, NOTICE_ID, NOTICE_MD, SetupInput,
+    SetupStore, SetupStoreHandle, startup_target,
 };
+use crate::chat_log_status::FolderCheck;
 use crate::feature::FeatureRegistry;
 use crate::features;
 use crate::launcher_board::{Target, menu_target};
-use crate::links::LinkOpenerHandle;
 use crate::window_registry::WindowRegistry;
 
 #[derive(Default)]
@@ -47,13 +48,11 @@ impl DocState for Memory {
 
 struct Setup {
     state: Rc<Memory>,
-    links: Rc<RefCell<Vec<String>>>,
 }
 
 fn setup(cx: &mut TestAppContext) -> Setup {
     let state = Rc::new(Memory::default());
-    let links = Rc::new(RefCell::new(Vec::new()));
-    let (st, seen) = (state.clone(), links.clone());
+    let st = state.clone();
     cx.update(|cx| {
         gpui_kit::init(cx);
         WindowRegistry::init(cx);
@@ -61,17 +60,13 @@ fn setup(cx: &mut TestAppContext) -> Setup {
         features::register_all(&mut registry);
         cx.set_global(registry);
         cx.set_global(DocStateHandle(st));
-        cx.set_global(LinkOpenerHandle(Rc::new(move |url: &str| {
-            seen.borrow_mut().push(url.to_string());
-            Ok(())
-        })));
     });
-    Setup { state, links }
+    Setup { state }
 }
 
-fn texts(cx: &mut TestAppContext, guide: &str, notice: &str) {
-    let (guide, notice): (Rc<str>, Rc<str>) = (guide.into(), notice.into());
-    cx.update(|cx| cx.set_global(DocTextsHandle { guide, notice }));
+fn texts(cx: &mut TestAppContext, notice: &str) {
+    let notice: Rc<str> = notice.into();
+    cx.update(|cx| cx.set_global(DocTextsHandle { notice }));
 }
 
 fn find<V: 'static>(cx: &mut TestAppContext) -> Option<(AnyWindowHandle, Entity<V>)> {
@@ -133,84 +128,204 @@ fn is_open(cx: &mut TestAppContext, id: crate::feature::FeatureId) -> bool {
 // ---------- 넣은 문서 ----------
 
 #[test]
-fn bundled_docs_are_valid() {
-    let pages = split_pages(GUIDE_MD);
-    let titles: Vec<&str> = pages.iter().map(|p| p.title.as_str()).collect();
-    assert_eq!(
-        titles,
-        [
-            "시작하기",
-            "주요 기능",
-            "게임 위 HUD",
-            "전체화면 팁",
-            "마우스 투과",
-            "단축키"
-        ]
-    );
-    assert!(pages.iter().all(|p| !p.body.is_empty()));
-    assert!(pages[5].body.contains(HOTKEYS_PLACEHOLDER));
+fn bundled_notice_is_valid() {
     let n = parse_notice(NOTICE_MD).unwrap();
     assert_eq!(n.version, "1.0.0");
     assert!(!n.summary.is_empty());
-}
-
-#[gpui_kit::test]
-fn guide_links_point_to_registered_features(cx: &mut TestAppContext) {
-    setup(cx);
-    let ids = open_links(GUIDE_MD);
-    assert!(ids.len() >= 5);
-    cx.update(|cx| {
-        let r = cx.global::<FeatureRegistry>();
-        for id in ids.iter().chain(open_links(NOTICE_MD).iter()) {
-            assert!(r.find(id).is_some(), "{id}");
-        }
-    });
+    let cards = notice_sections(&n.body);
+    assert!(!cards.is_empty());
+    assert!(
+        cards
+            .iter()
+            .all(|c| c.badge.is_some() && !c.title.is_empty())
+    );
 }
 
 // ---------- 가이드 ----------
 
-#[gpui_kit::test]
-fn guide_pages_and_navigation(cx: &mut TestAppContext) {
-    let s = setup(cx);
-    let (h, view) = open::<GuideView>(cx, GUIDE_ID);
-    for i in 0..6 {
-        assert!(visible(cx, h, &format!("page-{i}")), "page-{i}");
+/// 시작 마법사가 읽고 저장하는 곳 (메모리)
+struct FakeSetup {
+    profile: Option<(String, Option<i64>)>,
+    dir: PathBuf,
+    saved: RefCell<Vec<SetupInput>>,
+    fail: Option<String>,
+}
+
+impl SetupStore for FakeSetup {
+    fn profile(&self, _: &gpui_kit::App) -> Option<(String, Option<i64>)> {
+        self.profile.clone()
     }
-    assert!(visible(cx, h, "page-title"));
+    fn log_dir(&self, _: &gpui_kit::App) -> PathBuf {
+        self.dir.clone()
+    }
+    fn save(&self, input: SetupInput, _: &mut gpui_kit::App) -> Result<(), String> {
+        if let Some(e) = &self.fail {
+            return Err(e.clone());
+        }
+        self.saved.borrow_mut().push(input);
+        Ok(())
+    }
+}
+
+fn fake_setup(
+    cx: &mut TestAppContext,
+    profile: Option<(&str, Option<i64>)>,
+    fail: Option<&str>,
+) -> Rc<FakeSetup> {
+    let fake = Rc::new(FakeSetup {
+        profile: profile.map(|(id, s)| (id.to_string(), s)),
+        dir: PathBuf::from(r"C:\없는\ChatLog"),
+        saved: RefCell::new(Vec::new()),
+        fail: fail.map(str::to_string),
+    });
+    let store: Rc<dyn SetupStore> = fake.clone();
+    cx.update(|cx| cx.set_global(SetupStoreHandle(store)));
+    fake
+}
+
+#[gpui_kit::test]
+fn guide_tabs_and_navigation(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    fake_setup(cx, Some(("p1", Some(7))), None);
+    let (h, view) = open::<GuideView>(cx, GUIDE_ID);
+    for i in 0..TABS.len() {
+        assert!(visible(cx, h, &format!("tab-{i}")), "tab-{i}");
+    }
+    assert!(visible(cx, h, "panel-0"));
     assert!(!visible(cx, h, "prev-btn"));
     assert!(visible(cx, h, "next-btn"));
-    assert!(!visible(cx, h, "start-btn"));
+    assert!(visible(cx, h, "start-btn"));
+    assert!(visible(cx, h, "wizard-start"));
     click(cx, h, "next-btn");
     view.read_with(cx, |v, _| assert_eq!(v.nav.page, 1));
+    assert!(visible(cx, h, "panel-1"));
     assert!(visible(cx, h, "prev-btn"));
     click(cx, h, "prev-btn");
     view.read_with(cx, |v, _| assert_eq!(v.nav.page, 0));
-    click(cx, h, "page-5");
-    view.read_with(cx, |v, _| {
-        assert_eq!(v.nav.page, 5);
-        assert_eq!(v.nav.text(), "6 / 6");
-    });
-    assert!(visible(cx, h, "start-btn"));
+    for i in 1..TABS.len() {
+        click(cx, h, &format!("tab-{i}"));
+        assert!(visible(cx, h, &format!("panel-{i}")), "panel-{i}");
+    }
+    // 마지막 탭에는 다음이 없고 시작하기만 있다.
     assert!(!visible(cx, h, "next-btn"));
-    // 아직 본 기록 없음
+    assert!(visible(cx, h, "start-btn"));
     assert!(!*s.state.seen.borrow());
-    // 창이 닫히면 화면이 풀리며 기록한다 (테스트가 쥔 핸들도 놓는다)
+}
+
+#[gpui_kit::test]
+fn hud_and_shortcut_tabs_show_current_bindings(cx: &mut TestAppContext) {
+    setup(cx);
+    fake_setup(cx, Some(("p1", Some(7))), None);
+    let (h, _) = open::<GuideView>(cx, GUIDE_ID);
+    click(cx, h, "tab-3");
+    for id in [
+        "go-hud-edit",
+        "go-today-settings",
+        "go-xp",
+        "go-magic-stone",
+        "go-buff-timer",
+    ] {
+        assert!(visible(cx, h, id), "{id}");
+    }
+    click(cx, h, "tab-7");
+    assert!(visible(cx, h, "shortcut-table"));
+    assert!(visible(cx, h, "go-shortcuts"));
+}
+
+#[gpui_kit::test]
+fn wizard_saves_only_what_changed_and_closes(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    let fake = fake_setup(cx, Some(("p1", Some(7))), None);
+    let (h, view) = open::<GuideView>(cx, GUIDE_ID);
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.wizard.server, 7);
+        assert_eq!(
+            v.wizard.check,
+            FolderCheck::Problem("지정된 폴더를 찾을 수 없습니다.".into())
+        );
+    });
+    assert!(visible(cx, h, "wizard-path-status"));
+    // 아무것도 바꾸지 않고 시작하면 프로필만 확인한다.
+    drop(view);
+    click(cx, h, "wizard-start");
+    cx.run_until_parked();
+    assert!(!is_open(cx, GUIDE_ID));
+    assert!(*s.state.seen.borrow());
+    assert_eq!(
+        fake.saved.borrow().as_slice(),
+        [SetupInput {
+            profile: "p1".into(),
+            server: None,
+            log_dir: None,
+        }]
+    );
+
+    // 서버와 폴더를 바꾸면 둘 다 저장한다.
+    let (h, view) = open::<GuideView>(cx, GUIDE_ID);
+    let dir = std::env::temp_dir();
+    let d = dir.clone();
+    cx.update(|cx| view.update(cx, |v, cx| v.set_log_dir(d, cx)));
+    click(cx, h, "server-card-16");
+    view.read_with(cx, |v, _| assert_eq!(v.wizard.server, 16));
     drop(view);
     click(cx, h, "start-btn");
     cx.run_until_parked();
     assert!(!is_open(cx, GUIDE_ID));
-    assert!(*s.state.seen.borrow());
+    assert_eq!(
+        fake.saved.borrow().last(),
+        Some(&SetupInput {
+            profile: "p1".into(),
+            server: Some(16),
+            log_dir: Some(dir),
+        })
+    );
 }
 
 #[gpui_kit::test]
-fn hotkey_page_fills_current_bindings(cx: &mut TestAppContext) {
+fn wizard_saves_server_when_profile_has_none(cx: &mut TestAppContext) {
     setup(cx);
+    let fake = fake_setup(cx, Some(("p1", None)), None);
     let (h, view) = open::<GuideView>(cx, GUIDE_ID);
-    click(cx, h, "page-5");
-    let body = cx.update(|cx| view.read(cx).body(cx));
-    assert!(!body.contains(HOTKEYS_PLACEHOLDER));
-    assert!(body.contains("| 클릭 투과 모드 전환 | `Ctrl+Shift+T` |"));
-    assert!(body.contains("| 채팅 오버레이 보이기·숨기기 | `Ctrl+Shift+H` |"));
+    drop(view);
+    click(cx, h, "start-btn");
+    cx.run_until_parked();
+    assert_eq!(fake.saved.borrow()[0].server, Some(7));
+}
+
+#[gpui_kit::test]
+fn wizard_keeps_window_when_it_cannot_save(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    fake_setup(cx, None, None);
+    let (h, view) = open::<GuideView>(cx, GUIDE_ID);
+    click(cx, h, "start-btn");
+    cx.run_until_parked();
+    assert!(is_open(cx, GUIDE_ID));
+    assert!(visible(cx, h, "wizard-status"));
+    view.read_with(cx, |v, _| {
+        assert_eq!(
+            v.wizard.status.as_deref(),
+            Some("설정을 불러오지 못했습니다. 시작 안내를 다시 열어 주세요.")
+        )
+    });
+    assert!(!*s.state.seen.borrow());
+    drop(view);
+    escape(cx, h);
+
+    fake_setup(
+        cx,
+        Some(("p1", Some(7))),
+        Some("프로필이 바뀌었습니다. 시작 안내를 다시 열어 주세요."),
+    );
+    let (h, view) = open::<GuideView>(cx, GUIDE_ID);
+    click(cx, h, "wizard-start");
+    cx.run_until_parked();
+    assert!(is_open(cx, GUIDE_ID));
+    view.read_with(cx, |v, _| {
+        assert_eq!(
+            v.wizard.status.as_deref(),
+            Some("프로필이 바뀌었습니다. 시작 안내를 다시 열어 주세요.")
+        )
+    });
 }
 
 #[gpui_kit::test]
@@ -227,16 +342,6 @@ fn closing_guide_any_way_marks_seen(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert!(!is_open(cx, GUIDE_ID));
     assert!(*s.state.seen.borrow());
-}
-
-#[gpui_kit::test]
-fn guide_without_pages_says_so(cx: &mut TestAppContext) {
-    setup(cx);
-    texts(cx, "제목 없는 글", NOTICE_MD);
-    let (h, view) = open::<GuideView>(cx, GUIDE_ID);
-    view.read_with(cx, |v, _| assert!(v.pages.is_empty()));
-    assert!(visible(cx, h, "guide-empty"));
-    assert!(visible(cx, h, "start-btn"));
 }
 
 #[gpui_kit::test]
@@ -263,7 +368,7 @@ const NOTICE: &str = "---\nversion: 2.0.0\ntitle: 두 번째\ndate: 2027-01-01\n
 #[gpui_kit::test]
 fn notice_shows_and_marks_read_on_confirm(cx: &mut TestAppContext) {
     let s = setup(cx);
-    texts(cx, GUIDE_MD, NOTICE);
+    texts(cx, NOTICE);
     let (h, view) = open::<NoticeView>(cx, NOTICE_ID);
     view.read_with(cx, |v, _| {
         let n = v.notice.as_ref().unwrap();
@@ -303,7 +408,7 @@ fn notice_escape_and_close_also_mark_read(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn broken_notice_shows_error_and_stays_unread(cx: &mut TestAppContext) {
     let s = setup(cx);
-    texts(cx, GUIDE_MD, "머리말 없는 글");
+    texts(cx, "머리말 없는 글");
     let (h, view) = open::<NoticeView>(cx, NOTICE_ID);
     view.read_with(cx, |v, _| assert!(v.notice.is_err()));
     assert!(visible(cx, h, "notice-error"));
@@ -319,25 +424,6 @@ fn broken_notice_shows_error_and_stays_unread(cx: &mut TestAppContext) {
 // ---------- 링크·시작 ----------
 
 #[gpui_kit::test]
-fn links_open_features_or_browser(cx: &mut TestAppContext) {
-    let s = setup(cx);
-    cx.update(|cx| follow_link("tweak://open/update-notice", cx))
-        .unwrap();
-    cx.run_until_parked();
-    assert!(is_open(cx, NOTICE_ID));
-    cx.update(|cx| follow_link("https://example.com/x", cx))
-        .unwrap();
-    assert_eq!(*s.links.borrow(), vec!["https://example.com/x"]);
-    let err = cx
-        .update(|cx| follow_link("tweak://open/no-such", cx))
-        .unwrap_err();
-    assert!(err.contains("없는 기능"));
-    let err = cx.update(|cx| follow_link("file:///c:/x", cx)).unwrap_err();
-    assert!(err.contains("열 수 없는 링크"));
-    assert_eq!(s.links.borrow().len(), 1);
-}
-
-#[gpui_kit::test]
 fn startup_picks_guide_then_unread_notice(cx: &mut TestAppContext) {
     let s = setup(cx);
     let target = |cx: &mut TestAppContext, wizard| cx.update(|cx| startup_target(wizard, cx));
@@ -348,16 +434,16 @@ fn startup_picks_guide_then_unread_notice(cx: &mut TestAppContext) {
     *s.state.version.borrow_mut() = Some("1.0.0".into());
     assert_eq!(target(cx, false), None);
     // 공지 버전이 바뀌면 다시 한 번
-    texts(cx, GUIDE_MD, NOTICE);
+    texts(cx, NOTICE);
     assert_eq!(target(cx, false), Some(NOTICE_ID));
     // 공지를 읽지 못하면 열지 않는다
-    texts(cx, GUIDE_MD, "깨진 공지");
+    texts(cx, "깨진 공지");
     assert_eq!(target(cx, false), None);
 
     cx.update(|cx| super::open_on_startup(false, cx));
     cx.run_until_parked();
     assert!(!is_open(cx, NOTICE_ID));
-    texts(cx, GUIDE_MD, NOTICE);
+    texts(cx, NOTICE);
     cx.update(|cx| super::open_on_startup(false, cx));
     cx.run_until_parked();
     assert!(is_open(cx, NOTICE_ID));

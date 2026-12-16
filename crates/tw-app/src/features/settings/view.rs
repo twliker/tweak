@@ -1041,23 +1041,63 @@ fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
 }
 
 fn help(cx: &mut Cx) -> Div {
-    card().child(heading("사용 가이드 및 최근 공지")).child(
+    // 기존 `#settings-guide-actions`: 제목 줄 + 설명과 여는 단추가 있는 두 줄
+    let row = |title: &'static str, desc: &'static str, open: Stateful<Div>| {
         div()
             .flex()
-            .gap(px(8.))
+            .items_center()
+            .justify_between()
+            .gap(px(12.))
+            .p(px(16.))
+            .rounded(px(12.))
+            .bg(alpha(tw::BLACK, 0.2))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.05))
             .child(
-                button("open-guide", "사용 가이드", false)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.open_doc(crate::features::docs::GUIDE_ID, cx)
-                    }))
-                    .test_support(),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_200))
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(rgb(tw::SLATE_500))
+                            .child(desc),
+                    ),
             )
-            .child(
-                button("open-notice", "업데이트 안내", false)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.open_doc(crate::features::docs::NOTICE_ID, cx)
-                    }))
-                    .test_support(),
+            .child(open.flex_none().test_support())
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(16.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(icon("circle-help", 16., tw::PURPLE_400))
+                .child(heading("앱 안내 및 가이드")),
+        )
+        .child(row(
+            "초기 사용 가이드 팝업",
+            "최초 기동 시 노출되었던 핵심 조작법 및 단축키 안내 창을 다시 띄웁니다.",
+            button("open-guide", "가이드 열기", true).on_click(
+                cx.listener(|this, _, _, cx| this.open_doc(crate::features::docs::GUIDE_ID, cx)),
             ),
-    )
+        ))
+        .child(row(
+            "최근 업데이트 공지 보기",
+            "현재 버전의 주요 신규 기능과 개선 사항 안내 창을 다시 띄웁니다.",
+            button("open-notice", "공지 열기", true).on_click(
+                cx.listener(|this, _, _, cx| this.open_doc(crate::features::docs::NOTICE_ID, cx)),
+            ),
+        ))
 }

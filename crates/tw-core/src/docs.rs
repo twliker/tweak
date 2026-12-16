@@ -220,6 +220,59 @@ pub fn parse_notice(text: &str) -> Result<Notice, String> {
     })
 }
 
+/// 공지 카드 하나 (기존 notice.json `sections`의 배지·제목·설명·세부 항목)
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NoticeSection {
+    pub badge: Option<String>,
+    /// 배지 색 이름 (purple·orange·blue·green·teal·red·amber, 기본 purple)
+    pub color: String,
+    pub title: String,
+    pub description: String,
+    pub items: Vec<String>,
+}
+
+/// 공지 본문을 카드로 나눈다. `## [배지|색] 제목`마다 카드 하나, 이어지는 글은 설명, `- ` 줄은 세부 항목이다.
+/// 기존 화면처럼 글자 그대로 보이므로 `**` 강조 표시는 지운다.
+pub fn notice_sections(body: &str) -> Vec<NoticeSection> {
+    let plain = |t: &str| t.replace("**", "").trim().to_string();
+    let mut out: Vec<NoticeSection> = Vec::new();
+    for line in body.lines() {
+        let line = line.trim();
+        if let Some(head) = line.strip_prefix("## ") {
+            let mut section = NoticeSection {
+                color: "purple".into(),
+                ..Default::default()
+            };
+            let mut title = head.trim();
+            if let Some(rest) = title.strip_prefix('[')
+                && let Some((badge, after)) = rest.split_once(']')
+            {
+                let (name, color) = badge.split_once('|').unwrap_or((badge, "purple"));
+                if !name.trim().is_empty() {
+                    section.badge = Some(name.trim().to_string());
+                }
+                section.color = color.trim().to_string();
+                title = after.trim();
+            }
+            section.title = plain(title);
+            out.push(section);
+            continue;
+        }
+        let Some(section) = out.last_mut() else {
+            continue;
+        };
+        if let Some(item) = line.strip_prefix("- ").or_else(|| line.strip_prefix("* ")) {
+            section.items.push(plain(item));
+        } else if !line.is_empty() {
+            if !section.description.is_empty() {
+                section.description.push(' ');
+            }
+            section.description.push_str(&plain(line));
+        }
+    }
+    out
+}
+
 /// 공지를 아직 확인하지 않았는가 (기존 `shouldShowUpdateNotice`)
 pub fn notice_unread(notice: &Notice, last_seen: Option<&str>) -> bool {
     last_seen.unwrap_or("") != notice.version
@@ -366,5 +419,23 @@ mod tests {
         assert_eq!(startup_doc(true, None, None, false), None);
         assert_eq!(startup_doc(false, Some(&n), None, true), None);
         assert!(notice_unread(&n, Some("")));
+    }
+
+    #[test]
+    fn splits_notice_into_badged_cards() {
+        let cards = notice_sections(
+            "## [숙제|teal] 코어 **추가**\n설명 첫 줄\n이어지는 줄\n\n- 항목 1\n- **항목** 2\n## 배지 없는 카드\n- 하나\n",
+        );
+        assert_eq!(cards.len(), 2);
+        assert_eq!(cards[0].badge.as_deref(), Some("숙제"));
+        assert_eq!(cards[0].color, "teal");
+        assert_eq!(cards[0].title, "코어 추가");
+        assert_eq!(cards[0].description, "설명 첫 줄 이어지는 줄");
+        assert_eq!(cards[0].items, ["항목 1", "항목 2"]);
+        assert_eq!(cards[1].badge, None);
+        assert_eq!(cards[1].color, "purple");
+        assert_eq!(cards[1].description, "");
+        assert_eq!(cards[1].items, ["하나"]);
+        assert!(notice_sections("제목 없는 글").is_empty());
     }
 }

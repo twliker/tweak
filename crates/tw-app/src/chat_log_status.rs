@@ -26,6 +26,55 @@ pub fn folder_ok(dir: &Path) -> bool {
     })
 }
 
+/// 폴더 확인 결과 (기존 `validate-chat-log-path`)
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FolderCheck {
+    /// 채팅 로그 파일 수
+    Found(usize),
+    /// 쓸 수 없는 이유 (기존 문구)
+    Problem(String),
+}
+
+fn log_count(dir: &Path) -> std::io::Result<usize> {
+    Ok(std::fs::read_dir(dir)?
+        .flatten()
+        .filter(|e| {
+            let name = e.file_name();
+            let name = name.to_string_lossy();
+            name.starts_with("TWChatLog_") && name.ends_with(".html")
+        })
+        .count())
+}
+
+/// 고른 폴더를 확인한다. 게임 설치 폴더를 고르면 안의 ChatLog 폴더를 고르라고 알려 준다.
+pub fn check_folder(dir: &Path) -> FolderCheck {
+    let problem = |m: &str| FolderCheck::Problem(m.to_string());
+    if dir.as_os_str().is_empty() {
+        return problem("로그 폴더 경로가 지정되지 않았습니다.");
+    }
+    if !dir.exists() {
+        return problem("지정된 폴더를 찾을 수 없습니다.");
+    }
+    if !dir.is_dir() {
+        return problem("선택한 경로가 폴더(디렉토리)가 아닙니다.");
+    }
+    match log_count(dir) {
+        Ok(n) if n > 0 => FolderCheck::Found(n),
+        Ok(_) => {
+            let sub = dir.join("ChatLog");
+            if sub.is_dir() && log_count(&sub).is_ok_and(|n| n > 0) {
+                FolderCheck::Problem(format!(
+                    "하위의 ChatLog 폴더({})를 선택해주세요.",
+                    sub.display()
+                ))
+            } else {
+                problem("선택한 폴더에 TWChatLog_*.html 파일이 없습니다.")
+            }
+        }
+        Err(e) => FolderCheck::Problem(format!("폴더 확인 중 오류 발생: {e}")),
+    }
+}
+
 /// 지금 읽는 채팅 로그 폴더가 쓸 만한가 (기록 엔진이 없으면 아니다)
 pub fn is_ok(cx: &App) -> bool {
     cx.try_global::<RecordingModelHandle>()
@@ -86,6 +135,46 @@ pub fn banner() -> impl IntoElement {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn checks_folder_like_the_old_app() {
+        use super::{FolderCheck, check_folder};
+        let root = std::env::temp_dir().join(format!("tw-chatlog-check-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let dir = root.as_path();
+        let missing = dir.join("없음");
+        assert_eq!(
+            check_folder(&missing),
+            FolderCheck::Problem("지정된 폴더를 찾을 수 없습니다.".into())
+        );
+        assert_eq!(
+            check_folder(std::path::Path::new("")),
+            FolderCheck::Problem("로그 폴더 경로가 지정되지 않았습니다.".into())
+        );
+        assert_eq!(
+            check_folder(dir),
+            FolderCheck::Problem("선택한 폴더에 TWChatLog_*.html 파일이 없습니다.".into())
+        );
+        let file = dir.join("a.txt");
+        std::fs::write(&file, "").unwrap();
+        assert_eq!(
+            check_folder(&file),
+            FolderCheck::Problem("선택한 경로가 폴더(디렉토리)가 아닙니다.".into())
+        );
+        let sub = dir.join("ChatLog");
+        std::fs::create_dir(&sub).unwrap();
+        std::fs::write(sub.join("TWChatLog_2026_12_09.html"), "").unwrap();
+        std::fs::write(sub.join("TWChatLog_2026_12_10.html"), "").unwrap();
+        assert_eq!(
+            check_folder(dir),
+            FolderCheck::Problem(format!(
+                "하위의 ChatLog 폴더({})를 선택해주세요.",
+                sub.display()
+            ))
+        );
+        assert_eq!(check_folder(&sub), FolderCheck::Found(2));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     use super::folder_ok;
 
     #[test]

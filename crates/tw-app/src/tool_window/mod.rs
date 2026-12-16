@@ -135,7 +135,7 @@ const fn centered(feature: FeatureId, size: SizeStore) -> Tool {
 }
 
 /// 창 이름과 처음 자리는 기존 `DEFAULT_WINDOW_POSITIONS`와 같다.
-static TOOLS: [Tool; 36] = [
+static TOOLS: [Tool; 35] = [
     tool(settings::ID, "settings", -1110),
     tool(gallery::ID, "gallery", -450),
     tool(abbreviation::ID, "abbreviation", -550),
@@ -165,7 +165,6 @@ static TOOLS: [Tool; 36] = [
     tool(custom_alert::ID, "customAlert", -580),
     tool(diary::ID, "diary", -850),
     centered(profiles::ID, SizeStore::Map("profiles")),
-    centered(profile_select::ID, SizeStore::Fixed),
     tool(pinned_note::ID, "pinnedNote", -540),
     tool(alarm_history::ID, "alarmHistory", -650),
     tool(FeatureId(UNIFORM_COLOR.id), "uniformColor", -360),

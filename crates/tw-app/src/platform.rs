@@ -384,7 +384,8 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     }
 
     if crate::recording::tick(poll, cx) {
-        commands.push(Command::OpenFeature(crate::features::profile_select::ID));
+        // 기존 `openProfilesWindow('game-resync')`: 프로필 창이 선택을 받는다.
+        commands.push(Command::OpenFeature(crate::features::profiles::ID));
     }
     crate::recording::chat_tick(cx);
     crate::mechanic_alert::tick(cx);
