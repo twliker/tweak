@@ -147,6 +147,7 @@ fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<A
         Card::CustomSounds => super::sounds::custom_sounds_card(view, cx).into_any_element(),
         Card::Hotkeys(page) => hotkeys(view, *page, cx).into_any_element(),
         Card::Cloud => paint(div()).child(view.cloud.clone()).into_any_element(),
+        Card::HistorySync => view.history_sync.clone().into_any_element(),
         Card::ImportOld => import_old(cx).into_any_element(),
         Card::Backup => backup_card(view, cx).into_any_element(),
         Card::Profiles => profiles(cx).into_any_element(),

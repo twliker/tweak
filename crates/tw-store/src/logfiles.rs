@@ -34,8 +34,9 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// 채팅 로그 인코딩.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ChatLogEncoding {
+    #[default]
     Utf8,
     EucKr,
 }

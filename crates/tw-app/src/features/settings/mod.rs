@@ -27,6 +27,7 @@ pub mod chat_lists;
 pub mod chat_look;
 mod cloud;
 mod fast_ping;
+mod history_sync;
 mod launcher_menus;
 pub mod loot_keywords;
 mod nav;
@@ -154,6 +155,8 @@ pub struct SettingsView {
     pub shout: Entity<shout_keywords::ShoutKeywordsEditor>,
     pub share: Entity<share::ShareEditor>,
     pub fast_ping: Entity<fast_ping::FastPingCard>,
+    /// 채팅 로그 › 과거 로그 동기화
+    pub history_sync: Entity<history_sync::HistorySyncCard>,
     pub cloud: Entity<cloud::CloudSyncCard>,
     pub today: Entity<today_summary::TodaySummaryEditor>,
     slots: Entity<quick_slots::QuickSlotsEditor>,
@@ -333,6 +336,7 @@ impl SettingsView {
         let shout = cx.new(|cx| shout_keywords::ShoutKeywordsEditor::new(window, cx));
         let share = cx.new(|_| share::ShareEditor::new());
         let fast_ping = cx.new(|_| fast_ping::FastPingCard::default());
+        let history_sync = cx.new(history_sync::HistorySyncCard::new);
         let cloud = cx.new(cloud::CloudSyncCard::new);
         let today = cx.new(|cx| today_summary::TodaySummaryEditor::new(window, cx));
         let notifications = crate::notification_edit::EditBoard::global(cx);
@@ -405,6 +409,7 @@ impl SettingsView {
             shout,
             share,
             fast_ping,
+            history_sync,
             cloud,
             today,
             slots: cx.new(|cx| quick_slots::QuickSlotsEditor::new(window, cx)),

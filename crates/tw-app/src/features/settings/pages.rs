@@ -37,6 +37,7 @@ pub enum Card {
     CustomSounds,
     Hotkeys(HotkeyPage),
     Cloud,
+    HistorySync,
     ImportOld,
     Backup,
     Profiles,
@@ -215,7 +216,11 @@ pub static GROUPS: &[Group] = &[
         "file-text",
         &[
             page("log-connection", "연결", &[C(Card::LogFolder)]),
-            page("log-restore", "과거 로그 복원", &[C(Card::ImportOld)]),
+            page(
+                "log-restore",
+                "과거 로그 복원",
+                &[C(Card::HistorySync), C(Card::ImportOld)],
+            ),
             page("log-retention", "원본 보관", &[F("원본 보관")]),
         ],
     ),

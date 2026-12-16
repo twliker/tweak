@@ -36,6 +36,7 @@ mod field_board;
 mod gallery_board;
 mod game_model;
 mod highlight;
+mod history_sync;
 mod icons;
 mod import_flow;
 mod import_host;

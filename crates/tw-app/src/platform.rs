@@ -177,6 +177,7 @@ pub fn start(mut platform: Platform, cx: &mut App) {
             if quit {
                 let updating = cx.update(|cx| crate::updater::installing(cx));
                 crate::cloud_sync::flush(updating, cx).await;
+                cx.update(crate::history_sync::shutdown);
                 cx.update(crate::recording::shutdown);
                 cx.update(crate::scam_ai::shutdown);
                 cx.update(crate::updater::shutdown);
@@ -231,6 +232,7 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 }
             }
             PlatformEvent::SessionEnd => {
+                crate::history_sync::shutdown(cx);
                 crate::recording::shutdown(cx);
                 crate::scam_ai::shutdown(cx);
                 tw_win32::session_end_done();

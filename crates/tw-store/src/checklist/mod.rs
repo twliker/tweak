@@ -12,7 +12,7 @@
 //! - 회귀: `tests/checklist_golden.rs` (기존 contentsChecker.ts를 같은 입력으로 돌린 결과와 비교).
 
 mod defaults;
-mod model;
+pub(crate) mod model;
 mod ops;
 
 use serde_json::{Map, Value};

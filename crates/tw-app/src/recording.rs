@@ -476,6 +476,17 @@ pub struct Engine {
 
 impl Engine {
     /// 지금 프로필의 숙제 세션 (기록 소비자와 같은 것)
+    /// 과거 로그 동기화가 함께 쓰는 프로필 서비스·실시간 감시·체크리스트.
+    pub fn history_parts(
+        &mut self,
+    ) -> (
+        &mut tw_store::profiles::service::ProfileService<'static>,
+        &LiveChat<'static>,
+        &ChecklistSession<'static>,
+    ) {
+        (&mut self.rec.service, &self.live, &self.checklist)
+    }
+
     pub fn checklist(&self) -> &ChecklistSession<'static> {
         &self.checklist
     }
