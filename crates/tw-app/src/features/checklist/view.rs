@@ -1172,70 +1172,121 @@ fn confirm(c: Confirm, cx: &mut Context<ChecklistView>) -> impl IntoElement {
 }
 
 fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
-    let card = |title: &'static str, body: &'static str, color: u32| {
+    // 기존 `.guide-card`: 색 상자 안 아이콘과 제목·설명
+    let card = |glyph: &'static str, title: &'static str, body: &'static str, color: u32| {
         div()
-            .p(px(12.))
-            .rounded(px(10.))
-            .bg(alpha(color, 0.08))
-            .border_1()
-            .border_color(alpha(color, 0.2))
+            .flex()
+            .items_start()
+            .gap(px(12.))
             .child(
                 div()
-                    .mb(px(4.))
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(color))
-                    .child(title),
+                    .size(px(32.))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(px(8.))
+                    .bg(alpha(color, 0.2))
+                    .child(icon(glyph, 16., color)),
             )
             .child(
                 div()
-                    .text_size(px(11.))
-                    .text_color(rgb(tw::SLATE_400))
-                    .child(body),
+                    .flex_1()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .mb(px(4.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_100))
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(rgb(tw::SLATE_400))
+                            .child(body),
+                    ),
             )
+    };
+    let close = |this: &mut ChecklistView, cx: &mut Context<ChecklistView>| {
+        this.help_open = false;
+        cx.notify();
     };
     modal(
         div()
             .flex()
             .flex_col()
-            .gap(px(10.))
+            .gap(px(16.))
             .child(
                 div()
                     .flex()
                     .justify_between()
                     .items_center()
-                    .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).child("체크리스트 활용 가이드"))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(icon("circle-help", 20., tw::VIOLET_400))
+                            .child(
+                                div()
+                                    .text_size(px(13.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child("체크리스트 활용 가이드"),
+                            ),
+                    )
                     .child(
                         div()
                             .id("help-close")
                             .cursor_pointer()
                             .child(icon("x", 18., tw::SLATE_500))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.help_open = false;
-                                cx.notify();
-                            }))
+                            .on_click(cx.listener(move |this, _, _, cx| close(this, cx)))
                             .test_support(),
                     ),
             )
             .child(card(
+                "layout-grid",
                 "프로필별 숙제",
                 "현재 프로필의 숙제와 완료·제외 상태를 표시합니다. 다른 프로필의 숙제는 프로필 관리에서 전환해 확인하세요.",
                 tw::BLUE_400,
             ))
             .child(card(
+                "users",
                 "프로필 관리",
                 "상단 보라색 버튼에서 프로필을 추가하거나 선택할 수 있습니다. 프로필 이름은 자유롭게 정합니다.",
                 tw::PURPLE_400,
             ))
             .child(card(
+                "circle-minus",
                 "숙제 제외 (N/A 설정)",
                 "관리 모드에서 클릭하면 현재 프로필을 해당 숙제에서 제외합니다. 제외한 숙제는 목록 맨 아래에 표시됩니다.",
                 tw::AMBER_400,
             ))
             .child(card(
+                "circle-check",
                 "지능형 완료 정렬",
                 "현재 프로필이 수행을 끝낸 숙제는 완료됨 섹션으로 이동합니다.",
-                tw::EMERALD_400,
-            )),
+                0x4ade80,
+            ))
+            .child(
+                div()
+                    .id("help-ok")
+                    .w_full()
+                    .mt(px(8.))
+                    .py(px(12.))
+                    .rounded(px(12.))
+                    .bg(rgb(tw::SLATE_800))
+                    .hover(|s| s.bg(rgb(tw::SLATE_700)))
+                    .cursor_pointer()
+                    .flex()
+                    .justify_center()
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::WHITE))
+                    .child("확인했습니다")
+                    .on_click(cx.listener(move |this, _, _, cx| close(this, cx)))
+                    .test_support(),
+            ),
     )
 }

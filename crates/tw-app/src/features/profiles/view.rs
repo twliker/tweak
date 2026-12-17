@@ -319,7 +319,7 @@ fn profile_list(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &
         )
         .when(order, |d| {
             d.child(note(
-                "손잡이를 끌거나 ↑·↓로 이동하세요. 변경 즉시 이 PC에 저장됩니다.",
+                "손잡이를 드래그하거나 ↑·↓로 이동하세요. 변경 즉시 이 PC에 저장됩니다.",
             ))
         })
         .child(note("숨김·N/A를 제외한 완료 숙제 수입니다."));

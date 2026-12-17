@@ -965,7 +965,7 @@ impl Render for ChatOverlayView {
                         .bg(rgba(0x0f172a, 0.95))
                         .text_size(px(11.))
                         .text_color(rgb(0x34d399))
-                        .child("닉네임을 복사했습니다"),
+                        .child("닉네임이 복사되었습니다."),
                 )
             })
             .when(chrome > 0., |el| {

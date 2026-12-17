@@ -246,6 +246,12 @@ pub fn position(feature: FeatureId, cx: &App) -> Div {
         .child(column("하단 여백 (Bottom)", "bottom", bottom, false))
 }
 
+/// 기존 "위치 즉시 적용": 칸은 적는 대로 저장되지만, 누르는 동작으로 지금 값을 한 번 더 HUD에 반영한다.
+pub fn reapply_position(feature: FeatureId, cx: &mut App) {
+    let now = crate::settings_share::hud_position(feature, cx);
+    crate::settings_share::set_hud_position(feature, now, cx);
+}
+
 /// 저장하지 못한 까닭
 pub fn message(text: Option<SharedString>) -> Option<impl IntoElement> {
     text.map(|text| {

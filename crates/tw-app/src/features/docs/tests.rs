@@ -406,6 +406,47 @@ fn notice_escape_and_close_also_mark_read(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn notice_gallery_opens_and_navigates_lightbox(cx: &mut TestAppContext) {
+    setup(cx);
+    texts(
+        cx,
+        "---\nversion: 3\ntitle: t\ndate: d\nsummary: s\nimages: ../img/chat-log.png, 없음.png, assets/img/supply-pads/blue.png\n---\n## 본문\n",
+    );
+    let (h, view) = open::<NoticeView>(cx, NOTICE_ID);
+    // 없는 파일은 빼고 둘
+    view.read_with(cx, |v, _| assert_eq!(v.images.len(), 2));
+    assert!(visible(cx, h, "notice-gallery"));
+    assert!(!visible(cx, h, "lightbox"));
+    let thumb = |cx: &mut TestAppContext, i: usize| {
+        cx.update_window(h, |_, window, cx| {
+            window.render_frame(cx);
+            window.click(("notice-thumb", i), cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+    };
+    thumb(cx, 1);
+    let counter = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, _| v.lightbox.map(|l| l.counter(v.images.len())))
+    };
+    assert_eq!(counter(cx).as_deref(), Some("이미지 2 / 2"));
+    assert!(visible(cx, h, "lightbox-prev"));
+    click(cx, h, "lightbox-next");
+    assert_eq!(counter(cx).as_deref(), Some("이미지 1 / 2"));
+    cx.update_window(h, |_, window, cx| window.press("left", cx))
+        .unwrap();
+    assert_eq!(counter(cx).as_deref(), Some("이미지 2 / 2"));
+    // Esc는 크게 보기만 닫고 공지는 남는다
+    escape(cx, h);
+    assert!(counter(cx).is_none());
+    assert!(is_open(cx, NOTICE_ID));
+    thumb(cx, 0);
+    click(cx, h, "lightbox-close");
+    assert!(counter(cx).is_none());
+    assert!(is_open(cx, NOTICE_ID));
+}
+
+#[gpui_kit::test]
 fn broken_notice_shows_error_and_stays_unread(cx: &mut TestAppContext) {
     let s = setup(cx);
     texts(cx, "머리말 없는 글");

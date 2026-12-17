@@ -216,6 +216,11 @@ pub fn sections(view: &XpDetailView, lit: bool, cx: &mut Cx) -> Vec<AnyElement> 
         .child(rows::section_label("move", "HUD 위치", ACCENT))
         .child(rows::position(xp_widget::ID, cx))
         .child(
+            link("apply-pos", "위치 즉시 적용")
+                .on_click(|_, _, cx| rows::reapply_position(xp_widget::ID, cx))
+                .test_support(),
+        )
+        .child(
             link("open-overlay", "게임 오버레이 위치 및 표시 설정으로 이동")
                 .on_click(|_, _, cx| open_overlay_settings(cx))
                 .test_support(),

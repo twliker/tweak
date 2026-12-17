@@ -1055,7 +1055,7 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
 fn tests_panel(cx: &mut Cx) -> Div {
     panel()
         .child(section_title("flask-conical", "테스트 케이스"))
-        .child(muted("샘플 대화를 주입해 탐지→알람 전체 흐름을 테스트합니다. 세션 목록에서 결과를 확인할 수 있습니다."))
+        .child(muted("샘플 대화를 주입해 탐지→알람 전체 흐름을 테스트합니다. 세션 목록에서 실시간 추론을 확인할 수 있습니다."))
         .children(TEST_CASES.iter().map(|(id, title, desc)| {
             let id: &'static str = id;
             div()

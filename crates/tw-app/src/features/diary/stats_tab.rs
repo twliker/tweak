@@ -168,7 +168,7 @@ pub fn render(
                 .text_color(rgb(tw::PURPLE_400))
                 .child("모험 등급")
                 .child(icon("circle-help", 12., tw::SLATE_500)),
-            "[등급 산정 기준] S: 출석 25일 이상 · A: 20일 이상 · B: 12일 이상 · C: 5일 이상 · D: 그 외".into(),
+            "[등급 산정 기준]\nS: 출석 25일 이상\nA: 출석 20일 이상\nB: 출석 12일 이상\nC: 출석 5일 이상\nD: 그 외".into(),
         ))
         .child(
             div()

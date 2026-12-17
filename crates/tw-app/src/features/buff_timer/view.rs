@@ -401,10 +401,39 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
                 .child(rows::position(buff_hud::ID, cx))
                 .child(
                     div()
+                        .id("apply-pos")
+                        .mt(px(8.))
+                        .w_full()
+                        .py(px(5.))
+                        .flex()
+                        .justify_center()
+                        .items_center()
+                        .gap(px(3.))
+                        .rounded(px(6.))
+                        .border_1()
+                        .border_color(alpha(ACCENT, 0.3))
+                        .bg(alpha(ACCENT, 0.15))
+                        .hover(|s| s.bg(alpha(ACCENT, 0.25)))
+                        .cursor_pointer()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(ACCENT))
+                        .child(
+                            svg()
+                                .path(crate::icons::icon_path("check"))
+                                .size(px(11.))
+                                .text_color(rgb(ACCENT)),
+                        )
+                        .child("위치 즉시 적용")
+                        .on_click(|_, _, cx| rows::reapply_position(buff_hud::ID, cx))
+                        .test_support(),
+                )
+                .child(
+                    div()
                         .text_size(px(12.))
                         .italic()
                         .text_color(rgb(MUTED))
-                        .child("* 화면 왼쪽·아래쪽으로부터의 거리입니다. 적으면 바로 옮깁니다."),
+                        .child("* 화면 왼쪽·아래쪽으로부터의 거리입니다."),
                 ),
         )
 }

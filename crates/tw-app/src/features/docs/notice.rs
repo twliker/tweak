@@ -2,7 +2,11 @@
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use tw_core::docs::{Notice, NoticeSection, notice_sections, parse_notice};
+use std::path::PathBuf;
+
+use tw_core::docs::{
+    Lightbox, Notice, NoticeSection, discover_notice_images, notice_sections, parse_notice,
+};
 
 use super::{NOTICE_TITLE, notice_text, state};
 use crate::theme::{alpha, tw};
@@ -34,8 +38,38 @@ pub fn open(cx: &mut App) -> Result<AnyWindowHandle> {
 
 pub struct NoticeView {
     pub notice: Result<Notice, String>,
+    /// 공지 그림 (머리말 `images`, 없으면 `assets/docs/notice_N.*`). 찾지 못한 파일은 뺀다.
+    pub images: Vec<PathBuf>,
+    /// 크게 보기 중인 그림
+    pub lightbox: Option<Lightbox>,
+    /// 끌기 시작점 (마우스 위치 - 이동량)과 실제로 끌었는지
+    drag: Option<(Point<Pixels>, bool)>,
     focus: FocusHandle,
     _release: Subscription,
+}
+
+/// 공지 그림 경로. 기존처럼 `assets/`로 시작하면 그 경로, 아니면 공지 폴더(`assets/docs`) 안. 인터넷 주소는 읽지 않는다.
+fn notice_images(notice: &Notice) -> Vec<PathBuf> {
+    let names = if notice.images.is_empty() {
+        std::fs::read_dir(crate::assets::assets_dir().join("docs"))
+            .map(|dir| {
+                discover_notice_images(dir.filter_map(|e| e.ok()?.file_name().into_string().ok()))
+            })
+            .unwrap_or_default()
+    } else {
+        notice.images.clone()
+    };
+    names
+        .iter()
+        .filter(|n| !n.starts_with("http"))
+        .filter_map(|n| {
+            if n.starts_with("assets/") {
+                crate::assets::asset_file(n)
+            } else {
+                crate::assets::asset_file(&format!("docs/{n}"))
+            }
+        })
+        .collect()
 }
 
 impl NoticeView {
@@ -51,12 +85,332 @@ impl NoticeView {
                 eprintln!("[공지] 읽음을 남기지 못했습니다: {e}");
             }
         });
+        let images = notice.as_ref().map(notice_images).unwrap_or_default();
         Self {
             notice,
+            images,
+            lightbox: None,
+            drag: None,
             focus,
             _release: release,
         }
     }
+}
+
+impl NoticeView {
+    pub fn open_image(&mut self, index: usize, cx: &mut Cx) {
+        self.lightbox = Lightbox::open(index, self.images.len());
+        self.drag = None;
+        cx.notify();
+    }
+
+    pub fn close_image(&mut self, cx: &mut Cx) {
+        self.lightbox = None;
+        self.drag = None;
+        cx.notify();
+    }
+
+    fn with_lightbox(&mut self, cx: &mut Cx, f: impl FnOnce(&mut Lightbox, usize)) {
+        let count = self.images.len();
+        if let Some(l) = self.lightbox.as_mut() {
+            f(l, count);
+            cx.notify();
+        }
+    }
+}
+
+/// 크게 보기 그림 칸 (기존 `.lightbox-img` max 96%·520px)
+const LIGHTBOX_W: f32 = 576.;
+const LIGHTBOX_H: f32 = 520.;
+
+/// 맨 위 4칸 그림 목록 (`.gallery-container`)
+fn gallery(images: &[PathBuf], cx: &mut Cx) -> impl IntoElement + use<> {
+    let mut grid = div().flex().flex_wrap().gap(px(10.));
+    for (i, path) in images.iter().enumerate() {
+        grid = grid.child(
+            div()
+                .id(("notice-thumb", i))
+                .relative()
+                .w(px(128.))
+                .h(px(84.))
+                .rounded(px(10.))
+                .overflow_hidden()
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.12))
+                .bg(alpha(tw::BLACK, 0.5))
+                .cursor_pointer()
+                .hover(|s| s.border_color(rgb(tw::PURPLE_500)))
+                .p(px(2.))
+                .child(img(path.clone()).size_full().object_fit(ObjectFit::Contain))
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(5.))
+                        .right(px(5.))
+                        .size(px(20.))
+                        .rounded(px(6.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(alpha(tw::PURPLE_500, 0.85))
+                        .child(icon("zoom-in", 12., tw::WHITE)),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .bottom(px(5.))
+                        .left(px(5.))
+                        .px(px(6.))
+                        .py(px(1.))
+                        .rounded(px(6.))
+                        .bg(alpha(tw::SLATE_900, 0.85))
+                        .border_1()
+                        .border_color(alpha(tw::WHITE, 0.15))
+                        .text_size(px(10.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_200))
+                        .child(format!("{}", i + 1)),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| this.open_image(i, cx)))
+                .test_support(),
+        );
+    }
+    div()
+        .id("notice-gallery")
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .px(px(14.))
+        .py(px(12.))
+        .rounded(px(14.))
+        .bg(alpha(tw::SLATE_800, 0.4))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .text_size(px(12.5))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_300))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(icon("images", 15., tw::VIOLET_400))
+                        .child("업데이트 스크린샷"),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(rgb(tw::VIOLET_400))
+                        .child("클릭하여 크게 보기 🔍"),
+                ),
+        )
+        .child(grid)
+        .test_support()
+}
+
+fn round_button(id: &'static str, glyph: &'static str, size: f32, hover: Rgba) -> Stateful<Div> {
+    div()
+        .id(id)
+        .size(px(size))
+        .flex_none()
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(alpha(tw::SLATE_900, 0.75))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.2))
+        .cursor_pointer()
+        .hover(move |s| s.bg(hover))
+        .child(icon(glyph, 18., tw::WHITE))
+}
+
+/// 크게 보기 (`.lightbox-modal`)
+fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
+    let count = view.images.len();
+    let path = view.images[l.index].clone();
+    let (w, h) = (LIGHTBOX_W * l.scale, LIGHTBOX_H * l.scale);
+    let picture = div()
+        .id("lightbox-img")
+        .absolute()
+        .left(px((LIGHTBOX_W - w) / 2. + l.pan.0))
+        .top(px((LIGHTBOX_H - h) / 2. + l.pan.1))
+        .w(px(w))
+        .h(px(h))
+        .when(l.can_pan(), |d| d.cursor_grab())
+        .child(img(path).size_full().object_fit(ObjectFit::Contain))
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .test_support();
+    let stage = div()
+        .id("lightbox-body")
+        .relative()
+        .w(px(LIGHTBOX_W))
+        .h(px(LIGHTBOX_H))
+        .overflow_hidden()
+        .child(picture)
+        .on_scroll(cx.listener(|this, e: &ScrollEvent, _, cx| {
+            let dy = e.delta.pixel_delta(px(16.)).y;
+            if dy != px(0.) {
+                this.with_lightbox(cx, |l, _| l.wheel(dy > px(0.)));
+            }
+        }))
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, e: &MouseDownEvent, _, cx| {
+                if e.click_count == 2 {
+                    this.with_lightbox(cx, |l, _| l.double_click());
+                    return;
+                }
+                if let Some(l) = this.lightbox.filter(Lightbox::can_pan) {
+                    let start = point(e.position.x - px(l.pan.0), e.position.y - px(l.pan.1));
+                    this.drag = Some((start, false));
+                }
+            }),
+        )
+        .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| {
+            let Some((start, _)) = this.drag else { return };
+            if !e.dragging() {
+                return;
+            }
+            this.drag = Some((start, true));
+            let pan = (
+                f32::from(e.position.x - start.x),
+                f32::from(e.position.y - start.y),
+            );
+            this.with_lightbox(cx, |l, _| l.pan = pan);
+        }));
+    let multiple = count > 1;
+    div()
+        .id("lightbox")
+        .absolute()
+        .inset_0()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_between()
+        .p(px(16.))
+        .bg(alpha(tw::BLACK, 0.88))
+        .on_mouse_up(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| {
+                // 끌기만 했으면 닫지 않는다 (기존 isMouseDragged)
+                if let Some((_, dragged)) = this.drag.take()
+                    && dragged
+                {
+                    cx.stop_propagation();
+                }
+            }),
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.close_image(cx)))
+        .child(
+            div()
+                .w_full()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(px(12.))
+                .py(px(4.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(tw::SLATE_300))
+                        .child(icon("image", 16., tw::VIOLET_400))
+                        .child(
+                            div()
+                                .id("lightbox-counter")
+                                .child(l.counter(count))
+                                .test_support(),
+                        )
+                        .children(l.badge().map(|b| {
+                            div()
+                                .id("lightbox-zoom-badge")
+                                .ml(px(6.))
+                                .px(px(6.))
+                                .py(px(1.))
+                                .rounded(px(6.))
+                                .bg(alpha(tw::PURPLE_500, 0.2))
+                                .border_1()
+                                .border_color(alpha(tw::PURPLE_500, 0.4))
+                                .text_size(px(11.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(tw::PURPLE_400))
+                                .child(b)
+                                .test_support()
+                        })),
+                )
+                .child(
+                    round_button("lightbox-close", "x", 34., alpha(tw::RED_500, 0.5))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.close_image(cx);
+                        }))
+                        .test_support(),
+                ),
+        )
+        .child(
+            div()
+                .relative()
+                .flex_1()
+                .w_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(stage)
+                .when(multiple, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .left(px(16.))
+                            .top_0()
+                            .bottom_0()
+                            .flex()
+                            .items_center()
+                            .child(
+                                round_button("lightbox-prev", "chevron-left", 40., rgb(tw::PURPLE_500))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.with_lightbox(cx, |l, n| l.prev(n));
+                                    }))
+                                    .test_support(),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .right(px(16.))
+                            .top_0()
+                            .bottom_0()
+                            .flex()
+                            .items_center()
+                            .child(
+                                round_button("lightbox-next", "chevron-right", 40., rgb(tw::PURPLE_500))
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.with_lightbox(cx, |l, n| l.next(n));
+                                    }))
+                                    .test_support(),
+                            ),
+                    )
+                }),
+        )
+        .child(
+            div()
+                .px(px(12.))
+                .py(px(6.))
+                .text_size(px(12.))
+                .text_color(rgb(tw::SLATE_400))
+                .child("휠 스크롤(확대/축소) · 드래그(이동) · 더블클릭(초기화) · 방향키(←, →) · Esc(닫기)"),
+        )
 }
 
 /// 기존 `.badge-*` 색 (배경·글자·테두리 바탕색)
@@ -240,7 +594,7 @@ fn section(i: usize, s: &NoticeSection) -> Stateful<Div> {
         })
 }
 
-fn body(notice: &Notice) -> Stateful<Div> {
+fn body(notice: &Notice, images: &[PathBuf], cx: &mut Cx) -> Stateful<Div> {
     div()
         .id("notice-body")
         .flex_1()
@@ -252,6 +606,7 @@ fn body(notice: &Notice) -> Stateful<Div> {
         .py(px(18.))
         .overflow_y_scroll()
         .child(hero(notice))
+        .when(!images.is_empty(), |d| d.child(gallery(images, cx)))
         .child(
             div().flex().flex_col().gap(px(12.)).children(
                 notice_sections(&notice.body)
@@ -285,7 +640,7 @@ impl Render for NoticeView {
     fn render(&mut self, _: &mut Window, cx: &mut Cx) -> impl IntoElement {
         let version = self.notice.as_ref().ok().map(|n| n.version.clone());
         let main = match &self.notice {
-            Ok(n) => body(n),
+            Ok(n) => body(n, &self.images, cx),
             Err(e) => error(e),
         };
         div()
@@ -296,9 +651,18 @@ impl Render for NoticeView {
             .flex_col()
             .bg(rgb(BACKGROUND))
             .text_color(rgb(tw::SLATE_200))
-            .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
-                if e.keystroke.key == "escape" {
-                    window.remove_window();
+            .relative()
+            .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                // 크게 보기 중에는 Esc가 그림만 닫고 ←·→가 넘긴다
+                match (this.lightbox.is_some(), e.keystroke.key.as_str()) {
+                    (true, "escape") => {
+                        cx.stop_propagation();
+                        this.close_image(cx);
+                    }
+                    (true, "left") => this.with_lightbox(cx, |l, n| l.prev(n)),
+                    (true, "right") => this.with_lightbox(cx, |l, n| l.next(n)),
+                    (false, "escape") => window.remove_window(),
+                    _ => {}
                 }
             }))
             .child(header(version.as_deref()))
@@ -354,5 +718,6 @@ impl Render for NoticeView {
                             .test_support(),
                     ),
             )
+            .children(self.lightbox.map(|l| lightbox(self, l, cx)))
     }
 }

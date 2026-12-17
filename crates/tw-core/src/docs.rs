@@ -171,6 +171,102 @@ pub struct Notice {
     pub summary: String,
     /// 머리말 뒤 본문 (Markdown)
     pub body: String,
+    /// 머리말 `images: a.png, b.png` (기존 notice.json `images`). 비면 [`discover_notice_images`]로 찾는다.
+    pub images: Vec<String>,
+}
+
+/// 공지 폴더의 `notice_<번호>.png|jpg|jpeg|webp|gif`를 번호 순으로 (기존 `getNoticeData` 자동 탐색).
+pub fn discover_notice_images<I: IntoIterator<Item = String>>(names: I) -> Vec<String> {
+    let number = |name: &str| -> Option<u64> {
+        let lower = name.to_ascii_lowercase();
+        let rest = lower.strip_prefix("notice_")?;
+        let (digits, ext) = rest.split_once('.')?;
+        let ok = !digits.is_empty()
+            && digits.bytes().all(|b| b.is_ascii_digit())
+            && matches!(ext, "png" | "jpg" | "jpeg" | "webp" | "gif");
+        ok.then(|| digits.parse().unwrap_or(u64::MAX))
+    };
+    let mut found: Vec<(u64, String)> = names
+        .into_iter()
+        .filter_map(|n| number(&n).map(|k| (k, n)))
+        .collect();
+    found.sort_by_key(|(k, _)| *k);
+    found.into_iter().map(|(_, n)| n).collect()
+}
+
+/// 공지 그림 크게 보기 (기존 lightbox): 휠 0.2씩 1~4배, 1배면 이동 초기화, 더블클릭 2배↔초기화,
+/// 앞뒤 넘기기는 처음·끝이 이어지고 넘기면 확대를 푼다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lightbox {
+    pub index: usize,
+    pub scale: f32,
+    pub pan: (f32, f32),
+}
+
+impl Lightbox {
+    pub fn open(index: usize, count: usize) -> Option<Self> {
+        (count > 0).then(|| Self {
+            index: index.min(count - 1),
+            scale: 1.0,
+            pan: (0.0, 0.0),
+        })
+    }
+
+    fn reset(&mut self) {
+        self.scale = 1.0;
+        self.pan = (0.0, 0.0);
+    }
+
+    pub fn next(&mut self, count: usize) {
+        if count > 1 {
+            self.index = (self.index + 1) % count;
+            self.reset();
+        }
+    }
+
+    pub fn prev(&mut self, count: usize) {
+        if count > 1 {
+            self.index = (self.index + count - 1) % count;
+            self.reset();
+        }
+    }
+
+    /// 휠 (`zoom_in`: 휠을 위로)
+    pub fn wheel(&mut self, zoom_in: bool) {
+        let next = if zoom_in {
+            self.scale + 0.2
+        } else {
+            self.scale - 0.2
+        };
+        // 0.2씩 더해 생기는 부동소수 오차를 소수 첫째 자리로 맞춘다
+        self.scale = ((next * 10.0).round() / 10.0).clamp(1.0, 4.0);
+        if self.scale <= 1.0 {
+            self.pan = (0.0, 0.0);
+        }
+    }
+
+    pub fn double_click(&mut self) {
+        if self.scale > 1.0 {
+            self.reset();
+        } else {
+            self.scale = 2.0;
+            self.pan = (0.0, 0.0);
+        }
+    }
+
+    /// 확대했을 때만 끌어 옮긴다
+    pub fn can_pan(&self) -> bool {
+        self.scale > 1.0
+    }
+
+    /// 확대 배지 (`200%`), 1배면 없음
+    pub fn badge(&self) -> Option<String> {
+        (self.scale > 1.0).then(|| format!("{}%", (self.scale * 100.0).round() as i64))
+    }
+
+    pub fn counter(&self, count: usize) -> String {
+        format!("이미지 {} / {}", self.index + 1, count)
+    }
 }
 
 /// 머리말(`---` 사이 `키: 값`)과 본문을 읽는다. 버전·제목·날짜·요약·본문이 모두 있어야 한다
@@ -183,6 +279,7 @@ pub fn parse_notice(text: &str) -> Result<Notice, String> {
     }
     let (mut version, mut title, mut date, mut summary) =
         (String::new(), String::new(), String::new(), String::new());
+    let mut images = Vec::new();
     let mut closed = false;
     for line in lines.by_ref() {
         if line.trim() == "---" {
@@ -198,6 +295,13 @@ pub fn parse_notice(text: &str) -> Result<Notice, String> {
             "title" => title = v,
             "date" => date = v,
             "summary" => summary = v,
+            "images" => {
+                images = v
+                    .split(',')
+                    .map(|s| s.trim().trim_matches('"').to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            }
             _ => {}
         }
     }
@@ -217,6 +321,7 @@ pub fn parse_notice(text: &str) -> Result<Notice, String> {
         date,
         summary,
         body,
+        images,
     })
 }
 
@@ -437,5 +542,61 @@ mod tests {
         assert_eq!(cards[1].description, "");
         assert_eq!(cards[1].items, ["하나"]);
         assert!(notice_sections("제목 없는 글").is_empty());
+    }
+
+    #[test]
+    fn notice_images_from_header_or_folder() {
+        let n = parse_notice(
+            "---\nversion: 1\ntitle: t\ndate: d\nsummary: s\nimages: a.png, \"b.jpg\" ,\n---\n본문",
+        )
+        .unwrap();
+        assert_eq!(n.images, vec!["a.png", "b.jpg"]);
+        let names = [
+            "notice_10.PNG",
+            "notice_2.jpg",
+            "notice.md",
+            "notice_x.png",
+            "notice_1.gif",
+            "notice_3.txt",
+        ]
+        .map(String::from);
+        assert_eq!(
+            discover_notice_images(names),
+            vec!["notice_1.gif", "notice_2.jpg", "notice_10.PNG"]
+        );
+    }
+
+    #[test]
+    fn lightbox_zoom_and_navigation() {
+        assert!(Lightbox::open(0, 0).is_none());
+        let mut l = Lightbox::open(9, 3).unwrap();
+        assert_eq!(l.index, 2);
+        assert_eq!(l.counter(3), "이미지 3 / 3");
+        assert_eq!(l.badge(), None);
+        assert!(!l.can_pan());
+        for _ in 0..20 {
+            l.wheel(true);
+        }
+        assert_eq!(l.scale, 4.0);
+        assert_eq!(l.badge().as_deref(), Some("400%"));
+        l.pan = (30.0, -10.0);
+        l.wheel(false);
+        assert_eq!(l.badge().as_deref(), Some("380%"));
+        assert_eq!(l.pan, (30.0, -10.0));
+        for _ in 0..20 {
+            l.wheel(false);
+        }
+        assert_eq!((l.scale, l.pan), (1.0, (0.0, 0.0)));
+        l.double_click();
+        assert_eq!(l.badge().as_deref(), Some("200%"));
+        l.double_click();
+        assert_eq!(l.scale, 1.0);
+        l.wheel(true);
+        l.next(3);
+        assert_eq!((l.index, l.scale), (0, 1.0));
+        l.prev(3);
+        assert_eq!(l.index, 2);
+        l.next(1);
+        assert_eq!(l.index, 2);
     }
 }

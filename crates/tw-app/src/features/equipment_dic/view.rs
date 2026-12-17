@@ -469,6 +469,49 @@ fn table_row(cells: Vec<(String, u32)>, label_w: f32, highlight: bool) -> Div {
     row
 }
 
+fn ability_box(
+    label: &'static str,
+    value: String,
+    label_color: u32,
+    color: u32,
+    purple: bool,
+) -> Div {
+    div()
+        .p(px(16.))
+        .rounded(px(12.))
+        .border_1()
+        .when(purple, |d| {
+            d.bg(alpha(tw::PURPLE_500, 0.05))
+                .border_color(alpha(tw::PURPLE_500, 0.1))
+        })
+        .when(!purple, |d| {
+            d.bg(alpha(tw::BLACK, 0.25))
+                .border_color(alpha(tw::WHITE, 0.05))
+        })
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(label_color))
+                .child(label),
+        )
+        .child(
+            div()
+                .text_size(px(13.))
+                .font_weight(if purple {
+                    FontWeight::BOLD
+                } else {
+                    FontWeight::MEDIUM
+                })
+                .text_color(rgb(color))
+                .whitespace_normal()
+                .child(value),
+        )
+}
+
 fn stats_block(item: &Item) -> Div {
     let body = match item.detail() {
         DetailBody::Ability {
@@ -479,23 +522,27 @@ fn stats_block(item: &Item) -> Div {
             .id("ability")
             .flex()
             .flex_col()
-            .gap(px(8.))
-            .child(table_row(
-                vec![("슬롯".into(), tw::SLATE_400), (slots, tw::SLATE_200)],
-                130.,
+            .gap(px(16.))
+            // 기존 `#ability-stats-container`: 슬롯 수·기본 효과·추가 효과 상자
+            .child(ability_box(
+                "슬롯 수 (Slots)",
+                slots,
+                tw::PURPLE_400,
+                tw::SLATE_200,
+                true,
+            ))
+            .child(ability_box(
+                "기본 효과",
+                main,
+                tw::SLATE_400,
+                tw::SLATE_200,
                 false,
             ))
-            .child(table_row(
-                vec![("기본 효과".into(), tw::SLATE_400), (main, tw::AMBER_300)],
-                130.,
-                false,
-            ))
-            .child(table_row(
-                vec![
-                    ("추가 효과".into(), tw::SLATE_400),
-                    (effects, tw::SLATE_200),
-                ],
-                130.,
+            .child(ability_box(
+                "추가 효과 / 설명",
+                effects,
+                tw::SLATE_400,
+                tw::SLATE_300,
                 false,
             ))
             .test_support()
@@ -801,13 +848,18 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                         .gap(px(6.))
                         .text_size(px(14.))
                         .font_weight(FontWeight::BOLD)
-                        .child(icon("git-compare", 15., tw::BLUE_400))
-                        .child("장비 비교표"),
+                        .child(icon("git-compare", 18., tw::PINK_400))
+                        .child("장비 능력치 비교표"),
                 )
                 .child(
-                    small_button("close-compare".into(), "x", "닫기", tw::SLATE_400)
-                        .on_click(cx.listener(|this, _, _, cx| this.close_compare(cx)))
-                        .test_support(),
+                    small_button(
+                        "close-compare".into(),
+                        "arrow-left",
+                        "상세 보기로 돌아가기",
+                        tw::SLATE_300,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.close_compare(cx)))
+                    .test_support(),
                 ),
         )
         .child(
