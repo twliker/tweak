@@ -30,6 +30,7 @@ pub struct Select {
     disabled: bool,
     placeholder: SharedString,
     compact: bool,
+    fill: Option<u32>,
 }
 
 struct SelectState {
@@ -52,6 +53,7 @@ impl Select {
             disabled: false,
             placeholder: "선택".into(),
             compact: false,
+            fill: None,
         }
     }
 
@@ -104,6 +106,13 @@ impl Select {
     pub fn compact(mut self) -> Self {
         self.compact = true;
         self.text = tw::SLATE_300;
+        self
+    }
+
+    /// 테두리 없이 채운 칸 (기존 `bg-slate-800 text-white rounded-xl px-3 py-1.5 text-xs` 같은 기본 select)
+    pub fn fill(mut self, bg: u32) -> Self {
+        self.fill = Some(bg);
+        self.text = tw::WHITE;
         self
     }
 
@@ -297,7 +306,13 @@ impl RenderOnce for Select {
             .id(self.id)
             .relative()
             .h(px(self.height))
-            .px(px(if self.compact { 4. } else { 10. }))
+            .px(px(if self.compact {
+                4.
+            } else if self.fill.is_some() {
+                12.
+            } else {
+                10.
+            }))
             .flex()
             .items_center()
             .justify_between()
@@ -307,23 +322,23 @@ impl RenderOnce for Select {
                 None => d.w_full().min_w_0(),
             })
             .rounded(px(if self.compact { 4. } else { 12. }))
-            .map(|d| {
-                if self.compact {
-                    d.bg(rgb(tw::SLATE_900))
-                } else {
-                    d.bg(alpha(tw::BLACK, 0.4))
-                }
+            .map(|d| match (self.compact, self.fill) {
+                (true, _) => d.bg(rgb(tw::SLATE_900)),
+                (false, Some(bg)) => d.bg(rgb(bg)),
+                (false, None) => d.bg(alpha(tw::BLACK, 0.4)),
             })
             .border_1()
             .border_color(if open {
                 rgb(color)
+            } else if self.fill.is_some() {
+                alpha(tw::BLACK, 0.)
             } else if self.compact {
                 alpha(tw::WHITE, 0.1)
             } else {
                 alpha(tw::WHITE, 0.12)
             })
             .text_size(px(12.))
-            .font_weight(if self.compact {
+            .font_weight(if self.compact || self.fill.is_some() {
                 FontWeight::NORMAL
             } else {
                 FontWeight::BOLD

@@ -175,6 +175,8 @@ fn adds_and_deletes_manual_records(cx: &mut TestAppContext) {
             v.seed_amount
                 .update(cx, |s, cx| s.set_value("15000", window, cx));
         });
+        window.click("seed-mode", cx);
+        window.render_frame(cx);
         window.click("seed-expense", cx);
         window.render_frame(cx);
         window.click("seed-add", cx);
@@ -533,7 +535,7 @@ fn loot_summary_height_drags_and_saves(cx: &mut TestAppContext) {
         assert!(container > 0.);
         assert_eq!(
             v.loot_split.height,
-            (container - 8. - loot_split::MIN_DAILY).floor()
+            (container - 20. - loot_split::MIN_DAILY).floor()
         );
     });
     // 구분선에 초점을 두고 Home을 누르면 최소 높이.

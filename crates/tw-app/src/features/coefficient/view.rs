@@ -420,11 +420,21 @@ fn header_row(view: &CoefficientView) -> Div {
 }
 
 fn coeff(text: String) -> Div {
+    coeff_colored(text, tw::SLATE_300)
+}
+
+/// 장비 줄의 계수 기여: 0보다 크면 하늘색(기존 `.cc.lit`), 아니면 slate-600(`.cc`)
+fn equip_coeff(text: String) -> Div {
+    let lit = text.replace(',', "").parse::<f64>().is_ok_and(|v| v > 0.0);
+    coeff_colored(text, if lit { tw::SKY_400 } else { tw::SLATE_600 })
+}
+
+fn coeff_colored(text: String, color: u32) -> Div {
     cell(COEFF_W)
         .justify_end()
         .text_size(px(14.))
         .font_weight(FontWeight::BOLD)
-        .text_color(rgb(tw::SLATE_300))
+        .text_color(rgb(color))
         .child(text)
 }
 
@@ -512,7 +522,7 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
         for (state, color) in view.rows[p].iter().zip(ROW_COLORS) {
             line = line.child(field(state, NUM_W, color));
         }
-        body = body.child(line.child(coeff(out.rows[p].clone())));
+        body = body.child(line.child(equip_coeff(out.rows[p].clone())));
     }
     body
 }
@@ -1079,7 +1089,9 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
         .child(gear_rows(view, &out, cx))
         .child(bonus_rows(view, &out));
     let main = div()
-        .size_full()
+        .w_full()
+        .flex_1()
+        .min_h_0()
         .flex()
         .flex_col()
         .child(tabs(view, cx))
@@ -1112,6 +1124,9 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
         .size_full()
         .bg(rgb(tw::SLATE_950))
         .text_color(crate::theme::text_primary())
+        .flex()
+        .flex_col()
+        .children(crate::profile_tools::context_line(cx))
         .child(main)
         .children(dialog);
     framed(

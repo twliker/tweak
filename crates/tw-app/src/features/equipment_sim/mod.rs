@@ -154,6 +154,15 @@ impl EquipmentSimView {
             _subscriptions: subscriptions,
         };
         view.sync_inputs(window, cx);
+        // 개발용 화면 확인: `TWEAK_DIALOG=tab:enchant|incrypt`이면 그 탭으로 시작한다.
+        if cfg!(debug_assertions)
+            && let Ok(v) = std::env::var("TWEAK_DIALOG")
+            && let Some(t) = Tab::ALL
+                .into_iter()
+                .find(|t| v.strip_prefix("tab:") == Some(t.key()))
+        {
+            view.tab = t;
+        }
         view
     }
 

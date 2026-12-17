@@ -8,7 +8,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{App, Global};
+use gpui_kit::{App, Div, FontWeight, Global, ParentElement, Styled, div, px, rgb};
 use tw_store::profiles::keys::is_profile_tool_key;
 
 use crate::recording;
@@ -95,4 +95,32 @@ impl ProfileTools for EngineTools {
             tool_store::store(cx).apply(&common)
         }
     }
+}
+
+/// 기존 `.profile-tool-context`: 머리 바로 아래 "입력 프로필: 이름" 줄.
+/// 기록 엔진이 있고 프로필을 고른 뒤에만 보인다 (이름이 비면 "기본 프로필").
+pub fn context_line(cx: &App) -> Option<Div> {
+    let model = cx
+        .try_global::<recording::RecordingModelHandle>()?
+        .0
+        .clone();
+    let model = model.read(cx);
+    model.active.as_ref()?;
+    let name = model
+        .active_name()
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .unwrap_or("기본 프로필");
+    Some(
+        div()
+            .flex_none()
+            .px(px(20.))
+            .py(px(8.))
+            .border_b_1()
+            .border_color(crate::theme::alpha(crate::theme::tw::WHITE, 0.08))
+            .text_size(px(14.))
+            .font_weight(FontWeight::NORMAL)
+            .text_color(rgb(crate::theme::tw::SLATE_300))
+            .child(format!("입력 프로필: {name}")),
+    )
 }

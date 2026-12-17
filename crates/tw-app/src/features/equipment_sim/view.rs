@@ -89,15 +89,27 @@ fn option_row(
         .child(select)
 }
 
-fn badge(id: &'static str, text: String, color: u32) -> impl IntoElement + use<> {
+/// 기존 요약 배지 (`text-xs font-bold bg-*-500/10 border-*-500/20`, 인챈트는 알약 모양)
+fn badge(
+    id: &'static str,
+    text: String,
+    (color, base): (u32, u32),
+    pill: bool,
+) -> impl IntoElement + use<> {
     div()
         .id(id)
-        .px(px(8.))
-        .py(px(3.))
-        .rounded(px(6.))
-        .bg(alpha(color, 0.12))
+        .px(px(if pill { 10. } else { 8. }))
+        .py(px(2.))
+        .map(|d| {
+            if pill {
+                d.rounded_full()
+            } else {
+                d.rounded(px(4.))
+            }
+        })
+        .bg(alpha(base, 0.1))
         .border_1()
-        .border_color(alpha(color, 0.35))
+        .border_color(alpha(base, 0.2))
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
@@ -106,6 +118,11 @@ fn badge(id: &'static str, text: String, color: u32) -> impl IntoElement + use<>
 }
 
 fn number_field(view: &EquipmentSimView, f: Field, label: String) -> Div {
+    aligned_field(view, f, label, true)
+}
+
+/// 기존: 단가 칸만 오른쪽 정렬(`text-right`), 횟수·축복치 칸은 왼쪽 정렬
+fn aligned_field(view: &EquipmentSimView, f: Field, label: String, right: bool) -> Div {
     let enabled = view.forms.enabled(f);
     div()
         .flex_1()
@@ -117,9 +134,14 @@ fn number_field(view: &EquipmentSimView, f: Field, label: String) -> Div {
         .child(label_text(label))
         .child(
             input_height(tool_input(view.input(f)), 34.)
-                .text_right()
+                .when(right, |i| i.text_right())
                 .disabled(!enabled),
         )
+}
+
+/// 같은 너비 두 칸으로 나누는 줄 (기존 4칸 격자의 반쪽)
+fn half_row() -> Div {
+    div().flex().gap(px(12.))
 }
 
 fn fee_label(f: Field, c: Currency) -> String {
@@ -130,12 +152,18 @@ fn fee_label(f: Field, c: Currency) -> String {
     }
 }
 
-fn price_grid(view: &EquipmentSimView, fields: &[Field], currency: Currency) -> Div {
-    div().flex().flex_wrap().gap(px(10.)).children(
-        fields
-            .iter()
-            .map(|&f| number_field(view, f, fee_label(f, currency))),
-    )
+/// 기존 `grid grid-cols-N gap-2.5`: 재화 고르기와 단가 칸이 같은 너비로 한 줄에 놓인다.
+fn fee_row(currency: Div, view: &EquipmentSimView, fields: &[Field], cur: Currency) -> Div {
+    div()
+        .flex()
+        .items_end()
+        .gap(px(10.))
+        .child(currency.min_w_0())
+        .children(
+            fields
+                .iter()
+                .map(|&f| number_field(view, f, fee_label(f, cur)).min_w_0()),
+        )
 }
 
 fn currency_row(
@@ -169,11 +197,12 @@ fn metric(
         .id(id)
         .flex_1()
         .min_w(px(170.))
-        .p(px(10.))
-        .rounded(px(10.))
-        .bg(alpha(tw::WHITE, 0.03))
+        .px(px(14.))
+        .py(px(12.))
+        .rounded(px(12.))
+        .bg(alpha(tw::BLACK, 0.25))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.08))
+        .border_color(alpha(tw::WHITE, 0.06))
         .flex()
         .flex_col()
         .gap(px(3.))
@@ -183,16 +212,25 @@ fn metric(
                 .text_color(rgb(tw::SLATE_400))
                 .child(title.to_string()),
         );
+    // 기존: 소모 기댓값 칸은 `text-xs font-bold text-slate-200` 두 줄, 나머지는 큰 값(text-lg, 총 비용은 text-base) + 11px 설명
+    let compact = color == tw::SLATE_200;
+    let main = if color == tw::INDIGO_300 { 16. } else { 18. };
     for (i, v) in values.iter().enumerate() {
-        d = d.child(if i == 0 {
+        d = d.child(if compact {
             div()
-                .text_size(px(16.))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(color))
+                .child(v.clone())
+        } else if i == 0 {
+            div()
+                .text_size(px(main))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(v.clone())
         } else {
             div()
-                .text_size(px(12.))
+                .text_size(px(11.))
                 .text_color(rgb(tw::SLATE_400))
                 .child(v.clone())
         });
@@ -219,20 +257,33 @@ fn tabs(view: &EquipmentSimView, cx: &mut Cx) -> Div {
             .flex_1()
             .justify_center()
             .gap(px(8.))
-            .px(px(12.))
+            .px(px(16.))
             .py(px(10.))
             .rounded(px(12.))
             .border_1()
             .cursor_pointer()
             .text_size(px(14.))
             .font_weight(FontWeight::BOLD)
+            // 기존 `.nav-tab.active`: 남보라 비스듬한 그라데이션 + 남색 테두리·그림자
             .when(active, |d| {
-                d.bg(alpha(tw::INDIGO_500, 0.3))
-                    .border_color(alpha(tw::INDIGO_500, 0.7))
-                    .text_color(rgb(tw::SLATE_100))
+                d.bg(linear_gradient(
+                    135.,
+                    linear_color_stop(alpha(tw::INDIGO_500, 0.25), 0.),
+                    linear_color_stop(alpha(tw::VIOLET_500, 0.25), 1.),
+                ))
+                .border_color(alpha(tw::INDIGO_500, 0.5))
+                .shadow(vec![BoxShadow {
+                    color: alpha(tw::INDIGO_500, 0.15).into(),
+                    offset: point(px(0.), px(4.)),
+                    blur_radius: px(12.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
+                .text_color(rgb(tw::INDIGO_200))
             })
             .when(!active, |d| {
-                d.border_color(alpha(tw::WHITE, 0.1))
+                d.bg(alpha(tw::WHITE, 0.03))
+                    .border_color(alpha(tw::WHITE, 0.06))
                     .text_color(rgb(tw::SLATE_400))
                     .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
             })
@@ -240,7 +291,7 @@ fn tabs(view: &EquipmentSimView, cx: &mut Cx) -> Div {
                 t.icon(),
                 16.,
                 match t {
-                    Tab::Enhance => tw::AMBER_300,
+                    Tab::Enhance => tw::AMBER_400,
                     Tab::Enchant => tw::CYAN_400,
                     Tab::Incrypt => tw::ROSE_400,
                 },
@@ -386,30 +437,17 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             "강화 수수료 재화 및 재료 단가 설정",
             tw::AMBER_400,
         ))
-        .child(
-            div()
-                .flex()
-                .items_end()
-                .gap(px(10.))
-                .child(
-                    currency_row("enhance-cur", e.currency, cx, |f, c| f.enhance.currency = c)
-                        .flex_none()
-                        .w(px(170.)),
-                )
-                .child(
-                    price_grid(
-                        view,
-                        &[
-                            Field::Enhance(EnhancePrice::Fee),
-                            Field::Enhance(EnhancePrice::Stone),
-                            Field::Enhance(EnhancePrice::Talisman),
-                            Field::Enhance(EnhancePrice::Scroll),
-                        ],
-                        e.currency,
-                    )
-                    .flex_1(),
-                ),
-        );
+        .child(fee_row(
+            currency_row("enhance-cur", e.currency, cx, |f, c| f.enhance.currency = c),
+            view,
+            &[
+                Field::Enhance(EnhancePrice::Fee),
+                Field::Enhance(EnhancePrice::Stone),
+                Field::Enhance(EnhancePrice::Talisman),
+                Field::Enhance(EnhancePrice::Scroll),
+            ],
+            e.currency,
+        ));
     let mut result = card()
         .child(
             div()
@@ -419,14 +457,14 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 .child(section_title(
                     "trending-up",
                     "마르코프 흡수 연쇄 기댓값 분석",
-                    tw::AMBER_300,
+                    tw::INDIGO_300,
                 ))
                 .child(note("옵션 변경 시 실시간 자동 계산")),
         )
         .child(metrics(
             "enhance",
             &res.metrics,
-            [tw::AMBER_300, tw::RED_400, tw::SLATE_200, tw::INDIGO_300],
+            [tw::AMBER_300, tw::ROSE_400, tw::SLATE_200, tw::INDIGO_300],
         ));
     if !res.rows.is_empty() {
         let widths = [90., 110., 120., 100., 140., 100., 140.];
@@ -616,43 +654,79 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 .child(section_title(
                     "settings",
                     "인챈트 옵션 및 단가 설정",
-                    tw::BLUE_400,
+                    tw::CYAN_300,
                 ))
-                .child(badge("enchant-badge", res.badge.clone(), tw::BLUE_400)),
+                .child(badge(
+                    "enchant-badge",
+                    res.badge.clone(),
+                    (tw::CYAN_300, tw::CYAN_500),
+                    true,
+                )),
         )
-        .child(option_row(
-            "preset",
-            "주문서 종류 (공식 프리셋)",
-            presets,
-            true,
-        ))
-        .child(option_row("stat", "대상 능력치", stats, true))
-        .child(div().flex().child(option_row(
-            "scrolls",
-            "인챈트 강화 주문서 (보조제)",
-            scrolls,
-            custom,
-        )))
+        // 기존 `grid grid-cols-4 gap-3`: 프리셋은 두 칸, 축복치·목표 횟수는 둘째 줄 앞 두 칸
         .child(
             div()
                 .flex()
-                .gap(px(10.))
-                .child(number_field(
-                    view,
-                    Field::EnchantBlessing,
-                    Field::EnchantBlessing.label().into(),
-                ))
-                .child(number_field(
-                    view,
-                    Field::EnchantTarget,
-                    Field::EnchantTarget.label().into(),
-                )),
+                .flex_col()
+                .gap(px(12.))
+                .child(
+                    half_row()
+                        .child(
+                            div().flex_1().min_w_0().flex().child(
+                                option_row("preset", "주문서 종류 (공식 프리셋)", presets, true)
+                                    .min_w_0(),
+                            ),
+                        )
+                        .child(
+                            half_row()
+                                .flex_1()
+                                .min_w_0()
+                                .child(option_row("stat", "대상 능력치", stats, true).min_w_0())
+                                .child(
+                                    option_row(
+                                        "scrolls",
+                                        "인챈트 강화 주문서 (보조제)",
+                                        scrolls,
+                                        custom,
+                                    )
+                                    .min_w_0(),
+                                ),
+                        ),
+                )
+                .child(
+                    half_row()
+                        .child(
+                            half_row()
+                                .flex_1()
+                                .min_w_0()
+                                .child(
+                                    aligned_field(
+                                        view,
+                                        Field::EnchantBlessing,
+                                        Field::EnchantBlessing.label().into(),
+                                        false,
+                                    )
+                                    .min_w_0(),
+                                )
+                                .child(
+                                    aligned_field(
+                                        view,
+                                        Field::EnchantTarget,
+                                        Field::EnchantTarget.label().into(),
+                                        false,
+                                    )
+                                    .min_w_0(),
+                                ),
+                        )
+                        .child(div().flex_1().min_w_0()),
+                ),
         )
         .child(
             div()
                 .id("enchant-guide")
                 .text_size(px(12.))
-                .text_color(rgb(tw::SLATE_300))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(tw::INDIGO_300))
                 .child(res.guide.clone())
                 .test_support(),
         )
@@ -660,29 +734,16 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             "인챈트 수수료 재화 및 주문서 단가 설정",
             tw::CYAN_400,
         ))
-        .child(
-            div()
-                .flex()
-                .items_end()
-                .gap(px(10.))
-                .child(
-                    currency_row("enchant-cur", c.currency, cx, |f, c| f.enchant.currency = c)
-                        .flex_none()
-                        .w(px(170.)),
-                )
-                .child(
-                    price_grid(
-                        view,
-                        &[
-                            Field::Enchant(EnchantPrice::Fee),
-                            Field::Enchant(EnchantPrice::Scroll),
-                            Field::Enchant(EnchantPrice::Enhance),
-                        ],
-                        c.currency,
-                    )
-                    .flex_1(),
-                ),
-        );
+        .child(fee_row(
+            currency_row("enchant-cur", c.currency, cx, |f, c| f.enchant.currency = c),
+            view,
+            &[
+                Field::Enchant(EnchantPrice::Fee),
+                Field::Enchant(EnchantPrice::Scroll),
+                Field::Enchant(EnchantPrice::Enhance),
+            ],
+            c.currency,
+        ));
     let result = card()
         .child(
             div()
@@ -692,14 +753,14 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 .child(section_title(
                     "sparkles",
                     "축복치 누적 기댓값 분석",
-                    tw::BLUE_400,
+                    tw::CYAN_300,
                 ))
                 .child(note("실패 시 축복치 누적 기하분포 기댓값")),
         )
         .child(metrics(
             "enchant",
             &res.metrics,
-            [tw::BLUE_400, tw::AMBER_300, tw::SLATE_200, tw::INDIGO_300],
+            [tw::CYAN_300, tw::AMBER_300, tw::SLATE_200, tw::INDIGO_300],
         ));
     vec![settings.into_any_element(), result.into_any_element()]
 }
@@ -728,17 +789,18 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
         .id("incrypt-guide")
         .flex()
         .flex_wrap()
+        .justify_between()
         .gap_x(px(14.))
         .gap_y(px(4.))
         .text_size(px(12.))
-        .text_color(rgb(tw::SLATE_300))
+        .text_color(rgb(tw::SLATE_400))
         .children(
             res.guide
                 .iter()
                 .enumerate()
                 .map(|(n, (a, b, tail, danger))| {
                     let color = if *danger {
-                        tw::RED_400
+                        tw::ROSE_400
                     } else if n == 1 && i.kind != IncryptType::Vianu {
                         tw::INDIGO_300
                     } else {
@@ -768,46 +830,72 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 .child(section_title(
                     "settings",
                     "인크립트 옵션 및 단가 설정",
-                    tw::RED_300,
+                    tw::ROSE_300,
                 ))
-                .child(badge("incrypt-badge", res.badge.clone(), tw::RED_300)),
+                .child(badge(
+                    "incrypt-badge",
+                    res.badge.clone(),
+                    (tw::ROSE_300, tw::ROSE_500),
+                    false,
+                )),
         )
-        .child(option_row("kind", "인크립트 종류", kinds, true))
+        // 기존 `grid grid-cols-5 gap-2.5`: 종류·현재·목표·장파보·교체 지속이 한 줄
         .child(
             div()
                 .flex()
                 .gap(px(10.))
-                .child(number_field(
-                    view,
-                    Field::IncryptCurrent,
-                    Field::IncryptCurrent.label().into(),
-                ))
-                .child(number_field(
-                    view,
-                    Field::IncryptTarget,
-                    Field::IncryptTarget.label().into(),
-                ))
+                .child(option_row("kind", "인크립트 종류", kinds, true).min_w_0())
+                .child(
+                    aligned_field(
+                        view,
+                        Field::IncryptCurrent,
+                        Field::IncryptCurrent.label().into(),
+                        false,
+                    )
+                    .min_w_0(),
+                )
+                .child(
+                    aligned_field(
+                        view,
+                        Field::IncryptTarget,
+                        Field::IncryptTarget.label().into(),
+                        false,
+                    )
+                    .min_w_0(),
+                )
                 .child(
                     div()
                         .id("protect-box")
                         .flex_1()
+                        .min_w_0()
                         .flex()
-                        .items_end()
-                        .gap(px(6.))
+                        .flex_col()
+                        .gap(px(4.))
                         .when(dim, |d| d.opacity(0.5))
-                        .child(number_field(
-                            view,
-                            Field::IncryptProtect,
-                            Field::IncryptProtect.label().into(),
-                        ))
+                        .child(label_text(Field::IncryptProtect.label()))
                         .child(
                             div()
-                                .id("protect-max")
-                                .pb(px(6.))
-                                .text_size(px(12.))
-                                .text_color(rgb(tw::SLATE_400))
-                                .child(res.protect_max_label.clone())
-                                .test_support(),
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .child(
+                                    div().flex_1().min_w_0().child(
+                                        input_height(
+                                            tool_input(view.input(Field::IncryptProtect)),
+                                            34.,
+                                        )
+                                        .disabled(!view.forms.enabled(Field::IncryptProtect)),
+                                    ),
+                                )
+                                .child(
+                                    div()
+                                        .id("protect-max")
+                                        .flex_none()
+                                        .text_size(px(11.))
+                                        .text_color(rgb(tw::SLATE_500))
+                                        .child(res.protect_max_label.clone())
+                                        .test_support(),
+                                ),
                         )
                         .test_support(),
                 )
@@ -847,82 +935,90 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             "인크립트 수수료 재화 및 장비/주문서 단가 설정",
             tw::ROSE_400,
         ))
-        .child(
-            div()
-                .flex()
-                .items_end()
-                .gap(px(10.))
-                .child(
-                    currency_row("incrypt-cur", i.currency, cx, |f, c| {
-                        f.incrypt.set_currency(c)
-                    })
-                    .flex_none()
-                    .w(px(170.)),
-                )
-                .child(
-                    price_grid(
-                        view,
-                        &[
-                            Field::Incrypt(IncryptPrice::Fee),
-                            Field::Incrypt(IncryptPrice::Scroll),
-                            Field::Incrypt(IncryptPrice::Protect),
-                            Field::Incrypt(IncryptPrice::Equip),
-                        ],
-                        i.currency,
-                    )
-                    .flex_1(),
-                ),
-        );
-    let steps = div()
-        .flex()
-        .flex_wrap()
-        .gap(px(6.))
-        .children(res.steps.iter().enumerate().map(|(n, s)| {
+        .child(fee_row(
+            currency_row("incrypt-cur", i.currency, cx, |f, c| {
+                f.incrypt.set_currency(c)
+            }),
+            view,
+            &[
+                Field::Incrypt(IncryptPrice::Fee),
+                Field::Incrypt(IncryptPrice::Scroll),
+                Field::Incrypt(IncryptPrice::Protect),
+                Field::Incrypt(IncryptPrice::Equip),
+            ],
+            i.currency,
+        ));
+    // 기존 `grid grid-cols-3 gap-2`: 세 칸씩 같은 너비로 줄을 채운다.
+    let cells: Vec<AnyElement> = res
+        .steps
+        .iter()
+        .enumerate()
+        .map(|(n, s)| {
             div()
                 .id(sid("step", n))
-                .w(px(150.))
-                .p(px(8.))
+                .flex_1()
+                .min_w_0()
+                .p(px(10.))
                 .rounded(px(8.))
                 .bg(alpha(tw::SLATE_900, 0.6))
                 .border_1()
                 .border_color(alpha(tw::SLATE_700, 0.6))
                 .flex()
                 .flex_col()
-                .gap(px(3.))
+                .justify_between()
                 .child(
                     div()
                         .flex()
+                        .items_center()
                         .justify_between()
+                        .mb(px(4.))
                         .font_weight(FontWeight::BOLD)
                         .child(
                             div()
                                 .text_size(px(12.))
-                                .text_color(rgb(tw::RED_300))
+                                .text_color(rgb(tw::ROSE_300))
                                 .child(s.range.clone()),
                         )
                         .child(
                             div()
-                                .text_size(px(12.))
-                                .text_color(rgb(tw::CYAN_400))
+                                .text_size(px(11.))
+                                .font_family("Consolas")
+                                .text_color(rgb(tw::CYAN_300))
                                 .child(s.rate.clone()),
                         ),
                 )
                 .child(
                     div()
                         .flex()
+                        .items_center()
                         .justify_between()
-                        .text_size(px(12.))
+                        .text_size(px(11.))
                         .text_color(rgb(tw::SLATE_400))
                         .child("단계별 기댓값")
                         .child(
                             div()
-                                .font_weight(FontWeight::BOLD)
+                                .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(rgb(tw::SLATE_200))
                                 .child(s.attempts.clone()),
                         ),
                 )
                 .test_support()
-        }));
+                .into_any_element()
+        })
+        .collect();
+    let mut steps = div().flex().flex_col().gap(px(8.));
+    let mut cells = cells.into_iter().peekable();
+    while cells.peek().is_some() {
+        let row: Vec<AnyElement> = cells.by_ref().take(3).collect();
+        let pad = 3 - row.len();
+        steps = steps.child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .children(row)
+                .children((0..pad).map(|_| div().flex_1().min_w_0())),
+        );
+    }
     let result = card()
         .child(
             div()
@@ -932,36 +1028,52 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 .child(section_title(
                     "shield-check",
                     "인크립트 기댓값 및 생존율 분석",
-                    tw::RED_300,
+                    tw::ROSE_300,
                 ))
                 .child(note("성공률 및 파괴 보호율 적용 기댓값")),
         )
         .child(metrics(
             "incrypt",
             &res.metrics,
-            [tw::RED_300, tw::EMERALD_400, tw::AMBER_300, tw::INDIGO_300],
+            [tw::ROSE_300, tw::EMERALD_400, tw::AMBER_300, tw::INDIGO_300],
         ))
+        // 기존: 위 선으로 나눈 작은 제목(`text-xs`, 14px 아이콘) + 11px 요약 + 단계 칸들
         .when(!res.steps.is_empty(), |d| {
             d.child(
                 div()
+                    .pt(px(12.))
+                    .border_t_1()
+                    .border_color(alpha(tw::WHITE, 0.1))
                     .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(section_title(
-                        "layers",
-                        "단계별 성공 확률 및 시도 기댓값 상세",
-                        tw::SLATE_300,
-                    ))
+                    .flex_col()
+                    .gap(px(8.))
                     .child(
                         div()
-                            .id("incrypt-summary")
+                            .flex()
+                            .items_center()
+                            .justify_between()
                             .text_size(px(12.))
-                            .text_color(rgb(tw::SLATE_400))
-                            .child(res.summary.clone())
-                            .test_support(),
-                    ),
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(6.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(tw::ROSE_300))
+                                    .child(icon("layers", 14., tw::ROSE_300))
+                                    .child("단계별 성공 확률 및 시도 기댓값 상세"),
+                            )
+                            .child(
+                                div()
+                                    .id("incrypt-summary")
+                                    .text_size(px(11.))
+                                    .text_color(rgb(tw::SLATE_400))
+                                    .child(res.summary.clone())
+                                    .test_support(),
+                            ),
+                    )
+                    .child(steps),
             )
-            .child(steps)
         });
     vec![settings.into_any_element(), result.into_any_element()]
 }
@@ -1009,8 +1121,16 @@ pub fn render(
                 .flex_col()
                 .gap(px(12.))
                 .children(body)
-                .child(note(
-                    "확률 출처: 테일즈위버 공식 확률형 아이템 정보 (장비강화 Game/1 · 인챈트 Game/2 · 인크립트 Game/3)",
-                )),
+                // 기존 `mt-4 text-[11px] text-slate-500 text-center`
+                .child(
+                    div()
+                        .mt(px(4.))
+                        .text_center()
+                        .text_size(px(11.))
+                        .text_color(rgb(tw::SLATE_500))
+                        .child(
+                            "확률 출처: 테일즈위버 공식 확률형 아이템 정보 (장비강화 Game/1 · 인챈트 Game/2 · 인크립트 Game/3)",
+                        ),
+                ),
         )
 }

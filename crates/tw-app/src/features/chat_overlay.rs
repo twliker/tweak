@@ -538,7 +538,8 @@ fn tab_button(
         .whitespace_nowrap()
         .cursor_pointer()
         .hover(|s| s.text_color(rgb(0xf8fafc)))
-        .child(label.into())
+        // 기존 `.tab-item { text-transform: uppercase }` (사용자 탭 이름 영문은 대문자로 보인다)
+        .child(label.into().to_uppercase())
         .on_click(move |_, _, cx| on_click(cx))
         .test_support()
 }
@@ -661,7 +662,7 @@ impl Render for ChatOverlayView {
                         .child(if view.search.is_some() {
                             "일치하는 채팅 내역이 없습니다."
                         } else {
-                            "표시할 채팅이 없습니다."
+                            "채팅 내역이 없습니다."
                         })
                         .test_support(),
                 )

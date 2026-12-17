@@ -14,7 +14,7 @@ use super::widgets::{icon, picture_or_icon, with_tooltip};
 use crate::theme::{alpha, tw};
 
 /// 구분선 두께
-const RESIZER: f32 = 8.;
+const RESIZER: f32 = 20.;
 
 /// 품목별 합계 칸 높이 (기존 `loot-split-pane.ts`)
 pub struct LootSplit {
@@ -279,7 +279,8 @@ pub fn render(
                                 .min_w(px(150.))
                                 .text_center()
                                 .text_size(px(14.))
-                                .font_weight(FontWeight::BOLD)
+                                .font_family("Consolas")
+                                .font_weight(FontWeight::BLACK)
                                 .text_color(rgb(tw::SLATE_200))
                                 .child(label)
                                 .test_support(),
@@ -392,8 +393,20 @@ pub fn render(
             };
             let daily =
                 if h.rows.is_empty() {
-                    notice("이 기간에 표시할 득템 기록이 없습니다.", false)
+                    // 기존: 목록 칸 안에 열린 상자 그림과 안내 (테두리 없음)
+                    div()
+                        .size_full()
                         .min_h(px(180.))
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .justify_center()
+                        .gap(px(8.))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_600))
+                        .child(icon("package-open", 32., tw::SLATE_600))
+                        .child("이 기간에 표시할 득템 기록이 없습니다.")
                         .into_any_element()
                 } else {
                     div()
@@ -471,16 +484,39 @@ pub fn render(
         .flex()
         .items_center()
         .justify_center()
+        .relative()
+        .group("loot-resizer")
+        .rounded(px(8.))
         .cursor_row_resize()
         .track_focus(&view.loot_split.focus)
+        // 기존: 가운데 가는 줄 위에 손잡이 알약
         .child(
             div()
-                .w(px(48.))
-                .h(px(3.))
-                .rounded(px(2.))
-                .bg(rgb(tw::SLATE_700)),
+                .absolute()
+                .left(px(4.))
+                .right(px(4.))
+                .top(px(RESIZER / 2.))
+                .h(px(1.))
+                .bg(rgb(tw::SLATE_800))
+                .group_hover("loot-resizer", |s| s.bg(alpha(tw::AMBER_500, 0.5))),
         )
-        .hover(|s| s.bg(alpha(tw::TEAL_500, 0.15)))
+        .child(
+            div()
+                .h(px(16.))
+                .min_w(px(48.))
+                .px(px(8.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .border_1()
+                .border_color(rgb(tw::SLATE_700))
+                .bg(rgb(0x111827))
+                .group_hover("loot-resizer", |s| {
+                    s.border_color(alpha(tw::AMBER_500, 0.5))
+                })
+                .child(icon("grip-horizontal", 16., tw::SLATE_600)),
+        )
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(|this, e: &MouseDownEvent, window, cx| {
@@ -579,13 +615,12 @@ pub fn render(
                                 .test_support(),
                         ),
                 )
-                .child(div().my(px(4.)).child(resizer))
+                .child(resizer)
                 .child(
                     div()
                         .id("loot-daily")
                         .flex_1()
                         .min_h_0()
-                        .overflow_y_scroll()
                         .flex()
                         .flex_col()
                         .child(
@@ -605,6 +640,9 @@ pub fn render(
                         .child(
                             div()
                                 .id("loot-rows")
+                                .flex_1()
+                                .min_h_0()
+                                .overflow_y_scroll()
                                 .rounded(px(16.))
                                 .border_1()
                                 .border_color(alpha(tw::SLATE_800, 0.7))

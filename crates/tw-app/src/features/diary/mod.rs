@@ -265,6 +265,21 @@ impl DiaryView {
         };
         view.load_month();
         view.select_day(today);
+        // 개발용 화면 확인: `TWEAK_DIALOG=day:YYYY-MM-DD`면 그 날을 고른 채로 시작한다.
+        if cfg!(debug_assertions)
+            && let Some(day) = std::env::var("TWEAK_DIALOG")
+                .ok()
+                .and_then(|v| v.strip_prefix("day:").map(str::to_string))
+        {
+            view.select_day(day);
+        }
+        if cfg!(debug_assertions) {
+            match std::env::var("TWEAK_DIALOG").as_deref() {
+                Ok("tab:stats") => view.set_tab(Tab::Stats),
+                Ok("tab:loot") => view.set_tab(Tab::Loot),
+                _ => {}
+            }
+        }
         view
     }
 

@@ -2,7 +2,7 @@
 //! `classifyHistoryMessage`, `shared/chatChannels.ts`·`shared/chatConstants.ts`의 표시 규칙).
 //!
 //! 기능 계약
-//! - 실시간 채팅은 색으로 채널(일반·귓속말·팀·클럽·외치기·시스템)을 정해 "기본" 탭과 그 채널 탭에 넣는다.
+//! - 실시간 채팅은 색으로 채널(일반·귓속말·팀·클럽·외치기·시스템)을 정해 "통합" 탭과 그 채널 탭에 넣는다.
 //!   탭마다 최근 150개만 둔다. 앱 시작 때는 오늘 로그 끝에서부터 탭마다 150개까지 채운다(알림·저장 없이).
 //! - 사용자 탭은 고른 채널만 보이고, 시스템 채널은 고른 색 무리만 보인다. 여러 채널을 섞으면 시간 순으로 합친다.
 //! - 표시 조건(외치기 종류, NPC 대사, 제외 문구, ELSO·경험치 획득, 기본 탭 채널 고르기, 채널 탭, 사용자 탭)은
@@ -91,7 +91,7 @@ pub const BUILT_IN_TABS: [&str; 7] = [
 /// 기본 탭 표시 이름
 pub fn tab_label(tab: &str) -> &str {
     match tab {
-        "Basic" => "기본",
+        "Basic" => "통합",
         "General" => "일반",
         "Whisper" => "귓속말",
         "Team" => "팀",
@@ -303,7 +303,7 @@ impl Default for OverlayFilter {
 }
 
 impl OverlayFilter {
-    /// 보일 기본 탭 (설정 순서와 무관하게 기본 순서, 비면 "기본"만).
+    /// 보일 기본 탭 (설정 순서와 무관하게 기본 순서, 비면 "통합"만).
     pub fn built_in_tabs(&self) -> Vec<&'static str> {
         let tabs: Vec<&'static str> = match &self.visible_tabs {
             Some(list) => BUILT_IN_TABS

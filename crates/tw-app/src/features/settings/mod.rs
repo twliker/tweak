@@ -1177,3 +1177,17 @@ impl Render for SettingsView {
         view::render(self, window, cx)
     }
 }
+
+/// 기존 설정 카드의 `.section-label` (11px 굵은 slate-400 대문자, 앞에 색 아이콘)
+pub fn section_label(icon: &'static str, color: u32, text: &'static str) -> gpui_kit::Div {
+    use gpui_kit::*;
+    div()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .text_size(px(11.))
+        .font_weight(FontWeight::EXTRA_BOLD)
+        .text_color(rgb(crate::theme::tw::SLATE_400))
+        .child(crate::widgets::icon(icon, 16., color))
+        .child(text)
+}

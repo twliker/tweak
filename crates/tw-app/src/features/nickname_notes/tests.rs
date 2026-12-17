@@ -126,6 +126,20 @@ fn type_in(cx: &mut TestAppContext, h: AnyWindowHandle, state: &Entity<InputStat
     cx.run_until_parked();
 }
 
+fn type_area(
+    cx: &mut TestAppContext,
+    h: AnyWindowHandle,
+    state: &Entity<gpui_kit::component::input::TextareaState>,
+    text: &str,
+) {
+    let text = text.to_string();
+    cx.update_window(h, |_, window, cx| {
+        state.update(cx, |s, cx| s.set_value(text, window, cx));
+    })
+    .unwrap();
+    cx.run_until_parked();
+}
+
 fn is_open(cx: &mut TestAppContext) -> bool {
     cx.update(|cx| cx.global::<WindowRegistry>().is_open(ID))
 }
@@ -203,7 +217,7 @@ fn chat_nickname_opens_editor_with_eta_info(cx: &mut TestAppContext) {
     assert!(info.1.ends_with("이전 자료입니다."));
     assert_eq!(text, "클럽원 부캐");
     let note_input = v.read_with(cx, |v, _| v.note.clone());
-    type_in(cx, h, &note_input, "거래 완료");
+    type_area(cx, h, &note_input, "거래 완료");
     click(cx, h, "note-save");
     // 채팅에서 연 편집은 저장 뒤 창을 닫는다.
     assert!(!is_open(cx));
@@ -259,7 +273,7 @@ fn list_add_edit_cancel_and_errors(cx: &mut TestAppContext) {
     assert!(has(cx, h, "note-error"));
     let (nick, text) = v.read_with(cx, |v, _| (v.nickname.clone(), v.note.clone()));
     type_in(cx, h, &nick, "라");
-    type_in(cx, h, &text, "새 메모");
+    type_area(cx, h, &text, "새 메모");
     click(cx, h, "note-save");
     assert_eq!(v.read_with(cx, |v, _| v.mode.clone()), Mode::List);
     assert!(has(cx, h, ("note-item", 2usize)));

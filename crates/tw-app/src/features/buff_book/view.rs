@@ -110,18 +110,20 @@ fn header() -> WindowHeader {
 fn picture(buff: &Buff) -> AnyElement {
     let inner = match asset_file(&buff.image) {
         Some(path) => img(path)
-            .size(px(34.))
+            .size(px(36.))
             .object_fit(ObjectFit::Contain)
             .into_any_element(),
         None => icon("sparkles", 16., tw::AMBER_300).into_any_element(),
     };
+    // 기존 `.buff-image-shell`: 44px, 안쪽 3px, 둥근 12px
     div()
-        .size(px(40.))
+        .size(px(44.))
+        .p(px(3.))
         .flex_none()
-        .rounded(px(8.))
-        .bg(alpha(tw::BLACK, 0.4))
+        .rounded(px(12.))
+        .bg(alpha(tw::SLATE_900, 0.78))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::WHITE, 0.1))
         .flex()
         .items_center()
         .justify_center()
@@ -134,19 +136,13 @@ fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> Any
     let buff = &view.book.buffs[i];
     let state = core::card_state(buff, &view.book.selected, groups);
     let inspected = view.book.inspected.as_deref() == Some(buff.id.as_str());
+    // 기존 `.buff-card` / `.selected` / `.conflicting`(호박색 점선 — 점선은 GPUI가 그리지 못해 실선)
     let border = if state.selected {
-        alpha(tw::AMBER_400, 0.55)
+        rgb(tw::AMBER_500)
     } else if state.conflicting {
-        alpha(tw::SKY_400, 0.35)
+        alpha(tw::AMBER_500, 0.25)
     } else {
-        alpha(tw::WHITE, 0.08)
-    };
-    let (pick_icon, pick_color) = if state.selected {
-        ("check", tw::AMBER_400)
-    } else if state.conflicting {
-        ("refresh-cw", tw::SKY_400)
-    } else {
-        ("plus", tw::SLATE_300)
+        alpha(tw::WHITE, 0.05)
     };
     let id = buff.id.clone();
     let inspect_id = buff.id.clone();
@@ -156,7 +152,9 @@ fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> Any
         .min_w_0()
         .flex()
         .items_center()
-        .gap(px(10.))
+        .gap(px(11.))
+        .px(px(4.))
+        .py(px(2.))
         .cursor_pointer()
         .on_click(
             cx.listener(move |this, _, window, cx| this.inspect(inspect_id.clone(), window, cx)),
@@ -168,19 +166,24 @@ fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> Any
                 .min_w_0()
                 .flex()
                 .flex_col()
-                .gap(px(2.))
+                .gap(px(4.))
                 .child(
                     div()
-                        .text_size(px(13.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(tw::SLATE_100))
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(if state.selected {
+                            tw::AMBER_400
+                        } else {
+                            tw::SLATE_100
+                        }))
                         .truncate()
                         .child(buff.name.clone()),
                 )
                 .child(
                     div()
-                        .text_size(px(11.5))
-                        .text_color(rgb(tw::SLATE_400))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_300))
                         .truncate()
                         .child(buff.effect.clone()),
                 ),
@@ -206,28 +209,89 @@ fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> Any
             } else {
                 "chevron-down"
             },
-            14.,
-            tw::SLATE_500,
+            16.,
+            if inspected {
+                tw::AMBER_400
+            } else {
+                tw::SLATE_500
+            },
         ))
         .test_support();
-    let pick = action(
-        sid("pick", i),
-        Some(pick_icon),
-        state.action_label(),
-        pick_color,
-        true,
-    )
-    .on_click(cx.listener(move |this, _, window, cx| this.toggle(id.clone(), window, cx)))
-    .test_support();
-    div()
-        .p(px(10.))
+    // 기존 `.buff-select-action`: 선택됨은 꽉 찬 호박색, 교체는 갈색, 추가는 흐린 회색 (올리면 호박색)
+    let (pick_icon, icon_size, text, bg, line) = if state.selected {
+        (
+            "check",
+            16.,
+            0x271604,
+            rgb(tw::AMBER_500),
+            rgb(tw::AMBER_500),
+        )
+    } else if state.conflicting {
+        (
+            "refresh-cw",
+            14.,
+            0xfde68a,
+            alpha(0x92400e, 0.22),
+            alpha(tw::AMBER_400, 0.34),
+        )
+    } else {
+        (
+            "plus",
+            16.,
+            tw::SLATE_300,
+            alpha(tw::WHITE, 0.035),
+            alpha(tw::WHITE, 0.1),
+        )
+    };
+    let plain = !state.selected && !state.conflicting;
+    let pick = div()
+        .id(sid("pick", i))
+        .flex()
+        .flex_none()
+        .min_w(px(62.))
+        .items_center()
+        .justify_center()
+        .gap(px(5.))
+        .px(px(9.))
         .rounded(px(10.))
         .border_1()
+        .border_color(line)
+        .bg(bg)
+        .cursor_pointer()
+        .text_size(px(11.))
+        .font_weight(FontWeight::BLACK)
+        .text_color(rgb(text))
+        .when(plain, |d| {
+            d.hover(|s| {
+                s.text_color(rgb(tw::AMBER_400))
+                    .border_color(alpha(tw::AMBER_400, 0.38))
+                    .bg(alpha(tw::AMBER_500, 0.1))
+            })
+        })
+        .child(icon(pick_icon, icon_size, text))
+        .child(state.action_label())
+        .on_click(cx.listener(move |this, _, window, cx| this.toggle(id.clone(), window, cx)))
+        .test_support();
+    div()
+        .id(sid("card", i))
+        .p(px(8.))
+        .min_h(px(70.))
+        .rounded(px(14.))
+        .border_1()
         .border_color(border)
-        .bg(if state.selected {
-            alpha(tw::AMBER_400, 0.06)
-        } else {
-            alpha(tw::WHITE, 0.03)
+        .map(|d| {
+            if state.selected {
+                d.bg(linear_gradient(
+                    145.,
+                    linear_color_stop(alpha(tw::AMBER_500, 0.15), 0.),
+                    linear_color_stop(alpha(tw::AMBER_500, 0.06), 1.),
+                ))
+            } else {
+                d.bg(alpha(0x1e233c, 0.4)).hover(|s| {
+                    s.bg(alpha(tw::AMBER_500, 0.05))
+                        .border_color(alpha(tw::AMBER_500, 0.3))
+                })
+            }
         })
         .flex()
         .flex_col()
@@ -235,8 +299,8 @@ fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> Any
         .child(
             div()
                 .flex()
-                .items_center()
-                .gap(px(10.))
+                .items_stretch()
+                .gap(px(8.))
                 .child(main)
                 .child(pick),
         )
@@ -525,17 +589,19 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
         .gap(px(2.))
         .cursor_pointer()
         .on_click(cx.listener(move |this, _, window, cx| this.apply_card(kind.clone(), window, cx)))
+        // 기존 `.preset-card-title-row`: 이름 왼쪽, 배지 오른쪽 끝
         .child(
             div()
                 .flex()
                 .items_center()
+                .justify_between()
                 .gap(px(6.))
                 .child(
                     div()
                         .min_w_0()
                         .truncate()
-                        .text_size(px(13.))
-                        .font_weight(FontWeight::BOLD)
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BLACK)
                         .text_color(rgb(if c.active || strong {
                             tw::AMBER_300
                         } else {
@@ -561,13 +627,21 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
                                     .bg(alpha(0x78350f, 0.22))
                                     .text_color(rgb(tw::AMBER_300))
                             })
-                            .text_size(px(10.))
+                            .text_size(px(9.))
                             .font_weight(FontWeight::BLACK)
                             .child(c.badge.clone()),
                     )
                 }),
         )
-        .child(note(c.meta.clone()))
+        // 기존 `.preset-card-meta`: 10px 굵은 slate-500
+        .child(
+            div()
+                .mt(px(1.))
+                .text_size(px(10.))
+                .font_weight(FontWeight::EXTRA_BOLD)
+                .text_color(rgb(tw::SLATE_500))
+                .child(c.meta.clone()),
+        )
         .test_support();
     let actions = match &c.kind {
         CardKind::User(id) => {
@@ -599,8 +673,10 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
         _ => None,
     };
     div()
-        .p(px(10.))
-        .rounded(px(10.))
+        .pl(px(12.))
+        .pr(px(10.))
+        .py(px(9.))
+        .rounded(px(11.))
         .border_1()
         .border_color(border)
         .bg(if strong {
@@ -608,7 +684,7 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
         } else if c.active {
             alpha(0x78350f, 0.16)
         } else {
-            alpha(tw::WHITE, 0.03)
+            alpha(0x020617, 0.48)
         })
         // 사용 중 카드 왼쪽 3px 호박색 띠 (기존 inset box-shadow)
         .relative()
@@ -923,6 +999,7 @@ pub fn render(
             d.child(crate::chat_log_status::banner())
         })
         .child(header())
+        .children(crate::profile_tools::context_line(cx))
         .child(div().flex_1().min_h_0().flex().child(left).child(right))
         .children(dialog(view, cx))
 }

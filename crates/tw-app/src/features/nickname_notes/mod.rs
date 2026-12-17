@@ -15,7 +15,7 @@ mod view;
 #[cfg(test)]
 mod tests;
 
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::*;
 use tw_core::nickname_notes::{self as rules, NicknameNote};
 
@@ -40,7 +40,7 @@ impl Feature for NicknameNotesFeature {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(320.), px(160.)),
-                size: size(px(420.), px(480.)),
+                size: size(px(420.), px(660.)),
             })),
             titlebar: crate::window_frame::titlebar("닉네임 메모"),
             ..Default::default()
@@ -209,7 +209,7 @@ pub struct NicknameNotesView {
     /// 편집을 연 때의 서버
     pub server: u32,
     pub nickname: Entity<InputState>,
-    pub note: Entity<InputState>,
+    pub note: Entity<TextareaState>,
     pub error: Option<SharedString>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -218,22 +218,24 @@ pub struct NicknameNotesView {
 impl NicknameNotesView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let nickname = cx.new(|cx| InputState::new(window, cx).placeholder("닉네임"));
+        // 기존 `textarea rows=3`: Enter는 줄바꿈, 저장은 닉네임 칸 Enter나 저장 단추
         let note =
-            cx.new(|cx| InputState::new(window, cx).placeholder("거래했던 분, 클럽원 부캐 등"));
+            cx.new(|cx| TextareaState::new(window, cx).placeholder("거래했던 분, 클럽원 부캐 등"));
         let desk = desk(cx);
         let book = book(cx);
         let subscriptions = vec![
-            cx.subscribe_in(&nickname, window, |this, _, e: &InputEvent, _, cx| {
-                if matches!(e, InputEvent::Change) {
-                    this.error = None;
-                    cx.notify();
-                }
-            }),
-            cx.subscribe_in(&note, window, |this, _, e: &InputEvent, window, cx| {
-                if matches!(e, InputEvent::PressEnter { .. }) {
-                    this.save(window, cx);
-                }
-            }),
+            cx.subscribe_in(
+                &nickname,
+                window,
+                |this, _, e: &InputEvent, window, cx| match e {
+                    InputEvent::Change => {
+                        this.error = None;
+                        cx.notify();
+                    }
+                    InputEvent::PressEnter { .. } => this.save(window, cx),
+                    _ => {}
+                },
+            ),
             cx.observe_in(&desk, window, |this, desk, window, cx| {
                 if let Some(r) = desk.update(cx, |d, _| d.pending.take()) {
                     this.apply(r, window, cx);
@@ -252,6 +254,15 @@ impl NicknameNotesView {
         };
         let first = desk.update(cx, |d, _| d.pending.take());
         view.apply(first.unwrap_or(Request::List), window, cx);
+        // 개발용 화면 확인: `TWEAK_DIALOG=edit`면 첫 메모 편집을 연 채로 시작한다.
+        if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("edit") {
+            let (server, all) = notes(cx);
+            let first = rules::for_server(&all, server)
+                .into_iter()
+                .next()
+                .map(|n| n.nickname);
+            view.edit(first, true, window, cx);
+        }
         view
     }
 
@@ -288,12 +299,11 @@ impl NicknameNotesView {
             .update(cx, |s, cx| s.set_value(name, window, cx));
         self.note.update(cx, |s, cx| s.set_value(text, window, cx));
         let fixed = nickname.filter(|n| !n.is_empty());
-        let target = if fixed.is_some() {
-            self.note.clone()
+        if fixed.is_some() {
+            self.note.update(cx, |s, cx| s.focus(window, cx));
         } else {
-            self.nickname.clone()
-        };
-        target.update(cx, |s, cx| s.focus(window, cx));
+            self.nickname.update(cx, |s, cx| s.focus(window, cx));
+        }
         self.mode = Mode::Edit { fixed, from_list };
         self.error = None;
         cx.notify();

@@ -11,7 +11,7 @@ use tw_core::diary_view::{
     timeline_extra,
 };
 
-use super::widgets::{chip, icon, picture, picture_or_icon, with_tooltip};
+use super::widgets::{icon, picture, picture_or_icon, with_tooltip};
 use super::{Detail, DiaryView, Selection};
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
@@ -429,6 +429,10 @@ fn week_cell(view: &DiaryView, w: &CalendarWeek, cx: &mut Context<DiaryView>) ->
 // ---------- 오른쪽 상세 ----------
 
 fn stat(label: &str, value: String, color: u32, extra: Option<String>) -> Div {
+    // 기존: 정수 칸 이름 앞에 경험의 정수 그림
+    let mark = (label == "정수")
+        .then(|| picture("assets/img/경험의정수.png", 12.))
+        .flatten();
     div()
         .flex_1()
         .flex()
@@ -436,15 +440,19 @@ fn stat(label: &str, value: String, color: u32, extra: Option<String>) -> Div {
         .items_center()
         .child(
             div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
+                .children(mark)
                 .child(label.to_string()),
         )
         .child(
             div()
                 .text_size(px(14.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(color))
                 .child(value),
         )
@@ -580,23 +588,31 @@ fn target_picker(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyEle
     } else {
         "조회 범위와 별도로 적용됩니다."
     };
+    // 기존 `.diary-profile-target.diary-profile-compact`: 옅은 카드 안에 이름·고르기 칸·설명
     Some(
         div()
             .flex()
             .flex_col()
-            .gap(px(6.))
+            .gap(px(8.))
+            .p(px(8.))
+            .rounded(px(12.))
+            .bg(alpha(tw::WHITE, 0.03))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.08))
             .child(
                 div()
-                    .text_size(px(11.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(tw::SLATE_400))
-                    .child("새 수동 기록을 저장할 프로필"),
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::SLATE_300))
+                    .child("새 수동 기록을 저장할 프로필")
+                    .child(select.height(30.)),
             )
-            .child(select)
             .child(
                 div()
-                    .text_size(px(11.))
-                    .text_color(rgb(tw::SLATE_500))
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::SLATE_300))
                     .child(hint),
             )
             .into_any_element(),
@@ -632,17 +648,33 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
         .seed_magnitude(cx)
         .map(|n| seed_text(if expense { -n } else { n }))
         .unwrap_or_default();
-    let mode = |id: &'static str,
-                label: &'static str,
-                on: bool,
-                value: bool,
-                cx: &mut Context<DiaryView>| {
-        chip(id, label.to_string(), on, false)
-            .on_click(cx.listener(move |this, _, _, cx| {
+    // 기존 `select#manual-seed-mode` (수익·지출)
+    let mut seed_mode = Select::new("seed-mode")
+        .fill(tw::SLATE_800)
+        .color(tw::ORANGE_500)
+        .height(28.);
+    for (id, label, value) in [
+        ("seed-income", "수익 (+)", false),
+        ("seed-expense", "지출 (-)", true),
+    ] {
+        seed_mode = seed_mode.option(
+            id,
+            label,
+            expense == value,
+            cx.listener(move |this, _, _, cx| {
                 this.seed_expense = value;
                 cx.notify();
-            }))
-            .test_support()
+            }),
+        );
+    }
+    // 기존 입력칸: 검은 40%, slate-700/50 테두리, 둥근 12, 12px 글
+    let field = |input: Input| {
+        input
+            .text_size(px(12.))
+            .h(px(30.))
+            .rounded(px(12.))
+            .bg(alpha(tw::BLACK, 0.4))
+            .border_color(alpha(tw::SLATE_700, 0.5))
     };
     div()
         .flex()
@@ -672,19 +704,20 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                     div()
                         .flex()
                         .gap(px(8.))
+                        .child(div().flex_1().child(
+                            field(Input::new(&view.loot_name)).focus_accent(
+                                &view.loot_name,
+                                alpha(tw::AMBER_500, 0.5),
+                                cx,
+                            ),
+                        ))
                         .child(
-                            div()
-                                .flex_1()
-                                .child(Input::new(&view.loot_name).focus_accent(
-                                    &view.loot_name,
-                                    alpha(tw::AMBER_500, 0.5),
-                                    cx,
-                                )),
-                        )
-                        .child(
-                            div()
-                                .w(px(64.))
-                                .child(Input::new(&view.loot_count).focus_bordered(false)),
+                            div().w(px(48.)).child(
+                                field(Input::new(&view.loot_count))
+                                    .px(px(6.))
+                                    .text_center()
+                                    .focus_bordered(false),
+                            ),
                         )
                         .child(small_button(
                             "loot-add",
@@ -711,30 +744,30 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                         .child(icon("gem", 12., tw::ORANGE_400))
                         .child("SEED 기록 (수동)"),
                 )
+                .child(div().mb(px(6.)).child(seed_mode))
                 .child(
                     div()
-                        .flex()
-                        .gap(px(6.))
-                        .child(mode("seed-income", "수익 (+)", !expense, false, cx))
-                        .child(mode("seed-expense", "지출 (-)", expense, true, cx)),
+                        .mb(px(6.))
+                        .child(field(Input::new(&view.seed_desc)).focus_accent(
+                            &view.seed_desc,
+                            alpha(tw::ORANGE_500, 0.5),
+                            cx,
+                        )),
                 )
-                .child(Input::new(&view.seed_desc).focus_accent(
-                    &view.seed_desc,
-                    alpha(tw::ORANGE_500, 0.5),
-                    cx,
-                ))
                 .child(
                     div()
                         .flex()
                         .gap(px(8.))
                         .child(
-                            div()
-                                .flex_1()
-                                .child(Input::new(&view.seed_amount).focus_accent(
-                                    &view.seed_amount,
-                                    alpha(tw::ORANGE_500, 0.5),
-                                    cx,
-                                )),
+                            div().flex_1().child(
+                                field(Input::new(&view.seed_amount))
+                                    .text_right()
+                                    .focus_accent(
+                                        &view.seed_amount,
+                                        alpha(tw::ORANGE_500, 0.5),
+                                        cx,
+                                    ),
+                            ),
                         )
                         .child(small_button(
                             "seed-add",

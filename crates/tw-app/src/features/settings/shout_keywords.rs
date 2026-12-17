@@ -9,7 +9,7 @@ use tw_core::shout_keywords::{self as rules, KEY};
 
 use super::profile_value::ProfileValue;
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, heading, icon, note};
+use crate::widgets::{button, icon, note};
 
 pub struct ShoutKeywordsEditor {
     value: ProfileValue,
@@ -85,7 +85,11 @@ impl Render for ShoutKeywordsEditor {
             .flex()
             .flex_col()
             .gap(px(10.))
-            .child(heading(super::SHOUT_SECTION));
+            .child(super::section_label(
+                "message-square-more",
+                crate::theme::tw::PURPLE_400,
+                super::SHOUT_SECTION,
+            ));
         if let Some(reason) = self.value.unavailable() {
             return body.child(note(reason));
         }

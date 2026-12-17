@@ -106,11 +106,13 @@ pub mod tw {
     pub const PURPLE_400: u32 = 0xc084fc;
     pub const PURPLE_500: u32 = 0xa855f7;
     pub const PURPLE_600: u32 = 0x9333ea;
+    pub const INDIGO_200: u32 = 0xc7d2fe;
     pub const INDIGO_300: u32 = 0xa5b4fc;
     pub const INDIGO_400: u32 = 0x818cf8;
     pub const INDIGO_500: u32 = 0x6366f1;
     pub const INDIGO_600: u32 = 0x4f46e5;
     pub const ROSE_300: u32 = 0xfda4af;
+    pub const ROSE_600: u32 = 0xe11d48;
     pub const RED_300: u32 = 0xfca5a5;
     pub const RED_400: u32 = 0xf87171;
     pub const RED_500: u32 = 0xef4444;
@@ -121,6 +123,7 @@ pub mod tw {
     pub const EMERALD_100: u32 = 0xd1fae5;
     pub const EMERALD_300: u32 = 0x6ee7b7;
     pub const EMERALD_500: u32 = 0x10b981;
+    pub const EMERALD_600: u32 = 0x059669;
     pub const GREEN_500: u32 = 0x22c55e;
     pub const FUCHSIA_400: u32 = 0xe879f9;
     pub const CYAN_300: u32 = 0x67e8f9;

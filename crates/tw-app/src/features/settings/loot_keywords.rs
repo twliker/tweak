@@ -8,10 +8,11 @@ use serde_json::json;
 use tw_core::loot_keywords::{self as rules, Bulk, KEY};
 
 use super::profile_value::ProfileValue;
+use super::section_label;
 use crate::assets::asset_file;
 use crate::loot_items;
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, heading, icon, note};
+use crate::widgets::{button, icon, note};
 
 pub struct LootKeywordsEditor {
     value: ProfileValue,
@@ -96,26 +97,44 @@ impl LootKeywordsEditor {
             (tw::INDIGO_400, tw::SLATE_300)
         };
         let key = name.to_string();
+        let group: SharedString = format!("loot-row-{}-{}", id.0, id.1).into();
+        let (mark, mark_hover) = if registered {
+            ("x", tw::ROSE_400)
+        } else {
+            ("plus", tw::EMERALD_400)
+        };
+        let hover_text = if registered { tw::ROSE_300 } else { tw::WHITE };
         div()
             .id(id)
+            .group(group.clone())
             .flex()
             .items_center()
             .gap(px(8.))
-            .px(px(10.))
-            .py(px(5.))
+            .px(px(12.))
+            .py(px(6.))
             .rounded(px(8.))
             .cursor_pointer()
             .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
-            .text_color(rgb(text))
+            .text_color(rgb(if registered { tw::SLATE_200 } else { text }))
             .hover(move |s| s.bg(alpha(tint, 0.1)).text_color(rgb(tw::WHITE)))
             .children(image.map(|p| img(p).size(px(20.)).flex_none()))
-            .child(div().flex_1().min_w_0().truncate().child(name.to_string()))
-            .child(icon(
-                if registered { "x" } else { "plus" },
-                13.,
-                tw::SLATE_500,
-            ))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .truncate()
+                    .text_color(rgb(text))
+                    .group_hover(group.clone(), move |s| s.text_color(rgb(hover_text)))
+                    .child(name.to_string()),
+            )
+            // 기존: 줄에 올렸을 때만 보이는 표시 (미등록 +, 등록 ×)
+            .child(
+                div()
+                    .opacity(0.)
+                    .group_hover(group, |s| s.opacity(1.))
+                    .child(icon(mark, 14., mark_hover)),
+            )
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(&key, cx)))
             .test_support()
             .into_any_element()
@@ -128,10 +147,10 @@ fn column(title: String, id: &'static str, side: AnyElement, rows: Vec<AnyElemen
         .min_w_0()
         .flex()
         .flex_col()
-        .gap(px(6.))
+        .gap(px(10.))
         .child(
             div()
-                .h(px(30.))
+                .h(px(24.))
                 .flex()
                 .items_center()
                 .justify_between()
@@ -139,8 +158,9 @@ fn column(title: String, id: &'static str, side: AnyElement, rows: Vec<AnyElemen
                 .child(
                     div()
                         .flex_none()
-                        .text_size(px(12.))
+                        .text_size(px(11.))
                         .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_400))
                         .child(title),
                 )
                 .child(side),
@@ -148,25 +168,90 @@ fn column(title: String, id: &'static str, side: AnyElement, rows: Vec<AnyElemen
         .child(
             div()
                 .id(id)
-                .h(px(280.))
+                .h(px(320.))
                 .overflow_y_scroll()
-                .p(px(6.))
-                .rounded(px(10.))
-                .bg(alpha(tw::SLATE_900, 0.5))
+                .p(px(8.))
+                .rounded(px(16.))
+                .bg(alpha(tw::BLACK, 0.2))
                 .border_1()
-                .border_color(alpha(tw::WHITE, 0.06))
+                .border_color(alpha(tw::WHITE, 0.05))
+                .flex()
+                .flex_col()
+                .gap(px(4.))
                 .children(rows),
         )
 }
 
+/// 기존 대량 단추 (`px-2.5 py-1.5 bg-*-600/30 text-*-300 border-*-500/30 text-xs font-black rounded-lg`)
+fn bulk_button(
+    id: &'static str,
+    label: &'static str,
+    mark: &'static str,
+    base: (u32, u32, u32),
+) -> Stateful<Div> {
+    let (bg, text, line) = base;
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .px(px(10.))
+        .py(px(6.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(alpha(line, 0.3))
+        .bg(alpha(bg, 0.3))
+        .hover(move |s| s.bg(alpha(bg, 0.5)).border_color(alpha(line, 0.5)))
+        .cursor_pointer()
+        .text_size(px(12.))
+        .font_weight(FontWeight::BLACK)
+        .text_color(rgb(text))
+        .child(icon(mark, 12., text))
+        .child(label)
+}
+
 impl Render for LootKeywordsEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Cx) -> impl IntoElement {
-        let body = div()
-            .flex()
-            .flex_col()
-            .gap(px(10.))
-            .child(heading(super::LOOT_SECTION));
-        if let Some(reason) = self.value.unavailable() {
+        let bulk = [
+            (
+                "loot-restore",
+                "기본값 복원",
+                "rotate-ccw",
+                (tw::INDIGO_600, tw::INDIGO_300, tw::INDIGO_500),
+                Bulk::Restore,
+            ),
+            (
+                "loot-add-all",
+                "모두 등록",
+                "circle-plus",
+                (tw::EMERALD_600, tw::EMERALD_300, tw::EMERALD_500),
+                Bulk::AddAll,
+            ),
+            (
+                "loot-clear",
+                "모두 해제",
+                "circle-minus",
+                (tw::ROSE_600, tw::ROSE_300, tw::ROSE_500),
+                Bulk::Clear,
+            ),
+        ]
+        .map(|(id, label, mark, base, bulk)| {
+            bulk_button(id, label, mark, base)
+                .on_click(cx.listener(move |this, _, _, cx| this.ask(Some(bulk), cx)))
+                .test_support()
+        });
+        let unavailable = self.value.unavailable();
+        let body = div().flex().flex_col().gap(px(16.)).child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(section_label("gem", tw::INDIGO_400, super::LOOT_SECTION))
+                .when(unavailable.is_none(), |d| {
+                    d.child(div().flex().gap(px(6.)).children(bulk))
+                }),
+        );
+        if let Some(reason) = unavailable {
             return body.child(note(reason));
         }
         let search = self.search.read(cx).value().to_string();
@@ -187,16 +272,6 @@ impl Render for LootKeywordsEditor {
             .enumerate()
             .map(|(i, n)| self.row(("loot-remove", i), n, true, cx))
             .collect();
-        let bulk = [
-            ("loot-restore", "기본값 복원", Bulk::Restore),
-            ("loot-add-all", "모두 등록", Bulk::AddAll),
-            ("loot-clear", "모두 해제", Bulk::Clear),
-        ]
-        .map(|(id, label, bulk)| {
-            button(id, label, false)
-                .on_click(cx.listener(move |this, _, _, cx| this.ask(Some(bulk), cx)))
-                .test_support()
-        });
         let confirm = self.confirm.map(|bulk| {
             div()
                 .id("loot-confirm")
@@ -222,31 +297,58 @@ impl Render for LootKeywordsEditor {
                 )
                 .test_support()
         });
-        body.child(note(
-            "* 목록 전송 방식: 왼쪽 목록의 아이템을 누르면 모험일지에 등록되고, 오른쪽 목록의 아이템을 누르면 해제됩니다. 등록한 아이템을 얻으면 알림도 보냅니다. 프로필마다 따로 저장합니다.",
-        ))
-        .child(div().flex().gap(px(6.)).children(bulk))
-        .children(confirm)
-        .child(
+        body.children(confirm)
+            .child(
             div()
                 .flex()
-                .gap(px(12.))
+                .gap(px(16.))
+                .pt(px(8.))
+                .border_t_1()
+                .border_color(alpha(tw::WHITE, 0.05))
                 .child(column(
                     format!("미등록 아이템 ({})", cols.unregistered.len()),
                     "loot-unregistered",
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .child(Input::new(&self.search))
+                        .w(px(144.))
+                        .flex_none()
+                        .child(
+                            Input::new(&self.search)
+                                .text_size(px(12.))
+                                .h(px(26.))
+                                .rounded(px(8.))
+                                .bg(alpha(tw::BLACK, 0.4))
+                                .border_color(alpha(tw::WHITE, 0.1)),
+                        )
                         .into_any_element(),
                     left,
                 ))
                 .child(column(
                     format!("등록된 아이템 ({})", cols.registered.len()),
                     "loot-registered",
-                    note("클릭 시 해제").into_any_element(),
+                    div()
+                        .text_size(px(9.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_500))
+                        .child("클릭 시 해제")
+                        .into_any_element(),
                     right,
                 )),
+        )
+        // 기존: 카드 아래 기울인 안내
+        .child(
+            div()
+                .ml(px(4.))
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .italic()
+                .text_color(rgb(tw::SLATE_500))
+                .child(icon("info", 12., tw::INDIGO_400))
+                .child("*")
+                .child(div().text_color(alpha(tw::INDIGO_400, 0.8)).child("목록 전송 방식:"))
+                .child("왼쪽 목록의 아이템을 누르면 모험일지에 등록되고, 오른쪽 목록의 아이템을 누르면 해제됩니다."),
         )
         .when_some(self.error.clone(), |d, e| {
             d.child(

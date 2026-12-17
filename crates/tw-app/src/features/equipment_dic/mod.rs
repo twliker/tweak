@@ -146,7 +146,7 @@ impl EquipmentDicView {
             }),
         ];
         search.update(cx, |s, cx| s.focus(window, cx));
-        Self {
+        let view = Self {
             dict: Dictionary::new(items),
             raw,
             search,
@@ -154,7 +154,12 @@ impl EquipmentDicView {
             message: None,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
+        };
+        // 개발용 화면 확인: `TWEAK_DIALOG=item0`이면 첫 장비를 고른 채로 시작한다.
+        if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("item0") {
+            cx.defer_in(window, |this, _, cx| this.select(0, cx));
         }
+        view
     }
 
     pub fn set_group(&mut self, group: &str, cx: &mut Context<Self>) {

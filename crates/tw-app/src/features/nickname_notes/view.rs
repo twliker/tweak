@@ -1,13 +1,13 @@
 //! 닉네임 메모 창 그리기
 
-use gpui_kit::component::input::Input;
+use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::nickname_notes as rules;
 
 use super::{Mode, NicknameNotesView, notes};
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, heading, note};
+use crate::widgets::{ui_button, ui_button_danger};
 use crate::window_frame::{framed, window_header};
 
 impl NicknameNotesView {
@@ -26,13 +26,13 @@ impl NicknameNotesView {
                     cx.stop_propagation();
                 }
             }))
+            // 기존 `.nickname-note-dialog`: p-6, 짙은 남색 바탕, slate-300 글
             .size_full()
-            .p(px(14.))
-            .bg(rgb(0x0f0e1a))
-            .text_color(rgb(tw::SLATE_200))
+            .p(px(24.))
+            .bg(rgb(0x0f121e))
+            .text_color(rgb(tw::SLATE_300))
             .flex()
             .flex_col()
-            .gap(px(10.))
             .overflow_y_scroll()
             .child(body)
             .into_any_element()
@@ -49,6 +49,37 @@ impl Render for NicknameNotesView {
     }
 }
 
+/// 기존 `.ui-input` (검은 40% 바탕, 흰 12% 테두리, 둥근 12)
+fn ui_field() -> Div {
+    div()
+        .w_full()
+        .px(px(12.))
+        .py(px(10.))
+        .rounded(px(12.))
+        .bg(alpha(tw::BLACK, 0.4))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.12))
+        .text_size(px(14.))
+}
+
+/// 기존 `label` (14px 이름 아래 8px 띄워 칸)
+fn labeled(label: &'static str, child: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .text_size(px(14.))
+        .child(label)
+        .child(child)
+}
+
+fn help(text: impl Into<SharedString>) -> Div {
+    div()
+        .text_size(px(12.))
+        .line_height(px(20.))
+        .child(text.into())
+}
+
 impl NicknameNotesView {
     fn list(&self, cx: &mut Context<Self>) -> Div {
         let (server, all) = notes(cx);
@@ -59,10 +90,12 @@ impl NicknameNotesView {
             .enumerate()
             .map(|(i, n)| {
                 let name = n.nickname.clone();
+                // 기존 `.nickname-note-list-item`
                 div()
                     .id(("note-item", i))
-                    .p(px(10.))
-                    .rounded(px(6.))
+                    .px(px(16.))
+                    .py(px(12.))
+                    .rounded(px(12.))
                     .border_1()
                     .border_color(alpha(tw::WHITE, 0.08))
                     .bg(alpha(tw::WHITE, 0.03))
@@ -73,7 +106,8 @@ impl NicknameNotesView {
                     .gap(px(4.))
                     .child(
                         div()
-                            .font_weight(FontWeight::BOLD)
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::SEMIBOLD)
                             .text_color(rgb(tw::WHITE))
                             .child(n.nickname),
                     )
@@ -84,12 +118,16 @@ impl NicknameNotesView {
                     .test_support()
             })
             .collect();
-        card()
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(16.))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .justify_between()
+                    .gap(px(16.))
                     .child(
                         div()
                             .id("notes-server")
@@ -98,94 +136,128 @@ impl NicknameNotesView {
                             .test_support(),
                     )
                     .child(
-                        button("notes-close", "닫기", false)
+                        ui_button("notes-close", "닫기")
                             .on_click(cx.listener(|_, _, window, _| window.remove_window()))
                             .test_support(),
                     ),
             )
             .child(
-                button("note-add", "메모 추가", true)
+                ui_button("note-add", "메모 추가")
+                    .w_full()
                     .on_click(cx.listener(|this, _, window, cx| this.edit(None, true, window, cx)))
                     .test_support(),
             )
             .when(count == 0, |d| {
                 d.child(
-                    div().id("notes-empty").child(note(
-                        "이 서버에 저장한 메모가 없습니다. 채팅 닉네임을 우클릭하거나 메모 추가를 눌러 보세요.",
-                    ))
-                    .test_support(),
+                    div()
+                        .id("notes-empty")
+                        .child(help(
+                            "이 서버에 저장한 메모가 없습니다. 채팅 닉네임을 우클릭하거나 메모 추가를 눌러 보세요.",
+                        ))
+                        .test_support(),
                 )
             })
-            .children(items)
+            .child(div().flex().flex_col().gap(px(8.)).children(items))
     }
 
     fn editor(&self, fixed: Option<String>, cx: &mut Context<Self>) -> Div {
         let nickname = self.current_nickname(cx);
         let (rank, date, fresh) = crate::eta_levels::info(self.server, nickname.trim(), cx);
         let (info, date) = rules::info_lines(&nickname, rank, date.as_deref(), fresh);
-        let field = |label: &'static str, child: AnyElement| {
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(4.))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(rgb(tw::SLATE_400))
-                        .child(label),
-                )
-                .child(child)
-        };
+        // 기존: 채팅에서 연 닉네임은 읽기 전용 입력칸으로 보인다
         let name_field = match fixed {
-            Some(name) => div()
+            Some(name) => ui_field()
                 .id("note-nickname-fixed")
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::WHITE))
                 .child(name)
                 .test_support()
                 .into_any_element(),
-            None => Input::new(&self.nickname).into_any_element(),
+            None => Input::new(&self.nickname)
+                .text_size(px(14.))
+                .rounded(px(12.))
+                .bg(alpha(tw::BLACK, 0.4))
+                .border_color(alpha(tw::WHITE, 0.12))
+                .h(px(43.))
+                .into_any_element(),
         };
-        card()
+        let danger = ui_button_danger("note-remove", "삭제");
+        let primary = div()
+            .id("note-save")
+            .flex()
+            .items_center()
+            .justify_center()
+            .min_h(px(38.))
+            .px(px(14.))
+            .py(px(8.))
+            .rounded(px(12.))
+            .bg(rgb(tw::PURPLE_600))
+            .hover(|s| s.bg(rgb(tw::PURPLE_500)))
+            .text_size(px(14.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(rgb(tw::WHITE))
+            .cursor_pointer()
+            .child("저장");
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(16.))
             .child(
                 div()
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(heading("닉네임 정보·메모"))
-                    .child(note("개인 메모")),
-            )
-            .child(note(format!(
-                "{} · 내 개인 메모",
-                rules::server_name(self.server)
-            )))
-            .child(field("닉네임", name_field))
-            .child(
-                div()
-                    .p(px(8.))
-                    .rounded(px(6.))
-                    .bg(alpha(tw::WHITE, 0.04))
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.))
+                    .gap(px(16.))
                     .child(
                         div()
-                            .id("note-info")
-                            .text_size(px(12.))
-                            .child(info)
-                            .test_support(),
+                            .text_size(px(18.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::WHITE))
+                            .child("닉네임 정보·메모"),
                     )
                     .child(
                         div()
-                            .id("note-date")
-                            .text_size(px(11.))
-                            .text_color(rgb(tw::SLATE_400))
-                            .child(date)
-                            .test_support(),
+                            .px(px(8.))
+                            .py(px(4.))
+                            .rounded(px(12.))
+                            .bg(alpha(tw::WHITE, 0.03))
+                            .border_1()
+                            .border_color(alpha(tw::WHITE, 0.08))
+                            .text_size(px(12.))
+                            .child("개인 메모"),
                     ),
             )
-            .child(field("메모", Input::new(&self.note).into_any_element()))
-            .child(note(
+            .child(help(format!(
+                "{} · 내 개인 메모",
+                rules::server_name(self.server)
+            )))
+            .child(labeled("닉네임", name_field))
+            // 기존 `.ui-inset`
+            .child(
+                div()
+                    .p(px(16.))
+                    .rounded(px(12.))
+                    .bg(alpha(tw::BLACK, 0.4))
+                    .border_1()
+                    .border_color(alpha(tw::WHITE, 0.08))
+                    .child(
+                        div()
+                            .id("note-info")
+                            .text_size(px(14.))
+                            .child(info)
+                            .test_support(),
+                    )
+                    .child(div().id("note-date").child(help(date)).test_support()),
+            )
+            .child(labeled(
+                "메모",
+                Textarea::new(&self.note)
+                    .text_size(px(14.))
+                    .text_color(rgb(tw::WHITE))
+                    .rounded(px(12.))
+                    .bg(alpha(tw::BLACK, 0.4))
+                    .border_color(alpha(tw::WHITE, 0.12))
+                    .h(px(85.)),
+            ))
+            .child(help(
                 "닉네임 옆에는 짧게 표시하고, 마우스를 올리면 전체 내용을 보여 줍니다.",
             ))
             .when_some(self.error.clone(), |d, e| {
@@ -193,29 +265,32 @@ impl NicknameNotesView {
                     div()
                         .id("note-error")
                         .text_size(px(12.))
-                        .text_color(rgb(0xf87171))
+                        .text_color(rgb(tw::RED_400))
                         .child(e)
                         .test_support(),
                 )
             })
+            // 기존 `.note-actions`: 위 줄, 오른쪽 정렬
             .child(
                 div()
+                    .pt(px(16.))
+                    .border_t_1()
+                    .border_color(alpha(tw::WHITE, 0.08))
                     .flex()
                     .justify_end()
-                    .gap(px(6.))
+                    .gap(px(8.))
                     .child(
-                        button("note-remove", "삭제", false)
-                            .text_color(rgb(0xf87171))
+                        danger
                             .on_click(cx.listener(|this, _, window, cx| this.remove(window, cx)))
                             .test_support(),
                     )
                     .child(
-                        button("note-cancel", "취소", false)
+                        ui_button("note-cancel", "취소")
                             .on_click(cx.listener(|this, _, window, cx| this.cancel(window, cx)))
                             .test_support(),
                     )
                     .child(
-                        button("note-save", "저장", true)
+                        primary
                             .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
                             .test_support(),
                     ),

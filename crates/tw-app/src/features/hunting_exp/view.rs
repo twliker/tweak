@@ -17,6 +17,9 @@ use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, HuntingView>;
 
+/// 기존 숫자 글꼴 `'JetBrains Mono', monospace` — 따로 설치하지 않은 PC에서는 Consolas로 그려진다.
+const MONO: &str = "Consolas";
+
 /// 입력 칸 이름 (`.field-label`)
 fn field_label(text: &'static str) -> Div {
     div()
@@ -130,7 +133,8 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                 .border_color(alpha(tw::TEAL_400, 0.16))
                 .text_center()
                 .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
+                .font_family(MONO)
+                .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(tw::TEAL_300))
                 .child(format!("+{}%", js_locale_digits(d.percent, 3)))
                 .into_any_element()
@@ -343,7 +347,8 @@ fn result_card(label: &'static str, id: &'static str, value: String, color: u32)
             div()
                 .id(id)
                 .text_size(px(15.))
-                .font_weight(FontWeight::BOLD)
+                .font_family(MONO)
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(color))
                 .child(value)
                 .test_support(),
@@ -441,7 +446,11 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
                 ),
         )
         .child(field_label("시간당 처치 수").mt(px(10.)))
-        .child(input_height(tool_input(&view.kills), 42.).rounded(px(10.)))
+        .child(
+            input_height(tool_input(&view.kills), 42.)
+                .rounded(px(10.))
+                .font_family(MONO),
+        )
         .child(
             div()
                 .flex()
@@ -518,7 +527,8 @@ fn results(view: &HuntingView) -> Div {
             div()
                 .id("xp-per-hour-eok")
                 .text_size(px(28.))
-                .font_weight(FontWeight::BOLD)
+                .font_family(MONO)
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::TEAL_300))
                 .child(hunting_exp::format_eok(r.per_hour))
                 .test_support(),
@@ -526,7 +536,9 @@ fn results(view: &HuntingView) -> Div {
         .child(
             div()
                 .id("xp-per-hour")
-                .text_size(px(13.))
+                .text_size(px(11.))
+                .font_family(MONO)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_400))
                 .child(js_locale_digits(r.per_hour, 3))
                 .test_support(),
@@ -569,6 +581,7 @@ fn results(view: &HuntingView) -> Div {
                     div()
                         .id("essence-per-hour")
                         .text_size(px(15.))
+                        .font_family(MONO)
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::AMBER_400))
                         .child(hunting_exp::format_essence(r.essence_per_hour))
@@ -581,7 +594,9 @@ fn results(view: &HuntingView) -> Div {
                 .p(px(8.))
                 .rounded(px(9.))
                 .bg(alpha(tw::SLATE_950, 0.4))
-                .text_size(px(11.))
+                .text_size(px(10.))
+                .font_family(MONO)
+                .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child(hunting_exp::formula(
                     s.ground().map_or(0.0, |g| g.base_xp),

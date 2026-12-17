@@ -171,7 +171,7 @@ fn footer(view: &AbbreviationView, cx: &mut Cx) -> Div {
         .flex()
         .flex_col()
         .gap(px(6.))
-        .pt(px(12.))
+        .pt(px(16.))
         .border_t_1()
         .border_color(alpha(tw::WHITE, 0.05))
         .when_some(view.message.clone(), |d, m| {
@@ -184,11 +184,15 @@ fn footer(view: &AbbreviationView, cx: &mut Cx) -> Div {
                     .test_support(),
             )
         })
+        // 기존 줄은 40% 흐리게, 올리면 또렷하게
         .child(
             div()
+                .id("footer-links")
                 .flex()
                 .items_center()
                 .justify_between()
+                .opacity(0.4)
+                .hover(|s| s.opacity(1.))
                 .child(
                     div()
                         .flex()
@@ -198,7 +202,7 @@ fn footer(view: &AbbreviationView, cx: &mut Cx) -> Div {
                                 .id(("source", i))
                                 .text_size(px(12.))
                                 .font_weight(FontWeight::BOLD)
-                                .text_color(rgb(tw::SLATE_500))
+                                .text_color(rgb(tw::SLATE_400))
                                 .cursor_pointer()
                                 .hover(|s| s.text_color(rgb(tw::BLUE_400)))
                                 .on_click(
@@ -212,7 +216,8 @@ fn footer(view: &AbbreviationView, cx: &mut Cx) -> Div {
                     div()
                         .text_size(px(12.))
                         .italic()
-                        .text_color(rgb(tw::SLATE_600))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(rgb(tw::SLATE_500))
                         .child("Auth: 알롱지, 햄찌"),
                 ),
         )
@@ -224,8 +229,9 @@ pub fn render(view: &mut AbbreviationView, focused: bool, cx: &mut Cx) -> impl I
         .min_h_0()
         .flex()
         .flex_col()
-        .gap(px(16.))
-        .p(px(20.))
+        // 기존 `p-6 space-y-5`
+        .gap(px(20.))
+        .p(px(24.))
         // 기존 `.search-box-inner`: 검은 25% 바탕, 누르면 40%·파란 테두리
         .child(
             dark_input(&view.search, 46.)

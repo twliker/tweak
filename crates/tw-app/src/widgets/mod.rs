@@ -366,6 +366,22 @@ pub fn profile_context_with(
 
 /// 기존 `.ui-button` (보통 크기): 흰 12% 테두리, 옅은 바탕, 14px 600, 올리면 밝아진다.
 pub fn ui_button(id: impl Into<ElementId>, label: &'static str) -> Stateful<Div> {
+    ui_button_base(id, label)
+        .text_color(rgb(tw::SLATE_300))
+        .hover(|s| s.bg(alpha(tw::WHITE, 0.08)).text_color(rgb(tw::WHITE)))
+}
+
+/// 기존 `.ui-button.ui-button-danger` (붉은 글, 올리면 붉은 바탕·테두리)
+pub fn ui_button_danger(id: impl Into<ElementId>, label: &'static str) -> Stateful<Div> {
+    ui_button_base(id, label)
+        .text_color(rgb(tw::RED_400))
+        .hover(|s| {
+            s.bg(alpha(tw::RED_500, 0.1))
+                .border_color(alpha(tw::RED_500, 0.3))
+        })
+}
+
+fn ui_button_base(id: impl Into<ElementId>, label: &'static str) -> Stateful<Div> {
     div()
         .id(id)
         .flex_none()
@@ -381,9 +397,7 @@ pub fn ui_button(id: impl Into<ElementId>, label: &'static str) -> Stateful<Div>
         .bg(alpha(tw::WHITE, 0.03))
         .text_size(px(14.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgb(tw::SLATE_300))
         .cursor_pointer()
-        .hover(|s| s.bg(alpha(tw::WHITE, 0.08)).text_color(rgb(tw::WHITE)))
         .child(label)
 }
 

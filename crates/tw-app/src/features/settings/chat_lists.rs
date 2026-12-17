@@ -225,11 +225,7 @@ impl Render for ChatListsEditor {
             .flex_wrap()
             .gap(px(6.))
             .children(BUILT_IN_TABS.map(|tab| {
-                let label = if tab == "Basic" {
-                    "통합"
-                } else {
-                    tab_label(tab)
-                };
+                let label = tab_label(tab);
                 check(
                     format!("visible-tab-{tab}").into(),
                     label,

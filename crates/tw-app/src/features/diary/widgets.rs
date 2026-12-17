@@ -55,40 +55,6 @@ pub fn heading(icon_name: &str, color: u32, text: &str) -> Div {
         .child(text.to_string())
 }
 
-pub fn chip(
-    id: impl Into<ElementId>,
-    label: String,
-    chosen: bool,
-    disabled: bool,
-) -> Stateful<Div> {
-    div()
-        .id(id)
-        .px(px(10.))
-        .py(px(4.))
-        .rounded(px(8.))
-        .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
-        .border_1()
-        .when(chosen, |d| {
-            d.bg(alpha(tw::TEAL_500, 0.2))
-                .border_color(alpha(tw::TEAL_500, 0.4))
-                .text_color(rgb(tw::TEAL_300))
-        })
-        .when(!chosen, |d| {
-            d.border_color(alpha(tw::SLATE_700, 0.6))
-                .text_color(rgb(if disabled {
-                    tw::SLATE_600
-                } else {
-                    tw::SLATE_400
-                }))
-        })
-        .when(!disabled, |d| {
-            d.cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::SLATE_800, 0.8)))
-        })
-        .child(label)
-}
-
 fn scope_bar(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyElement> {
     if !view.source.as_ref().is_some_and(|s| s.profiles_enabled()) {
         return None;

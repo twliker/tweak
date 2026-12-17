@@ -23,24 +23,60 @@ fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
     SharedString::from(format!("{prefix}-{id}"))
 }
 
+/// 그림 파일의 원래 크기 (한 번 읽은 것은 기억한다)
+fn natural_size(path: &std::path::Path) -> Option<(f32, f32)> {
+    thread_local! {
+        static SIZES: std::cell::RefCell<std::collections::HashMap<std::path::PathBuf, Option<(f32, f32)>>> =
+            Default::default();
+    }
+    SIZES.with_borrow_mut(|m| {
+        *m.entry(path.to_path_buf()).or_insert_with(|| {
+            // 확장자와 실제 형식이 다른 파일이 있어 내용으로 형식을 고른다.
+            image::ImageReader::open(path)
+                .ok()
+                .and_then(|r| r.with_guessed_format().ok())
+                .and_then(|r| r.into_dimensions().ok())
+                .map(|(w, h)| (w as f32, h as f32))
+        })
+    })
+}
+
+/// 기존 `max-w-[N%] max-h-[N%] object-contain`: 칸의 일정 비율 안에 맞추되 원래 크기보다 키우지 않는다.
+fn fitted(path: &std::path::Path, limit: f32) -> (f32, f32) {
+    match natural_size(path) {
+        Some((w, h)) if w > 0. && h > 0. => {
+            let scale = (limit / w).min(limit / h).min(1.);
+            (w * scale, h * scale)
+        }
+        _ => (limit, limit),
+    }
+}
+
 fn picture(image: &str, size: f32, fallback: &str) -> AnyElement {
     let file = (!image.is_empty())
         .then(|| asset_file(&format!("img/equipment/{image}")))
         .flatten();
+    // 상세의 큰 칸은 80%, 목록·비교 칸은 85%
+    let ratio = if size >= 90. { 0.8 } else { 0.85 };
     let inner = match file {
-        Some(path) => img(path)
-            .size(px(size * 0.85))
-            .object_fit(ObjectFit::Contain)
-            .into_any_element(),
+        Some(path) => {
+            let (w, h) = fitted(&path, size * ratio);
+            img(path)
+                .w(px(w))
+                .h(px(h))
+                .object_fit(ObjectFit::Contain)
+                .into_any_element()
+        }
         None => icon(fallback, size * 0.4, tw::SLATE_500).into_any_element(),
     };
+    let big = size >= 90.;
     div()
         .size(px(size))
         .flex_none()
-        .rounded(px(8.))
-        .bg(alpha(tw::BLACK, 0.4))
+        .rounded(px(if big { 12. } else { 8. }))
+        .bg(alpha(tw::BLACK, if big { 0.3 } else { 0.4 }))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::WHITE, if big { 0.1 } else { 0.05 }))
         .flex()
         .items_center()
         .justify_center()
@@ -436,12 +472,13 @@ fn meta_cell(n: usize, label: &str, value: String) -> AnyElement {
         .flex_col()
         .items_center()
         .gap(px(3.))
+        // 기존 `text-[9px] font-extrabold uppercase tracking-wider`
         .child(
             div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
+                .text_size(px(9.))
+                .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(tw::SLATE_500))
-                .child(label.to_string()),
+                .child(label.to_uppercase()),
         )
         .child(
             div()
@@ -451,6 +488,29 @@ fn meta_cell(n: usize, label: &str, value: String) -> AnyElement {
         )
         .test_support()
         .into_any_element()
+}
+
+/// 기존 표 머리 (`bg-white/5 text-xs text-slate-400 font-black`, 칸 `py-3 px-5`)
+fn table_head(cells: [&'static str; 3], label_w: f32) -> Div {
+    let mut row = div()
+        .flex()
+        .bg(alpha(tw::WHITE, 0.05))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.05));
+    for (i, text) in cells.into_iter().enumerate() {
+        row = row.child(
+            div()
+                .when(i == 0, |d| d.w(px(label_w)).flex_none())
+                .when(i > 0, |d| d.flex_1().flex().justify_center())
+                .px(px(20.))
+                .py(px(12.))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_400))
+                .child(text),
+        );
+    }
+    row
 }
 
 fn table_row(cells: Vec<(String, u32)>, label_w: f32, highlight: bool) -> Div {
@@ -567,14 +627,9 @@ fn stats_block(item: &Item) -> Div {
         DetailBody::Stats(rows) => div()
             .flex()
             .flex_col()
-            .child(table_row(
-                vec![
-                    ("능력치".into(), tw::SLATE_500),
-                    ("기본 범위 (최소 - 최대)".into(), tw::SLATE_500),
-                    ("보정/맥스 한계치".into(), tw::SLATE_500),
-                ],
+            .child(table_head(
+                ["능력치", "기본 범위 (최소 - 최대)", "보정/맥스 한계치"],
                 170.,
-                false,
             ))
             .children(rows.into_iter().enumerate().map(|(n, r)| {
                 let (label, value) = if r.special {
