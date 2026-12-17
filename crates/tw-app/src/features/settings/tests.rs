@@ -2041,3 +2041,54 @@ fn save_button_closes_and_guards_pending_entries(cx: &mut TestAppContext) {
             .any(|w| w.window_id() == handle.window_id())
     }));
 }
+
+/// 채팅 로그 › 연결: "인식 시작"은 빈 칸이면 막고, 폴더를 적으면 저장한다. 상태 띠는 로그 파일 수와 최신 파일을 보인다.
+#[gpui_kit::test]
+fn chat_log_start_and_status(cx: &mut TestAppContext) {
+    let s = setup(cx, "log-start");
+    let (handle, view) = open(cx);
+    click(cx, handle, &["group-logs"]);
+    let set = |cx: &mut TestAppContext, text: String| {
+        cx.update_window(handle.into(), |_, window, cx| {
+            view.update(cx, |v, cx| {
+                v.log_path.update(cx, |s, cx| s.set_value(text, window, cx))
+            });
+        })
+        .unwrap();
+    };
+    set(cx, String::new());
+    click(cx, handle, &["log-start"]);
+    assert_eq!(
+        message(cx, &view),
+        Some(("챗로그 폴더를 먼저 선택해주세요.".into(), true))
+    );
+
+    let dir = s._dir.0.join("ChatLog");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("TWChatLog_2026_12_16.html"), "").unwrap();
+    std::fs::write(dir.join("TWChatLog_2026_12_17.html"), "").unwrap();
+    let text = dir.display().to_string();
+    let status = super::log_status(&text, false);
+    assert_eq!(status.tone, super::LogTone::Ok);
+    assert_eq!(
+        status.text,
+        "로그 파일 확인 완료 — 테일즈위버 로그 파일 2개 발견 (최신: TWChatLog_2026_12_17.html)"
+    );
+    set(cx, text.clone());
+    click(cx, handle, &["log-start"]);
+    assert_eq!(
+        message(cx, &view),
+        Some(("챗로그 인식을 시작했습니다.".into(), false))
+    );
+    assert_eq!(device(cx)["chatLogPath"], json!(text));
+    assert!(
+        super::log_status(&text, true)
+            .text
+            .starts_with("정상 연동 완료")
+    );
+    assert_eq!(super::log_status("", true).tone, super::LogTone::Error);
+    assert_eq!(
+        super::log_status(&s._dir.0.join("없음").display().to_string(), true).tone,
+        super::LogTone::Warn
+    );
+}

@@ -75,7 +75,7 @@ fn window_pid(hwnd: HWND) -> u32 {
 }
 
 /// 경로 확인용 조회 권한으로만 연다. 관리자 권한으로 실행된 게임도 일반 권한에서 읽을 수 있다.
-fn process_path(pid: u32) -> Option<String> {
+pub fn process_path(pid: u32) -> Option<String> {
     if pid == 0 {
         return None;
     }

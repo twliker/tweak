@@ -688,37 +688,133 @@ fn browser_home(view: &SettingsView, cx: &mut Cx) -> Div {
         .children(fields)
 }
 
+/// 채팅 로그 › 연결 (기존 "채팅 로그 폴더 경로" 카드와 "채팅 로그가 작동하지 않나요?" 안내).
 fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
     let saved = DeviceSettings::values(cx)
         .get("chatLogPath")
         .and_then(Value::as_str)
-        .map(str::to_string)
-        .filter(|s| !s.trim().is_empty());
-    card()
-        .child(heading(super::LOG_FOLDER_SECTION))
-        .child(note(
-            "테일즈위버 채팅 로그(TWChatLog_*.html)가 쌓이는 폴더입니다. 비워 두면 기본 설치 위치를 읽습니다.",
-        ))
-        .child(Input::new(&view.log_path))
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    // 칸이 비면 TWeak이 읽는 기본 위치를 확인한다.
+    let typed = view.log_path.read(cx).value().trim().to_string();
+    let target = if typed.is_empty() {
+        DEFAULT_LOG_DIR.to_string()
+    } else {
+        typed.clone()
+    };
+    let status = {
+        let mut cache = view.log_status.borrow_mut();
+        match cache.as_ref() {
+            Some((path, status)) if *path == target => status.clone(),
+            _ => {
+                let status = super::log_status(&target, typed == saved);
+                *cache = Some((target.clone(), status.clone()));
+                status
+            }
+        }
+    };
+    let (fg, tone) = match status.tone {
+        super::LogTone::Ok => (tw::EMERALD_300, tw::EMERALD_500),
+        super::LogTone::Warn => (tw::AMBER_300, tw::AMBER_500),
+        super::LogTone::Error => (tw::RED_300, tw::RED_500),
+    };
+    let button_row = div()
+        .flex()
+        .flex_wrap()
+        .gap(px(6.))
+        .child(
+            button("log-find-running", "실행 중인 게임에서 찾기", false)
+                .on_click(cx.listener(|this, _, window, cx| this.find_running_game_log(window, cx)))
+                .test_support(),
+        )
+        .child(
+            button("log-pick-folder", "폴더 선택", false)
+                .on_click(cx.listener(|this, _, window, cx| this.pick_log_folder(window, cx)))
+                .test_support(),
+        )
+        .child(
+            button("log-start", "인식 시작", true)
+                .on_click(cx.listener(|this, _, _, cx| this.start_log_watch(cx)))
+                .test_support(),
+        )
+        .child(
+            button("log-path-default", "기본 위치로", false)
+                .on_click(cx.listener(|this, _, window, cx| this.default_log_path(window, cx)))
+                .test_support(),
+        );
+    let folder = card()
         .child(
             div()
                 .flex()
+                .items_center()
                 .gap(px(6.))
-                .child(
-                    button("log-path-default", "기본 위치로", false)
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.default_log_path(window, cx)),
-                        )
-                        .test_support(),
-                ),
+                .text_size(px(13.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_200))
+                .child(icon("folder-search", 16., tw::PURPLE_400))
+                .child("채팅 로그 폴더 경로"),
         )
+        .child(Input::new(&view.log_path))
+        .child(button_row)
+        .child(note(
+            "* 테일즈위버가 설치된 폴더 내의 ChatLog 폴더를 선택해주세요.",
+        ))
+        .when_some(view.log_find.clone(), |d, text| {
+            d.child(div().id("log-find-result").child(note(text.to_string())))
+        })
         .child(
-            div().id("log-path-current").child(note(format!(
-                "지금 저장된 폴더: {}",
-                saved.unwrap_or_else(|| format!("기본 위치 ({DEFAULT_LOG_DIR})"))
-            ))),
+            div()
+                .id("log-status")
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .p(px(12.))
+                .rounded(px(12.))
+                .bg(alpha(tone, 0.1))
+                .border_1()
+                .border_color(alpha(tone, 0.3))
+                .text_size(px(12.))
+                .text_color(rgb(fg))
+                .child(icon(
+                    if status.tone == super::LogTone::Ok {
+                        "circle-check"
+                    } else {
+                        "circle-alert"
+                    },
+                    14.,
+                    fg,
+                ))
+                .child(div().flex_1().min_w_0().child(status.text)),
+        );
+    let guide = card()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .text_size(px(14.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_200))
+                .child(icon("circle-help", 16., tw::BLUE_400))
+                .child("채팅 로그가 작동하지 않나요?"),
         )
-        .child(note("바꾼 폴더는 다음에 TWeak을 켤 때부터 읽습니다."))
+        .child(note(
+            "테일즈위버 게임 내 [옵션(O) > 게임 > 인터페이스] 탭에서 채팅 로그 항목이 ON으로 설정되어 있어야 실시간 분석이 가능합니다.",
+        ))
+        .children(crate::assets::asset_file("img/chat-log.png").map(|path| {
+            div()
+                .rounded(px(8.))
+                .overflow_hidden()
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.1))
+                .child(img(path).w_full().object_fit(ObjectFit::Contain))
+        }));
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(20.))
+        .child(folder)
+        .child(guide)
 }
 
 /// 단축키 쪽 (기존 `#section-shortcuts`): 제목과 "게임 오버레이 설정으로 이동", 동적 단축키 안내, 동작별 줄, 끝의 도움말.

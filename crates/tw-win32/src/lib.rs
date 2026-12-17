@@ -64,7 +64,7 @@ pub use instance::{InstanceLock, acquire_instance};
 #[cfg(windows)]
 pub use local_time::SystemLocalOffset;
 #[cfg(windows)]
-pub use locator::Win32GameLocator;
+pub use locator::{Win32GameLocator, process_path};
 #[cfg(windows)]
 pub use network::{RegistryTcpSettings, is_elevated, run_elevated};
 #[cfg(windows)]

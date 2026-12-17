@@ -77,6 +77,61 @@ pub const NOTIFICATION_SECTION: &str = "알림 마우스 드래그 위치 설정
 pub const HUD_POSITION_SECTION: &str = "HUD 마우스 드래그 위치 설정";
 pub const TODAY_SECTION: &str = "오늘의 요약 HUD 세부 설정";
 pub const BROWSER_SECTION: &str = "브라우저 기본 설정";
+
+/// 채팅 로그 폴더 상태 띠 (기존 `#settings-chatlog-status-badge`): 문구와 색(초록·주황·빨강).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogStatus {
+    pub text: String,
+    pub tone: LogTone,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LogTone {
+    Ok,
+    Warn,
+    Error,
+}
+
+/// 폴더 상태를 기존 문구로 (`validateSettingsChatLogPath`). `saved`는 저장된 폴더와 같은지.
+pub fn log_status(dir: &str, saved: bool) -> LogStatus {
+    use crate::chat_log_status::{FolderCheck, check_folder};
+    if dir.trim().is_empty() {
+        return LogStatus {
+            text: "로그 폴더가 설정되지 않았습니다. [폴더 선택]을 눌러주세요.".into(),
+            tone: LogTone::Error,
+        };
+    }
+    let path = std::path::Path::new(dir.trim());
+    match check_folder(path) {
+        FolderCheck::Found(n) => {
+            let latest = std::fs::read_dir(path)
+                .ok()
+                .and_then(|entries| {
+                    entries
+                        .flatten()
+                        .map(|e| e.file_name().to_string_lossy().into_owned())
+                        .filter(|n| n.starts_with("TWChatLog_") && n.ends_with(".html"))
+                        .max()
+                })
+                .unwrap_or_else(|| "확인됨".into());
+            LogStatus {
+                text: format!(
+                    "{} — 테일즈위버 로그 파일 {n}개 발견 (최신: {latest})",
+                    if saved {
+                        "정상 연동 완료"
+                    } else {
+                        "로그 파일 확인 완료"
+                    }
+                ),
+                tone: LogTone::Ok,
+            }
+        }
+        FolderCheck::Problem(text) => LogStatus {
+            text,
+            tone: LogTone::Warn,
+        },
+    }
+}
 pub const SHARE_SECTION: &str = "선택한 설정 공유";
 /// 소리 묶음 (설정 표의 묶음 이름)
 pub const SOUND_SECTION: &str = "기능별 음량";
@@ -126,6 +181,10 @@ pub struct SettingsView {
     /// 지금 프로필 (읽지 못했으면 오류 문구)
     pub profile: Result<Option<ProfileSettings>, String>,
     pub log_path: Entity<InputState>,
+    /// "실행 중인 게임에서 찾기" 결과 문구
+    pub log_find: Option<SharedString>,
+    /// 마지막으로 확인한 폴더와 그 상태 (그릴 때마다 폴더를 읽지 않게)
+    pub log_status: std::cell::RefCell<Option<(String, LogStatus)>>,
     /// 브라우저 오버레이 홈 주소
     pub home_url: Entity<InputState>,
     /// 게임 종료 안내 문구
@@ -396,6 +455,8 @@ impl SettingsView {
             source: settings_source::source(cx),
             profile: Ok(None),
             log_path,
+            log_find: None,
+            log_status: Default::default(),
             home_url,
             exit_message,
             restore_candidate: None,
@@ -678,14 +739,76 @@ impl SettingsView {
         } else {
             DeviceSettings::set(cx, "chatLogPath", Some(Value::String(text)))
         };
+        let ok = result.is_ok();
         self.message = Some(match result {
-            Ok(()) => (
-                "채팅 로그 폴더를 저장했습니다. 다음에 TWeak을 켤 때부터 이 폴더를 읽습니다."
-                    .into(),
-                false,
-            ),
+            Ok(()) => ("채팅 로그 폴더를 저장했습니다.".into(), false),
             Err(e) => (e.into(), true),
         });
+        if ok {
+            // 기존처럼 저장하면 바로 새 폴더를 읽는다.
+            crate::recording::apply_chat_log_dir(cx);
+        }
+        cx.notify();
+    }
+
+    /// "인식 시작" (기존 `applyAndStartChatLog`): 적은 폴더를 저장하고 바로 읽기 시작한다.
+    pub fn start_log_watch(&mut self, cx: &mut Context<Self>) {
+        if self.log_path.read(cx).value().trim().is_empty() {
+            self.message = Some(("챗로그 폴더를 먼저 선택해주세요.".into(), true));
+            cx.notify();
+            return;
+        }
+        self.save_log_path(cx);
+        if self.message.as_ref().is_some_and(|(_, error)| !error) {
+            self.message = Some(("챗로그 인식을 시작했습니다.".into(), false));
+        }
+        cx.notify();
+    }
+
+    /// "폴더 선택" (기존 `selectLogFolder`): 고른 폴더를 칸에 넣는다. 저장은 "인식 시작"·"저장 및 적용"으로.
+    pub fn pick_log_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("채팅 로그 폴더 선택".into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(dir) = paths.into_iter().next() else {
+                return;
+            };
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.log_path.update(cx, |s, cx| {
+                    s.set_value(dir.display().to_string(), window, cx)
+                });
+                this.log_find = None;
+                cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// "실행 중인 게임에서 찾기" (기존 `findRunningGameLogFolder`): 게임 프로세스 경로에서 ChatLog를 찾아 칸에 넣는다.
+    pub fn find_running_game_log(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let exe = cx
+            .try_global::<crate::game_model::GameModelHandle>()
+            .and_then(|h| h.0.read(cx).game.map(|g| g.pid))
+            .and_then(tw_win32::process_path);
+        let found = tw_core::running_game_path::locate(exe.as_deref(), |p| p.is_dir());
+        let mut text = String::new();
+        if let Some(install) = &found.install_path {
+            text.push_str(&format!("설치 경로: {}\n", install.display()));
+        }
+        text.push_str(found.message);
+        if let Some(dir) = found.chat_log_path {
+            self.log_path.update(cx, |s, cx| {
+                s.set_value(dir.display().to_string(), window, cx)
+            });
+        }
+        self.log_find = Some(text.into());
         cx.notify();
     }
 

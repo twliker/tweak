@@ -342,7 +342,8 @@ fn hud_settings(values: &serde_json::Map<String, Value>) -> HudSettings {
 
 /// 채팅 로그 폴더·게임 프로세스 확인.
 struct Host {
-    dir: Option<PathBuf>,
+    /// 지금 읽는 채팅 로그 폴더 ([`apply_chat_log_dir`]가 바꾼다)
+    dir: Rc<RefCell<Option<PathBuf>>>,
     /// 이 PC 설정 폴더 (자동 삭제 일수를 그때그때 읽는다)
     data_dir: PathBuf,
     started: Instant,
@@ -351,7 +352,7 @@ struct Host {
 }
 impl ChatLogHost for Host {
     fn chat_log_dir(&self) -> Option<PathBuf> {
-        self.dir.clone()
+        self.dir.borrow().clone()
     }
     /// 앱을 켤 때와 날짜가 바뀔 때 부른다. 그때의 설정을 읽는다.
     fn auto_delete_days(&self) -> i64 {
@@ -418,7 +419,7 @@ pub fn auto_delete_days(path: Option<&Value>, days: Option<&Value>) -> i64 {
         .map_or(0, |d| (d.trunc() as i64).clamp(0, 3650))
 }
 
-/// 채팅 로그 폴더: 기기 설정의 `chatLogPath`, 없으면 기본 설치 위치. 바꾸면 다음에 켤 때 적용한다.
+/// 채팅 로그 폴더: 기기 설정의 `chatLogPath`, 없으면 기본 설치 위치. 바꾸면 [`apply_chat_log_dir`]로 바로 적용한다.
 fn chat_log_dir(data_dir: &Path) -> Option<PathBuf> {
     let config = tw_store::device_config::DeviceConfig::open(data_dir);
     let chosen = config
@@ -430,6 +431,8 @@ fn chat_log_dir(data_dir: &Path) -> Option<PathBuf> {
 }
 
 pub struct Engine {
+    /// 데이터 폴더와 지금 읽는 채팅 로그 폴더
+    log_dir: (PathBuf, Rc<RefCell<Option<PathBuf>>>),
     /// 이번 주기에 알람 이력을 남겼는지 ([`publish_alarm_changes`]가 창에 알린다)
     alarm_added: Cell<bool>,
     pub rec: ProfileRecording<'static>,
@@ -682,12 +685,13 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         local,
     );
     let game_pid: Rc<Cell<Option<u32>>> = Rc::default();
+    let log_dir = Rc::new(RefCell::new(chat_log_dir(data_dir)));
     let live = LiveChat::new(
         store,
         consumers,
         triggers,
         Rc::new(Host {
-            dir: chat_log_dir(data_dir),
+            dir: log_dir.clone(),
             data_dir: data_dir.to_path_buf(),
             started: Instant::now(),
             game_pid: game_pid.clone(),
@@ -699,6 +703,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
     );
     rec.set_input(Some(live.clone()));
     let mut engine = Engine {
+        log_dir: (data_dir.to_path_buf(), log_dir),
         rec,
         checklist: checklist_for_summary,
         live,
@@ -864,6 +869,31 @@ pub fn current_session_id(cx: &mut App) -> Option<String> {
         return None;
     }
     with_engine(cx, |e| e.rec.service.current_session_id().map(String::from)).flatten()
+}
+
+/// 저장한 채팅 로그 폴더를 바로 읽는다 (기존 설정 저장 직후 `applyConfiguredPath`·"인식 시작").
+/// 이전 파일의 완성 줄을 확정하고 새 폴더의 오늘 로그를 감시한다. 엔진이 없으면 아무것도 하지 않는다.
+pub fn apply_chat_log_dir(cx: &mut App) {
+    if !cx.has_global::<EngineHandle>() {
+        return;
+    }
+    let dir = with_engine(cx, |engine| {
+        let dir = chat_log_dir(&engine.log_dir.0);
+        *engine.log_dir.1.borrow_mut() = dir.clone();
+        let Engine { rec, live, .. } = engine;
+        live.with_env(&mut rec.service, |m, env, ids| {
+            m.apply_configured_path(env, ids)
+        });
+        dir
+    });
+    if let Some(dir) = dir
+        && let Some(model) = cx.try_global::<RecordingModelHandle>().map(|h| h.0.clone())
+    {
+        model.update(cx, |m, cx| {
+            m.chat_log_dir = dir;
+            cx.notify();
+        });
+    }
 }
 
 /// 엔진으로 동작을 한다. 엔진이 없거나 다른 동작 중이면 `None`.
