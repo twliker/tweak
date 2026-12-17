@@ -837,7 +837,7 @@ fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
                                 .bg(alpha(tw::BLACK, 0.4))
                                 .border_1()
                                 .border_color(if capturing {
-                                    rgb(tw::PURPLE_500).into()
+                                    rgb(tw::PURPLE_500)
                                 } else {
                                     alpha(tw::WHITE, 0.1)
                                 })
