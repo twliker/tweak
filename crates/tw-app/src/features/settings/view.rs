@@ -141,6 +141,7 @@ fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<A
         Card::ChatLists(_) => view.chat_lists.clone().into_any_element(),
         Card::LogFolder => paint(chat_log(view, cx)).into_any_element(),
         Card::SupplyPads => paint(supply_pads(view, cx)).into_any_element(),
+        Card::HudComponents => paint(hud_components(view, cx)).into_any_element(),
         Card::GameGimmicks => paint(game_gimmicks(view, cx)).into_any_element(),
         Card::QuestPosition => paint(card())
             .child(view.quest_position.clone())
@@ -636,6 +637,122 @@ fn sound_control(
 }
 
 /// 에토스 화살표 미리보기 (기존 "화면 미리보기")
+/// 오버레이 HUD 컴포넌트 목록 (기존): 위젯마다 설명과 "단축키"·"상세 설정" 바로가기, 끝에 발굴지 현황 HUD 켜기.
+fn hud_components(view: &SettingsView, cx: &mut Cx) -> Div {
+    #[derive(Clone, Copy)]
+    enum Detail {
+        None,
+        Page(&'static str),
+        Jump(super::Jump),
+        Open(crate::feature::FeatureId),
+    }
+    let items: [(&str, &str, &str, u32, &'static str, Detail); 5] = [
+        (
+            "timer",
+            "스톱워치 타이머 HUD",
+            "클리어 타임 측정 (단축키: Ctrl+Shift+S)",
+            tw::AMBER_400,
+            "shortcut-tools",
+            Detail::None,
+        ),
+        (
+            "notebook-tabs",
+            "오늘의 요약 HUD",
+            "일일 획득 SEED/ELSO/아이템/숙제 현황",
+            tw::PURPLE_400,
+            "shortcut-hud",
+            Detail::Page("today-summary"),
+        ),
+        (
+            "trending-up",
+            "실시간 경험치(XP) HUD",
+            "HUD 표시·위치와 경험의 정수 알림을 이 기능 창에서 관리",
+            tw::EMERALD_400,
+            "shortcut-tools",
+            Detail::Jump(super::Jump::XpHud),
+        ),
+        (
+            "gem",
+            "어벤던로드 위젯",
+            "지역별 횟수, 실시간 마정석 수익 HUD",
+            tw::CYAN_400,
+            "shortcut-hud",
+            Detail::Open(crate::features::magic_stone::ID),
+        ),
+        (
+            "zap",
+            "지능형 버프 HUD",
+            "도핑 버프 잔여 시간 원형 링 모니터링",
+            tw::RED_400,
+            "shortcut-hud",
+            Detail::Jump(super::Jump::BuffTimer),
+        ),
+    ];
+    let digsite = schema::FIELDS
+        .iter()
+        .find(|f| f.key == "digsiteHudEnabled")
+        .expect("발굴지 항목");
+    let mut list = div().flex().flex_col().gap(px(8.));
+    for (i, (glyph, title, detail, color, shortcut_page, more)) in items.into_iter().enumerate() {
+        list = list.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .p(px(12.))
+                .rounded(px(12.))
+                .bg(alpha(tw::BLACK, 0.2))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(icon(glyph, 18., color))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(tw::SLATE_200))
+                                .child(title),
+                        )
+                        .child(note(detail)),
+                )
+                .child(
+                    button(("hud-item-shortcut", i), "단축키", false)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if let Some(place) = super::pages::find(shortcut_page) {
+                                this.select_page(place, cx);
+                            }
+                        }))
+                        .test_support(),
+                )
+                .when(!matches!(more, Detail::None), |d| {
+                    d.child(
+                        button(("hud-item-detail", i), "상세 설정", false)
+                            .on_click(cx.listener(move |this, _, _, cx| match more {
+                                Detail::None => {}
+                                Detail::Page(id) => {
+                                    if let Some(place) = super::pages::find(id) {
+                                        this.select_page(place, cx);
+                                    }
+                                }
+                                Detail::Jump(j) => this.jump(j, cx),
+                                Detail::Open(id) => this.open_feature(id, cx),
+                            }))
+                            .test_support(),
+                    )
+                }),
+        );
+    }
+    card()
+        .p(px(24.))
+        .gap(px(10.))
+        .child(heading(super::HUD_LIST_SECTION))
+        .child(list)
+        .child(field_row(view, digsite, cx))
+}
+
 /// 보급품 발판 안내 (기존 `data-ui-accent="homework"` 카드): 켜기와 발판 순서 예시.
 fn supply_pads(view: &SettingsView, cx: &mut Cx) -> Div {
     let field = schema::FIELDS

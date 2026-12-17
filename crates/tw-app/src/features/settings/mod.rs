@@ -78,6 +78,7 @@ pub const NOTIFICATION_SECTION: &str = "알림 마우스 드래그 위치 설정
 pub const HUD_POSITION_SECTION: &str = "HUD 마우스 드래그 위치 설정";
 pub const TODAY_SECTION: &str = "오늘의 요약 HUD 세부 설정";
 pub const BROWSER_SECTION: &str = "브라우저 기본 설정";
+pub const HUD_LIST_SECTION: &str = "오버레이 HUD 컴포넌트 목록";
 
 /// 채팅 로그 폴더 상태 띠 (기존 `#settings-chatlog-status-badge`): 문구와 색(초록·주황·빨강).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -724,7 +725,7 @@ impl SettingsView {
         self.place.1.blocks.iter().flat_map(|b| match b {
             Block::Fields(section) => schema::fields(section).collect::<Vec<_>>(),
             // 표 항목을 카드 안에 그리는 묶음
-            Block::Card(c @ (Card::SupplyPads | Card::GameGimmicks)) => c
+            Block::Card(c @ (Card::SupplyPads | Card::GameGimmicks | Card::HudComponents)) => c
                 .section()
                 .map(|s| schema::fields(s).collect())
                 .unwrap_or_default(),

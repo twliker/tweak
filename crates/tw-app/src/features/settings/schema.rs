@@ -305,7 +305,7 @@ pub const FIELDS: &[Field] = &[
         Device,
         true,
         "HUD 컴포넌트 단축키 뱃지 표시",
-        "스톱워치, 어벤던로드, 오늘의 요약, 버프 타이머 등 각 HUD 위젯에 제어 단축키(C+S+S 등) 미니 뱃지를 표시합니다.",
+        "스톱워치, 경험치, 어벤던로드, 오늘의 요약, 버프 타이머 등 각 HUD 위젯에 제어 단축키(C+S+S 등) 미니 뱃지를 표시합니다.",
     ),
     // HUD — 경험치
     toggle(
@@ -443,7 +443,7 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        "필드 HUD",
+        super::HUD_LIST_SECTION,
         "digsiteHudEnabled",
         Profile,
         true,

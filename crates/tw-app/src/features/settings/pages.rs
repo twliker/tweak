@@ -30,6 +30,7 @@ pub enum Card {
     ChatLists(ListsPart),
     LogFolder,
     SupplyPads,
+    HudComponents,
     GameGimmicks,
     QuestPosition,
     Shortcuts,
@@ -103,6 +104,7 @@ impl Card {
             Card::HudPosition => HUD_POSITION_SECTION,
             Card::TodaySummary => TODAY_SECTION,
             Card::SupplyPads => super::game_alarms::SUPPLY_SECTION,
+            Card::HudComponents => super::HUD_LIST_SECTION,
             Card::GameGimmicks => super::game_alarms::GIMMICK_SECTION,
             Card::QuestPosition => super::game_alarms::QUEST_SECTION,
             Card::BrowserHome => super::BROWSER_SECTION,
@@ -194,7 +196,11 @@ pub static GROUPS: &[Group] = &[
         "HUD",
         "monitor-dot",
         &[
-            page("hud-widgets", "위젯 표시", &[F("HUD 표시"), F("필드 HUD")]),
+            page(
+                "hud-widgets",
+                "위젯 표시",
+                &[F("HUD 표시"), C(Card::HudComponents), F("필드 HUD")],
+            ),
             page(
                 "hud-position",
                 "HUD 위치",
