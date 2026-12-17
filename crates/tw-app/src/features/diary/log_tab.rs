@@ -15,6 +15,7 @@ use super::widgets::{chip, icon, picture, picture_or_icon, with_tooltip};
 use super::{Detail, DiaryView, Selection};
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
+use crate::widgets::FocusAccent as _;
 use crate::widgets::Select;
 
 /// 달력 칸에 접어 두고 보이는 득템 수 (기존 높이 58px ≈ 3줄)
@@ -671,8 +672,20 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                     div()
                         .flex()
                         .gap(px(8.))
-                        .child(div().flex_1().child(Input::new(&view.loot_name)))
-                        .child(div().w(px(64.)).child(Input::new(&view.loot_count)))
+                        .child(
+                            div()
+                                .flex_1()
+                                .child(Input::new(&view.loot_name).focus_accent(
+                                    &view.loot_name,
+                                    alpha(tw::AMBER_500, 0.5),
+                                    cx,
+                                )),
+                        )
+                        .child(
+                            div()
+                                .w(px(64.))
+                                .child(Input::new(&view.loot_count).focus_bordered(false)),
+                        )
                         .child(small_button(
                             "loot-add",
                             "추가".into(),
@@ -705,12 +718,24 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                         .child(mode("seed-income", "수익 (+)", !expense, false, cx))
                         .child(mode("seed-expense", "지출 (-)", expense, true, cx)),
                 )
-                .child(Input::new(&view.seed_desc))
+                .child(Input::new(&view.seed_desc).focus_accent(
+                    &view.seed_desc,
+                    alpha(tw::ORANGE_500, 0.5),
+                    cx,
+                ))
                 .child(
                     div()
                         .flex()
                         .gap(px(8.))
-                        .child(div().flex_1().child(Input::new(&view.seed_amount)))
+                        .child(
+                            div()
+                                .flex_1()
+                                .child(Input::new(&view.seed_amount).focus_accent(
+                                    &view.seed_amount,
+                                    alpha(tw::ORANGE_500, 0.5),
+                                    cx,
+                                )),
+                        )
                         .child(small_button(
                             "seed-add",
                             "추가".into(),

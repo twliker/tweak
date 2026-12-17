@@ -218,7 +218,7 @@ fn footer(view: &AbbreviationView, cx: &mut Cx) -> Div {
         )
 }
 
-pub fn render(view: &mut AbbreviationView, cx: &mut Cx) -> impl IntoElement + use<> {
+pub fn render(view: &mut AbbreviationView, focused: bool, cx: &mut Cx) -> impl IntoElement + use<> {
     let body = div()
         .flex_1()
         .min_h_0()
@@ -226,10 +226,22 @@ pub fn render(view: &mut AbbreviationView, cx: &mut Cx) -> impl IntoElement + us
         .flex_col()
         .gap(px(16.))
         .p(px(20.))
+        // 기존 `.search-box-inner`: 검은 25% 바탕, 누르면 40%·파란 테두리
         .child(
             dark_input(&view.search, 46.)
                 .text_size(px(14.))
-                .prefix(icon("search", 16., tw::SLATE_500)),
+                .focus_bordered(false)
+                .bg(alpha(tw::BLACK, if focused { 0.4 } else { 0.25 }))
+                .border_color(if focused {
+                    rgb(tw::BLUE_500)
+                } else {
+                    alpha(tw::WHITE, 0.05)
+                })
+                .prefix(icon(
+                    "search",
+                    16.,
+                    if focused { tw::BLUE_400 } else { tw::SLATE_500 },
+                )),
         )
         .child(chips(view, cx))
         .child(results(view))

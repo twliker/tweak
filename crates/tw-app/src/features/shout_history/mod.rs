@@ -211,7 +211,8 @@ impl ShoutHistoryView {
 }
 
 impl Render for ShoutHistoryView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::widgets::note_focus(window, cx);
         view::render(self, cx)
     }
 }

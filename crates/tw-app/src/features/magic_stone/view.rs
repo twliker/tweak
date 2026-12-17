@@ -11,6 +11,7 @@ use crate::assets::asset_file;
 use crate::features::field_rows as rows;
 use crate::recording::{RecordingModel, now_ms};
 use crate::theme::{alpha, tw};
+use crate::widgets::FocusAccent as _;
 use crate::widgets::{Select, button, card, icon, input_height, note, switch};
 use crate::window_frame::{WindowHeader, framed, header_button, window_header};
 
@@ -112,7 +113,7 @@ fn action(id: &'static str, name: &str, label: &'static str, color: u32) -> Stat
 
 /// 오버레이 위치 한 줄: `Left [  px] Bottom [  px] [적용]` (원본 그대로)
 fn position_row(view: &MagicStoneView, cx: &mut Cx) -> Div {
-    let field = |label: &'static str, state: &Entity<InputState>| {
+    let field = |label: &'static str, state: &Entity<InputState>, cx: &App| {
         div()
             .flex()
             .items_center()
@@ -139,7 +140,8 @@ fn position_row(view: &MagicStoneView, cx: &mut Cx) -> Div {
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::SLATE_500))
                                 .child("px"),
-                        ),
+                        )
+                        .focus_accent(state, alpha(tw::AMBER_500, 0.5), cx),
                     26.,
                 )),
             )
@@ -148,8 +150,8 @@ fn position_row(view: &MagicStoneView, cx: &mut Cx) -> Div {
         .flex()
         .items_center()
         .gap(px(12.))
-        .child(field("Left", &view.pos_left))
-        .child(field("Bottom", &view.pos_bottom))
+        .child(field("Left", &view.pos_left, cx))
+        .child(field("Bottom", &view.pos_bottom, cx))
         .child(
             action("apply-pos", "check", "적용", tw::AMBER_300)
                 .on_click(cx.listener(|this, _, _, cx| this.apply_position(cx)))

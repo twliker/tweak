@@ -113,7 +113,9 @@ impl AbbreviationView {
 }
 
 impl Render for AbbreviationView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        view::render(self, cx)
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::widgets::note_focus(window, cx);
+        let focused = self.search.read(cx).focus_handle(cx).is_focused(window);
+        view::render(self, focused, cx)
     }
 }

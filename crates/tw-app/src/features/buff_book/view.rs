@@ -9,6 +9,7 @@ use tw_store::buff_book::{CardKind, CreationMode, PresetCard};
 use super::{BuffBookView, Modal};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
+use crate::widgets::FocusAccent as _;
 use crate::widgets::{button, card, icon, note};
 use crate::window_frame::{WindowHeader, window_header};
 
@@ -404,7 +405,7 @@ fn left_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                         .items_center()
                         .gap(px(6.))
                         .child(icon("search", 14., tw::SLATE_500))
-                        .child(div().flex_1().child(Input::new(&view.search))),
+                        .child(div().flex_1().child(Input::new(&view.search).focus_accent(&view.search, alpha(tw::AMBER_500, 0.5), cx))),
                 )
                 .child(
                     div()
@@ -589,32 +590,33 @@ fn footer(view: &BuffBookView, cx: &mut Cx) -> AnyElement {
                 .test_support()
         }))
         .when(f.fields, |d| {
-            d.child(Input::new(&view.name)).child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap(px(6.))
-                    .child(
-                        button("cancel-edit", f.cancel_label.clone(), false)
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.cancel_editing(window, cx)),
-                            )
-                            .test_support(),
-                    )
-                    .child(
-                        action(
-                            "save-preset".into(),
-                            None,
-                            f.save_label.clone(),
-                            tw::VIOLET_300,
-                            can_save,
+            d.child(Input::new(&view.name).focus_accent(&view.name, alpha(tw::AMBER_500, 0.6), cx))
+                .child(
+                    div()
+                        .flex()
+                        .justify_end()
+                        .gap(px(6.))
+                        .child(
+                            button("cancel-edit", f.cancel_label.clone(), false)
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.cancel_editing(window, cx)
+                                }))
+                                .test_support(),
                         )
-                        .when(can_save, |d| {
-                            d.on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
-                        })
-                        .test_support(),
-                    ),
-            )
+                        .child(
+                            action(
+                                "save-preset".into(),
+                                None,
+                                f.save_label.clone(),
+                                tw::VIOLET_300,
+                                can_save,
+                            )
+                            .when(can_save, |d| {
+                                d.on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
+                            })
+                            .test_support(),
+                        ),
+                )
         })
         .test_support()
         .into_any_element()

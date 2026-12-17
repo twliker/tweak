@@ -714,6 +714,7 @@ pub fn kst() -> Rc<dyn LocalOffset> {
 
 impl Render for DiaryView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::widgets::note_focus(window, cx);
         widgets::render_root(self, window, cx)
     }
 }

@@ -33,6 +33,8 @@ pub const CONTEXT_MS: i64 = 5 * 60 * 1000;
 pub const HISTORY_HOURS: i64 = 24;
 pub const ALARM_TITLE: &str = "지정 단어 알림";
 pub const GUIDE: &str = "테일즈위버 인게임 [옵션 > 게임 > 인터페이스]에서 채팅 로그 항목이 ON으로 설정되어야 실시간 감지가 가능합니다.";
+/// 안내 글에서 굵게 보이는 부분 (기존 `<b>`)
+pub const GUIDE_BOLD: [&str; 3] = ["[옵션 > 게임 > 인터페이스]", "채팅 로그", "ON"];
 pub const NO_KEYWORDS: &str = "등록된 키워드가 없습니다.";
 pub const NO_HISTORY: &str = "알림 감지 이력이 없습니다.";
 pub const NO_CONTEXT: &str = "저장된 대화 맥락이 없습니다.";

@@ -343,3 +343,42 @@ pub fn profile_context(
             .into_any_element(),
     )
 }
+
+thread_local! {
+    /// 지금 그리는 창에서 초점을 가진 칸 ([`note_focus`]가 그 창을 그리기 시작할 때 적는다)
+    static FOCUSED: std::cell::RefCell<Option<gpui_kit::FocusHandle>> = const { std::cell::RefCell::new(None) };
+}
+
+/// 창을 그리기 시작할 때 부른다. 이어서 만드는 [`FocusAccent`] 칸이 초점을 가졌는지 안다.
+pub fn note_focus(window: &gpui_kit::Window, cx: &gpui_kit::App) {
+    let focused = window.focused(cx);
+    FOCUSED.with(|f| *f.borrow_mut() = focused);
+}
+
+/// 기존 창마다 다른 입력 칸 초점 테두리 색 (`focus:border-…`). 공통 보라 테두리 대신 이 색을 쓴다.
+pub trait FocusAccent {
+    fn focus_accent(
+        self,
+        state: &gpui_kit::Entity<gpui_kit::component::input::InputState>,
+        color: impl Into<gpui_kit::Hsla>,
+        cx: &gpui_kit::App,
+    ) -> Self;
+}
+
+impl FocusAccent for gpui_kit::component::input::Input {
+    fn focus_accent(
+        self,
+        state: &gpui_kit::Entity<gpui_kit::component::input::InputState>,
+        color: impl Into<gpui_kit::Hsla>,
+        cx: &gpui_kit::App,
+    ) -> Self {
+        let handle = state.read(cx).focus_handle(cx);
+        let focused = FOCUSED.with(|f| f.borrow().as_ref() == Some(&handle));
+        let input = self.focus_bordered(false);
+        if focused {
+            input.border_color(color.into())
+        } else {
+            input
+        }
+    }
+}

@@ -229,6 +229,7 @@ impl super::monitor_prefs::PrefsHost for TradeView {
 
 impl Render for TradeView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::widgets::note_focus(window, cx);
         view::render(self, window, cx)
     }
 }

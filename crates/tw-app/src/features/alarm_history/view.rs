@@ -12,15 +12,42 @@ use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, AlarmHistoryView>;
 
+/// 기존 `.history-tool` 강조색 (분홍)
+const ACCENT: u32 = tw::PINK_400;
+
+/// 기존 `.history-entry[data-kind]` 색
+fn kind_color(kind: &str) -> u32 {
+    match kind {
+        "boss" => tw::RED_400,
+        "custom" => ACCENT,
+        "word" => 0x38bdf8,
+        "wave" => 0xa78bfa,
+        "buff" => tw::ORANGE_500,
+        _ => tw::SLATE_400,
+    }
+}
+
+/// 기존 `.tool-symbol` (색 10% 바탕, 22% 테두리)
+fn symbol(glyph: &str, color: u32) -> Div {
+    div()
+        .flex_none()
+        .size(px(32.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(10.))
+        .border_1()
+        .border_color(alpha(color, 0.22))
+        .bg(alpha(color, 0.1))
+        .child(icon(glyph, 18., color))
+}
+
 fn header() -> WindowHeader {
-    window_header("history", tw::WHITE, tw::SLATE_400, "알림 기록").sub("최근 200건까지 표시")
+    window_header("history", ACCENT, ACCENT, "알림 기록").sub("최근 200건까지 표시")
 }
 
 fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
-    let mut filter = Select::new("filter")
-        .color(tw::AMBER_500)
-        .width(150.)
-        .height(32.);
+    let mut filter = Select::new("filter").color(ACCENT).width(150.).height(32.);
     for (value, label) in FILTERS {
         filter = filter.option(
             SharedString::from(format!("filter-{value}")),
@@ -34,8 +61,12 @@ fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
         .flex()
         .items_center()
         .gap(px(8.))
-        .px(px(16.))
-        .py(px(10.))
+        .px(px(18.))
+        .py(px(12.))
+        .bg(alpha(tw::WHITE, 0.03))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .child(icon("list-filter", 16., ACCENT))
         .child(filter)
         .child(div().flex_1())
         .child(
@@ -44,9 +75,9 @@ fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
                 .px(px(8.))
                 .py(px(3.))
                 .rounded(px(8.))
-                .bg(alpha(tw::WHITE, 0.06))
+                .bg(alpha(ACCENT, 0.09))
                 .text_size(px(12.))
-                .text_color(rgb(tw::SLATE_300))
+                .text_color(rgb(ACCENT))
                 .child(count_text(view.items.len()))
                 .test_support(),
         )
@@ -78,28 +109,31 @@ fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
 }
 
 fn entry(index: usize, item: &AlarmItem) -> impl IntoElement + use<> {
-    let (_, label, icon_name) = kind_of(&item.kind);
+    let (key, label, icon_name) = kind_of(&item.kind);
+    let color = kind_color(key);
     let local = crate::recording::local();
     div()
         .id(("entry", index))
         .flex()
-        .gap(px(10.))
+        .gap(px(12.))
         .p(px(12.))
         .rounded(px(12.))
-        .bg(alpha(tw::SLATE_800, 0.4))
+        .bg(alpha(tw::WHITE, 0.03))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::WHITE, 0.08))
+        .border_l_2()
+        // 왼쪽 띠만 종류 색 (기존 border-left 55%)
         .child(
             div()
-                .flex_none()
-                .size(px(30.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .bg(alpha(tw::AMBER_400, 0.1))
-                .child(icon(icon_name, 15., tw::AMBER_400)),
+                .absolute()
+                .left(px(-2.))
+                .top_0()
+                .bottom_0()
+                .w(px(2.))
+                .bg(alpha(color, 0.55)),
         )
+        .relative()
+        .child(symbol(icon_name, color))
         .child(
             div()
                 .flex_1()
@@ -116,6 +150,7 @@ fn entry(index: usize, item: &AlarmItem) -> impl IntoElement + use<> {
                             div()
                                 .text_size(px(12.))
                                 .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(color))
                                 .child(label),
                         )
                         .child(
@@ -127,8 +162,10 @@ fn entry(index: usize, item: &AlarmItem) -> impl IntoElement + use<> {
                 )
                 .child(
                     div()
-                        .text_size(px(12.))
-                        .text_color(rgb(tw::SLATE_300))
+                        .mt(px(1.))
+                        .text_size(px(14.))
+                        .text_color(rgb(tw::WHITE))
+                        .whitespace_normal()
                         .child(item.message.clone()),
                 )
                 .when(item.missed, |d| {
@@ -152,14 +189,19 @@ fn empty(view: &AlarmHistoryView, cx: &mut Cx) -> impl IntoElement + use<> {
         .flex()
         .flex_col()
         .items_center()
-        .gap(px(10.))
-        .py(px(60.))
-        .child(icon("bell-off", 32., tw::SLATE_600))
+        .gap(px(8.))
+        .px(px(12.))
+        .py(px(20.))
+        .rounded(px(12.))
+        .bg(alpha(tw::WHITE, 0.03))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .child(symbol("bell-off", ACCENT))
         .child(
             div()
-                .text_size(px(13.))
+                .text_size(px(14.))
                 .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_400))
+                .text_color(rgb(tw::WHITE))
                 .child(text),
         )
         .when(show_all, |d| {
@@ -252,8 +294,8 @@ pub fn render(
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
-        .px(px(16.))
-        .pb(px(16.))
+        .px(px(18.))
+        .py(px(16.))
         .flex()
         .flex_col()
         .gap(px(8.))

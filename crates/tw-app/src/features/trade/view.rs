@@ -7,6 +7,7 @@ use tw_core::trade::{NO_POSTS, NO_RESULTS, SERVERS, TradePost, filter, server_na
 use super::TradeView;
 use crate::theme::{alpha, tw};
 use crate::trade_board::TradeBoard;
+use crate::widgets::FocusAccent as _;
 use crate::widgets::{dark_input, icon};
 use crate::window_frame::{WindowHeader, header_badge, header_button, window_header};
 
@@ -316,7 +317,11 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
                     .test_support(),
             )
         })
-        .child(dark_input(&view.query_input, 34.).prefix(icon("search", 14., tw::SLATE_500)))
+        .child(
+            dark_input(&view.query_input, 34.)
+                .prefix(icon("search", 14., tw::SLATE_500))
+                .focus_accent(&view.query_input, rgb(tw::EMERALD_500), cx),
+        )
         .child(
             div()
                 .flex()

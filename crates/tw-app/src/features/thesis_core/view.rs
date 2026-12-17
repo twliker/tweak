@@ -9,6 +9,7 @@ use tw_core::tools::thesis_core::{self as core, Currency, Display, Region, STATE
 use super::ThesisCoreView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
+use crate::widgets::FocusAccent as _;
 use crate::widgets::{Select, icon, input_height, note, tool_input};
 use crate::window_frame::{framed, window_header};
 
@@ -85,7 +86,7 @@ fn labeled(label: &'static str, body: impl IntoElement) -> Div {
         .child(body)
 }
 
-fn number(state: &Entity<InputState>, w: f32) -> Div {
+fn number(state: &Entity<InputState>, w: f32, cx: &App) -> Div {
     div().w(px(w)).child(
         input_height(tool_input(state).small(), 24.)
             .text_size(px(12.))
@@ -93,7 +94,8 @@ fn number(state: &Entity<InputState>, w: f32) -> Div {
             .bg(alpha(0x000000, 0.4))
             .border_color(alpha(tw::SLATE_700, 0.8))
             .text_color(rgb(tw::CYAN_400))
-            .text_right(),
+            .text_right()
+            .focus_accent(state, rgb(tw::CYAN_500), cx),
     )
 }
 
@@ -179,7 +181,7 @@ fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
                 .on_click(cx.listener(|this, _, window, cx| this.set_discount(0, window, cx)))
                 .test_support(),
         )
-        .child(number(&view.discount, 56.))
+        .child(number(&view.discount, 56., cx))
         .child(caption("%"));
     let column = || {
         control_card()
@@ -381,7 +383,7 @@ fn effects(d: &Display) -> Div {
         )
 }
 
-fn costs(view: &ThesisCoreView, d: &Display) -> Div {
+fn costs(view: &ThesisCoreView, d: &Display, cx: &App) -> Div {
     let line = |img_rel: &str, label: &'static str, id: &'static str, text: String| {
         div()
             .flex()
@@ -404,7 +406,7 @@ fn costs(view: &ThesisCoreView, d: &Display) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(4.))
-                .child(number(state, 80.))
+                .child(number(state, 80., cx))
                 .child(caption(unit).text_color(rgb(tw::SLATE_500))),
         )
         .flex_1()
@@ -640,7 +642,7 @@ pub fn render(view: &mut ThesisCoreView, _window: &mut Window, cx: &mut Cx) -> i
             )
         })
         .child(effects(&d))
-        .child(costs(view, &d))
+        .child(costs(view, &d, cx))
         .child(details(&d));
     framed(
         window_header("cpu", tw::CYAN_500, tw::CYAN_400, "테시스 코어 계산기")

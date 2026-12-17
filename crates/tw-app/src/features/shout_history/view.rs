@@ -6,6 +6,7 @@ use tw_core::shout_history::{COPIED, KINDS, NOTICE, Shout, empty_text, highlight
 
 use super::ShoutHistoryView;
 use crate::theme::{alpha, tw};
+use crate::widgets::FocusAccent as _;
 use crate::widgets::{dark_input, icon};
 use crate::window_frame::{WindowHeader, header_button, window_header};
 
@@ -29,7 +30,7 @@ fn header(cx: &mut Cx) -> WindowHeader {
     )
 }
 
-fn search_bar(view: &ShoutHistoryView) -> Div {
+fn search_bar(view: &ShoutHistoryView, cx: &App) -> Div {
     div()
         .flex()
         .flex_col()
@@ -50,7 +51,11 @@ fn search_bar(view: &ShoutHistoryView) -> Div {
                 .child(icon("info", 12., tw::SKY_400))
                 .child(NOTICE),
         )
-        .child(dark_input(&view.search, 38.).prefix(icon("search", 16., tw::SLATE_500)))
+        .child(
+            dark_input(&view.search, 38.)
+                .prefix(icon("search", 16., tw::SLATE_500))
+                .focus_accent(&view.search, rgb(0x0ea5e9), cx),
+        )
 }
 
 fn kind_filters(view: &ShoutHistoryView, cx: &mut Cx) -> Div {
@@ -241,7 +246,7 @@ pub fn render(view: &mut ShoutHistoryView, cx: &mut Cx) -> impl IntoElement + us
         .when(!view.chat_log_ok, |d| {
             d.child(crate::chat_log_status::banner())
         })
-        .child(search_bar(view))
+        .child(search_bar(view, cx))
         .child(kind_filters(view, cx))
         .child(list)
         .when(view.toast, |d| {

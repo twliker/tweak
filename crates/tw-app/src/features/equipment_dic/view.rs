@@ -10,6 +10,7 @@ use tw_core::tools::equipment_dic::{self as core, DetailBody, Item, NO_STATS, Pa
 use super::EquipmentDicView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
+use crate::widgets::FocusAccent as _;
 use crate::widgets::{dark_input, icon};
 use crate::window_frame::{WindowHeader, window_header};
 
@@ -190,7 +191,11 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                 .flex_col()
                 .gap(px(4.))
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_dropdown(cx)))
-                .child(Input::new(&view.sub_search))
+                .child(Input::new(&view.sub_search).focus_accent(
+                    &view.sub_search,
+                    rgb(tw::PINK_500),
+                    cx,
+                ))
                 .child(
                     div()
                         .id("sub-options")
@@ -325,7 +330,8 @@ fn left_pane(view: &EquipmentDicView, visible: Vec<usize>, cx: &mut Cx) -> Div {
         .child(
             dark_input(&view.search, 46.)
                 .text_size(px(14.))
-                .prefix(icon("search", 16., tw::PINK_400)),
+                .prefix(icon("search", 16., tw::PINK_400))
+                .focus_accent(&view.search, rgb(tw::PINK_400), cx),
         )
         .child(group_chips(view, cx))
         .children(sub_dropdown(view, cx))

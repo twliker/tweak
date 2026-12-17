@@ -84,7 +84,18 @@ fn guide() -> Div {
                             div()
                                 .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_500))
-                                .child(GUIDE),
+                                .child(StyledText::new(GUIDE).with_highlights(
+                                    tw_core::word_alarm::GUIDE_BOLD.iter().filter_map(|b| {
+                                        let start = GUIDE.find(b)?;
+                                        Some((
+                                            start..start + b.len(),
+                                            HighlightStyle {
+                                                font_weight: Some(FontWeight::BOLD),
+                                                ..Default::default()
+                                            },
+                                        ))
+                                    }),
+                                )),
                         ),
                 ),
         )
