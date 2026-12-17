@@ -258,7 +258,7 @@ fn profile_settings_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
         handle,
         &[
             "group-game",
-            "toggle-supplyHelperEnabled",
+            "toggle-digsiteHudEnabled",
             "inc-abandonedAutoHideMinutes",
         ],
     );
@@ -279,7 +279,7 @@ fn profile_settings_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
         &[
             "group-app",
             "group-game",
-            "toggle-supplyHelperEnabled",
+            "toggle-digsiteHudEnabled",
             "inc-abandonedAutoHideMinutes",
             "inc-abandonedAutoHideMinutes",
         ],
@@ -287,11 +287,7 @@ fn profile_settings_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
     assert_eq!(
         *s.fake.saved.borrow(),
         vec![
-            (
-                "p1".into(),
-                "supplyHelperEnabled".into(),
-                Some(json!(false))
-            ),
+            ("p1".into(), "digsiteHudEnabled".into(), Some(json!(false))),
             (
                 "p1".into(),
                 "abandonedAutoHideMinutes".into(),
@@ -314,7 +310,7 @@ fn profile_settings_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
     click(cx, handle, &["reset-tab"]);
     let saved = s.fake.saved.borrow();
     assert!(saved.iter().all(|(_, _, v)| v.is_none()));
-    assert!(saved.iter().any(|(_, k, _)| k == "supplyHelperEnabled"));
+    assert!(saved.iter().any(|(_, k, _)| k == "digsiteHudEnabled"));
 }
 
 #[gpui_kit::test]
@@ -480,7 +476,7 @@ fn shortcuts_open_and_highlight(cx: &mut TestAppContext) {
     click(cx, handle, &["group-alerts", "shortcut-gimmick"]);
     view.read_with(cx, |v, _| {
         assert_eq!(v.place.0.id, "alerts");
-        assert_eq!(v.flash_section, Some("필드 알림"));
+        assert_eq!(v.flash_section, Some(super::game_alarms::GIMMICK_SECTION));
     });
 }
 

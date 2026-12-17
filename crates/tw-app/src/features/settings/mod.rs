@@ -27,6 +27,7 @@ pub mod chat_lists;
 pub mod chat_look;
 mod cloud;
 mod fast_ping;
+pub mod game_alarms;
 mod history_sync;
 mod hud_position;
 mod launcher_menus;
@@ -221,6 +222,10 @@ pub struct SettingsView {
     pub history_sync: Entity<history_sync::HistorySyncCard>,
     pub cloud: Entity<cloud::CloudSyncCard>,
     pub today: Entity<today_summary::TodaySummaryEditor>,
+    /// 도전과제 완료 알림 자리
+    pub quest_position: Entity<game_alarms::QuestPositionEditor>,
+    /// 접어 둔 기믹 묶음
+    pub collapsed: std::collections::HashSet<&'static str>,
     slots: Entity<quick_slots::QuickSlotsEditor>,
     /// 빠른 검색 칸
     pub search: Entity<InputState>,
@@ -345,7 +350,7 @@ pub const SHORTCUTS: [Shortcut; 8] = [
         color: crate::theme::tw::ROSE_400,
         title: "게임 진행 알림",
         detail: "보스 기믹·어벤던로드·도전과제 등 알림음 변경",
-        jump: Jump::Section("필드 알림"),
+        jump: Jump::Section(game_alarms::GIMMICK_SECTION),
     },
     Shortcut {
         key: "discord",
@@ -410,6 +415,7 @@ impl SettingsView {
         let history_sync = cx.new(history_sync::HistorySyncCard::new);
         let cloud = cx.new(cloud::CloudSyncCard::new);
         let today = cx.new(|cx| today_summary::TodaySummaryEditor::new(window, cx));
+        let quest_position = cx.new(|cx| game_alarms::QuestPositionEditor::new(window, cx));
         let notifications = crate::notification_edit::EditBoard::global(cx);
         let huds = crate::hud_edit::HudBoard::global(cx);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("설정 검색..."));
@@ -490,6 +496,8 @@ impl SettingsView {
             history_sync,
             cloud,
             today,
+            quest_position,
+            collapsed: Default::default(),
             slots: cx.new(|cx| quick_slots::QuickSlotsEditor::new(window, cx)),
             search,
             _subscriptions: subscriptions,
@@ -715,6 +723,11 @@ impl SettingsView {
     pub fn page_fields(&self) -> impl Iterator<Item = &'static Field> + use<> {
         self.place.1.blocks.iter().flat_map(|b| match b {
             Block::Fields(section) => schema::fields(section).collect::<Vec<_>>(),
+            // 표 항목을 카드 안에 그리는 묶음
+            Block::Card(c @ (Card::SupplyPads | Card::GameGimmicks)) => c
+                .section()
+                .map(|s| schema::fields(s).collect())
+                .unwrap_or_default(),
             Block::Card(_) => Vec::new(),
         })
     }

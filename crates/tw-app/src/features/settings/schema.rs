@@ -138,10 +138,10 @@ const fn volume(section: &'static str, key: &'static str, label: &'static str) -
 
 /// 에토스 화살표 색 (기존 `ethosAlertColor`)
 pub const ETHOS_COLOR_CHOICES: &[(&str, &str)] = &[
-    ("magenta", "핫 핑크 / 마젠타"),
-    ("yellow", "네온 옐로우"),
-    ("cyan", "네온 시안"),
-    ("red", "퓨어 레드"),
+    ("magenta", "핫 핑크 / 마젠타 (황토색 맵 최고 대비)"),
+    ("yellow", "네온 옐로우 / 형광 (이펙트 관통)"),
+    ("cyan", "네온 시안 (클래식 블루)"),
+    ("red", "퓨어 레드 (강렬한 경보)"),
 ];
 
 use Scope::{Device, Profile};
@@ -451,16 +451,16 @@ pub const FIELDS: &[Field] = &[
         "입장 후 5분 동안 보상과 포탈 방문 현황 표시",
     ),
     toggle(
-        "필드 HUD",
+        super::game_alarms::SUPPLY_SECTION,
         "supplyHelperEnabled",
         Profile,
         true,
-        "보급품 발판 안내",
-        "입장 안내 후 암호가 나오면 게임 화면에 10초간 표시합니다. 성공·실패하면 바로 사라집니다. 다른 기믹과 같은 게임 진행 알림 위치를 사용합니다.",
+        "암호 감지 시 밟을 색상과 순서 표시",
+        "",
     ),
     // 알림
     toggle(
-        "필드 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "abandonedAlertEnabled",
         Profile,
         true,
@@ -468,15 +468,19 @@ pub const FIELDS: &[Field] = &[
         "어벤던로드 지역 도전이 10회에 도달하면 카드와 효과음을 출력합니다. 효과음만 끄려면 알림음을 '사용 안 함'으로 고르세요.",
     ),
     sound(
-        "필드 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "abandonedAlertSound",
         "orb.mp3",
         "abandonedAlertVolume",
         "어벤던로드 알림음",
     ),
-    volume("필드 알림", "abandonedAlertVolume", "어벤던로드 알림 음량"),
+    volume(
+        super::game_alarms::GIMMICK_SECTION,
+        "abandonedAlertVolume",
+        "어벤던로드 알림 음량",
+    ),
     toggle(
-        "필드 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "specialMonsterAlertEnabled",
         Profile,
         true,
@@ -484,19 +488,19 @@ pub const FIELDS: &[Field] = &[
         "공허의 영역 필드에 특별 몬스터 출현 감지 시 카드와 효과음을 출력합니다.",
     ),
     sound(
-        "필드 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "specialMonsterAlertSound",
         "orb.mp3",
         "specialMonsterAlertVolume",
         "특별 몬스터 알림음",
     ),
     volume(
-        "필드 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "specialMonsterAlertVolume",
         "특별 몬스터 알림 음량",
     ),
     toggle(
-        "필드 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "golgothaAlertEnabled",
         Profile,
         true,
@@ -504,16 +508,20 @@ pub const FIELDS: &[Field] = &[
         "골고다의 협곡에서 강력한 적 출현 감지 시 카드와 효과음을 출력합니다.",
     ),
     sound(
-        "필드 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "golgothaAlertSound",
         "orb.mp3",
         "golgothaAlertVolume",
         "골고다 알림음",
     ),
-    volume("필드 알림", "golgothaAlertVolume", "골고다 알림 음량"),
+    volume(
+        super::game_alarms::GIMMICK_SECTION,
+        "golgothaAlertVolume",
+        "골고다 알림 음량",
+    ),
     // 알림 — 콘텐츠
     toggle(
-        "콘텐츠 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "waveMonsterWarningEnabled",
         Profile,
         true,
@@ -521,19 +529,19 @@ pub const FIELDS: &[Field] = &[
         "잔존 몬스터 안내 문구 감지 시 화면 경고와 효과음을 표시합니다.",
     ),
     sound(
-        "콘텐츠 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "waveMonsterWarningSound",
         "orb.mp3",
         "waveMonsterWarningVolume",
         "웨이브 알림음",
     ),
     volume(
-        "콘텐츠 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "waveMonsterWarningVolume",
         "웨이브 알림 음량",
     ),
     toggle(
-        "콘텐츠 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "questCompleteAlertEnabled",
         Profile,
         true,
@@ -541,19 +549,19 @@ pub const FIELDS: &[Field] = &[
         "대장간·골고다·공허 목표 완료 시 카드와 효과음을 표시합니다.",
     ),
     sound(
-        "콘텐츠 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "questCompleteAlertSound",
         "orb.mp3",
         "questCompleteAlertVolume",
         "도전과제 알림음",
     ),
     volume(
-        "콘텐츠 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "questCompleteAlertVolume",
         "도전과제 알림 음량",
     ),
     toggle(
-        "콘텐츠 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "abyssTreasureAlertEnabled",
         Profile,
         true,
@@ -561,19 +569,19 @@ pub const FIELDS: &[Field] = &[
         "완료 카드와 3분 후 퇴장 안내에 사용할 효과음을 설정합니다.",
     ),
     sound(
-        "콘텐츠 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "abyssTreasureAlertSound",
         "orb.mp3",
         "abyssTreasureAlertVolume",
         "보물창고 알림음",
     ),
     volume(
-        "콘텐츠 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "abyssTreasureAlertVolume",
         "보물창고 알림 음량",
     ),
     toggle(
-        "콘텐츠 알림",
+        super::game_alarms::GIMMICK_SECTION,
         "pittaHillAlertEnabled",
         Profile,
         true,
@@ -582,7 +590,7 @@ pub const FIELDS: &[Field] = &[
     ),
     // 알림 — 보스 기믹
     toggle(
-        "보스 기믹",
+        super::game_alarms::GIMMICK_SECTION,
         "ethosAlertEnabled",
         Profile,
         true,
@@ -590,16 +598,20 @@ pub const FIELDS: &[Field] = &[
         "에토스의 대사를 인식하여 피해야 할 방향(8방향 화살표)을 오버레이 중앙에 표시합니다.",
     ),
     sound(
-        "보스 기믹",
+        super::game_alarms::GIMMICK_SECTION,
         "ethosAlertSound",
         "에코스_기믹_알림.mp3",
         "ethosAlertVolume",
         "에토스 알림음",
     ),
-    volume("보스 기믹", "ethosAlertVolume", "에토스 알림 음량"),
+    volume(
+        super::game_alarms::GIMMICK_SECTION,
+        "ethosAlertVolume",
+        "에토스 알림 음량",
+    ),
     Field {
         key: "ethosAlertColor",
-        section: "보스 기믹",
+        section: super::game_alarms::GIMMICK_SECTION,
         label: "에토스 화살표 색상 테마",
         help: "마젠타는 황토색 맵에서, 옐로우는 이펙트 위에서 잘 보입니다.",
         scope: Device,
@@ -610,7 +622,7 @@ pub const FIELDS: &[Field] = &[
     },
     Field {
         key: "ethosAlertSize",
-        section: "보스 기믹",
+        section: super::game_alarms::GIMMICK_SECTION,
         label: "에토스 화살표 크기",
         help: "",
         scope: Device,
@@ -624,7 +636,7 @@ pub const FIELDS: &[Field] = &[
     },
     Field {
         key: "ethosAlertRadius",
-        section: "보스 기믹",
+        section: super::game_alarms::GIMMICK_SECTION,
         label: "에토스 화살표 표시 거리",
         help: "게임 화면 가운데에서 화살표까지의 거리입니다.",
         scope: Device,
@@ -637,7 +649,7 @@ pub const FIELDS: &[Field] = &[
         },
     },
     toggle(
-        "보스 기믹",
+        super::game_alarms::GIMMICK_SECTION,
         "ethosAlertShowText",
         Device,
         true,
@@ -645,7 +657,7 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        "보스 기믹",
+        super::game_alarms::GIMMICK_SECTION,
         "abyssApostleAlertEnabled",
         Profile,
         true,
@@ -653,22 +665,26 @@ pub const FIELDS: &[Field] = &[
         "제2사도의 반사 대사를 인식하여 공격 반사 패턴 경고를 화면 중앙에 알립니다.",
     ),
     sound(
-        "보스 기믹",
+        super::game_alarms::GIMMICK_SECTION,
         "abyssApostleStartSound",
         "제2사도_반사_패턴_시작.mp3",
         "abyssApostleVolume",
         "제2사도 반사 시작 알림음",
     ),
     sound(
-        "보스 기믹",
+        super::game_alarms::GIMMICK_SECTION,
         "abyssApostleEndSound",
         "제2사도_반사_패턴_종료.mp3",
         "abyssApostleVolume",
         "제2사도 반사 종료 알림음",
     ),
-    volume("보스 기믹", "abyssApostleVolume", "제2사도 알림 음량"),
+    volume(
+        super::game_alarms::GIMMICK_SECTION,
+        "abyssApostleVolume",
+        "제2사도 알림 음량",
+    ),
     toggle(
-        "보스 기믹",
+        super::game_alarms::GIMMICK_SECTION,
         "lokagosAlertEnabled",
         Profile,
         true,
@@ -676,13 +692,17 @@ pub const FIELDS: &[Field] = &[
         "로카고스의 대사를 인식하여 안전/회피 구역 색상을 화면 중앙 및 테두리에 표시합니다.",
     ),
     sound(
-        "보스 기믹",
+        super::game_alarms::GIMMICK_SECTION,
         "lokagosAlertSound",
         "로카고스_기믹_알림.mp3",
         "lokagosAlertVolume",
         "로카고스 알림음",
     ),
-    volume("보스 기믹", "lokagosAlertVolume", "로카고스 알림 음량"),
+    volume(
+        super::game_alarms::GIMMICK_SECTION,
+        "lokagosAlertVolume",
+        "로카고스 알림 음량",
+    ),
     // 채팅
     toggle(
         "외치기 종류별 표시",

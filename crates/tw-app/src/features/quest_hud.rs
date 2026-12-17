@@ -18,7 +18,7 @@ use crate::theme::alpha;
 
 pub const ID: FeatureId = FeatureId("quest-hud");
 const WIDTH: f32 = 240.;
-const HEIGHT: f32 = 80.;
+pub const HEIGHT: f32 = 80.;
 /// 도전과제 시간 (기존 `duration || 1200000`)
 const DURATION_MS: i64 = 1_200_000;
 

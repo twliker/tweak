@@ -140,7 +140,11 @@ fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<A
         Card::ChatLook(_) => view.chat_look.clone().into_any_element(),
         Card::ChatLists(_) => view.chat_lists.clone().into_any_element(),
         Card::LogFolder => paint(chat_log(view, cx)).into_any_element(),
-        Card::EthosPreview => ethos_preview(cx).into_any_element(),
+        Card::SupplyPads => paint(supply_pads(view, cx)).into_any_element(),
+        Card::GameGimmicks => paint(game_gimmicks(view, cx)).into_any_element(),
+        Card::QuestPosition => paint(card())
+            .child(view.quest_position.clone())
+            .into_any_element(),
         Card::Shortcuts => shortcuts(cx).into_any_element(),
         Card::Loot => paint(card()).child(view.loot.clone()).into_any_element(),
         Card::Shout => paint(card()).child(view.shout.clone()).into_any_element(),
@@ -632,19 +636,133 @@ fn sound_control(
 }
 
 /// 에토스 화살표 미리보기 (기존 "화면 미리보기")
-fn ethos_preview(cx: &mut Cx) -> Div {
+/// 보급품 발판 안내 (기존 `data-ui-accent="homework"` 카드): 켜기와 발판 순서 예시.
+fn supply_pads(view: &SettingsView, cx: &mut Cx) -> Div {
+    let field = schema::FIELDS
+        .iter()
+        .find(|f| f.key == "supplyHelperEnabled")
+        .expect("보급품 항목");
+    let pad = |name: &'static str, label: &'static str| {
+        div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(4.))
+            .text_size(px(11.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_300))
+            .children(
+                crate::assets::asset_file(&format!("img/supply-pads/{name}.png"))
+                    .map(|p| img(p).w(px(68.)).h(px(44.))),
+            )
+            .child(label)
+    };
+    let arrow = || div().text_color(rgb(tw::SLATE_500)).child("→");
     card()
-        .child(heading("에토스 화면 미리보기"))
-        .child(note(
-            "지금 색·크기·거리로 게임 화면 가운데에 \"번개\"(12시) 화살표를 5초 보입니다. 게임이 켜져 있어야 보입니다.",
-        ))
+        .p(px(24.))
+        .gap(px(10.))
+        .child(heading(super::game_alarms::SUPPLY_SECTION))
+        .child(field_row(view, field, cx))
         .child(
-            div().flex().child(
-                button("preview-ethos", "화면 미리보기", true)
-                    .on_click(cx.listener(|_, _, _, cx| crate::mechanic_alert::preview_ethos(cx)))
-                    .test_support(),
-            ),
+            div()
+                .p(px(12.))
+                .rounded(px(12.))
+                .bg(alpha(tw::BLACK, 0.2))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_400))
+                        .child("발판 순서 예시"),
+                )
+                .child(
+                    div()
+                        .mt(px(8.))
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .child(pad("blue", "파랑"))
+                        .child(arrow())
+                        .child(pad("yellow", "노랑"))
+                        .child(arrow())
+                        .child(pad("red", "빨강")),
+                ),
         )
+        .child(note(
+            "입장 안내 후 암호가 나오면 게임 화면에 10초간 표시합니다. 성공·실패하면 바로 사라집니다. 다른 기믹과 같은 게임 진행 알림 위치를 사용합니다.",
+        ))
+}
+
+/// 인게임 기믹 및 시스템 알림: 묶음을 눌러 접고 펼친다 (기존 `<details>`).
+fn game_gimmicks(view: &SettingsView, cx: &mut Cx) -> Div {
+    let mut c = card()
+        .p(px(24.))
+        .gap(px(12.))
+        .child(heading(super::game_alarms::GIMMICK_SECTION));
+    for (i, (name, detail, keys)) in super::game_alarms::GROUPS.iter().enumerate() {
+        let open = !view.collapsed.contains(name);
+        let name: &'static str = name;
+        let rows: Vec<Div> = keys
+            .iter()
+            .filter_map(|k| schema::FIELDS.iter().find(|f| f.key == *k))
+            .map(|f| field_row(view, f, cx))
+            .collect();
+        c = c.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .rounded(px(12.))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .bg(alpha(tw::BLACK, 0.15))
+                .p(px(12.))
+                .child(
+                    div()
+                        .id(("gimmick-group", i))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .cursor_pointer()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_200))
+                        .child(name)
+                        .child(icon(
+                            if open {
+                                "chevron-down"
+                            } else {
+                                "chevron-right"
+                            },
+                            16.,
+                            tw::SLATE_400,
+                        ))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !this.collapsed.remove(name) {
+                                this.collapsed.insert(name);
+                            }
+                            cx.notify();
+                        }))
+                        .test_support(),
+                )
+                .when(open && !detail.is_empty(), |d| d.child(note(*detail)))
+                .when(open, |d| d.children(rows))
+                .when(open && i == 0, |d| {
+                    d.child(
+                        div().flex().child(
+                            button("preview-ethos", "에토스 화면 미리보기", false)
+                                .on_click(cx.listener(|_, _, _, cx| {
+                                    crate::mechanic_alert::preview_ethos(cx)
+                                }))
+                                .test_support(),
+                        ),
+                    )
+                }),
+        );
+    }
+    c
 }
 
 impl SettingsView {
