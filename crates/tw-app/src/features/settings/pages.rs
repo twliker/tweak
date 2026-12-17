@@ -259,7 +259,7 @@ pub static GROUPS: &[Group] = &[
             page(
                 "alarm-policy",
                 "공통 정책",
-                &[F("공통 알림 정책"), C(Card::Shortcuts)],
+                &[F("공통 알림 정책 및 소리"), C(Card::Shortcuts)],
             ),
             page(
                 "game-alarms",

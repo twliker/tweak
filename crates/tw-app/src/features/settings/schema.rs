@@ -188,7 +188,7 @@ pub const FIELDS: &[Field] = &[
         "사이드(왼쪽/오른쪽) 모드 사용 시, 알림 토스트를 사이드바 대신 게임 화면 위에 표시합니다. (소리는 사이드바에서만 1회 재생)",
     ),
     toggle(
-        "공통 알림 정책",
+        "공통 알림 정책 및 소리",
         "masterMute",
         Device,
         false,
@@ -196,7 +196,7 @@ pub const FIELDS: &[Field] = &[
         "보스, 버프, 숙제, 계산기 등 프로그램의 모든 알림음과 효과음을 일괄 차단합니다. (시각 알림은 유지)",
     ),
     toggle(
-        "공통 알림 정책",
+        "공통 알림 정책 및 소리",
         "notifyWhenGameClosed",
         Device,
         false,

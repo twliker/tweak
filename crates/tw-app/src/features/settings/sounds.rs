@@ -234,14 +234,14 @@ pub fn custom_sounds_card(view: &SettingsView, cx: &mut Cx) -> Div {
     card()
         .child(heading("커스텀 알림음 관리"))
         .child(note(format!(
-            "원하는 오디오 파일({})을 추가하여 다른 알림음에 연동할 수 있습니다. 삭제한 소리를 쓰던 알림은 기본 알림음으로 울립니다.",
+            "원하는 오디오 파일(.mp3, .wav 등)을 추가하여 다른 알림음에 연동할 수 있습니다. 삭제한 소리를 쓰던 알림은 기본 알림음으로 울립니다. ({})",
             CUSTOM_EXTENSIONS.join(", ")
         )))
         .when(list.is_empty(), |d| d.child(note("추가된 커스텀 알림음이 없습니다.")))
         .children(rows)
         .child(
             div().flex().child(
-                button("custom-sound-add", "알림음 추가", true)
+                button("custom-sound-add", "파일 선택 및 추가", true)
                     .on_click(cx.listener(|this, _, window, cx| this.pick_custom_sound(window, cx)))
                     .test_support(),
             ),

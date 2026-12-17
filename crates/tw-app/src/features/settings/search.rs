@@ -249,7 +249,8 @@ pub fn entries() -> Vec<Entry> {
                 | Target::Jump(Jump::BossSettings | Jump::BuffTimer | Jump::XpHud)
                 | Target::Jump(Jump::CustomAlert)
                 | Target::Jump(Jump::WordAlarm)
-                | Target::Jump(Jump::DiscordAlarm) => "기능 창".into(),
+                | Target::Jump(Jump::DiscordAlarm)
+                | Target::Jump(Jump::ScamDetector) => "기능 창".into(),
                 Target::Jump(Jump::Section(s)) => place_name(pages::with_section(s)),
                 Target::Page(id) => place_name(pages::find(id)),
             },

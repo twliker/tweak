@@ -280,6 +280,8 @@ pub enum Jump {
     CustomAlert,
     /// Discord 알림 창을 연다
     DiscordAlarm,
+    /// 사기꾼 탐지 창을 연다
+    ScamDetector,
     /// 이 창의 쪽으로 옮겨 그 설정 묶음을 깜빡인다
     Section(&'static str),
     BuffTimer,
@@ -296,7 +298,7 @@ pub struct Shortcut {
 }
 
 /// 기존 설정 "기능별 상세 설정"
-pub const SHORTCUTS: [Shortcut; 7] = [
+pub const SHORTCUTS: [Shortcut; 8] = [
     Shortcut {
         key: "boss",
         icon: "alarm-clock",
@@ -326,7 +328,7 @@ pub const SHORTCUTS: [Shortcut; 7] = [
         icon: "timer",
         color: crate::theme::tw::ORANGE_400,
         title: "버프 타이머 알림",
-        detail: "버프 경고 알림 방식 변경",
+        detail: "버프 경고 시간 및 알림음 변경",
         jump: Jump::BuffTimer,
     },
     Shortcut {
@@ -342,7 +344,7 @@ pub const SHORTCUTS: [Shortcut; 7] = [
         icon: "shield-alert",
         color: crate::theme::tw::ROSE_400,
         title: "게임 진행 알림",
-        detail: "어벤던로드 10회 알림 등",
+        detail: "보스 기믹·어벤던로드·도전과제 등 알림음 변경",
         jump: Jump::Section("필드 알림"),
     },
     Shortcut {
@@ -352,6 +354,14 @@ pub const SHORTCUTS: [Shortcut; 7] = [
         title: "Discord 알림",
         detail: "웹훅과 채팅 감지 규칙 설정",
         jump: Jump::DiscordAlarm,
+    },
+    Shortcut {
+        key: "scam",
+        icon: "shield-alert",
+        color: crate::theme::tw::RED_400,
+        title: "사기 의심 알림",
+        detail: "탐지 엔진과 경고음 설정",
+        jump: Jump::ScamDetector,
     },
 ];
 
@@ -530,6 +540,7 @@ impl SettingsView {
             ),
             Jump::CustomAlert => WindowRegistry::open(super::custom_alert::ID, cx),
             Jump::DiscordAlarm => WindowRegistry::open(super::discord_alarm::ID, cx),
+            Jump::ScamDetector => WindowRegistry::open(super::scam_detector::ID, cx),
             Jump::Section(section) => {
                 if let Some(place) = pages::with_section(section) {
                     self.select_page(place, cx);

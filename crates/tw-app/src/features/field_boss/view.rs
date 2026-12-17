@@ -119,7 +119,7 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                         .child(icon("external-link", 14., tw::SLATE_400))
                         .child("게임 종료 중 알림은 공통 설정에서 관리")
                         .on_click(cx.listener(|_, _, _, cx| {
-                            crate::features::settings::open_section("공통 알림 정책", cx)
+                            crate::features::settings::open_section("공통 알림 정책 및 소리", cx)
                         }))
                         .test_support(),
                 ),
