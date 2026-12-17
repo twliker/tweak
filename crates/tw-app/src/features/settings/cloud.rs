@@ -118,7 +118,7 @@ pub fn state_text(s: &Status) -> (String, u32) {
                 if s.linked {
                     "Google 로그인 유지 중 · 동기화 설정 일시 중지"
                 } else {
-                    "이 PC에 저장 중 · Google 동기화 꺼짐"
+                    "연동 안 됨"
                 }
                 .into(),
                 tw::SLATE_300,
@@ -380,7 +380,7 @@ impl CloudSyncCard {
                     match (logging_in, s.reauth) {
                         (true, _) => "브라우저에서 로그인해 주세요…",
                         (false, true) => "다시 로그인",
-                        (false, false) => "Google 계정으로 연결",
+                        (false, false) => "Google 계정으로 로그인",
                     },
                     true,
                     free,
@@ -427,7 +427,15 @@ impl CloudSyncCard {
                                 .on_click(move |_, _, cx| run(Action::SetAuto(!auto), cx))
                                 .test_support(),
                         )
-                        .child(note("자동 동기화")),
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .child(div().text_size(px(13.)).child("자동 동기화"))
+                                .child(note(
+                                    "설정이나 숙제가 바뀌면 자동으로 저장하고, 다른 PC의 변경 내용도 가져옵니다.",
+                                )),
+                        ),
                 )
             })
             .when(ready && backup, |el| {
@@ -744,8 +752,32 @@ impl Render for CloudSyncCard {
         });
         card()
             .child(heading(super::CLOUD_SECTION))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(note("설정과 숙제를 다른 PC에서도 그대로 이어서 사용합니다."))
+                    .child(note("|"))
+                    .child(
+                        div()
+                            .id("cloud-privacy")
+                            .cursor_pointer()
+                            .text_size(px(12.))
+                            .text_color(rgb(tw::PURPLE_400))
+                            .underline()
+                            .child("개인정보처리방침")
+                            .on_click(|_, _, cx| {
+                                let _ = crate::links::open_link(
+                                    "https://twliker.github.io/tw-overlay/privacy/",
+                                    cx,
+                                );
+                            }),
+                    ),
+            )
             .child(note(
-                "프로필·숙제·프로필 설정과 공통 알림 설정을 다른 PC에서 이어서 사용합니다.",
+                "프로필·숙제·프로필 설정과 공통 알림 설정을 동기화합니다.",
             ))
             .child(note(
                 "모험일지·채팅 로그·창 배치·로그 경로는 이 PC에만 보관합니다.",
@@ -768,6 +800,12 @@ impl Render for CloudSyncCard {
                     .child(account_text(&status))
                     .test_support(),
             )
+            // 기존 연결 전 안내
+            .when(!status.linked, |el| {
+                el.child(title("Google 계정으로 동기화 시작하기")).child(note(
+                    "한 번 연결하면 설정과 숙제 변경 내용을 자동으로 저장하고 다른 PC에 반영합니다.",
+                ))
+            })
             .when(status.linked && connection == Connection::Checking, |el| {
                 el.child(note(status.error.clone().unwrap_or_else(|| {
                     "Google에 저장된 데이터를 확인하고 있습니다…".into()
