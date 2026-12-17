@@ -74,7 +74,19 @@ pub struct SienaView {
 }
 
 impl SienaView {
-    pub fn new(_window: &mut Window, _cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 개발용 화면 확인: `TWEAK_DIALOG=stats|extra|summary`면 그 탭으로 시작한다.
+        if cfg!(debug_assertions) {
+            let tab = match std::env::var("TWEAK_DIALOG").as_deref() {
+                Ok("stats") => Some(Tab::Stats),
+                Ok("extra") => Some(Tab::Extra),
+                Ok("summary") => Some(Tab::Summary),
+                _ => None,
+            };
+            if let Some(t) = tab {
+                cx.defer_in(window, move |this, _, cx| this.set_tab(t, cx));
+            }
+        }
         let mut sim = Sim::new();
         sim.clock = now_text;
         Self {

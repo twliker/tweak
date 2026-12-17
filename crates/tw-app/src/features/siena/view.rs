@@ -176,28 +176,6 @@ fn section(title: &'static str, icon_name: &'static str, color: u32) -> Div {
         )
 }
 
-fn row(label: impl Into<SharedString>, value: impl Into<SharedString>, color: u32) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(8.))
-        .py(px(3.))
-        .child(
-            div()
-                .text_size(px(12.))
-                .text_color(rgb(tw::SLATE_400))
-                .child(label.into()),
-        )
-        .child(
-            div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(color))
-                .child(value.into()),
-        )
-}
-
 fn boxed() -> Div {
     div()
         .flex()
@@ -673,7 +651,8 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                 "btn-reset-stats",
                 "재설정 시도",
                 EMERALD,
-                idle && sim.rank > 0,
+                // 기존 단추는 자동 진행 중에만 잠긴다 (0단계면 눌러도 아무 일 없음)
+                idle,
             );
             if idle {
                 reset = reset.on_click(cx.listener(|this, _, _, cx| this.reset_stats(cx)));
@@ -706,7 +685,8 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                     "btn-auto-reset-stats",
                     Auto::Stats,
                     "중지",
-                    sim.rank > 0,
+                    // 기존 단추는 0단계여도 밝다 (눌러도 아무 일 없음)
+                    true,
                     cx,
                 ),
             )
@@ -743,12 +723,7 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                     }),
                 );
             }
-            let mut reset = action(
-                "btn-reset-extra",
-                "추옵 재설정",
-                INDIGO,
-                idle && sim.open_count() > 0,
-            );
+            let mut reset = action("btn-reset-extra", "추옵 재설정", INDIGO, idle);
             if idle {
                 reset = reset.on_click(cx.listener(|this, _, _, cx| this.reset_extra(cx)));
             }
@@ -821,15 +796,18 @@ fn cost_panel(v: &SienaView) -> impl IntoElement + use<> {
     let panel = v.sim.cost_panel();
     let d = div().id("cost");
     match panel {
+        // 기존 `bg-blue-500/10 p-2.5 rounded-xl border-blue-500/20`, 글은 `text-blue-400 font-black`
         CostPanel::Note(t) => d
             .p(px(10.))
-            .rounded(px(10.))
+            .rounded(px(12.))
             .flex()
             .justify_center()
-            .bg(alpha(tw::PURPLE_500, 0.1))
+            .bg(alpha(tw::BLUE_500, 0.1))
+            .border_1()
+            .border_color(alpha(tw::BLUE_500, 0.2))
             .text_size(px(12.))
-            .font_weight(FontWeight::BOLD)
-            .text_color(rgb(tw::PURPLE_300))
+            .font_weight(FontWeight::BLACK)
+            .text_color(rgb(tw::BLUE_400))
             .child(t),
         CostPanel::Pay {
             currency,
@@ -876,62 +854,153 @@ fn seed_elso(seed: f64, elso: f64) -> (String, String) {
     (korean(seed, false), korean(elso, true))
 }
 
+/// 기존 누적 비용 카드: 제목·시도 횟수, 줄로 나눈 SEED·ELSO(큰 글), 마지막 재료 줄
+fn cost_card(
+    title: &'static str,
+    count: f64,
+    seed: String,
+    elso: String,
+    material: &'static str,
+    amount: String,
+) -> Div {
+    let line = |label: &'static str, value: String, color: u32, divided: bool| {
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .when(divided, |d| {
+                d.pb(px(8.))
+                    .border_b_1()
+                    .border_color(alpha(tw::WHITE, 0.05))
+            })
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::SLATE_400))
+                    .child(label),
+            )
+            .child(
+                div()
+                    .text_size(px(if divided { 14. } else { 12. }))
+                    .font_weight(if divided {
+                        FontWeight::BLACK
+                    } else {
+                        FontWeight::BOLD
+                    })
+                    .text_color(rgb(color))
+                    .child(value),
+            )
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .p(px(12.))
+        .rounded(px(16.))
+        .bg(alpha(tw::BLACK, 0.3))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BLACK)
+                .child(div().text_color(rgb(tw::SLATE_500)).child(title))
+                .child(
+                    div()
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(format!("{}회 시도", locale(count))),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(line("SEED", seed, tw::EMERALD_400, true))
+                .child(line("ELSO", elso, tw::AMBER_400, true))
+                .child(line(material, amount, tw::SLATE_200, false)),
+        )
+}
+
 fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
     let sim = &v.sim;
     let t = &sim.totals;
     let idle = !v.running();
-    let attempts = |title: &'static str, n: f64| {
-        div()
-            .flex()
-            .justify_between()
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(tw::SLATE_500))
-                    .child(title),
-            )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(tw::SLATE_400))
-                    .child(format!("{}회 시도", locale(n))),
-            )
-    };
     match sim.tab {
         Tab::Amplify => {
             let (s, e) = seed_elso(t.seed_amplify, t.elso_amplify);
-            boxed()
-                .child(attempts("누적 증폭 비용", t.cnt_amplify))
-                .child(row("SEED", s, tw::EMERALD_400))
-                .child(row("ELSO", e, tw::AMBER_400))
-                .child(row(
-                    "힌덴의 가루 / 장인의 혼",
-                    format!("{}개 / {}개", locale(t.powder), locale(t.soul)),
-                    tw::SLATE_200,
-                ))
+            cost_card(
+                "누적 증폭 비용",
+                t.cnt_amplify,
+                s,
+                e,
+                "힌덴의 가루 / 장인의 혼",
+                format!("{}개 / {}개", locale(t.powder), locale(t.soul)),
+            )
         }
         Tab::Stats => {
             let (s, e) = seed_elso(t.seed_stats, t.elso_stats);
-            boxed()
-                .child(attempts("누적 재설정 비용", t.cnt_stats))
-                .child(row("SEED", s, tw::EMERALD_400))
-                .child(row("ELSO", e, tw::AMBER_400))
-                .child(row(
-                    "에이라의 망치",
-                    format!("{}개", locale(t.hammer)),
-                    tw::SLATE_200,
-                ))
+            cost_card(
+                "누적 재설정 비용",
+                t.cnt_stats,
+                s,
+                e,
+                "에이라의 망치",
+                format!("{}개", locale(t.hammer)),
+            )
         }
         Tab::Extra => {
-            let money = |s: f64, e: f64| format!("{} S · {} E", korean(s, false), korean_fixed(e));
-            let mut all_reset = div()
-                .id("all-cost-reset")
-                .p(px(3.))
-                .rounded(px(4.))
-                .bg(alpha(tw::RED_500, 0.2))
-                .child(icon("rotate-ccw", 11., tw::RED_400));
+            // 기존: 이름 뒤 개수는 남색 굵게, 금액은 S(초록)·E(호박) 따로
+            let book = |name: &'static str, count: String| {
+                div()
+                    .flex()
+                    .gap(px(4.))
+                    .text_size(px(11.))
+                    .text_color(rgb(tw::SLATE_400))
+                    .child(name)
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::INDIGO_300))
+                            .child(format!("({count}개)")),
+                    )
+            };
+            let money = |s: f64, e: f64, stacked: bool| {
+                div()
+                    .flex()
+                    .when(stacked, |d| d.flex_col().items_end().gap(px(2.)))
+                    .when(!stacked, |d| d.items_center().gap(px(6.)))
+                    .text_size(px(11.))
+                    .font_weight(if stacked {
+                        FontWeight::BLACK
+                    } else {
+                        FontWeight::BOLD
+                    })
+                    .child(
+                        div()
+                            .text_color(rgb(tw::EMERALD_400))
+                            .child(format!("{} S", korean(s, false))),
+                    )
+                    .child(
+                        div()
+                            .text_color(rgb(tw::AMBER_400))
+                            .child(format!("{} E", korean_fixed(e))),
+                    )
+            };
+            let reset_button = |id: SharedString| {
+                div()
+                    .id(id)
+                    .p(px(4.))
+                    .rounded(px(4.))
+                    .bg(alpha(tw::RED_500, 0.2))
+                    .hover(|s| s.bg(alpha(tw::RED_500, 0.4)))
+                    .child(icon("rotate-ccw", 12., tw::RED_400))
+            };
+            let line = || div().flex().items_center().justify_between();
+            let mut all_reset = reset_button("all-cost-reset".into());
             if idle {
                 all_reset = all_reset
                     .cursor_pointer()
@@ -942,53 +1011,76 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
             for (i, o) in sim.extras.iter().enumerate().filter(|(_, o)| o.open) {
                 any = true;
                 let c = &o.cost;
-                let mut reset = div()
-                    .id(sid("slot-cost", i))
-                    .p(px(3.))
-                    .rounded(px(4.))
-                    .bg(alpha(tw::RED_500, 0.2))
-                    .child(icon("rotate-ccw", 11., tw::RED_400));
+                let mut reset = reset_button(sid("slot-cost", i));
                 if idle {
                     reset = reset
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, _, _, cx| this.reset_slot_cost(i, cx)));
                 }
                 slots = slots.child(
-                    boxed()
+                    div()
                         .id(sid("slot-box", i))
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.))
+                        .p(px(8.))
+                        .rounded(px(12.))
+                        .bg(alpha(tw::BLACK, 0.4))
+                        .border_1()
+                        .border_color(alpha(tw::WHITE, 0.05))
                         .child(
-                            div()
-                                .flex()
-                                .justify_between()
+                            line()
+                                .pb(px(4.))
+                                .border_b_1()
+                                .border_color(alpha(tw::WHITE, 0.05))
                                 .text_size(px(12.))
-                                .font_weight(FontWeight::BOLD)
-                                .child(div().text_color(rgb(tw::INDIGO_400)).child(format!(
-                                    "슬롯 {} ({}단계)",
-                                    i + 1,
-                                    EXTRA_SLOT_RANKS[i]
-                                )))
                                 .child(
                                     div()
+                                        .font_weight(FontWeight::BLACK)
+                                        .text_color(rgb(tw::INDIGO_400))
+                                        .child(format!(
+                                            "슬롯 {} ({}단계)",
+                                            i + 1,
+                                            EXTRA_SLOT_RANKS[i]
+                                        )),
+                                )
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::BOLD)
                                         .text_color(rgb(tw::SLATE_500))
                                         .child(format!("{}회 시도", locale(c.attempts))),
                                 ),
                         )
-                        .child(row(
-                            format!("환류의 서 ({}개)", js_number_string(c.book_all)),
-                            money(c.book_all_seed, c.book_all_elso),
-                            tw::SLATE_200,
-                        ))
                         .child(
                             div()
+                                .mt(px(2.))
                                 .flex()
-                                .items_center()
-                                .gap(px(6.))
-                                .child(reset.test_support())
-                                .child(div().flex_1().child(row(
-                                    format!("정환의 서 ({}개)", js_number_string(c.book_single)),
-                                    money(c.book_single_seed, c.book_single_elso),
-                                    tw::SLATE_200,
-                                ))),
+                                .flex_col()
+                                .gap(px(4.))
+                                .child(
+                                    line()
+                                        .child(book("환류의 서", js_number_string(c.book_all)))
+                                        .child(money(c.book_all_seed, c.book_all_elso, false)),
+                                )
+                                .child(
+                                    line()
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .items_center()
+                                                .gap(px(6.))
+                                                .child(book(
+                                                    "정환의 서",
+                                                    js_number_string(c.book_single),
+                                                ))
+                                                .child(reset.test_support()),
+                                        )
+                                        .child(money(
+                                            c.book_single_seed,
+                                            c.book_single_elso,
+                                            false,
+                                        )),
+                                ),
                         )
                         .test_support(),
                 );
@@ -996,48 +1088,97 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
             if !any {
                 slots = slots.child(
                     div()
+                        .w_full()
+                        .py(px(8.))
+                        .text_center()
                         .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_600))
                         .child("개방된 슬롯이 없습니다."),
                 );
             }
+            let card = || {
+                div()
+                    .flex()
+                    .flex_col()
+                    .rounded(px(16.))
+                    .bg(alpha(tw::BLACK, 0.3))
+                    .border_1()
+                    .border_color(alpha(tw::WHITE, 0.05))
+            };
+            let heading = |t: &'static str| {
+                div()
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(tw::SLATE_500))
+                    .child(t)
+            };
             div()
                 .flex()
                 .flex_col()
-                .gap(px(8.))
+                .gap(px(4.))
                 .child(
-                    boxed()
-                        .child(attempts("전체 추옵 비용", t.cnt_extra))
+                    card()
+                        .p(px(12.))
+                        .gap(px(12.))
+                        .child(
+                            line().child(heading("전체 추옵 비용")).child(
+                                div()
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::BLACK)
+                                    .text_color(rgb(tw::SLATE_400))
+                                    .child(format!("{}회 시도", locale(t.cnt_extra))),
+                            ),
+                        )
                         .child(
                             div()
                                 .flex()
-                                .items_center()
-                                .gap(px(6.))
-                                .child(all_reset.test_support())
-                                .child(div().flex_1().child(row(
-                                    format!("환류의 서 ({}개)", locale(t.book_all)),
-                                    money(t.book_all_seed, t.book_all_elso),
-                                    tw::SLATE_200,
-                                ))),
-                        )
-                        .child(row(
-                            format!("정환의 서 ({}개)", locale(t.book_single)),
-                            money(t.book_single_seed, t.book_single_elso),
-                            tw::SLATE_200,
-                        )),
+                                .flex_col()
+                                .gap(px(8.))
+                                .child(
+                                    line()
+                                        .pb(px(8.))
+                                        .border_b_1()
+                                        .border_color(alpha(tw::WHITE, 0.05))
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .items_center()
+                                                .gap(px(6.))
+                                                .child(book("환류의 서", locale(t.book_all)))
+                                                .child(all_reset.test_support()),
+                                        )
+                                        .child(money(t.book_all_seed, t.book_all_elso, true)),
+                                )
+                                .child(
+                                    line()
+                                        .child(book("정환의 서", locale(t.book_single)))
+                                        .child(money(t.book_single_seed, t.book_single_elso, true)),
+                                ),
+                        ),
                 )
-                .child(section("개별 슬롯 누적 비용", "layers", tw::INDIGO_400))
-                .child(slots)
+                .child(
+                    card()
+                        .p(px(8.))
+                        .gap(px(8.))
+                        .child(div().px(px(4.)).child(heading("개별 슬롯 누적 비용")))
+                        .child(slots),
+                )
         }
         Tab::Summary => {
-            let line = |label: &'static str, s: f64, e: f64| {
+            // 기존: 기능별 줄은 아래 줄로 나누고, 총합은 파란 칸, 재료는 두 칸 격자
+            let line = |label: &'static str, s: f64, e: f64, divided: bool| {
                 div()
                     .flex()
-                    .gap(px(8.))
-                    .py(px(3.))
+                    .items_center()
+                    .justify_between()
                     .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(div().w(px(56.)).text_color(rgb(tw::SLATE_500)).child(label))
+                    .font_weight(FontWeight::BLACK)
+                    .when(divided, |d| {
+                        d.pb(px(8.))
+                            .border_b_1()
+                            .border_color(alpha(tw::WHITE, 0.05))
+                    })
+                    .child(div().w(px(48.)).text_color(rgb(tw::SLATE_500)).child(label))
                     .child(
                         div()
                             .flex_1()
@@ -1055,19 +1196,44 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                             .child(korean(e, true)),
                     )
             };
-            let mat = |label: &'static str, n: f64| {
+            let total = |label: &'static str, value: String, color: u32| {
                 div()
                     .flex()
+                    .items_center()
                     .justify_between()
-                    .px(px(8.))
-                    .py(px(5.))
-                    .rounded(px(6.))
-                    .bg(alpha(tw::BLACK, 0.4))
-                    .text_size(px(12.))
-                    .child(div().text_color(rgb(tw::SLATE_500)).child(label))
+                    .font_weight(FontWeight::BLACK)
                     .child(
                         div()
+                            .w(px(112.))
+                            .text_size(px(12.))
+                            .text_color(alpha(tw::BLUE_400, 0.8))
+                            .child(label),
+                    )
+                    .child(div().text_size(px(14.)).text_color(rgb(color)).child(value))
+            };
+            let mat = |label: &'static str, n: f64| {
+                div()
+                    .w(relative(0.485))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .px(px(8.))
+                    .py(px(6.))
+                    .rounded(px(4.))
+                    .bg(alpha(tw::BLACK, 0.4))
+                    .border_1()
+                    .border_color(alpha(tw::WHITE, 0.05))
+                    .child(
+                        div()
+                            .text_size(px(11.))
                             .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_500))
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BLACK)
                             .text_color(rgb(tw::SLATE_300))
                             .child(locale(n)),
                     )
@@ -1075,23 +1241,38 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
             div()
                 .flex()
                 .flex_col()
-                .gap(px(8.))
+                .gap(px(12.))
                 .child(
-                    boxed()
-                        .child(line("증폭", t.seed_amplify, t.elso_amplify))
-                        .child(line("능력치", t.seed_stats, t.elso_stats))
-                        .child(line("추옵", t.seed_extra, t.elso_extra)),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .p(px(12.))
+                        .rounded(px(12.))
+                        .bg(alpha(tw::BLACK, 0.4))
+                        .border_1()
+                        .border_color(alpha(tw::WHITE, 0.05))
+                        .child(line("증폭", t.seed_amplify, t.elso_amplify, true))
+                        .child(line("능력치", t.seed_stats, t.elso_stats, true))
+                        .child(line("추옵", t.seed_extra, t.elso_extra, false)),
                 )
                 .child(
-                    boxed()
+                    div()
                         .id("summary-total")
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .p(px(12.))
+                        .rounded(px(12.))
                         .bg(alpha(tw::BLUE_500, 0.1))
-                        .child(row(
+                        .border_1()
+                        .border_color(alpha(tw::BLUE_500, 0.2))
+                        .child(total(
                             "총합 소비 SEED",
                             korean(t.seed_amplify + t.seed_stats + t.seed_extra, false),
                             tw::EMERALD_400,
                         ))
-                        .child(row(
+                        .child(total(
                             "총합 소비 ELSO",
                             korean(t.elso_amplify + t.elso_stats + t.elso_extra, true),
                             tw::AMBER_400,
@@ -1100,9 +1281,11 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                 )
                 .child(
                     div()
+                        .mt(px(4.))
                         .flex()
                         .flex_wrap()
-                        .gap(px(6.))
+                        .justify_between()
+                        .gap_y(px(6.))
                         .child(mat("힌덴의 가루", t.powder))
                         .child(mat("장인의 혼", t.soul))
                         .child(mat("에이라의 망치", t.hammer))
@@ -1228,10 +1411,11 @@ fn expectation(v: &SienaView) -> impl IntoElement + use<> {
     let e = v.sim.expectation();
     let accent = expectation_title(v.sim.tab).2;
     let small = |t: String, color: u32| {
+        // 줄바꿈되게 가운데 정렬한 글 (flex 줄은 글을 접지 않는다)
         div()
-            .py(px(14.))
-            .flex()
-            .justify_center()
+            .w_full()
+            .py(px(16.))
+            .text_center()
             .text_size(px(12.))
             .text_color(rgb(color))
             .child(t)
@@ -1253,18 +1437,72 @@ fn expectation(v: &SienaView) -> impl IntoElement + use<> {
                     .child("목표 단계 도달 완료"),
             ),
         Expectation::Table { title, rows, note } => {
-            let mut b = boxed();
+            // 기존 표: `bg-black/30 p-3 rounded-2xl gap-2`, 첫 줄은 강조색에 아래 줄, "획득률" 줄은 위 줄
+            let light = match accent {
+                tw::PURPLE_400 => tw::PURPLE_300,
+                tw::EMERALD_400 => tw::EMERALD_300,
+                tw::INDIGO_400 => tw::INDIGO_300,
+                other => other,
+            };
+            let mut b = div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .p(px(12.))
+                .rounded(px(16.))
+                .bg(alpha(tw::BLACK, 0.3))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05));
             for (i, (l, r)) in rows.into_iter().enumerate() {
-                let color = if i == 0 {
-                    accent
+                let first = i == 0;
+                let rate = l.contains("획득률");
+                let (label_color, value_color) = if first {
+                    (accent, light)
+                } else if rate {
+                    (tw::SLATE_500, tw::SLATE_300)
                 } else if l.contains("SEED") {
-                    tw::EMERALD_400
+                    (tw::SLATE_400, tw::EMERALD_400)
                 } else if l.contains("ELSO") {
-                    tw::AMBER_400
+                    (tw::SLATE_400, tw::AMBER_400)
                 } else {
-                    tw::SLATE_200
+                    (tw::SLATE_400, tw::SLATE_200)
                 };
-                b = b.child(row(l, r, color));
+                b = b.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.))
+                        .text_size(px(12.))
+                        .when(first, |d| {
+                            d.pb(px(8.))
+                                .mb(px(4.))
+                                .border_b_1()
+                                .border_color(alpha(tw::WHITE, 0.05))
+                        })
+                        .when(rate, |d| {
+                            d.pt(px(8.))
+                                .mt(px(4.))
+                                .border_t_1()
+                                .border_color(alpha(tw::WHITE, 0.05))
+                        })
+                        .child(
+                            div()
+                                .text_color(rgb(label_color))
+                                .when(first, |d| d.font_weight(FontWeight::BLACK))
+                                .child(l),
+                        )
+                        .child(
+                            div()
+                                .font_weight(if rate {
+                                    FontWeight::BOLD
+                                } else {
+                                    FontWeight::BLACK
+                                })
+                                .text_color(rgb(value_color))
+                                .child(r),
+                        ),
+                );
             }
             div()
                 .flex()
@@ -1280,25 +1518,38 @@ fn expectation(v: &SienaView) -> impl IntoElement + use<> {
                 .child(b)
                 .child(
                     div()
-                        .text_size(px(12.))
+                        .text_size(px(11.))
                         .italic()
                         .text_color(rgb(tw::SLATE_600))
                         .child(note),
                 )
         }
+        // 기존 `p-2 gap-3`: 가운데 맞춘 14px 안내, 그 아래 `bg-black/20 p-3 rounded-xl` 팁
         Expectation::Guide => div()
             .flex()
             .flex_col()
-            .gap(px(8.))
-            .p(px(4.))
+            .gap(px(12.))
+            .p(px(8.))
             .child(
                 div()
-                    .text_size(px(12.))
+                    .w_full()
+                    .text_center()
+                    .text_size(px(14.))
+                    .line_height(relative(1.625))
                     .text_color(rgb(tw::SLATE_400))
                     .child(core::SUMMARY_GUIDE[0]),
             )
             .child(
-                boxed()
+                div()
+                    .mt(px(8.))
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.))
+                    .p(px(12.))
+                    .rounded(px(12.))
+                    .bg(alpha(tw::BLACK, 0.2))
+                    .border_1()
+                    .border_color(alpha(tw::WHITE, 0.05))
                     .child(
                         div()
                             .text_size(px(12.))
@@ -1309,6 +1560,7 @@ fn expectation(v: &SienaView) -> impl IntoElement + use<> {
                     .child(
                         div()
                             .text_size(px(12.))
+                            .line_height(relative(1.625))
                             .text_color(rgb(tw::SLATE_500))
                             .child(core::SUMMARY_GUIDE[2]),
                     ),
@@ -1339,8 +1591,8 @@ fn right_panel(v: &SienaView) -> Div {
             div()
                 .id(sid("log", i))
                 .flex()
-                .gap(px(8.))
-                .py(px(6.))
+                .gap(px(10.))
+                .py(px(8.))
                 .border_b_1()
                 .border_color(alpha(tw::WHITE, 0.05))
                 .text_size(px(12.))
@@ -1348,10 +1600,19 @@ fn right_panel(v: &SienaView) -> Div {
                 .child(
                     div()
                         .flex_none()
-                        .text_color(rgb(tw::SLATE_600))
+                        .mt(px(2.))
+                        .font_family("Consolas")
+                        .text_color(rgb(tw::SLATE_700))
                         .child(e.time.clone()),
                 )
-                .child(div().flex_1().child(e.message.clone()))
+                // 긴 글은 접혀야 하므로 줄일 수 있게 한다
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .line_height(relative(1.625))
+                        .child(e.message.clone()),
+                )
                 .when(e.count > 1, |d| {
                     d.child(
                         div()

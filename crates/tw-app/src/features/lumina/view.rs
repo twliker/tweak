@@ -10,14 +10,17 @@ use tw_core::tools::{js_number_string, locale};
 use super::LuminaView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, icon, note};
+use crate::widgets::{icon, note};
 use crate::window_frame::{WindowHeader, framed, header_badge, header_button, window_header};
+
+/// 기존 `font-mono` (윈도 Chromium의 ui-monospace)
+const MONO: &str = "Consolas";
 
 type Cx<'a> = Context<'a, LuminaView>;
 
-/// 그림을 보일 최대 크기
-const MAX_W: f32 = 500.;
-const MAX_H: f32 = 680.;
+/// 그림을 보일 최대 크기 (기존 `max-w-full`·`max-h-[82vh]`, 850×750 창의 왼쪽 칸)
+const MAX_W: f32 = 423.;
+const MAX_H: f32 = 615.;
 /// 노드 원 반지름 (그림 좌표)
 const NODE_R: f32 = 16.;
 
@@ -25,52 +28,108 @@ fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
     SharedString::from(format!("{prefix}-{id}"))
 }
 
+/// 기존 `.chip-btn` (선택지 묶음 안의 한 칸)
 fn chip(id: SharedString, label: impl Into<SharedString>, active: bool) -> Stateful<Div> {
     div()
         .id(id)
         .flex_1()
+        .min_w_0()
         .flex()
+        .items_center()
         .justify_center()
-        .px(px(8.))
-        .py(px(5.))
-        .rounded(px(7.))
+        .gap(px(4.))
+        .py(px(4.))
+        .rounded(px(8.))
         .border_1()
-        .text_size(px(12.))
+        .text_size(px(11.))
         .font_weight(FontWeight::BOLD)
         .cursor_pointer()
         .when(active, |d| {
-            d.bg(alpha(tw::SKY_400, 0.18))
-                .border_color(alpha(tw::SKY_400, 0.5))
+            d.bg(alpha(tw::SKY_400, 0.15))
+                .border_color(alpha(tw::SKY_400, 0.35))
                 .text_color(rgb(tw::SKY_400))
         })
         .when(!active, |d| {
-            d.border_color(alpha(tw::WHITE, 0.08))
+            d.bg(alpha(tw::SLATE_900, 0.5))
+                .border_color(alpha(tw::WHITE, 0.06))
                 .text_color(rgb(tw::SLATE_400))
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)).text_color(rgb(tw::SLATE_100)))
         })
         .child(label.into())
 }
 
+/// 선택지 칸을 담는 어두운 묶음 (`bg-slate-950/80 p-0.5 rounded-xl border-white/5`)
+fn chip_group(gap: f32) -> Div {
+    div()
+        .flex()
+        .gap(px(gap))
+        .p(px(2.))
+        .rounded(px(12.))
+        .bg(alpha(tw::SLATE_950, 0.8))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+}
+
+/// 선택지 묶음 위의 이름 (10px 굵은 회색)
+fn option_label(text: &'static str) -> Div {
+    div()
+        .px(px(2.))
+        .text_size(px(10.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_400))
+        .child(text)
+}
+
 fn tag_badge(tag: Tag) -> Div {
-    let color = match tag {
-        Tag::Recommended => tw::EMERALD_400,
-        Tag::NotRecommended => tw::ROSE_300,
-        Tag::Normal => tw::SKY_400,
+    let (bg, fg) = match tag {
+        Tag::Recommended => (tw::EMERALD_500, tw::EMERALD_300),
+        Tag::NotRecommended => (tw::ROSE_500, tw::ROSE_300),
+        Tag::Normal => (tw::SKY_500, tw::SKY_300),
     };
     div()
-        .px(px(5.))
+        .flex_none()
+        .px(px(6.))
+        .py(px(2.))
         .rounded(px(4.))
         .border_1()
-        .border_color(alpha(color, 0.3))
-        .bg(alpha(color, 0.15))
-        .text_size(px(12.))
+        .border_color(alpha(bg, 0.3))
+        .bg(alpha(bg, 0.2))
+        .text_size(px(9.))
         .font_weight(FontWeight::BOLD)
-        .text_color(rgb(color))
+        .text_color(rgb(fg))
         .child(tag.label())
 }
 
+/// 머리의 작은 단추 (`px-2 py-1 rounded-lg bg-slate-800/80 border-white/10 text-[11px] font-bold`)
+fn head_button(id: &'static str, label: &'static str, lead: Option<&'static str>) -> Stateful<Div> {
+    let color = if lead.is_some() {
+        tw::SLATE_200
+    } else {
+        tw::SLATE_300
+    };
+    div()
+        .id(id)
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .px(px(if lead.is_some() { 10. } else { 8. }))
+        .py(px(4.))
+        .rounded(px(8.))
+        .bg(alpha(tw::SLATE_800, 0.8))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.1))
+        .text_size(px(11.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(color))
+        .cursor_pointer()
+        .hover(|s| s.bg(alpha(tw::SLATE_700, 0.8)))
+        .when_some(lead, |d, name| d.child(icon(name, 12., color)))
+        .child(label)
+}
+
+/// 기존 머리: 샘플 1·샘플 2·초기화, 가는 칸막이, 최소화 (붙여넣기·파일 선택은 머리에 없다)
 fn header(cx: &mut Cx) -> WindowHeader {
-    let btn = |id: &'static str, label: &'static str, primary: bool| button(id, label, primary);
     window_header("compass", tw::SKY_500, tw::SKY_400, "루미나의 회랑 길잡이")
         .badge(header_badge(
             "auto-badge",
@@ -78,31 +137,37 @@ fn header(cx: &mut Cx) -> WindowHeader {
             tw::SKY_500,
             tw::SKY_400,
         ))
-        .sub("Ctrl+V 로 스크린샷 붙여넣기")
-        .action(
-            btn("paste", "붙여넣기", true)
-                .on_click(cx.listener(|this, _, _, cx| this.paste(cx)))
-                .test_support(),
+        // 이 창 머리 글은 대문자로 바꾸지 않은 보통 굵기 (`text-[10px] text-slate-400`)
+        .sub_element(
+            div()
+                .text_size(px(10.))
+                .text_color(rgb(tw::SLATE_400))
+                .child("Ctrl+V 로 스크린샷 붙여넣기"),
         )
         .action(
-            btn("pick-file", "파일 선택", false)
-                .on_click(cx.listener(|this, _, _, cx| this.pick_file(cx)))
-                .test_support(),
-        )
-        .action(
-            btn("sample-1", "샘플 1", false)
+            head_button("sample-1", "샘플 1", None)
                 .on_click(cx.listener(|this, _, _, cx| this.load_sample(1, cx)))
                 .test_support(),
         )
         .action(
-            btn("sample-2", "샘플 2", false)
+            head_button("sample-2", "샘플 2", None)
                 .on_click(cx.listener(|this, _, _, cx| this.load_sample(2, cx)))
                 .test_support(),
         )
         .action(
-            btn("reset", "초기화", false)
+            head_button("reset", "초기화", Some("refresh-cw"))
+                .tooltip(|window, cx| {
+                    gpui_kit::component::tooltip::Tooltip::new("새 이미지 등록").build(window, cx)
+                })
                 .on_click(cx.listener(|this, _, _, cx| this.reset(cx)))
                 .test_support(),
+        )
+        .action(
+            div()
+                .w(px(1.))
+                .h(px(14.))
+                .mx(px(2.))
+                .bg(alpha(tw::WHITE, 0.1)),
         )
         .action(
             header_button("minimize", "minus", 14., tw::SLATE_400)
@@ -111,37 +176,144 @@ fn header(cx: &mut Cx) -> WindowHeader {
         )
 }
 
-fn drop_zone(busy: bool) -> impl IntoElement + use<> {
+/// 강조 글(하늘색 굵게)을 섞은 한 줄
+fn rich_line(parts: &[(&'static str, bool)]) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .justify_center()
+        .children(parts.iter().map(|&(text, strong)| {
+            div()
+                .when(strong, |d| {
+                    d.font_weight(FontWeight::BOLD).text_color(rgb(tw::SKY_300))
+                })
+                .child(text)
+        }))
+}
+
+/// 기존 `#dropZone`: 점선 유리 카드, 64px 아이콘 칸, 안내 두 줄, 파일 선택·샘플 단추
+fn drop_zone(busy: bool, cx: &mut Cx) -> impl IntoElement + use<> {
+    let sample = |id: &'static str, label: &'static str| {
+        div()
+            .id(id)
+            .px(px(12.))
+            .py(px(8.))
+            .rounded(px(12.))
+            .bg(rgb(tw::SLATE_900))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.1))
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_300))
+            .cursor_pointer()
+            .hover(|s| s.border_color(alpha(tw::WHITE, 0.2)))
+            .child(label)
+    };
     div()
         .id("drop-zone")
-        .size_full()
-        .min_h(px(420.))
+        .w_full()
+        .max_w(px(512.))
+        .p(px(32.))
         .flex()
         .flex_col()
         .items_center()
-        .justify_center()
-        .gap(px(8.))
-        .rounded(px(12.))
+        .rounded(px(14.))
+        .bg(alpha(tw::SLATE_900, 0.7))
         .border_2()
         .border_dashed()
-        .border_color(alpha(tw::SKY_400, 0.3))
-        .child(icon(if busy { "loader" } else { "image" }, 32., tw::SKY_400))
+        .border_color(alpha(tw::SLATE_700, 0.8))
+        .hover(|s| s.border_color(alpha(tw::SKY_500, 0.5)))
         .child(
             div()
-                .text_size(px(15.))
-                .font_weight(FontWeight::BOLD)
+                .size(px(64.))
+                .mb(px(16.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(16.))
+                .bg(alpha(tw::SKY_500, 0.1))
+                .border_1()
+                .border_color(alpha(tw::SKY_500, 0.2))
+                .child(icon(
+                    if busy { "loader" } else { "image-plus" },
+                    32.,
+                    tw::SKY_400,
+                )),
+        )
+        .child(
+            div()
+                .mb(px(4.))
+                .text_size(px(16.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_100))
                 .child(if busy {
                     "분석 중…"
                 } else {
                     "스크린샷을 붙여넣으세요"
                 }),
         )
-        .when(!busy, |d| {
-            d.child(note(
-                "게임 화면에서 Win + Shift + S 로 회랑 창을 캡처한 뒤 이 창에서 Ctrl + V 를 누르면 자동으로 분석됩니다.",
-            ))
-            .child(note("그림 파일을 끌어 놓거나 \"파일 선택\"으로 골라도 됩니다."))
-        })
+        .child(
+            div()
+                .mb(px(24.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(2.))
+                .text_size(px(12.))
+                .text_color(rgb(tw::SLATE_400))
+                .child(rich_line(&[
+                    ("게임 화면에서 ", false),
+                    ("Win + Shift + S", true),
+                    (" 로 회랑 창을 캡처한 뒤", false),
+                ]))
+                .child(rich_line(&[
+                    ("이 창에서 ", false),
+                    ("Ctrl + V", true),
+                    (" 를 누르면 자동으로 분석됩니다.", false),
+                ])),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .child(
+                    div()
+                        .id("pick-file")
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .px(px(16.))
+                        .py(px(8.))
+                        .rounded(px(12.))
+                        .bg(rgb(tw::SKY_500))
+                        .hover(|s| s.bg(rgb(tw::SKY_400)))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::SLATE_950))
+                        .cursor_pointer()
+                        .child(icon("folder-open", 14., tw::SLATE_950))
+                        .child("파일 선택")
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_file(cx)))
+                        .test_support(),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(
+                            sample("drop-sample-1", "샘플 1")
+                                .on_click(cx.listener(|this, _, _, cx| this.load_sample(1, cx)))
+                                .test_support(),
+                        )
+                        .child(
+                            sample("drop-sample-2", "샘플 2")
+                                .on_click(cx.listener(|this, _, _, cx| this.load_sample(2, cx)))
+                                .test_support(),
+                        ),
+                ),
+        )
         .test_support()
 }
 
@@ -163,7 +335,8 @@ fn dashed(path: &mut PathBuilder, a: Point<Pixels>, b: Point<Pixels>, dash: f32)
 
 fn map(view: &LuminaView, cx: &mut Cx) -> Option<impl IntoElement + use<>> {
     let loaded = view.loaded.as_ref()?;
-    let scale = (MAX_W / loaded.width).min(MAX_H / loaded.height).min(1.6);
+    // 기존 그림은 원래 크기보다 키우지 않는다 (`object-contain`).
+    let scale = (MAX_W / loaded.width).min(MAX_H / loaded.height).min(1.);
     let (w, h) = (loaded.width * scale, loaded.height * scale);
     let points = loaded.reading.points;
     let route = view.route();
@@ -354,8 +527,9 @@ fn node_tooltip(view: &LuminaView, r: usize, c: usize, scale: f32) -> impl IntoE
         .test_support()
 }
 
+/// 기존 분석 설정 줄: 난이도·편성 인원을 나란히, 그 아래 탐색 모드
 fn options(view: &LuminaView, cx: &mut Cx) -> Div {
-    let mut diffs = div().flex().gap(px(4.));
+    let mut diffs = chip_group(2.);
     for d in Difficulty::ALL {
         diffs = diffs.child(
             chip(sid("diff", d.key()), d.label(), view.difficulty == d)
@@ -363,7 +537,7 @@ fn options(view: &LuminaView, cx: &mut Cx) -> Div {
                 .test_support(),
         );
     }
-    let mut party = div().flex().gap(px(4.));
+    let mut party = chip_group(2.);
     for n in 1..=4u8 {
         party = party.child(
             chip(sid("party", n), format!("{n}명"), view.party == n)
@@ -371,36 +545,111 @@ fn options(view: &LuminaView, cx: &mut Cx) -> Div {
                 .test_support(),
         );
     }
-    let mut modes = div().flex().gap(px(4.));
-    for m in Mode::ALL {
+    let mut modes = chip_group(4.);
+    for (m, (name, color)) in Mode::ALL.into_iter().zip([
+        ("trophy", tw::AMBER_400),
+        ("layers", tw::SKY_400),
+        ("zap", tw::EMERALD_400),
+    ]) {
+        // 기존 칸은 아이콘이 글자 앞에 온다.
         modes = modes.child(
-            chip(sid("mode", m.key()), m.label(), view.mode == m)
+            div()
+                .id(sid("mode", m.key()))
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(4.))
+                .py(px(4.))
+                .rounded(px(8.))
+                .border_1()
+                .text_size(px(11.))
+                .font_weight(FontWeight::BOLD)
+                .cursor_pointer()
+                .map(|d| {
+                    if view.mode == m {
+                        d.bg(alpha(tw::SKY_400, 0.15))
+                            .border_color(alpha(tw::SKY_400, 0.35))
+                            .text_color(rgb(tw::SKY_400))
+                    } else {
+                        d.bg(alpha(tw::SLATE_900, 0.5))
+                            .border_color(alpha(tw::WHITE, 0.06))
+                            .text_color(rgb(tw::SLATE_400))
+                            .hover(|s| s.bg(alpha(tw::WHITE, 0.06)).text_color(rgb(tw::SLATE_100)))
+                    }
+                })
+                .child(icon(name, 12., color))
+                .child(m.label())
                 .on_click(cx.listener(move |this, _, _, cx| this.set_mode(m, cx)))
                 .test_support(),
         );
     }
-    card()
-        .gap(px(8.))
-        .child(note("난이도"))
-        .child(diffs)
-        .child(note("편성 인원"))
-        .child(party)
-        .child(note("탐색 모드"))
-        .child(modes)
-}
-
-fn stat(id: &'static str, label: &'static str, value: String, color: u32) -> Div {
+    let column = |label: &'static str, group: Div| {
+        div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(option_label(label))
+            .child(group)
+    };
     div()
-        .flex_1()
+        .flex_none()
+        .p(px(12.))
         .flex()
         .flex_col()
-        .gap(px(2.))
-        .child(note(label))
+        .gap(px(8.))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.1))
+        .bg(alpha(tw::SLATE_950, 0.4))
+        .child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .child(column("난이도", diffs))
+                .child(column("편성 인원", party)),
+        )
+        .child(column("탐색 모드", modes))
+}
+
+/// 요약 칸 하나: 작은 아이콘 이름과 고정폭 굵은 값
+fn stat(
+    id: &'static str,
+    lead: (&'static str, u32),
+    label: &'static str,
+    value: String,
+    color: u32,
+    size: f32,
+) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .p(px(8.))
+        .rounded(px(12.))
+        .bg(alpha(tw::SLATE_950, 0.6))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+        .child(
+            div()
+                .mb(px(2.))
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .text_size(px(9.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_400))
+                .child(icon(lead.0, 12., lead.1))
+                .child(label),
+        )
         .child(
             div()
                 .id(id)
-                .text_size(px(16.))
-                .font_weight(FontWeight::BOLD)
+                .whitespace_nowrap()
+                .font_family(MONO)
+                .text_size(px(size))
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(color))
                 .child(value)
                 .test_support(),
@@ -445,6 +694,7 @@ pub fn reward_texts(route: Option<&Route>) -> (String, String, String) {
     }
 }
 
+/// 기존 요약 카드: 제목과 보상 배지, 세 칸 요약, 대체 경로 탭
 fn summary(view: &LuminaView, cx: &mut Cx) -> Div {
     let route = view.route();
     let (score, nodes, time) = match route {
@@ -455,7 +705,34 @@ fn summary(view: &LuminaView, cx: &mut Cx) -> Div {
         ),
         None => ("0점".into(), "0개".into(), "0분 0초".into()),
     };
-    let mut tabs = div().flex().gap(px(4.));
+    let (badge, _, _) = reward_texts(route);
+    // 배지는 처음에 "-"(호박색), 달성하면 호박색, 모자라면 회색
+    let (badge, achieved_style) = match (view.loaded.is_some(), badge.is_empty()) {
+        (true, false) => (badge, route.is_some_and(|r| r.achieved.is_some())),
+        _ => ("-".to_string(), true),
+    };
+    let badge_el = div()
+        .id("reward-badge")
+        .px(px(8.))
+        .py(px(2.))
+        .rounded(px(4.))
+        .border_1()
+        .text_size(px(if view.loaded.is_some() { 11. } else { 10. }))
+        .font_weight(FontWeight::BOLD)
+        .map(|d| {
+            if achieved_style {
+                d.bg(alpha(tw::AMBER_500, 0.2))
+                    .border_color(alpha(tw::AMBER_500, 0.3))
+                    .text_color(rgb(tw::AMBER_300))
+            } else {
+                d.bg(rgb(tw::SLATE_800))
+                    .border_color(rgb(tw::SLATE_700))
+                    .text_color(rgb(tw::SLATE_400))
+            }
+        })
+        .child(badge)
+        .test_support();
+    let mut tabs = div().flex().items_center().gap(px(6.)).pt(px(4.)).w_full();
     if view.routes.len() > 1 {
         for i in 0..view.routes.len() {
             let label = if i == 0 {
@@ -463,107 +740,249 @@ fn summary(view: &LuminaView, cx: &mut Cx) -> Div {
             } else {
                 format!("{}순위", i + 1)
             };
+            let on = view.selected == i;
             tabs = tabs.child(
-                chip(sid("route", i), label, view.selected == i)
+                div()
+                    .id(sid("route", i))
+                    .flex_1()
+                    .flex()
+                    .justify_center()
+                    .py(px(6.))
+                    .px(px(4.))
+                    .rounded(px(8.))
+                    .border_1()
+                    .whitespace_nowrap()
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
+                    .cursor_pointer()
+                    .map(|d| {
+                        if on {
+                            d.bg(alpha(tw::SKY_500, 0.2))
+                                .border_color(alpha(tw::SKY_500, 0.4))
+                                .text_color(rgb(tw::SKY_300))
+                        } else {
+                            d.bg(alpha(tw::SLATE_950, 0.6))
+                                .border_color(alpha(tw::WHITE, 0.05))
+                                .text_color(rgb(tw::SLATE_400))
+                                .hover(|s| {
+                                    s.bg(alpha(tw::SLATE_800, 0.4))
+                                        .text_color(rgb(tw::SLATE_200))
+                                })
+                        }
+                    })
+                    .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| this.select_route(i, cx)))
                     .test_support(),
             );
         }
     }
-    let pct = route.map_or(0., |r| core::reward_percent(r.score));
-    let reward = if view.loaded.is_none() {
-        let mut cuts = div().flex().flex_col().gap(px(2.));
-        for cut in &REWARD_CUTS[..4] {
-            cuts = cuts.child(note(format!(
-                "• {}점+ ({}): {}개",
-                locale(cut.min_score as f64),
-                cut.rank.replace(".0%", "%"),
-                locale(cut.seals as f64)
-            )));
-        }
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(4.))
-            .child(note("스크린샷을 업로드하면 보상 기준이 계산됩니다."))
-            .child(cuts)
-    } else {
-        let (badge, seal, status) = reward_texts(route);
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(5.))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .when(!badge.is_empty(), |d| {
-                        let color = if route.is_some_and(|r| r.achieved.is_some()) {
-                            tw::AMBER_300
-                        } else {
-                            tw::SLATE_400
-                        };
-                        d.child(
-                            div()
-                                .id("reward-badge")
-                                .px(px(6.))
-                                .rounded(px(4.))
-                                .bg(alpha(color, 0.18))
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(rgb(color))
-                                .child(badge)
-                                .test_support(),
-                        )
-                    })
-                    .child(note(seal)),
-            )
-            .child(
-                div()
-                    .h(px(6.))
-                    .rounded(px(3.))
-                    .bg(alpha(tw::WHITE, 0.06))
-                    .child(
-                        div()
-                            .h_full()
-                            .rounded(px(3.))
-                            .w(relative((pct / 100.) as f32))
-                            .bg(rgb(tw::AMBER_400)),
-                    ),
-            )
-            .child(
-                div()
-                    .id("reward-status")
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::SLATE_300))
-                    .child(status)
-                    .test_support(),
-            )
-    };
-    card()
+    div()
+        .flex_none()
+        .p(px(12.))
+        .flex()
+        .flex_col()
         .gap(px(8.))
-        .child(
-            div()
-                .text_size(px(13.))
-                .font_weight(FontWeight::BOLD)
-                .child("추천 최적 경로"),
-        )
-        .child(tabs)
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.1))
         .child(
             div()
                 .flex()
-                .gap(px(8.))
-                .child(stat("total-score", "예상 점수", score, tw::SKY_400))
-                .child(stat("total-nodes", "클리어 노드", nodes, tw::SLATE_100))
-                .child(stat("total-time", "예상 시간", time, tw::SLATE_100)),
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::SLATE_400))
+                        .child("추천 최적 경로"),
+                )
+                .child(badge_el),
         )
-        .child(note("순위별 인장 보상 컷"))
-        .child(reward)
+        .child(
+            div()
+                .flex()
+                .gap(px(6.))
+                .child(stat(
+                    "total-score",
+                    ("award", tw::AMBER_400),
+                    "예상 점수",
+                    score,
+                    tw::AMBER_300,
+                    16.,
+                ))
+                .child(stat(
+                    "total-nodes",
+                    ("map-pin", tw::SKY_400),
+                    "클리어 노드",
+                    nodes,
+                    tw::SKY_300,
+                    16.,
+                ))
+                .child(stat(
+                    "total-time",
+                    ("clock", tw::EMERALD_400),
+                    "예상 시간",
+                    time,
+                    tw::EMERALD_300,
+                    15.,
+                )),
+        )
+        .child(tabs)
 }
 
+/// 기존 순위별 인장 보상 칸: 제목·인장 글, 막대, 상태 글, 네 컷 표
+fn reward(view: &LuminaView) -> Div {
+    let route = view.route();
+    let pct = route.map_or(0., |r| core::reward_percent(r.score));
+    let (seal, status) = if view.loaded.is_none() {
+        (
+            "-".to_string(),
+            "스크린샷을 업로드하면 보상 기준이 계산됩니다.".to_string(),
+        )
+    } else {
+        let (_, seal, status) = reward_texts(route);
+        (if seal.is_empty() { "-".into() } else { seal }, status)
+    };
+    let mut cuts = div()
+        .pt(px(8.))
+        .border_t_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+        .flex()
+        .flex_wrap()
+        .gap_y(px(4.))
+        .text_size(px(10.))
+        .text_color(rgb(tw::SLATE_400));
+    for cut in &REWARD_CUTS[..4] {
+        cuts = cuts.child(div().w(relative(0.5)).child(format!(
+            "• {}점+ ({}): {}개",
+            locale(cut.min_score as f64),
+            cut.rank.replace(".0%", "%"),
+            locale(cut.seals as f64)
+        )));
+    }
+    div()
+        .flex_none()
+        .p(px(12.))
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.1))
+        .bg(alpha(tw::SLATE_950, 0.3))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_300))
+                        .child(icon("gift", 14., tw::SKY_400))
+                        .child("순위별 인장 보상 컷"),
+                )
+                .child(
+                    div()
+                        .id("reward-seal")
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::AMBER_400))
+                        .child(seal)
+                        .test_support(),
+                ),
+        )
+        .child(
+            div()
+                .w_full()
+                .h(px(10.))
+                .p(px(2.))
+                .rounded_full()
+                .overflow_hidden()
+                .bg(rgb(tw::SLATE_950))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(
+                    // 기존 `from-sky-500 via-amber-400 to-emerald-400`: 두 색씩 반으로 나눠 잇는다
+                    div()
+                        .h_full()
+                        .rounded_full()
+                        .overflow_hidden()
+                        .flex()
+                        .w(relative((pct / 100.) as f32))
+                        .child(div().h_full().w(relative(0.5)).bg(linear_gradient(
+                            90.,
+                            linear_color_stop(rgb(tw::SKY_500), 0.),
+                            linear_color_stop(rgb(tw::AMBER_400), 1.),
+                        )))
+                        .child(div().h_full().w(relative(0.5)).bg(linear_gradient(
+                            90.,
+                            linear_color_stop(rgb(tw::AMBER_400), 0.),
+                            linear_color_stop(rgb(tw::EMERALD_400), 1.),
+                        ))),
+                ),
+        )
+        .child(
+            div()
+                .id("reward-status")
+                .text_size(px(10.))
+                .text_color(rgb(tw::SLATE_400))
+                .child(status)
+                .test_support(),
+        )
+        .child(cuts)
+}
+
+/// 기존 공략 팁 카드
+fn tip() -> Div {
+    let lead = "클리어 팁:";
+    let text = format!(
+        "{lead} 일반 기준 15초마다 1점씩 차감되므로 보스/기믹 미션을 빠르게 클리어할수록 최종 점수가 높아집니다."
+    );
+    div()
+        .flex_none()
+        .mx(px(12.))
+        .my(px(8.))
+        .p(px(12.))
+        .rounded(px(12.))
+        .bg(alpha(tw::SKY_500, 0.1))
+        .border_1()
+        .border_color(alpha(tw::SKY_500, 0.2))
+        .flex()
+        .items_start()
+        .gap(px(8.))
+        .text_size(px(11.))
+        .text_color(rgb(tw::SKY_300))
+        .child(div().mt(px(2.)).child(icon("lightbulb", 16., tw::SKY_400)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(StyledText::new(text).with_highlights([(
+                    0..lead.len(),
+                    HighlightStyle {
+                        color: Some(rgb(tw::SKY_200).into()),
+                        font_weight: Some(FontWeight::BLACK),
+                        ..Default::default()
+                    },
+                )])),
+        )
+}
+
+/// 기존 진행 순서 목록 (남은 높이를 채우고 안에서 굴린다)
 fn steps(view: &LuminaView) -> Div {
-    let mut list = div().flex().flex_col().gap(px(4.));
+    let mut list = div()
+        .id("step-list")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .pr(px(4.));
     match (view.loaded.as_ref(), view.route()) {
         (Some(loaded), Some(route)) => {
             for (i, (&(r, c), s)) in route.path.iter().zip(&route.steps).enumerate() {
@@ -572,58 +991,82 @@ fn steps(view: &LuminaView) -> Div {
                 list = list.child(
                     div()
                         .id(sid("step", i))
+                        .flex_none()
                         .flex()
                         .items_center()
-                        .gap(px(6.))
-                        .p(px(6.))
+                        .justify_between()
+                        .p(px(8.))
                         .rounded(px(8.))
                         .bg(alpha(tw::SLATE_900, 0.6))
                         .border_1()
                         .border_color(alpha(tw::WHITE, 0.05))
+                        .hover(|s| {
+                            s.border_color(alpha(tw::SKY_500, 0.4))
+                                .bg(alpha(tw::SLATE_800, 0.6))
+                        })
                         .text_size(px(12.))
                         .child(
                             div()
-                                .size(px(20.))
-                                .flex_none()
-                                .rounded_full()
                                 .flex()
                                 .items_center()
-                                .justify_center()
-                                .bg(alpha(tw::SKY_400, 0.2))
-                                .text_color(rgb(tw::SKY_400))
-                                .font_weight(FontWeight::BOLD)
-                                .text_size(px(12.))
-                                .child((i + 1).to_string()),
-                        )
-                        .child(
-                            div()
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(rgb(tw::SLATE_200))
-                                .child(match mission {
-                                    Some(m) => m.name.to_string(),
-                                    None => format!("{}단계 노드", r + 1),
+                                .flex_wrap()
+                                .gap(px(8.))
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .size(px(20.))
+                                        .flex_none()
+                                        .rounded_full()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .bg(alpha(tw::SKY_500, 0.2))
+                                        .border_1()
+                                        .border_color(alpha(tw::SKY_500, 0.3))
+                                        .text_color(rgb(tw::SKY_400))
+                                        .font_weight(FontWeight::BLACK)
+                                        .text_size(px(10.))
+                                        .child((i + 1).to_string()),
+                                )
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .truncate()
+                                        .font_weight(FontWeight::BOLD)
+                                        .text_color(rgb(tw::SLATE_200))
+                                        .child(match mission {
+                                            Some(m) => m.name.to_string(),
+                                            None => format!("{}단계 노드", r + 1),
+                                        }),
+                                )
+                                .when_some(mission, |d, m| d.child(tag_badge(m.tag)))
+                                .when(s.penalty > 0., |d| {
+                                    d.child(
+                                        div()
+                                            .flex_none()
+                                            .px(px(6.))
+                                            .py(px(2.))
+                                            .rounded(px(4.))
+                                            .bg(alpha(tw::AMBER_500, 0.2))
+                                            .border_1()
+                                            .border_color(alpha(tw::AMBER_500, 0.4))
+                                            .text_size(px(9.))
+                                            .font_weight(FontWeight::BLACK)
+                                            .text_color(rgb(tw::AMBER_300))
+                                            .child(format!(
+                                                "연속 페널티 (-{}점)",
+                                                js_number_string(s.penalty)
+                                            )),
+                                    )
                                 }),
                         )
-                        .when_some(mission, |d, m| d.child(tag_badge(m.tag)))
-                        .when(s.penalty > 0., |d| {
-                            d.child(
-                                div()
-                                    .px(px(5.))
-                                    .rounded(px(4.))
-                                    .bg(alpha(tw::AMBER_500, 0.2))
-                                    .text_size(px(12.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(rgb(tw::AMBER_300))
-                                    .child(format!(
-                                        "연속 페널티 (-{}점)",
-                                        js_number_string(s.penalty)
-                                    )),
-                            )
-                        })
-                        .child(div().flex_1())
                         .child(
                             div()
+                                .flex_none()
+                                .ml(px(8.))
+                                .font_family(MONO)
                                 .font_weight(FontWeight::BOLD)
+                                .text_size(px(11.))
                                 .text_color(rgb(tw::SLATE_300))
                                 .child(format!("+{}점", locale(s.score))),
                         )
@@ -631,27 +1074,46 @@ fn steps(view: &LuminaView) -> Div {
                 );
             }
         }
-        _ => {
+        // 기존 목록은 그림을 읽기 전엔 비어 있고, 읽었는데 길이 없을 때만 "경로 없음"
+        (Some(_), None) => {
             list = list.child(
                 div()
                     .id("no-route")
-                    .py(px(12.))
+                    .py(px(16.))
                     .flex()
                     .justify_center()
-                    .child(note("경로 없음"))
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::SLATE_500))
+                    .child("경로 없음")
                     .test_support(),
             );
         }
+        (None, _) => {}
     }
-    card()
-        .gap(px(6.))
+    div()
+        .flex_1()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .p(px(16.))
+        .pt(px(8.))
         .child(
             div()
-                .text_size(px(13.))
-                .font_weight(FontWeight::BOLD)
-                .child("진행 순서 및 노드 목록"),
+                .mb(px(8.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .text_size(px(11.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_400))
+                .child("진행 순서 및 노드 목록")
+                .child(
+                    div()
+                        .text_size(px(10.))
+                        .text_color(rgb(tw::SLATE_500))
+                        .child("1단계 → 10단계"),
+                ),
         )
-        .child(note("1단계 → 10단계"))
         .child(list)
 }
 
@@ -662,31 +1124,77 @@ pub fn render(view: &mut LuminaView, _window: &mut Window, cx: &mut Cx) -> impl 
             .flex_col()
             .items_center()
             .gap(px(6.))
-            .child(m)
+            .child(
+                div()
+                    .rounded(px(16.))
+                    .overflow_hidden()
+                    .border_1()
+                    .border_color(alpha(tw::WHITE, 0.1))
+                    .bg(alpha(tw::SLATE_950, 0.8))
+                    .shadow_2xl()
+                    .child(m),
+            )
             .when(view.busy, |d| d.child(note("분석 중…")))
-            .child(note(
-                "선을 누르면 연결을 켜고 끕니다. 노드에 마우스를 올리면 미션을 봅니다.",
-            ))
             .into_any_element(),
-        None => drop_zone(view.busy).into_any_element(),
+        None => drop_zone(view.busy, cx).into_any_element(),
     };
-    let side = div()
-        .w(px(330.))
-        .flex_none()
+    // 기존 왼쪽 칸: 짙은 바탕 가운데에 드롭존 또는 그림
+    let left = div()
+        .id("lumina-viewer")
+        .relative()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .p(px(16.))
         .flex()
         .flex_col()
-        .gap(px(10.))
+        .items_center()
+        .justify_center()
+        .overflow_hidden()
+        .bg(alpha(tw::SLATE_950, 0.4))
+        .child(viewer)
+        .when_some(view.message.clone(), |d, text| {
+            d.child(
+                div()
+                    .id("message")
+                    .absolute()
+                    .top(px(12.))
+                    .left(px(16.))
+                    .right(px(16.))
+                    .px(px(12.))
+                    .py(px(8.))
+                    .rounded(px(10.))
+                    .bg(alpha(tw::RED_500, 0.12))
+                    .border_1()
+                    .border_color(alpha(tw::RED_500, 0.3))
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::RED_400))
+                    .child(text)
+                    .test_support(),
+            )
+        });
+    // 기존 오른쪽 395px 칸
+    let side = div()
+        .w(px(395.))
+        .flex_none()
+        .h_full()
+        .min_h_0()
+        .flex()
+        .flex_col()
+        .bg(alpha(tw::SLATE_900, 0.5))
+        .border_l_1()
+        .border_color(alpha(tw::WHITE, 0.1))
         .child(options(view, cx))
         .child(summary(view, cx))
-        .child(steps(view))
-        .child(note(
-            "클리어 팁: 일반 기준 15초마다 1점씩 차감되므로 보스/기믹 미션을 빠르게 클리어할수록 최종 점수가 높아집니다.",
-        ));
+        .child(reward(view))
+        .child(tip())
+        .child(steps(view));
     let body = div()
         .id("lumina")
         .track_focus(&view.focus)
         .size_full()
-        .bg(crate::theme::panel_glass())
+        .flex()
+        .bg(rgb(0x090d16))
         .text_color(crate::theme::text_primary())
         .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
             let k = &e.keystroke;
@@ -698,40 +1206,7 @@ pub fn render(view: &mut LuminaView, _window: &mut Window, cx: &mut Cx) -> impl 
             cx.listener(|this, paths: &ExternalPaths, _, cx| this.drop_paths(paths.paths(), cx)),
         )
         .drag_over::<ExternalPaths>(|s, _, _, _| s.bg(alpha(tw::SKY_400, 0.06)))
-        .child(
-            div()
-                .id("lumina-main")
-                .size_full()
-                .overflow_y_scroll()
-                .flex()
-                .flex_col()
-                .gap(px(10.))
-                .p(px(14.))
-                .when_some(view.message.clone(), |d, text| {
-                    d.child(
-                        div()
-                            .id("message")
-                            .text_size(px(12.))
-                            .text_color(rgb(tw::RED_400))
-                            .child(text)
-                            .test_support(),
-                    )
-                })
-                .child(
-                    div()
-                        .flex()
-                        .items_start()
-                        .gap(px(12.))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(px(0.))
-                                .flex()
-                                .justify_center()
-                                .child(viewer),
-                        )
-                        .child(side),
-                ),
-        );
+        .child(left)
+        .child(side);
     framed(header(cx), body)
 }

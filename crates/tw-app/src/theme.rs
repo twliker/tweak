@@ -66,6 +66,8 @@ pub mod tw {
     pub const VIOLET_500: u32 = 0x8b5cf6;
     pub const VIOLET_600: u32 = 0x7c3aed;
     pub const SKY_400: u32 = 0x38bdf8;
+    pub const SKY_300: u32 = 0x7dd3fc;
+    pub const SKY_200: u32 = 0xbae6fd;
     pub const BLUE_600: u32 = 0x2563eb;
     pub const SLATE_100: u32 = 0xf1f5f9;
     pub const SLATE_200: u32 = 0xe2e8f0;

@@ -146,6 +146,10 @@ impl LuminaView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        // 개발용 화면 확인: `TWEAK_DIALOG=sample1`이면 샘플 1을 읽은 채로 시작한다.
+        if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("sample1") {
+            cx.defer_in(window, |this, _, cx| this.load_sample(1, cx));
+        }
         Self {
             focus,
             loaded: None,

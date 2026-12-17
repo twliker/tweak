@@ -263,12 +263,13 @@ pub fn render(
         div()
             .flex()
             .items_center()
-            .gap(px(10.))
-            .px(px(16.))
-            .py(px(6.))
+            // 기존 `px-6 py-2 gap-3`, 글은 `text-sm`
+            .gap(px(12.))
+            .px(px(24.))
+            .py(px(8.))
             .border_b_1()
             .border_color(alpha(tw::WHITE, 0.1))
-            .text_size(px(12.))
+            .text_size(px(14.))
             .child(
                 div()
                     .id("profile-target")

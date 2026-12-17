@@ -86,13 +86,19 @@ fn opens_with_drop_zone(cx: &mut TestAppContext) {
     let (handle, view) = open(cx);
     assert!(visible(cx, handle, "drop-zone"));
     assert!(!visible(cx, handle, "map"));
-    assert!(visible(cx, handle, "no-route"));
+    assert!(
+        !visible(cx, handle, "no-route"),
+        "기존처럼 읽기 전엔 목록이 비어 있다"
+    );
     for id in [
         "diff-hell",
         "party-4",
         "mode-fastClear",
         "sample-2",
-        "paste",
+        "pick-file",
+        "drop-sample-1",
+        "reward-badge",
+        "reward-seal",
     ] {
         assert!(visible(cx, handle, id), "{id}");
     }
@@ -182,7 +188,9 @@ fn paste_drop_and_bad_images(cx: &mut TestAppContext) {
     let (handle, view) = open(cx);
     // 글만 있으면 알린다
     cx.write_to_clipboard(ClipboardItem::new_string("hello".into()));
-    click(cx, handle, &["paste"]);
+    // 기존처럼 단추 없이 Ctrl+V 로 붙인다
+    view.update(cx, |v, cx| v.paste(cx));
+    cx.run_until_parked();
     assert!(visible(cx, handle, "message"));
 
     let bytes = std::fs::read(asset_file("lumina/path2.png").unwrap()).unwrap();
@@ -190,7 +198,8 @@ fn paste_drop_and_bad_images(cx: &mut TestAppContext) {
         ImageFormat::Png,
         bytes,
     )));
-    click(cx, handle, &["paste"]);
+    view.update(cx, |v, cx| v.paste(cx));
+    cx.run_until_parked();
     assert_eq!(scores(&view, cx), golden_scores("path2.png", 0));
     assert!(!visible(cx, handle, "message"));
 

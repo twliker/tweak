@@ -17,7 +17,7 @@ use tw_core::xp_display::js_locale_digits;
 
 use crate::feature::{Feature, FeatureId};
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, card, heading, note};
+use crate::widgets::Select;
 use crate::window_frame::{framed, window_header};
 
 pub const ID: FeatureId = FeatureId("relic-calculator");
@@ -199,31 +199,71 @@ impl RelicView {
     }
 }
 
-/// 이름 아래 고르기 칸
-fn labeled(title: &'static str, select: Select) -> Div {
+/// 기존 `.field` (어두운 칸, 둥근 10, 흰 글)
+fn field() -> Div {
+    div()
+        .w_full()
+        .h(px(40.))
+        .flex()
+        .items_center()
+        .px(px(12.))
+        .rounded(px(10.))
+        .bg(rgb(0x090d18))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.1))
+        .text_color(rgb(tw::WHITE))
+}
+
+/// 기존 `label.text-xs.font-bold.text-slate-400` 아래 `mt-2` 칸
+fn labeled(title: &'static str, body: impl IntoElement) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(6.))
+        .gap(px(8.))
         .flex_1()
         .min_w_0()
-        .child(note(title))
-        .child(select)
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_400))
+        .child(title)
+        .child(body)
 }
 
-fn metric(label: &'static str, value: String, color: u32) -> Div {
+/// 기존 `.card`
+fn relic_card() -> Div {
     div()
-        .flex_1()
-        .min_w_0()
-        .p(px(12.))
-        .rounded(px(10.))
+        .flex()
+        .flex_col()
+        .p(px(20.))
+        .rounded(px(16.))
+        .bg(alpha(tw::WHITE, 0.045))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+}
+
+/// 기존 `.metric`
+fn metric_box() -> Div {
+    div()
+        .p(px(14.))
+        .rounded(px(12.))
         .bg(alpha(tw::BLACK, 0.22))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.06))
-        .child(note(label))
+}
+
+fn metric(label: &'static str, value: String, color: u32) -> Div {
+    metric_box()
+        .flex_1()
+        .min_w_0()
         .child(
             div()
-                .text_size(px(17.))
+                .text_size(px(12.))
+                .text_color(rgb(tw::SLATE_500))
+                .child(label),
+        )
+        .child(
+            div()
+                .text_size(px(20.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(value),
@@ -233,8 +273,7 @@ fn metric(label: &'static str, value: String, color: u32) -> Div {
 fn result(id: &'static str, outcome: &Option<Outcome>, simulated: bool) -> impl IntoElement {
     let body = match outcome {
         None => div(),
-        Some(None) => div()
-            .text_size(px(13.))
+        Some(None) => metric_box()
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::ROSE_300))
             .child("선택한 난이도에서는 강화 성공 확률이 0%인 단계가 포함됩니다."),
@@ -243,11 +282,11 @@ fn result(id: &'static str, outcome: &Option<Outcome>, simulated: bool) -> impl 
             div()
                 .flex()
                 .flex_col()
-                .gap(px(8.))
+                .gap(px(12.))
                 .child(
                     div()
                         .flex()
-                        .gap(px(8.))
+                        .gap(px(12.))
                         .child(metric(
                             if simulated {
                                 "실제 시도"
@@ -263,7 +302,7 @@ fn result(id: &'static str, outcome: &Option<Outcome>, simulated: bool) -> impl 
                         .child(metric(
                             "필요 성공",
                             format!("{}회", js_locale_digits(c.successes, 0)),
-                            tw::SLATE_100,
+                            tw::SLATE_200,
                         ))
                         .child(metric(
                             "진화",
@@ -277,22 +316,25 @@ fn result(id: &'static str, outcome: &Option<Outcome>, simulated: bool) -> impl 
                         )),
                 )
                 .child(
-                    div()
-                        .p(px(12.))
-                        .rounded(px(10.))
-                        .bg(alpha(tw::BLACK, 0.22))
-                        .child(note("소모 재료"))
+                    metric_box()
                         .child(
                             div()
-                                .text_size(px(13.))
+                                .mb(px(8.))
+                                .text_size(px(12.))
+                                .text_color(rgb(tw::SLATE_500))
+                                .child("소모 재료"),
+                        )
+                        .child(
+                            div()
                                 .font_weight(FontWeight::BOLD)
+                                .line_height(px(24.))
                                 .when(materials.is_empty(), |d| d.child("재료 없음"))
                                 .children(materials),
                         ),
                 )
         }
     };
-    div().id(id).child(body).test_support()
+    div().id(id).mt(px(20.)).child(body).test_support()
 }
 
 impl RelicView {
@@ -301,9 +343,9 @@ impl RelicView {
         let stages = relic::stages();
         let input = self.input(cx);
         let (guide, probability) = relic::guide(&input);
-        let cap = self.cap();
 
-        let mut sides = Select::new("side").color(tw::INDIGO_500);
+        let select = |id: &'static str| Select::new(id).color(tw::INDIGO_500).height(40.);
+        let mut sides = select("side");
         for (side, label) in [
             (Side::Right, "펜던트 (렐릭 오른쪽)"),
             (Side::Left, "브라이슬릿 (렐릭 왼쪽)"),
@@ -315,8 +357,8 @@ impl RelicView {
                 cx.listener(move |this, _, window, cx| this.set_side(side, window, cx)),
             );
         }
-        let mut current = Select::new("current").color(tw::INDIGO_500);
-        let mut target = Select::new("target").color(tw::INDIGO_500);
+        let mut current = select("current");
+        let mut target = select("target");
         for (i, stage) in stages.iter().enumerate() {
             current = current.option(
                 ("current", i),
@@ -333,7 +375,7 @@ impl RelicView {
                 );
             }
         }
-        let mut difficulty = Select::new("difficulty").color(tw::INDIGO_500);
+        let mut difficulty = select("difficulty");
         for n in 1..=20i64 {
             difficulty = difficulty.option(
                 ("difficulty", n as usize),
@@ -343,66 +385,120 @@ impl RelicView {
             );
         }
 
-        let mut stats = div().flex().gap(px(8.));
+        // 기존: 능력치 칸도 다섯 칸 격자, 칸 안 값은 가운데
+        let mut stats = div().flex().gap(px(12.));
         for ((_, label), (id, state)) in self.side.stats().iter().zip(&self.stats) {
             stats = stats.child(
-                div()
-                    .id(SharedString::from(format!("stat-{id}")))
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .child(note(*label))
-                    .child(Input::new(state)),
+                labeled(
+                    label,
+                    field().child(Input::new(state).appearance(false).px_0().text_center()),
+                )
+                .id(SharedString::from(format!("stat-{id}"))),
             );
         }
 
         let tab =
             |id: &'static str, label: &'static str, which: RelicTab, cx: &mut Context<Self>| {
-                button(id, label, self.tab == which)
+                let on = self.tab == which;
+                div()
+                    .id(id)
+                    .px(px(20.))
+                    .py(px(10.))
+                    .rounded(px(12.))
+                    .border_1()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::BOLD)
+                    .cursor_pointer()
+                    .map(|d| {
+                        if on {
+                            d.bg(alpha(tw::INDIGO_500, 0.25))
+                                .border_color(alpha(tw::INDIGO_500, 0.45))
+                                .text_color(rgb(0xc7d2fe))
+                        } else {
+                            d.border_color(alpha(tw::WHITE, 0.1))
+                                .text_color(rgb(tw::SLATE_200))
+                        }
+                    })
+                    .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.tab = which;
                         cx.notify();
                     }))
                     .test_support()
             };
+        let action = |id: &'static str, label: &'static str, color: u32, hover: u32| {
+            div()
+                .id(id)
+                .flex_none()
+                .px(px(20.))
+                .py(px(12.))
+                .rounded(px(12.))
+                .bg(rgb(color))
+                .hover(move |s| s.bg(rgb(hover)))
+                .text_size(px(14.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::WHITE))
+                .cursor_pointer()
+                .child(label)
+        };
+        let panel_head = |title: &'static str, sub: &'static str| {
+            div()
+                .child(
+                    div()
+                        .text_size(px(16.))
+                        .font_weight(FontWeight::BLACK)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .mt(px(4.))
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::SLATE_500))
+                        .child(sub),
+                )
+        };
 
-        let panel =
-            match self.tab {
-                RelicTab::Simulation => card()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(div().child(heading("한 번 직접 강화하기")).child(note(
-                                "공식 단계·난이도 확률로 목표 MAX까지 한 번 시뮬레이션합니다.",
-                            )))
-                            .child(
-                                button("simulate", "시뮬레이션 실행", true)
-                                    .on_click(cx.listener(|this, _, _, cx| this.simulate(cx)))
-                                    .test_support(),
-                            ),
-                    )
-                    .child(result("simulation-result", &self.simulation, true)),
-                RelicTab::Expectation => card()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(div().child(heading("목표까지 평균 소모량")).child(note(
-                                "진화는 100% 성공하며 단계별 MAX 능력치가 계승됩니다.",
-                            )))
-                            .child(
-                                button("calculate", "기댓값 계산", true)
-                                    .on_click(cx.listener(|this, _, _, cx| this.calculate(cx)))
-                                    .test_support(),
-                            ),
-                    )
-                    .child(result("expectation-result", &self.expectation, false)),
-            };
+        let panel = match self.tab {
+            RelicTab::Simulation => relic_card()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(panel_head(
+                            "한 번 직접 강화하기",
+                            "공식 단계·난이도 확률로 목표 MAX까지 한 번 시뮬레이션합니다.",
+                        ))
+                        .child(
+                            action(
+                                "simulate",
+                                "시뮬레이션 실행",
+                                tw::INDIGO_600,
+                                tw::INDIGO_500,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.simulate(cx)))
+                            .test_support(),
+                        ),
+                )
+                .child(result("simulation-result", &self.simulation, true)),
+            RelicTab::Expectation => relic_card()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(panel_head(
+                            "목표까지 평균 소모량",
+                            "진화는 100% 성공하며 단계별 MAX 능력치가 계승됩니다.",
+                        ))
+                        .child(
+                            action("calculate", "기댓값 계산", tw::VIOLET_600, tw::VIOLET_500)
+                                .on_click(cx.listener(|this, _, _, cx| this.calculate(cx)))
+                                .test_support(),
+                        ),
+                )
+                .child(result("expectation-result", &self.expectation, false)),
+        };
 
         div()
             .id("relic")
@@ -410,12 +506,13 @@ impl RelicView {
             .overflow_y_scroll()
             .flex()
             .flex_col()
-            .gap(px(12.))
-            .p(px(18.))
-            .bg(crate::theme::panel_glass())
-            .text_color(crate::theme::text_primary())
+            .p(px(20.))
+            .bg(rgb(0x0b1020))
+            .text_color(rgb(tw::SLATE_200))
             .child(
-                card()
+                relic_card()
+                    .mb(px(16.))
+                    .gap(px(12.))
                     .child(
                         div()
                             .flex()
@@ -423,29 +520,31 @@ impl RelicView {
                             .child(labeled("렐릭 종류", sides))
                             .child(labeled("현재 단계", current))
                             .child(labeled("목표 단계", target))
-                            .child(labeled("성소 난이도", difficulty)),
+                            .child(labeled("성소 난이도", difficulty))
+                            .child(labeled(
+                                "현재 스탯 합계",
+                                field().justify_center().child(
+                                    div()
+                                        .id("total")
+                                        .font_weight(FontWeight::BLACK)
+                                        .text_color(rgb(tw::INDIGO_300))
+                                        .child(js_locale_digits(input.current_total.trunc(), 0))
+                                        .test_support(),
+                                ),
+                            )),
                     )
-                    .child(note(format!("현재 능력치 (능력치당 0~{cap})")))
                     .child(stats)
                     .child(
                         div()
                             .flex()
                             .justify_between()
                             .gap(px(8.))
-                            .child(
-                                div()
-                                    .id("total")
-                                    .text_size(px(12.))
-                                    .child(format!(
-                                        "현재 스탯 합계 {} · {guide}",
-                                        js_locale_digits(input.current_total.trunc(), 0)
-                                    ))
-                                    .test_support(),
-                            )
+                            .text_size(px(12.))
+                            .text_color(rgb(tw::SLATE_500))
+                            .child(div().id("guide").child(guide).test_support())
                             .child(
                                 div()
                                     .id("probability")
-                                    .text_size(px(12.))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(rgb(tw::INDIGO_300))
                                     .child(probability)
@@ -455,15 +554,23 @@ impl RelicView {
             )
             .child(
                 div()
+                    .mb(px(16.))
                     .flex()
-                    .gap(px(6.))
+                    .gap(px(8.))
                     .child(tab("tab-simulation", "시뮬레이션", RelicTab::Simulation, cx))
                     .child(tab("tab-expectation", "기댓값 조회", RelicTab::Expectation, cx)),
             )
             .child(panel)
-            .child(note(
-                "확률 출처: 테일즈위버 공식 확률형 아이템 정보 · 어빌리티 및 부가 옵션은 계산하지 않습니다.",
-            )).into_any_element()
+            .child(
+                div()
+                    .mt(px(16.))
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::SLATE_500))
+                    .child(
+                        "확률 출처: 테일즈위버 공식 확률형 아이템 정보 · 어빌리티 및 부가 옵션은 계산하지 않습니다.",
+                    ),
+            )
+            .into_any_element()
     }
 }
 
