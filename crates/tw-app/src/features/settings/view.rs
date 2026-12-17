@@ -674,78 +674,258 @@ fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
         .child(note("바꾼 폴더는 다음에 TWeak을 켤 때부터 읽습니다."))
 }
 
+/// 단축키 쪽 (기존 `#section-shortcuts`): 제목과 "게임 오버레이 설정으로 이동", 동적 단축키 안내, 동작별 줄, 끝의 도움말.
 fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
+    use HotkeyAction::*;
     let settings = AppSettings::get(cx);
     let unavailable = cx
         .try_global::<GameModelHandle>()
         .map(|h| h.0.read(cx).unavailable_hotkeys.clone())
         .unwrap_or_default();
-    let mut c = card().child(heading("전역 단축키")).child(note(
-        "Ctrl 또는 Alt를 함께 누르는 조합만 쓸 수 있습니다. 게임 창이나 TWeak 창이 앞에 있을 때만 동작하고, 다른 프로그램을 쓰는 동안에는 키를 가로채지 않습니다.",
-    ));
-    for action in HotkeyAction::ALL
-        .into_iter()
-        .filter(|a| HotkeyPage::of(*a) == page)
-    {
+    let order = page.actions();
+    let title = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .text_size(px(18.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::WHITE))
+                .child(icon("keyboard", 20., tw::PURPLE_500))
+                .child("단축키 설정"),
+        )
+        .child(
+            div()
+                .id("hotkeys-overlay-settings")
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .px(px(12.))
+                .py(px(6.))
+                .rounded(px(12.))
+                .bg(alpha(tw::PURPLE_600, 0.2))
+                .border_1()
+                .border_color(alpha(tw::PURPLE_500, 0.3))
+                .hover(|s| s.bg(alpha(tw::PURPLE_600, 0.3)))
+                .cursor_pointer()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::PURPLE_300))
+                .child(icon("layers", 14., tw::PURPLE_300))
+                .child("게임 오버레이 설정으로 이동")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(place) = super::pages::find("launcher-layout") {
+                        this.select_page(place, cx);
+                    }
+                }))
+                .test_support(),
+        );
+    let guide = div()
+        .flex()
+        .items_start()
+        .gap(px(12.))
+        .p(px(16.))
+        .rounded(px(16.))
+        .bg(alpha(tw::AMBER_500, 0.1))
+        .border_1()
+        .border_color(alpha(tw::AMBER_500, 0.3))
+        .child(icon("triangle-alert", 20., tw::AMBER_400))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::AMBER_300))
+                        .child("동적 단축키 안내"),
+                )
+                .child(
+                    div()
+                        .mt(px(4.))
+                        .text_size(px(12.))
+                        .line_height(relative(1.6))
+                        .text_color(rgb(tw::SLATE_400))
+                        .whitespace_normal()
+                        .child(
+                            "단축키는 테일즈위버 또는 본 프로그램이 활성화(포커스)된 상태에서만 작동합니다. 바탕화면이나 다른 프로그램을 사용 중일 때는 작동하지 않아 단축키 충돌을 방지합니다.",
+                        ),
+                ),
+        );
+    let mut list = div().flex().flex_col().gap(px(24.));
+    for &action in order {
         let chord = settings
             .hotkeys
             .iter()
             .find(|(a, _)| *a == action)
             .map(|(_, c)| c.to_string());
         let capturing = view.capturing == Some(action);
-        let status = if capturing {
-            Some(("입력 대기 중", tw::VIOLET_300))
-        } else if unavailable.contains(&action) {
-            Some(("다른 프로그램이 사용 중", tw::RED_400))
+        let shown = if capturing {
+            "키를 입력하세요...".to_string()
         } else {
-            None
+            chord.clone().unwrap_or_default()
         };
-        c = c.child(
+        let placeholder = if action == ToggleAllWindows {
+            "미지정"
+        } else {
+            "단축키 입력..."
+        };
+        let empty = shown.is_empty();
+        let group = SharedString::from(format!("hotkey-row-{}", action.key()));
+        list = list.child(
             div()
+                .group(group.clone())
                 .flex()
                 .items_center()
-                .gap(px(12.))
-                .child(div().w(px(250.)).text_size(px(13.)).child(action.label()))
+                .justify_between()
+                .gap(px(16.))
+                .p(px(16.))
+                .rounded(px(12.))
+                .bg(alpha(tw::BLACK, 0.2))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05))
                 .child(
                     div()
-                        .id(SharedString::from(format!("chord-{}", action.key())))
-                        .w(px(140.))
-                        .text_size(px(13.))
-                        .text_color(rgb(tw::SLATE_300))
-                        .child(chord.unwrap_or_else(|| "등록 안 됨".into())),
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(
+                            div()
+                                .text_size(px(14.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(tw::SLATE_200))
+                                .child(action.label()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .line_height(relative(1.6))
+                                .text_color(rgb(if action == ToggleAllWindows {
+                                    tw::SLATE_300
+                                } else {
+                                    tw::SLATE_500
+                                }))
+                                .child(action.help()),
+                        )
+                        .when(unavailable.contains(&action), |d| {
+                            d.child(
+                                div()
+                                    .text_size(px(12.))
+                                    .text_color(rgb(tw::RED_400))
+                                    .child("다른 프로그램이 사용 중"),
+                            )
+                        }),
                 )
                 .child(
-                    button(
-                        SharedString::from(format!("change-{}", action.key())),
-                        "변경",
-                        capturing,
-                    )
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.start_capture(action, window, cx)
-                    }))
-                    .test_support(),
-                )
-                .child(
-                    button(
-                        SharedString::from(format!("unbind-{}", action.key())),
-                        "해제",
-                        false,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| this.unbind_hotkey(action, cx)))
-                    .test_support(),
-                )
-                .when_some(status, |el, (text, color)| {
-                    el.child(div().text_size(px(12.)).text_color(rgb(color)).child(text))
-                }),
+                    div()
+                        .relative()
+                        .flex_none()
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("change-{}", action.key())))
+                                .w(px(192.))
+                                .py(px(10.))
+                                .px(px(16.))
+                                .rounded(px(8.))
+                                .bg(alpha(tw::BLACK, 0.4))
+                                .border_1()
+                                .border_color(if capturing {
+                                    rgb(tw::PURPLE_500).into()
+                                } else {
+                                    alpha(tw::WHITE, 0.1)
+                                })
+                                .cursor_pointer()
+                                .flex()
+                                .justify_center()
+                                .text_size(px(12.))
+                                .text_color(rgb(if empty { tw::SLATE_500 } else { tw::PURPLE_400 }))
+                                .child(
+                                    div()
+                                        .id(SharedString::from(format!("chord-{}", action.key())))
+                                        .child(if empty {
+                                            placeholder.to_string()
+                                        } else {
+                                            shown
+                                        }),
+                                )
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.start_capture(action, window, cx)
+                                }))
+                                .test_support(),
+                        )
+                        .child(
+                            div()
+                                .id(SharedString::from(format!("reset-{}", action.key())))
+                                .absolute()
+                                .top(px(-8.))
+                                .right(px(-8.))
+                                .size(px(20.))
+                                .rounded_full()
+                                .bg(rgb(tw::SLATE_800))
+                                .border_1()
+                                .border_color(alpha(tw::WHITE, 0.1))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor_pointer()
+                                .invisible()
+                                .group_hover(group, |s| s.visible())
+                                .child(icon("rotate-ccw", 12., tw::SLATE_300))
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| {
+                                        this.reset_hotkey(action, cx)
+                                    }),
+                                )
+                                .test_support(),
+                        ),
+                ),
         );
     }
-    let mut c = c.child(
-        div().flex().child(
-            button("reset-hotkeys", "단축키 기본값으로", false)
-                .on_click(cx.listener(|this, _, _, cx| this.reset_hotkeys(cx)))
-                .test_support(),
-        ),
-    );
+    let help = div()
+        .mt(px(16.))
+        .flex()
+        .items_start()
+        .gap(px(12.))
+        .p(px(16.))
+        .rounded(px(12.))
+        .bg(alpha(tw::BLUE_500, 0.05))
+        .border_1()
+        .border_color(alpha(tw::BLUE_500, 0.1))
+        .child(icon("circle-help", 16., tw::BLUE_400))
+        .child(
+            div()
+                .flex_1()
+                .text_size(px(11.))
+                .line_height(relative(1.6))
+                .font_weight(FontWeight::BOLD)
+                .italic()
+                .text_color(rgb(tw::SLATE_500))
+                .child("* 위 단축키 입력칸을 클릭한 후, 원하는 키 조합(예: Ctrl+Shift+T)을 직접 누르세요.")
+                .child("* 'CommandOrControl'은 윈도우에서는 Ctrl, 맥에서는 Command 키를 의미합니다."),
+        );
+    let mut c = div()
+        .flex()
+        .flex_col()
+        .gap(px(24.))
+        .child(title)
+        .child(guide)
+        .child(
+            div()
+                .p(px(24.))
+                .rounded(px(16.))
+                .bg(alpha(tw::WHITE, 0.05))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(list)
+                .child(help),
+        );
     if let Some(text) = AppSettings::load_notice(cx) {
         c = c.child(note(text.to_string()).text_color(rgb(tw::RED_400)));
     }

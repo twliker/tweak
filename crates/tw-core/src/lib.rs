@@ -78,7 +78,8 @@ pub mod zorder_group;
 pub use game::{ForegroundSize, GameWindow, GameWindowId, GameWindowLocator, is_game_window};
 pub use geometry::{Rect, Size};
 pub use hotkey::{
-    BindingError, HotkeyAction, KeyChord, active_bindings, default_bindings, rebind, unbind,
+    BindingError, HotkeyAction, KeyChord, active_bindings, default_bindings, rebind, reset_one,
+    unbind,
 };
 pub use placement::{HudAnchor, place_hud};
 pub use position::{GameCorner, RelativePosition};

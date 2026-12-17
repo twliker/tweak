@@ -328,8 +328,8 @@ mod tests {
         b[0].1 = KeyChord::parse("Ctrl+Alt+K").unwrap();
         let t = hotkey_table(&b);
         assert!(t.starts_with("| 기능 | 단축키 |\n|---|---|\n"));
-        assert!(t.contains("| 클릭 투과 모드 전환 | `Ctrl+Alt+K` |"));
-        assert!(t.contains("| 경험치 측정 초기화 | `Ctrl+Shift+X` |"));
+        assert!(t.contains("| 마우스 투과 토글 | `Ctrl+Alt+K` |"));
+        assert!(t.contains("| 경험치 세션 초기화 | `Ctrl+Shift+X` |"));
         assert_eq!(t.lines().count(), 2 + b.len());
         let filled = fill("앞\n{{hotkeys}}\n뒤", &b);
         assert!(filled.starts_with("앞\n| 기능"));

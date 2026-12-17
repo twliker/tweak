@@ -57,6 +57,28 @@ pub enum HotkeyPage {
 }
 
 impl HotkeyPage {
+    /// 이 쪽에 보이는 동작 (기존 목록 순서)
+    pub fn actions(self) -> &'static [tw_core::HotkeyAction] {
+        use tw_core::HotkeyAction::*;
+        match self {
+            Self::App => &[
+                ToggleAllWindows,
+                ToggleClickThrough,
+                ToggleDock,
+                ToggleChatOverlay,
+            ],
+            Self::Tools => &[
+                ToggleContentsChecker,
+                ResetXpSession,
+                ToggleXpSession,
+                ClearAllBuffs,
+                ToggleStopwatch,
+            ],
+            Self::Hud => &[ToggleBuffHud, ToggleTodaySummaryHud, ToggleAbandonedHud],
+        }
+    }
+
+    #[cfg(test)]
     pub fn of(action: tw_core::HotkeyAction) -> Self {
         use tw_core::HotkeyAction::*;
         match action {

@@ -941,10 +941,18 @@ fn app_behavior_options_and_quick_search(cx: &mut TestAppContext) {
 fn unbinds_hotkeys_and_sets_exit_reminder(cx: &mut TestAppContext) {
     let s = setup(cx, "unbind");
     let (handle, view) = open(cx);
-    click(cx, handle, &["group-shortcuts", "unbind-toggle_dock"]);
-    assert_eq!(saved_dock(&s.hotkeys).as_deref(), None);
+    click(cx, handle, &["group-shortcuts"]);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("change-toggle_dock", cx);
+        window.press("ctrl-shift-k", cx);
+    })
+    .unwrap();
+    assert_eq!(saved_dock(&s.hotkeys).as_deref(), Some("Ctrl+Shift+K"));
+    // 줄의 되돌리기 단추(마우스를 올리면 보임)는 기본값으로 돌린다.
+    view.update(cx, |v, cx| v.reset_hotkey(HotkeyAction::ToggleDock, cx));
+    assert_eq!(saved_dock(&s.hotkeys).as_deref(), Some("Ctrl+Shift+D"));
     let hotkeys = cx.update(|cx| AppSettings::get(cx).hotkeys.clone());
-    assert!(!hotkeys.iter().any(|(a, _)| *a == HotkeyAction::ToggleDock));
     assert!(
         hotkeys
             .iter()
@@ -1061,16 +1069,10 @@ fn backup_restore_and_chat_log_retention(cx: &mut TestAppContext) {
     assert!(!host.restarted.get());
     assert!(message(cx, &view).unwrap().1);
 
-    // 채팅 로그 자동 삭제 일수
-    click(
-        cx,
-        handle,
-        &["group-logs", "choice-chatLogAutoDeleteDays-30"],
-    );
-    assert_eq!(device(cx)["chatLogAutoDeleteDays"], json!(30));
-    // 기존 앱에서 적은 다른 일수도 그대로 보인다.
+    // 채팅 로그 자동 삭제 일수 (기존처럼 일수를 직접 적는 칸, 0이면 지우지 않음)
     cx.update(|cx| DeviceSettings::set(cx, "chatLogAutoDeleteDays", Some(json!(45))).unwrap());
-    assert!(visible(cx, handle, "choice-chatLogAutoDeleteDays-45"));
+    click(cx, handle, &["group-logs", "inc-chatLogAutoDeleteDays"]);
+    assert_eq!(device(cx)["chatLogAutoDeleteDays"], json!(46));
 }
 
 #[gpui_kit::test]

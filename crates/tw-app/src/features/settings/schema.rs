@@ -146,18 +146,6 @@ pub const ETHOS_COLOR_CHOICES: &[(&str, &str)] = &[
 
 use Scope::{Device, Profile};
 
-/// 오래된 채팅 로그 자동 삭제 (기존 `chat-log-auto-delete-input`, 기존은 일수를 직접 적었다)
-pub const CHAT_LOG_DELETE_CHOICES: &[(i64, &str)] = &[
-    (0, "지우지 않음 (기본)"),
-    (7, "7일"),
-    (14, "14일"),
-    (30, "30일"),
-    (60, "60일"),
-    (90, "90일"),
-    (180, "180일"),
-    (365, "1년"),
-];
-
 /// 일지 보관 기간 (기존 `diary-keep-days-input`)
 pub const DIARY_KEEP_CHOICES: &[(i64, &str)] = &[
     (30, "30일 보관"),
@@ -197,15 +185,15 @@ pub const FIELDS: &[Field] = &[
         Device,
         false,
         "사이드 모드일 때 게임 화면에 알림 표시",
-        "오른쪽·왼쪽 사이드바를 쓸 때 알림 토스트를 사이드바 옆 대신 게임 화면 위에 띄웁니다. 게임 화면 쪽 토스트는 읽기 전용이라 일지 기록 단추가 없습니다.",
+        "사이드(왼쪽/오른쪽) 모드 사용 시, 알림 토스트를 사이드바 대신 게임 화면 위에 표시합니다. (소리는 사이드바에서만 1회 재생)",
     ),
     toggle(
         "공통 알림 정책",
         "masterMute",
         Device,
         false,
-        "모든 소리 음소거",
-        "버프·어벤던로드·숙제 효과음 등 모든 알림음을 끕니다. 화면 알림은 그대로 보입니다.",
+        "모든 소리 음소거 (Master Mute)",
+        "보스, 버프, 숙제, 계산기 등 프로그램의 모든 알림음과 효과음을 일괄 차단합니다. (시각 알림은 유지)",
     ),
     toggle(
         "공통 알림 정책",
@@ -213,7 +201,7 @@ pub const FIELDS: &[Field] = &[
         Device,
         false,
         "테일즈위버 게임이 꺼져도 알림 받기",
-        "게임이 실행 중이지 않을 때에도 필드보스·커스텀 알림 등의 알림음을 울립니다.",
+        "게임이 실행 중이지 않을 때에도 필드보스 및 커스텀 알림(소리 및 윈도우 알림)을 정상 수신합니다.",
     ),
     toggle(
         "게임 종료 리마인더",
@@ -221,15 +209,15 @@ pub const FIELDS: &[Field] = &[
         Device,
         false,
         "게임 종료 시 리마인더 표시",
-        "게임 종료 시 프로필별 남은 숙제와 안내 메시지를 보여줍니다. 문구는 아래 \"게임 종료 안내 문구\"에서 정합니다.",
+        "게임 종료 시 프로필별 남은 숙제와 안내 메시지를 보여줍니다.",
     ),
     toggle(
         "창 동작",
         "followGameWindow",
         Device,
         true,
-        "게임창 따라가기 (Follow)",
-        "켜면 게임창 기준 위치를 유지하고, 끄면 옮길 수 있는 HUD·채팅 창을 현재 화면 위치에 고정합니다.",
+        "게임창 따라가기",
+        "켜면 게임창 기준 위치를 유지하고, 끄면 현재 화면 위치에 고정합니다.",
     ),
     toggle(
         "창 동작",
@@ -237,13 +225,13 @@ pub const FIELDS: &[Field] = &[
         Device,
         false,
         "창끼리 모서리 맞춤",
-        "창을 끌어 놓으면 가까운 다른 HUD·채팅 창이나 화면 가장자리의 모서리에 맞춥니다.",
+        "창을 끌어 놓으면 가까운 다른 도구·채팅창의 모서리에 맞춥니다.",
     ),
     Field {
         key: "volumeContentsChecker",
         section: "기능별 음량",
         label: "숙제 체크리스트 효과음 볼륨",
-        help: "숙제를 체크할 때 나는 효과음 크기입니다.",
+        help: "* 개별 숙제 완료 시 재생되는 소리의 크기입니다.",
         scope: Device,
         kind: Kind::Number {
             default: 30.,
@@ -257,7 +245,7 @@ pub const FIELDS: &[Field] = &[
         key: "volumeCalculators",
         section: "기능별 음량",
         label: "계산기 및 일지 기록 효과음 볼륨",
-        help: "마정석 계산기 저장, 보스 알림에서 일지에 기록할 때 나는 효과음 크기입니다.",
+        help: "* 마정석/보스 일지 기록 시 재생되는 소리의 크기입니다.",
         scope: Device,
         kind: Kind::Number {
             default: 30.,
@@ -286,8 +274,8 @@ pub const FIELDS: &[Field] = &[
     Field {
         key: "width",
         section: "브라우저 오버레이",
-        label: "창 너비",
-        help: "브라우저 오버레이 창의 너비입니다. 다음에 열 때부터 적용됩니다.",
+        label: "오버레이 너비",
+        help: "",
         scope: Device,
         kind: Kind::Number {
             default: 800.,
@@ -300,8 +288,8 @@ pub const FIELDS: &[Field] = &[
     Field {
         key: "height",
         section: "브라우저 오버레이",
-        label: "창 높이",
-        help: "브라우저 오버레이 창의 높이입니다. 다음에 열 때부터 적용됩니다.",
+        label: "오버레이 높이",
+        help: "",
         scope: Device,
         kind: Kind::Number {
             default: 600.,
@@ -460,7 +448,7 @@ pub const FIELDS: &[Field] = &[
         Profile,
         true,
         "발굴지 현황 HUD",
-        "입장 후 5분 동안 보상과 포탈 방문 현황을 보입니다.",
+        "입장 후 5분 동안 보상과 포탈 방문 현황 표시",
     ),
     toggle(
         "필드 HUD",
@@ -468,7 +456,7 @@ pub const FIELDS: &[Field] = &[
         Profile,
         true,
         "보급품 발판 안내",
-        "암호를 감지하면 밟을 색상과 순서를 보입니다.",
+        "입장 안내 후 암호가 나오면 게임 화면에 10초간 표시합니다. 성공·실패하면 바로 사라집니다. 다른 기믹과 같은 게임 진행 알림 위치를 사용합니다.",
     ),
     // 알림
     toggle(
@@ -477,7 +465,7 @@ pub const FIELDS: &[Field] = &[
         Profile,
         true,
         "어벤던로드 10회 완료 알림",
-        "지역 도전이 10회에 도달하면 카드와 효과음을 냅니다.",
+        "어벤던로드 지역 도전이 10회에 도달하면 카드와 효과음을 출력합니다. 효과음만 끄려면 알림음을 '사용 안 함'으로 고르세요.",
     ),
     sound(
         "필드 알림",
@@ -589,7 +577,7 @@ pub const FIELDS: &[Field] = &[
         "pittaHillAlertEnabled",
         Profile,
         true,
-        "팔색조 언덕 5회 완료 알림",
+        "팔색조 언덕 5회 완료",
         "SS 등급 5회차에 들어가면 게임 화면 가운데에 카드를 보입니다.",
     ),
     // 알림 — 보스 기믹
@@ -599,7 +587,7 @@ pub const FIELDS: &[Field] = &[
         Profile,
         true,
         "이클립스 에토스 기믹 알림",
-        "에토스의 대사를 인식하여 피해야 할 방향(8방향 화살표)을 게임 화면 가운데에 표시합니다.",
+        "에토스의 대사를 인식하여 피해야 할 방향(8방향 화살표)을 오버레이 중앙에 표시합니다.",
     ),
     sound(
         "보스 기믹",
@@ -662,7 +650,7 @@ pub const FIELDS: &[Field] = &[
         Profile,
         true,
         "심연의 제2사도 반사 기믹 알림",
-        "제2사도의 반사 대사를 인식하여 공격 반사 패턴 경고를 게임 화면 가운데에 알립니다.",
+        "제2사도의 반사 대사를 인식하여 공격 반사 패턴 경고를 화면 중앙에 알립니다.",
     ),
     sound(
         "보스 기믹",
@@ -685,7 +673,7 @@ pub const FIELDS: &[Field] = &[
         Profile,
         true,
         "이클립스 로카고스 기믹 알림",
-        "로카고스의 대사를 인식하여 안전/회피 구역 색상을 게임 화면 가운데와 테두리에 표시합니다.",
+        "로카고스의 대사를 인식하여 안전/회피 구역 색상을 화면 중앙 및 테두리에 표시합니다.",
     ),
     sound(
         "보스 기믹",
@@ -702,7 +690,7 @@ pub const FIELDS: &[Field] = &[
         Device,
         true,
         "무료 외치기",
-        "통합·외치기·사용자 탭과 검색에 적용합니다. 기록은 계속 모읍니다.",
+        "통합·외치기·사용자 탭과 검색에 적용됩니다. 기록은 계속 수집됩니다.",
     ),
     toggle(
         "외치기 종류별 표시",
@@ -725,7 +713,7 @@ pub const FIELDS: &[Field] = &[
         "chatOverlayShowNpcChat",
         Device,
         true,
-        "NPC·몬스터 대사 표시",
+        "채팅 오버레이에 NPC 및 몬스터 대사 표시",
         "",
     ),
     toggle(
@@ -733,34 +721,37 @@ pub const FIELDS: &[Field] = &[
         "chatOverlayShowXpGain",
         Device,
         false,
-        "경험치 획득 표시",
-        "전체·시스템 탭에 경험치 획득 줄을 보입니다.",
+        "채팅 오버레이에 경험치 습득 표시",
+        "채팅 오버레이의 전체 및 시스템 탭에 경험치 획득 정보 로그를 실시간으로 출력합니다.",
     ),
     toggle(
         "표시 필터",
         "chatOverlayShowElsoGain",
         Device,
         false,
-        "엘소 획득 표시",
-        "전체·시스템 탭에 엘소 획득 줄을 보입니다.",
+        "채팅 오버레이에 엘소(Elso) 습득 표시",
+        "채팅 오버레이의 전체 및 시스템 탭에 엘소(귀속 재화) 획득 정보 로그를 실시간으로 출력합니다.",
     ),
     toggle(
         "표시 필터",
         "chatOverlayHighlightScamNicknames",
         Device,
         true,
-        "사칭 의심 닉네임 강조",
-        "닉네임에 '：'가 들어가 일반 유저를 사칭할 위험이 있으면 색과 경고 표시로 강조합니다.",
+        "사칭 의심 닉네임 강조 표시",
+        "* 강조 대상: 닉네임에 특수 문자 콜론('：')이 포함되어 일반 유저 사칭 위험이 있는 경우, 닉네임 색상 변경, 빨간 점선 테두리 및 ⚠️ 경고 배지를 표시합니다.",
     ),
     Field {
         key: "chatLogAutoDeleteDays",
         section: "원본 보관",
         label: "오래된 채팅 로그 자동 삭제",
-        help: "고른 일수가 지난 채팅 로그 파일(TWChatLog_날짜.html)을 지웁니다. 채팅 로그 폴더를 직접 정했을 때만 지우며, 오늘 파일과 아직 읽지 못한 구간이 남은 파일은 지우지 않습니다. TWeak을 켤 때와 날짜가 바뀔 때 정리합니다.",
+        help: "* 0으로 설정하면 자동 삭제 기능이 비활성화됩니다. (기본값: 0)\n자동 삭제가 실행되는 시점\n앱 실행 시 — TWeak를 시작할 때 설정된 기간이 지난 로그를 즉시 정리합니다.\n매일 자정 — 날짜가 바뀔 때마다 백그라운드에서 자동으로 정리합니다.\n* 저장 후 즉시 적용하려면 앱을 재시작하세요.",
         scope: Device,
-        kind: Kind::NumberChoice {
-            default: 0,
-            options: CHAT_LOG_DELETE_CHOICES,
+        kind: Kind::Number {
+            default: 0.,
+            min: 0.,
+            max: 3650.,
+            step: 1.,
+            unit: "일 지난 로그 삭제",
         },
     },
     Field {
@@ -780,15 +771,15 @@ pub const FIELDS: &[Field] = &[
         Device,
         true,
         "자동 업데이트",
-        "새 버전이 나오면 바로 받아 설치하고 TWeak을 다시 켭니다. 끄면 새 버전 소식만 알리며, 필수 업데이트는 꺼도 받습니다.",
+        "새 버전 발견 시 백그라운드에서 자동 다운로드",
     ),
     toggle(
         "개인정보",
         tw_core::analytics::ENABLED_KEY,
         Device,
         true,
-        "익명 사용 통계 보내기",
-        "어떤 기능을 얼마나 쓰는지(창 열기·단축키·앱 시작 등)를 익명 ID로 Google Analytics에 보냅니다. 채팅 내용·캐릭터 이름·파일 경로는 보내지 않습니다. 끄면 바로 멈춥니다.",
+        "사용 통계 전송",
+        "개인정보·채팅 없이 기능 사용 패턴을 Google Analytics로 전송합니다.",
     ),
 ];
 

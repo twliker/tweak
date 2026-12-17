@@ -53,7 +53,7 @@ use std::rc::Rc;
 use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 use serde_json::{Map, Value};
-use tw_core::{BindingError, HotkeyAction, KeyChord, default_bindings, rebind};
+use tw_core::{BindingError, HotkeyAction, KeyChord, rebind};
 
 use pages::{Block, Card, Place};
 use schema::{Field, Scope};
@@ -725,6 +725,13 @@ impl SettingsView {
     // ---- 단축키 ----
 
     fn start_capture(&mut self, action: HotkeyAction, window: &mut Window, cx: &mut Context<Self>) {
+        // 입력 중인 칸을 다시 누르면 그만 받는다 (기존 `recordShortcut`).
+        if self.capturing == Some(action) {
+            self.stop_capture(cx);
+            self.message = None;
+            cx.notify();
+            return;
+        }
         self.capturing = Some(action);
         self.message = Some((
             format!(
@@ -799,13 +806,10 @@ impl SettingsView {
     }
 
     /// 단축키를 해제한다 (빈 값으로 저장, 기존 설정 창의 지우기).
-    pub fn unbind_hotkey(&mut self, action: HotkeyAction, cx: &mut Context<Self>) {
+    /// 이 동작의 단축키를 기본값으로 (기존 줄 오른쪽 위 되돌리기 단추)
+    pub fn reset_hotkey(&mut self, action: HotkeyAction, cx: &mut Context<Self>) {
         self.stop_capture(cx);
-        AppSettings::update(cx, |s| s.hotkeys = tw_core::unbind(&s.hotkeys, action));
-        self.message = Some((
-            format!("'{}' 단축키를 해제했습니다.", action.label()).into(),
-            false,
-        ));
+        AppSettings::update(cx, |s| s.hotkeys = tw_core::reset_one(&s.hotkeys, action));
         cx.notify();
     }
 
@@ -958,13 +962,6 @@ impl SettingsView {
     fn home_url_changed(&self, cx: &App) -> bool {
         self.home_url.read(cx).value().trim()
             != crate::features::browser_overlay::config(cx).home_url.trim()
-    }
-
-    fn reset_hotkeys(&mut self, cx: &mut Context<Self>) {
-        self.stop_capture(cx);
-        AppSettings::update(cx, |s| s.hotkeys = default_bindings());
-        self.message = Some(("단축키를 기본값으로 되돌렸습니다.".into(), false));
-        cx.notify();
     }
 }
 

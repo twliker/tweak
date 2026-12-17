@@ -77,20 +77,45 @@ impl HotkeyAction {
     }
 
     /// 화면에 보이는 이름 (기존 TW-Overlay 설정 화면 용어)
+    /// 설정 화면의 이름 (기존 `settings.html` 단축키 목록)
     pub fn label(self) -> &'static str {
         match self {
-            HotkeyAction::ToggleClickThrough => "클릭 투과 모드 전환",
-            HotkeyAction::ToggleDock => "하단 독(Dock) 보이기·숨기기",
-            HotkeyAction::ToggleXpSession => "경험치 측정 시작·정지",
-            HotkeyAction::ResetXpSession => "경험치 측정 초기화",
-            HotkeyAction::ToggleBuffHud => "버프 타이머 HUD 보이기·숨기기",
-            HotkeyAction::ClearAllBuffs => "활성 버프 모두 지우기",
-            HotkeyAction::ToggleAbandonedHud => "어벤던로드 HUD 보이기·숨기기",
-            HotkeyAction::ToggleTodaySummaryHud => "오늘 요약 접기·펼치기·숨기기",
-            HotkeyAction::ToggleChatOverlay => "채팅 오버레이 보이기·숨기기",
-            HotkeyAction::ToggleStopwatch => "시간 측정 시작·종료",
-            HotkeyAction::ToggleContentsChecker => "숙제 체크리스트 열기·닫기",
+            HotkeyAction::ToggleClickThrough => "마우스 투과 토글",
+            HotkeyAction::ToggleDock => "하단 독(Dock) 표시 토글",
+            HotkeyAction::ToggleXpSession => "경험치 세션 시작/중지",
+            HotkeyAction::ResetXpSession => "경험치 세션 초기화",
+            HotkeyAction::ToggleBuffHud => "버프 타이머 HUD 표시 토글",
+            HotkeyAction::ClearAllBuffs => "버프 타이머 버프 전체 삭제",
+            HotkeyAction::ToggleAbandonedHud => "어벤던로드 HUD 표시 토글",
+            HotkeyAction::ToggleTodaySummaryHud => "오늘 요약 HUD 상태 전환",
+            HotkeyAction::ToggleChatOverlay => "채팅 오버레이 창 열기/닫기",
+            HotkeyAction::ToggleStopwatch => "시간 측정 시작/종료 토글",
+            HotkeyAction::ToggleContentsChecker => "숙제 체크 리스트 창 열기/닫기",
             HotkeyAction::ToggleAllWindows => "전체 창 숨기기·복원",
+        }
+    }
+
+    /// 설정 화면의 설명 (기존 문구)
+    pub fn help(self) -> &'static str {
+        match self {
+            HotkeyAction::ToggleAllWindows => {
+                "열어 둔 창을 잠시 숨겼다가 그대로 복원합니다. 트레이 메뉴에서도 사용할 수 있습니다."
+            }
+            HotkeyAction::ToggleClickThrough => {
+                "웹 브라우저 오버레이와 채팅 오버레이(메인·보조 1·보조 2)의 클릭·휠·드래그를 게임으로 통과시키거나 다시 조작할 수 있게 합니다. 사이드바·독과 설정 창에는 적용되지 않습니다."
+            }
+            HotkeyAction::ToggleContentsChecker => "숙제 체크 리스트 창을 열거나 닫습니다.",
+            HotkeyAction::ResetXpSession => "경험치 HUD의 세션 통계 데이터를 즉시 초기화합니다.",
+            HotkeyAction::ToggleXpSession => {
+                "경험치 HUD의 실시간 측정을 시작하거나 일시정지합니다."
+            }
+            HotkeyAction::ClearAllBuffs => "현재 활성화되어 진행 중인 모든 버프 타이머를 비웁니다.",
+            HotkeyAction::ToggleStopwatch => "인게임 클리어 타임 측정을 시작하거나 종료합니다.",
+            HotkeyAction::ToggleBuffHud => "버프 타이머 HUD 표시 여부를 켜거나 끕니다.",
+            HotkeyAction::ToggleTodaySummaryHud => "접힘 → 펼침 → 숨김 순서로 상태를 전환합니다.",
+            HotkeyAction::ToggleAbandonedHud => "어벤던로드 위젯 HUD 표시 여부를 켜거나 끕니다.",
+            HotkeyAction::ToggleDock => "하단 독바의 보이기/숨기기 가시성을 제어합니다.",
+            HotkeyAction::ToggleChatOverlay => "채팅 오버레이 창을 열거나 닫습니다.",
         }
     }
 }
@@ -206,6 +231,28 @@ pub fn default_bindings() -> Vec<(HotkeyAction, KeyChord)> {
     ]
 }
 
+/// `action`의 단축키를 기본값으로 되돌린 새 목록 (기존 `resetShortcut`). 기본값이 없으면 뺀다.
+/// 기본값이 다른 동작과 겹치면 그 동작의 단축키를 뺀다.
+pub fn reset_one(
+    bindings: &[(HotkeyAction, KeyChord)],
+    action: HotkeyAction,
+) -> Vec<(HotkeyAction, KeyChord)> {
+    let default = default_bindings()
+        .into_iter()
+        .find(|(a, _)| *a == action)
+        .map(|(_, c)| c);
+    let mut next: Vec<_> = bindings
+        .iter()
+        .copied()
+        .filter(|(a, c)| *a != action && Some(*c) != default)
+        .collect();
+    if let Some(chord) = default {
+        next.push((action, chord));
+    }
+    next.sort_by_key(|(a, _)| HotkeyAction::ALL.iter().position(|x| x == a));
+    next
+}
+
 /// `action`의 단축키를 뺀 새 목록 (해제).
 pub fn unbind(
     bindings: &[(HotkeyAction, KeyChord)],
@@ -253,6 +300,27 @@ pub fn rebind(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reset_one_restores_default_and_drops_clash() {
+        let mut b = default_bindings();
+        b = rebind(&b, HotkeyAction::ToggleDock, KeyChord::ctrl_shift('Q')).unwrap();
+        b = rebind(
+            &unbind(&b, HotkeyAction::ToggleBuffHud),
+            HotkeyAction::ToggleAllWindows,
+            KeyChord::ctrl_shift('D'),
+        )
+        .unwrap();
+        let r = reset_one(&b, HotkeyAction::ToggleDock);
+        assert!(r.contains(&(HotkeyAction::ToggleDock, KeyChord::ctrl_shift('D'))));
+        assert!(!r.iter().any(|(a, _)| *a == HotkeyAction::ToggleAllWindows));
+        // 기본값이 없는 동작은 빠진다
+        assert!(
+            !reset_one(&r, HotkeyAction::ToggleAllWindows)
+                .iter()
+                .any(|(a, _)| *a == HotkeyAction::ToggleAllWindows)
+        );
+    }
+
     use super::*;
 
     #[test]
