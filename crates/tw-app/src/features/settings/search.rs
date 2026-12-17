@@ -160,7 +160,7 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
         (
             "웹 브라우저 창 (Home URL)",
             &["브라우저", "홈", "url"],
-            section("브라우저 오버레이"),
+            section(super::BROWSER_SECTION),
         ),
         (
             "HUD 마우스 드래그 위치 설정",

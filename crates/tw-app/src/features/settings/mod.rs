@@ -76,6 +76,7 @@ pub const SHOUT_SECTION: &str = "인게임 외치기(Shout) 알림 키워드";
 pub const NOTIFICATION_SECTION: &str = "알림 마우스 드래그 위치 설정";
 pub const HUD_POSITION_SECTION: &str = "HUD 마우스 드래그 위치 설정";
 pub const TODAY_SECTION: &str = "오늘의 요약 HUD 세부 설정";
+pub const BROWSER_SECTION: &str = "브라우저 기본 설정";
 pub const SHARE_SECTION: &str = "선택한 설정 공유";
 /// 소리 묶음 (설정 표의 묶음 이름)
 pub const SOUND_SECTION: &str = "기능별 음량";
@@ -327,8 +328,7 @@ impl SettingsView {
         });
         let home = crate::features::browser_overlay::config(cx).home_url;
         let home_url = cx.new(|cx| {
-            let mut s =
-                InputState::new(window, cx).placeholder(tw_core::browser_overlay::DEFAULT_URL);
+            let mut s = InputState::new(window, cx).placeholder("https://...");
             s.set_value(home, window, cx);
             s
         });

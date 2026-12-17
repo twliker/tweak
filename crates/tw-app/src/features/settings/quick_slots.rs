@@ -465,8 +465,19 @@ impl Render for QuickSlotsEditor {
                 div()
                     .flex()
                     .items_center()
-                    .justify_end()
                     .gap(px(16.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .text_size(px(18.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::WHITE))
+                            .child(crate::widgets::icon("layout-grid", 20., tw::PURPLE_500))
+                            .child("퀵슬롯 관리"),
+                    )
                     .child(note("슬롯을 드래그하여 순서를 바꿀 수 있습니다."))
                     .child(
                         button("slot-add", "+ 슬롯 추가", false)

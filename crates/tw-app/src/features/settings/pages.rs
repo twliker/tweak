@@ -100,6 +100,7 @@ impl Card {
             Card::NotificationPosition => NOTIFICATION_SECTION,
             Card::HudPosition => HUD_POSITION_SECTION,
             Card::TodaySummary => TODAY_SECTION,
+            Card::BrowserHome => super::BROWSER_SECTION,
             Card::LogFolder => LOG_FOLDER_SECTION,
             Card::Loot => LOOT_SECTION,
             Card::Shout => SHOUT_SECTION,
@@ -169,7 +170,7 @@ pub static GROUPS: &[Group] = &[
         "런처",
         "panel-left",
         &[
-            page("launcher-layout", "배치", &[F("실행 창")]),
+            page("launcher-layout", "배치", &[F("사이드바 배치 설정")]),
             page("launcher-menus", "메뉴 표시", &[C(Card::LauncherMenus)]),
         ],
     ),
@@ -179,11 +180,7 @@ pub static GROUPS: &[Group] = &[
         "app-window",
         &[
             page("window-behavior", "배치 동작", &[F("창 동작")]),
-            page(
-                "browser",
-                "웹 브라우저",
-                &[C(Card::BrowserHome), F("브라우저 오버레이")],
-            ),
+            page("browser", "웹 브라우저", &[C(Card::BrowserHome)]),
             page("slots", "퀵슬롯", &[C(Card::QuickSlots)]),
         ],
     ),

@@ -170,7 +170,7 @@ pub const LAUNCHER_MODES: &[(&str, &str, &str)] = &[
 pub const FIELDS: &[Field] = &[
     Field {
         key: "sidebarPosition",
-        section: "실행 창",
+        section: "사이드바 배치 설정",
         label: "실행 창 배치",
         help: "게임 창 옆에 붙는 사이드바 또는 게임 창 위·아래의 Dock 중에서 고릅니다.",
         scope: Device,
@@ -180,7 +180,7 @@ pub const FIELDS: &[Field] = &[
         },
     },
     toggle(
-        "실행 창",
+        "사이드바 배치 설정",
         "showSidebarToastOnOverlay",
         Device,
         false,
@@ -273,7 +273,7 @@ pub const FIELDS: &[Field] = &[
     ),
     Field {
         key: "width",
-        section: "브라우저 오버레이",
+        section: super::BROWSER_SECTION,
         label: "오버레이 너비",
         help: "",
         scope: Device,
@@ -287,7 +287,7 @@ pub const FIELDS: &[Field] = &[
     },
     Field {
         key: "height",
-        section: "브라우저 오버레이",
+        section: super::BROWSER_SECTION,
         label: "오버레이 높이",
         help: "",
         scope: Device,

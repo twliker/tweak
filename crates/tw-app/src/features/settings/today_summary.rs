@@ -4,6 +4,7 @@
 //! - 자리는 -2000~2000이고 HUD를 끌어 옮기면 칸도 따라 바뀐다. "기본 위치"는 (0, 200)이다.
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::json;
 use tw_core::RelativePosition;
@@ -143,7 +144,7 @@ fn row(label: &'static str, help: &'static str, control: impl IntoElement) -> Di
                 .flex_col()
                 .gap(px(2.))
                 .child(div().text_size(px(12.)).child(label))
-                .child(note(help)),
+                .when(!help.is_empty(), |d| d.child(note(help))),
         )
         .child(control)
 }
@@ -159,6 +160,7 @@ impl Render for TodaySummaryEditor {
                 .text_size(px(12.))
                 .child(label)
                 .child(div().w(px(90.)).child(Input::new(input)))
+                .child(div().text_color(rgb(tw::SLATE_500)).child("px"))
         };
         div()
             .flex()
@@ -166,7 +168,7 @@ impl Render for TodaySummaryEditor {
             .gap(px(10.))
             .child(heading(super::TODAY_SECTION))
             .child(note(
-                "게임 화면에 보이는 오늘의 모험·숙제 요약 HUD의 표시 상태와 자리를 정합니다.",
+                "게임 화면에 노출되는 오늘의 모험/숙제 요약 HUD의 표시 상태와 고정 좌표를 설정합니다.",
             ))
             .child(row(
                 "HUD 표시",
@@ -177,14 +179,14 @@ impl Render for TodaySummaryEditor {
             ))
             .child(row(
                 "접힌 상태로 표시",
-                "제목과 날짜, 짧은 요약만 남기고 접습니다.",
+                "제목/날짜만 남기고 접습니다.",
                 switch("today-collapsed".into(), is_on(COLLAPSED_KEY, cx), true)
                     .on_click(cx.listener(|this, _, _, cx| this.toggle(COLLAPSED_KEY, cx)))
                     .test_support(),
             ))
             .child(row(
                 "HUD 기본 불투명도",
-                "20%에서 100%까지 5%씩 바꿉니다.",
+                "",
                 RangeBar::new(
                     "range-today-opacity",
                     f64::from(percent),
@@ -198,12 +200,30 @@ impl Render for TodaySummaryEditor {
             ))
             .child(
                 div()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_200))
+                    .child("HUD 표시 위치 (오버레이 기준)"),
+            )
+            .child(
+                div()
                     .flex()
                     .flex_wrap()
                     .items_center()
                     .gap(px(12.))
-                    .child(field("가로(Left)", &self.inputs[0]))
-                    .child(field("세로(Top)", &self.inputs[1]))
+                    .child(field("가로 좌표 (Left)", &self.inputs[0]))
+                    .child(field("세로 좌표 (Top)", &self.inputs[1])),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    // 적는 대로 이미 옮기지만, 기존처럼 눌러서 확인하는 단추를 둔다.
+                    .child(
+                        button("today-position-apply", "설정 즉시 적용", true)
+                            .on_click(cx.listener(|this, _, _, cx| this.typed(cx)))
+                            .test_support(),
+                    )
                     .child(
                         button("today-position-reset", "기본 위치", false)
                             .on_click(cx.listener(|this, _, _, cx| this.move_to(None, cx)))
@@ -211,7 +231,7 @@ impl Render for TodaySummaryEditor {
                     ),
             )
             .child(note(
-                "기본 위치는 (0, 200)입니다. 표시·숨김 단축키는 단축키 탭에서 바꿀 수 있습니다.",
+                "* 기본 위치는 (0, 200)입니다. 표시/숨김 단축키는 단축키 설정에서 변경할 수 있습니다.",
             ))
             .children(self.error.clone().map(|e| {
                 div()

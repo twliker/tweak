@@ -114,8 +114,8 @@ fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<A
     let paint = |el: Div| crate::highlight::paint(el, flash, tw::VIOLET_500);
     let card_block = match block {
         Block::Fields(section) => {
-            // 조각이 하나뿐이면 제목은 쪽 제목과 같은 말이라 생략한다.
-            let titled = view.place.1.blocks.len() > 1;
+            // 조각이 하나뿐이고 제목이 쪽 제목과 같은 말이면 생략한다.
+            let titled = view.place.1.blocks.len() > 1 || *section != view.place.1.label;
             let fields: Vec<_> = schema::fields(section)
                 .map(|f| field_row(view, f, cx))
                 .collect();
@@ -130,7 +130,7 @@ fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<A
     };
     Some(match card_block {
         Card::LauncherMenus => super::launcher_menus::contents(cx).into_any_element(),
-        Card::BrowserHome => browser_home(view).into_any_element(),
+        Card::BrowserHome => browser_home(view, cx).into_any_element(),
         Card::QuickSlots => view.slots.clone().into_any_element(),
         Card::NotificationPosition => {
             super::notification_position::contents(paint(card()), cx).into_any_element()
@@ -396,19 +396,36 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
         }
         Kind::Radio { options, .. } => {
             let current = f.current(&values);
-            return div().flex().flex_wrap().children(options.iter().map(
-                |(value, label, detail)| {
-                    let (value, on) = (*value, current.as_str() == Some(*value));
-                    radio(
-                        SharedString::from(format!("choice-{key}-{value}")),
-                        label,
-                        detail,
-                        on,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| this.choose(key, value, cx)))
-                    .test_support()
-                },
-            ));
+            // 실행 창 배치 아래에는 기존처럼 독 단축키를 알린다.
+            let dock_note = (key == "sidebarPosition").then(|| {
+                let chord = AppSettings::try_get(cx)
+                    .and_then(|s| {
+                        s.hotkeys
+                            .iter()
+                            .find(|(a, _)| *a == HotkeyAction::ToggleDock)
+                            .map(|(_, c)| c.to_string())
+                    })
+                    .unwrap_or_else(|| "미지정".into());
+                note(format!("* 독 배치 단축키: {chord}로 보이기/숨기기 토글"))
+            });
+            return div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(div().flex().flex_wrap().children(options.iter().map(
+                    |(value, label, detail)| {
+                        let (value, on) = (*value, current.as_str() == Some(*value));
+                        radio(
+                            SharedString::from(format!("choice-{key}-{value}")),
+                            label,
+                            detail,
+                            on,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| this.choose(key, value, cx)))
+                        .test_support()
+                    },
+                )))
+                .children(dock_note);
         }
         Kind::Choice { options, .. } => {
             let current = f.current(&values);
@@ -632,13 +649,28 @@ fn exit_message(view: &SettingsView) -> Div {
         .child(Input::new(&view.exit_message))
 }
 
-fn browser_home(view: &SettingsView) -> Div {
+/// 기존 "브라우저 기본 설정": 기본 웹사이트(Home URL)와 오버레이 너비·높이.
+fn browser_home(view: &SettingsView, cx: &mut Cx) -> Div {
+    let fields: Vec<_> = schema::fields(super::BROWSER_SECTION)
+        .map(|f| field_row(view, f, cx))
+        .collect();
     card()
-        .child(heading("브라우저 오버레이 홈 주소"))
-        .child(note(
-            "메뉴의 홈 단추와 처음 여는 브라우저 오버레이가 보여 줄 주소입니다. https://를 빼고 적어도 됩니다.",
-        ))
+        .p(px(24.))
+        .gap(px(10.))
+        .child(heading(super::BROWSER_SECTION))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_400))
+                .child(icon("house", 14., tw::SLATE_400))
+                .child("기본 웹사이트 (Home URL)"),
+        )
         .child(Input::new(&view.home_url))
+        .children(fields)
 }
 
 fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
