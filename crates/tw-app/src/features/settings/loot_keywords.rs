@@ -223,7 +223,7 @@ impl Render for LootKeywordsEditor {
                 .test_support()
         });
         body.child(note(
-            "왼쪽 목록의 아이템을 누르면 모험일지에 등록되고, 오른쪽 목록의 아이템을 누르면 해제됩니다. 등록한 아이템을 얻으면 알림도 보냅니다. 프로필마다 따로 저장합니다.",
+            "* 목록 전송 방식: 왼쪽 목록의 아이템을 누르면 모험일지에 등록되고, 오른쪽 목록의 아이템을 누르면 해제됩니다. 등록한 아이템을 얻으면 알림도 보냅니다. 프로필마다 따로 저장합니다.",
         ))
         .child(div().flex().gap(px(6.)).children(bulk))
         .children(confirm)

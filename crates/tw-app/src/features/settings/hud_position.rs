@@ -78,6 +78,21 @@ pub fn contents(el: Div, cx: &mut Context<SettingsView>) -> Div {
                 EditBoard::reset_saved,
             )),
     )
+    // 기존 편집 중 안내 (저장 및 적용이 잠긴 까닭)
+    .when(editing, |d| {
+        d.child(
+            div()
+                .id("hud-edit-guidance")
+                .p(px(10.))
+                .rounded(px(10.))
+                .bg(alpha(tw::AMBER_500, 0.1))
+                .border_1()
+                .border_color(alpha(tw::AMBER_500, 0.3))
+                .text_size(px(12.))
+                .text_color(rgb(tw::AMBER_300))
+                .child("HUD 위치 편집을 마친 뒤 위치 저장 및 종료를 눌러 주세요. 편집 중에는 왼쪽의 저장 및 적용을 사용할 수 없습니다."),
+        )
+    })
     .children(error.map(|e| {
         div()
             .id("hud-error")

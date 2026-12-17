@@ -894,7 +894,7 @@ fn exit_message(view: &SettingsView) -> Div {
     card()
         .child(heading("게임 종료 안내 문구"))
         .child(note(
-            "게임 종료 리마인더에 보일 문구입니다. 선택 사항이며, 비워 두면 기본 안내가 보입니다.",
+            "메시지는 선택 사항입니다. 비워 두면 기본 안내가 표시됩니다.",
         ))
         .child(Input::new(&view.exit_message))
 }
@@ -1365,11 +1365,81 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
     let notice = cx
         .try_global::<crate::data_backup::DataBackup>()
         .and_then(|b| b.notice.clone());
+    // 기존 백업 카드: 백업·불러오기 두 줄과 주의사항
+    let row = |title: &'static str, desc: &'static str, action: AnyElement| {
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(12.))
+            .p(px(16.))
+            .rounded(px(12.))
+            .bg(alpha(tw::BLACK, 0.2))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.05))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(
+                        div()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_200))
+                            .child(title),
+                    )
+                    .child(note(desc)),
+            )
+            .child(div().flex_none().child(action))
+    };
     card()
-        .child(heading("전체 데이터 백업 및 복구"))
-        .child(note(
-            "설정·프로필·모험일지·숙제·커스텀 알림음·글꼴을 ZIP 하나로 저장합니다. 복구하면 TWeak이 다시 시작되며, 복구 전 데이터는 데이터 폴더의 backups에 남깁니다.",
+        .child(heading("백업 & 복구 설정"))
+        .child(row(
+            "전체 데이터 백업",
+            "모든 설정과 일지 데이터를 하나의 압축 파일(.zip)로 저장합니다.",
+            button("backup-create", "백업하기", true)
+                .on_click(cx.listener(|this, _, _, cx| this.pick_backup_target(cx)))
+                .test_support()
+                .into_any_element(),
         ))
+        .child(row(
+            "데이터 불러오기 (복구)",
+            "이전에 백업한 파일을 선택하여 모든 데이터를 복구합니다.",
+            button("backup-restore", "불러오기", false)
+                .on_click(cx.listener(|this, _, _, cx| this.pick_backup_source(cx)))
+                .test_support()
+                .into_any_element(),
+        ))
+        .child(
+            div()
+                .flex()
+                .items_start()
+                .gap(px(10.))
+                .p(px(16.))
+                .rounded(px(12.))
+                .bg(alpha(tw::RED_500, 0.05))
+                .border_1()
+                .border_color(alpha(tw::RED_500, 0.1))
+                .child(icon("triangle-alert", 16., tw::RED_400))
+                .child(
+                    div()
+                        .flex_1()
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(tw::RED_300))
+                                .child("주의사항"),
+                        )
+                        .child(note(
+                            "데이터를 불러오면 현재의 모든 설정과 기록이 백업 파일의 내용으로 덮어씌워집니다. 복구가 완료되면 프로그램이 자동으로 재시작됩니다.",
+                        ))
+                        .child(note(
+                            "백업에는 설정·프로필·모험일지·숙제·커스텀 알림음·글꼴이 들어가며, 복구 전 데이터는 데이터 폴더의 backups에 남깁니다.",
+                        )),
+                ),
+        )
         .when_some(notice, |c, (text, error)| {
             c.child(
                 div()
@@ -1382,21 +1452,6 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
                     .test_support(),
             )
         })
-        .child(
-            div()
-                .flex()
-                .gap(px(6.))
-                .child(
-                    button("backup-create", "백업 파일 만들기", true)
-                        .on_click(cx.listener(|this, _, _, cx| this.pick_backup_target(cx)))
-                        .test_support(),
-                )
-                .child(
-                    button("backup-restore", "백업에서 복구", false)
-                        .on_click(cx.listener(|this, _, _, cx| this.pick_backup_source(cx)))
-                        .test_support(),
-                ),
-        )
         .when_some(view.restore_candidate.clone(), |c, path| {
             c.child(
                 div()
@@ -1597,26 +1652,105 @@ fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
         .test_support();
     card()
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .child(logo)
-                .child(heading("TWeak")),
-        )
-        .child(
-            div()
-                .id("app-version")
-                .text_size(px(13.))
-                .child(format!("버전 {}", env!("CARGO_PKG_VERSION")))
-                .test_support(),
+            div().flex().items_center().gap(px(10.)).child(logo).child(
+                div().flex().flex_col().child(heading("TWeak")).child(
+                    div()
+                        .id("app-version")
+                        .flex()
+                        .gap(px(4.))
+                        .text_size(px(13.))
+                        .text_color(rgb(tw::SLATE_400))
+                        .child("현재 버전")
+                        .child(
+                            div()
+                                .text_color(rgb(tw::PURPLE_400))
+                                .child(env!("CARGO_PKG_VERSION")),
+                        )
+                        .test_support(),
+                ),
+            ),
         )
         .when_some(view.data_dir.clone(), |c, dir| {
             c.child(note(format!("데이터 폴더: {}", dir.display())))
         })
-        .child(note(
-            "테일즈위버 채팅 로그를 읽어 경험치·버프·숙제·모험일지를 정리해 보여 주는 도우미입니다.",
-        ))
+        .child(about_links(cx))
+}
+
+/// 기존 앱 정보의 개발자·저장소·의견·개인정보처리방침 줄과 저작권 안내.
+fn about_links(cx: &mut Cx) -> Div {
+    let links: [(&str, &str, &str, &'static str); 3] = [
+        (
+            "about-github",
+            "GitHub 리포지토리",
+            "바로가기",
+            "https://github.com/twliker/tweak",
+        ),
+        (
+            "about-feedback",
+            "서비스 개선 제안 / 버그 제보",
+            "의견 보내기",
+            "https://forms.gle/n5u4shgfF6unQR8N6",
+        ),
+        (
+            "about-privacy",
+            "개인정보처리방침 (Privacy Policy)",
+            "확인하기",
+            "https://twliker.github.io/tw-overlay/privacy/",
+        ),
+    ];
+    let line = |label: &'static str, value: AnyElement| {
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .py(px(8.))
+            .border_b_1()
+            .border_color(alpha(tw::WHITE, 0.05))
+            .text_size(px(13.))
+            .child(div().text_color(rgb(tw::SLATE_400)).child(label))
+            .child(value)
+    };
+    let mut rows = div().flex().flex_col().child(line(
+        "개발자",
+        div()
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_200))
+            .child("twliker")
+            .into_any_element(),
+    ));
+    for (id, label, action, url) in links {
+        rows = rows.child(line(
+            label,
+            div()
+                .id(id)
+                .cursor_pointer()
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::PURPLE_400))
+                .hover(|s| s.text_color(rgb(tw::PURPLE_300)))
+                .underline()
+                .child(action)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Err(e) = crate::links::open_link(url, cx) {
+                        this.message = Some((e.into(), true));
+                        cx.notify();
+                    }
+                }))
+                .test_support()
+                .into_any_element(),
+        ));
+    }
+    rows.child(
+        div()
+            .pt(px(12.))
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .text_size(px(11.))
+            .text_color(rgb(tw::SLATE_500))
+            .child("© NEXON Korea Corporation.")
+            .child("이 프로그램에서 사용되는 테일즈위버 관련 이미지, 사운드 등의 리소스에 대한 저작권은 ㈜넥슨코리아에 있습니다.")
+            .child("TWeak는 넥슨과 무관한 비공식 팬 제작 도구이며, 해당 리소스를 상업적 목적으로 사용하지 않습니다."),
+    )
 }
 
 fn help(cx: &mut Cx) -> Div {

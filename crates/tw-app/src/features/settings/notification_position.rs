@@ -58,7 +58,7 @@ pub fn contents(el: Div, cx: &mut Context<SettingsView>) -> Div {
             ),
     )
     .child(note(
-        "위치 설정을 시작하면 게임 화면에 알림 자리(게임 진행, 버프 만료, 입장·사냥 안내, 독 알림)가 나타나 마우스로 끌어 옮길 수 있습니다.",
+        "위치 설정을 시작하면 게임 화면의 알림 영역(게임 진행, 버프 만료, 입장·사냥 안내, 독 알림)이 활성화되어 마우스로 원하는 위치로 자유롭게 드래그할 수 있습니다.",
     ))
     .child(
         div()
@@ -79,6 +79,21 @@ pub fn contents(el: Div, cx: &mut Context<SettingsView>) -> Div {
                 EditBoard::reset_saved,
             )),
     )
+    // 기존 편집 중 안내 (저장 및 적용이 잠긴 까닭)
+    .when(editing, |d| {
+        d.child(
+            div()
+                .id("notif-edit-guidance")
+                .p(px(10.))
+                .rounded(px(10.))
+                .bg(alpha(tw::AMBER_500, 0.1))
+                .border_1()
+                .border_color(alpha(tw::AMBER_500, 0.3))
+                .text_size(px(12.))
+                .text_color(rgb(tw::AMBER_300))
+                .child("알림 위치 편집을 마친 뒤 위치 저장 및 종료를 눌러 주세요. 편집 중에는 왼쪽의 저장 및 적용을 사용할 수 없습니다."),
+        )
+    })
     .children(error.map(|e| {
         div()
             .id("notif-error")

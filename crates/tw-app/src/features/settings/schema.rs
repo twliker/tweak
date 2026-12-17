@@ -776,7 +776,7 @@ pub const FIELDS: &[Field] = &[
     },
     Field {
         key: "diaryKeepDays",
-        section: "모험 일지 데이터 보관",
+        section: "모험 일지 데이터 보관 설정",
         label: "자동 삭제 보관 기간",
         help: "설정된 보관 기간이 지난 오래된 모험 일지 데이터를 자동으로 삭제합니다. 바꾸면 바로, 그리고 하루마다 정리합니다.",
         scope: Device,

@@ -336,7 +336,7 @@ pub static GROUPS: &[Group] = &[
             page(
                 "diary-retention",
                 "일지 보관",
-                &[F("모험 일지 데이터 보관")],
+                &[F("모험 일지 데이터 보관 설정")],
             ),
         ],
     ),
