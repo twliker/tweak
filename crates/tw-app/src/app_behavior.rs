@@ -82,6 +82,11 @@ fn clean_and_report(cx: &mut App, trigger: &str) {
     }
 }
 
+/// 숙제창 상태 유지 및 자동 복원을 켰는지
+pub fn auto_restore_checklist(cx: &App) -> bool {
+    flag(cx, AUTO_OPEN_CHECKLIST_KEY) == Some(true)
+}
+
 /// 숙제창을 다시 열어야 하는지 (자동 복원이 켜져 있고 지난번에 열어 둔 채 끝냈다).
 pub fn should_restore_checklist(cx: &App) -> bool {
     flag(cx, AUTO_OPEN_CHECKLIST_KEY) == Some(true) && flag(cx, CHECKLIST_OPEN_KEY) == Some(true)

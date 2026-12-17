@@ -94,6 +94,7 @@ impl WindowRegistry {
     pub fn open(feature: FeatureId, cx: &mut App) -> Result<()> {
         crate::all_windows::reveal(cx);
         if let Some(handle) = Self::handle_of(feature, cx) {
+            crate::game_away::unhide(feature, cx);
             handle.update(cx, |_, window, _| window.activate_window())?;
             return Ok(());
         }
@@ -154,6 +155,13 @@ impl WindowRegistry {
             }
             None => Self::open(feature, cx),
         }
+    }
+
+    /// 열린 기능 창 전부
+    pub fn open_windows(cx: &App) -> Vec<(FeatureId, AnyWindowHandle)> {
+        cx.try_global::<WindowRegistry>()
+            .map(|reg| reg.windows.iter().map(|w| (w.feature, w.handle)).collect())
+            .unwrap_or_default()
     }
 
     /// 열린 기능 창의 Win32 핸들

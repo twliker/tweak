@@ -87,6 +87,7 @@ fn page_header(view: &SettingsView, cx: &mut Cx) -> Div {
                     )
                 }),
         )
+        .children(profile_context(cx))
         .children(profile_notice(view).map(|notice| {
             div()
                 .pt(px(10.))
@@ -211,22 +212,42 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
 }
 
 /// 프로필 설정 묶음이면 어느 프로필에 저장하는지.
+/// 기존 `#settings-profile-context`: 프로필을 고른 동안 모든 쪽 머리에 보인다.
+fn profile_context(cx: &App) -> Option<impl IntoElement> {
+    let (name, server) = crate::widgets::active_profile_label(cx)?;
+    Some(
+        div()
+            .id("settings-profile-context")
+            .pt(px(10.))
+            .border_t_1()
+            .border_color(alpha(tw::WHITE, 0.08))
+            .child(
+                div()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_200))
+                    .child(format!("프로필 설정: {name} · {server}")),
+            )
+            .child(
+                div()
+                    .mt(px(4.))
+                    .text_size(px(13.))
+                    .text_color(rgb(tw::SLATE_400))
+                    .child(
+                        "프로필별 설정은 이 프로필에, 창 배치·음량 등 공통 설정은 모든 프로필에 적용합니다.",
+                    ),
+            )
+            .test_support(),
+    )
+}
+
+/// 프로필이 없거나 읽지 못해 프로필 설정을 바꿀 수 없을 때만 알린다.
 fn profile_notice(view: &SettingsView) -> Option<impl IntoElement> {
     if !view.page_fields().any(|f| f.scope == Scope::Profile) {
         return None;
     }
     let (text, color) = match &view.profile {
-        Ok(Some(p)) => (
-            format!(
-                "'{}' 프로필 설정입니다. 다른 프로필은 따로 정합니다.",
-                if p.name.is_empty() {
-                    "이름 없음"
-                } else {
-                    &p.name
-                }
-            ),
-            tw::SLATE_300,
-        ),
+        Ok(Some(_)) => return None,
         Ok(None) => (
             "프로필을 고른 뒤 바꿀 수 있습니다. 이 PC 설정은 바로 바꿀 수 있습니다.".into(),
             tw::AMBER_400,

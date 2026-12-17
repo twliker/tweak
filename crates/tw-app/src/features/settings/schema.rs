@@ -281,7 +281,7 @@ pub const FIELDS: &[Field] = &[
         Device,
         false,
         "숙제창 상태 유지 및 자동 복원",
-        "숙제창을 열어둔 상태에서 TWeak을 끝내면 다음 실행 때 다시 엽니다.",
+        "숙제창을 열어둔 상태에서 게임을 종료하면 다음 실행 때 다시 엽니다.",
     ),
     Field {
         key: "width",

@@ -282,12 +282,8 @@ pub fn colored_switch(id: SharedString, on: bool, enabled: bool, color: u32) -> 
 /// 프로필별 설정 창 머리 아래의 "설정 프로필" 띠 (기존 `profile-settings-page.ts`의 `.profile-settings-context`).
 /// 프로필을 쓰는 중일 때만 보인다. `tool`은 도구 창 색(`.tool-shell`이면 옅은 바탕과 굵은 색 글),
 /// `common`은 모든 프로필에 공통인 설정 안내, `status`는 저장 중·실패 같은 알림(`true`면 실패).
-pub fn profile_context(
-    cx: &App,
-    tool: Option<u32>,
-    common: Option<&'static str>,
-    status: Option<(&str, bool)>,
-) -> Option<AnyElement> {
+/// 지금 프로필의 이름(없으면 "기본 프로필")과 서버 이름
+pub fn active_profile_label(cx: &App) -> Option<(String, &'static str)> {
     let model = cx
         .try_global::<crate::recording::RecordingModelHandle>()?
         .0
@@ -295,14 +291,21 @@ pub fn profile_context(
     let id = model.active.as_deref()?;
     let row = model.profiles.iter().find(|p| p.id == id)?;
     let name = if row.name.is_empty() {
-        "기본 프로필"
+        "기본 프로필".to_string()
     } else {
-        row.name.as_str()
+        row.name.clone()
     };
-    let title = format!(
-        "설정 프로필: {name} · {}",
-        crate::recording::server_name(row.server)
-    );
+    Some((name, crate::recording::server_name(row.server)))
+}
+
+pub fn profile_context(
+    cx: &App,
+    tool: Option<u32>,
+    common: Option<&'static str>,
+    status: Option<(&str, bool)>,
+) -> Option<AnyElement> {
+    let (name, server) = active_profile_label(cx)?;
+    let title = format!("설정 프로필: {name} · {server}");
     let description = |text: String, error: bool| {
         div()
             .mt(px(4.))

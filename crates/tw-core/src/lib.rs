@@ -26,6 +26,7 @@ pub mod files;
 pub mod focused_chat;
 pub mod gallery;
 pub mod game;
+pub mod game_away;
 pub mod game_exit;
 pub mod game_mode;
 pub mod geometry;

@@ -34,6 +34,7 @@ mod feature;
 mod features;
 mod field_board;
 mod gallery_board;
+mod game_away;
 mod game_model;
 mod highlight;
 mod history_sync;
@@ -194,6 +195,7 @@ fn main() {
             app_behavior::restore_checklist(cx);
 
             features::game_exit::init(cx);
+            game_away::init(cx);
             analytics::install_crash_hook(&data_dir());
             analytics::init(
                 std::rc::Rc::new(analytics::AppAnalyticsHost),

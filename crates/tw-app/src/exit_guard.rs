@@ -103,6 +103,14 @@ pub fn guard_close<V: CloseGuard>(
     register(feature, label, Some(may_close), cx);
 }
 
+/// 이 기능 창에 저장 안 한 입력이 없는지 (묻지 않는다)
+pub fn is_clean(feature: FeatureId, cx: &App) -> bool {
+    cx.try_global::<Guard>()
+        .and_then(|g| g.entries.iter().find(|e| e.feature == feature))
+        .and_then(|e| (e.state)(cx))
+        .is_none_or(|s| s == DraftState::Clean)
+}
+
 /// 이 기능 창을 지금 닫아도 되는지. 안 되면 그 창이 묻기 시작한다.
 pub fn may_close(feature: FeatureId, window: &mut Window, cx: &mut App) -> bool {
     let check = cx.try_global::<Guard>().and_then(|g| {
