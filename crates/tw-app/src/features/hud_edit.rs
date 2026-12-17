@@ -13,7 +13,10 @@ use crate::feature::{Feature, FeatureId};
 use crate::hud_edit::HudBoard;
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::theme::tw;
-use crate::widgets::{button, switch};
+use crate::widgets::{button, check_mark};
+
+/// 브라우저 기본 체크 칸 색
+const CHECKBOX: u32 = 0x0075ff;
 
 pub const BAR_ID: FeatureId = FeatureId("hud-edit-bar");
 pub const SHADE_ID: FeatureId = FeatureId("hud-edit-shade");
@@ -151,19 +154,20 @@ impl Render for HudEditBarView {
                         .child(selection)
                         .test_support(),
                 )
+                // 기존 `<input type="checkbox">` 모서리 맞춤
                 .child(
                     div()
+                        .id("hud-edit-snap")
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .child(
-                            switch("hud-edit-snap".into(), snap, true)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.act(|b, cx| b.toggle_snap(cx), cx)
-                                }))
-                                .test_support(),
+                        .cursor_pointer()
+                        .child(check_mark(snap, 13., CHECKBOX))
+                        .child("모서리 맞춤")
+                        .on_click(
+                            cx.listener(|this, _, _, cx| this.act(|b, cx| b.toggle_snap(cx), cx)),
                         )
-                        .child("모서리 맞춤"),
+                        .test_support(),
                 )
                 .child(
                     button("hud-edit-save", "저장", true)

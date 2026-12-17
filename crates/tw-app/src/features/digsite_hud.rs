@@ -70,58 +70,53 @@ impl DigsiteHudView {
     }
 }
 
+/// 숫자 칸 글꼴 (기존 'JetBrains Mono', monospace가 이 PC에서 바뀌어 보이는 글꼴)
+const MONO: &str = "Consolas";
+
+/// 기존 `.digsite-summary-row`: 11px·800, 줄 높이 1.45, 값은 흰 고정폭.
 fn count_row(label: &'static str, value: String) -> Div {
     div()
         .flex()
+        .items_center()
         .justify_between()
-        .gap_2()
+        .gap(px(12.))
+        .text_size(px(11.))
+        .line_height(rems(1.45 * 11. / 16.))
+        .font_weight(FontWeight::EXTRA_BOLD)
+        .child(div().text_color(rgb(0xcbd5e1)).child(label))
         .child(
             div()
-                .text_size(px(11.))
-                .text_color(rgb(0xcbd5e1))
-                .child(label),
-        )
-        .child(
-            div()
-                .text_size(px(11.))
-                .font_weight(FontWeight::BOLD)
+                .font_family(MONO)
                 .text_color(rgb(0xffffff))
                 .child(value),
         )
 }
 
+/// 기존 `.digsite-portal`(방문은 `.visited`): 두 글자 모두 같은 색.
 fn portal_cell(portal: u8, visited: bool) -> Div {
-    let (border, text) = if visited {
-        (rgba(0x34d399, 0.5), rgb(0x34d399))
+    let (border, bg, text) = if visited {
+        (rgba(0x34d399, 0.28), rgba(0x10b981, 0.09), rgb(0x6ee7b7))
     } else {
-        (rgba(0xffffff, 0.08), rgb(0x64748b))
+        (rgba(0x94a3b8, 0.13), rgba(0x0f172a, 0.48), rgb(0x64748b))
     };
     div()
         .flex_1()
-        .px_1()
-        .py(px(2.))
+        .min_w_0()
+        .px(px(5.))
+        .py(px(3.))
         .flex()
+        .items_center()
         .justify_between()
-        .rounded(px(4.))
+        .gap(px(5.))
+        .rounded(px(6.))
         .border_1()
         .border_color(border)
-        .bg(if visited {
-            rgba(0x34d399, 0.1)
-        } else {
-            rgba(0xffffff, 0.03)
-        })
-        .child(
-            div()
-                .text_size(px(10.))
-                .text_color(rgb(0xcbd5e1))
-                .child(format!("포탈 {portal}")),
-        )
-        .child(
-            div()
-                .text_size(px(10.))
-                .text_color(text)
-                .child(portal_status(visited)),
-        )
+        .bg(bg)
+        .text_size(px(9.))
+        .font_weight(FontWeight::EXTRA_BOLD)
+        .text_color(text)
+        .child(format!("포탈 {portal}"))
+        .child(portal_status(visited))
 }
 
 /// 화면 내용 (테스트에서 글자를 확인하려고 따로 둔다).
@@ -130,42 +125,70 @@ pub fn body(board: &DigsiteBoard, now: i64) -> Div {
     let cells = digsite_portals(board);
     div()
         .min_w(px(176.))
-        .px_3()
-        .py_2()
+        .px(px(12.))
+        .py(px(10.))
         .flex()
         .flex_col()
-        .gap(px(4.))
-        .rounded(px(10.))
-        .bg(rgba(0x0f121e, 0.8))
+        .rounded(px(12.))
+        .bg(linear_gradient(
+            155.,
+            linear_color_stop(rgba(0x08141b, 0.92), 0.),
+            linear_color_stop(rgba(0x0b0f1d, 0.9), 1.),
+        ))
         .border_1()
-        .border_color(rgba(0x22d3ee, 0.3))
+        .border_color(rgba(0x22d3ee, 0.32))
+        .text_color(rgb(0xe2e8f0))
         .child(
             div()
+                .mb(px(6.))
                 .flex()
+                .items_center()
                 .justify_between()
+                .gap(px(12.))
                 .child(
                     div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(0x22d3ee))
-                        .child("발굴지 현황"),
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(
+                            svg()
+                                .path(crate::icons::icon_path("pickaxe"))
+                                .size(px(12.))
+                                .flex_none()
+                                .text_color(rgb(0x67e8f9)),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(0x67e8f9))
+                                .child("발굴지 현황"),
+                        ),
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(0xe2e8f0))
+                        .text_size(px(9.))
+                        .font_weight(FontWeight::BLACK)
+                        .font_family(MONO)
+                        .text_color(rgb(0x64748b))
                         .child(digsite_remaining(board, now)),
                 ),
         )
         .child(count_row("일반 지역", normal))
         .child(count_row("포탈 보상", portal))
-        .children(cells.chunks(2).map(|pair| {
+        .child(
             div()
+                .my(px(6.))
                 .flex()
-                .gap_1()
-                .children(pair.iter().map(|(p, v)| portal_cell(*p, *v)))
-        }))
+                .flex_col()
+                .gap(px(4.))
+                .children(cells.chunks(2).map(|pair| {
+                    div()
+                        .flex()
+                        .gap(px(4.))
+                        .children(pair.iter().map(|(p, v)| portal_cell(*p, *v)))
+                })),
+        )
         .child(count_row("이공간", alternate))
 }
 

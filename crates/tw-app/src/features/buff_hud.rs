@@ -298,32 +298,44 @@ impl Render for BuffHudView {
                 )
             })
             .collect();
+        // 기존 `.buff-hud`는 내용 폭만큼만 차지하고(왼쪽 정렬), 머리줄(`w-full justify-end`)은 그 폭의 오른쪽 끝에 붙는다.
         div()
             .size_full()
             .flex()
             .flex_col()
             .justify_end()
-            .gap_1()
-            // 단축키 안내를 끄면 머리줄을 통째로 숨긴다 (기존 `#buff-hud-header`).
-            .when(crate::app_behavior::hud_shortcuts_visible(cx), |d| {
-                d.child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap_1()
-                        .child(shortcut("C+S+B"))
-                        .child(shortcut("C+S+E")),
-                )
-            })
+            .items_start()
             .child(
                 div()
+                    .max_w(px(340.))
                     .flex()
-                    .flex_row()
-                    .flex_wrap()
+                    .flex_col()
                     .items_start()
-                    .gap(px(10.))
-                    .children(leaving)
-                    .children(badges),
+                    .gap(px(4.))
+                    // 단축키 안내를 끄면 머리줄을 통째로 숨긴다 (기존 `#buff-hud-header`).
+                    .when(crate::app_behavior::hud_shortcuts_visible(cx), |d| {
+                        d.child(
+                            div()
+                                .w_full()
+                                .mb(px(2.))
+                                .flex()
+                                .items_center()
+                                .justify_end()
+                                .gap_1()
+                                .child(shortcut("C+S+B"))
+                                .child(shortcut("C+S+E")),
+                        )
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .flex_wrap()
+                            .items_start()
+                            .gap(px(10.))
+                            .children(leaving)
+                            .children(badges),
+                    ),
             )
     }
 }

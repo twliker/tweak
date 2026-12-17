@@ -156,22 +156,36 @@ impl Render for SidebarView {
             });
         let mut bottom: Vec<AnyElement> = Vec::new();
         for (row, item) in sidebar_rows(&board).into_iter().enumerate() {
-            let look = item_look(&item, &board, cx);
+            let mut look = item_look(&item, &board, cx);
+            // 프로필 단추는 쓰는 중인 프로필 첫 글자 배지와 안내 문구를 보인다 (사이드바만).
+            let profile = (look.key == "profiles-btn").then(|| {
+                let m = crate::recording::RecordingModel::global(cx).read(cx);
+                super::profile_badge::sidebar_profile(
+                    &m.profiles,
+                    m.active.as_deref(),
+                    m.selection_required,
+                )
+            });
+            if let Some(p) = &profile {
+                look.label = p.label.clone();
+            }
             let entity = self.board.clone();
             let hover = hover_item(&item, row, look.label.clone(), self.board.clone());
             let button = match &item {
                 LauncherItem::QuickSlot(i) => {
                     slot_button(&look, board.settings.quick_slots[*i].external)
                 }
-                _ => item_button(
-                    &look,
-                    if sidebar_row_height(&item) == SIDEBAR_ROW {
+                _ => {
+                    let size = if sidebar_row_height(&item) == SIDEBAR_ROW {
                         38.
                     } else {
                         SIDEBAR_SYSTEM
-                    },
-                    16.,
-                ),
+                    };
+                    match &profile {
+                        Some(p) => super::profile_badge::button(&look, size, p),
+                        None => item_button(&look, size, 16.),
+                    }
+                }
             };
             let at_bottom = super::launcher_view::is_bottom(&item);
             let cell = div()

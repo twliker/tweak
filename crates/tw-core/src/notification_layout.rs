@@ -5,7 +5,7 @@
 //!   게임 창 안 자리(`{left, top}`, 논리 픽셀) 중 하나다. 모양이 다르면 모두 기본으로 본다.
 //! - 게임 창 안 자리는 240×64 카드의 왼쪽 위다. 묶음마다 그 카드의 가운데나 왼쪽 위에 실제 알림을 맞춘다.
 //! - 구역은 가장자리에서 12 떨어진다.
-//! - 편집 카드(290×64)는 가장자리 12 안에서만 움직이고, "모서리 맞춤"이면 가장자리와 다른 카드에 맞춘다.
+//! - 편집 카드(300×64)는 가장자리 12 안에서만 움직이고, "모서리 맞춤"이면 가장자리와 다른 카드에 맞춘다.
 
 use serde_json::{Map, Value, json};
 
@@ -13,7 +13,7 @@ use crate::geometry::{Rect, Size};
 use crate::snap::{SNAP_DISTANCE, snap};
 
 pub const KEY: &str = "notificationPositions";
-pub const EDIT_CARD: Size = Size::new(290, 64);
+pub const EDIT_CARD: Size = Size::new(300, 64);
 const MARGIN: i32 = 12;
 /// 저장한 자리를 실제 알림에 맞출 때 기준 카드
 const POINT_CARD: (f32, f32) = (240., 64.);
@@ -339,10 +339,10 @@ mod tests {
     #[test]
     fn edit_cards_and_badges() {
         let at = |g| edit_card(g, Spot::Default, VIEW);
-        assert_eq!(at(Group::Center), (495, 270));
-        assert_eq!(at(Group::Buff), (495, 170));
-        assert_eq!(at(Group::Hunting), (966, 90));
-        assert_eq!(at(Group::Toast), (959, 448));
+        assert_eq!(at(Group::Center), (490, 270));
+        assert_eq!(at(Group::Buff), (490, 170));
+        assert_eq!(at(Group::Hunting), (956, 90));
+        assert_eq!(at(Group::Toast), (949, 448));
         assert_eq!(
             edit_card(Group::Buff, Spot::Anchor(Align::Start, Align::Center), VIEW),
             (12, 328)

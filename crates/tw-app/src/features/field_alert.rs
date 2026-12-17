@@ -15,7 +15,6 @@ use tw_core::HudAnchor;
 use tw_core::field_hud_display::supply_pad_image;
 use tw_core::notification_layout::{Align, Group};
 
-use super::abandoned_hud::rgba;
 use crate::assets::asset_file;
 use crate::feature::{Feature, FeatureId};
 use crate::field_board::TenAlert;
@@ -69,11 +68,13 @@ impl FieldAlertView {
     }
 }
 
+/// 발판 하나 (기존 `.supply-pad`: 그림 68×44 위, 색 이름 20px·700 아래, 사이 6px).
 fn pad(color: &str) -> Div {
     let picture = match supply_pad_image(color).and_then(asset_file) {
         Some(path) => div()
             .w(px(68.))
             .h(px(44.))
+            .flex_none()
             .child(img(path).size_full().object_fit(ObjectFit::Contain)),
         None => div().w(px(68.)).h(px(44.)),
     };
@@ -81,94 +82,81 @@ fn pad(color: &str) -> Div {
         .flex()
         .flex_col()
         .items_center()
-        .gap(px(2.))
+        .gap(px(6.))
+        .text_size(px(20.))
+        .font_weight(FontWeight::BOLD)
         .child(picture)
-        .child(
-            div()
-                .text_size(px(13.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(0xffffff))
-                .child(color.to_string()),
-        )
+        .child(color.to_string())
 }
 
-/// 보급품 발판 안내 카드.
+/// 보급품 발판 안내 (기존 `#supply-pad-alert`: 바탕 없이 흰 글, "순서대로 밟으세요" 18px·700,
+/// 아래에 발판을 24px 화살표로 잇는다). 글자 그림자는 GPUI에 없어 뺀다.
 pub fn supply_card(colors: &[String]) -> Div {
-    let mut row = div().flex().items_center().gap_2();
+    let mut row = div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(12.))
+        .text_size(px(24.));
     for (i, color) in colors.iter().enumerate() {
         if i > 0 {
-            row = row.child(
-                div()
-                    .text_size(px(18.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(0xfbbf24))
-                    .child("→"),
-            );
+            row = row.child("→");
         }
         row = row.child(pad(color));
     }
     div()
-        .px_4()
-        .py_2()
         .flex()
         .flex_col()
         .items_center()
-        .gap_1()
-        .rounded(px(12.))
-        .bg(rgba(0x0f121e, 0.88))
-        .border_1()
-        .border_color(rgba(0xfbbf24, 0.45))
+        .text_color(rgb(0xffffff))
         .child(
             div()
-                .text_size(px(12.))
+                .mb(px(12.))
+                .text_size(px(18.))
                 .font_weight(FontWeight::BOLD)
-                .text_color(rgb(0xfde68a))
                 .child("순서대로 밟으세요"),
         )
         .child(row)
 }
 
-/// 어벤던로드 10회 카드.
+/// 어벤던로드 10회 카드 (기존 `.abandoned-alert-overlay`).
 pub fn ten_card(alert: &TenAlert, now: Instant) -> Div {
-    let scale = alert.scale(now);
-    div()
-        .w(px(300. * scale))
-        .px_4()
-        .py_3()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap_1()
-        .rounded(px(16.))
-        .bg(rgba(0x1c1206, 0.92))
-        .border_2()
-        .border_color(rgba(0xfbbf24, 0.75))
+    use super::alert_card::{self as card, Shell};
+    let k = alert.scale(now);
+    div().child(
+        card::shell(
+            "abandoned-ten",
+            Shell {
+                from: (0x140e04, 0.97),
+                to: (0x0a0814, 0.97),
+                border: (0xfbbf24, 0.65),
+                border_width: 1.5,
+                radius: 24.,
+                padding: (28., 52., 24.),
+                gap: 8.,
+            },
+            k,
+            vec![
+                card::inner_ring(0xfbbf24, 0.12),
+                card::glow(0xfbbf24, 0.4, 36.),
+                card::glow(0xfbbf24, 0.14, 80.),
+                card::drop(24., 64., 0.9),
+            ],
+        )
         .opacity(alert.opacity(now))
-        .child(div().text_size(px(22.)).child("💎"))
+        .child(card::icon_box("gem", 34., 0xfbbf24, 18., 4., k))
+        .child(card::crown("✦ 최고 효율 구간 ✦", k))
         .child(
-            div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(0xfbbf24))
-                .child("✦ 최고 효율 구간 ✦"),
+            card::line(
+                38. * k,
+                FontWeight::BLACK,
+                rgb(0xfef3c7),
+                alert.region.clone(),
+            )
+            .line_height(relative(1.)),
         )
-        .child(
-            div()
-                .text_size(px(30. * scale))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(0xfef3c7))
-                .child(alert.region.clone()),
-        )
-        .child(
-            div()
-                .px_3()
-                .rounded(px(999.))
-                .bg(rgba(0xfbbf24, 0.2))
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(0xfde68a))
-                .child("10 / 10"),
-        )
+        .child(card::mono_badge(0xfbbf24, "10 / 10", k)),
+    )
 }
 
 impl Render for FieldAlertView {

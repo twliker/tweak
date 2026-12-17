@@ -72,16 +72,29 @@ fn rgba(hex: u32, a: f32) -> Rgba {
     c
 }
 
+fn shadow(color: Rgba, y: f32, blur: f32) -> BoxShadow {
+    BoxShadow {
+        color: color.into(),
+        offset: point(px(0.), px(y)),
+        blur_radius: px(blur),
+        spread_radius: px(0.),
+        inset: false,
+    }
+}
+
+/// 만료 5초 전 카드 (기존 `.buff-alert-card`: 240×38 가로 바, 글은 11px·800).
 fn alert_card(alert: &CenterAlert, now: Instant) -> Div {
     let pose = alert.pose(now);
     let icon = match buff_image(&alert.image) {
         Some(path) => div()
             .size(px(24.))
+            .flex_none()
             .rounded(px(6.))
             .overflow_hidden()
             .child(img(path).size_full().object_fit(ObjectFit::Contain)),
         None => div()
             .size(px(24.))
+            .flex_none()
             .rounded(px(6.))
             .flex()
             .items_center()
@@ -89,72 +102,111 @@ fn alert_card(alert: &CenterAlert, now: Instant) -> Div {
             .bg(rgba(0xa78bfa, 0.15))
             .border_1()
             .border_color(rgba(0xa78bfa, 0.3))
-            .text_color(rgb(0xa78bfa))
-            .text_xs()
-            .child("⚡"),
+            .child(
+                svg()
+                    .path(crate::icons::icon_path("zap"))
+                    .size(px(14.))
+                    .text_color(rgb(0xa78bfa)),
+            ),
     };
     div()
         .w(px(240. * pose.scale))
         .h(px(38. * pose.scale))
-        .px_3()
+        .px(px(12.))
         .flex()
         .items_center()
-        .gap_2()
+        .gap(px(8.))
         .rounded(px(12.))
         .bg(rgba(0x0c0816, 0.88))
         .border_1()
         .border_color(rgba(0xa78bfa, 0.55))
+        .shadow(vec![
+            shadow(rgba(0xa78bfa, 0.25), 0., 16.),
+            shadow(rgba(0x000000, 0.6), 4., 10.),
+        ])
+        .whitespace_nowrap()
         .opacity(pose.opacity)
         .relative()
         .top(px(pose.y))
         .child(icon)
         .child(
             div()
-                .max_w(px(110.))
-                .overflow_hidden()
-                .text_ellipsis()
-                .whitespace_nowrap()
+                .flex()
+                .items_center()
+                .gap(px(5.))
                 .text_size(px(11. * pose.scale))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(0xede9fe))
-                .child(alert.name.clone()),
-        )
-        .child(
-            div()
-                .text_size(px(11. * pose.scale))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(0xf87171))
-                .child("만료 5초 전!"),
+                .font_weight(FontWeight::EXTRA_BOLD)
+                .child(
+                    div()
+                        .max_w(px(110.))
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .text_color(rgb(0xede9fe))
+                        .child(alert.name.clone()),
+                )
+                .child(div().text_color(rgb(0xf87171)).child("만료 5초 전!")),
         )
 }
 
+/// 버프 HUD 켜기·끄기 안내 (기존 `createHudStatusToast`: `.boss-toast`에 왼쪽 3px 색 띠).
 fn toast_card(toast: &ToggleToast) -> Div {
+    let (accent, icon_name, icon_color) = if toast.shown {
+        (0xa78bfa, "timer-reset", 0xc4b5fd)
+    } else {
+        (0x64748b, "eye-off", 0x94a3b8)
+    };
     div()
-        .w(px(280.))
-        .p_2()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .rounded(px(10.))
-        .bg(rgba(0x0f172a, 0.92))
-        .border_l_4()
-        .border_color(if toast.shown {
-            rgb(0xa78bfa)
-        } else {
-            rgb(0x64748b)
-        })
+        .min_w(px(240.))
+        .max_w(px(320.))
+        .px(px(14.))
+        .py(px(12.))
+        .rounded(px(12.))
+        .bg(rgba(0x0f121e, 0.85))
+        .border_1()
+        .border_color(rgba(0xa855f7, 0.3))
+        .shadow(vec![shadow(rgba(0x000000, 0.4), 4., 16.)])
+        .relative()
+        .overflow_hidden()
+        // 왼쪽 3px 색 띠 (GPUI는 변마다 다른 테두리 색이 없어 띠를 겹쳐 그린다)
         .child(
             div()
-                .text_sm()
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(0xe2e8f0))
-                .child(toast.title()),
+                .absolute()
+                .left_0()
+                .top_0()
+                .bottom_0()
+                .w(px(3.))
+                .bg(rgb(accent)),
+        )
+        .flex()
+        .items_start()
+        .gap(px(10.))
+        .child(
+            svg()
+                .mt(px(2.))
+                .flex_none()
+                .path(crate::icons::icon_path(icon_name))
+                .size(px(16.))
+                .text_color(rgb(icon_color)),
         )
         .child(
             div()
-                .text_xs()
-                .text_color(rgb(0x94a3b8))
-                .child(toast.detail()),
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(0xe2e8f0))
+                        .child(toast.title()),
+                )
+                .child(
+                    div()
+                        .mt(px(4.))
+                        .text_size(px(12.))
+                        .line_height(relative(1.375))
+                        .text_color(rgb(0x94a3b8))
+                        .child(toast.detail()),
+                ),
         )
 }
 

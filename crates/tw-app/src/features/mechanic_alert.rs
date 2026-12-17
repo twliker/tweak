@@ -21,12 +21,12 @@ use tw_core::notification_layout::Group;
 use tw_core::trackers::xp_session::QuestType;
 
 use super::abandoned_hud::rgba;
+use super::alert_card::{self as card, Shell};
 use crate::assets::asset_file;
 use crate::device_settings::DeviceSettings;
 use crate::feature::{Feature, FeatureId};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::recording::{RecordingModel, now_ms};
-use crate::widgets::icon;
 
 pub const ID: FeatureId = FeatureId("mechanic-alert");
 /// 에토스 화살표 묶음의 크기
@@ -80,46 +80,221 @@ fn shadow_text(size: f32, color: u32, weight: FontWeight, text: impl Into<Shared
         .child(text.into())
 }
 
-/// 출현·완료 카드 (기존 `special-monster-alert-overlay`·`quest-alert-overlay`·`pitta-alert-overlay`).
-fn pop_card(
+/// 출현 카드 (기존 `.special-monster-alert-overlay`: 골고다도 같은 금색 카드).
+fn monster_card(
     id: &'static str,
-    shown: &Shown,
-    now: i64,
-    accent: u32,
-    head: AnyElement,
-    (crown, title, badge): (&str, String, String),
+    crown: &'static str,
+    title: &'static str,
+    sub: &'static str,
+    (opacity, k): (f32, f32),
 ) -> Stateful<Div> {
-    let (opacity, scale) = shown.pop(now);
-    div()
-        .id(id)
-        .w(px(340. * scale))
-        .px_4()
-        .py_3()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap_1()
-        .rounded(px(18.))
-        .bg(rgba(0x0b0a14, 0.93))
-        .border_2()
-        .border_color(rgba(accent, 0.75))
-        .opacity(opacity)
-        .child(head)
-        .child(shadow_text(
-            12.,
-            accent,
-            FontWeight::BOLD,
-            crown.to_string(),
-        ))
-        .child(shadow_text(26. * scale, 0xffffff, FontWeight::BOLD, title))
-        .child(
-            div()
-                .px_3()
-                .py(px(2.))
-                .rounded(px(999.))
-                .bg(rgba(accent, 0.2))
-                .child(shadow_text(12., 0xf1f5f9, FontWeight::BOLD, badge)),
-        )
+    card::shell(
+        id,
+        Shell {
+            from: (0x391907, 0.97),
+            to: (0x190a03, 0.97),
+            border: (0xfbbf24, 0.8),
+            border_width: 1.5,
+            radius: 24.,
+            padding: (28., 52., 24.),
+            gap: 8.,
+        },
+        k,
+        vec![
+            card::glow(0xfbbf24, 0.45, 36.),
+            card::glow(0xef4444, 0.2, 80.),
+            card::drop(24., 64., 0.9),
+        ],
+    )
+    .opacity(opacity)
+    .child(card::icon("skull", 34. * k, 0xfbbf24))
+    .child(card::crown(crown, k))
+    .child(card::line(24. * k, FontWeight::BLACK, rgb(0xfff7d6), title))
+    .child(card::line(13.6 * k, FontWeight::BOLD, rgb(0xfcd34d), sub))
+}
+
+/// 완료 카드 (기존 `.quest-alert-overlay`: 도전과제 완료·심연의 보물창고 완료).
+fn quest_card(
+    icon_name: &'static str,
+    title: String,
+    badge: String,
+    (opacity, k): (f32, f32),
+) -> Stateful<Div> {
+    card::shell(
+        "mech-quest",
+        Shell {
+            from: (0x180e26, 0.97),
+            to: (0x0e071a, 0.97),
+            border: (0xa855f7, 0.65),
+            border_width: 1.5,
+            radius: 24.,
+            padding: (28., 52., 24.),
+            gap: 8.,
+        },
+        k,
+        vec![
+            card::inner_ring(0xa855f7, 0.12),
+            card::glow(0xa855f7, 0.4, 36.),
+            card::glow(0xa855f7, 0.14, 80.),
+            card::drop(24., 64., 0.9),
+        ],
+    )
+    .opacity(opacity)
+    .child(
+        card::icon_box(icon_name, 30., 0xc084fc, 20., 0., k)
+            .border_color(rgba(0xa855f7, 0.35))
+            .bg(rgba(0xa855f7, 0.1)),
+    )
+    .child(card::crown("✦ 도전과제 목표 달성 ✦", k))
+    .child(card::line(24. * k, FontWeight::BLACK, rgb(0xffffff), title))
+    .child(
+        div()
+            .px(px(12. * k))
+            .py(px(3. * k))
+            .rounded(px(999.))
+            .bg(rgba(0xa855f7, 0.15))
+            .border_1()
+            .border_color(rgba(0xa855f7, 0.3))
+            .child(card::line(13.6 * k, FontWeight::BOLD, rgb(0xc084fc), badge)),
+    )
+}
+
+/// 팔색조 언덕 카드 (기존 `.pitta-alert-overlay`).
+fn pitta_card((opacity, k): (f32, f32)) -> Stateful<Div> {
+    card::shell(
+        "mech-pitta",
+        Shell {
+            from: (0x0e1404, 0.97),
+            to: (0x08140a, 0.97),
+            border: (0x4ade80, 0.65),
+            border_width: 1.5,
+            radius: 24.,
+            padding: (28., 52., 24.),
+            gap: 8.,
+        },
+        k,
+        vec![
+            card::inner_ring(0x4ade80, 0.12),
+            card::glow(0x4ade80, 0.4, 36.),
+            card::glow(0x4ade80, 0.14, 80.),
+            card::drop(24., 64., 0.9),
+        ],
+    )
+    .opacity(opacity)
+    .child(card::icon_box("bird", 34., 0x4ade80, 18., 4., k))
+    .child(card::crown("✦ 효율 플레이 완료 ✦", k))
+    .child(
+        card::line(38. * k, FontWeight::BLACK, rgb(0xf0fdf4), "팔색조 언덕")
+            .line_height(relative(1.)),
+    )
+    .child(card::mono_badge(0x4ade80, "SS 등급 보상 5회 획득", k))
+}
+
+/// 경험의 정수 카드 (기존 `.essence-alert-overlay`).
+fn essence_card(opacity: f32) -> Stateful<Div> {
+    let picture = asset_file("img/경험의정수.png")
+        .map(|p| img(p).size(px(40.)).object_fit(ObjectFit::Contain));
+    card::shell(
+        "mech-essence",
+        Shell {
+            from: (0x0a0303, 0.86),
+            to: (0x0a0303, 0.86),
+            border: (0xef4444, 0.65),
+            border_width: 2.,
+            radius: 18.,
+            padding: (28., 44., 28.),
+            gap: 14.,
+        },
+        1.,
+        vec![
+            card::glow(0xef4444, 0.4, 48.),
+            card::glow(0xef4444, 0.15, 96.),
+        ],
+    )
+    .opacity(opacity)
+    .child(
+        div()
+            .flex()
+            .items_center()
+            .gap(px(12.))
+            .child(card::icon("triangle-alert", 40., 0xef4444))
+            .when_some(picture, |d, p| d.child(p)),
+    )
+    .child(card::line(
+        32.,
+        FontWeight::BLACK,
+        rgb(0xfca5a5),
+        "경험의 정수 버프 확인!",
+    ))
+    .child(
+        div()
+            .px(px(22.))
+            .py(px(6.))
+            .rounded(px(20.))
+            .bg(rgba(0xef4444, 0.18))
+            .border_1()
+            .border_color(rgba(0xef4444, 0.55))
+            .child(card::line(
+                14.,
+                FontWeight::BOLD,
+                rgb(0xfecaca),
+                "경험치 100억 달성 — 자동 교환 버프가 꺼져 있을 수 있습니다",
+            )),
+    )
+}
+
+/// 기존 정수 알림의 깜빡임 (`essence-alert-anim` 8초: 나타남 → 0.35초 주기 8회 깜빡임 → 유지 → 사라짐).
+fn essence_opacity(shown: &Shown, now: i64) -> f32 {
+    const KEYS: [(f32, f32); 17] = [
+        (0., 0.),
+        (4., 1.),
+        (8., 1.),
+        (12., 0.05),
+        (16.5, 1.),
+        (21., 0.05),
+        (25.5, 1.),
+        (30., 0.05),
+        (34.5, 1.),
+        (39., 0.05),
+        (43.5, 1.),
+        (48., 0.05),
+        (52.5, 1.),
+        (57., 0.05),
+        (61.5, 1.),
+        (78., 1.),
+        (100., 0.),
+    ];
+    let total = (shown.until - shown.at).max(1) as f32;
+    let p = ((now - shown.at) as f32 / total).clamp(0., 1.) * 100.;
+    KEYS.windows(2).find(|w| p <= w[1].0).map_or(0., |w| {
+        let t = (p - w[0].0) / (w[1].0 - w[0].0);
+        w[0].1 + (w[1].1 - w[0].1) * t
+    })
+}
+
+/// 웨이브·제2사도 띠 (기존 `.wave-warning-alert-overlay`·`.abyss-apostle-alert-overlay`).
+fn banner(
+    id: &'static str,
+    (from, to): (u32, u32),
+    border: u32,
+    glow: u32,
+    (opacity, k): (f32, f32),
+) -> Stateful<Div> {
+    card::shell(
+        id,
+        Shell {
+            from: (from, 0.95),
+            to: (to, 0.95),
+            border: (border, 0.85),
+            border_width: 2.,
+            radius: 20.,
+            padding: (24., 48., 24.),
+            gap: 12.,
+        },
+        k,
+        vec![card::glow(glow, 0.5, 50.), card::drop(16., 48., 0.8)],
+    )
+    .opacity(opacity)
 }
 
 fn quest_icon(q: QuestType) -> &'static str {
@@ -147,235 +322,219 @@ fn card(shown: &Shown, now: i64) -> Option<AnyElement> {
 }
 
 fn card_body(shown: &Shown, now: i64) -> Option<Stateful<Div>> {
-    let head = |name: &str, color: u32| icon(name, 36., color).into_any_element();
     Some(match &shown.alert {
-        Alert::SpecialMonster => pop_card(
+        Alert::SpecialMonster => monster_card(
             "mech-special",
-            shown,
-            now,
-            0xa855f7,
-            head("skull", 0xc084fc),
-            (
-                "✦ 공허의 영역 ✦",
-                "특별 몬스터 출현!".into(),
-                "맵 어딘가에 특별 몬스터가 나타났습니다.".into(),
-            ),
+            "✦ 공허의 영역 ✦",
+            "특별 몬스터 출현!",
+            "맵 어딘가에 특별 몬스터가 나타났습니다.",
+            shown.pop(now),
         ),
-        Alert::Golgotha => pop_card(
+        Alert::Golgotha => monster_card(
             "mech-golgotha",
-            shown,
-            now,
-            0xef4444,
-            head("skull", 0xf87171),
-            (
-                "✦ 골고다의 협곡 ✦",
-                "강력한 적 출현!".into(),
-                "맵 어딘가에 강력한 적이 나타났습니다.".into(),
-            ),
+            "✦ 골고다의 협곡 ✦",
+            "강력한 적 출현!",
+            "맵 어딘가에 강력한 적이 나타났습니다.",
+            shown.pop(now),
         ),
-        Alert::AbyssTreasure => pop_card(
-            "mech-treasure",
-            shown,
-            now,
-            0xfbbf24,
-            head("gem", 0xfcd34d),
-            (
-                "✦ 도전과제 목표 달성 ✦",
-                "심연의 보물창고 완료".into(),
-                "3분 후 보물창고 밖으로 이동합니다".into(),
-            ),
+        Alert::AbyssTreasure => quest_card(
+            "gem",
+            "심연의 보물창고 완료".into(),
+            "3분 후 보물창고 밖으로 이동합니다".into(),
+            shown.pop(now),
         ),
-        Alert::Quest(q) => pop_card(
-            "mech-quest",
-            shown,
-            now,
-            0xfbbf24,
-            head(quest_icon(*q), 0xfcd34d),
-            (
-                "✦ 도전과제 목표 달성 ✦",
-                format!("{} 도전과제 완료", q.name()),
-                format!("몬스터 {}마리 처치 완료", thousands(q.target())),
-            ),
+        Alert::Quest(q) => quest_card(
+            quest_icon(*q),
+            format!("{} 도전과제 완료", q.name()),
+            format!("몬스터 {}마리 처치 완료", thousands(q.target())),
+            shown.pop(now),
         ),
-        Alert::Pitta => pop_card(
-            "mech-pitta",
-            shown,
-            now,
-            0x34d399,
-            head("bird", 0x6ee7b7),
-            (
-                "✦ 효율 플레이 완료 ✦",
-                "팔색조 언덕".into(),
-                "SS 등급 보상 5회 획득".into(),
-            ),
-        ),
-        Alert::Essence => {
-            let picture = asset_file("img/경험의정수.png").map(|p| {
-                img(p)
-                    .size(px(40.))
-                    .object_fit(ObjectFit::Contain)
-                    .into_any_element()
-            });
-            let head = div()
-                .flex()
-                .items_center()
-                .gap_3()
-                .child(icon("triangle-alert", 40., 0xef4444))
-                .when_some(picture, |d, p| d.child(p))
-                .into_any_element();
-            pop_card(
-                "mech-essence",
-                shown,
-                now,
-                0xef4444,
-                head,
-                (
-                    "",
-                    "경험의 정수 버프 확인!".into(),
-                    "경험치 100억 달성 — 자동 교환 버프가 꺼져 있을 수 있습니다".into(),
-                ),
-            )
-        }
+        Alert::Pitta => pitta_card(shown.pop(now)),
+        Alert::Essence => essence_card(essence_opacity(shown, now)),
         Alert::Wave => {
             let pose = shown.banner(now);
-            banner("mech-wave", 0xd946ef, pose)
-                .child(shadow_text(
-                    34. * pose.1,
-                    0xe879f9,
-                    FontWeight::BOLD,
-                    "몬스터 처치 대기!",
-                ))
-                .child(shadow_text(
+            banner("mech-wave", (0x140514, 0x0a020a), 0xd946ef, 0xd946ef, pose)
+                .child(
+                    card::line(
+                        34. * pose.1,
+                        FontWeight::BLACK,
+                        rgb(0xe879f9),
+                        "몬스터 처치 대기!",
+                    )
+                    .line_height(relative(1.2)),
+                )
+                .child(card::line(
                     14. * pose.1,
-                    0xfdf4ff,
                     FontWeight::BOLD,
+                    rgba(0xfdf4ff, 0.85),
                     "잔존 몬스터를 퇴치해야 다음 웨이브로 진행됩니다.",
                 ))
         }
         Alert::AbyssApostle { ends_at } => {
-            let (border, title, sub, color) = match apostle_phase(*ends_at, now) {
+            let (colors, color, title, sub) = match apostle_phase(*ends_at, now) {
                 ApostlePhase::Warn(left) => (
+                    (0x1e0505, 0x0f0202),
                     0xef4444,
                     "공격 반사 패턴! 경고!",
                     format!("보스 공격 중단 ({left:.1}초)"),
-                    0xef4444,
                 ),
                 ApostlePhase::Safe => (
+                    (0x051905, 0x020c02),
                     0x22c55e,
                     "공격 반사 패턴 종료!",
                     "공격 가능".to_string(),
-                    0x22c55e,
                 ),
             };
             let pose = shown.banner(now);
-            banner("mech-apostle", border, pose)
-                .child(shadow_text(34. * pose.1, color, FontWeight::BOLD, title))
-                .child(shadow_text(14. * pose.1, 0xe2e8f0, FontWeight::BOLD, sub))
+            banner("mech-apostle", colors, color, color, pose)
+                .child(
+                    card::line(34. * pose.1, FontWeight::BLACK, rgb(color), title)
+                        .line_height(relative(1.2)),
+                )
+                .child(card::line(
+                    14. * pose.1,
+                    FontWeight::BOLD,
+                    rgba(0xe2e8f0, 0.85),
+                    sub,
+                ))
         }
         Alert::Lokagos { exclude, zone } => lokagos_card(*exclude, *zone, shown.banner(now)),
         Alert::Ethos { .. } => return None,
     })
 }
 
-fn banner(id: &'static str, border: u32, (opacity, scale): (f32, f32)) -> Stateful<Div> {
+/// 큰 구역 배지 (기존 `.lokagos-badge-main` 72px 원, 피할 구역은 `.lokagos-badge-ban` 빨간 금지 고리).
+fn zone_badge(zone: Zone, k: f32, banned: bool) -> Div {
+    let size = 72. * k;
     div()
-        .id(id)
-        .px(px(28. * scale))
-        .py(px(14. * scale))
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap_1()
-        .rounded(px(20.))
-        .bg(rgba(0x14050f, 0.95))
-        .border_2()
-        .border_color(rgba(border, 0.85))
-        .opacity(opacity)
-}
-
-fn zone_badge(zone: Zone, size: f32, banned: bool) -> Div {
-    div()
-        .size(px(size))
+        .relative()
+        .mb(px(4. * k))
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(size / 2.))
-        .border(px(if size > 40. { 3. } else { 2. }))
-        .border_color(rgb(zone.rgb()))
-        .bg(rgba(zone.rgb(), 0.15))
-        .child(shadow_text(
-            size * 0.5,
-            0xffffff,
-            FontWeight::BOLD,
-            zone.letter(),
-        ))
+        .child(
+            div()
+                .size(px(size))
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded_full()
+                .border(px(3.))
+                .border_color(rgb(zone.rgb()))
+                .bg(rgba(zone.rgb(), 0.15))
+                .shadow(vec![card::glow(zone.rgb(), 0.4, 20.)])
+                .child(card::line(
+                    36. * k,
+                    FontWeight::BLACK,
+                    rgb(0xffffff),
+                    zone.letter(),
+                )),
+        )
         .when(banned, |d| {
-            d.child(div().absolute().child(icon("ban", size, 0xef4444)))
+            d.child(div().absolute().child(card::icon("ban", 82. * k, 0xef4444)))
         })
 }
 
-fn lokagos_card(exclude: bool, zone: Zone, (opacity, scale): (f32, f32)) -> Stateful<Div> {
-    let border = if exclude { zone.rgb() } else { 0xff3232 };
-    let body = if exclude {
+/// 안전 구역 작은 배지 (기존 `.lokagos-badge-mini` 32px 원).
+fn mini_badge(zone: Zone, k: f32) -> Div {
+    div()
+        .size(px(32. * k))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .border_2()
+        .border_color(rgb(zone.rgb()))
+        .bg(rgba(zone.rgb(), 0.2))
+        .shadow(vec![card::glow(zone.rgb(), 0.4, 8.)])
+        .child(card::line(
+            14. * k,
+            FontWeight::BLACK,
+            rgb(0xffffff),
+            zone.letter(),
+        ))
+}
+
+/// 로카고스 카드 (기존 `.lokagos-alert-overlay`: 배지 위, 제목·설명 아래).
+fn lokagos_card(exclude: bool, zone: Zone, (opacity, k): (f32, f32)) -> Stateful<Div> {
+    let neon = if exclude { zone.rgb() } else { 0xff3232 };
+    let content = if exclude {
         div()
             .flex()
             .flex_col()
-            .gap_1()
-            .child(shadow_text(
-                26. * scale,
-                zone.rgb(),
-                FontWeight::BOLD,
-                format!("{}으로 이동!", zone.color_name()),
-            ))
-            .child(shadow_text(
-                14. * scale,
-                0xf1f5f9,
-                FontWeight::BOLD,
-                format!("안전 구역: {} ({})", zone.name(), zone.color_name()),
-            ))
+            .items_center()
+            .gap(px(6. * k))
+            .child(
+                div()
+                    .flex()
+                    .text_size(px(38. * k))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(0xffffff))
+                    .line_height(relative(1.1))
+                    .child(div().text_color(rgb(zone.rgb())).child(zone.color_name()))
+                    .child("으로 이동!"),
+            )
+            .child(
+                div()
+                    .flex()
+                    .text_size(px(16. * k))
+                    .font_weight(FontWeight::EXTRA_BOLD)
+                    .text_color(rgba(0xf1f5f9, 0.9))
+                    .child("안전 구역: ")
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(zone.rgb()))
+                            .child(format!("{} ({})", zone.name(), zone.color_name())),
+                    ),
+            )
     } else {
         div()
             .flex()
             .flex_col()
             .items_center()
-            .gap_1()
+            .gap(px(6. * k))
             .child(
                 div()
-                    .text_size(px(26. * scale))
-                    .font_weight(FontWeight::BOLD)
+                    .text_size(px(38. * k))
+                    .font_weight(FontWeight::BLACK)
                     .text_color(rgb(0xef4444))
+                    .line_height(relative(1.1))
                     .line_through()
                     .child(format!("{} 피하세요!", zone.color_name())),
             )
-            .child(shadow_text(
-                13. * scale,
-                0xf1f5f9,
+            .child(card::line(
+                16. * k,
                 FontWeight::BOLD,
+                rgba(0xf1f5f9, 0.9),
                 "안전 구역 (아래 3곳 중 하나로 이동):",
             ))
             .child(
-                div().flex().gap_2().children(
+                div().mt(px(6. * k)).flex().gap(px(12. * k)).children(
                     Zone::ALL
                         .into_iter()
                         .filter(|z| *z != zone)
-                        .map(|z| zone_badge(z, 30. * scale, false)),
+                        .map(|z| mini_badge(z, k)),
                 ),
             )
     };
-    div()
-        .id("mech-lokagos")
-        .px_5()
-        .py_3()
-        .flex()
-        .items_center()
-        .gap_4()
-        .rounded(px(20.))
-        .bg(rgba(0x0a0a14, 0.94))
-        .border_2()
-        .border_color(rgba(border, 0.75))
-        .opacity(opacity)
-        .child(zone_badge(zone, 64. * scale, !exclude))
-        .child(body)
+    card::shell(
+        "mech-lokagos",
+        Shell {
+            from: (0x0f0a19, 0.96),
+            to: (0x05020a, 0.96),
+            border: (neon, 1.),
+            border_width: 2.,
+            radius: 24.,
+            padding: (32., 56., 32.),
+            gap: 16.,
+        },
+        k,
+        vec![card::glow(neon, 0.3, 40.), card::drop(16., 48., 0.9)],
+    )
+    .opacity(opacity)
+    .child(zone_badge(zone, k, !exclude))
+    .child(content)
 }
 
 /// 에토스 화살표와 안내 글. `(cx_, cy_)`는 화살표가 도는 가운데, `width`는 창 너비다.
@@ -428,20 +587,20 @@ fn ethos(
                         .py(px(6.))
                         .rounded(px(14.))
                         .bg(rgba(0x0f172a, 0.92))
-                        .border_1()
+                        .border(px(1.5))
                         .border_color(rgba(0xffffff, 0.2))
                         .flex()
                         .gap_2()
                         .child(shadow_text(
                             17.,
                             style.color,
-                            FontWeight::BOLD,
+                            FontWeight::BLACK,
                             format!("⚡ [{password}]"),
                         ))
                         .child(shadow_text(
                             17.,
                             0xffffff,
-                            FontWeight::BOLD,
+                            FontWeight::BLACK,
                             format!("{} ({})", dir.clock, dir.name),
                         ))
                         .test_support(),
@@ -479,12 +638,19 @@ impl Render for MechanicAlertView {
             // 1.2초마다 밝아졌다 어두워진다 (기존 `lokagos-border-pulse`)
             let t = ((now - s.at).rem_euclid(2_400)) as f32 / 1_200.;
             let k = if t <= 1. { t } else { 2. - t };
+            // 기존: 안쪽 빛 번짐이 30px ↔ 80px로 오간다.
             div()
                 .id("mech-lokagos-flash")
                 .absolute()
                 .inset_0()
-                .border(px(10.))
-                .border_color(rgba(border, (0.45 + 0.45 * k) * s.banner(now).0))
+                .opacity(s.banner(now).0)
+                .shadow(vec![BoxShadow {
+                    color: rgba(border, 1.).into(),
+                    offset: point(px(0.), px(0.)),
+                    blur_radius: px(30. + 50. * k),
+                    spread_radius: px(0.),
+                    inset: true,
+                }])
                 .test_support()
         });
         let cards = board.shown.iter().filter_map(|s| card(s, now));

@@ -157,6 +157,22 @@ impl Render for StopwatchHudView {
                     .bg(rgba(0x0f121e, 0.94))
                     .border_1()
                     .border_color(rgba(INDIGO, 0.45))
+                    .shadow(vec![
+                        BoxShadow {
+                            color: rgba(0x000000, 0.6).into(),
+                            offset: point(px(0.), px(10.)),
+                            blur_radius: px(30.),
+                            spread_radius: px(0.),
+                            inset: false,
+                        },
+                        BoxShadow {
+                            color: rgba(INDIGO, 0.2).into(),
+                            offset: point(px(0.), px(0.)),
+                            blur_radius: px(16.),
+                            spread_radius: px(0.),
+                            inset: false,
+                        },
+                    ])
                     .child(
                         div()
                             .flex()
@@ -165,8 +181,9 @@ impl Render for StopwatchHudView {
                             .child(icon("timer", 14., INDIGO))
                             .child(
                                 div()
-                                    .text_size(px(12.))
-                                    .font_weight(FontWeight::BOLD)
+                                    // 기존 `.timer-hud-title`: 10px·800
+                                    .text_size(px(10.))
+                                    .font_weight(FontWeight::EXTRA_BOLD)
                                     .text_color(rgb(0x94a3b8))
                                     .child(HUD_TITLE),
                             )
@@ -191,8 +208,10 @@ impl Render for StopwatchHudView {
                     .child(
                         div()
                             .id("stopwatch-hud-time")
+                            // 기존 `.timer-hud-display`: 26px·900 고정폭
                             .text_size(px(26.))
-                            .font_weight(FontWeight::BOLD)
+                            .font_weight(FontWeight::BLACK)
+                            .font_family("Consolas")
                             .text_color(rgb(0xffffff))
                             .child(state.time_text())
                             .test_support(),
@@ -207,8 +226,9 @@ impl Render for StopwatchHudView {
                                 .bg(rgba(0xef4444, 0.15))
                                 .border_1()
                                 .border_color(rgba(0xef4444, 0.35))
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::BOLD)
+                                // 기존 `.timer-hud-status`: 9px·800
+                                .text_size(px(9.))
+                                .font_weight(FontWeight::EXTRA_BOLD)
                                 .text_color(rgb(0xf87171))
                                 .child(text)
                                 .test_support(),

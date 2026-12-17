@@ -21,7 +21,7 @@ use crate::feature::{Feature, FeatureId};
 use crate::game_model::GameModel;
 use crate::recording;
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, icon};
+use crate::widgets::icon;
 use crate::window_registry::WindowRegistry;
 
 pub const ID: FeatureId = FeatureId("game-exit-reminder");
@@ -184,7 +184,14 @@ impl Render for ExitView {
             None
         };
         let show_tabs = !c.unavailable && !c.profiles.is_empty();
-        let mut tabs = div().flex().flex_wrap().gap(px(6.));
+        // 기존 `.profile-tab`: 12px, 선택하면 숙제 보라 테두리·15% 바탕·흰 글
+        let mut tabs = div()
+            .flex()
+            .gap(px(6.))
+            .flex_none()
+            .pt(px(2.))
+            .px(px(2.))
+            .pb(px(6.));
         if show_tabs {
             for (i, p) in c.profiles.iter().enumerate() {
                 let selected = Some(&p.id) == self.selected.as_ref();
@@ -193,39 +200,49 @@ impl Render for ExitView {
                     div()
                         .id(("exit-tab", i))
                         .flex()
+                        .flex_none()
                         .items_center()
-                        .gap(px(6.))
+                        .gap(px(8.))
+                        .min_w(px(72.))
+                        .max_w(px(210.))
                         .px(px(10.))
-                        .py(px(4.))
-                        .rounded(px(8.))
+                        .py(px(8.))
+                        .rounded(px(12.))
                         .cursor_pointer()
                         .text_size(px(12.))
                         .border_1()
                         .when(selected, |d| {
-                            d.bg(alpha(tw::VIOLET_500, 0.25))
-                                .border_color(alpha(tw::VIOLET_500, 0.6))
-                                .text_color(rgb(tw::VIOLET_300))
-                                .font_weight(FontWeight::BOLD)
+                            d.bg(alpha(HOMEWORK, 0.15))
+                                .border_color(rgb(HOMEWORK))
+                                .text_color(rgb(tw::WHITE))
                         })
                         .when(!selected, |d| {
-                            d.border_color(alpha(tw::WHITE, 0.1))
+                            d.bg(alpha(tw::WHITE, 0.03))
+                                .border_color(alpha(tw::WHITE, 0.12))
                                 .text_color(rgb(tw::SLATE_300))
+                                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
                         })
-                        .child(p.name.clone())
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .font_weight(FontWeight::BOLD)
+                                .child(p.name.clone()),
+                        )
                         .when(game_exit::needs_server(c, i), |d| {
                             d.child(
                                 div()
-                                    .text_size(px(10.))
-                                    .text_color(rgb(tw::SLATE_400))
+                                    .flex_none()
+                                    .text_color(rgb(tw::SLATE_300))
                                     .child(game_exit::server_name(p.server)),
                             )
                         })
                         .child(
                             div()
+                                .flex_none()
                                 .px(px(5.))
                                 .rounded(px(6.))
-                                .bg(alpha(tw::WHITE, 0.08))
-                                .text_size(px(10.))
+                                .bg(alpha(tw::WHITE, 0.1))
                                 .child(p.tasks.len().to_string()),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| this.select(id.clone(), cx)))
@@ -237,123 +254,242 @@ impl Render for ExitView {
             .filter(|_| show_tabs)
             .map(|p| p.tasks.clone())
             .unwrap_or_default();
+        // 기존 `.tag-container`: 두 칸 격자
+        let rows: Vec<Vec<(usize, _)>> = tasks
+            .into_iter()
+            .enumerate()
+            .collect::<Vec<_>>()
+            .chunks(2)
+            .map(|c| c.to_vec())
+            .collect();
         div()
             .size_full()
             .flex()
             .flex_col()
-            .gap(px(12.))
-            .p(px(18.))
-            .bg(rgb(0x0f121e))
-            .text_color(rgb(tw::SLATE_200))
+            .bg(alpha(0x0f121e, 0.96))
+            .text_color(rgb(tw::WHITE))
+            // 기존 `.header-bg`: 위에서 아래로 옅어지는 보라, 가운데 아이콘 상자와 제목
             .child(
                 div()
                     .id("window-header")
                     .window_control_area(WindowControlArea::Drag)
+                    .flex_none()
+                    .pt(px(24.))
+                    .px(px(20.))
+                    .pb(px(16.))
                     .flex()
+                    .flex_col()
                     .items_center()
-                    .gap(px(10.))
-                    .child(icon("log-out", 20., tw::VIOLET_400))
+                    .bg(linear_gradient(
+                        180.,
+                        linear_color_stop(alpha(0xa855f7, 0.15), 0.),
+                        linear_color_stop(alpha(0xa855f7, 0.), 1.),
+                    ))
                     .child(
                         div()
-                            .text_size(px(18.))
-                            .font_weight(FontWeight::BOLD)
+                            .size(px(48.))
+                            .mb(px(12.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(16.))
+                            .bg(alpha(0xa855f7, 0.2))
+                            .border_1()
+                            .border_color(alpha(0xa855f7, 0.3))
+                            .child(icon("log-out", 26., PRIMARY)),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(20.))
+                            .font_weight(FontWeight::BLACK)
                             .child("게임 종료 안내"),
                     ),
             )
             .child(
                 div()
-                    .id("exit-message")
-                    .p(px(12.))
-                    .rounded(px(10.))
-                    .bg(alpha(tw::WHITE, 0.05))
-                    .text_size(px(14.))
-                    .whitespace_normal()
-                    .child(self.message.clone())
-                    .test_support(),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(tw::SLATE_400))
-                    .child(icon("list-checks", 14., tw::SLATE_400))
-                    .child("프로필별 남은 숙제"),
-            )
-            .when(show_tabs, |d| d.child(tabs))
-            .when_some(current.filter(|_| show_tabs), |d, p| {
-                d.child(
-                    div()
-                        .id("exit-summary")
-                        .text_size(px(12.))
-                        .text_color(rgb(tw::SLATE_400))
-                        .child(game_exit::summary(p))
-                        .test_support(),
-                )
-            })
-            .child(
-                div()
-                    .id("exit-tasks")
-                    .track_scroll(&self.scroll)
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
+                    .px(px(24.))
+                    .pb(px(24.))
                     .flex()
                     .flex_col()
-                    .gap(px(6.))
-                    .when_some(empty, |d, text| {
-                        d.child(
-                            div()
-                                .id("exit-empty")
-                                .p(px(10.))
-                                .text_size(px(12.))
-                                .text_color(rgb(tw::SLATE_400))
-                                .child(text)
-                                .test_support(),
-                        )
-                    })
-                    .children(tasks.into_iter().enumerate().map(|(i, t)| {
-                        let weekly = t.period == "weekly";
+                    .overflow_hidden()
+                    // 기존 `.message-box`·`.message-text`: 가운데 정렬 14px·700
+                    .child(
                         div()
-                            .id(("exit-task", i))
+                            .id("exit-message")
+                            .flex_none()
+                            .mb(px(16.))
+                            .max_h(px(110.))
+                            .overflow_y_scroll()
+                            .p(px(14.))
+                            .rounded(px(16.))
+                            .bg(alpha(tw::WHITE, 0.03))
+                            .border_1()
+                            .border_color(alpha(tw::WHITE, 0.08))
                             .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .px(px(10.))
-                            .py(px(6.))
-                            .rounded(px(8.))
-                            .bg(alpha(tw::WHITE, 0.04))
-                            .child(div().size(px(8.)).rounded_full().bg(rgb(if weekly {
-                                tw::VIOLET_400
-                            } else {
-                                0x5eead4
-                            })))
+                            .justify_center()
+                            .text_center()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::BOLD)
+                            .line_height(relative(1.6))
+                            .text_color(rgb(tw::SLATE_300))
+                            .whitespace_normal()
+                            .child(self.message.clone())
+                            .test_support(),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_h_0()
+                            .flex()
+                            .flex_col()
+                            .overflow_hidden()
                             .child(
                                 div()
+                                    .flex_none()
+                                    .mb(px(10.))
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(6.))
+                                    .text_size(px(14.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(HOMEWORK))
+                                    .child(icon("list-checks", 16., HOMEWORK))
+                                    .child("프로필별 남은 숙제"),
+                            )
+                            .when(show_tabs, |d| d.child(tabs))
+                            .when_some(current.filter(|_| show_tabs), |d, p| {
+                                d.child(
+                                    div()
+                                        .id("exit-summary")
+                                        .flex_none()
+                                        .mt(px(4.))
+                                        .mb(px(8.))
+                                        .text_size(px(12.))
+                                        .text_color(rgb(tw::SLATE_300))
+                                        .child(game_exit::summary(p))
+                                        .test_support(),
+                                )
+                            })
+                            .child(
+                                div()
+                                    .id("exit-tasks")
+                                    .track_scroll(&self.scroll)
+                                    .flex_1()
+                                    .min_h_0()
+                                    .overflow_y_scroll()
+                                    .pr(px(6.))
                                     .flex()
                                     .flex_col()
-                                    .min_w_0()
-                                    .child(
+                                    .gap(px(8.))
+                                    .when_some(empty, |d, text| {
+                                        d.child(
+                                            div()
+                                                .id("exit-empty")
+                                                .my(px(4.))
+                                                .p(px(16.))
+                                                .rounded(px(12.))
+                                                .border_1()
+                                                .border_dashed()
+                                                .border_color(alpha(tw::WHITE, 0.12))
+                                                .text_size(px(14.))
+                                                .line_height(relative(1.6))
+                                                .text_color(rgb(tw::SLATE_300))
+                                                .child(text)
+                                                .test_support(),
+                                        )
+                                    })
+                                    .children(rows.into_iter().map(|pair| {
+                                        let filler = pair.len() < 2;
                                         div()
-                                            .text_size(px(10.))
-                                            .text_color(rgb(tw::SLATE_400))
-                                            .child(t.meta()),
-                                    )
-                                    .child(div().text_size(px(13.)).truncate().child(t.name)),
-                            )
-                            .test_support()
-                    })),
-            )
-            .child(
-                div().flex().justify_center().child(
-                    button("exit-confirm", "확인했습니다", true)
-                        .on_click(|_, window, _| window.remove_window())
-                        .test_support(),
-                ),
+                                            .flex()
+                                            .gap(px(8.))
+                                            .children(
+                                                pair.into_iter().map(|(i, t)| task_card(i, t)),
+                                            )
+                                            .when(filler, |d| d.child(div().flex_1()))
+                                    })),
+                            ),
+                    )
+                    // 기존 `.btn-confirm`: 꽉 찬 보라 단추
+                    .child(
+                        div()
+                            .id("exit-confirm")
+                            .flex_none()
+                            .mt(px(16.))
+                            .w_full()
+                            .py(px(13.))
+                            .flex()
+                            .justify_center()
+                            .rounded(px(12.))
+                            .bg(rgb(PRIMARY))
+                            .hover(|s| s.bg(rgb(0xa855f7)))
+                            .cursor_pointer()
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::BOLD)
+                            .child("확인했습니다")
+                            .on_click(|_, window, _| window.remove_window())
+                            .test_support(),
+                    ),
             )
     }
+}
+
+/// `--ui-primary`
+const PRIMARY: u32 = 0x9333ea;
+/// `--ui-homework`
+const HOMEWORK: u32 = 0xa78bfa;
+/// `--ui-xp`
+const XP: u32 = 0x60a5fa;
+
+/// 숙제 카드 (기존 `.task-card`: 일일은 파랑, 주간은 보라. 왼쪽 3×22 막대, 분류 12px·이름 14px·700).
+fn task_card(i: usize, t: tw_core::game_exit::ExitTask) -> impl IntoElement + use<> {
+    let color = if t.period == "weekly" { HOMEWORK } else { XP };
+    div()
+        .id(("exit-task", i))
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .px(px(10.))
+        .py(px(9.))
+        .rounded(px(12.))
+        .bg(alpha(color, 0.08))
+        .border_1()
+        .border_color(alpha(color, 0.2))
+        .child(
+            div()
+                .flex_none()
+                .w(px(3.))
+                .h(px(22.))
+                .rounded(px(12.))
+                .bg(rgb(color)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .min_w_0()
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .line_height(relative(1.5))
+                        .text_color(rgb(color))
+                        .child(t.meta()),
+                )
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .line_height(relative(1.5))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::WHITE))
+                        .whitespace_normal()
+                        .child(t.name),
+                ),
+        )
+        .test_support()
 }
 
 #[cfg(test)]

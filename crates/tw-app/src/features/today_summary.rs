@@ -126,7 +126,7 @@ fn stat(label: &'static str, value: String, color: u32) -> Div {
             div()
                 .mt(px(2.))
                 .text_size(px(13.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(color))
                 .overflow_hidden()
                 .text_ellipsis()
@@ -166,11 +166,18 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(6.))
+                .text_color(rgb(0x5eead4))
+                .child(
+                    svg()
+                        .path(crate::icons::icon_path("notebook-tabs"))
+                        .size(px(16.))
+                        .flex_none()
+                        .text_color(rgb(0x5eead4)),
+                )
                 .child(
                     div()
                         .text_size(px(14.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(0x5eead4))
+                        .font_weight(FontWeight::BLACK)
                         .child("오늘의 요약"),
                 )
                 .when(shortcuts, |d| {
@@ -178,16 +185,17 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
                 }),
         )
         .child(small(date_label(&s.date), 0xcbd5e1));
-    let mut card = div()
+    let card = div()
         .flex()
         .flex_col()
-        .gap(px(6.))
         .rounded(if collapsed { px(12.) } else { px(16.) })
         .border_1()
-        .text_color(rgb(0xffffff))
-        .child(header);
+        .text_color(rgb(0xffffff));
     if collapsed {
+        // 기존 `.collapsed .today-summary-header`: 줄 사이 3px, 요약 글은 12px·800·줄 높이 1.5.
         return card
+            .gap(px(3.))
+            .child(header)
             .min_w(px(250.))
             .px(px(16.))
             .py(px(10.))
@@ -201,11 +209,21 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
                     s.homework.remaining_count,
                 )
                 .lines()
-                .map(|l| small(l.to_string(), 0xcbd5e1).font_weight(FontWeight::BOLD))
+                .map(|l| {
+                    small(l.to_string(), 0xcbd5e1)
+                        .font_weight(FontWeight::EXTRA_BOLD)
+                        .line_height(px(18.))
+                })
                 .collect::<Vec<_>>(),
             );
     }
-    card = card
+    let card = card
+        .child(
+            header
+                .pb(px(8.))
+                .border_b_1()
+                .border_color(rgba(0xffffff, 0.08)),
+        )
         .w(px(286.))
         .px(px(14.))
         .py(px(12.))
@@ -225,17 +243,25 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
     card.when_some(s.detected_homework.as_ref(), |el, d| {
         el.child(
             div()
+                .mt(px(6.))
+                .max_w(px(256.))
                 .flex()
+                .items_center()
                 .justify_between()
-                .child(small(d.name.clone(), 0xcbd5e1))
-                .child(small(
-                    detected_count(d.current_count, d.max_count),
-                    0xfbbf24,
-                )),
+                .gap(px(8.))
+                .child(
+                    small(d.name.clone(), 0xcbd5e1)
+                        .min_w_0()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .whitespace_nowrap(),
+                )
+                .child(small(detected_count(d.current_count, d.max_count), 0xa78bfa).flex_none()),
         )
     })
     .child(
         div()
+            .py(px(8.))
             .flex()
             .flex_col()
             .gap(px(6.))
@@ -267,23 +293,27 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
             ),
     )
     .child(section(
-        small("오늘 획득 아이템", 0xffffff),
+        small("오늘 획득 아이템", 0xffffff).font_weight(FontWeight::BLACK),
         format!("{}개", group_thousands(s.total_loot_count)),
         loot_rows(&loot),
     ))
-    .child(section(
-        small(homework_title(&s.homework.character_name), 0xffffff),
-        homework_progress(
-            s.homework.completed_count,
-            s.homework.total_count,
-            s.homework.remaining_count,
-        ),
-        homework_rows(
-            s.homework.total_count,
-            s.homework.remaining_count,
-            &homework,
-        ),
-    ))
+    .child(
+        section(
+            small(homework_title(&s.homework.character_name), 0xffffff)
+                .font_weight(FontWeight::BLACK),
+            homework_progress(
+                s.homework.completed_count,
+                s.homework.total_count,
+                s.homework.remaining_count,
+            ),
+            homework_rows(
+                s.homework.total_count,
+                s.homework.remaining_count,
+                &homework,
+            ),
+        )
+        .mt(px(7.)),
+    )
 }
 
 impl Render for TodaySummaryView {

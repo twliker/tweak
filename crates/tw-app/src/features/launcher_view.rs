@@ -42,8 +42,12 @@ pub const SIDEBAR_END: f32 = 12.;
 /// 게임 창 위에서 내려오는 거리 (기존 `gameRect.y + 30`)
 pub const SIDEBAR_TOP: i32 = 30;
 
-/// 분류 메뉴 칩
-pub const CHIP_HEIGHT: f32 = 30.;
+/// 분류 메뉴 칩. 기존 칩은 CSS가 `<i>`에만 14px를 걸어 두어, lucide가 `<svg>`로 바꾼 아이콘은
+/// 24px로 그려지고(칩 높이 38) 그림 아이콘만 14px다(칩 높이 30).
+pub const CHIP_HEIGHT: f32 = 38.;
+pub const CHIP_IMAGE_HEIGHT: f32 = 30.;
+pub const CHIP_ICON: f32 = 24.;
+pub const CHIP_IMAGE: f32 = 14.;
 pub const CHIP_GAP: f32 = 6.;
 /// 안쪽 여백 8 + 테두리
 pub const FLYOUT_PAD: f32 = 9.5;
@@ -659,7 +663,7 @@ fn sidebar_row_center(rows: &[LauncherItem], row: usize, height: f32, scroll: f3
 }
 
 /// 메뉴 칩 폭. 창 크기를 먼저 정해야 해서 글자 수로 잰다(11px 굵은 글씨).
-fn chip_width(label: &str) -> f32 {
+fn chip_width(label: &str, image: bool) -> f32 {
     let text: f32 = label
         .chars()
         .map(|c| match c {
@@ -668,12 +672,23 @@ fn chip_width(label: &str) -> f32 {
             _ => 10.4,
         })
         .sum();
-    (14. + CHIP_GAP + 24. + 2. + text + 4.).ceil()
+    let icon = if image { CHIP_IMAGE } else { CHIP_ICON };
+    (icon + CHIP_GAP + 24. + 2. + text + 4.).ceil()
+}
+
+/// 칩 높이 (그림 아이콘이면 낮다)
+pub fn chip_height(image: bool) -> f32 {
+    if image {
+        CHIP_IMAGE_HEIGHT
+    } else {
+        CHIP_HEIGHT
+    }
 }
 
 /// 분류 메뉴 창 크기: 사이드바는 세로 한 줄, Dock은 가로로 놓고 넘치면 다음 줄.
-pub fn flyout_size(labels: &[&str], mode: LauncherMode) -> (f32, f32) {
-    let widths = labels.iter().map(|l| chip_width(l));
+/// `chips`는 (이름, 그림 아이콘인지).
+pub fn flyout_size(chips: &[(&str, bool)], mode: LauncherMode) -> (f32, f32) {
+    let widths = chips.iter().map(|(l, image)| chip_width(l, *image));
     let (inner, rows) = if mode.is_dock() {
         let (mut widest, mut line, mut rows) = (0f32, 0f32, 1usize);
         for w in widths {
@@ -688,11 +703,18 @@ pub fn flyout_size(labels: &[&str], mode: LauncherMode) -> (f32, f32) {
         }
         (widest, rows)
     } else {
-        (widths.fold(0., f32::max), labels.len().max(1))
+        (widths.fold(0., f32::max), chips.len().max(1))
+    };
+    let tall = if mode.is_dock() {
+        rows as f32 * CHIP_HEIGHT
+    } else if chips.is_empty() {
+        CHIP_HEIGHT
+    } else {
+        chips.iter().map(|(_, image)| chip_height(*image)).sum()
     };
     (
         FLYOUT_PAD * 2. + inner,
-        FLYOUT_PAD * 2. + rows as f32 * CHIP_HEIGHT + (rows - 1) as f32 * CHIP_GAP,
+        FLYOUT_PAD * 2. + tall + (rows - 1) as f32 * CHIP_GAP,
     )
 }
 
@@ -838,13 +860,22 @@ mod tests {
         );
         assert!(flyout_anchor(&board, "homework", 100.).is_none());
         // 사이드바는 세로로, Dock은 가로로 놓고 넘치면 줄을 바꾼다.
-        let labels = ["모험 일지", "경험치 HUD"];
+        let labels = [("모험 일지", false), ("경험치 HUD", false)];
         let (column, tall) = flyout_size(&labels, LauncherMode::SidebarRight);
         let (line, low) = flyout_size(&labels, LauncherMode::DockBottom);
         assert!(line > column && tall > low);
-        assert_eq!((tall, low), (19. + 66., 19. + 30.));
-        let (_, wrapped) = flyout_size(&["아주 긴 메뉴 이름입니다"; 8], LauncherMode::DockBottom);
-        assert_eq!(wrapped, 19. + 66.);
+        assert_eq!((tall, low), (19. + 82., 19. + 38.));
+        // 그림 아이콘 칩은 낮다 (기존 14px 그림)
+        let (_, mixed) = flyout_size(
+            &[("모험 일지", false), ("갤러리", true)],
+            LauncherMode::SidebarRight,
+        );
+        assert_eq!(mixed, 19. + 38. + 6. + 30.);
+        let (_, wrapped) = flyout_size(
+            &[("아주 긴 메뉴 이름입니다", false); 8],
+            LauncherMode::DockBottom,
+        );
+        assert_eq!(wrapped, 19. + 82.);
 
         let mut board = LauncherBoard::default();
         // 사이드바: 분류 7 + 숙제 + 사이트 2 + 시스템 7 + 설정·종료

@@ -4,6 +4,7 @@
 pub mod abandoned_hud;
 pub mod abbreviation;
 pub mod alarm_history;
+pub mod alert_card;
 pub mod alert_toast;
 pub mod boss_entry_hud;
 pub mod browser_overlay;
@@ -49,6 +50,7 @@ pub mod monitor_prefs;
 pub mod nickname_notes;
 pub mod notification_edit;
 pub mod pinned_note;
+pub mod profile_badge;
 pub mod profiles;
 pub mod qte;
 pub mod quest_hud;

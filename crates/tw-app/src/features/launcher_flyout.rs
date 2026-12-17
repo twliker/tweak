@@ -12,8 +12,8 @@ use gpui_kit::*;
 use tw_core::launcher::LauncherItem;
 
 use super::launcher_view::{
-    CHIP_GAP, CHIP_HEIGHT, FLYOUT_PAD, category_at, dock_rows, flyout_anchor, flyout_size, glyph,
-    rgba, sidebar_rows, tw_color,
+    CHIP_GAP, CHIP_ICON, CHIP_IMAGE, FLYOUT_PAD, category_at, chip_height, dock_rows,
+    flyout_anchor, flyout_size, glyph, rgba, sidebar_rows, tw_color,
 };
 use crate::feature::{Feature, FeatureId};
 use crate::launcher_board::{LauncherBoard, Target, is_active, menu_target, run_menu};
@@ -63,7 +63,10 @@ impl Feature for LauncherFlyout {
     fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
         let category = category_at(self.0);
         let board = LauncherBoard::global(cx).read(cx).clone();
-        let labels: Vec<&str> = menus(&board, category.id).iter().map(|m| m.label).collect();
+        let labels: Vec<(&str, bool)> = menus(&board, category.id)
+            .iter()
+            .map(|m| (m.label, m.image.is_some()))
+            .collect();
         let (width, height) = flyout_size(&labels, board.mode());
         let anchor = flyout_anchor(&board, category.id, height)
             .ok_or_else(|| anyhow::anyhow!("{} 분류 칸이 없습니다", category.id))?;
@@ -138,7 +141,7 @@ impl Render for FlyoutView {
                     .id(menu.id)
                     .relative()
                     .flex_none()
-                    .h(px(CHIP_HEIGHT))
+                    .h(px(chip_height(menu.image.is_some())))
                     .flex()
                     .items_center()
                     .gap(px(CHIP_GAP))
@@ -164,7 +167,16 @@ impl Render for FlyoutView {
                             })
                             .on_click(move |_, _, cx| run_menu(action, cx))
                     })
-                    .child(glyph(menu.icon, menu.image, chip_color, 14.))
+                    .child(glyph(
+                        menu.icon,
+                        menu.image,
+                        chip_color,
+                        if menu.image.is_some() {
+                            CHIP_IMAGE
+                        } else {
+                            CHIP_ICON
+                        },
+                    ))
                     .child(
                         div()
                             .text_size(px(11.))

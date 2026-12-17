@@ -14,7 +14,10 @@ use crate::feature::{Feature, FeatureId};
 use crate::notification_edit::{Edit, EditBoard};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::theme::tw;
-use crate::widgets::{button, switch};
+use crate::widgets::{button, check_mark};
+
+/// 브라우저 기본 체크 칸 색
+const CHECKBOX: u32 = 0x0075ff;
 use crate::window_registry::WindowRegistry;
 
 pub const ID: FeatureId = FeatureId("notification-edit");
@@ -141,36 +144,46 @@ fn toolbar(edit: &Edit, cx: &mut Cx) -> impl IntoElement + use<> {
             div()
                 .id("notif-edit-toolbar")
                 .occlude()
-                .px(px(14.))
-                .py(px(10.))
+                // 기존 `#notification-edit-toolbar`: 보라 테두리, 13px·600, 그림자
+                .px(px(18.))
+                .py(px(12.))
                 .flex()
                 .items_center()
-                .gap(px(10.))
+                .gap(px(12.))
                 .rounded(px(12.))
-                .bg(rgba(0x0f172a, 0.96))
+                .bg(rgba(0x0f172a, 0.92))
                 .border_1()
-                .border_color(rgba(0x38bdf8, 0.5))
-                .text_size(px(12.))
-                .text_color(rgb(tw::WHITE))
+                .border_color(rgba(0xa855f7, 0.4))
+                .shadow(vec![BoxShadow {
+                    color: rgba(0x000000, 0.5).into(),
+                    offset: point(px(0.), px(8.)),
+                    blur_radius: px(24.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
+                .text_size(px(13.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(0xf8fafc))
                 .child(
                     div()
                         .id("notif-edit-selection")
                         .child(edit.selection.clone())
                         .test_support(),
                 )
+                // 기존 `<input type="checkbox">` 모서리 맞춤
                 .child(
                     div()
+                        .id("notif-edit-snap")
                         .flex()
                         .items_center()
-                        .gap(px(5.))
-                        .child(
-                            switch("notif-edit-snap".into(), edit.snap, true)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.act(|b, cx| b.toggle_snap(cx), cx)
-                                }))
-                                .test_support(),
+                        .gap(px(6.))
+                        .cursor_pointer()
+                        .child(check_mark(edit.snap, 13., CHECKBOX))
+                        .child("모서리 맞춤")
+                        .on_click(
+                            cx.listener(|this, _, _, cx| this.act(|b, cx| b.toggle_snap(cx), cx)),
                         )
-                        .child("모서리 맞춤"),
+                        .test_support(),
                 )
                 .child(
                     button("notif-edit-reset", "기본 위치로 초기화", false)
@@ -214,16 +227,38 @@ fn card(edit: &Edit, index: usize, view: (f32, f32), cx: &mut Cx) -> impl IntoEl
         .top(px(y as f32))
         .w(px(EDIT_CARD.width as f32))
         .h(px(EDIT_CARD.height as f32))
-        .px(px(10.))
-        .py(px(8.))
+        // 기존 `.notification-edit-card`: 보라 점선, 잡으면 하늘색 테두리와 빛
+        .px(px(16.))
+        .py(px(10.))
         .flex()
         .flex_col()
         .justify_between()
-        .rounded(px(10.))
-        .bg(rgba(0x0f172a, if dragging { 0.98 } else { 0.9 }))
+        .rounded(px(12.))
+        .bg(rgba(0x0f172a, 0.88))
         .border_2()
         .border_dashed()
-        .border_color(rgba(0x38bdf8, if dragging { 1. } else { 0.65 }))
+        .border_color(if dragging {
+            rgb(0x38bdf8)
+        } else {
+            rgba(0xa855f7, 0.8)
+        })
+        .shadow(vec![if dragging {
+            BoxShadow {
+                color: rgba(0x38bdf8, 0.6).into(),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(30.),
+                spread_radius: px(0.),
+                inset: false,
+            }
+        } else {
+            BoxShadow {
+                color: rgba(0x000000, 0.4).into(),
+                offset: point(px(0.), px(4.)),
+                blur_radius: px(20.),
+                spread_radius: px(0.),
+                inset: false,
+            }
+        }])
         .cursor(crate::window_look::GRAB_CURSOR)
         .on_mouse_down(
             MouseButton::Left,
@@ -237,38 +272,61 @@ fn card(edit: &Edit, index: usize, view: (f32, f32), cx: &mut Cx) -> impl IntoEl
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap(px(6.))
-                .text_size(px(12.))
+                .gap(px(8.))
+                .whitespace_nowrap()
+                .text_size(px(13.))
                 .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::WHITE))
+                .text_color(rgb(0xf8fafc))
                 .child(div().flex_none().child(format!("🔔 {}", group.label())))
                 .child(
                     div()
-                        .id(("notif-edit-badge", index))
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(px(10.))
-                        .text_color(rgb(0x7dd3fc))
-                        .text_right()
-                        .truncate()
-                        .child(spot.badge())
-                        .test_support(),
-                )
-                .child(
-                    div()
-                        .id(("notif-edit-card-reset", index))
+                        .flex()
                         .flex_none()
-                        .text_size(px(10.))
-                        .text_color(rgb(tw::SLATE_300))
-                        .cursor_pointer()
-                        .hover(|s| s.text_color(rgb(tw::WHITE)))
-                        // 단추를 누를 때는 카드를 잡지 않는다.
-                        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.act(|b, cx| b.reset_card(group, cx), cx)
-                        }))
-                        .child("↺ 기본 위치")
-                        .test_support(),
+                        .items_center()
+                        .gap(px(6.))
+                        // 기존 `.notification-edit-card-badge`: 보라 알약
+                        .child(
+                            div()
+                                .id(("notif-edit-badge", index))
+                                .flex_none()
+                                .px(px(8.))
+                                .py(px(2.))
+                                .rounded_full()
+                                .bg(rgba(0xa855f7, 0.25))
+                                .border_1()
+                                .border_color(rgba(0xa855f7, 0.4))
+                                .text_size(px(11.))
+                                .text_color(rgb(0xe9d5ff))
+                                .child(spot.badge())
+                                .test_support(),
+                        )
+                        // 기존 `.notification-edit-card-reset`: 회색 테두리 단추
+                        .child(
+                            div()
+                                .id(("notif-edit-card-reset", index))
+                                .flex_none()
+                                .px(px(6.))
+                                .py(px(2.))
+                                .rounded(px(6.))
+                                .bg(rgba(0xffffff, 0.1))
+                                .border_1()
+                                .border_color(rgba(0xffffff, 0.2))
+                                .text_size(px(11.))
+                                .text_color(rgb(tw::SLATE_400))
+                                .cursor_pointer()
+                                .hover(|s| {
+                                    s.bg(rgba(0xffffff, 0.2))
+                                        .text_color(rgb(0xf8fafc))
+                                        .border_color(rgba(0xffffff, 0.4))
+                                })
+                                // 단추를 누를 때는 카드를 잡지 않는다.
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.act(|b, cx| b.reset_card(group, cx), cx)
+                                }))
+                                .child("↺ 기본 위치")
+                                .test_support(),
+                        ),
                 ),
         )
         .child(

@@ -324,6 +324,22 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
                 .detach(),
             None => open(cx),
         }
+        // `TWEAK_EDIT=hud|notification`: 게임 창을 알아챌 때를 기다렸다가 위치 편집 모드로 들어간다.
+        if let Ok(edit) = std::env::var("TWEAK_EDIT") {
+            cx.spawn(async move |cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(6))
+                    .await;
+                cx.update(|cx| match edit.as_str() {
+                    "hud" => hud_edit::HudBoard::global(cx).update(cx, |b, cx| b.start(cx)),
+                    "notification" => {
+                        notification_edit::EditBoard::global(cx).update(cx, |b, cx| b.start(cx))
+                    }
+                    _ => {}
+                });
+            })
+            .detach();
+        }
         if let Some(place) = std::env::var("TWEAK_PAGE")
             .ok()
             .and_then(|p| features::settings::pages::find(&p))

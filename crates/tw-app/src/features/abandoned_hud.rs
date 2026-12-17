@@ -112,24 +112,46 @@ fn tone_color(tone: Tone) -> Rgba {
     })
 }
 
+/// 숫자 칸 글꼴 (기존 'JetBrains Mono', monospace가 이 PC에서 바뀌어 보이는 글꼴)
+const MONO: &str = "Consolas";
+
+/// 마정석 그림 (기존 `w-3 h-3`).
 fn stone_icon(grade: &str) -> Div {
     match asset_file(&stone_image(grade)) {
         Some(path) => div()
-            .size(px(14.))
+            .size(px(12.))
+            .flex_none()
             .child(img(path).size_full().object_fit(ObjectFit::Contain)),
-        None => div().text_size(px(10.)).child(grade.to_string()),
+        None => div().text_size(px(9.)).child(grade.to_string()),
     }
 }
 
+/// 그림과 `+n`/`-n` (기존 `text-[9px] font-bold`).
+fn stone_count(grade: &str, text: String, color: Rgba) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .child(stone_icon(grade))
+        .child(
+            div()
+                .text_size(px(9.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(color)
+                .child(text),
+        )
+}
+
+/// 아래 두 줄의 이름 칸 (기존 `text-[9px] text-slate-400 font-bold`).
 fn label_row(label: &'static str, value: Div) -> Div {
     div()
         .flex()
         .items_center()
         .justify_between()
-        .gap_2()
         .child(
             div()
-                .text_size(px(10.))
+                .text_size(px(9.))
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(0x94a3b8))
                 .child(label),
         )
@@ -150,102 +172,139 @@ pub fn body(state: &AbandonedState, now: i64, shortcuts: bool) -> Div {
         .flex()
         .flex_col()
         .gap(px(4.))
-        .rounded(px(10.))
+        .rounded(px(12.))
         .bg(rgba(0x0f121e, 0.8))
         .border_1()
         .border_color(rgba(0xfbbf24, 0.3))
         .child(
             div()
+                .mb(px(4.))
                 .flex()
                 .items_center()
                 .justify_between()
+                .gap(px(6.))
                 .child(
                     div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(0xfbbf24))
-                        .child("어벤던로드"),
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(
+                            svg()
+                                .path(crate::icons::icon_path("gem"))
+                                .size(px(12.))
+                                .flex_none()
+                                .text_color(rgb(0xfbbf24)),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(0xfbbf24))
+                                .child("어벤던로드"),
+                        ),
                 )
                 .when(shortcuts, |d| {
                     d.child(crate::widgets::hud_shortcut("C+S+A"))
                 }),
         )
-        .children(regions.into_iter().map(|r| {
-            div().flex().justify_between().gap_2().children([
-                div()
-                    .text_size(px(11.))
-                    .text_color(rgb(0xcbd5e1))
-                    .child(r.region),
-                div()
-                    .text_size(px(11.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(if r.max { rgb(0xfbbf24) } else { rgb(0xffffff) })
-                    .child(r.count),
-            ])
-        }))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .children(regions.into_iter().map(|r| {
+                    let (name, count) = if r.max {
+                        (rgb(0xfbbf24), rgb(0xfbbf24))
+                    } else {
+                        (rgb(0xcbd5e1), rgb(0xffffff))
+                    };
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(12.))
+                        .text_size(px(12.))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(name)
+                                .child(r.region),
+                        )
+                        .child(
+                            div()
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(count)
+                                .child(r.count),
+                        )
+                })),
+        )
         .when(!stones.is_empty(), |el| {
             el.child(
                 div()
+                    .mt(px(4.))
                     .flex()
                     .flex_wrap()
-                    .gap_2()
+                    .gap_x(px(8.))
+                    .gap_y(px(2.))
                     .children(stones.into_iter().map(|(g, text, gain)| {
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(2.))
-                            .child(stone_icon(g))
-                            .child(
-                                div()
-                                    .text_size(px(10.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(if gain { rgb(0x34d399) } else { rgb(0xfb7185) })
-                                    .child(text),
-                            )
+                        stone_count(g, text, if gain { rgb(0x34d399) } else { rgb(0xfb7185) })
                     })),
             )
         })
         .when_some(nu_row(state), |el, (count, lost)| {
-            el.child(label_row(
-                "누 조우",
+            el.child(
                 div()
+                    .mt(px(4.))
+                    .pt(px(4.))
+                    .border_t_1()
+                    .border_color(rgba(0xffffff, 0.05))
                     .flex()
                     .items_center()
-                    .gap_1()
+                    .justify_between()
+                    .gap(px(4.))
                     .child(
-                        div()
-                            .text_size(px(10.))
-                            .text_color(rgb(0xfb7185))
-                            .child(count),
-                    )
-                    .children(lost.into_iter().map(|(g, text)| {
                         div()
                             .flex()
                             .items_center()
-                            .gap(px(2.))
-                            .child(stone_icon(g))
+                            .gap(px(4.))
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(0xfb7185))
+                            .child("누 조우")
                             .child(
                                 div()
-                                    .text_size(px(10.))
-                                    .text_color(rgb(0xfb7185))
-                                    .child(text),
-                            )
-                    })),
-            ))
+                                    .font_weight(FontWeight::BLACK)
+                                    .text_color(rgb(0xfda4af))
+                                    .child(count),
+                            ),
+                    )
+                    .child(
+                        div().flex().items_center().gap(px(4.)).children(
+                            lost.into_iter()
+                                .map(|(g, text)| stone_count(g, text, rgb(0xfb7185))),
+                        ),
+                    ),
+            )
         })
-        .child(label_row(
-            "누 전체 알림",
-            div()
-                .text_size(px(10.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(tone_color(age.tone))
-                .child(age.text),
-        ))
+        .child(div().h(px(1.)).my(px(4.)).bg(rgba(0xffffff, 0.1)))
+        .child(
+            label_row(
+                "누 전체 알림",
+                div()
+                    .text_size(px(10.))
+                    .font_weight(FontWeight::BOLD)
+                    .font_family(MONO)
+                    .text_color(tone_color(age.tone))
+                    .child(age.text),
+            )
+            .mb(px(2.)),
+        )
         .child(label_row(
             "실시간 수익",
             div()
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
+                .text_size(px(11.))
+                .font_weight(FontWeight::EXTRA_BOLD)
+                .font_family(MONO)
                 .text_color(if positive {
                     rgb(0x34d399)
                 } else {
