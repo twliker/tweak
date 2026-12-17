@@ -1,5 +1,6 @@
 //! 지정 단어 알림 그리기.
 
+use crate::widgets::TipExt as _;
 use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -273,6 +274,7 @@ fn sound(view: &WordAlarmView, cx: &mut Cx) -> Div {
             div().flex().gap(px(8.)).items_center().child(picker).child(
                 div()
                     .id("test-sound")
+                    .tip("소리 테스트")
                     .size(px(40.))
                     .flex()
                     .items_center()

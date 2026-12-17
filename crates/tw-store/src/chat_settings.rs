@@ -176,7 +176,10 @@ pub fn add_blacklist(values: &Map<String, Value>, input: &str) -> Result<Value, 
         if !tw_core::chat_feed::is_valid_filter_regex(&c[1], flags) {
             return Err("유효하지 않은 정규식 표현입니다.".into());
         }
-    } else if val.len() >= 6 && val[..6].eq_ignore_ascii_case("regex:") {
+    } else if val
+        .get(..6)
+        .is_some_and(|p| p.eq_ignore_ascii_case("regex:"))
+    {
         let pattern = val[6..].trim();
         if pattern.is_empty() {
             return Err("정규식 패턴을 입력해 주세요. (예: regex:남은 공격 횟수)".into());

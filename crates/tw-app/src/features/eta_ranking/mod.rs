@@ -168,11 +168,18 @@ pub(crate) fn data(cx: &App) -> Arc<dyn EtaData> {
         .unwrap_or_else(|| Arc::new(WebData::new(None, crate::web::web(cx))))
 }
 
+pub const CACHE_DONE: &str = "채팅에 사용하는 에타 배지 데이터를 갱신했습니다.";
+pub const CACHE_FAILED: &str = "에타 배지 데이터를 갱신하지 못했습니다.";
+
 pub struct EtaRankingView {
     pub board: Board,
     pub search: Entity<InputState>,
     /// 링크를 열지 못한 이유
     pub message: Option<SharedString>,
+    /// 채팅 에타 배지 자료를 받는 중
+    pub cache_busy: bool,
+    /// 채팅 에타 배지 자료 갱신 결과 (성공이면 `false`)
+    pub cache_result: Option<(&'static str, bool)>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -193,6 +200,8 @@ impl EtaRankingView {
             board: Board::default(),
             search,
             message: None,
+            cache_busy: false,
+            cache_result: None,
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         };
@@ -209,6 +218,32 @@ impl EtaRankingView {
             self.clear_input(window, cx);
             self.run(true, window, cx);
         }
+    }
+
+    /// 채팅에 쓰는 에타 배지 자료를 새로 받는다 (기존 `refreshEtaCache`).
+    pub fn refresh_cache(&mut self, cx: &mut Context<Self>) {
+        if self.cache_busy {
+            return;
+        }
+        let this = cx.entity().downgrade();
+        let started = crate::eta_levels::load_then(true, cx, move |ok, cx| {
+            let _ = this.update(cx, |v, cx| {
+                v.cache_busy = false;
+                v.cache_result = Some(if ok {
+                    (CACHE_DONE, false)
+                } else {
+                    (CACHE_FAILED, true)
+                });
+                cx.notify();
+            });
+        });
+        if started {
+            self.cache_busy = true;
+            self.cache_result = None;
+        } else {
+            self.cache_result = Some((CACHE_FAILED, true));
+        }
+        cx.notify();
     }
 
     /// 검색 칸 글로 찾는다.

@@ -1438,6 +1438,7 @@ fn shortcuts_tab(cx: &mut Cx) -> Div {
 
 fn header() -> WindowHeader {
     window_header("sparkles", tw::VIOLET_500, tw::VIOLET_400, GUIDE_TITLE)
+        .close_tip("닫기 (ESC)")
         .bare(22.)
         .title_size(18.)
         .title_color(tw::SLATE_300)

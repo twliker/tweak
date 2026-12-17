@@ -802,6 +802,9 @@ impl Render for ChatOverlayView {
             .border_1()
             .border_color(rgba(0xffffff, 0.08))
             .overflow_hidden()
+            .when(!crate::chat_log_status::is_ok(cx), |el| {
+                el.child(crate::chat_log_status::overlay_banner())
+            })
             .when(chrome > 0., |el| {
                 let b = board_entity.clone();
                 let bar = div()

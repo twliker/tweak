@@ -355,6 +355,9 @@ pub fn render(
         .flex_col()
         .bg(rgb(tw::SLATE_900))
         .text_color(rgb(tw::SLATE_200))
+        .when(!crate::chat_log_status::is_ok(cx), |d| {
+            d.child(crate::chat_log_status::banner())
+        })
         .child(header)
         .child(bar)
         .children(context)

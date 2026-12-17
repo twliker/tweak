@@ -340,6 +340,9 @@ pub fn render(
                 window.remove_window();
             }
         }))
+        .when(!crate::chat_log_status::is_ok(cx), |d| {
+            d.child(crate::chat_log_status::banner())
+        })
         .child(header())
         .child(body)
         .test_support()

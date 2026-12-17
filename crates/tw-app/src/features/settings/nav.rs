@@ -127,7 +127,7 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
                         .flex_1()
                         .min_w_0()
                         .text_size(px(12.))
-                        .child(Input::new(&view.search).appearance(false)),
+                        .child(Input::new(&view.search).appearance(false).px_0()),
                 ),
         )
         .when(open, |d| {

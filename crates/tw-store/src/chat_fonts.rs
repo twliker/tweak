@@ -105,9 +105,9 @@ pub fn list(data_dir: &Path) -> Vec<CustomFont> {
         .filter(|n| {
             n.len() == 69
                 && n.ends_with(".json")
-                && n[..64]
-                    .bytes()
-                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+                && n.as_bytes()[..64]
+                    .iter()
+                    .all(|&b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
         })
         .collect();
     names.sort();

@@ -38,6 +38,7 @@ pub struct WindowHeader {
     height: f32,
     plain: bool,
     close: Option<CloseHandler>,
+    close_tip: &'static str,
 }
 
 /// `box_color`는 아이콘 칸 바탕(Tailwind 500), `icon_color`는 아이콘 색(400)
@@ -62,6 +63,7 @@ pub fn window_header(
         height: 56.,
         plain: false,
         close: None,
+        close_tip: "닫기",
     }
 }
 
@@ -120,6 +122,12 @@ impl WindowHeader {
         self
     }
     /// 닫기 전에 물어볼 것이 있는 창
+    /// 닫기 단추 풍선 글 (기본 "닫기", 기존 창마다 `title`)
+    pub fn close_tip(mut self, text: &'static str) -> Self {
+        self.close_tip = text;
+        self
+    }
+
     pub fn on_close(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
         self.close = Some(Box::new(f));
         self
@@ -203,7 +211,11 @@ impl RenderOnce for WindowHeader {
                     .items_center()
                     .gap(px(6.))
                     .children(self.actions)
-                    .child(close_button().on_click(close).test_support()),
+                    .child(
+                        crate::widgets::tip(close_button(), self.close_tip)
+                            .on_click(close)
+                            .test_support(),
+                    ),
             )
     }
 }

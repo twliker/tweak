@@ -20,9 +20,12 @@ fn header(cx: &mut Cx) -> WindowHeader {
     )
     .sub("최근 24시간 기록")
     .action(
-        header_button("refresh", "refresh-cw", 16., tw::SLATE_400)
-            .on_click(cx.listener(|this, _, _, cx| this.reload(cx)))
-            .test_support(),
+        crate::widgets::tip(
+            header_button("refresh", "refresh-cw", 16., tw::SLATE_400),
+            "새로고침",
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.reload(cx)))
+        .test_support(),
     )
 }
 

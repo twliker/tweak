@@ -542,7 +542,7 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
             .border_1()
             .border_color(alpha(tw::INDIGO_500, 0.6))
             .text_size(px(12.))
-            .child(Input::new(&input).appearance(false))
+            .child(Input::new(&input).appearance(false).px_0())
             .test_support()
             .into_any_element(),
         None => {

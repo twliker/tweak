@@ -75,24 +75,33 @@ fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> W
                 .test_support(),
         )
         .action(
-            header_button("keyword-settings", "settings", 16., tw::SLATE_400)
-                .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
-                .test_support(),
+            crate::widgets::tip(
+                header_button("keyword-settings", "settings", 16., tw::SLATE_400),
+                "알림 키워드 설정",
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
+            .test_support(),
         )
         .action(
-            header_button(
-                "notify-toggle",
-                if view.notify { "bell" } else { "bell-off" },
-                16.,
-                if view.notify { ACCENT } else { tw::SLATE_600 },
+            crate::widgets::tip(
+                header_button(
+                    "notify-toggle",
+                    if view.notify { "bell" } else { "bell-off" },
+                    16.,
+                    if view.notify { ACCENT } else { tw::SLATE_600 },
+                ),
+                "갤러리 알림 켜기/끄기",
             )
             .on_click(cx.listener(|this, _, _, cx| this.toggle_notify(cx)))
             .test_support(),
         )
         .action(
-            header_button("refresh", "refresh-cw", 16., tw::SLATE_400)
-                .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
-                .test_support(),
+            crate::widgets::tip(
+                header_button("refresh", "refresh-cw", 16., tw::SLATE_400),
+                "새로고침",
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
+            .test_support(),
         )
 }
 

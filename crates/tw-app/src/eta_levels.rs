@@ -73,11 +73,17 @@ pub fn info(
 
 /// 자료를 마련한다. `force`면 저장해 둔 자료가 오늘 것이어도 새로 받는다.
 pub fn load(force: bool, cx: &mut App) {
+    load_then(force, cx, |_, _| {});
+}
+
+/// [`load`]를 하고 받았는지를 알린다 (기존 에타 랭킹 창의 "채팅의 에타 배지 데이터 갱신" = `fetchRemoteData(true)`).
+/// 이미 받는 중이면 아무것도 하지 않고 `false`를 돌려준다.
+pub fn load_then(force: bool, cx: &mut App, done: impl FnOnce(bool, &mut App) + 'static) -> bool {
     let Some(levels) = EtaLevels::global(cx) else {
-        return;
+        return false;
     };
     if levels.read(cx).loading {
-        return;
+        return false;
     }
     levels.update(cx, |l, _| l.loading = true);
     let data = crate::features::eta_ranking::data(cx);
@@ -95,13 +101,15 @@ pub fn load(force: bool, cx: &mut App) {
                     l.set(Index::new(snapshot), fresh);
                     cx.notify();
                 }
-                if let Some(e) = loaded.error {
+                if let Some(e) = &loaded.error {
                     eprintln!("[ETA] 랭킹 자료를 받지 못했습니다: {e}");
                 }
-            })
+            });
+            done(loaded.error.is_none(), cx);
         });
     })
     .detach();
+    true
 }
 
 /// 앱 시작: 자료를 읽고 낮 12시 갱신을 건다.
@@ -152,7 +160,7 @@ fn local_now() -> tw_core::local_time::LocalDateTime {
 
 #[cfg(test)]
 mod tests {
-    use super::{EtaLevels, index, info, load};
+    use super::{EtaLevels, index, info, load, load_then};
     use crate::features::eta_ranking::{EtaData, EtaDataHandle};
     use gpui_kit::TestAppContext;
     use std::sync::{Arc, Mutex};
@@ -216,6 +224,27 @@ mod tests {
             assert_eq!(date.as_deref(), Some("2026-12-01 08:00:00"));
             assert!(!fresh);
         });
+    }
+
+    #[gpui_kit::test]
+    fn forced_refresh_reports_result_and_ignores_second_click(cx: &mut TestAppContext) {
+        let results = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        cx.update(|cx| {
+            EtaLevels::init(cx);
+            // 오늘 자료가 있어도 새로 받으려 하고, 받지 못하면 실패를 알린다.
+            cx.set_global(EtaDataHandle(Arc::new(Fake {
+                cached: Some(snapshot("2026-12-12 08:00:00", 77.0)),
+                download: Mutex::new(vec![Err("끊김".into())]),
+            })));
+            let r = results.clone();
+            assert!(load_then(true, cx, move |ok, _| r.borrow_mut().push(ok)));
+            // 받는 중에 또 누르면 시작하지 않는다.
+            assert!(!load_then(true, cx, |_, _| panic!(
+                "두 번째는 시작하지 않는다"
+            )));
+        });
+        cx.run_until_parked();
+        assert_eq!(*results.borrow(), vec![false]);
     }
 
     #[gpui_kit::test]

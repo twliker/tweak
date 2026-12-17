@@ -31,15 +31,27 @@ fn header(view: &EtaRankingView, cx: &mut Cx) -> WindowHeader {
                 .test_support(),
         )
         .action(
-            header_button(
-                "refresh",
-                if view.board.loading {
-                    "loader-circle"
-                } else {
-                    "refresh-cw"
-                },
-                16.,
-                tw::SLATE_400,
+            crate::widgets::tip(
+                header_button("refresh-eta-cache", "database", 16., tw::SLATE_400),
+                "채팅의 에타 배지 데이터 갱신",
+            )
+            .when(view.cache_busy, |d| d.opacity(0.5))
+            .on_click(cx.listener(|this, _, _, cx| this.refresh_cache(cx)))
+            .test_support(),
+        )
+        .action(
+            crate::widgets::tip(
+                header_button(
+                    "refresh",
+                    if view.board.loading {
+                        "loader-circle"
+                    } else {
+                        "refresh-cw"
+                    },
+                    16.,
+                    tw::SLATE_400,
+                ),
+                "새로고침",
             )
             .when(view.board.loading, |d| d.opacity(0.5))
             .on_click(cx.listener(|this, _, window, cx| this.refresh(window, cx)))
@@ -133,7 +145,7 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .child(
             div()
                 .flex_1()
-                .child(Input::new(&view.search).appearance(false)),
+                .child(Input::new(&view.search).appearance(false).px_0()),
         )
         .child(button)
 }
@@ -366,6 +378,14 @@ pub fn render(view: &EtaRankingView, cx: &mut Cx) -> impl IntoElement + use<> {
                             .test_support(),
                     )
                 })
+                .children(view.cache_result.map(|(text, error)| {
+                    div()
+                        .id("eta-cache-result")
+                        .text_size(px(12.))
+                        .text_color(rgb(if error { tw::RED_300 } else { tw::EMERALD_400 }))
+                        .child(text)
+                        .test_support()
+                }))
                 .children(view.message.clone().map(|m| {
                     div()
                         .id("link-message")

@@ -7,9 +7,8 @@ use gpui_kit::*;
 use tw_core::pinned_note::{NOTICE, font_sizes, length_text};
 
 use super::PinnedNoteView;
-use super::hud::card;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, icon, note, switch};
+use crate::widgets::{Select, icon, switch};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, PinnedNoteView>;
@@ -18,15 +17,22 @@ fn section(title: &'static str, icon_name: &'static str) -> Div {
     div()
         .flex()
         .items_center()
-        .gap(px(8.))
-        .text_size(px(13.))
+        .gap(px(10.))
+        .text_size(px(14.))
         .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::WHITE))
         .child(
             div()
-                .p(px(4.))
-                .rounded(px(6.))
-                .bg(alpha(tw::AMBER_400, 0.12))
-                .child(icon(icon_name, 14., tw::AMBER_400)),
+                .size(px(28.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(10.))
+                .bg(alpha(tw::AMBER_400, 0.1))
+                .border_1()
+                .border_color(alpha(tw::AMBER_400, 0.22))
+                .child(icon(icon_name, 18., tw::AMBER_400)),
         )
         .child(title)
 }
@@ -35,33 +41,26 @@ fn card_box() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(10.))
-        .p(px(14.))
-        .rounded(px(14.))
-        .bg(alpha(tw::WHITE, 0.03))
+        .gap(px(8.))
+        .p(px(12.))
+        .rounded(px(24.))
+        .bg(rgba(0x1e233c66))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.08))
 }
 
 fn header(cx: &mut Cx) -> WindowHeader {
-    window_header("sticky-note", tw::WHITE, tw::SLATE_400, "고정 메모")
+    window_header("sticky-note", tw::AMBER_400, tw::AMBER_400, "고정 메모")
         .sub("게임 화면에 표시할 메모")
         .on_close(cx.listener(|this, _, window, cx| this.request_close(window, cx)))
 }
 
 fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
     let text = view.text.read(cx).value().to_string();
-    let profile = match &view.profile {
-        Some((_, name)) => format!(
-            "메모 프로필 · {}",
-            if name.trim().is_empty() {
-                "기본 프로필"
-            } else {
-                name
-            }
-        ),
-        None => "프로필을 고르면 메모를 저장할 수 있습니다".to_string(),
-    };
+    let profile = view
+        .profile
+        .is_none()
+        .then_some("프로필을 고르면 메모를 저장할 수 있습니다");
     card_box()
         .child(
             div()
@@ -84,24 +83,26 @@ fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                         ),
                 ),
         )
-        .child(
+        .children(profile.map(|t| {
             div()
                 .id("profile")
                 .text_size(px(12.))
-                .text_color(rgb(tw::INDIGO_300))
-                .child(profile)
-                .test_support(),
-        )
+                .text_color(rgb(tw::AMBER_300))
+                .child(t)
+                .test_support()
+        }))
+        // `.memo-field`: 두 줄(최소 68px) 입력 칸
         .child(
             div()
                 .id("note-input")
-                .h(px(110.))
-                .p(px(8.))
-                .rounded(px(10.))
-                .bg(alpha(tw::BLACK, 0.3))
+                .h(px(68.))
+                .px(px(12.))
+                .py(px(8.))
+                .rounded(px(12.))
+                .bg(alpha(tw::BLACK, 0.4))
                 .border_1()
-                .border_color(alpha(tw::WHITE, 0.1))
-                .text_size(px(13.))
+                .border_color(alpha(tw::WHITE, 0.12))
+                .text_size(px(14.))
                 .child(Textarea::new(&view.text).appearance(false))
                 .test_support(),
         )
@@ -120,10 +121,7 @@ fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
 fn preview(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
     let text = view.text.read(cx).value().to_string();
     let font = view.style.font;
-    let mut sizes = Select::new("font-size")
-        .color(tw::AMBER_500)
-        .width(90.)
-        .height(30.);
+    let mut sizes = Select::new("font-size").color(tw::AMBER_500).height(30.);
     for size in font_sizes() {
         sizes = sizes.option(
             ("font", usize::from(size)),
@@ -132,90 +130,148 @@ fn preview(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
             cx.listener(move |this, _, _, cx| this.set_font(size, cx)),
         );
     }
-    card_box()
-        .child(section("게임 화면 미리보기", "monitor"))
+    let field = |label: &'static str, control: AnyElement| {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(5.))
+            .min_w_0()
+            .text_size(px(12.))
+            .text_color(rgb(tw::SLATE_300))
+            .child(label)
+            .child(control)
+    };
+    let appearance = div()
+        .flex_none()
+        .w(px(170.))
+        .flex()
+        .flex_col()
+        .gap(px(8.))
         .child(
             div()
-                .id("preview")
-                .p(px(14.))
-                .rounded(px(12.))
-                .bg(rgb(0x1e293b))
-                .child(div().w(px(260.)).child(card(&text, &view.style, None)))
-                .test_support(),
+                .flex()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(field("글자 크기", sizes.into_any_element())),
+                )
+                .child(
+                    div().flex_1().min_w_0().child(field(
+                        "글자 색",
+                        div()
+                            .id("color")
+                            .child(ColorPicker::new(&view.color_picker))
+                            .test_support()
+                            .into_any_element(),
+                    )),
+                ),
         )
         .child(
             div()
                 .flex()
-                .flex_wrap()
                 .items_center()
-                .gap(px(16.))
+                .justify_between()
                 .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_300))
+                .child("배경 표시")
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child("글자 크기")
-                        .child(sizes),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child("글자 색")
-                        .child(
-                            div()
-                                .id("color")
-                                .child(ColorPicker::new(&view.color_picker))
-                                .test_support(),
-                        )
-                        .child(
-                            div()
-                                .text_color(rgb(tw::SLATE_500))
-                                .child(view.style.color.clone()),
-                        ),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child("배경 표시")
-                        .child(
-                            switch("background".into(), view.style.background, true)
-                                .on_click(cx.listener(|this, _, _, cx| this.toggle_background(cx)))
-                                .test_support(),
-                        ),
+                    switch("background".into(), view.style.background, true)
+                        .on_click(cx.listener(|this, _, _, cx| this.toggle_background(cx)))
+                        .test_support(),
                 ),
+        );
+    card_box()
+        .child(section("게임 화면 미리보기", "monitor"))
+        .child(
+            div()
+                .flex()
+                .gap(px(12.))
+                // `.memo-preview-stage`: 호박색이 옅게 비치는 입력 칸 바탕
+                .child(
+                    div()
+                        .id("preview")
+                        .flex_1()
+                        .min_w_0()
+                        .p(px(8.))
+                        .rounded(px(12.))
+                        .border_1()
+                        .border_color(alpha(tw::WHITE, 0.08))
+                        .bg(linear_gradient(
+                            135.,
+                            linear_color_stop(alpha(tw::AMBER_400, 0.07), 0.),
+                            linear_color_stop(alpha(tw::BLACK, 0.4), 0.65),
+                        ))
+                        .child(preview_card(&text, &view.style))
+                        .test_support(),
+                )
+                .child(appearance),
         )
+}
+
+/// 편집 창 미리보기 (기존 `#pinned-note-preview.ui-hud-card.ui-note-preview`): 제목 줄 없이 글만,
+/// 배경을 끄면 바탕·테두리 없이 글자 그림자만 (`.note-text-only`).
+fn preview_card(text: &str, style: &super::Style) -> impl IntoElement + use<> {
+    let shown = if text.trim().is_empty() {
+        tw_core::pinned_note::EMPTY_PREVIEW.to_string()
+    } else {
+        text.trim().to_string()
+    };
+    div()
+        .id(if style.background {
+            "preview-card"
+        } else {
+            "preview-plain"
+        })
+        .w_full()
+        .max_h(px(160.))
+        .overflow_y_scroll()
+        .px(px(10.))
+        .py(px(7.))
+        .rounded(px(12.))
+        .border_1()
+        .when(style.background, |d| {
+            d.bg(rgba(0x0f121ef5)).border_color(alpha(tw::WHITE, 0.12))
+        })
+        .when(!style.background, |d| d.border_color(alpha(tw::WHITE, 0.)))
+        .text_size(px(f32::from(style.font)))
+        .line_height(relative(1.5))
+        .text_color(rgb(tw_core::pinned_note::color_value(&style.color)))
+        .whitespace_normal()
+        .child(shown)
+        .test_support()
 }
 
 fn footer(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
     div()
         .flex()
         .items_center()
-        .gap(px(10.))
-        .px(px(16.))
+        .gap(px(8.))
+        .px(px(18.))
         .py(px(12.))
         .border_t_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::WHITE, 0.08))
+        .bg(alpha(tw::WHITE, 0.03))
         .child(
             div()
                 .id("hud-position")
                 .flex()
                 .items_center()
                 .gap(px(6.))
-                .px(px(12.))
-                .py(px(7.))
-                .rounded(px(10.))
-                .bg(alpha(tw::WHITE, 0.06))
+                .min_h(px(38.))
+                .px(px(14.))
+                .rounded(px(12.))
+                .bg(alpha(tw::WHITE, 0.03))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.12))
                 .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.12)))
-                .text_size(px(12.))
+                .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
+                .text_size(px(14.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(tw::SLATE_300))
                 .on_click(cx.listener(|this, _, _, cx| this.move_hud(cx)))
-                .child(icon("move", 14., tw::SLATE_300))
+                .child(icon("move", 16., tw::SLATE_300))
                 .child("HUD 위치 설정")
                 .test_support(),
         )
@@ -235,17 +291,24 @@ fn footer(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .flex()
                 .items_center()
                 .gap(px(6.))
+                .min_h(px(38.))
                 .px(px(14.))
-                .py(px(7.))
-                .rounded(px(10.))
-                .bg(rgb(tw::AMBER_500))
-                .text_color(rgb(tw::SLATE_900))
-                .font_weight(FontWeight::BOLD)
+                .rounded(px(12.))
+                .bg(rgb(tw::PURPLE_600))
+                .text_color(rgb(tw::WHITE))
+                .font_weight(FontWeight::SEMIBOLD)
+                .shadow(vec![BoxShadow {
+                    color: alpha(0x581c87, 0.2).into(),
+                    offset: point(px(0.), px(4.)),
+                    blur_radius: px(12.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
                 .cursor_pointer()
-                .hover(|s| s.opacity(0.85))
-                .text_size(px(12.))
+                .hover(|s| s.bg(rgb(tw::PURPLE_500)))
+                .text_size(px(14.))
                 .on_click(cx.listener(|this, _, _, cx| this.save(cx)))
-                .child(icon("save", 14., tw::SLATE_900))
+                .child(icon("save", 16., tw::WHITE))
                 .child("메모 저장")
                 .test_support(),
         )
@@ -332,17 +395,23 @@ pub fn render(view: &mut PinnedNoteView, _: &mut Window, cx: &mut Cx) -> impl In
             }
         }))
         .child(header(cx))
+        .children(crate::widgets::profile_context(
+            cx,
+            Some(tw::AMBER_400),
+            Some(NOTICE),
+            None,
+        ))
         .child(
             div()
                 .id("body")
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
-                .p(px(16.))
+                .px(px(18.))
+                .py(px(16.))
                 .flex()
                 .flex_col()
                 .gap(px(12.))
-                .child(note(NOTICE))
                 .child(editor(view, cx))
                 .child(preview(view, cx)),
         )

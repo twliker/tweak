@@ -268,13 +268,25 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
     // 화면 대조용: `TWEAK_OPEN=기능,기능`으로 창을 바로 열고 `TWEAK_PROFILE=이름`으로 프로필을, `TWEAK_PAGE=쪽`으로 설정 쪽을 고른다 (개발 빌드만).
     #[cfg(debug_assertions)]
     if let Ok(ids) = std::env::var("TWEAK_OPEN") {
-        if let Ok(name) = std::env::var("TWEAK_PROFILE") {
-            let id = recording::RecordingModel::global(cx)
+        // `TWEAK_PROFILE=이름@서버`면 그 프로필이 없을 때 만든다 (대조용 시험 데이터).
+        if let Ok(value) = std::env::var("TWEAK_PROFILE") {
+            let (name, server) = match value.split_once('@') {
+                Some((n, s)) => (n.to_string(), s.parse::<i64>().ok()),
+                None => (value.clone(), None),
+            };
+            let mut id = recording::RecordingModel::global(cx)
                 .read(cx)
                 .profiles
                 .iter()
                 .find(|p| p.name == name)
                 .map(|p| p.id.clone());
+            if id.is_none()
+                && let Some(server) = server
+            {
+                id = recording::with_engine(cx, |e| e.rec.service.create(&name, server, None))
+                    .and_then(|r| r.ok())
+                    .and_then(|r| r.profile_id);
+            }
             if let Some(id) = id {
                 recording::with_engine(cx, |e| e.rec.select(&id));
             }

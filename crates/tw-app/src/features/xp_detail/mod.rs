@@ -234,14 +234,32 @@ impl Render for XpDetailView {
         };
         let header = window_header("activity", tw::BLUE_500, tw::BLUE_400, "경험치 HUD")
             .action(
-                header_button("overlay-settings", "layers", 16., tw::BLUE_400)
-                    .on_click(|_, _, cx| options::open_overlay_settings(cx)),
+                crate::widgets::tip(
+                    header_button("overlay-settings", "layers", 16., tw::BLUE_400),
+                    "게임 오버레이 위치 및 표시 설정으로 이동",
+                )
+                .on_click(|_, _, cx| options::open_overlay_settings(cx)),
             )
             .action(
-                header_button("hud-show", eye.0, 16., eye.1)
-                    .on_click(cx.listener(|v, _, _, cx| v.toggle_widget(cx)))
-                    .test_support(),
+                crate::widgets::tip(
+                    header_button("hud-show", eye.0, 16., eye.1),
+                    "오버레이 HUD 표시 토글",
+                )
+                .on_click(cx.listener(|v, _, _, cx| v.toggle_widget(cx)))
+                .test_support(),
             );
-        framed(header, body)
+        let head = div()
+            .flex_none()
+            .when(!crate::chat_log_status::is_ok(cx), |d| {
+                d.child(crate::chat_log_status::banner())
+            })
+            .child(header)
+            .children(crate::widgets::profile_context(
+                cx,
+                None,
+                Some("알림음·음량·HUD 표시와 위치는 모든 프로필에 공통입니다."),
+                None,
+            ));
+        framed(head, body)
     }
 }

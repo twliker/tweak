@@ -714,14 +714,20 @@ pub fn render(view: &mut HuntingView, _window: &mut Window, cx: &mut Cx) -> impl
         .child(left)
         .child(right)
         .children(dialog);
+    let context = crate::widgets::profile_context(cx, None, None, None);
     framed(
-        window_header(
-            "sparkles",
-            tw::TEAL_500,
-            tw::TEAL_400,
-            "사냥 도핑 & 예상 경험치",
-        )
-        .sub("Hunting EXP Calculator"),
+        div()
+            .flex_none()
+            .child(
+                window_header(
+                    "sparkles",
+                    tw::TEAL_500,
+                    tw::TEAL_400,
+                    "사냥 도핑 & 예상 경험치",
+                )
+                .sub("Hunting EXP Calculator"),
+            )
+            .children(context),
         body,
     )
 }

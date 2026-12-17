@@ -209,7 +209,7 @@ fn field_group(
                                 .border_color(alpha(tw::WHITE, 0.1))
                                 .bg(alpha(tw::BLACK, 0.4))
                                 .text_size(px(14.))
-                                .child(Input::new(input).appearance(false)),
+                                .child(Input::new(input).appearance(false).px_0()),
                         )
                         // 아래 말풍선 목록보다 위에 그리고 누르게 한다.
                         .children(

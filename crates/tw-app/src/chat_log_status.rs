@@ -76,10 +76,30 @@ pub fn check_folder(dir: &Path) -> FolderCheck {
 }
 
 /// 지금 읽는 채팅 로그 폴더가 쓸 만한가 (기록 엔진이 없으면 아니다)
+/// 기존처럼 창을 열 때와 폴더가 바뀔 때만 확인한다(그려질 때마다 폴더를 읽지 않게 폴더별로 기억한다).
 pub fn is_ok(cx: &App) -> bool {
-    cx.try_global::<RecordingModelHandle>()
+    thread_local! {
+        static LAST: std::cell::RefCell<Option<(std::path::PathBuf, bool)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    let Some(dir) = cx
+        .try_global::<RecordingModelHandle>()
         .and_then(|h| h.0.read(cx).chat_log_dir.clone())
-        .is_some_and(|dir| folder_ok(&dir))
+    else {
+        return false;
+    };
+    LAST.with(|last| {
+        let mut last = last.borrow_mut();
+        if let Some((seen, ok)) = last.as_ref()
+            && *seen == dir
+            && *ok
+        {
+            return true;
+        }
+        let ok = folder_ok(&dir);
+        *last = Some((dir, ok));
+        ok
+    })
 }
 
 /// 환경 설정의 채팅 로그 탭을 연다.
@@ -89,6 +109,21 @@ pub fn open_settings(cx: &mut App) {
 
 /// 경고 띠
 pub fn banner() -> impl IntoElement {
+    banner_with(
+        "채팅로그 폴더가 올바르게 설정되지 않아 실시간 감지가 동작하지 않습니다.",
+        alpha(tw::AMBER_500, 0.1),
+    )
+}
+
+/// 채팅 창 위 경고 띠 (기존 `variant: 'overlay'`: 짧은 글, 짙은 바탕)
+pub fn overlay_banner() -> impl IntoElement {
+    banner_with(
+        "채팅로그 폴더가 올바르게 설정되지 않았습니다.",
+        alpha(0x451a03, 0.95),
+    )
+}
+
+fn banner_with(text: &'static str, background: Rgba) -> impl IntoElement {
     div()
         .id("chatlog-warning")
         .flex()
@@ -97,7 +132,7 @@ pub fn banner() -> impl IntoElement {
         .gap(px(8.))
         .px(px(16.))
         .py(px(8.))
-        .bg(alpha(tw::AMBER_500, 0.1))
+        .bg(background)
         .border_b_1()
         .border_color(alpha(tw::AMBER_500, 0.3))
         .text_size(px(12.))
@@ -110,9 +145,7 @@ pub fn banner() -> impl IntoElement {
                 .items_center()
                 .gap(px(8.))
                 .child(icon("triangle-alert", 14., tw::AMBER_400))
-                .child(div().flex_1().min_w_0().child(
-                    "채팅로그 폴더가 올바르게 설정되지 않아 실시간 감지가 동작하지 않습니다.",
-                )),
+                .child(div().flex_1().min_w_0().child(text)),
         )
         .child(
             div()

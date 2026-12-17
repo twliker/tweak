@@ -1,5 +1,6 @@
 //! QTE 챌린지 창 그리기.
 
+use crate::widgets::TipExt as _;
 use std::f32::consts::PI;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -192,6 +193,7 @@ fn header(view: &QteView, cx: &mut Cx) -> WindowHeader {
         .child(tab("challenge-tab", "챌린지", Mode::Challenge, cx));
     let sound = div()
         .id("sound-toggle")
+        .tip("효과음 켜기/끄기")
         .p(px(6.))
         .rounded(px(8.))
         .border_1()

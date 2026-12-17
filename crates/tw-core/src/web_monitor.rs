@@ -55,7 +55,11 @@ fn decode_entities(s: &str) -> String {
     while let Some(i) = rest.find('&') {
         out.push_str(&rest[..i]);
         rest = &rest[i..];
-        let Some(end) = rest[..rest.len().min(12)].find(';') else {
+        // 바이트로 찾아야 한글 같은 여러 바이트 글자 가운데를 자르지 않는다.
+        let Some(end) = rest.as_bytes()[..rest.len().min(12)]
+            .iter()
+            .position(|&b| b == b';')
+        else {
             out.push('&');
             rest = &rest[1..];
             continue;
@@ -119,5 +123,11 @@ mod tests {
             html_text(" <b>검 &amp; 방패</b> &lt;팝&gt; &#39;x&#x27; &unknown; a&b "),
             "검 & 방패 <팝> 'x' &unknown; a&b"
         );
+    }
+
+    #[test]
+    fn ampersand_before_korean_does_not_panic() {
+        assert_eq!(html_text("A&B 미르의 장비 & 미"), "A&B 미르의 장비 & 미");
+        assert_eq!(html_text("&미미미미;"), "&미미미미;");
     }
 }

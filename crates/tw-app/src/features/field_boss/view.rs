@@ -1,5 +1,6 @@
 //! 필드보스 알림 설정 그리기.
 
+use crate::widgets::TipExt as _;
 use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -196,7 +197,8 @@ fn record_target(view: &FieldBossView, cx: &mut Cx) -> Option<Div> {
 }
 
 fn guide(view: &FieldBossView, cx: &mut Cx) -> Div {
-    div()
+    // 기존 순서: 기록 프로필 고르기 칸(`#boss-record-profile`) → 안내 띠
+    let banner = div()
         .flex()
         .flex_col()
         .gap(px(8.))
@@ -244,8 +246,13 @@ fn guide(view: &FieldBossView, cx: &mut Cx) -> Div {
                                 .child("기록된 시간은 녹색 체크(✓)로 표시됩니다."),
                         ),
                 ),
-        )
+        );
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
         .children(record_target(view, cx))
+        .child(banner)
         .when_some(view.record_message.clone(), |d, m| {
             d.child(
                 div()
@@ -267,43 +274,54 @@ fn time_tag(
     cx: &mut Cx,
 ) -> impl IntoElement + use<> {
     let tag = view.tag(name, time);
+    // 기존 `.time-tag.killed / .past / .future`
     let (icon_name, icon_color, text_color, bg, border) = match tag {
         TimeTag::Killed { .. } => (
             "check",
-            tw::EMERALD_400,
-            tw::EMERALD_400,
-            alpha(tw::EMERALD_400, 0.1),
-            alpha(tw::EMERALD_400, 0.3),
+            alpha(tw::EMERALD_400, 1.),
+            0x34d399,
+            alpha(0x10b981, 0.2),
+            alpha(0x10b981, 0.5),
         ),
         TimeTag::Past => (
             "swords",
-            tw::SLATE_400,
+            alpha(tw::SLATE_400, 1.),
             tw::SLATE_300,
-            alpha(tw::WHITE, 0.05),
-            alpha(tw::WHITE, 0.1),
+            alpha(0x475569, 0.2),
+            alpha(0x475569, 0.3),
         ),
         TimeTag::Future => (
             "clock",
-            tw::SLATE_600,
-            tw::SLATE_600,
-            alpha(tw::WHITE, 0.02),
-            alpha(tw::WHITE, 0.05),
+            alpha(0xf87171, 0.3),
+            0xf87171,
+            alpha(0xef4444, 0.15),
+            alpha(0xef4444, 0.3),
         ),
     };
+    let killed = matches!(tag, TimeTag::Killed { .. });
     let enabled = tag.clickable() && !view.saving;
     div()
         .id(("time", index * 10 + j))
         .flex()
         .items_center()
         .gap(px(4.))
-        .px(px(8.))
-        .py(px(3.))
-        .rounded(px(8.))
+        .px(px(10.))
+        .py(px(4.))
+        .rounded(px(10.))
         .bg(bg)
         .border_1()
         .border_color(border)
-        .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
+        .when(killed, |d| {
+            d.shadow(vec![BoxShadow {
+                color: alpha(0x10b981, 0.2).into(),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(10.),
+                spread_radius: px(0.),
+                inset: false,
+            }])
+        })
+        .text_size(px(11.))
+        .font_weight(FontWeight::EXTRA_BOLD)
         .text_color(rgb(text_color))
         .tooltip(move |window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(tag.tooltip()).build(window, cx)
@@ -313,7 +331,13 @@ fn time_tag(
                 .hover(|s| s.border_color(alpha(tw::RED_400, 0.5)))
                 .on_click(cx.listener(move |this, _, _, cx| this.record_kill(name, time, cx)))
         })
-        .child(icon(icon_name, 12., icon_color))
+        .child(
+            svg()
+                .path(crate::icons::icon_path(icon_name))
+                .size(px(12.))
+                .flex_none()
+                .text_color(icon_color),
+        )
         .child(time)
         .test_support()
 }
@@ -444,6 +468,7 @@ fn boss_card(
                 .child(
                     div()
                         .id(("preview", index))
+                        .tip("미리듣기")
                         .size(px(38.))
                         .flex_none()
                         .flex()
@@ -494,6 +519,12 @@ pub fn render(
             window.remove_window();
         }))
         .child(header())
+        .children(crate::widgets::profile_context(
+            cx,
+            None,
+            Some("전체 알림 음량은 모든 프로필에 공통입니다."),
+            None,
+        ))
         .child(
             div()
                 .id("main-scroll")

@@ -237,7 +237,10 @@ pub fn is_message_blacklisted(message: &str, filters: &[String]) -> bool {
                 None => message.contains(filter),
             };
         }
-        if filter.len() >= 6 && filter[..6].eq_ignore_ascii_case("regex:") {
+        if filter
+            .get(..6)
+            .is_some_and(|p| p.eq_ignore_ascii_case("regex:"))
+        {
             let pattern = filter[6..].trim();
             return match js_regex(pattern, "i") {
                 Some(re) => re.is_match(message),

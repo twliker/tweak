@@ -74,6 +74,7 @@ fn badge_tint(color: &str) -> (u32, u32) {
 
 fn header(version: Option<&str>) -> WindowHeader {
     let h = window_header("sparkles", tw::VIOLET_500, tw::VIOLET_400, NOTICE_TITLE)
+        .close_tip("닫기 (Esc)")
         .bare(20.)
         .title_size(17.)
         .height(64.);

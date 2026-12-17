@@ -812,6 +812,9 @@ pub fn render(
                 }
             }
         }))
+        .when(!crate::chat_log_status::is_ok(cx), |d| {
+            d.child(crate::chat_log_status::banner())
+        })
         .child(header())
         .child(div().flex_1().min_h_0().flex().child(left).child(right))
         .children(dialog(view, cx))

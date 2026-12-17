@@ -62,9 +62,12 @@ fn header(view: &MagicStoneView, cx: &mut Cx) -> WindowHeader {
         .items_center()
         .gap(px(8.))
         .child(
-            header_button("open-settings", "layers", 16., tw::ORANGE_400)
-                .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
-                .test_support(),
+            crate::widgets::tip(
+                header_button("open-settings", "layers", 16., tw::ORANGE_400),
+                "게임 오버레이 위치 및 표시 설정으로 이동",
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
+            .test_support(),
         )
         .child(
             switch("overlay-toggle".into(), enabled, true)
@@ -673,5 +676,11 @@ pub fn render(view: &mut MagicStoneView, _window: &mut Window, cx: &mut Cx) -> i
         .text_color(crate::theme::text_primary())
         .child(main)
         .children(dialog);
-    framed(header(view, cx), body)
+    let head = div()
+        .flex_none()
+        .when(!crate::chat_log_status::is_ok(cx), |d| {
+            d.child(crate::chat_log_status::banner())
+        })
+        .child(header(view, cx));
+    framed(head, body)
 }

@@ -1,5 +1,6 @@
 //! 버프 타이머 창 그리기.
 
+use crate::widgets::TipExt as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -39,7 +40,11 @@ fn header(view: &BuffTimerView, cx: &mut Cx) -> WindowHeader {
         "버프 타이머 알림 설정",
     )
     .action(
-        header_button("overlay-settings", "layers", 16., tw::ORANGE_400).on_click(|_, _, cx| {
+        crate::widgets::tip(
+            header_button("overlay-settings", "layers", 16., tw::ORANGE_400),
+            "게임 오버레이 위치 및 표시 설정으로 이동",
+        )
+        .on_click(|_, _, cx| {
             crate::features::settings::open_section(crate::features::settings::HUD_SECTION, cx)
         }),
     )
@@ -449,6 +454,7 @@ fn active_row(s: &BuffState, cx: &mut Cx) -> impl IntoElement + use<> {
         .child(
             div()
                 .id(SharedString::from(format!("remove-{}", s.buff_id)))
+                .tip("버프 제거")
                 .size(px(24.))
                 .flex()
                 .items_center()
@@ -593,5 +599,14 @@ pub fn render(
                 .child(active(view, cx)),
         )
         .child(footer(view, cx));
-    framed(header(view, cx), body)
+    let head = div()
+        .flex_none()
+        .child(header(view, cx))
+        .children(crate::widgets::profile_context(
+            cx,
+            None,
+            Some("알림음·음량·HUD 표시와 위치는 모든 프로필에 공통입니다."),
+            None,
+        ));
+    framed(head, body)
 }

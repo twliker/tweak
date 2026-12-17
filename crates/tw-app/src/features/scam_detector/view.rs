@@ -14,7 +14,7 @@ use crate::scam_ai::server::ServerStatus;
 use crate::scam_ai::{Job, ScamAi};
 use crate::scam_board::{self, AiState, ScamBoard};
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, colored_switch, icon};
+use crate::widgets::{Select, button, colored_switch, icon};
 use crate::window_frame::window_header;
 use tw_core::scam_model::{self, GPU_CHOICES};
 
@@ -233,6 +233,8 @@ fn status_text(s: &Session, now: i64) -> String {
         "🔍 AI 분석 중...".into()
     } else if s.new_since == 0 {
         "새 메시지 대기 중".into()
+    } else if s.debounce_active(now) {
+        format!("신규 {}개 · 잠시 후 분석", s.new_since)
     } else if let Some(left) = s.seconds_until_analysis(now) {
         format!("신규 {}개 · {left}초 후 분석", s.new_since)
     } else {
@@ -801,56 +803,85 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
         .when_some(notice.filter(|(_, ok)| !ok), |d, n| {
             d.child(note("model-notice", &n).test_support())
         })
+        // 기존 `#gpu-badge`: 설치한 llama-server 종류
+        .when(files.server_present() && !variant.is_empty(), |d| {
+            d.child(
+                div().flex().child(
+                    div()
+                        .id("gpu-badge")
+                        .px(px(10.))
+                        .py(px(4.))
+                        .rounded(px(8.))
+                        .bg(alpha(0x10b981, 0.12))
+                        .border_1()
+                        .border_color(alpha(0x10b981, 0.3))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(0x34d399))
+                        .child(scam_model::variant_label(&variant).to_string())
+                        .test_support(),
+                ),
+            )
+        })
+        // 기존 `#rebinary-area`: 설치를 마친 뒤 그래픽카드 종류를 골라 바이너리를 바꾼다.
         .when(files.server_present() && job.is_none(), |d| {
+            let mut choice = Select::new("gpu-choice").height(34.).color(tw::SLATE_500);
+            for (value, name) in GPU_CHOICES {
+                choice = choice.option(
+                    SharedString::from(format!("gpu-choice-{value}")),
+                    name,
+                    view.gpu_choice == value,
+                    cx.listener(move |this, _, _, cx| {
+                        this.gpu_choice = value;
+                        cx.notify();
+                    }),
+                );
+            }
             d.child(
                 div()
+                    .pt(px(8.))
+                    .border_t_1()
+                    .border_color(alpha(tw::WHITE, 0.05))
                     .flex()
                     .flex_col()
-                    .gap(px(6.))
+                    .gap(px(10.))
                     .child(
                         div()
-                            .text_size(px(12.))
-                            .text_color(rgb(tw::SLATE_400))
-                            .child(format!(
-                                "설치된 llama-server: {}",
-                                scam_model::variant_label(&variant)
-                            )),
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_500))
+                            .child("llama-server 바이너리 교체"),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .line_height(relative(1.6))
+                            .text_color(rgb(tw::SLATE_500))
+                            .child("내 그래픽카드 종류를 선택하면 최적의 바이너리를 자동으로 설치합니다. NVIDIA는 CUDA 버전을 자동 감지합니다."),
                     )
                     .child(
                         div()
                             .flex()
-                            .flex_wrap()
-                            .gap(px(4.))
-                            .children(GPU_CHOICES.iter().map(|(value, name)| {
-                                let on = view.gpu_choice == *value;
-                                let value: &'static str = value;
-                                div()
-                                    .id(SharedString::from(format!("gpu-choice-{value}")))
-                                    .px(px(8.))
-                                    .py(px(3.))
-                                    .rounded(px(6.))
-                                    .border_1()
-                                    .cursor_pointer()
-                                    .text_size(px(12.))
-                                    .border_color(if on {
-                                        alpha(tw::VIOLET_500, 0.6)
-                                    } else {
-                                        alpha(tw::WHITE, 0.1)
-                                    })
-                                    .text_color(rgb(if on {
-                                        tw::VIOLET_300
-                                    } else {
-                                        tw::SLATE_400
-                                    }))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.gpu_choice = value;
-                                        cx.notify();
-                                    }))
-                                    .child(*name)
-                                    .test_support()
-                            }))
+                            .gap(px(8.))
+                            .child(div().flex_1().min_w_0().child(choice))
                             .child(
-                                button("replace-binary", "교체", false)
+                                div()
+                                    .id("replace-binary")
+                                    .flex_none()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(6.))
+                                    .px(px(12.))
+                                    .rounded(px(8.))
+                                    .bg(rgba(0x1e233ccc))
+                                    .border_1()
+                                    .border_color(alpha(tw::WHITE, 0.1))
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(tw::SLATE_400))
+                                    .cursor_pointer()
+                                    .child(icon("refresh-cw", 14., tw::SLATE_400))
+                                    .child("교체")
                                     .on_click(cx.listener(|this, _, _, cx| this.replace_binary(cx)))
                                     .test_support(),
                             ),
@@ -945,7 +976,7 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                         .border_1()
                         .border_color(alpha(tw::WHITE, 0.1))
                         .text_size(px(12.))
-                        .child(Input::new(&view.folder_input).appearance(false)),
+                        .child(Input::new(&view.folder_input).appearance(false).px_0()),
                 )
                 .child(
                     button("pick-folder", "", false)
@@ -1081,6 +1112,9 @@ pub fn render(
                 window.remove_window();
             }
         }))
+        .when(!crate::chat_log_status::is_ok(cx), |d| {
+            d.child(crate::chat_log_status::banner())
+        })
         .child(
             window_header("shield-alert", tw::RED_500, tw::RED_400, "사기꾼 탐지")
                 .bare(16.)

@@ -67,41 +67,53 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
     .badge(header_badge("keyword-badge", badge, tint, color))
     .sub_element(status)
     .action(
-        header_button("trade-settings", "settings", 16., tw::SLATE_400)
-            .w(px(26.))
-            .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
-            .test_support(),
+        crate::widgets::tip(
+            header_button("trade-settings", "settings", 16., tw::SLATE_400),
+            "알림 키워드 설정",
+        )
+        .w(px(26.))
+        .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
+        .test_support(),
     )
     .action(
-        header_button(
-            "notify-toggle",
-            if view.settings.notify {
-                "bell"
-            } else {
-                "bell-off"
-            },
-            16.,
-            if view.settings.notify {
-                ACCENT
-            } else {
-                tw::SLATE_600
-            },
+        crate::widgets::tip(
+            header_button(
+                "notify-toggle",
+                if view.settings.notify {
+                    "bell"
+                } else {
+                    "bell-off"
+                },
+                16.,
+                if view.settings.notify {
+                    ACCENT
+                } else {
+                    tw::SLATE_600
+                },
+            ),
+            "거래 게시판 알림 켜기/끄기",
         )
         .w(px(26.))
         .on_click(cx.listener(|this, _, _, cx| this.toggle_notify(cx)))
         .test_support(),
     )
     .action(
-        header_button("open-shouts", "message-square-more", 16., tw::SLATE_400)
-            .w(px(26.))
-            .on_click(cx.listener(|this, _, _, cx| this.open_shouts(cx)))
-            .test_support(),
+        crate::widgets::tip(
+            header_button("open-shouts", "message-square-more", 16., tw::SLATE_400),
+            "외치기 히스토리",
+        )
+        .w(px(26.))
+        .on_click(cx.listener(|this, _, _, cx| this.open_shouts(cx)))
+        .test_support(),
     )
     .action(
-        header_button("refresh", "refresh-cw", 16., tw::SLATE_400)
-            .w(px(26.))
-            .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
-            .test_support(),
+        crate::widgets::tip(
+            header_button("refresh", "refresh-cw", 16., tw::SLATE_400),
+            "새로고침",
+        )
+        .w(px(26.))
+        .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
+        .test_support(),
     )
 }
 

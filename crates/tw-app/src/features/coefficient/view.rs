@@ -91,9 +91,16 @@ fn presets_bar(view: &CoefficientView, cx: &mut Cx) -> Div {
         ("preset-delete", "trash-2", tw::RED_400, Modal::Delete),
     ] {
         bar = bar.child(
-            header_button(id, name, 14., color)
-                .on_click(cx.listener(move |this, _, window, cx| this.ask(modal, window, cx)))
-                .test_support(),
+            crate::widgets::tip(
+                header_button(id, name, 14., color),
+                match id {
+                    "preset-add" => "추가",
+                    "preset-rename" => "이름변경",
+                    _ => "삭제",
+                },
+            )
+            .on_click(cx.listener(move |this, _, window, cx| this.ask(modal, window, cx)))
+            .test_support(),
         );
     }
     bar

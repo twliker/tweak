@@ -1,5 +1,6 @@
 //! 사용자 지정 알림 그리기.
 
+use crate::widgets::TipExt as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -86,7 +87,7 @@ fn input_box(input: &Entity<InputState>) -> Div {
         .border_1()
         .border_color(alpha(tw::WHITE, 0.1))
         .text_size(px(13.))
-        .child(Input::new(input).appearance(false))
+        .child(Input::new(input).appearance(false).px_0())
 }
 
 /// 소리 고르기 칸
@@ -235,6 +236,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
         ))
         .child(
             play_button("form-preview")
+                .tip("소리 듣기")
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.preview(&preview_sound, volume, &preview_label, cx)
                 }))
@@ -457,6 +459,7 @@ fn card(
         .gap(px(8.))
         .child(
             icon_button(("edit", index), "pencil", tw::PINK_500)
+                .tip("수정")
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.open_edit(&edit_id, window, cx)),
                 )
@@ -473,6 +476,7 @@ fn card(
         )
         .child(
             icon_button(("remove", index), "trash", tw::RED_500)
+                .tip("삭제")
                 .on_click(cx.listener(move |this, _, _, cx| this.ask_remove(&remove_id, cx)))
                 .test_support(),
         );
@@ -535,6 +539,7 @@ fn card(
                 .child(volume_box)
                 .child(
                     play_button(("card-preview", index))
+                        .tip("소리 테스트")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.preview(&preview_sound, volume, &preview_label, cx)
                         }))
@@ -676,6 +681,7 @@ pub fn render(view: &mut CustomAlertView, _: &mut Window, cx: &mut Cx) -> impl I
             cx.stop_propagation();
         }))
         .child(header(view, cx))
+        .children(crate::widgets::profile_context(cx, None, None, None))
         .when_some(message, |d, m| {
             d.child(
                 div()

@@ -222,6 +222,28 @@ fn click(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) 
     cx.run_until_parked();
 }
 
+/// 본문 가운데쯤(AI 모델 칸 아래)으로 내린 뒤 누른다
+fn click_mid(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) {
+    let id = id.into();
+    cx.update_window(h, |_, window, cx| {
+        window.render_frame(cx);
+        window.scroll(
+            "main-scroll",
+            gpui_kit::ScrollDelta::Pixels(gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(5000.))),
+            cx,
+        );
+        window.scroll(
+            "main-scroll",
+            gpui_kit::ScrollDelta::Pixels(gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(-400.))),
+            cx,
+        );
+        window.render_frame(cx);
+        crate::widgets::testing::click(window, id, cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+}
+
 /// 본문을 아래로 내린 뒤 누른다 (설정·테스트 칸)
 fn click_low(cx: &mut TestAppContext, h: AnyWindowHandle, id: impl Into<ElementId>) {
     let id = id.into();
@@ -504,8 +526,9 @@ fn model_download_replace_and_server_controls(cx: &mut TestAppContext) {
     assert!(web.sent().iter().any(|r| r.url.ends_with("cudart.zip")));
 
     // 교체: Intel 고르기 → Vulkan
-    click(cx, h, "gpu-choice-intel");
-    click(cx, h, "replace-binary");
+    assert!(has(cx, h, "gpu-badge"));
+    click_mid(cx, h, "gpu-choice-intel");
+    click_mid(cx, h, "replace-binary");
     finish_jobs(cx);
     assert!(has(cx, h, "binary-notice"));
     assert_eq!(

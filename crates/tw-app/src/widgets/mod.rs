@@ -19,6 +19,25 @@ use gpui_kit::*;
 use crate::icons::icon_path;
 use crate::theme::{alpha, tw};
 
+/// 마우스를 올리면 보이는 풍선 글 (기존 단추의 `title`)
+pub fn tip(el: Stateful<Div>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text: SharedString = text.into();
+    el.tooltip(move |window, cx| {
+        gpui_kit::component::tooltip::Tooltip::new(text.clone()).build(window, cx)
+    })
+}
+
+/// 단추 사슬 끝에 풍선 글을 붙인다: `.id("x").tip("설명")`
+pub trait TipExt {
+    fn tip(self, text: impl Into<SharedString>) -> Self;
+}
+
+impl TipExt for Stateful<Div> {
+    fn tip(self, text: impl Into<SharedString>) -> Self {
+        tip(self, text)
+    }
+}
+
 pub fn icon(name: &str, size: f32, color: u32) -> Svg {
     svg()
         .path(icon_path(name))
@@ -258,4 +277,66 @@ pub fn colored_switch(id: SharedString, on: bool, enabled: bool, color: u32) -> 
         } else {
             tw::SLATE_300
         })))
+}
+
+/// 프로필별 설정 창 머리 아래의 "설정 프로필" 띠 (기존 `profile-settings-page.ts`의 `.profile-settings-context`).
+/// 프로필을 쓰는 중일 때만 보인다. `tool`은 도구 창 색(`.tool-shell`이면 옅은 바탕과 굵은 색 글),
+/// `common`은 모든 프로필에 공통인 설정 안내, `status`는 저장 중·실패 같은 알림(`true`면 실패).
+pub fn profile_context(
+    cx: &App,
+    tool: Option<u32>,
+    common: Option<&'static str>,
+    status: Option<(&str, bool)>,
+) -> Option<AnyElement> {
+    let model = cx
+        .try_global::<crate::recording::RecordingModelHandle>()?
+        .0
+        .read(cx);
+    let id = model.active.as_deref()?;
+    let row = model.profiles.iter().find(|p| p.id == id)?;
+    let name = if row.name.is_empty() {
+        "기본 프로필"
+    } else {
+        row.name.as_str()
+    };
+    let title = format!(
+        "설정 프로필: {name} · {}",
+        crate::recording::server_name(row.server)
+    );
+    let description = |text: String, error: bool| {
+        div()
+            .mt(px(4.))
+            .text_size(px(13.))
+            .text_color(rgb(if error { tw::ROSE_300 } else { tw::SLATE_400 }))
+            .child(text)
+    };
+    Some(
+        div()
+            .id("profile-context")
+            .flex_none()
+            .px(px(16.))
+            .py(px(8.))
+            .border_b_1()
+            .border_color(alpha(tw::WHITE, 0.08))
+            .text_size(px(14.))
+            .text_color(rgb(tw::SLATE_300))
+            .when_some(tool, |d, c| d.bg(alpha(c, 0.04)))
+            .child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .when_some(tool, |d, c| {
+                        d.text_color(rgb(c)).font_weight(FontWeight::BOLD)
+                    })
+                    .child(title),
+            )
+            .when_some(status.filter(|s| !s.0.is_empty()), |d, (text, error)| {
+                d.child(description(text.to_string(), error))
+            })
+            .when_some(common, |d, text| {
+                d.child(description(text.to_string(), false))
+            })
+            .test_support()
+            .into_any_element(),
+    )
 }

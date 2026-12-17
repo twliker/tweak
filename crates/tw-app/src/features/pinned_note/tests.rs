@@ -198,7 +198,7 @@ fn edits_and_saves(cx: &mut TestAppContext) {
             background: true,
         }
     );
-    assert!(has(cx, h, "note-heading"));
+    assert!(has(cx, h, "preview-card"));
 
     let state = view.read_with(cx, |v, _| v.text.clone());
     type_text(cx, h, &state, "오늘 목표\n도핑 체크");
@@ -208,8 +208,8 @@ fn edits_and_saves(cx: &mut TestAppContext) {
     click(cx, h, ("font", 18usize));
     assert!(!has(cx, h, "font-size-popup"));
     click(cx, h, "background");
-    // 배경을 끄면 미리보기에 제목 줄이 없다
-    assert!(!has(cx, h, "note-heading"));
+    // 배경을 끄면 미리보기는 바탕 없이 글만
+    assert!(!has(cx, h, "preview-card") && has(cx, h, "preview-plain"));
     view.update(cx, |v, cx| v.set_color("#FFAA00", cx));
     assert!(view.read_with(cx, |v, cx| v.dirty(cx)));
     // 저장 전에는 게임 화면 메모를 열지 않는다

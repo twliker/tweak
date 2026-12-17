@@ -42,9 +42,9 @@ pub const ALLOWED_HOSTS: [&str; 6] = [
 ];
 /// 고를 수 있는 그래픽카드 (값, 이름)
 pub const GPU_CHOICES: [(&str, &str); 4] = [
-    ("nvidia", "NVIDIA (CUDA)"),
-    ("amd", "AMD"),
-    ("intel", "Intel"),
+    ("nvidia", "NVIDIA (CUDA 자동 감지)"),
+    ("amd", "AMD GPU (Vulkan)"),
+    ("intel", "Intel GPU (Vulkan)"),
     ("none", "GPU 없음 (CPU 전용)"),
 ];
 

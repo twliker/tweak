@@ -278,7 +278,7 @@ impl Draft {
             },
             Kind::Daily => match parse_time(&self.time) {
                 Some((h, m)) => (Some(format!("{h:02}:{m:02}")), None),
-                None => return Err("시각을 HH:MM으로 입력해주세요."),
+                None => return Err("시각을 입력해주세요."),
             },
         };
         let sound = if self.sound.is_empty() {
@@ -408,7 +408,7 @@ mod tests {
         );
         assert_eq!(f.offsets, [0]);
         d.time = "24:00".into();
-        assert_eq!(d.validate(), Err("시각을 HH:MM으로 입력해주세요."));
+        assert_eq!(d.validate(), Err("시각을 입력해주세요."));
         d.kind = Kind::Hourly;
         d.minute = "60".into();
         assert_eq!(d.validate(), Err("0~59 사이의 분을 입력해주세요."));

@@ -970,6 +970,7 @@ pub fn render(
         .text_color(rgb(tw::SLATE_200))
         .child(
             window_header("calculator", tw::INDIGO_500, tw::INDIGO_400, "장비 기댓값 계산기")
+        .close_tip("닫기 (ESC)")
                 .sub("강화 · 인챈트 · 인크립트 수학적 정밀 비용 분석"),
         )
         .child(
