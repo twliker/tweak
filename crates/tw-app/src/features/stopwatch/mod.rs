@@ -398,6 +398,10 @@ impl StopwatchView {
             _edit_subscription: None,
         };
         view.refresh(cx);
+        // 개발용 화면 확인: `TWEAK_DIALOG=all`이면 "모든 프로필" 기록을 보며 시작한다.
+        if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("all") {
+            view.set_filter(RecordFilter::All, cx);
+        }
         view
     }
 

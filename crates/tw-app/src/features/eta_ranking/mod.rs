@@ -288,7 +288,8 @@ impl EtaRankingView {
 }
 
 impl Render for EtaRankingView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::widgets::note_focus(window, cx);
         view::render(self, cx)
     }
 }

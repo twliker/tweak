@@ -99,7 +99,6 @@ fn opens_with_saved_records(cx: &mut TestAppContext) {
         "life-value",
         "fever-rounds",
         "qte-stage",
-        "round-overlay",
         "round-caption",
         "speed-1700",
         "speed-900",
@@ -113,6 +112,8 @@ fn opens_with_saved_records(cx: &mut TestAppContext) {
         assert!(visible(cx, handle, id), "{id}");
     }
     assert!(!visible(cx, handle, "stop-button"));
+    // 처음에는 판정 글자("시작 대기")를 띄우지 않는다.
+    assert!(!visible(cx, handle, "round-overlay"));
     view.read_with(cx, |v, _| {
         assert_eq!(
             v.game.records.texts(),

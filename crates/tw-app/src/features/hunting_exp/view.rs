@@ -90,10 +90,32 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(2.))
+                // 기존 `.percent-input-wrap` (초점이면 `:focus-within` 청록 테두리·바탕)
+                .px(px(6.))
+                .py(px(2.))
+                .rounded(px(8.))
+                .border_1()
+                .map(|d| {
+                    if crate::widgets::has_focus(&view.siokan, cx) {
+                        d.border_color(alpha(tw::TEAL_400, 0.8))
+                            .bg(alpha(0x0d9488, 0.15))
+                    } else {
+                        d.border_color(alpha(tw::TEAL_400, 0.35))
+                            .bg(alpha(tw::SLATE_900, 0.85))
+                    }
+                })
                 .text_size(px(12.))
+                .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(tw::TEAL_300))
                 .child("+")
-                .child(Input::new(&view.siokan))
+                .child(
+                    div().flex_1().child(
+                        Input::new(&view.siokan)
+                            .appearance(false)
+                            .px_0()
+                            .text_color(rgb(tw::TEAL_300)),
+                    ),
+                )
                 .child("%")
                 .test_support()
                 .into_any_element()
@@ -678,8 +700,9 @@ pub fn render(view: &mut HuntingView, _window: &mut Window, cx: &mut Cx) -> impl
         .gap(px(12.))
         .p(px(16.))
         .children(notice.map(|t| div().id("profile-notice").child(note(t)).test_support()))
-        .child(conditions(view, cx))
-        .child(results(view))
+        // 스크롤 칸 안에서 줄어들면 계산식 줄이 잘린다
+        .child(conditions(view, cx).flex_none())
+        .child(results(view).flex_none())
         .when_some(
             view.message.clone().filter(|_| view.editing.is_none()),
             |d, (text, error)| {

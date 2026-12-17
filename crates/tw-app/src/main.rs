@@ -173,6 +173,7 @@ fn main() {
             WindowRegistry::init(cx);
             GameModel::init(cx);
             device_settings::DeviceSettings::init(&data_dir(), cx);
+            settings_share::adopt_legacy_positions(cx);
             chat_fonts::ChatFontBook::init(&data_dir(), cx);
             commands::restore_click_through(cx);
             tool_store::init(&data_dir(), cx);
@@ -270,6 +271,7 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
     // 화면 대조용: `TWEAK_OPEN=기능,기능`으로 창을 바로 열고 `TWEAK_PROFILE=이름`으로 프로필을, `TWEAK_PAGE=쪽`으로 설정 쪽을 고른다 (개발 빌드만).
     #[cfg(debug_assertions)]
     if let Ok(ids) = std::env::var("TWEAK_OPEN") {
+        let mut reselect = None;
         // `TWEAK_PROFILE=이름@서버`면 그 프로필이 없을 때 만든다 (대조용 시험 데이터).
         if let Ok(value) = std::env::var("TWEAK_PROFILE") {
             let (name, server) = match value.split_once('@') {
@@ -291,6 +293,7 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
             }
             if let Some(id) = id {
                 recording::with_engine(cx, |e| e.rec.select(&id));
+                reselect = Some(id);
             }
         }
         // `TWEAK_FLYOUT=분류`: 마우스를 올린 것처럼 분류 메뉴 창을 연다.
@@ -299,9 +302,27 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
         {
             launcher_board::LauncherBoard::global(cx).update(cx, |b, _| b.open_flyout(c.id));
         }
-        for id in ids.split(',') {
-            let id: &'static str = Box::leak(id.trim().to_string().into_boxed_str());
-            commands::run(Command::OpenFeature(feature::FeatureId(id)), cx);
+        let open = move |cx: &mut gpui_kit::App| {
+            for id in ids.split(',') {
+                let id: &'static str = Box::leak(id.trim().to_string().into_boxed_str());
+                commands::run(Command::OpenFeature(feature::FeatureId(id)), cx);
+            }
+        };
+        match reselect {
+            // 게임이 켜져 있으면 세션을 알아챈 뒤 다시 고르라고 하므로, 잠시 뒤 한 번 더 고르고 창을 연다
+            // (먼저 열면 프로필이 바뀌며 열어 둔 입력 칸이 닫힌다).
+            Some(id) => cx
+                .spawn(async move |cx| {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_secs(4))
+                        .await;
+                    cx.update(|cx| {
+                        recording::with_engine(cx, |e| e.rec.select(&id));
+                        open(cx);
+                    });
+                })
+                .detach(),
+            None => open(cx),
         }
         if let Some(place) = std::env::var("TWEAK_PAGE")
             .ok()

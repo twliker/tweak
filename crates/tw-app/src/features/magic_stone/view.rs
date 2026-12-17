@@ -360,10 +360,14 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                 .child(auto_hide),
         )
         .child(
+            // 기존 `mt-2 pt-2 border-t border-slate-700/50`
             div()
                 .flex()
                 .items_center()
                 .justify_between()
+                .pt(px(8.))
+                .border_t_1()
+                .border_color(alpha(tw::SLATE_700, 0.5))
                 .child(note("누 전체 알림"))
                 .child(text(
                     "nu-broadcast".into(),

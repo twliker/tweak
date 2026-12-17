@@ -29,6 +29,7 @@ pub struct Select {
     height: f32,
     disabled: bool,
     placeholder: SharedString,
+    compact: bool,
 }
 
 struct SelectState {
@@ -50,6 +51,7 @@ impl Select {
             height: 34.,
             disabled: false,
             placeholder: "선택".into(),
+            compact: false,
         }
     }
 
@@ -95,6 +97,13 @@ impl Select {
 
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
+        self
+    }
+
+    /// 표 안의 작은 칸 (기존 `bg-slate-900 border-white/10 text-slate-300 rounded px-1 py-0.5 text-xs`)
+    pub fn compact(mut self) -> Self {
+        self.compact = true;
+        self.text = tw::SLATE_300;
         self
     }
 
@@ -288,7 +297,7 @@ impl RenderOnce for Select {
             .id(self.id)
             .relative()
             .h(px(self.height))
-            .px(px(10.))
+            .px(px(if self.compact { 4. } else { 10. }))
             .flex()
             .items_center()
             .justify_between()
@@ -297,16 +306,28 @@ impl RenderOnce for Select {
                 Some(w) => d.w(px(w)).flex_none(),
                 None => d.w_full().min_w_0(),
             })
-            .rounded(px(12.))
-            .bg(alpha(tw::BLACK, 0.4))
+            .rounded(px(if self.compact { 4. } else { 12. }))
+            .map(|d| {
+                if self.compact {
+                    d.bg(rgb(tw::SLATE_900))
+                } else {
+                    d.bg(alpha(tw::BLACK, 0.4))
+                }
+            })
             .border_1()
             .border_color(if open {
                 rgb(color)
+            } else if self.compact {
+                alpha(tw::WHITE, 0.1)
             } else {
                 alpha(tw::WHITE, 0.12)
             })
             .text_size(px(12.))
-            .font_weight(FontWeight::BOLD)
+            .font_weight(if self.compact {
+                FontWeight::NORMAL
+            } else {
+                FontWeight::BOLD
+            })
             .text_color(rgb(self.text))
             .when(self.disabled, |d| d.opacity(0.4))
             .when(!self.disabled, |d| {

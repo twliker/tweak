@@ -690,7 +690,7 @@ fn server_row(status: ServerStatus, cx: &mut Cx) -> Div {
 
 fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
     let Some(ai) = ScamAi::try_global(cx) else {
-        return panel().child(section_title("cpu", "AI 모델 (Gemma 4 E2B)"));
+        return panel().child(section_title("cpu", "AI 모델 (GEMMA 4 E2B)"));
     };
     let ai = ai.read(cx);
     let variant = ai.server.variant();
@@ -709,7 +709,7 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
         tw::SLATE_400
     };
     panel()
-        .child(section_title("cpu", "AI 모델 (Gemma 4 E2B)"))
+        .child(section_title("cpu", "AI 모델 (GEMMA 4 E2B)"))
         .child(
             div()
                 .id("model-status")

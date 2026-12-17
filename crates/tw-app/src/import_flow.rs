@@ -508,6 +508,40 @@ mod tests {
         }
     }
 
+    /// 화면 대조용: `TWEAK_MOCK_SRC`(기존 앱 데이터 사본 폴더)를 `TWEAK_MOCK_DST`(TWeak 데이터 폴더)로 가져온다.
+    /// 실제 사용자 폴더는 건드리지 않게 둘 다 직접 지정해야 하며, 평소 테스트에서는 돌지 않는다.
+    #[test]
+    #[ignore]
+    fn import_mock_data_for_screen_comparison() {
+        let (Ok(src), Ok(dst)) = (
+            std::env::var("TWEAK_MOCK_SRC"),
+            std::env::var("TWEAK_MOCK_DST"),
+        ) else {
+            return;
+        };
+        let source = inspect(SourceKind::Installer, Path::new(&src)).expect("원본 사본 폴더");
+        let data = PathBuf::from(dst);
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let p = prepare(
+            &source,
+            &data,
+            &Idle(false),
+            crate::recording::validate_store,
+            &FixedOffset::KST,
+            now,
+        )
+        .unwrap();
+        queue(&p, &data, true, None).unwrap();
+        let applied = apply_pending(&data, &tw_core::default_bindings(), now)
+            .unwrap()
+            .unwrap();
+        println!("imported: {:?}", applied.imported);
+        println!("not imported: {:?}", applied.not_imported);
+    }
+
     pub(crate) struct Idle(pub bool);
     impl ProcessProbe for Idle {
         fn running(&self) -> Option<Vec<String>> {

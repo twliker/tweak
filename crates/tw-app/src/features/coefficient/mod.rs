@@ -162,6 +162,9 @@ impl CoefficientView {
         let rows =
             std::array::from_fn(|p| std::array::from_fn(|f| input(Slot::Row(p, f), window, cx)));
         let search = input(Slot::Search, window, cx);
+        search.update(cx, |s, cx| {
+            s.set_placeholder("검색 (초성 지원)...", window, cx)
+        });
         let modal_input = cx.new(|cx| InputState::new(window, cx));
         let model = RecordingModel::global(cx);
         let observe = cx.observe_in(&model, window, |this, model, window, cx| {
@@ -203,6 +206,10 @@ impl CoefficientView {
             _subscriptions: subscriptions,
         };
         view.reload(window, cx);
+        // 개발용 화면 확인: `TWEAK_DIALOG=picker`면 첫 부위(투구) 장비 목록을 펼친 채로 시작한다.
+        if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("picker") {
+            view.open_picker(0, window, cx);
+        }
         view
     }
 
@@ -331,8 +338,21 @@ impl CoefficientView {
 
     pub fn open_picker(&mut self, part: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.picker = (self.picker != Some(part)).then_some(part);
-        self.search.update(cx, |s, cx| s.set_value("", window, cx));
+        // 기존처럼 열면 검색 칸에 바로 쓸 수 있게
+        let open = self.picker.is_some();
+        self.search.update(cx, |s, cx| {
+            s.set_value("", window, cx);
+            if open {
+                s.focus(window, cx);
+            }
+        });
         cx.notify();
+    }
+
+    pub fn close_picker(&mut self, cx: &mut Context<Self>) {
+        if self.picker.take().is_some() {
+            cx.notify();
+        }
     }
 
     /// 고르기 목록: (묶음, 장비 번호, 장비). 검색어로 거른다.
@@ -473,6 +493,7 @@ impl CoefficientView {
 
 impl Render for CoefficientView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::widgets::note_focus(window, cx);
         view::render(self, window, cx)
     }
 }

@@ -64,6 +64,42 @@ fn action(
         .child(label.into())
 }
 
+/// 기존 `.official-link`·`.clear-selection-button`: 틀 없는 글자 단추
+fn text_button(
+    id: &'static str,
+    label: &'static str,
+    trailing_icon: Option<&'static str>,
+    size: f32,
+    hover: u32,
+    enabled: bool,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(6.))
+        .when(trailing_icon.is_some(), |d| {
+            d.px(px(9.)).py(px(7.)).rounded(px(9.))
+        })
+        .text_size(px(size))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_400))
+        .when(enabled, |d| {
+            d.cursor_pointer().hover(move |s| {
+                let s = s.text_color(rgb(hover));
+                if trailing_icon.is_some() {
+                    s.bg(alpha(tw::AMBER_500, 0.08))
+                } else {
+                    s
+                }
+            })
+        })
+        .when(!enabled, |d| d.opacity(0.4))
+        .child(label)
+        .children(trailing_icon.map(|n| icon(n, 14., tw::SLATE_400)))
+}
+
 fn header() -> WindowHeader {
     window_header("zap", tw::AMBER_500, tw::AMBER_400, "버프 백과 & 계산기")
         .sub("Buff Encyclopedia")
@@ -150,10 +186,18 @@ fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> Any
                 ),
         )
         .child(
+            // 기존 `.buff-duration`: 호박색 알약
             div()
                 .flex_none()
-                .text_size(px(11.))
-                .text_color(rgb(tw::SLATE_500))
+                .px(px(8.))
+                .py(px(5.))
+                .rounded(px(9.))
+                .border_1()
+                .border_color(alpha(tw::AMBER_500, 0.16))
+                .bg(alpha(tw::AMBER_500, 0.1))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::AMBER_300))
                 .child(buff.duration.clone()),
         )
         .child(icon(
@@ -394,7 +438,7 @@ fn left_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                                 )),
                         )
                         .child(
-                            action("official".into(), Some("external-link"), "공식 안내", tw::SLATE_300, true)
+                            text_button("official", "공식 안내", Some("external-link"), 11., tw::AMBER_400, true)
                                 .on_click(cx.listener(|this, _, _, cx| this.open_official(cx)))
                                 .test_support(),
                         ),
@@ -462,14 +506,14 @@ fn left_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
 // ---------- 오른쪽: 계산 조합과 프리셋 ----------
 
 fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
-    let border = if c.editing || c.creating {
-        alpha(tw::VIOLET_400, 0.6)
-    } else if c.modified {
-        alpha(tw::AMBER_400, 0.5)
-    } else if c.active {
-        alpha(tw::TEAL_400, 0.55)
+    // 기존 `.preset-card` (사용 중·수정 중·생성 중 모두 호박색)
+    let strong = c.editing || c.creating;
+    let border = if strong {
+        rgb(tw::AMBER_500)
+    } else if c.active || c.modified {
+        alpha(tw::AMBER_500, 0.72)
     } else {
-        alpha(tw::WHITE, 0.08)
+        alpha(tw::WHITE, 0.09)
     };
     let kind = c.kind.clone();
     let main = div()
@@ -492,20 +536,33 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
                         .truncate()
                         .text_size(px(13.))
                         .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(tw::SLATE_100))
+                        .text_color(rgb(if c.active || strong {
+                            tw::AMBER_300
+                        } else {
+                            tw::SLATE_200
+                        }))
                         .child(c.name.clone()),
                 )
                 .when(!c.badge.is_empty(), |d| {
                     d.child(
                         div()
                             .flex_none()
-                            .px(px(6.))
-                            .py(px(1.))
-                            .rounded(px(5.))
-                            .bg(alpha(tw::VIOLET_500, 0.2))
-                            .text_size(px(10.5))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(rgb(tw::VIOLET_300))
+                            .px(px(5.))
+                            .py(px(2.))
+                            .rounded(px(6.))
+                            .border_1()
+                            .when(strong, |d| {
+                                d.border_color(rgb(tw::AMBER_400))
+                                    .bg(rgb(tw::AMBER_400))
+                                    .text_color(rgb(0x271604))
+                            })
+                            .when(!strong, |d| {
+                                d.border_color(alpha(tw::AMBER_500, 0.32))
+                                    .bg(alpha(0x78350f, 0.22))
+                                    .text_color(rgb(tw::AMBER_300))
+                            })
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::BLACK)
                             .child(c.badge.clone()),
                     )
                 }),
@@ -546,10 +603,26 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
         .rounded(px(10.))
         .border_1()
         .border_color(border)
-        .bg(if c.active {
-            alpha(tw::TEAL_400, 0.06)
+        .bg(if strong {
+            alpha(0x92400e, 0.24)
+        } else if c.active {
+            alpha(0x78350f, 0.16)
         } else {
             alpha(tw::WHITE, 0.03)
+        })
+        // 사용 중 카드 왼쪽 3px 호박색 띠 (기존 inset box-shadow)
+        .relative()
+        .overflow_hidden()
+        .when(c.active || strong, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(3.))
+                    .bg(rgb(if strong { tw::AMBER_400 } else { tw::AMBER_500 })),
+            )
         })
         .flex()
         .items_center()
@@ -583,9 +656,22 @@ fn footer(view: &BuffBookView, cx: &mut Cx) -> AnyElement {
                 .id("editing-status")
                 .flex()
                 .gap(px(4.))
+                .items_center()
+                .gap(px(7.))
+                .px(px(9.))
+                .py(px(7.))
+                .rounded(px(8.))
+                .border_1()
+                .border_color(alpha(tw::AMBER_500, 0.36))
                 .text_size(px(12.))
-                .text_color(rgb(tw::VIOLET_300))
-                .child(div().font_weight(FontWeight::BOLD).child(name))
+                .text_color(rgb(tw::AMBER_300))
+                .child(div().size(px(7.)).rounded_full().bg(rgb(tw::AMBER_500)))
+                .child(
+                    div()
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(0xf8fafc))
+                        .child(name),
+                )
                 .child(mode)
                 .test_support()
         }))
@@ -608,7 +694,7 @@ fn footer(view: &BuffBookView, cx: &mut Cx) -> AnyElement {
                                 "save-preset".into(),
                                 None,
                                 f.save_label.clone(),
-                                tw::VIOLET_300,
+                                tw::AMBER_400,
                                 can_save,
                             )
                             .when(can_save, |d| {
@@ -661,6 +747,12 @@ fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                         .child(
                             div()
                                 .id("selection-count")
+                                .px(px(10.))
+                                .py(px(4.))
+                                .rounded(px(8.))
+                                .border_1()
+                                .border_color(alpha(tw::AMBER_500, 0.2))
+                                .bg(alpha(tw::AMBER_500, 0.1))
                                 .text_size(px(12.))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::AMBER_300))
@@ -668,7 +760,7 @@ fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                                 .test_support(),
                         )
                         .child(
-                            action("clear-selection".into(), None, "전체 해제", tw::SLATE_300, n > 0)
+                            text_button("clear-selection", "전체 해제", None, 10., tw::RED_400, n > 0)
                                 .when(n > 0, |d| {
                                     d.on_click(cx.listener(|this, _, _, cx| this.ask_clear(cx)))
                                 })
@@ -716,7 +808,7 @@ fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                         .flex_col()
                         .gap(px(5.))
                         .child(
-                            action("begin-empty".into(), Some("file-plus-2"), "빈 프리셋 만들기", tw::TEAL_300, empty_ok)
+                            action("begin-empty".into(), Some("file-plus-2"), "빈 프리셋 만들기", tw::AMBER_400, empty_ok)
                                 .when(empty_ok, |d| {
                                     d.on_click(cx.listener(|this, _, window, cx| {
                                         this.begin_creation(CreationMode::Empty, window, cx)
@@ -729,7 +821,7 @@ fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                                 "begin-selected".into(),
                                 Some("copy-plus"),
                                 format!("선택된 버프로 프리셋 만들기 ({source})"),
-                                tw::TEAL_300,
+                                tw::AMBER_400,
                                 selected_ok,
                             )
                             .when(selected_ok, |d| {
@@ -740,7 +832,20 @@ fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                             .test_support(),
                         ),
                 )
-                .children(cards),
+                .children(cards)
+                .when(view.book.user_count == 0 && !view.book.creating, |d| {
+                    d.child(
+                        div()
+                            .id("preset-list-empty")
+                            .py(px(7.))
+                            .text_center()
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_500))
+                            .child("저장한 사용자 프리셋이 없습니다.")
+                            .test_support(),
+                    )
+                }),
         )
         .child(footer(view, cx))
 }

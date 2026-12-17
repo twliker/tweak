@@ -50,6 +50,17 @@ fn field(input: &Entity<gpui_kit::component::input::InputState>) -> Div {
 }
 
 fn action(id: &'static str, text: &'static str, icon_name: Option<&str>) -> Stateful<Div> {
+    action_in(id, text, icon_name, tw::CYAN_600, tw::CYAN_500)
+}
+
+/// 바탕·올렸을 때 색을 고르는 단추. 어두운 단추(테스트)는 흰 10% 테두리를 둔다.
+fn action_in(
+    id: &'static str,
+    text: &'static str,
+    icon_name: Option<&str>,
+    bg: u32,
+    hover: u32,
+) -> Stateful<Div> {
     div()
         .id(id)
         .px(px(14.))
@@ -58,8 +69,11 @@ fn action(id: &'static str, text: &'static str, icon_name: Option<&str>) -> Stat
         .gap(px(6.))
         .flex_none()
         .rounded(px(12.))
-        .bg(rgb(tw::CYAN_600))
-        .hover(|s| s.bg(rgb(tw::CYAN_500)))
+        .bg(rgb(bg))
+        .hover(move |s| s.bg(rgb(hover)))
+        .when(bg == tw::SLATE_800, |d| {
+            d.border_1().border_color(alpha(tw::WHITE, 0.1))
+        })
         .cursor_pointer()
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
@@ -146,9 +160,11 @@ fn toggle(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
 
 fn webhook(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
     let testing = view.testing;
-    card().child(label("link", "디스코드 Webhook URL")).child(
+    // 기존 `.section-label`은 대문자로 보인다
+    card().child(label("link", "디스코드 WEBHOOK URL")).child(
         div().flex().gap(px(8.)).child(field(&view.url)).child(
-            action(
+            // 기존 테스트 단추는 어두운 단추 (`!bg-slate-800`)
+            action_in(
                 "test-webhook",
                 if testing {
                     "보내는 중"
@@ -156,6 +172,8 @@ fn webhook(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
                     "테스트"
                 },
                 Some("send"),
+                tw::SLATE_800,
+                tw::SLATE_700,
             )
             .when(testing, |d| d.opacity(0.5))
             .when(!testing, |d| {

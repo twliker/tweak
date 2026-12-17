@@ -88,6 +88,9 @@ pub struct QteView {
     pub message: Option<String>,
     /// 마우스 그림의 왼쪽 단추를 누른 때 (기존 `.pressed`, 0.12초 동안 눌린 모양)
     pub pressed_at: Option<Instant>,
+    /// 판정 글자를 한 번이라도 띄웠는지. 기존 첫 화면의 `round-overlay ready`는 `show`가 없어
+    /// 시작·중지·모드 바꾸기 전까지 보이지 않는다.
+    pub overlay_shown: bool,
 }
 
 impl QteView {
@@ -99,6 +102,7 @@ impl QteView {
             game: Game::new(records),
             rng: Lcg(seed()),
             started: None,
+            overlay_shown: false,
             schedule_task: None,
             frame_task: None,
             last_sound: None,
@@ -234,6 +238,7 @@ impl QteView {
 
     pub fn start(&mut self, cx: &mut Context<Self>) {
         self.cancel();
+        self.overlay_shown = true;
         let next = self.game.start();
         self.apply_effects(cx);
         self.schedule(next, cx);
@@ -241,6 +246,7 @@ impl QteView {
 
     pub fn stop(&mut self, cx: &mut Context<Self>) {
         self.cancel();
+        self.overlay_shown = true;
         self.game.stop(true);
         self.apply_effects(cx);
     }
@@ -248,6 +254,7 @@ impl QteView {
     pub fn switch_mode(&mut self, m: Mode, cx: &mut Context<Self>) {
         if self.game.mode != m {
             self.cancel();
+            self.overlay_shown = true;
         }
         self.game.switch_mode(m);
         self.apply_effects(cx);

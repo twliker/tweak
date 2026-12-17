@@ -149,8 +149,20 @@ fn tracked_list(view: &BuffTimerView, cx: &mut Cx) -> impl IntoElement + use<> {
 }
 
 fn small_button(id: &'static str, label: &'static str, primary: bool) -> Stateful<Div> {
+    small_button_with(id, None, label, primary)
+}
+
+fn small_button_with(
+    id: &'static str,
+    lead: Option<&'static str>,
+    label: &'static str,
+    primary: bool,
+) -> Stateful<Div> {
     div()
         .id(id)
+        .flex()
+        .items_center()
+        .gap(px(3.))
         .px(px(10.))
         .py(px(4.))
         .rounded(px(6.))
@@ -171,6 +183,9 @@ fn small_button(id: &'static str, label: &'static str, primary: bool) -> Statefu
                     .text_color(rgb(MUTED))
                     .hover(|s| s.text_color(rgb(TEXT)))
             }
+        })
+        .when_some(lead, |d, name| {
+            d.child(crate::widgets::icon(name, 12., MUTED))
         })
         .child(label)
 }
@@ -578,7 +593,8 @@ fn footer(view: &BuffTimerView, cx: &mut Cx) -> Div {
                 .test_support()
         }))
         .child(
-            small_button("test", "테스트 (미리보기)", false)
+            // 기존 단추 앞의 12px 플라스크 아이콘
+            small_button_with("test", Some("flask-conical"), "테스트 (미리보기)", false)
                 .tooltip(|window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new(
                         "입력한 시간만큼 남은 테스트 버프를 표시합니다",

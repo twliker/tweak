@@ -15,7 +15,7 @@ use crate::window_frame::{WindowHeader, window_header};
 type Cx<'a> = Context<'a, QteView>;
 
 /// 판 크기 (기존 240 단위 그림을 1.25배)
-const STAGE: f32 = 300.;
+const STAGE: f32 = 262.;
 const SCALE: f32 = STAGE / 240.;
 
 fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
@@ -32,6 +32,15 @@ fn panel() -> Div {
         .flex()
         .flex_col()
         .gap(px(8.))
+}
+
+/// 기존 `.card`: 회색 12% 테두리, 16px 모서리, 짙은 남색 66% 바탕
+fn card() -> Div {
+    div()
+        .rounded(px(16.))
+        .bg(alpha(tw::SLATE_900, 0.66))
+        .border_1()
+        .border_color(alpha(tw::SLATE_400, 0.12))
 }
 
 fn small_label(text: impl Into<SharedString>) -> Div {
@@ -137,20 +146,32 @@ fn dial(round: Option<Round>) -> impl IntoElement {
 }
 
 fn hud_cell(id: &'static str, label: &str, value: String, color: u32) -> impl IntoElement + use<> {
+    // 기존 `.hud-cell`: 가운데 맞춤, 9px 900 이름, 17px 1000 값
     div()
         .flex_1()
-        .px(px(10.))
-        .py(px(6.))
-        .rounded(px(9.))
-        .bg(alpha(tw::SLATE_900, 0.7))
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .items_center()
+        .px(px(7.))
+        .py(px(8.))
+        .rounded(px(11.))
+        .bg(alpha(tw::SLATE_950, 0.5))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.06))
-        .child(small_label(label.to_string()))
+        .border_color(alpha(tw::SLATE_400, 0.08))
+        .child(
+            div()
+                .text_size(px(9.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_500))
+                .child(label.to_string()),
+        )
         .child(
             div()
                 .id(id)
+                .mt(px(2.))
                 .text_size(px(17.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(color))
                 .child(value)
                 .test_support(),
@@ -310,21 +331,38 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
     let pressed = view
         .pressed_at
         .is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(120));
-    let border = if g.stage_failed {
-        alpha(tw::RED_500, 0.6)
-    } else if g.stage_active {
-        alpha(tw::CYAN_400, 0.45)
-    } else {
-        alpha(tw::WHITE, 0.08)
-    };
     let stage = div()
         .id("qte-stage")
         .relative()
+        .flex_none()
         .size(px(STAGE))
         .rounded_full()
-        .border_2()
-        .border_color(border)
-        .cursor_pointer()
+        .cursor_crosshair()
+        // 기존 `.qte-glow`: 안쪽 29px 원의 옅은 빛
+        .child(
+            div()
+                .absolute()
+                .top(px(29.))
+                .left(px(29.))
+                .size(px(STAGE - 58.))
+                .rounded_full()
+                .bg(alpha(tw::CYAN_400, 0.04))
+                .shadow(vec![BoxShadow {
+                    color: alpha(
+                        if fever_on {
+                            tw::YELLOW_400
+                        } else {
+                            tw::CYAN_400
+                        },
+                        if fever_on { 0.3 } else { 0.16 },
+                    )
+                    .into(),
+                    offset: point(px(0.), px(0.)),
+                    blur_radius: px(if fever_on { 52. } else { 36. }),
+                    spread_radius: px(0.),
+                    inset: false,
+                }]),
+        )
         .child(dial(g.round))
         .child(
             div()
@@ -343,7 +381,7 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                 .flex()
                 .items_center()
                 .justify_center()
-                .when(overlay_style.is_some(), |d| {
+                .when(view.overlay_shown && overlay_style.is_some(), |d| {
                     d.child(
                         div()
                             .id("round-overlay")
@@ -365,12 +403,14 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
         )
         .test_support();
     let running = g.session;
-    let mut controls = div().flex().items_center().gap(px(8.)).w(px(STAGE + 120.));
+    // 기존 `.card.controls`
+    let mut controls = card().flex().items_center().gap(px(8.)).p(px(10.));
     if g.mode == Mode::Practice {
         let enabled = g.speed_enabled();
         let mut speed = Select::new("practice-speed")
             .color(tw::CYAN_500)
-            .width(130.)
+            .width(122.)
+            .height(38.)
             .disabled(!enabled);
         for (ms, label) in PRACTICE_SPEEDS {
             speed = speed.option(
@@ -389,15 +429,17 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
             .flex()
             .items_center()
             .justify_center()
-            .gap(px(6.))
-            .py(px(8.))
-            .rounded(px(9.))
+            .gap(px(7.))
+            .h(px(38.))
+            .px(px(17.))
+            .rounded(px(10.))
             .border_1()
             .border_color(alpha(tw::SLATE_400, 0.15))
             .bg(alpha(tw::SLATE_800, 0.75))
             .text_color(rgb(tw::SLATE_400))
-            .text_size(px(12.5))
-            .font_weight(FontWeight::BOLD)
+            .text_size(px(12.))
+            .font_weight(FontWeight::BLACK)
+            .hover(|s| s.text_color(rgb(tw::WHITE)).bg(alpha(tw::SLATE_700, 0.9)))
             .cursor_pointer()
             .child(icon("square", 13., tw::SLATE_400))
             .child("중지")
@@ -410,32 +452,52 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
             .flex()
             .items_center()
             .justify_center()
-            .gap(px(6.))
-            .py(px(8.))
-            .rounded(px(9.))
-            .bg(rgb(tw::BLUE_600))
+            // 기존 `.primary-btn`: 청록→파랑 비스듬한 색, 청록 35% 테두리
+            .gap(px(7.))
+            .h(px(38.))
+            .px(px(17.))
+            .rounded(px(10.))
+            .border_1()
+            .border_color(alpha(tw::CYAN_400, 0.35))
+            .bg(linear_gradient(
+                135.,
+                linear_color_stop(rgb(tw::CYAN_600), 0.),
+                linear_color_stop(rgb(tw::BLUE_600), 1.),
+            ))
             .text_color(rgb(tw::WHITE))
-            .text_size(px(12.5))
-            .font_weight(FontWeight::BOLD)
+            .text_size(px(12.))
+            .font_weight(FontWeight::BLACK)
+            .hover(|s| s.opacity(0.92))
             .cursor_pointer()
-            .child(icon("play", 14., tw::WHITE))
+            .child(icon("play", 16., tw::WHITE))
             .child(g.start_label())
             .on_click(cx.listener(|this, _, _, cx| this.start(cx)))
             .test_support()
     });
     let history = g.history_labels();
-    let history_row = div()
+    // 기존 `.card.history-row`
+    let history_row = card()
         .id("recent-history")
         .flex()
         .items_center()
-        .gap(px(4.))
-        .flex_wrap()
-        .child(small_label("최근 판정"))
+        .gap(px(6.))
+        .min_h(px(31.))
+        .px(px(10.))
+        .py(px(8.))
+        .overflow_x_scroll()
+        .child(
+            div()
+                .flex_none()
+                .mr(px(3.))
+                .text_size(px(9.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_500))
+                .child("최근 판정"),
+        )
         .when(history.is_empty(), |d| {
             d.child(
                 div()
                     .text_size(px(10.))
-                    .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_600))
                     .child("아직 판정 기록이 없습니다."),
             )
@@ -444,9 +506,13 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
             let (fg, bg) = hit_colors(h);
             div()
                 .id(sid("history", i))
-                .px(px(6.))
-                .py(px(2.))
-                .rounded(px(6.))
+                .flex_none()
+                .min_w(px(31.))
+                .flex()
+                .justify_center()
+                .px(px(7.))
+                .py(px(4.))
+                .rounded(px(7.))
                 .bg(alpha(bg, 0.13))
                 .text_color(rgb(fg))
                 .text_size(px(10.))
@@ -455,33 +521,44 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                 .test_support()
         }))
         .test_support();
-    panel()
-        .flex_1()
+    let hud_grid = card()
+        .flex()
+        .gap(px(7.))
+        .p(px(9.))
+        .child(hud_cell("score-value", "SCORE", hud.score, tw::CYAN_400))
+        .child(hud_cell("combo-value", "COMBO", hud.combo, tw::AMBER_400))
+        .child(hud_cell("life-value", "LIFE", hud.life, tw::ROSE_300))
+        .child(hud_cell("stage-value", "STAGE", hud.stage, tw::SLATE_100))
+        .child(hud_cell("round-value", "ROUND", hud.round, tw::SLATE_100));
+    // 기존 `.card.play-card`: 최소 390px, 가운데 무대, 위쪽에 떠 있는 피버 띠
+    let play_card = card()
+        .relative()
+        .min_h(px(390.))
+        .flex()
+        .flex_col()
         .items_center()
-        .gap(px(12.))
-        .when(fever_on, |d| d.border_color(alpha(tw::AMBER_400, 0.45)))
+        .justify_center()
+        .overflow_hidden()
+        .bg(linear_gradient(
+            180.,
+            linear_color_stop(alpha(tw::SLATE_900, 0.78), 0.),
+            linear_color_stop(alpha(tw::SLATE_950, 0.88), 1.),
+        ))
+        .when(fever_on, |d| d.border_color(alpha(tw::YELLOW_400, 0.42)))
         .child(
             div()
-                .flex()
-                .gap(px(6.))
-                .w_full()
-                .child(hud_cell("score-value", "SCORE", hud.score, tw::CYAN_400))
-                .child(hud_cell("combo-value", "COMBO", hud.combo, tw::AMBER_400))
-                .child(hud_cell("life-value", "LIFE", hud.life, tw::ROSE_300))
-                .child(hud_cell("stage-value", "STAGE", hud.stage, tw::SLATE_100))
-                .child(hud_cell("round-value", "ROUND", hud.round, tw::SLATE_100)),
-        )
-        .child(
-            div()
+                .absolute()
+                .top(px(12.))
+                .left(px(18.))
+                .right(px(18.))
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .w(px(STAGE + 120.))
                 .child(
                     div()
                         .w(px(44.))
-                        .text_size(px(9.5))
-                        .font_weight(FontWeight::BOLD)
+                        .text_size(px(9.))
+                        .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::AMBER_400))
                         .child("FEVER"),
                 )
@@ -496,7 +573,11 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                                 .id("fever-fill")
                                 .h_full()
                                 .rounded_full()
-                                .bg(rgb(tw::AMBER_400))
+                                .bg(linear_gradient(
+                                    90.,
+                                    linear_color_stop(rgb(tw::AMBER_500), 0.),
+                                    linear_color_stop(rgb(tw::ROSE_400), 1.),
+                                ))
                                 .w(relative((hud.fever_fill / 100.) as f32))
                                 .test_support(),
                         ),
@@ -505,8 +586,10 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                     div()
                         .id("fever-rounds")
                         .min_w(px(48.))
+                        .flex()
+                        .justify_end()
                         .text_size(px(10.))
-                        .font_weight(FontWeight::BOLD)
+                        .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::AMBER_300))
                         .child(hud.fever_text)
                         .test_support(),
@@ -519,9 +602,11 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                 .flex()
                 .flex_col()
                 .items_center()
-                .min_h(px(40.))
+                .min_h(px(38.))
+                .mt(px(-6.))
                 .child(
                     div()
+                        .mb(px(2.))
                         .text_size(px(14.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_200))
@@ -529,12 +614,22 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                 )
                 .child(
                     div()
-                        .text_size(px(11.5))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(tw::SLATE_400))
                         .child(g.caption.1.clone()),
                 )
                 .test_support(),
-        )
+        );
+    // 기존 `.game-column`: 점수 칸·무대·조작·최근 판정 카드를 12px 간격으로 쌓는다.
+    div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap(px(12.))
+        .child(hud_grid)
+        .child(play_card)
         .child(controls)
         .child(history_row)
         .when_some(view.message.clone(), |d, m| {
@@ -584,7 +679,8 @@ fn aside(view: &QteView) -> Div {
             .child(text)
     };
     div()
-        .w(px(300.))
+        .w(relative(0.366))
+        .min_w(px(300.))
         .flex_none()
         .flex()
         .flex_col()

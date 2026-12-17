@@ -30,6 +30,23 @@ fn section_title(icon_name: &str, text: &str, color: u32) -> Div {
         .child(text.to_string())
 }
 
+/// 기존 수수료 묶음의 작은 소제목 (`mt-4 pt-3 border-t`, `text-xs text-slate-300`, 아이콘만 창 색)
+fn sub_title(text: &str, icon_color: u32) -> Div {
+    div()
+        .mt(px(6.))
+        .pt(px(12.))
+        .border_t_1()
+        .border_color(alpha(tw::WHITE, 0.1))
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_300))
+        .child(icon("coins", 14., icon_color))
+        .child(text.to_string())
+}
+
 fn label_text(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(12.))
@@ -365,10 +382,9 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 ),
         )
         .child(options)
-        .child(section_title(
-            "coins",
+        .child(sub_title(
             "강화 수수료 재화 및 재료 단가 설정",
-            tw::SLATE_300,
+            tw::AMBER_400,
         ))
         .child(
             div()
@@ -640,10 +656,9 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 .child(res.guide.clone())
                 .test_support(),
         )
-        .child(section_title(
-            "coins",
+        .child(sub_title(
             "인챈트 수수료 재화 및 주문서 단가 설정",
-            tw::SLATE_300,
+            tw::CYAN_400,
         ))
         .child(
             div()
@@ -828,10 +843,9 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 ),
         )
         .child(guide)
-        .child(section_title(
-            "coins",
+        .child(sub_title(
             "인크립트 수수료 재화 및 장비/주문서 단가 설정",
-            tw::SLATE_300,
+            tw::ROSE_400,
         ))
         .child(
             div()

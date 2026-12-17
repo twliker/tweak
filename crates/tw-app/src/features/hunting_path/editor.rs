@@ -466,7 +466,18 @@ fn controls(view: &EditorView, cx: &mut Cx) -> Div {
                                 .child("선 색상"),
                         )
                         .child(div().flex().items_center().gap(px(8.)).children(swatches))
-                        .child(ColorPicker::new(&view.color_picker)),
+                        // 기존 커스텀 색 단추: 검은 동그라미 안의 `+` (현재 색 네모가 아니라)
+                        .child(
+                            ColorPicker::new(&view.color_picker)
+                                .icon(gpui_kit::component::IconName::Plus)
+                                .size(px(24.))
+                                .ml(px(4.))
+                                .rounded_full()
+                                .border_1()
+                                .border_color(alpha(tw::WHITE, 0.1))
+                                .bg(alpha(tw::BLACK, 0.4))
+                                .text_color(rgb(tw::SLATE_400)),
+                        ),
                 )
                 .child(divider())
                 .child(

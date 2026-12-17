@@ -11,7 +11,8 @@ use tw_core::tools::coefficient::{
 use super::{CoefficientView, Modal, SOURCES};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, card, help_tip, icon, input_height, note, tool_input};
+use crate::widgets::FocusAccent as _;
+use crate::widgets::{Select, button, card, help_tip, icon, input_height, tool_input};
 use crate::window_frame::{framed, header_button, window_header};
 
 type Cx<'a> = Context<'a, CoefficientView>;
@@ -454,10 +455,9 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
             .as_ref()
             .filter(|g| !g.item.image.is_empty())
             .and_then(|g| asset_file(&format!("img/equipment/{}", g.item.image)));
-        let gear = div()
+        let trigger = div()
             .id(sid("gear", part.id))
-            .flex_1()
-            .min_w(px(150.))
+            .w_full()
             .h(px(30.))
             .flex()
             .items_center()
@@ -486,6 +486,15 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
             .child(icon("chevron-down", 12., tw::SLATE_500))
             .on_click(cx.listener(move |this, _, window, cx| this.open_picker(p, window, cx)))
             .test_support();
+        // 기존 `.custom-dropdown`: 목록은 아래 줄을 밀지 않고 단추 바로 아래에 떠서 열린다
+        let gear = div()
+            .flex_1()
+            .min_w(px(150.))
+            .relative()
+            .child(trigger)
+            .when(view.picker == Some(p), |d| {
+                d.child(deferred(picker(view, p, cx)).with_priority(1))
+            });
         let mut line = table_row()
             .child(
                 cell(PART_W)
@@ -504,80 +513,118 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
             line = line.child(field(state, NUM_W, color));
         }
         body = body.child(line.child(coeff(out.rows[p].clone())));
-        if view.picker == Some(p) {
-            body = body.child(picker(view, p, cx));
-        }
     }
     body
 }
 
+/// 여러 묶음으로 나뉜 부위 (기존 `isNested`: 갑옷·무기·손목·아티팩트만 묶음 제목을 보인다)
+const NESTED: [&str; 4] = ["armor", "weapon", "wrist", "artifact"];
+
+/// 고르기 한 줄 (기존 `.custom-dropdown-option`)
+fn option_row(id: SharedString, selected: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .w_full()
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .px(px(8.))
+        .py(px(4.))
+        .text_size(px(12.))
+        .cursor_pointer()
+        .when(selected, |d| {
+            d.bg(alpha(tw::INDIGO_500, 0.25))
+                .text_color(rgb(tw::INDIGO_400))
+                .font_weight(FontWeight::BOLD)
+        })
+        .when(!selected, |d| {
+            d.text_color(rgb(tw::SLATE_300))
+                .hover(|s| s.bg(alpha(tw::INDIGO_500, 0.15)).text_color(rgb(tw::WHITE)))
+        })
+}
+
 fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement + use<> {
+    let pid = PARTS[part].id;
+    let current = view.form.rows[part].gear.as_ref().map(|g| g.value.clone());
+    let query = view.search.read(cx).value().to_string();
     let mut list = div()
         .id("picker-list")
-        .max_h(px(320.))
+        .max_h(px(210.))
         .overflow_y_scroll()
         .flex()
-        .flex_col()
-        .gap(px(1.));
-    list = list.child(
-        div()
-            .id(sid("pick-none", PARTS[part].id))
-            .px(px(8.))
-            .py(px(4.))
-            .text_size(px(12.))
-            .text_color(rgb(tw::SLATE_500))
-            .cursor_pointer()
-            .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
-            .child("장착 안함")
-            .on_click(
-                cx.listener(move |this, _, window, cx| this.pick_gear(part, None, window, cx)),
-            )
-            .test_support(),
-    );
+        .flex_col();
+    if query.trim().is_empty() || "장착 안함".contains(query.trim()) {
+        list = list.child(
+            option_row(sid("pick-none", pid), current.is_none())
+                .child(
+                    div()
+                        .size(px(20.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_600))
+                        .child("—"),
+                )
+                .child("장착 안함")
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.pick_gear(part, None, window, cx)),
+                )
+                .test_support(),
+        );
+    }
+    let nested = NESTED.contains(&pid);
     let mut last_group = "";
     for (group, i, gear) in view.choices(part, cx) {
-        if group != last_group {
+        if nested && group != last_group {
             list = list.child(
                 div()
                     .px(px(8.))
-                    .pt(px(6.))
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
+                    .pt(px(4.))
+                    .pb(px(2.))
+                    .bg(alpha(tw::SLATE_900, 0.3))
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::EXTRA_BOLD)
                     .text_color(rgb(tw::SLATE_500))
-                    .child(group.to_string()),
+                    .child(group.to_uppercase()),
             );
             last_group = group;
         }
-        let selected = view.form.rows[part]
-            .gear
-            .as_ref()
-            .is_some_and(|g| g.value == gear.value);
-        let [m, s, d] = gear.item.preview(view.form.attack);
+        let selected = current.as_deref() == Some(gear.value.as_str());
+        let image = (!gear.item.image.is_empty())
+            .then(|| asset_file(&format!("img/equipment/{}", gear.item.image)))
+            .flatten();
+        let mark = match image {
+            Some(path) => img(path)
+                .size(px(20.))
+                .flex_none()
+                .object_fit(ObjectFit::Contain)
+                .into_any_element(),
+            None => div()
+                .size(px(20.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .rounded(px(4.))
+                .border_1()
+                .border_color(rgb(tw::SLATE_800))
+                .bg(alpha(tw::SLATE_950, 0.5))
+                .text_color(rgb(tw::SLATE_600))
+                .child("?")
+                .into_any_element(),
+        };
         list =
             list.child(
-                div()
-                    .id(sid(&format!("pick-{}", PARTS[part].id), i))
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .px(px(8.))
-                    .py(px(4.))
-                    .rounded(px(5.))
-                    .text_size(px(12.))
-                    .cursor_pointer()
-                    .when(selected, |d| d.bg(alpha(tw::CYAN_400, 0.12)))
-                    .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
-                    .child(div().flex_1().child(gear.item.name.clone()))
+                option_row(sid(&format!("pick-{pid}"), i), selected)
+                    .child(mark)
                     .child(
                         div()
-                            .text_size(px(12.))
-                            .text_color(rgb(tw::SLATE_500))
-                            .child(format!(
-                                "{} / {} / 명중 {}",
-                                if m.is_empty() { "0" } else { &m },
-                                if s.is_empty() { "0" } else { &s },
-                                if d.is_empty() { "0" } else { &d }
-                            )),
+                            .min_w_0()
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .whitespace_nowrap()
+                            .child(gear.item.name.clone()),
                     )
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.pick_gear(part, Some(i), window, cx)
@@ -587,24 +634,35 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
     }
     div()
         .id("picker")
-        .ml(px(PART_W + 14.))
-        .w(px(520.))
-        .p(px(8.))
-        .rounded(px(8.))
-        .bg(rgb(tw::DIARY_HEADER))
+        .occlude()
+        .absolute()
+        .top(px(34.))
+        .left_0()
+        .right_0()
+        .rounded(px(6.))
+        .overflow_hidden()
+        .bg(alpha(tw::SLATE_900, 0.98))
         .border_1()
-        .border_color(alpha(tw::CYAN_400, 0.3))
+        .border_color(alpha(tw::SLATE_700, 0.8))
+        .shadow_lg()
         .flex()
         .flex_col()
-        .gap(px(6.))
+        .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_picker(cx)))
         .child(
             div()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .child(icon("search", 13., tw::SLATE_500))
-                .child(div().flex_1().child(Input::new(&view.search).small()))
-                .child(note("초성 검색 가능")),
+                .p(px(6.))
+                .border_b_1()
+                .border_color(alpha(tw::SLATE_700, 0.5))
+                .bg(alpha(tw::SLATE_900, 0.95))
+                .child(
+                    Input::new(&view.search)
+                        .small()
+                        .text_size(px(12.))
+                        .rounded(px(4.))
+                        .bg(alpha(tw::SLATE_900, 0.8))
+                        .border_color(alpha(tw::SLATE_700, 0.5))
+                        .focus_accent(&view.search, alpha(tw::INDIGO_500, 0.5), cx),
+                ),
         )
         .child(list)
         .test_support()
@@ -1059,7 +1117,7 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
     framed(
         window_header("calculator", tw::INDIGO_500, tw::INDIGO_400, "계수 계산기")
             .sub("Coefficient Calculator")
-            .action(presets_bar(view, cx)),
+            .middle(presets_bar(view, cx)),
         body,
     )
 }

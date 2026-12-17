@@ -140,7 +140,12 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .rounded(px(12.))
         .bg(alpha(tw::BLACK, 0.4))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.05))
+        // 기존 `focus-within:border-yellow-500/50`
+        .border_color(if crate::widgets::has_focus(&view.search, cx) {
+            alpha(tw::YELLOW_500, 0.5)
+        } else {
+            alpha(tw::WHITE, 0.05)
+        })
         .child(div().pl(px(8.)).child(icon("search", 15., tw::SLATE_400)))
         .child(
             div()

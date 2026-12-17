@@ -32,6 +32,7 @@ pub struct WindowHeader {
     sub: Option<AnyElement>,
     badge: Option<AnyElement>,
     beside: Option<AnyElement>,
+    middle: Option<AnyElement>,
     actions: Vec<AnyElement>,
     title_size: f32,
     bare_icon: Option<f32>,
@@ -57,6 +58,7 @@ pub fn window_header(
         sub: None,
         badge: None,
         beside: None,
+        middle: None,
         actions: Vec::new(),
         title_size: 14.,
         bare_icon: None,
@@ -99,6 +101,12 @@ impl WindowHeader {
         self
     }
     /// 닫기 단추 왼쪽에 차례로 놓는 단추
+    /// 제목과 닫기 단추 사이 가운데 칸 (기존 `.win-header`의 세 번째 자식, justify-between)
+    pub fn middle(mut self, el: impl IntoElement) -> Self {
+        self.middle = Some(el.into_any_element());
+        self
+    }
+
     pub fn action(mut self, el: impl IntoElement) -> Self {
         self.actions.push(el.into_any_element());
         self
@@ -203,6 +211,7 @@ impl RenderOnce for WindowHeader {
                     )
                     .children(self.beside.map(|el| div().occlude().child(el))),
             )
+            .children(self.middle.map(|el| div().occlude().flex_none().child(el)))
             .child(
                 div()
                     .occlude()

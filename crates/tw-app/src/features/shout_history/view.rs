@@ -154,11 +154,10 @@ fn card(index: usize, row: &Shout, query: &str, cx: &mut Cx) -> impl IntoElement
                                 .px(px(8.))
                                 .py(px(2.))
                                 .rounded(px(6.))
-                                .bg(alpha(tw::SKY_400, 0.12))
-                                .border_1()
-                                .border_color(alpha(tw::SKY_400, 0.25))
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::BOLD)
+                                // 기존 `.sender-badge`: 테두리 없이 하늘색 15% 바탕, 11px 900
+                                .bg(alpha(tw::SKY_400, 0.15))
+                                .text_size(px(11.))
+                                .font_weight(FontWeight::BLACK)
                                 .text_color(rgb(tw::SKY_400))
                                 .child(marked(&row.sender, query)),
                         )

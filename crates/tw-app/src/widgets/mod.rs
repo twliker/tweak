@@ -304,6 +304,18 @@ pub fn profile_context(
     common: Option<&'static str>,
     status: Option<(&str, bool)>,
 ) -> Option<AnyElement> {
+    profile_context_with(cx, tool, common, status, None)
+}
+
+/// [`profile_context`]에 제목 오른쪽 단추(기존 `.profile-settings-context-row > button`,
+/// 저장하지 않은 변경이 있을 때의 "변경 내용 저장")를 더한 것
+pub fn profile_context_with(
+    cx: &App,
+    tool: Option<u32>,
+    common: Option<&'static str>,
+    status: Option<(&str, bool)>,
+    action: Option<AnyElement>,
+) -> Option<AnyElement> {
     let (name, server) = active_profile_label(cx)?;
     let title = format!("설정 프로필: {name} · {server}");
     let description = |text: String, error: bool| {
@@ -326,12 +338,20 @@ pub fn profile_context(
             .when_some(tool, |d, c| d.bg(alpha(c, 0.04)))
             .child(
                 div()
-                    .min_w_0()
-                    .truncate()
-                    .when_some(tool, |d, c| {
-                        d.text_color(rgb(c)).font_weight(FontWeight::BOLD)
-                    })
-                    .child(title),
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .when_some(tool, |d, c| {
+                                d.text_color(rgb(c)).font_weight(FontWeight::BOLD)
+                            })
+                            .child(title),
+                    )
+                    .children(action),
             )
             .when_some(status.filter(|s| !s.0.is_empty()), |d, (text, error)| {
                 d.child(description(text.to_string(), error))
@@ -344,6 +364,29 @@ pub fn profile_context(
     )
 }
 
+/// 기존 `.ui-button` (보통 크기): 흰 12% 테두리, 옅은 바탕, 14px 600, 올리면 밝아진다.
+pub fn ui_button(id: impl Into<ElementId>, label: &'static str) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .min_h(px(38.))
+        .px(px(14.))
+        .py(px(8.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.12))
+        .bg(alpha(tw::WHITE, 0.03))
+        .text_size(px(14.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(tw::SLATE_300))
+        .cursor_pointer()
+        .hover(|s| s.bg(alpha(tw::WHITE, 0.08)).text_color(rgb(tw::WHITE)))
+        .child(label)
+}
+
 thread_local! {
     /// 지금 그리는 창에서 초점을 가진 칸 ([`note_focus`]가 그 창을 그리기 시작할 때 적는다)
     static FOCUSED: std::cell::RefCell<Option<gpui_kit::FocusHandle>> = const { std::cell::RefCell::new(None) };
@@ -353,6 +396,15 @@ thread_local! {
 pub fn note_focus(window: &gpui_kit::Window, cx: &gpui_kit::App) {
     let focused = window.focused(cx);
     FOCUSED.with(|f| *f.borrow_mut() = focused);
+}
+
+/// 이 입력 칸이 지금 그리는 창에서 초점을 가졌는가 ([`note_focus`] 뒤에 부른다, 기존 `:focus-within`)
+pub fn has_focus(
+    state: &gpui_kit::Entity<gpui_kit::component::input::InputState>,
+    cx: &gpui_kit::App,
+) -> bool {
+    let handle = state.read(cx).focus_handle(cx);
+    FOCUSED.with(|f| f.borrow().as_ref() == Some(&handle))
 }
 
 /// 기존 창마다 다른 입력 칸 초점 테두리 색 (`focus:border-…`). 공통 보라 테두리 대신 이 색을 쓴다.
@@ -372,8 +424,7 @@ impl FocusAccent for gpui_kit::component::input::Input {
         color: impl Into<gpui_kit::Hsla>,
         cx: &gpui_kit::App,
     ) -> Self {
-        let handle = state.read(cx).focus_handle(cx);
-        let focused = FOCUSED.with(|f| f.borrow().as_ref() == Some(&handle));
+        let focused = has_focus(state, cx);
         let input = self.focus_bordered(false);
         if focused {
             input.border_color(color.into())

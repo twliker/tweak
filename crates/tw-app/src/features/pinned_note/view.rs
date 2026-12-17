@@ -8,7 +8,7 @@ use tw_core::pinned_note::{NOTICE, font_sizes, length_text};
 
 use super::PinnedNoteView;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, icon, switch};
+use crate::widgets::{Select, colored_switch, icon};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, PinnedNoteView>;
@@ -77,9 +77,15 @@ fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                         .text_color(rgb(tw::SLATE_300))
                         .child("게임 화면에 고정")
                         .child(
-                            switch("enabled".into(), view.style.enabled, true)
-                                .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
-                                .test_support(),
+                            // 기존 `.ui-card` 안 토글은 켜면 회색(`--ui-feature: --ui-muted`)
+                            colored_switch(
+                                "enabled".into(),
+                                view.style.enabled,
+                                true,
+                                tw::SLATE_400,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
+                            .test_support(),
                         ),
                 ),
         )
@@ -160,9 +166,44 @@ fn preview(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .child(
                     div().flex_1().min_w_0().child(field(
                         "글자 색",
+                        // 기존 `.ui-color-input`: 칸 너비를 채운 34px 틀 안에 둥근 색 띠.
+                        // 고르기 창은 라이브러리 단추에 붙으므로 단추를 틀 아래에 숨기고 틀이 연다.
                         div()
                             .id("color")
-                            .child(ColorPicker::new(&view.color_picker))
+                            .relative()
+                            .w_full()
+                            .child(
+                                div()
+                                    .absolute()
+                                    .left_0()
+                                    .top_0()
+                                    .child(ColorPicker::new(&view.color_picker)),
+                            )
+                            .child({
+                                let state = view.color_picker.clone();
+                                div()
+                                    .id("color-face")
+                                    .relative()
+                                    .w_full()
+                                    .h(px(34.))
+                                    .p(px(4.))
+                                    .rounded(px(12.))
+                                    .border_1()
+                                    .border_color(alpha(tw::WHITE, 0.12))
+                                    // 카드 위 검정 40%를 불투명하게 (아래 숨긴 단추가 비치지 않게)
+                                    .bg(rgb(0x0d0f19))
+                                    .cursor_pointer()
+                                    .on_click(move |_, _, cx| {
+                                        state.update(cx, |s, cx| s.set_open(true, cx))
+                                    })
+                                    .child(
+                                        div()
+                                            .size_full()
+                                            .rounded(px(8.))
+                                            .bg(super::parse_color(&view.style.color)
+                                                .unwrap_or(rgb(0xffffff))),
+                                    )
+                            })
                             .test_support()
                             .into_any_element(),
                     )),
@@ -177,9 +218,14 @@ fn preview(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .text_color(rgb(tw::SLATE_300))
                 .child("배경 표시")
                 .child(
-                    switch("background".into(), view.style.background, true)
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_background(cx)))
-                        .test_support(),
+                    colored_switch(
+                        "background".into(),
+                        view.style.background,
+                        true,
+                        tw::SLATE_400,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_background(cx)))
+                    .test_support(),
                 ),
         );
     card_box()

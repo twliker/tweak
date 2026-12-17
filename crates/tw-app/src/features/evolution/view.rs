@@ -294,7 +294,15 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                                 .test_support(),
                         )
                         .child(
-                            button("reset-prices", "단가 초기화", false)
+                            // 기존 단추는 테두리·바탕 없는 11px 900 회색 글자
+                            div()
+                                .id("reset-prices")
+                                .cursor_pointer()
+                                .text_size(px(11.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(tw::SLATE_400))
+                                .hover(|s| s.text_color(rgb(tw::WHITE)))
+                                .child("단가 초기화")
                                 .on_click(
                                     cx.listener(|this, _, _, cx| {
                                         this.ask(Confirm::ResetPrices, cx)

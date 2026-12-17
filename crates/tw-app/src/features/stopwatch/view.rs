@@ -581,7 +581,12 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.begin_edit(id, window, cx)),
                         )
-                        .child(icon("pencil", 12., tw::SLATE_500))
+                        // 기존 `opacity-0 group-hover:opacity-100`: 줄에 올렸을 때만 보인다.
+                        .child(
+                            icon("pencil", 12., tw::SLATE_500)
+                                .text_color(transparent_black())
+                                .group_hover("record-row", |s| s.text_color(rgb(tw::SLATE_500))),
+                        )
                         .test_support(),
                 )
                 .into_any_element()
@@ -590,7 +595,8 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
     // 기록마다 같은 선택지가 있으므로 ID에 줄 번호를 넣는다.
     let mut series = Select::new(("series", index))
         .color(tw::INDIGO_500)
-        .height(26.);
+        .height(24.)
+        .compact();
     for (j, (key, label)) in SERIES.iter().enumerate() {
         let key: &'static str = key;
         series = series.option(
@@ -602,7 +608,8 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
     }
     let mut core = Select::new(("core", index))
         .color(tw::INDIGO_500)
-        .height(26.);
+        .height(24.)
+        .compact();
     for (j, (key, label)) in CORES.iter().enumerate() {
         let key: &'static str = key;
         core = core.option(
@@ -615,6 +622,7 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
     let open = view.details.contains(&id);
     let line = div()
         .id(("row", index))
+        .group("record-row")
         .flex()
         .py(px(8.))
         .text_size(px(12.))
@@ -623,6 +631,8 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
             cell(0)
                 .flex_col()
                 .items_start()
+                // 기존 `font-mono` (윈도 Chromium의 ui-monospace = Consolas)
+                .font_family("Consolas")
                 .child(div().text_color(rgb(tw::SLATE_400)).child(rec.date.clone()))
                 .child(
                     div()
@@ -639,7 +649,8 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
             cell(1).child(
                 div()
                     .id(("duration", index))
-                    .font_weight(FontWeight::BOLD)
+                    .font_family("Consolas")
+                    .font_weight(FontWeight::BLACK)
                     .text_color(rgb(tw::INDIGO_300))
                     .child(format_duration(rec.duration))
                     .test_support(),
@@ -652,7 +663,9 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
             cell(5).justify_end().child(
                 div()
                     .id(("coef", index))
+                    .font_family("Consolas")
                     .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_200))
                     .child(locale_fixed2(rec.coefficient))
                     .test_support(),
             ),

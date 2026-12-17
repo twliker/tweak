@@ -142,6 +142,25 @@ impl HudSlot {
     }
 }
 
+/// 기존 앱에서 가져온 HUD 위치(`xpWidgetPos`·`abandonedWidgetPos` 등 기기 설정)를 TWeak 위치로 옮긴다.
+/// TWeak는 HUD 위치를 `settings.json`의 위치로만 읽으므로, 옮기지 않으면 가져온 위치가 기본값으로 돌아간다.
+/// 이미 TWeak 위치가 있으면 그것을 지키고, 옮긴 옛 값은 지워 기본 위치로 되돌린 뒤 다시 살아나지 않게 한다.
+pub fn adopt_legacy_positions(cx: &mut App) {
+    for slot in &HUDS {
+        let Some(value) = DeviceSettings::get(cx, slot.key) else {
+            continue;
+        };
+        let kept =
+            AppSettings::try_get(cx).is_some_and(|s| s.positions.contains_key(slot.feature.0));
+        if let (false, Some(at)) = (kept, slot.read_legacy(&value)) {
+            AppSettings::update(cx, |s| {
+                s.positions.insert(slot.feature.0.to_string(), at);
+            });
+        }
+        let _ = DeviceSettings::set(cx, slot.key, None);
+    }
+}
+
 /// 기능 창에서 고치는 HUD 위치 (게임 창 왼쪽, 아래에서 떨어진 거리)
 pub fn hud_position(feature: crate::feature::FeatureId, cx: &App) -> (i32, i32) {
     let Some(slot) = HUDS.iter().find(|s| s.feature == feature) else {
@@ -360,4 +379,46 @@ pub fn write_file(path: &Path, text: &str) -> Result<(), String> {
         let _ = std::fs::remove_file(&temp);
     }
     result.map_err(|_| "파일을 처리하지 못했습니다. 파일과 저장 위치를 확인해 주세요.".to_string())
+}
+
+#[cfg(test)]
+mod adopt_tests {
+    use gpui_kit::TestAppContext;
+    use serde_json::json;
+
+    use super::*;
+    use crate::app_settings::memory::MemorySettings;
+
+    #[gpui_kit::test]
+    fn imported_hud_positions_move_into_settings_once(cx: &mut TestAppContext) {
+        let dir = std::env::temp_dir().join(format!("tw-adopt-pos-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        cx.update(|cx| {
+            AppSettings::init(Box::new(MemorySettings::default()), cx);
+            DeviceSettings::init(&dir, cx);
+            DeviceSettings::set(
+                cx,
+                "abandonedWidgetPos",
+                Some(json!({"left": 363, "bottom": 147})),
+            )
+            .unwrap();
+            DeviceSettings::set(cx, "xpWidgetPos", Some(json!({"left": 40, "bottom": 25})))
+                .unwrap();
+            // 이미 TWeak에서 옮긴 경험치 HUD 위치는 지킨다.
+            set_hud_position(xp_widget::ID, (90, 10), cx);
+            adopt_legacy_positions(cx);
+            assert_eq!(hud_position(abandoned_hud::ID, cx), (363, 147));
+            assert_eq!(hud_position(xp_widget::ID, cx), (90, 10));
+            assert!(DeviceSettings::get(cx, "abandonedWidgetPos").is_none());
+            assert!(DeviceSettings::get(cx, "xpWidgetPos").is_none());
+            // 기본 위치로 되돌린 뒤에는 옛 값이 다시 살아나지 않는다.
+            AppSettings::update(cx, |s| {
+                s.positions.remove(abandoned_hud::ID.0);
+            });
+            adopt_legacy_positions(cx);
+            assert_eq!(hud_position(abandoned_hud::ID, cx), (200, 63));
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

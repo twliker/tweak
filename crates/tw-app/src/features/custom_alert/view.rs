@@ -215,10 +215,7 @@ fn column(label: Div, body: impl IntoElement) -> Div {
 fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
     let (edit, draft) = view.form.clone()?;
     let when_input = match draft.kind {
-        Kind::Daily => column(
-            field_label("clock", "목표 시각 (HH:MM)"),
-            time_box(&view.time),
-        ),
+        Kind::Daily => column(field_label("clock", "목표 시각"), time_box(&view.time)),
         Kind::Hourly => column(field_label("clock", "매시 몇 분"), input_box(&view.minute)),
     };
     let volume = draft.volume;
@@ -681,7 +678,21 @@ pub fn render(view: &mut CustomAlertView, _: &mut Window, cx: &mut Cx) -> impl I
             cx.stop_propagation();
         }))
         .child(header(view, cx))
-        .children(crate::widgets::profile_context(cx, None, None, None))
+        // 기존 `extra()`: 추가·편집 칸이 열려 있으면 저장하지 않은 변경으로 보고 저장 단추를 띄운다.
+        .children(crate::widgets::profile_context_with(
+            cx,
+            None,
+            None,
+            view.form
+                .is_some()
+                .then_some(("저장하지 않은 변경이 있습니다.", false)),
+            view.form.is_some().then(|| {
+                crate::widgets::ui_button("profile-save", "변경 내용 저장")
+                    .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
+                    .test_support()
+                    .into_any_element()
+            }),
+        ))
         .when_some(message, |d, m| {
             d.child(
                 div()
