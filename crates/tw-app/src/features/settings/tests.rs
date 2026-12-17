@@ -162,6 +162,15 @@ fn go_to(
     false
 }
 
+/// "저장 및 적용"의 저장만 한다 (단추는 다 저장하면 창을 닫으므로).
+fn save_only(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>) -> bool {
+    cx.update_window(handle.into(), |root, window, cx| {
+        let view = root.downcast::<SettingsView>().unwrap();
+        view.update(cx, |v, cx| v.save_all(window, cx))
+    })
+    .unwrap()
+}
+
 fn click(cx: &mut TestAppContext, handle: WindowHandle<SettingsView>, ids: &[&str]) {
     cx.update_window(handle.into(), |root, window, cx| {
         let view = root.downcast::<SettingsView>().unwrap();
@@ -329,13 +338,13 @@ fn chat_log_folder_is_checked_before_saving(cx: &mut TestAppContext) {
     assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
     set(cx, s._dir.0.join("없는 폴더").display().to_string());
     assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Dirty);
-    click(cx, handle, &["settings-save"]);
+    save_only(cx, handle);
     assert!(message(cx, &view).unwrap().1, "없는 폴더는 오류");
     assert!(device(cx).get("chatLogPath").is_none());
 
     let folder = s._dir.0.display().to_string();
     set(cx, format!("  {folder}  "));
-    click(cx, handle, &["settings-save"]);
+    save_only(cx, handle);
     assert_eq!(device(cx)["chatLogPath"], json!(folder));
     assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
     assert!(!message(cx, &view).unwrap().1);
@@ -973,7 +982,7 @@ fn unbinds_hotkeys_and_sets_exit_reminder(cx: &mut TestAppContext) {
         });
     })
     .unwrap();
-    click(cx, handle, &["settings-save"]);
+    save_only(cx, handle);
     let d = device(cx);
     assert_eq!(d["gameExitReminderEnabled"], json!(true));
     assert_eq!(d["gameExitReminderMessage"], json!("거래게시판 확인!"));
@@ -985,7 +994,7 @@ fn unbinds_hotkeys_and_sets_exit_reminder(cx: &mut TestAppContext) {
         });
     })
     .unwrap();
-    click(cx, handle, &["settings-save"]);
+    save_only(cx, handle);
     assert!(!device(cx).contains_key("gameExitReminderMessage"));
 }
 
@@ -1881,7 +1890,7 @@ fn quick_slots_are_edited_and_saved_together(cx: &mut TestAppContext) {
     use crate::exit_guard::DraftHolder;
     let _s = setup(cx, "slots");
     let (handle, view) = open(cx);
-    let save = |cx: &mut TestAppContext| click(cx, handle, &["settings-save"]);
+    let save = |cx: &mut TestAppContext| save_only(cx, handle);
     let slots = view.read_with(cx, |v, _| v.slots.clone());
     let press = |cx: &mut TestAppContext, id: (&'static str, usize)| {
         cx.update_window(handle.into(), |_, window, cx| {
@@ -1994,4 +2003,41 @@ fn opening_right_after_a_profile_switch_settles(cx: &mut TestAppContext) {
         assert_eq!(v.current_profile().map(|p| p.id.clone()), Some(id))
     });
     assert!(notified.get() > 0);
+}
+
+/// "저장 및 적용" 단추는 다 저장하면 창을 닫고, 작성 중인 키워드가 있으면 막고 창을 둔다 (기존 `saveSettings`).
+#[gpui_kit::test]
+fn save_button_closes_and_guards_pending_entries(cx: &mut TestAppContext) {
+    let _s = setup(cx, "save-close");
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            let input = v.shout.read(cx).input.clone();
+            input.update(cx, |s, cx| s.set_value("보스", window, cx));
+        });
+    })
+    .unwrap();
+    click(cx, handle, &["settings-save"]);
+    let (text, error) = message(cx, &view).unwrap();
+    assert!(error);
+    assert!(text.starts_with("작성 중인 키워드나 탭을"));
+    assert!(cx.update(|cx| {
+        cx.windows()
+            .iter()
+            .any(|w| w.window_id() == handle.window_id())
+    }));
+    // 입력을 지우면 저장하고 창을 닫는다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            let input = v.shout.read(cx).input.clone();
+            input.update(cx, |s, cx| s.set_value("", window, cx));
+        });
+    })
+    .unwrap();
+    click(cx, handle, &["settings-save"]);
+    assert!(!cx.update(|cx| {
+        cx.windows()
+            .iter()
+            .any(|w| w.window_id() == handle.window_id())
+    }));
 }

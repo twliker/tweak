@@ -918,8 +918,41 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// "저장 및 적용": 적어 둔 칸(로그 폴더·홈 주소·종료 안내 문구·퀵슬롯)을 저장한다. 나머지는 바꿀 때 이미 저장했다.
-    pub fn save_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// "저장 및 적용" 단추 (기존 `saveSettings`): 다 저장하면 창을 닫는다.
+    pub fn save_and_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.save_all(window, cx) {
+            window.remove_window();
+        }
+    }
+
+    /// 위치 편집 중이면 저장을 잠근다 (기존 "위치 편집 중 · 저장 잠김").
+    pub fn save_locked(cx: &App) -> bool {
+        crate::hud_edit::editing(cx) || crate::notification_edit::wanted(cx)
+    }
+
+    /// 적어 둔 칸(로그 폴더·홈 주소·종료 안내 문구·퀵슬롯)을 저장한다. 나머지는 바꿀 때 이미 저장했다.
+    /// 위치 편집 중이거나 아직 더하지 않은 키워드·탭이 있으면 저장하지 않는다. 다 저장했으면 `true`.
+    pub fn save_all(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if Self::save_locked(cx) {
+            self.message = Some((
+                "위치 편집을 마친 뒤 위치 저장 및 종료를 눌러 주세요. 편집 중에는 저장 및 적용을 사용할 수 없습니다."
+                    .into(),
+                true,
+            ));
+            cx.notify();
+            return false;
+        }
+        let pending = !self.shout.read(cx).input.read(cx).value().trim().is_empty()
+            || self.chat_lists.read(cx).has_input(cx);
+        if pending {
+            self.message = Some((
+                "작성 중인 키워드나 탭을 먼저 추가하거나 입력을 지운 뒤 저장해 주세요. 작성 내용은 유지됩니다."
+                    .into(),
+                true,
+            ));
+            cx.notify();
+            return false;
+        }
         let mut notes: Vec<(SharedString, bool)> = Vec::new();
         if self.log_path_changed(cx) {
             self.save_log_path(cx);
@@ -940,14 +973,16 @@ impl SettingsView {
             });
         }
         // 실패한 것을 먼저 알린다.
-        let failed = notes.iter().position(|(_, error)| *error).unwrap_or(0);
+        let failed = notes.iter().position(|(_, error)| *error);
+        let ok = failed.is_none();
         self.message = Some(
             notes
                 .into_iter()
-                .nth(failed)
+                .nth(failed.unwrap_or(0))
                 .unwrap_or(("설정을 모두 저장했습니다.".into(), false)),
         );
         cx.notify();
+        ok
     }
 
     fn log_path_changed(&self, cx: &App) -> bool {

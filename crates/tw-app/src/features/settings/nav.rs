@@ -247,8 +247,12 @@ fn footer(cx: &mut Cx) -> impl IntoElement + use<> {
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::WHITE))
                 .cursor_pointer()
-                .child("저장 및 적용")
-                .on_click(cx.listener(|this, _, window, cx| this.save_all(window, cx)))
+                .child(if SettingsView::save_locked(cx) {
+                    "위치 편집 중 · 저장 잠김"
+                } else {
+                    "저장 및 적용"
+                })
+                .on_click(cx.listener(|this, _, window, cx| this.save_and_close(window, cx)))
                 .test_support(),
         )
         .child(

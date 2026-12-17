@@ -53,6 +53,7 @@ impl ChatListsEditor {
         [&self.filter_input, &self.tab_name]
             .iter()
             .any(|i| !i.read(cx).value().trim().is_empty())
+            || !self.draft_channels.is_empty()
     }
 
     pub fn new(window: &mut Window, cx: &mut Cx) -> Self {
