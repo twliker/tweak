@@ -216,7 +216,10 @@ pub static GROUPS: &[Group] = &[
             page(
                 "chat-reading",
                 "읽기 표시",
-                &[C(Card::ChatLook(LookPart::Reading))],
+                &[
+                    C(Card::ChatLook(LookPart::Reading)),
+                    F("사칭 의심 닉네임 강조 설정"),
+                ],
             ),
             page(
                 "chat-tabs",
@@ -226,7 +229,11 @@ pub static GROUPS: &[Group] = &[
             page(
                 "chat-filters",
                 "필터",
-                &[F("표시 필터"), C(Card::ChatLists(ListsPart::Filters))],
+                &[
+                    F("NPC / 몬스터 대사 필터 설정"),
+                    F("경험치 / 엘소(Elso) 습득 필터 설정"),
+                    C(Card::ChatLists(ListsPart::Filters)),
+                ],
             ),
         ],
     ),

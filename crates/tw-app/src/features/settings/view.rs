@@ -160,6 +160,20 @@ fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<A
     })
 }
 
+/// 채팅 쪽 끝의 "채팅 오버레이 설정 즉시 적용" (기존 `applyChatOverlaySettingsOnly`).
+/// 채팅 설정은 바꾸는 즉시 채팅 창에 반영되므로, 누르면 채팅 창을 다시 그리고 적용됐다고 알린다.
+fn chat_apply(cx: &mut Cx) -> impl IntoElement {
+    div().flex().justify_end().child(
+        button("chat-apply", "채팅 오버레이 설정 즉시 적용", true)
+            .on_click(cx.listener(|this, _, _, cx| {
+                crate::chat_board::ChatBoard::global(cx).update(cx, |_, cx| cx.notify());
+                this.message = Some(("오버레이에 즉시 적용되었습니다!".into(), false));
+                cx.notify();
+            }))
+            .test_support(),
+    )
+}
+
 pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
     let lit = view.flash.lit(window);
     if !view.flash.active() {
@@ -195,7 +209,8 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
         .p(px(if narrow { 24. } else { 40. }))
         .bg(alpha(0x0f121e, 0.98))
         .child(page_header(view, cx))
-        .children(blocks);
+        .children(blocks)
+        .when(page.id.starts_with("chat-"), |d| d.child(chat_apply(cx)));
 
     div()
         .id("settings")

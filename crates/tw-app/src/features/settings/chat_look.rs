@@ -264,13 +264,64 @@ fn color_row(label: &str, picker: &Entity<ColorPickerState>, color: &str) -> Div
         .flex()
         .items_center()
         .gap(px(8.))
-        .child(div().w(px(60.)).text_size(px(12.)).child(label.to_string()))
+        .child(
+            div()
+                .min_w(px(60.))
+                .text_size(px(12.))
+                .child(label.to_string()),
+        )
         .child(ColorPicker::new(picker))
         .child(
             div()
                 .text_size(px(12.))
                 .text_color(parse_color(color).unwrap_or(rgb(0xffffff)))
                 .child(color.to_string()),
+        )
+}
+
+/// 기존 "채팅의 에타 랭커 배지": 지금 프로필의 서버 랭킹과 채팅 닉네임을 대조한다.
+fn eta_ranker_card(cx: &mut Cx) -> Div {
+    use crate::commands::{self, Command};
+    let server = crate::widgets::active_profile_label(cx).map(|(_, server)| server);
+    card()
+        .child(heading("채팅의 에타 랭커 배지"))
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(4.))
+                .text_size(px(12.))
+                .text_color(rgb(tw::SLATE_400))
+                .child("조회 서버")
+                .child(
+                    div()
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_200))
+                        .child(server.unwrap_or("서버를 선택해 주세요 (필수)")),
+                )
+                .child("· 이 서버의 랭킹과 채팅 닉네임을 대조해 배지를 표시합니다."),
+        )
+        .child(
+            div()
+                .flex()
+                .gap(px(8.))
+                .child(
+                    button("eta-ranking-open", "에타 랭킹 열기", false)
+                        .on_click(|_, _, cx| {
+                            commands::run(
+                                Command::OpenFeature(crate::features::eta_ranking::ID),
+                                cx,
+                            )
+                        })
+                        .test_support(),
+                )
+                .child(
+                    button("eta-server-change", "프로필에서 서버 변경", false)
+                        .on_click(|_, _, cx| {
+                            commands::run(Command::OpenFeature(crate::features::profiles::ID), cx)
+                        })
+                        .test_support(),
+                ),
         )
 }
 
@@ -445,14 +496,34 @@ impl Render for ChatLookEditor {
             .gap(px(6.))
             .children((0..5).map(|i| {
                 color_row(
-                    COLOR_CHANNELS[i].1,
+                    &format!("{} 닉네임", COLOR_CHANNELS[i].1),
                     &self.nickname_pickers[i],
                     &look.nickname_colors[i],
                 )
             }));
-        let eta_colors = div().flex().flex_col().gap(px(6.)).children(
-            (0..5).map(|i| color_row(ETA_RANGES[i], &self.eta_pickers[i], &look.eta_colors[i])),
-        );
+        // 기존처럼 색 옆에 "에타 1·21·41·61·81" 예시를 그 색으로 보인다.
+        let eta_colors = div()
+            .flex()
+            .flex_col()
+            .gap(px(6.))
+            .children((0..5).map(|i| {
+                let color = &look.eta_colors[i];
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .child(div().w(px(60.)).text_size(px(12.)).child(ETA_RANGES[i]))
+                    .child(ColorPicker::new(&self.eta_pickers[i]))
+                    .child(
+                        div()
+                            .px(px(6.))
+                            .rounded(px(4.))
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(parse_color(color).unwrap_or(rgb(0xffffff)))
+                            .child(format!("에타 {}", [1, 21, 41, 61, 81][i])),
+                    )
+            }));
 
         let toggle_row =
             |id: &'static str, label: &'static str, key: &'static str, on: bool, cx: &mut Cx| {
@@ -473,7 +544,7 @@ impl Render for ChatLookEditor {
             LookPart::Windows => body
                 .child(
                 card()
-                    .child(heading("채팅 창"))
+                    .child(heading("인게임 채팅 오버레이 및 에타 연동"))
                     .child(switches)
                     .child(note("보조 창은 메인 채팅 창을 사용할 때 표시합니다. 마우스 통과(Ctrl+Shift+T) 상태도 다음 실행 때 그대로 유지됩니다.")),
             )
@@ -503,7 +574,7 @@ impl Render for ChatLookEditor {
                                     .test_support(),
                             ),
                     )
-                    .child(note("추가한 글꼴(TTF·OTF·TTC, 20MB 이하)은 이 PC에 보관되며, 다른 PC에 없으면 기본 글꼴로 표시됩니다."))
+                    .child(note("추가한 글꼴은 창별로 선택한 뒤 설정을 저장하세요. 파일은 이 PC에 보관되며, 다른 PC에 없으면 기본 글꼴로 표시됩니다."))
                     .when_some(self.message.clone(), |d, (text, error)| {
                         d.child(
                             div()
@@ -519,18 +590,18 @@ impl Render for ChatLookEditor {
                 .child(card().child(heading("채널별 글씨색 설정")).child(text_colors))
                 .child(
                 card()
-                    .child(heading("닉네임 색상"))
+                    .child(heading("닉네임 글씨색 설정"))
                     .child(
                         div()
                             .flex()
                             .gap(px(6.))
                             .child(
-                                button("nickname-same", "채널 색과 같게", !look.nickname_custom)
+                                button("nickname-same", "채팅 글씨색과 동일", !look.nickname_custom)
                                     .on_click(cx.listener(|this, _, _, cx| this.set_nickname_custom(false, cx)))
                                     .test_support(),
                             )
                             .child(
-                                button("nickname-custom", "따로 지정", look.nickname_custom)
+                                button("nickname-custom", "직접 지정", look.nickname_custom)
                                     .on_click(cx.listener(|this, _, _, cx| this.set_nickname_custom(true, cx)))
                                     .test_support(),
                             ),
@@ -546,7 +617,7 @@ impl Render for ChatLookEditor {
                 .child(
                 card()
                     .child(toggle_row("chat-compact", "채팅 간단 표시", COMPACT_KEY, look.compact, cx))
-                    .child(note("시간과 에타 배지를 접어 본문을 넓게 봅니다. 채널·주의·메모 표시는 유지되며, 접힌 정보는 메시지 위에 마우스를 올려 확인합니다."))
+                    .child(note("시간과 에타 배지를 접어 본문을 넓게 봅니다. 채널·주의·메모 표시는 유지됩니다. 메인·보조·집중 채팅에 적용되며, 접힌 정보는 메시지 위에 마우스를 올려 확인합니다."))
                     .child(
                         div()
                             .p(px(8.))
@@ -564,7 +635,8 @@ impl Render for ChatLookEditor {
                 card()
                     .child(toggle_row("chat-notes-compact", "닉네임 메모 간단 표시", NOTES_COMPACT_KEY, look.notes_compact, cx))
                     .child(note("채팅에서 메모 본문 대신 ‘메모’ 배지만 표시합니다. 닉네임을 우클릭하면 정보·메모 창이 열립니다.")),
-            ),
+            )
+                .child(eta_ranker_card(cx)),
         }
     }
 }

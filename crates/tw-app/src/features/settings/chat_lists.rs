@@ -388,7 +388,7 @@ impl Render for ChatListsEditor {
                 .child(
                 card()
                     .child(heading("사용자 정의(커스텀) 탭 관리"))
-                    .child(note("선택한 채널들을 하나의 새 탭으로 묶습니다. 탭 이름을 입력하고 ‘탭 추가’를 눌러 주세요."))
+                    .child(note("선택한 채널들을 하나의 새 탭으로 묶습니다. 탭 이름을 입력하고 반드시 ‘탭 추가’를 눌러 주세요."))
                     .child(
                         div()
                             .flex()
@@ -400,6 +400,7 @@ impl Render for ChatListsEditor {
                                     .test_support(),
                             ),
                     )
+                    .child(note("이름과 채널을 선택한 뒤 탭 추가를 눌러야 등록됩니다. 작성 중인 내용은 즉시 적용 버튼만 눌러도 사라지지 않습니다."))
                     .child(note("포함할 채널 선택:"))
                     .child(draft_row)
                     .when(with_system, |d| {
@@ -431,7 +432,8 @@ impl Render for ChatListsEditor {
                     } else {
                         div().flex().flex_wrap().gap(px(6.)).children(filter_list)
                     })
-                    .child(note("일반 문구는 최소 5글자 이상, 정규식은 /패턴/i 형태로 등록할 수 있습니다. (예: /남은 공격 횟수/, /\\[엘소\\s*\\d+\\]/i) 채팅 종류 구분 없이 모든 채팅에 적용됩니다.")),
+                    .child(note("* 부분 일치 / 정규식(Regex) 지원: 일반 문구는 최소 5글자 이상, 정규식은 /패턴/i 형태로 등록할 수 있습니다. (예: /남은 공격 횟수/, /\\[엘소\\s*\\d+\\]/i)"))
+                    .child(note("* 일반·시스템·클럽 등 채팅 종류 구분 없이 등록된 문구/정규식에 매칭되는 모든 채팅에 적용됩니다.")),
             ),
         };
         body.when_some(self.message.clone(), |d, (text, error)| {

@@ -709,15 +709,15 @@ pub const FIELDS: &[Field] = &[
         "",
     ),
     toggle(
-        "표시 필터",
+        "NPC / 몬스터 대사 필터 설정",
         "chatOverlayShowNpcChat",
         Device,
         true,
         "채팅 오버레이에 NPC 및 몬스터 대사 표시",
-        "",
+        "* 필터 대상: 데스포이나, 신조, 키시니크, 에레오스, 로카고스, 마티아, 티로로스, 라이코스, 체리아, 실반, 샐리온, 실라이론, 샐레아나, 루미너스, 크라모르 및 공백이 포함된 보스/기믹 몬스터 대사",
     ),
     toggle(
-        "표시 필터",
+        "경험치 / 엘소(Elso) 습득 필터 설정",
         "chatOverlayShowXpGain",
         Device,
         false,
@@ -725,7 +725,7 @@ pub const FIELDS: &[Field] = &[
         "채팅 오버레이의 전체 및 시스템 탭에 경험치 획득 정보 로그를 실시간으로 출력합니다.",
     ),
     toggle(
-        "표시 필터",
+        "경험치 / 엘소(Elso) 습득 필터 설정",
         "chatOverlayShowElsoGain",
         Device,
         false,
@@ -733,7 +733,7 @@ pub const FIELDS: &[Field] = &[
         "채팅 오버레이의 전체 및 시스템 탭에 엘소(귀속 재화) 획득 정보 로그를 실시간으로 출력합니다.",
     ),
     toggle(
-        "표시 필터",
+        "사칭 의심 닉네임 강조 설정",
         "chatOverlayHighlightScamNicknames",
         Device,
         true,
