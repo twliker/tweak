@@ -368,7 +368,8 @@ fn test_cases_use_mock_verdicts_and_alert_once(cx: &mut TestAppContext) {
         board(cx, |b| b.sessions.active[0].last_verdict),
         Verdict::Scam
     );
-    assert_eq!(toasts(cx), [SCAM_LABEL]);
+    // 이름표 카드와 판정 카드 (기존 `sendAlert` + `scam-alert`)
+    assert_eq!(toasts(cx), [SCAM_LABEL, tw_core::alert_toast::SCAM_TITLE]);
     assert_eq!(s.sounds.0.borrow().len(), 1);
     assert!(s.sounds.0.borrow()[0].ends_with("orb.mp3"));
     assert!(has(cx, h, ("result", 0usize)));
@@ -397,7 +398,11 @@ fn test_cases_use_mock_verdicts_and_alert_once(cx: &mut TestAppContext) {
     let now = recording::now_ms();
     tick(cx, now + 1_000);
     tick(cx, now + 1_000 + DEBOUNCE_MS);
-    assert_eq!(toasts(cx).last().unwrap(), SUSPICIOUS_LABEL);
+    let shown = toasts(cx);
+    assert_eq!(
+        &shown[shown.len() - 2..],
+        [SUSPICIOUS_LABEL, tw_core::alert_toast::SUSPICIOUS_TITLE]
+    );
     // 앞 소리가 끝난 뒤 차례로 울린다
     cx.update(|cx| {
         let t = recording::now_ms();
@@ -458,7 +463,10 @@ fn ai_answers_are_parsed_and_failures_retry(cx: &mut TestAppContext) {
         (a.verdict, a.detected_types.as_str(), a.guidance.as_str()),
         (Verdict::Suspicious, "저레벨", "레벨 확인")
     );
-    assert_eq!(toasts(cx), [SUSPICIOUS_LABEL]);
+    assert_eq!(
+        toasts(cx),
+        [SUSPICIOUS_LABEL, tw_core::alert_toast::SUSPICIOUS_TITLE]
+    );
     // 받은 판정 글을 그대로 흘려 보였고, 끝나면 커서 없이 남는다.
     let path = chat.to_string_lossy().to_string();
     assert_eq!(

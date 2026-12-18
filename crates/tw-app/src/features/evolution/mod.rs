@@ -126,6 +126,8 @@ pub struct EvolutionView {
     pub extras: Vec<(&'static str, Entity<InputState>)>,
     pub eclipse_inputs: BTreeMap<EclipseField, Entity<InputState>>,
     pub base_type: BaseType,
+    /// 구매 비용 칸 안내를 맞춘 베이스 방식
+    base_placeholder: Option<BaseType>,
     pub seal_method: SealMethod,
     pub records: Vec<HistoryRecord>,
     pub title: Entity<InputState>,
@@ -219,6 +221,7 @@ impl EvolutionView {
             extras,
             eclipse_inputs,
             base_type: BaseType::DirectEvolution,
+            base_placeholder: None,
             seal_method: SealMethod::SelfMade,
             records: Vec::new(),
             title,
@@ -389,6 +392,22 @@ impl EvolutionView {
         self.base_type = base;
         self.save_draft(cx);
         cx.notify();
+    }
+
+    /// 구매 비용 칸 안내 (기존: 어비스 장비면 "어비스 장비 구매 비용(만원)", 아니면 "가짜 무구 구매 비용(만원)")
+    fn sync_base_placeholder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.base_placeholder == Some(self.base_type) {
+            return;
+        }
+        self.base_placeholder = Some(self.base_type);
+        let text = if self.base_type == BaseType::AbyssEquipment {
+            "어비스 장비 구매 비용(만원)"
+        } else {
+            "가짜 무구 구매 비용(만원)"
+        };
+        if let Some(input) = self.eclipse_inputs.get(&EclipseField::BaseCost) {
+            input.update(cx, |s, cx| s.set_placeholder(text, window, cx));
+        }
     }
 
     pub fn set_seal_method(&mut self, method: SealMethod, cx: &mut Context<Self>) {
@@ -748,6 +767,7 @@ impl EvolutionView {
 
 impl Render for EvolutionView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_base_placeholder(window, cx);
         view::render(self, window, cx)
     }
 }

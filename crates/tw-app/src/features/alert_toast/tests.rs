@@ -272,6 +272,21 @@ fn side_toasts_merge_close_and_expire(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn scam_card_shows_reason_and_closes(cx: &mut TestAppContext) {
+    let _s = setup(cx, false);
+    let a = show(cx, Request::scam(true, "선입금 요구\n둘째 줄", ""));
+    // 같은 판정 카드도 합치지 않는다
+    let b = show(cx, Request::scam(true, "선입금 요구", ""));
+    assert_ne!(a, b);
+    sync(cx);
+    let h = window(cx);
+    assert!(has(cx, h, ("toast-scam-reason", a)));
+    assert!(!has(cx, h, ("toast-record", a)));
+    click(cx, h, ("toast-close", a));
+    assert!(!has(cx, h, ("toast-close", a)));
+}
+
+#[gpui_kit::test]
 fn overlay_spot_is_read_only(cx: &mut TestAppContext) {
     // 임시 폴더가 테스트 끝까지 살아 있어야 한다 (바로 버리면 지운 뒤 다시 써서 남는다).
     let _s = setup(cx, false);

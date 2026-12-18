@@ -365,7 +365,8 @@ impl ChecklistView {
         match &result {
             Ok(_) => {
                 self.failed = None;
-                self.status = Some(("저장했습니다.".into(), true));
+                // 기존 `report('저장했습니다.')`: 성공 강조 없이 보통 글
+                self.status = Some(("저장했습니다.".into(), false));
                 if let Some(f) = feedback {
                     self.last_feedback = Some(f);
                     crate::alert_sound::play_feedback(

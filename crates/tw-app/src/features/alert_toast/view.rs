@@ -47,7 +47,14 @@ impl ToastView {
 pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
     let id = t.id as usize;
     let boss = t.request.is_real_boss();
-    let look = if t.request.login {
+    // 사기 판정 카드: 위험 `text-red-400`, 의심 `text-yellow-400`
+    let scam = t.request.scam.clone();
+    let scam_color = scam
+        .as_ref()
+        .map(|c| if c.danger { 0xf87171 } else { 0xfacc15 });
+    let look = if let Some(c) = scam_color {
+        ("shield-alert", c)
+    } else if t.request.login {
         ("circle-alert", LOGIN_COLOR)
     } else if boss {
         ("skull", BOSS_COLOR)
@@ -78,7 +85,7 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
                         .gap_1()
                         .text_size(px(13.))
                         .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(0xe2e8f0))
+                        .text_color(rgb(scam_color.unwrap_or(0xe2e8f0)))
                         .child(name)
                         .when_some(before, |el, b| {
                             el.child(
@@ -215,8 +222,41 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
                 )
             })
     });
+    // 기존 판정 카드: 이유(두 줄까지)와 아래 줄 참고용 안내
+    let scam_body = scam.map(|c| {
+        div()
+            .flex()
+            .flex_col()
+            .when(!c.reason.is_empty(), |d| {
+                d.child(
+                    div()
+                        .id(("toast-scam-reason", id))
+                        .pl(px(26.))
+                        .mt_1()
+                        .text_xs()
+                        .line_height(relative(1.375))
+                        .text_color(rgb(0x94a3b8))
+                        .line_clamp(2)
+                        .child(c.reason.clone())
+                        .test_support(),
+                )
+            })
+            .child(
+                div()
+                    .mt_2()
+                    .pt_2()
+                    .border_t_1()
+                    .border_color(rgba(0x334155, 0.5))
+                    .text_xs()
+                    .italic()
+                    .text_color(rgb(0x64748b))
+                    .child(tw_core::alert_toast::SCAM_DISCLAIMER),
+            )
+    });
     div()
         .id(("toast", id))
+        .relative()
+        .overflow_hidden()
         .w(px(300.))
         .px(px(14.))
         .py_3()
@@ -232,7 +272,20 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
             0.3,
         ))
         .shadow_lg()
+        // 기존 `borderLeft: 3px solid` (위험 #ef4444, 의심 #f59e0b)
+        .when_some(t.request.scam.as_ref().map(|c| c.danger), |d, danger| {
+            d.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(3.))
+                    .bg(rgb(if danger { 0xef4444 } else { 0xf59e0b })),
+            )
+        })
         .child(heading)
+        .children(scam_body)
         .children(login)
         .when_some(record, |el, r| el.child(r))
         .when_some(t.repeat_text(), |el, text| {

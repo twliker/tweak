@@ -204,7 +204,7 @@ pub fn render(
                 .test_support(),
         )
         .child(
-            head_button("btn-profiles", "users", "캐릭터 관리", true)
+            head_button("btn-profiles", "users", "프로필 관리", true)
                 .on_click(cx.listener(|_, _, _, cx| {
                     crate::commands::run(
                         crate::commands::Command::ToggleFeature(crate::features::profiles::ID),
@@ -300,7 +300,10 @@ pub fn render(
                     div()
                         .id("profile-status")
                         .max_w(px(200.))
-                        .text_color(rgb(if ok { tw::EMERALD_400 } else { tw::AMBER_300 }))
+                        // 기존 `#checklist-profile-status`: 보통 `text-slate-200`,
+                        // 성공(`data-save-state="success"`)이면 #86efac 굵게
+                        .text_color(rgb(if ok { 0x86efac } else { tw::SLATE_200 }))
+                        .when(ok, |d| d.font_weight(FontWeight::EXTRA_BOLD))
                         .child(text)
                         .test_support(),
                 )

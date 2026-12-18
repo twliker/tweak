@@ -795,6 +795,17 @@ fn summary(view: &LuminaView, cx: &mut Cx) -> Div {
                     })
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| this.select_route(i, cx)))
+                    // 기존 title: "N순위: 점수점 / N개 노드 / 시간"
+                    .tip({
+                        let r = &view.routes[i];
+                        format!(
+                            "{}순위: {}점 / {}개 노드 / {}",
+                            i + 1,
+                            locale(r.score as f64),
+                            r.node_count(),
+                            core::clear_time_text(r.clear_sec)
+                        )
+                    })
                     .test_support(),
             );
         }

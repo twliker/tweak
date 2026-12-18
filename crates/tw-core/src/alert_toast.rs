@@ -9,6 +9,8 @@
 //! - Google 로그인이 끊기면 "Google 로그인이 필요합니다"를 30초 띄운다. 사이드바 쪽에서는 "동기화 설정 열기" 단추가 있다.
 //! - 일지 기록은 `[이름] HH:MM 스폰 처치 완료`를 출현 시각(없으면 지금 시각)으로 남긴다. 이미 있으면 "이미 기록됨!".
 //!   기록하면 1초, 이미 있으면 1.5초 뒤 닫힌다. 실패하면 "기록 실패 · 다시 시도"와 안내를 보인다.
+//! - 사기 판정 카드(기존 `scam-alert` → `getScamToastPresentation`): 방패 아이콘과 "🚨 사기 위험 감지!"/
+//!   "⚠️ 사기 의심 감지", 판정 이유 첫 줄(없으면 탐지 유형), 참고용 안내. 30초 뒤 닫히고 같은 카드끼리 합치지 않는다.
 
 use crate::field_boss::kill_content;
 
@@ -49,6 +51,21 @@ pub const FAILED_HINT: &str = "저장하지 못했습니다. 대상 프로필을
 /// 들어 보기 토스트 문구 (보스 들어 보기는 보스 이름)
 pub const PREVIEW_LABEL: &str = "미리보기";
 
+pub const SCAM_TITLE: &str = "🚨 사기 위험 감지!";
+pub const SUSPICIOUS_TITLE: &str = "⚠️ 사기 의심 감지";
+pub const SCAM_DISCLAIMER: &str =
+    "※ AI 판정은 참고용. 100% 안전 보장 불가. 에타 레벨·교환창 아이템을 직접 확인하세요.";
+const SCAM_MS: i64 = 30_000;
+
+/// 사기 판정 카드 내용
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ScamCard {
+    /// 위험(빨강)인지, 의심(노랑)인지
+    pub danger: bool,
+    /// 판정 이유 첫 줄 (없으면 탐지 유형, 그것도 없으면 빈 글)
+    pub reason: String,
+}
+
 /// 토스트를 띄울 알림
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Request {
@@ -63,6 +80,8 @@ pub struct Request {
     pub already_recorded: bool,
     /// Google에 다시 로그인하라는 안내
     pub login: bool,
+    /// 사기 판정 카드
+    pub scam: Option<ScamCard>,
 }
 
 impl Request {
@@ -71,6 +90,22 @@ impl Request {
         Self {
             label: label.into(),
             custom: true,
+            ..Default::default()
+        }
+    }
+
+    /// 사기 판정 카드 (`getScamToastPresentation`)
+    pub fn scam(danger: bool, reason: &str, detected_types: &str) -> Self {
+        let first = reason.split('\n').next().unwrap_or("").trim();
+        let reason = if first.is_empty() {
+            detected_types.to_string()
+        } else {
+            first.to_string()
+        };
+        Self {
+            label: if danger { SCAM_TITLE } else { SUSPICIOUS_TITLE }.to_string(),
+            custom: true,
+            scam: Some(ScamCard { danger, reason }),
             ..Default::default()
         }
     }
@@ -92,6 +127,7 @@ impl Request {
             offset: Some(offset),
             already_recorded,
             login: false,
+            scam: None,
         }
     }
 
@@ -127,6 +163,8 @@ impl Request {
     pub fn duration_ms(&self) -> i64 {
         if self.login {
             LOGIN_MS
+        } else if self.scam.is_some() {
+            SCAM_MS
         } else if !self.is_real_boss() {
             CUSTOM_MS
         } else if self.offset.unwrap_or(0) == 0 {
@@ -242,11 +280,10 @@ impl Toasts {
     /// 새 알림. 같은 알림이 떠 있으면 횟수만 늘리고 그 토스트 번호를 돌려준다.
     pub fn push(&mut self, request: Request, now: i64) -> u64 {
         let key = request.repeat_key();
-        if let Some(t) = self
-            .items
-            .iter_mut()
-            .find(|t| t.leaving.is_none() && t.request.repeat_key() == key)
-        {
+        // 사기 판정 카드는 따로 띄운다 (기존 `onScamAlert`는 합치지 않는다).
+        if let Some(t) = self.items.iter_mut().find(|t| {
+            request.scam.is_none() && t.leaving.is_none() && t.request.repeat_key() == key
+        }) {
             t.count += 1;
             return t.id;
         }
@@ -397,6 +434,27 @@ mod tests {
                 "[혼란한 대지] 09:05 스폰 처치 완료".into()
             )
         );
+    }
+
+    #[test]
+    fn scam_card_uses_first_reason_line_and_never_merges() {
+        let r = Request::scam(true, "  교환 유도\n둘째 줄", "사칭");
+        assert_eq!(r.label, SCAM_TITLE);
+        assert_eq!(
+            r.scam,
+            Some(ScamCard {
+                danger: true,
+                reason: "교환 유도".into()
+            })
+        );
+        assert_eq!(r.duration_ms(), 30_000);
+        let r2 = Request::scam(false, "", "선입금 요구");
+        assert_eq!(r2.label, SUSPICIOUS_TITLE);
+        assert_eq!(r2.scam.as_ref().unwrap().reason, "선입금 요구");
+        let mut list = Toasts::default();
+        let a = list.push(r.clone(), 0);
+        let b = list.push(r, 0);
+        assert_ne!(a, b);
     }
 
     #[test]

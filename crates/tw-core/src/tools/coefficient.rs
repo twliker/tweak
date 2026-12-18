@@ -562,6 +562,8 @@ pub struct Output {
     pub core: String,
     /// 도핑을 고르지 않았으면 비어 있다
     pub buff_lines: Vec<BuffLine>,
+    /// 고른 도핑 수 (상세보너스 머리의 "N종")
+    pub buff_count: usize,
     pub guide: Vec<GuideLine>,
 }
 
@@ -734,6 +736,7 @@ pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
             "—".into()
         },
         buff_lines,
+        buff_count: buffs.count,
         guide,
     }
 }

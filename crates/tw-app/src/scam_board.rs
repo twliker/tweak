@@ -355,7 +355,7 @@ pub fn analyze(path: &str, close: bool, now: i64, cx: &mut App) {
         Gone,
         Busy,
         Close,
-        Done(Option<Verdict>),
+        Done(Option<scam::Analysis>),
         Ask(String, usize),
     }
     let step = board.update(cx, |b, cx| {
@@ -386,7 +386,7 @@ pub fn analyze(path: &str, close: bool, now: i64, cx: &mut App) {
                 s.begin_analysis(now);
                 let analysis = scam::mock_analysis(&s.messages);
                 let alert = s.finish(analysis.verdict);
-                let verdict = analysis.verdict;
+                let verdict = alert.then(|| analysis.clone());
                 b.results.push_front(AnalysisRecord {
                     path: path.to_string(),
                     analyzed_at: now,
@@ -396,7 +396,7 @@ pub fn analyze(path: &str, close: bool, now: i64, cx: &mut App) {
                 if close {
                     b.close_after.insert(path.to_string());
                 }
-                Step::Done(alert.then_some(verdict))
+                Step::Done(verdict)
             }
             Mode::Llm => {
                 let saved = s.begin_analysis(now);
@@ -412,8 +412,8 @@ pub fn analyze(path: &str, close: bool, now: i64, cx: &mut App) {
         Step::Gone | Step::Busy => {}
         Step::Close => close_session(path, now, cx),
         Step::Done(verdict) => {
-            if let Some(v) = verdict {
-                alert(v, cx);
+            if let Some(a) = verdict {
+                alert(&a, cx);
             }
             finish_close(path, now, cx);
         }
@@ -448,14 +448,14 @@ pub fn analyze(path: &str, close: bool, now: i64, cx: &mut App) {
                             Ok(raw) => {
                                 let analysis = scam::parse_response(&raw);
                                 let alert = s.finish(analysis.verdict);
-                                let verdict = analysis.verdict;
+                                let verdict = alert.then(|| analysis.clone());
                                 b.results.push_front(AnalysisRecord {
                                     path: path.clone(),
                                     analyzed_at: now,
                                     analysis,
                                 });
                                 b.results.truncate(MAX_RESULTS);
-                                alert.then_some(verdict)
+                                verdict
                             }
                             Err(e) => {
                                 eprintln!("[SCAM] 분석 실패: {e}");
@@ -465,8 +465,8 @@ pub fn analyze(path: &str, close: bool, now: i64, cx: &mut App) {
                         }
                     })
                     .flatten();
-                    if let Some(v) = alert_verdict {
-                        alert(v, cx);
+                    if let Some(a) = alert_verdict {
+                        alert(&a, cx);
                     }
                     finish_close(&path, now, cx);
                 });
@@ -515,10 +515,19 @@ fn finish_close(path: &str, now: i64, cx: &mut App) {
     }
 }
 
-fn alert(verdict: Verdict, cx: &mut App) {
+/// 기존 `sendAlert`: 소리와 이름표 카드, 그리고 `scam-alert` 판정 카드(이유·참고용 안내)를 띄운다.
+fn alert(analysis: &scam::Analysis, cx: &mut App) {
     let sound = alert_sound(cx);
     crate::alert_sound::play(&sound, ALERT_VOLUME, cx);
-    crate::alert_toast::show(Request::message(verdict.alert_label()), cx);
+    crate::alert_toast::show(Request::message(analysis.verdict.alert_label()), cx);
+    crate::alert_toast::show(
+        Request::scam(
+            analysis.verdict == Verdict::Scam,
+            &analysis.reason,
+            &analysis.detected_types,
+        ),
+        cx,
+    );
 }
 
 /// 세션을 닫는다 (대기열이면 빼기만). 자리가 나면 대기 세션을 연다.

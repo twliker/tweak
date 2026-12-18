@@ -194,7 +194,7 @@ fn shows_sections_and_checks_items(cx: &mut TestAppContext) {
     .unwrap();
     view.read_with(cx, |v, _| {
         assert_eq!(v.last_feedback, Some(Feedback::Tick));
-        assert_eq!(v.status, Some(("저장했습니다.".into(), true)));
+        assert_eq!(v.status, Some(("저장했습니다.".into(), false)));
         assert!(v.items.iter().find(|i| i.id == "d1").unwrap().completed);
     });
     // 마지막 일일 숙제는 완료음
@@ -288,7 +288,7 @@ fn collapse_search_and_errors(cx: &mut TestAppContext) {
         vec![ChecklistAction::ToggleItem { id: "w1".into() }]
     );
     view.read_with(cx, |v, _| {
-        assert_eq!(v.status, Some(("저장했습니다.".into(), true)))
+        assert_eq!(v.status, Some(("저장했습니다.".into(), false)))
     });
 }
 

@@ -236,7 +236,34 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
             .border_color(alpha(tw::PURPLE_500, 0.3))
             .flex()
             .flex_col()
-            .gap(px(2.));
+            .gap(px(2.))
+            // 기존 머리: "도핑 상세보너스" + 보라 "N종"
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .mb(px(4.))
+                    .pb(px(4.))
+                    .border_b_1()
+                    .border_color(alpha(tw::PURPLE_500, 0.2))
+                    .child(
+                        div()
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(tw::PURPLE_200))
+                            .child("도핑 상세보너스"),
+                    )
+                    .child(
+                        div()
+                            .px(px(6.))
+                            .rounded(px(4.))
+                            .bg(alpha(tw::PURPLE_500, 0.3))
+                            .text_size(px(9.))
+                            .text_color(rgb(tw::PURPLE_100))
+                            .child(format!("{}종", out.buff_count)),
+                    ),
+            );
         for l in &out.buff_lines {
             d = d.child(
                 div()
