@@ -33,6 +33,8 @@ pub struct LauncherBoard {
     pub flyout: Option<&'static str>,
     /// 마우스가 아이콘·메뉴 창을 벗어난 때
     left_at: Option<Instant>,
+    /// 실제 커서가 실행 창·메뉴 창 밖으로 나간 때 ([`LauncherBoard::watch_pointer`])
+    outside_since: Option<Instant>,
     /// 사이드바에서 마우스를 올린 줄과 안내 문구
     pub hint: Option<(usize, String)>,
     /// 사이드바 크기가 바뀌어 창을 다시 만들어야 함
@@ -90,9 +92,27 @@ impl LauncherBoard {
             .is_some_and(|t| now.duration_since(t) >= FLYOUT_GRACE)
     }
 
+    /// 실제 커서 위치로 한 번 더 확인한다. 마우스를 빠르게 움직여 창을 벗어나면 "나갔다" 신호가
+    /// 빠질 수 있어, 메뉴 창이나 이름 안내가 떠 있는데 커서가 실행 창·메뉴 창 밖에
+    /// [`FLYOUT_GRACE`] 넘게 있으면 둘 다 닫는다. 닫았으면 true.
+    pub fn watch_pointer(&mut self, inside: bool, now: Instant) -> bool {
+        if inside || (self.flyout.is_none() && self.hint.is_none()) {
+            self.outside_since = None;
+            return false;
+        }
+        let since = *self.outside_since.get_or_insert(now);
+        if now.duration_since(since) < FLYOUT_GRACE {
+            return false;
+        }
+        self.close_flyout();
+        self.hint = None;
+        true
+    }
+
     pub fn close_flyout(&mut self) {
         self.flyout = None;
         self.left_at = None;
+        self.outside_since = None;
     }
 
     pub fn toggle_sidebar(&mut self) {
@@ -163,6 +183,18 @@ impl LauncherBoard {
     pub fn try_global(cx: &App) -> Option<Entity<LauncherBoard>> {
         cx.try_global::<LauncherBoardHandle>().map(|h| h.0.clone())
     }
+}
+
+/// 실제 커서 위치로 메뉴 창·이름 안내를 정리한다 (매 프레임, [`LauncherBoard::watch_pointer`]).
+pub fn watch_pointer(inside: bool, cx: &mut App) {
+    let Some(board) = LauncherBoard::try_global(cx) else {
+        return;
+    };
+    board.update(cx, |b, cx| {
+        if b.watch_pointer(inside, Instant::now()) {
+            cx.notify();
+        }
+    });
 }
 
 /// 동기화 상태 표시를 바꾼다. 칸이 생기거나 없어지면 크기가 달라지므로 열려 있는 실행 창을 다시 만든다.
@@ -346,6 +378,38 @@ mod tests {
         assert_eq!(b.launcher_id(), features::sidebar::ID);
         b.settings.mode = LauncherMode::DockTop;
         assert_eq!(b.launcher_id(), features::dock::ID);
+    }
+
+    /// "나갔다" 신호가 빠져도 커서가 밖에 있으면 메뉴 창·이름 안내가 닫힌다.
+    #[test]
+    fn pointer_outside_closes_stuck_popups() {
+        let mut b = LauncherBoard::default();
+        let now = Instant::now();
+        b.open_flyout("records");
+        b.hint = Some((2, "모험 일지".into()));
+        // 커서가 창 안에 있으면 그대로 둔다.
+        assert!(!b.watch_pointer(true, now + FLYOUT_GRACE * 4));
+        assert_eq!(b.flyout, Some("records"));
+        // 밖으로 나가도 잠깐은 그대로, 잠시 뒤 둘 다 닫는다.
+        assert!(!b.watch_pointer(false, now));
+        assert!(!b.watch_pointer(false, now + FLYOUT_GRACE / 2));
+        assert!(b.flyout.is_some() && b.hint.is_some());
+        assert!(b.watch_pointer(false, now + FLYOUT_GRACE));
+        assert!(b.flyout.is_none() && b.hint.is_none());
+        // 다시 들어왔다 나가면 기다림을 처음부터 잰다.
+        b.open_flyout("alarms");
+        assert!(!b.watch_pointer(false, now));
+        assert!(!b.watch_pointer(true, now + FLYOUT_GRACE / 2));
+        assert!(!b.watch_pointer(false, now + FLYOUT_GRACE));
+        assert!(b.flyout.is_some());
+        // 이름 안내만 떠 있어도 닫는다.
+        b.close_flyout();
+        b.hint = Some((5, "설정".into()));
+        assert!(!b.watch_pointer(false, now));
+        assert!(b.watch_pointer(false, now + FLYOUT_GRACE));
+        assert!(b.hint.is_none());
+        // 아무것도 없으면 할 일이 없다.
+        assert!(!b.watch_pointer(false, now + FLYOUT_GRACE * 9));
     }
 
     #[test]

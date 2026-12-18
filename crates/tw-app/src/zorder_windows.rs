@@ -132,6 +132,25 @@ pub fn dock_hovered(native: &dyn ZOrderNative, cx: &App) -> bool {
         .any(|r| x >= r.x && x < r.right() && y >= r.y && y < r.bottom())
 }
 
+/// 마우스가 실행 창(사이드바·Dock)이나 열린 분류 메뉴 창 위에 있는지 (이름 안내 창은 뺀다).
+/// 커서 위치를 모르면 위에 있다고 보아 아무것도 닫지 않는다.
+pub fn launcher_hovered(native: &dyn ZOrderNative, cx: &App) -> bool {
+    let Some((x, y)) = tw_win32::cursor_position() else {
+        return true;
+    };
+    cx.global::<WindowRegistry>()
+        .overlay_entries()
+        .into_iter()
+        .filter(|&(feature, id)| {
+            (feature == sidebar::ID
+                || feature == dock::ID
+                || launcher_flyout::IDS.contains(&feature))
+                && native.is_visible(id)
+        })
+        .filter_map(|(_, id)| native.rect(id))
+        .any(|r| x >= r.x && x < r.right() && y >= r.y && y < r.bottom())
+}
+
 /// 지금 보이는 TWeak 창의 z-order 묶음 (위→아래).
 pub fn group(
     recent: &mut RecentWindows,

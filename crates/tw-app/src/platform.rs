@@ -360,6 +360,10 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
         zorder_due = true;
     }
 
+    // "나갔다" 신호가 빠져 사이드바 메뉴 창·이름 안내가 남지 않게 실제 커서로 한 번 더 확인한다.
+    let launcher_hovered = zorder_windows::launcher_hovered(platform.zorder.native().as_ref(), cx);
+    crate::launcher_board::watch_pointer(launcher_hovered, cx);
+
     // 사용자가 창을 끄는 중이면 다른 프로그램으로 넘어간 때만 맞춘다 (기존 `isAnyUserDragging`).
     if let Some(game) = platform.tracker.current()
         && (zorder_due || (poll && !game.minimized))
