@@ -15,6 +15,7 @@ use tw_core::today_display::{
     homework_progress, homework_rows, homework_title, loot_rows, opacity_percent,
 };
 use tw_core::{GameCorner, RelativePosition};
+use tw_store::checklist::DetectedSummary;
 use tw_store::today_summary::TodaySummary;
 
 use super::alert_card as card;
@@ -153,6 +154,28 @@ fn section(title: Div, meta: String, rows: Vec<Row>) -> Div {
         .child(list(rows))
 }
 
+/// 최근 감지된 숙제 한 줄 (기존 `#today-summary-detected-homework`). 접힌 모양에서도 보인다
+/// (`.collapsed`는 숫자 칸과 목록만 숨긴다).
+fn detected_row(d: &DetectedSummary) -> impl IntoElement + use<> {
+    div()
+        .id("today-detected")
+        .mt(px(6.))
+        .max_w(px(256.))
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(8.))
+        .child(
+            small(d.name.clone(), 0xcbd5e1)
+                .min_w_0()
+                .overflow_hidden()
+                .text_ellipsis()
+                .whitespace_nowrap(),
+        )
+        .child(small(detected_count(d.current_count, d.max_count), 0xa78bfa).flex_none())
+        .test_support()
+}
+
 /// 화면 내용 (테스트에서 따로 그린다).
 /// `shortcuts`: 단축키 안내를 보일지 (`showHudShortcuts`).
 pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
@@ -217,7 +240,10 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
                         .line_height(px(18.))
                 })
                 .collect::<Vec<_>>(),
-            );
+            )
+            .when_some(s.detected_homework.as_ref(), |el, d| {
+                el.child(detected_row(d))
+            });
     }
     let card = card
         .child(
@@ -244,23 +270,7 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
         .map(|h| (h.name.clone(), h.current_count, h.max_count))
         .collect();
     card.when_some(s.detected_homework.as_ref(), |el, d| {
-        el.child(
-            div()
-                .mt(px(6.))
-                .max_w(px(256.))
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(8.))
-                .child(
-                    small(d.name.clone(), 0xcbd5e1)
-                        .min_w_0()
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap(),
-                )
-                .child(small(detected_count(d.current_count, d.max_count), 0xa78bfa).flex_none()),
-        )
+        el.child(detected_row(d))
     })
     .child(
         div()
@@ -333,5 +343,65 @@ impl Render for TodaySummaryView {
                 ))
             },
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{
+        AppContext as _, Context, IntoElement, Render, SharedString, TestAppContext, Window,
+        WindowOptions,
+    };
+    use tw_store::checklist::DetectedSummary;
+    use tw_store::today_summary::TodaySummary;
+
+    use crate::today_board::TodayMode;
+
+    struct Probe(TodaySummary, TodayMode);
+
+    impl Render for Probe {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            super::body(&self.0, self.1, false)
+        }
+    }
+
+    fn shows_detected(cx: &mut TestAppContext, summary: TodaySummary, mode: TodayMode) -> bool {
+        let handle = cx
+            .update(|cx| {
+                cx.open_window(WindowOptions::default(), |_, cx| {
+                    cx.new(|_| Probe(summary, mode))
+                })
+            })
+            .unwrap();
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window
+                .try_find(SharedString::from("today-detected"))
+                .is_some()
+        })
+        .unwrap()
+    }
+
+    /// 최근 감지된 숙제 줄은 접힌 모양(기본)에서도 보인다 (기존 `.collapsed`는 숫자 칸·목록만 숨긴다).
+    #[gpui_kit::test]
+    fn detected_homework_shows_in_both_modes(cx: &mut TestAppContext) {
+        let with = TodaySummary {
+            date: "2026-12-19".into(),
+            detected_homework: Some(DetectedSummary {
+                name: "어비스".into(),
+                current_count: 2.,
+                max_count: 3.,
+            }),
+            ..Default::default()
+        };
+        assert!(shows_detected(cx, with.clone(), TodayMode::Collapsed));
+        assert!(shows_detected(cx, with, TodayMode::Expanded));
+        let without = TodaySummary {
+            date: "2026-12-19".into(),
+            ..Default::default()
+        };
+        assert!(!shows_detected(cx, without.clone(), TodayMode::Collapsed));
+        assert!(!shows_detected(cx, without, TodayMode::Expanded));
     }
 }
