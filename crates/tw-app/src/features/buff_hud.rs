@@ -185,10 +185,12 @@ fn badge(state: &BuffState, opacity: f32, pulse: f32, pose: Pose) -> Div {
     let colors = phase_colors(state.phase, pulse);
     let category = BuffCategory::of(&state.buff_id);
     let icon = match buff_image(&state.image) {
-        Some(path) => div()
-            .absolute()
-            .inset_0()
-            .child(img(path).size_full().object_fit(ObjectFit::Cover)),
+        Some(path) => div().absolute().inset_0().child(
+            img(path)
+                .size_full()
+                .aspect_square()
+                .object_fit(ObjectFit::Cover),
+        ),
         None => div()
             .absolute()
             .inset_0()

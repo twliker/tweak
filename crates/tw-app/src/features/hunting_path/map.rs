@@ -136,6 +136,7 @@ pub fn map_layer(
                 .left_0()
                 .w(px(width))
                 .h(px(height))
+                .aspect_ratio(width / height)
                 .object_fit(ObjectFit::Fill)
                 .opacity(sim.opacity as f32)
         }))

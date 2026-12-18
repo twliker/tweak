@@ -134,6 +134,7 @@ impl Render for SplashView {
                             crate::tray::ICON_PNG.to_vec(),
                         )))
                         .size(px(68.))
+                        .aspect_square()
                         .object_fit(ObjectFit::Contain),
                     ),
             )

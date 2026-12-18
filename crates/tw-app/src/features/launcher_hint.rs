@@ -84,6 +84,13 @@ impl Render for HintView {
                         .text_size(px(10.))
                         .font_weight(FontWeight::EXTRA_BOLD)
                         .text_color(rgb(0xede9fe))
+                        .shadow(vec![BoxShadow {
+                            color: rgba(0x000000, 0.35).into(),
+                            offset: point(px(0.), px(4.)),
+                            blur_radius: px(12.),
+                            spread_radius: px(0.),
+                            inset: false,
+                        }])
                 } else {
                     d.px(px(8.))
                         .py(px(2.))
@@ -91,6 +98,7 @@ impl Render for HintView {
                         .bg(rgba(0x12121c, 0.95))
                         .border_color(rgba(0xffffff, 0.15))
                         .text_size(px(11.))
+                        .line_height(relative(1.35))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(rgb(0xffffff))
                 }

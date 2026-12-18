@@ -64,6 +64,7 @@ fn picture(image: &str, size: f32, fallback: &str) -> AnyElement {
             img(path)
                 .w(px(w))
                 .h(px(h))
+                .aspect_ratio(w / h)
                 .object_fit(ObjectFit::Contain)
                 .into_any_element()
         }

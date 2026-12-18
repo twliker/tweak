@@ -770,7 +770,7 @@ fn supply_pads(view: &SettingsView, cx: &mut Cx) -> Div {
             .text_color(rgb(tw::SLATE_300))
             .children(
                 crate::assets::asset_file(&format!("img/supply-pads/{name}.png"))
-                    .map(|p| img(p).w(px(68.)).h(px(44.))),
+                    .map(|p| img(p).w(px(68.)).h(px(44.)).aspect_ratio(68. / 44.)),
             )
             .child(label)
     };
@@ -1642,6 +1642,7 @@ fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
                 crate::tray::ICON_PNG.to_vec(),
             )))
             .size_full()
+            .aspect_square()
             .object_fit(ObjectFit::Contain),
         )
         .on_click(cx.listener(|this, _, _, cx| {

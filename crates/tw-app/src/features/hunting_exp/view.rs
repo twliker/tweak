@@ -195,9 +195,12 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .map(|b| match image {
-                            Some(path) => {
-                                b.child(img(path).size_full().object_fit(ObjectFit::Contain))
-                            }
+                            Some(path) => b.child(
+                                img(path)
+                                    .size_full()
+                                    .aspect_square()
+                                    .object_fit(ObjectFit::Contain),
+                            ),
                             None => b.child("EXP"),
                         }),
                 )
@@ -574,7 +577,12 @@ fn results(view: &HuntingView) -> Div {
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.065))
                 .when_some(asset_file("assets/img/경험의정수.png"), |d, path| {
-                    d.child(img(path).size(px(24.)).object_fit(ObjectFit::Contain))
+                    d.child(
+                        img(path)
+                            .size(px(24.))
+                            .aspect_square()
+                            .object_fit(ObjectFit::Contain),
+                    )
                 })
                 .child(div().flex_1().child(note("시간당 경험의 정수 환산")))
                 .child(

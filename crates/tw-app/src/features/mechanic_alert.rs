@@ -192,8 +192,12 @@ fn pitta_card((opacity, k): (f32, f32)) -> Stateful<Div> {
 
 /// 경험의 정수 카드 (기존 `.essence-alert-overlay`).
 fn essence_card(opacity: f32) -> Stateful<Div> {
-    let picture = asset_file("img/경험의정수.png")
-        .map(|p| img(p).size(px(40.)).object_fit(ObjectFit::Contain));
+    let picture = asset_file("img/경험의정수.png").map(|p| {
+        img(p)
+            .size(px(40.))
+            .aspect_square()
+            .object_fit(ObjectFit::Contain)
+    });
     card::shell(
         "mech-essence",
         Shell {

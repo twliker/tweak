@@ -96,8 +96,12 @@ fn small(id: &'static str, text: &'static str, color: u32, blocked: bool) -> Sta
 
 /// 경험의 정수 그림
 fn essence_icon(size: f32) -> Option<Img> {
-    crate::assets::asset_file("img/경험의정수.png")
-        .map(|p| img(p).size(px(size)).object_fit(ObjectFit::Contain))
+    crate::assets::asset_file("img/경험의정수.png").map(|p| {
+        img(p)
+            .size(px(size))
+            .aspect_square()
+            .object_fit(ObjectFit::Contain)
+    })
 }
 
 fn essence(stats: &XpStats, per_hour: String, eta: String, progress: f64) -> Div {

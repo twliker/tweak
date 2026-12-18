@@ -141,7 +141,12 @@ fn gallery(images: &[PathBuf], cx: &mut Cx) -> impl IntoElement + use<> {
                 .cursor_pointer()
                 .hover(|s| s.border_color(rgb(tw::PURPLE_500)))
                 .p(px(2.))
-                .child(img(path.clone()).size_full().object_fit(ObjectFit::Contain))
+                .child(
+                    img(path.clone())
+                        .size_full()
+                        .aspect_ratio(124. / 80.)
+                        .object_fit(ObjectFit::Contain),
+                )
                 .child(
                     div()
                         .absolute()
@@ -244,7 +249,12 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
         .w(px(w))
         .h(px(h))
         .when(l.can_pan(), |d| d.cursor_grab())
-        .child(img(path).size_full().object_fit(ObjectFit::Contain))
+        .child(
+            img(path)
+                .size_full()
+                .aspect_ratio(w / h)
+                .object_fit(ObjectFit::Contain),
+        )
         .on_click(|_, _, cx| cx.stop_propagation())
         .test_support();
     let stage = div()

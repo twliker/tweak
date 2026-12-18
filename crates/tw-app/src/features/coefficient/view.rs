@@ -481,7 +481,12 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
             .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
             .text_size(px(12.))
             .when_some(image, |d, path| {
-                d.child(img(path).size(px(20.)).object_fit(ObjectFit::Contain))
+                d.child(
+                    img(path)
+                        .size(px(20.))
+                        .aspect_square()
+                        .object_fit(ObjectFit::Contain),
+                )
             })
             .child(
                 div()
@@ -607,6 +612,7 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
         let mark = match image {
             Some(path) => img(path)
                 .size(px(20.))
+                .aspect_square()
                 .flex_none()
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),

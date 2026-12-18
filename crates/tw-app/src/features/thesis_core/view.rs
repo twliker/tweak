@@ -27,7 +27,12 @@ fn image(rel: &str, size: f32) -> Div {
         .items_center()
         .justify_center()
         .map(|d| match asset_file(rel) {
-            Some(p) => d.child(img(p).size_full().object_fit(ObjectFit::Contain)),
+            Some(p) => d.child(
+                img(p)
+                    .size_full()
+                    .aspect_square()
+                    .object_fit(ObjectFit::Contain),
+            ),
             None => d.child(icon("package", size * 0.6, tw::SLATE_500)),
         })
 }

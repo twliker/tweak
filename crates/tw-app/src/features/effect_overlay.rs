@@ -3,7 +3,7 @@
 //! 기능 계약
 //! - 게임 창을 덮는 투명 창이고 마우스는 늘 통과한다. 효과가 있는 동안만 [`crate::features::sync_overlays`]가 연다.
 //! - 매 프레임 장면을 다시 그린다: 어두운 바탕, 로켓·불꽃·반짝이(빛 번짐), 가운데 감사 그림, 젤리삐.
-//! - 젤리삐는 GPUI 그림을 돌릴 수 없어 돌지 않고 떨어진다(기존은 한 바퀴 돌았다).
+//! - 젤리삐는 기존처럼 정사각형으로 늘린 채 한 바퀴 돌며 떨어진다(GPUI는 그림을 못 돌려 15°마다 미리 돌린 그림을 쓴다).
 //! - 게임 창이 없으면 다른 게임 위 창처럼 보이지 않는다.
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -116,7 +116,13 @@ fn sprite(s: Sprite, w: f32, h: f32) -> Option<AnyElement> {
                 .w(px(bw))
                 .h(px(bh))
                 .opacity(opacity)
-                .child(img(path).size_full().object_fit(ObjectFit::Contain))
+                // GPUI 그림은 제 비율로 높이를 다시 잡으므로 칸 비율을 알려 준다 (안 그러면 화면 절반을 넘는다).
+                .child(
+                    img(path)
+                        .size_full()
+                        .aspect_ratio(bw / bh)
+                        .object_fit(ObjectFit::Contain),
+                )
                 .test_support()
                 .into_any_element()
         }
@@ -124,20 +130,40 @@ fn sprite(s: Sprite, w: f32, h: f32) -> Option<AnyElement> {
             x,
             y,
             size,
+            degrees,
             opacity,
-            ..
         } => {
-            let path = asset_file("img/젤리삐.png")?;
+            // 기존은 정사각형으로 늘린 그림을 한 바퀴 돌렸다. GPUI는 그림을 돌릴 수 없어 15°마다 미리 돌려 둔
+            // 그림(정사각형 96을 136 바탕 가운데에 둔 것)을 고른다.
+            let path = asset_file(&jelly_frame(degrees))?;
+            let box_size = size * JELLY_CANVAS;
+            let inset = (box_size - size) / 2.;
             div()
                 .absolute()
-                .left(px(x))
-                .top(px(y))
-                .size(px(size))
+                .left(px(x - inset))
+                .top(px(y - inset))
+                .size(px(box_size))
                 .opacity(opacity)
-                .child(img(path).size_full().object_fit(ObjectFit::Contain))
+                .child(
+                    img(path)
+                        .size_full()
+                        .aspect_square()
+                        .object_fit(ObjectFit::Fill),
+                )
                 .into_any_element()
         }
     })
+}
+
+/// 돌린 그림의 바탕 크기 / 젤리삐 크기 (136 / 96)
+const JELLY_CANVAS: f32 = 136. / 96.;
+const JELLY_FRAMES: f32 = 24.;
+
+/// 각도에 가장 가까운 미리 돌린 그림
+fn jelly_frame(degrees: f32) -> String {
+    let step = 360. / JELLY_FRAMES;
+    let k = (degrees.rem_euclid(360.) / step).round() as u32 % JELLY_FRAMES as u32;
+    format!("img/jellyppy-spin/{k:02}.png")
 }
 
 impl Render for EffectOverlayView {
@@ -223,5 +249,23 @@ mod tests {
         cx.run_until_parked();
         assert!(!cx.update(|cx| cx.global::<WindowRegistry>().is_open(ID)));
         cx.update(effect_stage::finish);
+    }
+}
+
+#[cfg(test)]
+mod jelly_tests {
+    use super::jelly_frame;
+
+    #[test]
+    fn picks_nearest_rotated_frame() {
+        assert_eq!(jelly_frame(0.), "img/jellyppy-spin/00.png");
+        assert_eq!(jelly_frame(7.4), "img/jellyppy-spin/00.png");
+        assert_eq!(jelly_frame(7.6), "img/jellyppy-spin/01.png");
+        assert_eq!(jelly_frame(180.), "img/jellyppy-spin/12.png");
+        assert_eq!(jelly_frame(359.), "img/jellyppy-spin/00.png");
+        for k in 0..24 {
+            let rel = jelly_frame(k as f32 * 15.);
+            assert!(crate::assets::asset_file(&rel).is_some(), "{rel}");
+        }
     }
 }

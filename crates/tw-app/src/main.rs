@@ -324,6 +324,23 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
                 .detach(),
             None => open(cx),
         }
+        // `TWEAK_EFFECT=firework|jelly`: 게임 창을 알아챈 뒤 화면 효과를 띄운다.
+        if let Ok(effect) = std::env::var("TWEAK_EFFECT") {
+            cx.spawn(async move |cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(6))
+                    .await;
+                cx.update(|cx| {
+                    let kind = if effect == "jelly" {
+                        tw_core::effects::EffectKind::JellyRain
+                    } else {
+                        tw_core::effects::EffectKind::Firework
+                    };
+                    effect_stage::trigger(kind, cx);
+                });
+            })
+            .detach();
+        }
         // `TWEAK_EDIT=hud|notification`: 게임 창을 알아챌 때를 기다렸다가 위치 편집 모드로 들어간다.
         if let Ok(edit) = std::env::var("TWEAK_EDIT") {
             cx.spawn(async move |cx| {

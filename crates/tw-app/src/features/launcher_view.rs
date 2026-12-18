@@ -87,7 +87,7 @@ pub fn tw_color(name: &str) -> u32 {
 /// 아이콘 또는 그림.
 pub fn glyph(icon: &str, image: Option<&str>, color: u32, size: f32) -> AnyElement {
     match image.and_then(asset_file) {
-        Some(path) => img(path).size(px(size)).into_any_element(),
+        Some(path) => img(path).size(px(size)).aspect_square().into_any_element(),
         None => svg()
             .path(icon_path(icon))
             .size(px(size))
@@ -306,7 +306,10 @@ fn content(look: &ItemLook, icon_size: f32, hover_size: f32, group: &SharedStrin
     }
     match look.effect {
         Effect::None => match look.image.and_then(asset_file) {
-            Some(path) => img(path).size(px(icon_size)).into_any_element(),
+            Some(path) => img(path)
+                .size(px(icon_size))
+                .aspect_square()
+                .into_any_element(),
             None => svg()
                 .path(icon_path(&look.icon))
                 .size(px(icon_size))
@@ -745,6 +748,8 @@ pub fn flyout_anchor(board: &LauncherBoard, category: &str, height: f32) -> Opti
 
 /// 이름 안내 창 높이
 pub const HINT_HEIGHT: f32 = 28.;
+/// 사이드바 말풍선 높이 (11px × 1.35 + 위아래 2 + 테두리)
+const HINT_BUBBLE: f32 = 20.85;
 
 /// 이름 안내 창 위치 (`sidebar_height`는 사이드바 높이)
 pub fn hint_anchor(board: &LauncherBoard, index: usize, sidebar_height: f32) -> HudAnchor {
@@ -757,16 +762,15 @@ pub fn hint_anchor(board: &LauncherBoard, index: usize, sidebar_height: f32) -> 
             margin_y: edge + 6,
         }
     } else {
-        let center = sidebar_row_center(
-            &sidebar_rows(board),
-            index,
-            sidebar_height,
-            board.sidebar_scroll,
-        );
+        let rows = sidebar_rows(board);
+        let center = sidebar_row_center(&rows, index, sidebar_height, board.sidebar_scroll);
+        let half = rows.get(index).map_or(SIDEBAR_ROW, sidebar_row_height) / 2.;
+        // 기존 `showTooltip`: 말풍선 위쪽을 칸 위쪽 + 4에 둔다. 창 가운데에 말풍선이 있으니 그만큼 뺀다.
+        let bubble_top = center - half + 4.;
         HudAnchor::Beside {
             left: mode == LauncherMode::SidebarLeft,
             gap_x: 42,
-            top: (center - HINT_HEIGHT / 2.).round() as i32,
+            top: (bubble_top - (HINT_HEIGHT - HINT_BUBBLE) / 2.).round() as i32,
         }
     }
 }
@@ -888,13 +892,13 @@ mod tests {
                 top: (30. + 31. + 40. + 20. - 50.) as i32
             })
         );
-        // 종료는 맨 아래에 붙는다.
+        // 종료는 맨 아래에 붙는다. 말풍선은 칸 위쪽 + 4에 뜬다(기존 `showTooltip`).
         assert_eq!(
             hint_anchor(&board, 18, 800.),
             HudAnchor::Beside {
                 left: false,
                 gap_x: 42,
-                top: 30 + 800 - 32 - 14
+                top: 30 + 800 - 32 - 20
             }
         );
         // 가운데 메뉴를 내리면 위쪽 칸의 메뉴 창은 따라 올라가고, 아래에 붙은 칸은 그대로다.
@@ -912,7 +916,7 @@ mod tests {
             HudAnchor::Beside {
                 left: false,
                 gap_x: 42,
-                top: 30 + 800 - 32 - 14
+                top: 30 + 800 - 32 - 20
             }
         );
         board.sidebar_scroll = 0.;

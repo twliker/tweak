@@ -118,7 +118,7 @@ impl LootKeywordsEditor {
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(if registered { tw::SLATE_200 } else { text }))
             .hover(move |s| s.bg(alpha(tint, 0.1)).text_color(rgb(tw::WHITE)))
-            .children(image.map(|p| img(p).size(px(20.)).flex_none()))
+            .children(image.map(|p| img(p).size(px(20.)).aspect_square().flex_none()))
             .child(
                 div()
                     .flex_1()

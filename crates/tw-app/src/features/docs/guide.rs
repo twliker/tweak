@@ -407,10 +407,11 @@ fn screenshot(file: &str, height: f32) -> Div {
         .border_1()
         .border_color(alpha(tw::WHITE, 0.08));
     match crate::assets::asset_file(&format!("img/{file}")) {
-        Some(path) => frame.child(
+        // GPUI 그림은 제 비율로 높이를 다시 잡으므로 높이는 상한으로 두고 틀 높이를 못 박는다.
+        Some(path) => frame.h(px(height + 8.)).child(
             img(path)
-                .h(px(height))
                 .w_full()
+                .max_h(px(height))
                 .object_fit(ObjectFit::Contain),
         ),
         None => frame.h(px(height)),

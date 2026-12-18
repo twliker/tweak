@@ -111,6 +111,7 @@ fn picture(buff: &Buff) -> AnyElement {
     let inner = match asset_file(&buff.image) {
         Some(path) => img(path)
             .size(px(36.))
+            .aspect_square()
             .object_fit(ObjectFit::Contain)
             .into_any_element(),
         None => icon("sparkles", 16., tw::AMBER_300).into_any_element(),

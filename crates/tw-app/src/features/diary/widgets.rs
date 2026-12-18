@@ -24,7 +24,13 @@ pub fn icon(name: &str, size: f32, color: u32) -> Svg {
 pub fn picture(path: &str, size: f32) -> Option<AnyElement> {
     let safe = safe_asset_path(path);
     let file = asset_file(&safe)?;
-    Some(img(file).size(px(size)).flex_none().into_any_element())
+    Some(
+        img(file)
+            .size(px(size))
+            .aspect_square()
+            .flex_none()
+            .into_any_element(),
+    )
 }
 
 /// 그림이 없으면 아이콘.

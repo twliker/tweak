@@ -71,11 +71,12 @@ impl FieldAlertView {
 /// 발판 하나 (기존 `.supply-pad`: 그림 68×44 위, 색 이름 20px·700 아래, 사이 6px).
 fn pad(color: &str) -> Div {
     let picture = match supply_pad_image(color).and_then(asset_file) {
-        Some(path) => div()
-            .w(px(68.))
-            .h(px(44.))
-            .flex_none()
-            .child(img(path).size_full().object_fit(ObjectFit::Contain)),
+        Some(path) => div().w(px(68.)).h(px(44.)).flex_none().child(
+            img(path)
+                .size_full()
+                .aspect_ratio(68. / 44.)
+                .object_fit(ObjectFit::Contain),
+        ),
         None => div().w(px(68.)).h(px(44.)),
     };
     div()

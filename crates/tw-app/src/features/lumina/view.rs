@@ -429,7 +429,11 @@ fn map(view: &LuminaView, cx: &mut Cx) -> Option<impl IntoElement + use<>> {
             .w(px(w))
             .h(px(h))
             .cursor_pointer()
-            .child(img(ImageSource::Render(loaded.render.clone())).size_full())
+            .child(
+                img(ImageSource::Render(loaded.render.clone()))
+                    .size_full()
+                    .aspect_ratio(w / h),
+            )
             .child(overlay)
             .children(nodes)
             .children(tooltip)
@@ -508,7 +512,7 @@ fn node_tooltip(view: &LuminaView, r: usize, c: usize, scale: f32) -> impl IntoE
                 .gap(px(6.))
                 .when_some(
                     mission.and_then(|m| asset_file(&format!("lumina/icons/{}", m.icon))),
-                    |d, path| d.child(img(path).size(px(28.))),
+                    |d, path| d.child(img(path).size(px(28.)).aspect_square()),
                 )
                 .child(
                     div()

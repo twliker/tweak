@@ -118,10 +118,12 @@ const MONO: &str = "Consolas";
 /// 마정석 그림 (기존 `w-3 h-3`).
 fn stone_icon(grade: &str) -> Div {
     match asset_file(&stone_image(grade)) {
-        Some(path) => div()
-            .size(px(12.))
-            .flex_none()
-            .child(img(path).size_full().object_fit(ObjectFit::Contain)),
+        Some(path) => div().size(px(12.)).flex_none().child(
+            img(path)
+                .size_full()
+                .aspect_square()
+                .object_fit(ObjectFit::Contain),
+        ),
         None => div().text_size(px(9.)).child(grade.to_string()),
     }
 }

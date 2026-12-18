@@ -90,7 +90,12 @@ fn panel_title(text: &'static str) -> Div {
 fn picture(image: &str, size: f32, letter: impl FnOnce() -> Div) -> Div {
     let frame = div().size(px(size)).flex_none();
     match buff_image(image) {
-        Some(path) => frame.child(img(path).size_full().object_fit(ObjectFit::Contain)),
+        Some(path) => frame.child(
+            img(path)
+                .size_full()
+                .aspect_square()
+                .object_fit(ObjectFit::Contain),
+        ),
         None => frame.child(letter()),
     }
 }

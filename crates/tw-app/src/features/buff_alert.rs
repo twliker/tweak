@@ -91,7 +91,12 @@ fn alert_card(alert: &CenterAlert, now: Instant) -> Div {
             .flex_none()
             .rounded(px(6.))
             .overflow_hidden()
-            .child(img(path).size_full().object_fit(ObjectFit::Contain)),
+            .child(
+                img(path)
+                    .size_full()
+                    .aspect_square()
+                    .object_fit(ObjectFit::Contain),
+            ),
         None => div()
             .size(px(24.))
             .flex_none()
