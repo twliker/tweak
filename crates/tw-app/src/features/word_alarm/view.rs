@@ -209,8 +209,10 @@ fn keywords(view: &WordAlarmView, cx: &mut Cx) -> Div {
         .border_color(alpha(tw::WHITE, 0.05))
         .when(view.settings.keywords.is_empty(), |d| {
             d.child(
+                // 기존 `text-[11px] p-2`(최소 12px 규칙으로 12px)
                 div()
-                    .text_size(px(11.))
+                    .p(px(8.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_600))
                     .child(NO_KEYWORDS),
             )
@@ -476,7 +478,7 @@ fn history(view: &WordAlarmView, cx: &mut Cx) -> Div {
                                 )
                                 .child(
                                     div()
-                                        .text_size(px(10.))
+                                        .text_size(px(12.))
                                         .font_weight(FontWeight::BOLD)
                                         .text_color(rgb(tw::SLATE_500))
                                         .child(row_time(offset, row.at)),

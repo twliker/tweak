@@ -259,7 +259,7 @@ fn message_row(m: &Message) -> Div {
             .bg(alpha(tw::SLATE_900, 0.4))
             .border_1()
             .border_color(alpha(tw::WHITE, 0.05))
-            .text_size(px(11.))
+            .text_size(px(12.))
             .text_color(rgb(tw::SLATE_500))
             .flex()
             .justify_center()
@@ -297,7 +297,7 @@ fn message_row(m: &Message) -> Div {
                     .flex()
                     .items_center()
                     .gap(px(4.))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .children(time)
                     .child(
                         div()
@@ -323,7 +323,8 @@ fn message_row(m: &Message) -> Div {
             ))
             .border_1()
             .border_color(alpha(tw::INDIGO_500, 0.3))
-            .text_size(px(9.))
+            // `text-[9px]`는 style.css 최소 12px 규칙으로 12px
+            .text_size(px(12.))
             .font_weight(FontWeight::BLACK)
             .text_color(rgb(tw::WHITE))
             .child(format!("에타 {}", level.round() as i64)),
@@ -334,7 +335,7 @@ fn message_row(m: &Message) -> Div {
             .bg(rgb(tw::SLATE_900))
             .border_1()
             .border_color(rgb(tw::SLATE_800))
-            .text_size(px(9.))
+            .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::SLATE_500))
             .child("에타 -"),
@@ -393,7 +394,7 @@ fn message_row(m: &Message) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(6.))
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .child(eta)
                 .child(sender)
                 .children(time),
@@ -666,7 +667,7 @@ fn session_card(
                                         .flex()
                                         .justify_center()
                                         .italic()
-                                        .text_size(px(11.))
+                                        .text_size(px(12.))
                                         .text_color(rgb(tw::SLATE_600))
                                         .child("수집된 메시지가 없습니다."),
                                 )

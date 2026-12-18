@@ -161,7 +161,7 @@ fn guide(view: &GalleryView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .id("guide-title")
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(ACCENT))
                         .child(title)
@@ -189,7 +189,7 @@ fn guide(view: &GalleryView, cx: &mut Cx) -> Div {
                 .bg(alpha(tw::PURPLE_500, 0.2))
                 .hover(|s| s.bg(alpha(tw::PURPLE_500, 0.3)))
                 .cursor_pointer()
-                .text_size(px(9.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::PURPLE_300))
                 .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
@@ -247,14 +247,14 @@ fn watched(rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Div {
                         .child(
                             div()
                                 .mb(px(2.))
-                                .text_size(px(9.))
+                                .text_size(px(12.))
                                 .font_weight(FontWeight::BLACK)
                                 .text_color(rgb(ACCENT))
                                 .child(format!("#{no}")),
                         )
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .text_size(px(12.))
                                 .font_weight(FontWeight::BLACK)
                                 .text_color(rgb(tw::SLATE_100))
                                 .overflow_hidden()
@@ -333,7 +333,7 @@ fn watched(rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Div {
                         .border_1()
                         .border_color(alpha(tw::PURPLE_500, 0.2))
                         .bg(alpha(tw::PURPLE_500, 0.2))
-                        .text_size(px(9.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(ACCENT))
                         .child(count.to_string())
@@ -397,7 +397,7 @@ fn posts(posts: Vec<Post>, cx: &mut Cx) -> Div {
                         .w(px(40.))
                         .flex_none()
                         .whitespace_nowrap()
-                        .text_size(px(9.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::SLATE_600))
                         .child(format!("#{no}")),

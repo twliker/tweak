@@ -127,7 +127,8 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
         .items_center()
         .justify_between()
         .gap(px(12.))
-        .text_size(px(13.))
+        // 기존 `#stopwatch-profile-bar ... text-sm`
+        .text_size(px(14.))
         .child(
             div()
                 .id("profile-name")
@@ -237,6 +238,7 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                         .child(
                             div()
                                 .text_size(px(12.))
+                                .font_weight(FontWeight::MEDIUM)
                                 .text_color(rgb(tw::SLATE_400))
                                 .child("현재 상태"),
                         )
@@ -294,7 +296,7 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
             d.child(
                 div()
                     .id("error")
-                    .text_size(px(13.))
+                    .text_size(px(14.))
                     .text_color(rgb(tw::RED_300))
                     .child(e)
                     .test_support(),
@@ -350,9 +352,10 @@ fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<>
                 .child(div().flex_1())
                 .child(
                     div()
+                        // 기존 `#record-count`: px-2.5 py-1 text-[11px](style.css 최소 12px 규칙으로 12px)
                         .id("count")
-                        .px(px(8.))
-                        .py(px(3.))
+                        .px(px(10.))
+                        .py(px(4.))
                         .rounded(px(8.))
                         .bg(alpha(tw::WHITE, 0.05))
                         .border_1()
@@ -367,8 +370,9 @@ fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<>
             div()
                 .flex()
                 .items_center()
-                .gap(px(10.))
-                .text_size(px(13.))
+                // 기존 `#stopwatch-filter-bar`: gap-3 text-sm
+                .gap(px(12.))
+                .text_size(px(14.))
                 .child(
                     div()
                         .flex_none()
@@ -379,20 +383,27 @@ fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<>
         )
 }
 
+/// 기존 `<th>` 너비 (`w-[90px]`·`w-[100px]`·제목은 나머지·`w-[95px]`·`w-[100px]`·`w-[80px]`·`w-[50px]`·`w-[60px]`)
 const COLS: [(&str, f32); 8] = [
-    ("기록 날짜", 100.),
+    ("기록 날짜", 90.),
     ("클리어 타임", 100.),
     ("기록 제목 (더블클릭 수정)", 0.),
-    ("계열", 100.),
+    ("계열", 95.),
     ("코어 마스터", 100.),
-    ("계수값", 84.),
-    ("스탯", 44.),
-    ("삭제", 44.),
+    ("계수값", 80.),
+    ("스탯", 50.),
+    ("삭제", 60.),
 ];
 
+/// 칸 하나 (기존 첫·끝 칸 `px-3`, 나머지 `px-2`)
 fn cell(index: usize) -> Div {
     let (_, w) = COLS[index];
-    let d = div().px(px(6.)).flex().items_center();
+    let pad = if index == 0 || index == COLS.len() - 1 {
+        12.
+    } else {
+        8.
+    };
+    let d = div().px(px(pad)).flex().items_center();
     if w == 0. {
         d.flex_1().min_w_0()
     } else {
@@ -403,12 +414,13 @@ fn cell(index: usize) -> Div {
 fn table_header() -> impl IntoElement {
     div()
         .flex()
-        .py(px(8.))
+        // 기존 `<thead><tr>`: py-2.5, text-[10px](style.css 최소 12px 규칙으로 12px) font-black slate-400
+        .py(px(10.))
         .bg(alpha(tw::WHITE, 0.02))
         .border_b_1()
         .border_color(alpha(tw::WHITE, 0.06))
         .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
+        .font_weight(FontWeight::BLACK)
         .text_color(rgb(tw::SLATE_400))
         .children(COLS.iter().enumerate().map(|(i, (label, _))| {
             let c = cell(i).child(*label);
@@ -634,8 +646,9 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
         .id(("row", index))
         .group("record-row")
         .flex()
-        .py(px(8.))
-        .text_size(px(12.))
+        // 기존 `<td class="py-3">`: 글자 크기를 정하지 않아 기본 16px
+        .py(px(12.))
+        .text_size(px(16.))
         .hover(|s| s.bg(alpha(tw::WHITE, 0.02)))
         .child(
             cell(0)
@@ -643,7 +656,12 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                 .items_start()
                 // 기존 `font-mono` (윈도 Chromium의 ui-monospace = Consolas)
                 .font_family("Consolas")
-                .child(div().text_color(rgb(tw::SLATE_400)).child(rec.date.clone()))
+                .child(
+                    div()
+                        .whitespace_nowrap()
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(rec.date.clone()),
+                )
                 .child(
                     div()
                         .id(("owner", index))
@@ -819,7 +837,9 @@ pub fn render(view: &mut StopwatchView, _: &mut Window, cx: &mut Cx) -> impl Int
                     .id("empty")
                     .py(px(40.))
                     .text_center()
-                    .text_size(px(13.))
+                    // 기존 `py-10 text-slate-500 font-medium` (기본 16px)
+                    .text_size(px(16.))
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(tw::SLATE_500))
                     .child("시간 측정 기록이 존재하지 않습니다.")
                     .test_support(),

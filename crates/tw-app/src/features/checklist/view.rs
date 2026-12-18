@@ -104,7 +104,8 @@ fn badge(text: &'static str, base: u32, color: u32) -> Div {
         .bg(alpha(base, 0.2))
         .border_1()
         .border_color(alpha(base, 0.3))
-        .text_size(px(8.))
+        // `text-[8px]`는 style.css 최소 12px 규칙으로 12px
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .child(text)
@@ -197,17 +198,20 @@ pub fn collapsed(view: &mut ChecklistView, cx: &mut Context<ChecklistView>) -> A
         .into_any_element()
 }
 
-/// 관리 모드 표시 (`#mode-badge`)
+/// 관리 모드 표시 (`#mode-badge.manage-tag`: amber-500 바탕, 흰 8px 900, 1×4 여백, 왼쪽 6)
 fn mode_badge() -> impl IntoElement {
     div()
         .id("mode-badge")
-        .px(px(6.))
+        .flex_none()
+        .ml(px(6.))
+        .px(px(4.))
         .py(px(1.))
         .rounded(px(4.))
-        .bg(alpha(tw::VIOLET_500, 0.2))
-        .text_size(px(10.))
-        .font_weight(FontWeight::BOLD)
-        .text_color(rgb(tw::VIOLET_300))
+        .bg(rgb(tw::AMBER_500))
+        .text_size(px(8.))
+        .font_weight(FontWeight::BLACK)
+        .text_color(rgb(tw::WHITE))
+        .whitespace_nowrap()
         .child("관리 모드")
         .test_support()
 }
@@ -690,8 +694,10 @@ fn item_row(
             .min_w_0()
             .child(title)
             .child(
+                // 기존 `text-[9px] text-slate-500 font-medium`(최소 12px 규칙으로 12px)
                 div()
                     .text_size(px(12.))
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(tw::SLATE_500))
                     .child(item.reset_info()),
             ),
@@ -1301,8 +1307,10 @@ fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
                             .child(title),
                     )
                     .child(
+                        // 기존 `text-[11px] leading-relaxed`(최소 12px 규칙으로 12px)
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
+                            .line_height(relative(1.625))
                             .text_color(rgb(tw::SLATE_400))
                             .child(body),
                     ),

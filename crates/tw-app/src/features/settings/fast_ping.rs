@@ -178,8 +178,9 @@ impl Render for FastPingCard {
                                     .child(
                                         div()
                                             .id("fast-ping-status")
-                                            .text_size(px(15.))
-                                            .font_weight(FontWeight::BOLD)
+                                            // 기존 `#optimize-status-text`: text-lg font-black
+                                            .text_size(px(18.))
+                                            .font_weight(FontWeight::BLACK)
                                             .text_color(rgb(color))
                                             .child(text)
                                             .test_support(),

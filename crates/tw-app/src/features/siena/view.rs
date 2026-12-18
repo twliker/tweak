@@ -409,11 +409,12 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
             .id(sid("extra", i))
             .min_h(px(38.))
             .px(px(12.))
+            .py(px(4.))
             .rounded(px(12.))
             .border_1()
             .flex()
             .items_center()
-            .gap(px(8.))
+            .gap(px(12.))
             .when(o.selected, |d| {
                 d.border_color(rgb(tw::PURPLE_500))
                     .bg(alpha(tw::PURPLE_500, 0.1))
@@ -432,25 +433,51 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                     .rounded(px(6.))
                     .bg(alpha(tw::BLACK, 0.6))
                     .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
+                    .font_weight(FontWeight::BLACK)
                     .text_color(rgb(tw::SLATE_400))
                     .child(EXTRA_SLOT_RANKS[i].to_string()),
             )
             .child(
+                // 기존: 이름 `text-sm font-bold` + 값 `text-sm font-black truncate`,
+                // 옵션이 없으면 "빈 슬롯"·미개방이면 이름 뒤에 `text-[11px] text-slate-500` 안내
                 div()
                     .flex_1()
+                    .min_w_0()
                     .flex()
-                    .gap(px(6.))
-                    .text_size(px(13.))
+                    .items_center()
+                    .gap(px(8.))
+                    .overflow_hidden()
+                    .text_size(px(14.))
                     .font_weight(FontWeight::BOLD)
-                    .when(o.open, |d| {
-                        d.text_color(rgb(color)).child(o.name).child(format!(
-                            "+{}{}",
-                            js_number_string(o.value),
-                            o.unit
-                        ))
-                    })
-                    .when(!o.open, |d| d.text_color(rgb(tw::SLATE_600)).child(o.name)),
+                    .child(
+                        div()
+                            .flex_none()
+                            .text_color(rgb(if o.open { color } else { tw::SLATE_600 }))
+                            .child(if o.open && o.group.is_empty() {
+                                "빈 슬롯"
+                            } else {
+                                o.name
+                            }),
+                    )
+                    .child(if o.open && !o.group.is_empty() {
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(color))
+                            .child(format!("+{}{}", js_number_string(o.value), o.unit))
+                    } else {
+                        // `text-[11px]`는 style.css 최소 12px 규칙으로 12px
+                        div()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(rgb(tw::SLATE_500))
+                            .child(if o.open {
+                                "옵션을 재설정하세요"
+                            } else {
+                                "미개방"
+                            })
+                    }),
             )
             .child(if !o.open {
                 icon("lock", 15., tw::SLATE_700)
@@ -1018,7 +1045,7 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                 div()
                     .flex()
                     .gap(px(4.))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_400))
                     .child(name)
                     .child(
@@ -1033,7 +1060,7 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                     .flex()
                     .when(stacked, |d| d.flex_col().items_end().gap(px(2.)))
                     .when(!stacked, |d| d.items_center().gap(px(6.)))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .font_weight(if stacked {
                         FontWeight::BLACK
                     } else {
@@ -1288,7 +1315,7 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                     .border_color(alpha(tw::WHITE, 0.05))
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::SLATE_500))
                             .child(label),
@@ -1581,7 +1608,7 @@ fn expectation(v: &SienaView) -> impl IntoElement + use<> {
                 .child(b)
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .italic()
                         .text_color(rgb(tw::SLATE_600))
                         .child(note),

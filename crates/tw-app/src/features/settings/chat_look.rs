@@ -514,15 +514,31 @@ impl Render for ChatLookEditor {
                     .gap(px(8.))
                     .child(div().w(px(60.)).text_size(px(12.)).child(ETA_RANGES[i]))
                     .child(ColorPicker::new(&self.eta_pickers[i]))
-                    .child(
+                    // 기존 `.ui-chip`(4×8, 흰 .08 테두리, 둥글기 12, 12px): 색을 켜면 그 색 글과 `색+18` 바탕,
+                    // 끄면 흰 글과 보라→파랑 바탕 (`chat-preview.ts`)
+                    .child({
+                        let tint = look.eta_enabled.then(|| parse_color(color)).flatten();
                         div()
-                            .px(px(6.))
-                            .rounded(px(4.))
-                            .text_size(px(11.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(parse_color(color).unwrap_or(rgb(0xffffff)))
-                            .child(format!("에타 {}", [1, 21, 41, 61, 81][i])),
-                    )
+                            .px(px(8.))
+                            .py(px(4.))
+                            .rounded(px(12.))
+                            .border_1()
+                            .border_color(crate::theme::alpha(tw::WHITE, 0.08))
+                            .text_size(px(12.))
+                            .whitespace_nowrap()
+                            .map(|d| match tint {
+                                Some(c) => d.text_color(c).bg(Rgba {
+                                    a: 0x18 as f32 / 255.,
+                                    ..c
+                                }),
+                                None => d.text_color(rgb(0xffffff)).bg(linear_gradient(
+                                    135.,
+                                    linear_color_stop(rgb(0xa855f7), 0.),
+                                    linear_color_stop(rgb(0x3b82f6), 1.),
+                                )),
+                            })
+                            .child(format!("에타 {}", [1, 21, 41, 61, 81][i]))
+                    })
             }));
 
         let toggle_row =

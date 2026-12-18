@@ -158,7 +158,7 @@ fn column(title: String, id: &'static str, side: AnyElement, rows: Vec<AnyElemen
                 .child(
                     div()
                         .flex_none()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_400))
                         .child(title),
@@ -326,7 +326,8 @@ impl Render for LootKeywordsEditor {
                     format!("등록된 아이템 ({})", cols.registered.len()),
                     "loot-registered",
                     div()
-                        .text_size(px(9.))
+                        // `text-[9px]`는 style.css 최소 12px 규칙으로 12px
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .child("클릭 시 해제")

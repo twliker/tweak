@@ -111,8 +111,9 @@ pub fn map_layer(
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
+                    // 기존 `.node-text`: 9px 900, #0f172a
+                    .text_size(px(9.))
+                    .font_weight(FontWeight::BLACK)
                     .text_color(rgb(tw::SLATE_900))
                     .child(n.label.clone())
                     .test_support()

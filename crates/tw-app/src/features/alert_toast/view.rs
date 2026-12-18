@@ -139,7 +139,7 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
                 el.child(
                     div()
                         .id(("toast-note", id))
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(0x94a3b8))
                         .child(note)
                         .test_support(),
@@ -154,7 +154,7 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
                     .items_center()
                     .gap(px(6.))
                     .rounded(px(8.))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .font_weight(FontWeight::BOLD)
                     .when(enabled, |el| {
                         el.bg(rgba(0x10b981, 0.1))
@@ -192,7 +192,7 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
             .child(
                 div()
                     .w_full()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(0x94a3b8))
                     .child(LOGIN_TEXT),
             )
@@ -208,7 +208,7 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
                         .border_color(rgba(0xf43f5e, 0.2))
                         .bg(rgba(0xf43f5e, 0.1))
                         .hover(|s| s.bg(rgb(0xf43f5e)).text_color(rgb(0xffffff)))
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(0xfda4af))
                         .cursor_pointer()
@@ -293,8 +293,10 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
                 div()
                     .id(("toast-repeat", id))
                     .mt_1()
-                    .text_size(px(11.))
-                    .text_color(rgb(0x94a3b8))
+                    // 기존 `.toast-repeat-count.ui-hud-caption`: 12px, slate-300, 줄 높이 1.6
+                    .text_size(px(12.))
+                    .line_height(relative(1.6))
+                    .text_color(rgb(0xcbd5e1))
                     .child(text)
                     .test_support(),
             )

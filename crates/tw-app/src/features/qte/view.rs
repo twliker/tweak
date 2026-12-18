@@ -388,9 +388,11 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
                             .text_size(px(match overlay_style {
                                 Some(Overlay::Great) => 27.,
                                 Some(Overlay::Ready) => 22.,
-                                _ => 24.,
+                                _ => 31.,
                             }))
-                            .font_weight(FontWeight::BOLD)
+                            // 기존 `.round-overlay`: 31px 1000 italic
+                            .font_weight(FontWeight::BLACK)
+                            .italic()
                             .text_color(rgb(overlay_color(overlay_style)))
                             .child(overlay_text)
                             .test_support(),

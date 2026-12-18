@@ -12,7 +12,7 @@ use crate::icons::icon_path;
 use crate::profiles_source::{PAGE_SIZE, ProfileEntry, ProfilesSnapshot};
 use crate::recording::{self, server_name};
 use crate::theme::{alpha, tw};
-use crate::widgets::{DragRow, Select, TipExt as _, drag_handle, drop_row};
+use crate::widgets::{DragRow, Select, TipExt as _, drag_handle_with, drop_row};
 use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, ProfilesView>;
@@ -518,8 +518,27 @@ fn profile_row(
                             .id(SharedString::from(format!("handle-{}", p.id)))
                             .rounded(px(6.))
                             .when(picked, |d| d.border_1().border_color(rgb(tw::PURPLE_400)))
-                            .child(drag_handle(
-                                SharedString::from(format!("drag-{}", p.id)),
+                            .child(drag_handle_with(
+                                // 기존 `⠿` `.ui-button.profile-drag-handle` (너비 28, 뒤 규칙 `.ui-button`이
+                                // 높이 32·글자 12px로 덮는다)
+                                div()
+                                    .id(SharedString::from(format!("drag-{}", p.id)))
+                                    .w(px(28.))
+                                    .min_h(px(32.))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(12.))
+                                    .border_1()
+                                    .border_color(alpha(tw::WHITE, 0.12))
+                                    .bg(alpha(tw::WHITE, 0.03))
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(rgb(tw::SLATE_300))
+                                    .hover(|s| {
+                                        s.bg(alpha(tw::WHITE, 0.08)).text_color(rgb(tw::SLATE_100))
+                                    })
+                                    .child("⠿"),
                                 DragRow {
                                     group: PROFILE_ROWS.into(),
                                     id: p.id.clone().into(),

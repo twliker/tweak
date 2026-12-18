@@ -613,16 +613,31 @@ fn sub_button(
         .test_support()
 }
 
+/// 창 너비에 따른 탭 좌우 여백과 글자 크기 (기존 `.tab-item` 미디어 쿼리 520·440·360)
+fn tab_metrics(width: f32) -> (f32, f32) {
+    if width <= 360. {
+        (5., 10.)
+    } else if width <= 440. {
+        (6., 10.)
+    } else if width <= 520. {
+        (8., 10.5)
+    } else {
+        (12., 11.)
+    }
+}
+
 /// 탭 (기존 `.tab-item`)
 fn tab_button(
     index: usize,
     label: impl Into<SharedString>,
     active: bool,
+    width: f32,
     on_click: impl Fn(&mut App) + 'static,
 ) -> impl IntoElement {
+    let (pad, size) = tab_metrics(width);
     div()
         .id(("tab", index))
-        .px(px(12.))
+        .px(px(pad))
         .pt(px(8.))
         .pb(px(6.))
         .border_b_2()
@@ -631,7 +646,7 @@ fn tab_button(
         } else {
             rgba(0xffffff, 0.)
         })
-        .text_size(px(11.))
+        .text_size(px(size))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(if active { 0x34d399 } else { 0x94a3b8 }))
         .whitespace_nowrap()
@@ -676,6 +691,7 @@ impl Render for ChatOverlayView {
             win.request_animation_frame();
         }
         let badges = Badges::gather(cx);
+        let win_width = f32::from(win.viewport_size().width);
         let board = self.board.read(cx);
         let rows = board.rows(window);
         let view = board.views[window.index()].clone();
@@ -794,7 +810,8 @@ impl Render for ChatOverlayView {
                     use gpui_kit::component::Sizable as _;
                     gpui_kit::component::input::Input::new(&self.search_input)
                         .small()
-                        .text_size(px(12.))
+                        // 기존 `.search-input { font-size: 11.5px }`
+                        .text_size(px(11.5))
                         .rounded(px(6.))
                         .bg(rgba(0x000000, 0.35))
                         .border_color(rgba(0xffffff, 0.12))
@@ -1087,7 +1104,7 @@ impl Render for ChatOverlayView {
                             .border_color(rgba(0xffffff, 0.08))
                             .children(tabs.into_iter().enumerate().map(|(i, (id, label))| {
                                 let selected = id == current;
-                                tab_button(i, label, selected, move |cx| {
+                                tab_button(i, label, selected, win_width, move |cx| {
                                     crate::chat_board::select_tab(window, &id, cx)
                                 })
                             })),
@@ -1158,6 +1175,14 @@ mod size_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tab_metrics_follow_original_media_queries() {
+        assert_eq!(super::tab_metrics(600.), (12., 11.));
+        assert_eq!(super::tab_metrics(520.), (8., 10.5));
+        assert_eq!(super::tab_metrics(440.), (6., 10.));
+        assert_eq!(super::tab_metrics(360.), (5., 10.));
+    }
+
     use gpui_kit::test::TestWindowExt;
     use gpui_kit::{
         AppContext as _, Bounds, ElementId, Point, TestAppContext, WindowBounds, WindowOptions, px,

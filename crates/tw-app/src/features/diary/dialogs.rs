@@ -17,7 +17,6 @@ use gpui_kit::*;
 use tw_core::diary_export::{self, ExportSnapshot};
 use tw_store::diary::ArchivedProfile;
 
-use super::log_tab::small_button;
 use super::widgets::icon;
 use super::{DiaryView, Scope};
 use crate::theme::{alpha, tw};
@@ -348,23 +347,12 @@ pub fn render_export(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<An
             .child(date_time::date_field(input))
             .test_support()
     };
-    let save = div()
-        .id("export-save")
-        .px(px(16.))
-        .py(px(6.))
-        .rounded(px(12.))
-        .text_size(px(11.))
-        .font_weight(FontWeight::BOLD)
+    // 기존 `.ui-button.ui-button-primary`, 준비 전에는 `disabled`(흐리게)
+    let save = ui_button("export-save", "파일로 저장", true)
         .when(ready, |b| {
-            b.bg(rgb(tw::TEAL_500))
-                .text_color(rgb(tw::BLACK))
-                .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| this.pick_export_target(cx)))
+            b.on_click(cx.listener(|this, _, _, cx| this.pick_export_target(cx)))
         })
-        .when(!ready, |b| {
-            b.bg(rgb(tw::SLATE_800)).text_color(rgb(tw::SLATE_600))
-        })
-        .child("파일로 저장")
+        .when(!ready, |b| b.opacity(0.4).cursor_default())
         .test_support();
     Some(backdrop(
         "export-dialog",
@@ -391,27 +379,19 @@ pub fn render_export(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<An
             .child(note(
                 "최대 366일. 금화 주머니는 기존 수익에 이미 환산되어 있습니다.",
             ))
-            .child(div().flex().child(small_button(
-                "export-preview",
-                "기록 확인".into(),
-                tw::TEAL_400,
-                cx,
-                |this, _, cx| this.preview_export(cx),
-            )))
+            .child(div().flex().child(ui_button("export-preview", "기록 확인", false)
+.on_click(cx.listener(|this, _, _, cx| this.preview_export(cx))).test_support()))
             .children(status_line("export-status", &Some(view.export_status(cx))))
             .child(
+                // 기존 `.ui-actions`: 왼쪽부터, 간격 12
                 div()
                     .flex()
-                    .justify_end()
-                    .gap(px(8.))
+                    .items_center()
+                    .flex_wrap()
+                    .gap(px(12.))
                     .child(save)
-                    .child(small_button(
-                        "export-close",
-                        "닫기".into(),
-                        tw::SLATE_400,
-                        cx,
-                        |this, _, cx| this.close_export(cx),
-                    )),
+                    .child(ui_button("export-close", "닫기", false)
+.on_click(cx.listener(|this, _, _, cx| this.close_export(cx))).test_support()),
             ),
     ))
 }
@@ -440,34 +420,21 @@ pub fn render_archives(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<
                     div()
                         .flex()
                         .gap(px(6.))
-                        .child(small_button(
-                            "archive-cancel",
-                            "취소".into(),
-                            tw::SLATE_400,
-                            cx,
-                            |this, _, cx| this.arm_archive(None, cx),
-                        ))
-                        .child(small_button(
-                            "archive-move",
-                            "미배정으로 옮기기".into(),
-                            tw::AMBER_400,
-                            cx,
-                            move |this, _, cx| this.move_archive(&id, cx),
-                        ))
+                        .child(
+                            ui_button("archive-cancel", "취소", false)
+                                .on_click(cx.listener(|this, _, _, cx| this.arm_archive(None, cx)))
+                                .test_support(),
+                        )
+                        .child(
+                            ui_button("archive-move", "미배정으로 옮기기", false)
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.move_archive(&id, cx)),
+                                )
+                                .test_support(),
+                        )
                 } else {
                     div().child(
-                        div()
-                            .id(("archive-ignore", i))
-                            .px(px(16.))
-                            .py(px(6.))
-                            .rounded(px(12.))
-                            .bg(rgb(tw::SLATE_800))
-                            .text_size(px(11.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(rgb(tw::SLATE_300))
-                            .cursor_pointer()
-                            .hover(|s| s.bg(rgb(tw::AMBER_400)).text_color(rgb(tw::BLACK)))
-                            .child("무시하기")
+                        ui_button(("archive-ignore", i), "무시하기", false)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.arm_archive(Some(id.clone()), cx)
                             }))
@@ -518,13 +485,8 @@ pub fn render_archives(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<
                     .items_center()
                     .justify_between()
                     .child(title("이전 프로필 기록 정리"))
-                    .child(small_button(
-                        "archives-close",
-                        "닫기".into(),
-                        tw::SLATE_400,
-                        cx,
-                        |this, _, cx| this.close_archives(cx),
-                    )),
+                    .child(ui_button("archives-close", "닫기", false)
+.on_click(cx.listener(|this, _, _, cx| this.close_archives(cx))).test_support()),
             )
             .child(note(
                 "삭제되거나 더 이상 없는 프로필의 기록입니다. 무시하면 원본을 보존한 채 미배정 기록으로 옮깁니다.",
@@ -561,4 +523,17 @@ pub fn export_button(cx: &mut Context<DiaryView>) -> impl IntoElement {
         .on_click(cx.listener(|this, _, window, cx| this.open_export(window, cx)))
         .tip("기간별 기록 내보내기")
         .test_support()
+}
+
+/// 기존 `.ui-button`(14px 600, 높이 38, 8×14 여백, 둥글기 12). `primary`면 `.ui-button-primary`.
+fn ui_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    primary: bool,
+) -> Stateful<Div> {
+    crate::widgets::button(id, label, primary)
+        .min_h(px(38.))
+        .px(px(14.))
+        .py(px(8.))
+        .text_size(px(14.))
 }

@@ -479,7 +479,7 @@ fn stat(label: &str, value: String, color: u32, extra: Option<String>) -> Div {
         )
         .children(extra.map(|t| {
             div()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_300))
                 .child(t)
         }))
@@ -665,7 +665,7 @@ pub(super) fn small_button_active(
         .py(px(6.))
         .rounded(px(12.))
         .bg(rgb(tw::SLATE_800))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_300))
         .cursor_pointer()
@@ -741,7 +741,7 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(alpha(tw::AMBER_400, 0.8))
                         .child(icon("sparkles", 12., tw::AMBER_400))
@@ -1152,7 +1152,7 @@ fn group_view(
         .child(time_text(time, weekly))
         .child(
             div()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(if stone { tw::AMBER_400 } else { tw::SLATE_500 }))
                 .child(tag),
@@ -1160,7 +1160,7 @@ fn group_view(
         .child(
             div()
                 .flex_1()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_300))
                 .child(title),
         )

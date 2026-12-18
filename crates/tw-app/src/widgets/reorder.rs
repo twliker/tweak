@@ -36,11 +36,6 @@ impl Render for Ghost {
     }
 }
 
-/// 끄는 손잡이. 누름은 줄로 넘기지 않는다.
-pub fn drag_handle(id: impl Into<ElementId>, row: DragRow) -> AnyElement {
-    drag_handle_styled(id, row, 14., None)
-}
-
 /// 그림 크기와 올렸을 때 색을 정하는 손잡이 (숙제 체크리스트: 16px, 올리면 `#c4b5fd`)
 pub fn drag_handle_styled(
     id: impl Into<ElementId>,
@@ -55,13 +50,14 @@ pub fn drag_handle_styled(
         Some(color) => grip.group_hover(group.clone(), move |s| s.text_color(rgb(color))),
         None => grip,
     };
-    div()
-        .id(id)
-        .group(group)
-        .p(px(4.))
+    drag_handle_with(div().id(id).group(group).p(px(4.)).child(grip), row)
+}
+
+/// 창마다 모양을 정한 손잡이 (예: 프로필 창의 `⠿` 단추). 끌기·잡기 커서만 붙인다.
+pub fn drag_handle_with(handle: Stateful<Div>, row: DragRow) -> AnyElement {
+    handle
         .flex_none()
         .cursor(GRAB_CURSOR)
-        .child(grip)
         .on_click(|_, _, cx| cx.stop_propagation())
         .on_drag(row, |row, _, _, cx| {
             let label = row.label.clone();

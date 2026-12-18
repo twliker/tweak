@@ -255,7 +255,7 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                     .border_color(alpha(tw::PURPLE_500, 0.2))
                     .child(
                         div()
-                            .text_size(px(10.))
+                            .text_size(px(12.))
                             .font_weight(FontWeight::BLACK)
                             .text_color(rgb(tw::PURPLE_200))
                             .child("도핑 상세보너스"),
@@ -265,7 +265,7 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                             .px(px(6.))
                             .rounded(px(4.))
                             .bg(alpha(tw::PURPLE_500, 0.3))
-                            .text_size(px(9.))
+                            .text_size(px(12.))
                             .text_color(rgb(tw::PURPLE_100))
                             .child(format!("{}종", out.buff_count)),
                     ),
@@ -275,7 +275,8 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                 div()
                     .flex()
                     .gap(px(6.))
-                    .text_size(px(11.))
+                    // 기존 `text-[10px]`(최소 12px 규칙으로 12px)
+                    .text_size(px(12.))
                     .child(
                         div()
                             .font_weight(FontWeight::BOLD)
@@ -310,7 +311,7 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                     .bg(alpha(tw::PURPLE_500, 0.1))
                     .border_1()
                     .border_color(alpha(tw::PURPLE_500, 0.2))
-                    .text_size(px(10.))
+                    .text_size(px(12.))
                     .font_weight(FontWeight::BLACK)
                     .text_color(rgb(tw::PURPLE_400))
                     .cursor_pointer()
@@ -407,7 +408,8 @@ fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                             div()
                                 .flex()
                                 .gap(px(6.))
-                                .text_size(px(11.))
+                                // 기존 `text-[9px]`(최소 12px 규칙으로 12px)
+                                .text_size(px(12.))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::SLATE_500))
                                 .child(
@@ -415,6 +417,7 @@ fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                                         .px(px(4.))
                                         .rounded(px(4.))
                                         .bg(alpha(tw::INDIGO_500, 0.15))
+                                        .font_weight(FontWeight::BLACK)
                                         .text_color(rgb(tw::INDIGO_400))
                                         .child(view.form.attack.label()),
                                 )
@@ -429,7 +432,18 @@ fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                 .id("main-stat-card")
                 .tip("캐릭터 주스탯 / 장비 주스탯")
                 .min_w(px(142.))
-                .child(caption("주스탯 (캐릭터 / 장비)").text_size(px(11.)))
+                // 기존 `text-xs text-slate-400 font-bold` "주스탯" + slate-600 "(캐릭터 / 장비)"
+                .child(
+                    caption("주스탯")
+                        .flex()
+                        .gap(px(4.))
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(
+                            div()
+                                .text_color(rgb(tw::SLATE_600))
+                                .child("(캐릭터 / 장비)"),
+                        ),
+                )
                 .child(
                     div()
                         .flex()
@@ -451,7 +465,7 @@ fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
         .child(
             result_card(tw::YELLOW_400)
                 .min_w(px(70.))
-                .child(caption("명중").text_size(px(11.)))
+                .child(caption("명중"))
                 .child(big("hit", out.hit.clone(), tw::YELLOW_400)),
         )
 }
@@ -891,7 +905,12 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(5.))
-                .child(caption(label))
+                // 기존 `text-[9px] font-black text-slate-600`(최소 12px 규칙으로 12px)
+                .child(
+                    caption(label)
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::SLATE_600)),
+                )
                 .child(help_tip(sid("tip", key), tip))
                 .child(field(
                     &view.bonuses[core::bonus_index(key).unwrap()],
@@ -960,7 +979,7 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
                     .items_center()
                     .justify_between()
                     .h(px(12.))
-                    .text_size(px(10.))
+                    .text_size(px(12.))
                     .line_height(relative(1.))
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_400))
@@ -997,7 +1016,7 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
             .items_center()
             .justify_between()
             .h(px(12.))
-            .text_size(px(10.))
+            .text_size(px(12.))
             .line_height(relative(1.))
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::SLATE_500))
@@ -1051,7 +1070,7 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
                         .gap(px(6.))
                         .child(
                             div()
-                                .text_size(px(10.))
+                                .text_size(px(12.))
                                 .font_weight(FontWeight::BLACK)
                                 .text_color(rgb(if g.hit_ok { 0x4ade80 } else { tw::RED_400 }))
                                 .child(format!(
@@ -1079,7 +1098,7 @@ fn guide(out: &Output, cx: &mut Cx) -> Div {
         .flex()
         .items_center()
         .gap(px(8.))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
         .child("출처:");
@@ -1132,7 +1151,8 @@ fn guide(out: &Output, cx: &mut Cx) -> Div {
                         .items_center()
                         .gap(px(6.))
                         .child(icon("award", 14., tw::PURPLE_500))
-                        .child(caption("콘텐츠 가이드")),
+                        // 기존 `h3.text-[11px] font-black text-slate-500`(12px)
+                        .child(caption("콘텐츠 가이드").font_weight(FontWeight::BLACK)),
                 )
                 .child(sources),
         )

@@ -516,7 +516,8 @@ impl Render for ChatListsEditor {
                             )
                             .child(
                                 div()
-                                    .text_size(px(10.))
+                                    // `text-[10px]`·`text-[11px]`는 style.css 최소 12px 규칙으로 12px
+                                    .text_size(px(12.))
                                     .text_color(alpha(tw::INDIGO_300, 0.8))
                                     .child("이름과 채널을 선택한 뒤 탭 추가를 눌러야 등록됩니다. 작성 중인 내용은 즉시 적용 버튼만 눌러도 사라지지 않습니다."),
                             )
@@ -527,7 +528,7 @@ impl Render for ChatListsEditor {
                                     .gap(px(6.))
                                     .child(
                                         div()
-                                            .text_size(px(11.))
+                                            .text_size(px(12.))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(rgb(tw::SLATE_400))
                                             .child("포함할 채널 선택:"),
@@ -550,7 +551,7 @@ impl Render for ChatListsEditor {
                                                 .flex()
                                                 .items_center()
                                                 .gap(px(4.))
-                                                .text_size(px(11.))
+                                                .text_size(px(12.))
                                                 .font_weight(FontWeight::BOLD)
                                                 .text_color(rgb(tw::INDIGO_300))
                                                 .child(icon("palette", 12., tw::INDIGO_300))

@@ -239,7 +239,7 @@ fn metric(
                 .child(v.clone())
         } else {
             div()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_400))
                 .child(v.clone())
         });
@@ -511,6 +511,7 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
         for r in &res.rows {
             let small = |t: &Option<String>| {
                 t.clone().map(|t| {
+                    // 기존 `text-[10px]` (style.css 최소 12px 규칙으로 12px)
                     div()
                         .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_400))
@@ -902,7 +903,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                                     div()
                                         .id("protect-max")
                                         .flex_none()
-                                        .text_size(px(11.))
+                                        .text_size(px(12.))
                                         .text_color(rgb(tw::SLATE_500))
                                         .child(res.protect_max_label.clone())
                                         .test_support(),
@@ -992,7 +993,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                         )
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .text_size(px(12.))
                                 .font_family("Consolas")
                                 .text_color(rgb(tw::CYAN_300))
                                 .child(s.rate.clone()),
@@ -1003,7 +1004,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                         .flex()
                         .items_center()
                         .justify_between()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_400))
                         .child("단계별 기댓값")
                         .child(
@@ -1077,7 +1078,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                             .child(
                                 div()
                                     .id("incrypt-summary")
-                                    .text_size(px(11.))
+                                    .text_size(px(12.))
                                     .text_color(rgb(tw::SLATE_400))
                                     .child(res.summary.clone())
                                     .test_support(),
@@ -1143,7 +1144,7 @@ pub fn render(
                     div()
                         .mt(px(4.))
                         .text_center()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
                         .child(
                             "확률 출처: 테일즈위버 공식 확률형 아이템 정보 (장비강화 Game/1 · 인챈트 Game/2 · 인크립트 Game/3)",

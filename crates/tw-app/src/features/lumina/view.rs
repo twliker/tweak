@@ -43,7 +43,7 @@ fn chip(id: SharedString, label: impl Into<SharedString>, active: bool) -> State
         .py(px(4.))
         .rounded(px(8.))
         .border_1()
-        .text_size(px(11.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .cursor_pointer()
         .when(active, |d| {
@@ -76,7 +76,7 @@ fn chip_group(gap: f32) -> Div {
 fn option_label(text: &'static str) -> Div {
     div()
         .px(px(2.))
-        .text_size(px(10.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_400))
         .child(text)
@@ -96,7 +96,7 @@ fn tag_badge(tag: Tag) -> Div {
         .border_1()
         .border_color(alpha(bg, 0.3))
         .bg(alpha(bg, 0.2))
-        .text_size(px(9.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(fg))
         .child(tag.label())
@@ -121,7 +121,7 @@ fn head_button(id: &'static str, label: &'static str, lead: Option<&'static str>
         .bg(alpha(tw::SLATE_800, 0.8))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.1))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .cursor_pointer()
@@ -143,7 +143,7 @@ fn header(cx: &mut Cx) -> WindowHeader {
         // 이 창 머리 글은 대문자로 바꾸지 않은 보통 굵기 (`text-[10px] text-slate-400`)
         .sub_element(
             div()
-                .text_size(px(10.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_400))
                 .child("Ctrl+V 로 스크린샷 붙여넣기"),
         )
@@ -522,8 +522,12 @@ fn node_tooltip(view: &LuminaView, r: usize, c: usize, scale: f32) -> impl IntoE
                     |d, path| d.child(img(path).size(px(28.)).aspect_square()),
                 )
                 .child(
+                    // 기존 `#tooltipMission`: font-black text-sm truncate
                     div()
-                        .font_weight(FontWeight::BOLD)
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::SLATE_100))
                         .child(mission.map_or("미확인 미션", |m| m.name)),
                 )
@@ -582,7 +586,7 @@ fn options(view: &LuminaView, cx: &mut Cx) -> Div {
                 .py(px(4.))
                 .rounded(px(8.))
                 .border_1()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .cursor_pointer()
                 .map(|d| {
@@ -660,7 +664,7 @@ fn stat(
                 .flex()
                 .items_center()
                 .gap(px(4.))
-                .text_size(px(9.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_400))
                 .child(icon(lead.0, 12., lead.1))
@@ -825,7 +829,7 @@ fn summary(view: &LuminaView, cx: &mut Cx) -> Div {
                 .justify_between()
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::SLATE_400))
                         .child("추천 최적 경로"),
@@ -884,7 +888,7 @@ fn reward(view: &LuminaView) -> Div {
         .flex()
         .flex_wrap()
         .gap_y(px(4.))
-        .text_size(px(10.))
+        .text_size(px(12.))
         .text_color(rgb(tw::SLATE_400));
     for cut in &REWARD_CUTS[..4] {
         cuts = cuts.child(div().w(relative(0.5)).child(format!(
@@ -922,7 +926,7 @@ fn reward(view: &LuminaView) -> Div {
                 .child(
                     div()
                         .id("reward-seal")
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::AMBER_400))
                         .child(seal)
@@ -962,7 +966,7 @@ fn reward(view: &LuminaView) -> Div {
         .child(
             div()
                 .id("reward-status")
-                .text_size(px(10.))
+                .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_400))
                 .child(status)
                 .test_support(),
@@ -988,7 +992,7 @@ fn tip() -> Div {
         .flex()
         .items_start()
         .gap(px(8.))
-        .text_size(px(11.))
+        .text_size(px(12.))
         .text_color(rgb(tw::SKY_300))
         .child(div().mt(px(2.)).child(icon("lightbulb", 16., tw::SKY_400)))
         .child(
@@ -1059,7 +1063,7 @@ fn steps(view: &LuminaView) -> Div {
                                         .border_color(alpha(tw::SKY_500, 0.3))
                                         .text_color(rgb(tw::SKY_400))
                                         .font_weight(FontWeight::BLACK)
-                                        .text_size(px(10.))
+                                        .text_size(px(12.))
                                         .child((i + 1).to_string()),
                                 )
                                 .child(
@@ -1084,7 +1088,7 @@ fn steps(view: &LuminaView) -> Div {
                                             .bg(alpha(tw::AMBER_500, 0.2))
                                             .border_1()
                                             .border_color(alpha(tw::AMBER_500, 0.4))
-                                            .text_size(px(9.))
+                                            .text_size(px(12.))
                                             .font_weight(FontWeight::BLACK)
                                             .text_color(rgb(tw::AMBER_300))
                                             .child(format!(
@@ -1100,7 +1104,7 @@ fn steps(view: &LuminaView) -> Div {
                                 .ml(px(8.))
                                 .font_family(MONO)
                                 .font_weight(FontWeight::BOLD)
-                                .text_size(px(11.))
+                                .text_size(px(12.))
                                 .text_color(rgb(tw::SLATE_300))
                                 .child(format!("+{}점", locale(s.score))),
                         )
@@ -1137,13 +1141,13 @@ fn steps(view: &LuminaView) -> Div {
                 .flex()
                 .items_center()
                 .justify_between()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::SLATE_400))
                 .child("진행 순서 및 노드 목록")
                 .child(
                     div()
-                        .text_size(px(10.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
                         .child("1단계 → 10단계"),
                 ),

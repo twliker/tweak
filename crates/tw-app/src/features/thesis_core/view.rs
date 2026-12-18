@@ -80,7 +80,7 @@ fn discount_button(
         .bg(alpha(tw::SLATE_900, 0.6))
         .border_1()
         .border_color(alpha(tw::SLATE_700, 0.6))
-        .text_size(px(10.))
+        .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .cursor_pointer()

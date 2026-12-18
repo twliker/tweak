@@ -51,8 +51,9 @@ fn card(icon_name: &str, color: u32, label: &str, value: String, unit: String) -
                 .gap(px(4.))
                 .child(
                     div()
-                        .text_size(px(28.))
-                        .font_weight(FontWeight::BOLD)
+                        // 기존 `text-3xl font-black`
+                        .text_size(px(30.))
+                        .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::WHITE))
                         .child(value),
                 )
@@ -101,8 +102,9 @@ pub fn render(
                 .flex()
                 .items_center()
                 .gap(px(12.))
-                .text_size(px(22.))
-                .font_weight(FontWeight::BOLD)
+                // 기존 `h2.text-2xl font-black`
+                .text_size(px(24.))
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::WHITE))
                 .child(
                     div()
@@ -310,7 +312,7 @@ pub fn render(
             div()
                 .id("golden-insight")
                 .mb(px(16.))
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .italic()
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_400))
@@ -644,7 +646,7 @@ fn month_lists(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElemen
                 .child(
                     div()
                         .flex_none()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
                         .child(l.date.get(5..).unwrap_or("").to_string()),
                 )
@@ -767,7 +769,7 @@ fn month_lists(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElemen
                                         .py(px(2.))
                                         .rounded(px(4.))
                                         .bg(rgb(tw::SLATE_800))
-                                        .text_size(px(11.))
+                                        .text_size(px(12.))
                                         .font_weight(FontWeight::BOLD)
                                         .text_color(rgb(tw::SLATE_500))
                                         .child("Auto"),
@@ -819,7 +821,7 @@ fn month_lists(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElemen
                                     .justify_between()
                                     .py(px(6.))
                                     .px(px(12.))
-                                    .text_size(px(11.))
+                                    .text_size(px(12.))
                                     .child(div().text_color(rgb(tw::SLATE_500)).child(msg.clone()))
                                     .child(
                                         div()

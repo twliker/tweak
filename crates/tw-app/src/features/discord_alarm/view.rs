@@ -319,7 +319,7 @@ fn rules(view: &DiscordAlarmView, cx: &mut Cx) -> impl IntoElement + use<> {
                     div()
                         .flex()
                         .gap(px(16.))
-                        .text_size(px(9.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .child(detail("🎯 대상: ", r.targets_text()))

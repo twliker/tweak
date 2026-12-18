@@ -465,7 +465,7 @@ fn compare_bar(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
             .bg(alpha(tw::WHITE, 0.05))
             .border_1()
             .border_color(alpha(tw::WHITE, 0.1))
-            .text_size(px(11.))
+            .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::SLATE_300))
             .child(div().max_w(px(80.)).truncate().child(item.name.clone()))
@@ -580,7 +580,7 @@ fn meta_cell(n: usize, label: &str, value: String) -> AnyElement {
         // 기존 `text-[9px] font-extrabold uppercase tracking-wider`
         .child(
             div()
-                .text_size(px(9.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child(label.to_uppercase()),
@@ -997,10 +997,12 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(6.))
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(icon("git-compare", 18., tw::PINK_400))
+                        // 기존 `h2.text-lg font-black text-slate-100 gap-2`, 그림 20
+                        .gap(px(8.))
+                        .text_size(px(18.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::SLATE_100))
+                        .child(icon("git-compare", 20., tw::PINK_400))
                         .child("장비 능력치 비교표"),
                 )
                 .child(

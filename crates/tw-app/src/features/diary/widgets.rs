@@ -116,7 +116,7 @@ fn scope_bar(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyElement
             .child(select)
             .child(
                 div()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_500))
                     .child(note),
             )

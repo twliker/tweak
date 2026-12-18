@@ -455,10 +455,21 @@ impl CloudSyncCard {
                             div()
                                 .flex()
                                 .flex_col()
-                                .child(div().text_size(px(13.)).child("자동 동기화"))
-                                .child(note(
-                                    "설정이나 숙제가 바뀌면 자동으로 저장하고, 다른 PC의 변경 내용도 가져옵니다.",
-                                )),
+                                // 기존 `text-xs font-bold text-slate-200` + `text-[11px] text-slate-500 mt-0.5`(12px)
+                                .child(
+                                    div()
+                                        .text_size(px(12.))
+                                        .font_weight(FontWeight::BOLD)
+                                        .text_color(rgb(tw::SLATE_200))
+                                        .child("자동 동기화"),
+                                )
+                                .child(
+                                    note(
+                                        "설정이나 숙제가 바뀌면 자동으로 저장하고, 다른 PC의 변경 내용도 가져옵니다.",
+                                    )
+                                    .mt(px(2.))
+                                    .text_color(rgb(tw::SLATE_500)),
+                                ),
                         ),
                 )
             })

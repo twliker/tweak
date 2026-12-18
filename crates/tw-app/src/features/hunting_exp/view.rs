@@ -573,7 +573,7 @@ fn results(view: &HuntingView) -> Div {
         .child(
             div()
                 .id("xp-per-hour")
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .font_family(MONO)
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_400))
@@ -636,6 +636,7 @@ fn results(view: &HuntingView) -> Div {
                 .p(px(8.))
                 .rounded(px(9.))
                 .bg(alpha(tw::SLATE_950, 0.4))
+                // 기존 `.formula { font: 650 10px }` (CSS라 최소 12px 규칙과 무관)
                 .text_size(px(10.))
                 .font_family(MONO)
                 .font_weight(FontWeight::SEMIBOLD)

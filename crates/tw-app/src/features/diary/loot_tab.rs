@@ -470,8 +470,9 @@ pub fn render(
         .items_center()
         .px(px(16.))
         .pb(px(8.))
-        .text_size(px(11.))
-        .font_weight(FontWeight::BOLD)
+        // `text-[Npx]`(8~11)는 style.css 최소 12px 규칙으로 12px
+        .text_size(px(12.))
+        .font_weight(FontWeight::BLACK)
         .text_color(rgb(tw::SLATE_500))
         .child(div().w(px(100.)).child("날짜"))
         .child(div().w(px(52.)).text_center().child("이미지"))
@@ -603,7 +604,7 @@ pub fn render(
                                 .child(
                                     div()
                                         .id("loot-types")
-                                        .text_size(px(11.))
+                                        .text_size(px(12.))
                                         .font_weight(FontWeight::BOLD)
                                         .text_color(rgb(tw::SLATE_500))
                                         .child(types)

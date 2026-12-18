@@ -128,7 +128,7 @@ fn stone_icon(grade: &str) -> Div {
     }
 }
 
-/// 그림과 `+n`/`-n` (기존 `text-[9px] font-bold`).
+/// 그림과 `+n`/`-n` (기존 `text-[9px] font-bold`, style.css 최소 12px 규칙으로 12px).
 fn stone_count(grade: &str, text: String, color: Rgba) -> Div {
     div()
         .flex()
@@ -137,14 +137,14 @@ fn stone_count(grade: &str, text: String, color: Rgba) -> Div {
         .child(stone_icon(grade))
         .child(
             div()
-                .text_size(px(9.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(color)
                 .child(text),
         )
 }
 
-/// 아래 두 줄의 이름 칸 (기존 `text-[9px] text-slate-400 font-bold`).
+/// 아래 두 줄의 이름 칸 (기존 `text-[9px] text-slate-400 font-bold`, 최소 12px 규칙으로 12px).
 fn label_row(label: &'static str, value: Div) -> Div {
     div()
         .flex()
@@ -152,7 +152,7 @@ fn label_row(label: &'static str, value: Div) -> Div {
         .justify_between()
         .child(
             div()
-                .text_size(px(9.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(0x94a3b8))
                 .child(label),
@@ -269,7 +269,7 @@ pub fn body(state: &AbandonedState, now: i64, shortcuts: bool) -> Div {
                             .flex()
                             .items_center()
                             .gap(px(4.))
-                            .text_size(px(11.))
+                            .text_size(px(12.))
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(0xfb7185))
                             .child("누 조우")
@@ -293,7 +293,7 @@ pub fn body(state: &AbandonedState, now: i64, shortcuts: bool) -> Div {
             label_row(
                 "누 전체 알림",
                 div()
-                    .text_size(px(10.))
+                    .text_size(px(12.))
                     .font_weight(FontWeight::BOLD)
                     .font_family(MONO)
                     .text_color(tone_color(age.tone))
@@ -304,7 +304,7 @@ pub fn body(state: &AbandonedState, now: i64, shortcuts: bool) -> Div {
         .child(label_row(
             "실시간 수익",
             div()
-                .text_size(px(11.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::EXTRA_BOLD)
                 .font_family(MONO)
                 .text_color(if positive {

@@ -113,7 +113,7 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                         .items_center()
                         .gap(px(6.))
                         .cursor_pointer()
-                        .text_size(px(11.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_400))
                         .hover(|s| s.text_color(rgb(tw::RED_300)))

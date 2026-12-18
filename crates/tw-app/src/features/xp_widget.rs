@@ -86,7 +86,7 @@ fn row(label: &'static str, color: u32, value: String, dim: bool) -> Div {
         .gap_2()
         .child(
             div()
-                .text_size(px(9.))
+                .text_size(px(12.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(color))
                 .child(label),

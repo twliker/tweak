@@ -167,7 +167,7 @@ pub fn body(board: &DigsiteBoard, now: i64) -> Div {
                 )
                 .child(
                     div()
-                        .text_size(px(9.))
+                        .text_size(px(12.))
                         .font_weight(FontWeight::BLACK)
                         .font_family(MONO)
                         .text_color(rgb(0x64748b))

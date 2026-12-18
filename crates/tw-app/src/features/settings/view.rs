@@ -880,41 +880,42 @@ fn supply_pads(view: &SettingsView, cx: &mut Cx) -> Div {
             .flex_col()
             .items_center()
             .gap(px(4.))
-            .text_size(px(11.))
-            .font_weight(FontWeight::BOLD)
-            .text_color(rgb(tw::SLATE_300))
             .children(
                 crate::assets::asset_file(&format!("img/supply-pads/{name}.png"))
                     .map(|p| img(p).w(px(68.)).h(px(44.)).aspect_ratio(68. / 44.)),
             )
             .child(label)
     };
-    let arrow = || div().text_color(rgb(tw::SLATE_500)).child("→");
+    let arrow = || div().text_color(rgb(tw::SLATE_400)).child("→");
     card()
         .p(px(24.))
         .gap(px(10.))
         .child(heading(super::game_alarms::SUPPLY_SECTION))
         .child(field_row(view, field, cx))
         .child(
+            // 기존 `.ui-preview`(16 여백, 흰 .08 테두리, 검은 .4 바탕, slate-300 글)와
+            // `.ui-preview-label`(12px slate-400, 아래 12), 줄은 `justify-center gap-3 text-sm`
             div()
-                .p(px(12.))
+                .p(px(16.))
                 .rounded(px(12.))
-                .bg(alpha(tw::BLACK, 0.2))
+                .bg(alpha(tw::BLACK, 0.4))
                 .border_1()
-                .border_color(alpha(tw::WHITE, 0.05))
+                .border_color(alpha(tw::WHITE, 0.08))
+                .text_color(rgb(tw::SLATE_300))
                 .child(
                     div()
-                        .text_size(px(11.))
-                        .font_weight(FontWeight::BOLD)
+                        .mb(px(12.))
+                        .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_400))
                         .child("발판 순서 예시"),
                 )
                 .child(
                     div()
-                        .mt(px(8.))
                         .flex()
                         .items_center()
-                        .gap(px(10.))
+                        .justify_center()
+                        .gap(px(12.))
+                        .text_size(px(14.))
                         .child(pad("blue", "파랑"))
                         .child(arrow())
                         .child(pad("yellow", "노랑"))
@@ -1406,7 +1407,8 @@ fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
         .child(
             div()
                 .flex_1()
-                .text_size(px(11.))
+                // `text-[11px]`는 style.css 최소 12px 규칙으로 12px
+                .text_size(px(12.))
                 .line_height(relative(1.6))
                 .font_weight(FontWeight::BOLD)
                 .italic()
@@ -1552,18 +1554,25 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
                     div()
                         .flex_1()
                         .child(
+                            // 기존 `text-[11px] text-red-300 font-bold` (최소 12px 규칙으로 12px)
                             div()
-                                .text_size(px(13.))
+                                .text_size(px(12.))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::RED_300))
                                 .child("주의사항"),
                         )
-                        .child(note(
-                            "데이터를 불러오면 현재의 모든 설정과 기록이 백업 파일의 내용으로 덮어씌워집니다. 복구가 완료되면 프로그램이 자동으로 재시작됩니다.",
-                        ))
+                        .child(
+                            // 기존 `text-[11px] text-slate-500 mt-1 leading-relaxed`, 가운데 문장은 red-400
+                            div()
+                                .mt_1()
+                                .text_size(px(12.))
+                                .line_height(relative(1.625))
+                                .text_color(rgb(tw::SLATE_500))
+                                .child(restore_caution()),
+                        )
                         .child(note(
                             "백업에는 설정·프로필·모험일지·숙제·커스텀 알림음·글꼴이 들어가며, 복구 전 데이터는 데이터 폴더의 backups에 남깁니다.",
-                        )),
+                        ).text_color(rgb(tw::SLATE_500))),
                 ),
         )
         .when_some(notice, |c, (text, error)| {
@@ -1921,8 +1930,9 @@ fn version_card(cx: &mut Context<SettingsView>) -> Div {
                     )
             }))
             .children(v.desc.map(|d| {
+                // `text-[11px]`는 style.css 최소 12px 규칙으로 12px
                 div()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_500))
                     .child(d)
@@ -1938,7 +1948,7 @@ fn version_card(cx: &mut Context<SettingsView>) -> Div {
                     .bg(alpha(tw::BLACK, 0.4))
                     .border_1()
                     .border_color(alpha(tw::WHITE, 0.05))
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .line_height(relative(1.625))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(tw::SLATE_400))
@@ -2230,4 +2240,19 @@ fn log_button(id: &'static str, name: &str, label: &'static str, primary: bool) 
         .text_color(rgb(text))
         .child(icon(name, 14., text))
         .child(label)
+}
+
+/// 복구 주의 문장: 가운데 "현재의 모든 설정과 … 덮어씌워집니다."만 붉은 글
+fn restore_caution() -> StyledText {
+    const HEAD: &str = "데이터를 불러오면 ";
+    const RED: &str = "현재의 모든 설정과 기록이 백업 파일의 내용으로 덮어씌워집니다.";
+    const TAIL: &str = " 복구가 완료되면 프로그램이 자동으로 재시작됩니다.";
+    let start = HEAD.len();
+    StyledText::new(format!("{HEAD}{RED}{TAIL}")).with_highlights([(
+        start..start + RED.len(),
+        HighlightStyle {
+            color: Some(rgb(tw::RED_400).into()),
+            ..Default::default()
+        },
+    )])
 }
