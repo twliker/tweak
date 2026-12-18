@@ -211,28 +211,49 @@ impl Render for SplashView {
                             div()
                                 .flex()
                                 .gap(px(8.))
+                                .pt(px(4.))
                                 .child(
-                                    crate::widgets::button(
-                                        "update-splash-retry",
-                                        "다시 시도",
-                                        true,
-                                    )
-                                    .flex_1()
-                                    .on_click(|_, _, cx| crate::updater::start_store_install(cx))
-                                    .test_support(),
+                                    store_button("update-splash-retry", "다시 시도", true)
+                                        .on_click(|_, _, cx| {
+                                            crate::updater::start_store_install(cx)
+                                        })
+                                        .test_support(),
                                 )
                                 .child(
-                                    crate::widgets::button(
-                                        "update-splash-store",
-                                        "Store 열기",
-                                        false,
-                                    )
-                                    .flex_1()
-                                    .on_click(|_, _, cx| crate::updater::open_store(cx))
-                                    .test_support(),
+                                    store_button("update-splash-store", "Store 열기", false)
+                                        .on_click(|_, _, cx| crate::updater::open_store(cx))
+                                        .test_support(),
                                 ),
                         )
                     }),
             )
+    }
+}
+
+/// 기존 `#storeUpdateActions` 단추: 다시 시도 `bg-purple-600/90 hover:bg-purple-500`,
+/// Store 열기 `border-white/10 bg-white/5 hover:bg-white/10 text-slate-200`
+fn store_button(id: &'static str, label: &'static str, primary: bool) -> Stateful<Div> {
+    let base = div()
+        .id(id)
+        .flex_1()
+        .flex()
+        .justify_center()
+        .px(px(12.))
+        .py(px(8.))
+        .rounded(px(12.))
+        .text_size(px(10.))
+        .font_weight(FontWeight::BLACK)
+        .cursor_pointer()
+        .child(label);
+    if primary {
+        base.bg(alpha(0x9333ea, 0.9))
+            .text_color(rgb(0xffffff))
+            .hover(|s| s.bg(rgb(0xa855f7)))
+    } else {
+        base.border_1()
+            .border_color(alpha(0xffffff, 0.1))
+            .bg(alpha(0xffffff, 0.05))
+            .text_color(rgb(0xe2e8f0))
+            .hover(|s| s.bg(alpha(0xffffff, 0.1)))
     }
 }

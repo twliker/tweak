@@ -5,9 +5,10 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::SettingsView;
+use super::view::{EditLook, edit_button};
 use crate::notification_edit::{EditBoard, Status};
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, heading, note};
+use crate::widgets::{heading, note};
 
 fn badge(board: &EditBoard) -> (&'static str, u32) {
     if board.edit.is_some() {
@@ -29,11 +30,11 @@ pub fn contents(el: Div, cx: &mut Context<SettingsView>) -> Div {
     let editing = board.read(cx).edit.is_some();
     let error = board.read(cx).error.clone();
     let act = |id: &'static str,
-               label: &'static str,
-               primary: bool,
+               (name, label): (&'static str, &'static str),
+               look: EditLook,
                work: fn(&mut EditBoard, &mut Context<EditBoard>)| {
         let board = board.clone();
-        button(id, label, primary)
+        edit_button(id, name, label, look)
             .on_click(move |_, _, cx| board.update(cx, work))
             .test_support()
     };
@@ -66,18 +67,19 @@ pub fn contents(el: Div, cx: &mut Context<SettingsView>) -> Div {
             .flex_wrap()
             .gap(px(8.))
             .when(!editing, |d| {
-                d.child(act("notif-start", "위치 설정 시작", true, EditBoard::start))
+                d.child(act("notif-start", ("crosshair", "위치 설정 시작"), EditLook::Start, EditBoard::start))
             })
             .when(editing, |d| {
-                d.child(act("notif-save", "위치 저장 및 종료", true, EditBoard::save))
-                    .child(act("notif-cancel", "취소", false, EditBoard::cancel))
+                d.child(act("notif-save", ("check", "위치 저장 및 종료"), EditLook::Save, EditBoard::save))
+                    .child(act("notif-cancel", ("x", "취소"), EditLook::Plain, EditBoard::cancel))
             })
             .child(act(
                 "notif-reset",
-                "기본 위치로 초기화",
-                false,
+                ("rotate-ccw", "기본 위치로 초기화"),
+                EditLook::Plain,
                 EditBoard::reset_saved,
-            )),
+            )
+            .ml_auto()),
     )
     // 기존 편집 중 안내 (저장 및 적용이 잠긴 까닭)
     .when(editing, |d| {

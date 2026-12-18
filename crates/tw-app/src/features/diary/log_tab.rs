@@ -318,8 +318,19 @@ fn day_cell(view: &DiaryView, d: &CalendarDay, cx: &mut Context<DiaryView>) -> i
             .bg(alpha(tw::TEAL_500, 0.08))
             .border_color(rgb(tw::TEAL_500));
     }
+    // 기존 `.calendar-cell:hover` (떠오르는 움직임은 빼고 색·그림자만)
     cell.when(d.other, |c| c.opacity(0.32))
-        .hover(|s| s.border_color(alpha(tw::TEAL_500, 0.6)))
+        .hover(|s| {
+            s.border_color(alpha(tw::TEAL_500, 0.6))
+                .bg(alpha(tw::TEAL_500, 0.06))
+                .shadow(vec![BoxShadow {
+                    color: alpha(tw::TEAL_500, 0.15).into(),
+                    offset: point(px(0.), px(8.)),
+                    blur_radius: px(20.),
+                    spread_radius: px(-6.),
+                    inset: false,
+                }])
+        })
         .child(
             div()
                 .flex()
@@ -417,7 +428,17 @@ fn week_cell(view: &DiaryView, w: &CalendarWeek, cx: &mut Context<DiaryView>) ->
         } else {
             alpha(tw::PURPLE_500, 0.25)
         })
-        .hover(|s| s.bg(alpha(tw::PURPLE_500, 0.1)))
+        .hover(|s| {
+            s.bg(alpha(tw::PURPLE_500, 0.1))
+                .border_color(alpha(tw::PURPLE_500, 0.5))
+                .shadow(vec![BoxShadow {
+                    color: alpha(tw::PURPLE_500, 0.25).into(),
+                    offset: point(px(0.), px(8.)),
+                    blur_radius: px(20.),
+                    spread_radius: px(-6.),
+                    inset: false,
+                }])
+        })
         .child(label)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.select_week(row, dates.clone(), done, total);
@@ -985,8 +1006,12 @@ fn delete_button(id: i64, cx: &mut Context<DiaryView>) -> impl IntoElement {
         .rounded(px(4.))
         .bg(alpha(tw::SLATE_800, 0.5))
         .cursor_pointer()
-        .hover(|s| s.bg(alpha(tw::RED_500, 0.2)))
-        .child(icon("x", 12., tw::SLATE_500))
+        // 기존 `text-slate-500 hover:text-red-400`
+        .group("row-delete")
+        .child(
+            icon("x", 12., tw::SLATE_500)
+                .group_hover("row-delete", |s| s.text_color(rgb(tw::RED_400))),
+        )
         .on_click(cx.listener(move |this, _, _, cx| this.delete_row(id, cx)))
         .test_support()
 }

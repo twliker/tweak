@@ -7,7 +7,7 @@ use tw_core::discord::{GUIDE, GUIDE_TITLE, NO_RULES};
 use super::DiscordAlarmView;
 use crate::theme::{alpha, tw};
 use crate::widgets::{dark_input, icon, tinted_switch};
-use crate::window_frame::{WindowHeader, window_header};
+use crate::window_frame::{CloseLook, WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, DiscordAlarmView>;
 
@@ -86,6 +86,12 @@ fn header() -> WindowHeader {
     window_header("send", tw::CYAN_500, tw::CYAN_400, "디스코드 알림 설정")
         .sub("Discord Webhook Settings")
         .plain()
+        .close_look(CloseLook::Plain {
+            base: tw::SLATE_400,
+            hover: tw::WHITE,
+            bg: false,
+            size: 20.,
+        })
 }
 
 fn guide() -> Div {
@@ -257,50 +263,67 @@ fn rules(view: &DiscordAlarmView, cx: &mut Cx) -> impl IntoElement + use<> {
         )
     } else {
         list.children(view.rules.iter().enumerate().map(|(i, r)| {
+            // 기존 `.rule-card` + `renderRules()` 안쪽 모양
+            let detail = |label: &'static str, value: String| {
+                div().flex().child(label).child(
+                    div()
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::SLATE_300))
+                        .child(value),
+                )
+            };
             div()
                 .id(("rule", i))
                 .flex()
-                .items_center()
-                .gap(px(10.))
-                .p(px(10.))
+                .flex_col()
+                .gap(px(8.))
+                .p(px(12.))
                 .rounded(px(12.))
-                .bg(alpha(tw::BLACK, 0.3))
+                .bg(alpha(tw::BLACK, 0.25))
                 .border_1()
-                .border_color(alpha(ACCENT, 0.2))
+                .border_color(alpha(tw::WHITE, 0.05))
+                .hover(|s| {
+                    s.border_color(alpha(tw::CYAN_400, 0.2))
+                        .bg(alpha(tw::WHITE, 0.02))
+                })
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
                         .flex()
-                        .flex_col()
-                        .gap(px(4.))
+                        .items_start()
+                        .justify_between()
                         .child(
                             div()
-                                .text_size(px(13.))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(rgb(tw::CYAN_300))
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(tw::CYAN_400))
                                 .child(r.keyword.clone()),
                         )
                         .child(
                             div()
-                                .flex()
-                                .gap(px(12.))
-                                .text_size(px(12.))
-                                .text_color(rgb(tw::SLATE_500))
-                                .child(format!("🎯 대상: {}", r.targets_text()))
-                                .child(format!("👤 발신인: {}", r.sender_text())),
+                                .id(("remove-rule", i))
+                                .group("remove-rule")
+                                .cursor_pointer()
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.remove_rule(i, cx)),
+                                )
+                                .child(
+                                    icon("trash-2", 14., tw::SLATE_500)
+                                        .group_hover("remove-rule", |s| {
+                                            s.text_color(rgb(0xfb7185))
+                                        }),
+                                )
+                                .test_support(),
                         ),
                 )
                 .child(
                     div()
-                        .id(("remove-rule", i))
-                        .p(px(5.))
-                        .rounded(px(6.))
-                        .cursor_pointer()
-                        .hover(|s| s.bg(alpha(tw::RED_500, 0.15)))
-                        .on_click(cx.listener(move |this, _, _, cx| this.remove_rule(i, cx)))
-                        .child(icon("trash-2", 15., tw::SLATE_400))
-                        .test_support(),
+                        .flex()
+                        .gap(px(16.))
+                        .text_size(px(9.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_500))
+                        .child(detail("🎯 대상: ", r.targets_text()))
+                        .child(detail("👤 발신인: ", r.sender_text())),
                 )
                 .test_support()
         }))

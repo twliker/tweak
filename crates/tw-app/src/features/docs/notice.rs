@@ -11,7 +11,7 @@ use tw_core::docs::{
 use super::{NOTICE_TITLE, notice_text, state};
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
-use crate::window_frame::{WindowHeader, window_header};
+use crate::window_frame::{CloseLook, WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, NoticeView>;
 
@@ -440,6 +440,10 @@ fn header(version: Option<&str>) -> WindowHeader {
     let h = window_header("sparkles", tw::VIOLET_500, tw::VIOLET_400, NOTICE_TITLE)
         .close_tip("닫기 (Esc)")
         .bare(20.)
+        .close_look(CloseLook::Soft {
+            base: tw::SLATE_400,
+            size: 18.,
+        })
         .title_size(17.)
         .height(64.);
     match version {

@@ -57,9 +57,35 @@ fn chip(id: SharedString, label: impl Into<SharedString>, active: bool) -> State
             d.bg(alpha(tw::SLATE_900, 0.6))
                 .border_color(rgb(tw::SLATE_700))
                 .text_color(rgb(tw::SLATE_400))
-                .hover(|s| s.text_color(rgb(tw::SLATE_300)))
+                .hover(|s| {
+                    s.text_color(rgb(tw::SLATE_300))
+                        .border_color(alpha(tw::SLATE_500, 0.5))
+                })
         })
         .child(label.into())
+}
+
+/// 할인 칸 옆 작은 단추 (기존 `px-2 py-1 bg-slate-900/60 border-slate-700/60 text-[10px]`)
+fn discount_button(
+    id: &'static str,
+    label: &'static str,
+    color: u32,
+    hover_color: u32,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(8.))
+        .py(px(4.))
+        .rounded(px(8.))
+        .bg(alpha(tw::SLATE_900, 0.6))
+        .border_1()
+        .border_color(alpha(tw::SLATE_700, 0.6))
+        .text_size(px(10.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(color))
+        .cursor_pointer()
+        .hover(move |s| s.bg(alpha(tw::SLATE_800, 0.6)).text_color(rgb(hover_color)))
+        .child(label)
 }
 
 /// 유리 카드 (`.control-card`)
@@ -125,9 +151,11 @@ fn regions(view: &ThesisCoreView, cx: &mut Cx) -> Div {
                 .border_b_2()
                 .border_color(alpha(tw::CYAN_400, if on { 1. } else { 0. }))
                 .when(on, |d| d.bg(alpha(tw::CYAN_400, 0.05)))
-                .when(!on, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.03))))
+                .when(!on, |d| {
+                    d.hover(|s| s.bg(alpha(tw::WHITE, 0.03)).text_color(rgb(tw::SLATE_400)))
+                })
                 .text_size(px(13.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(if on { tw::CYAN_400 } else { tw::SLATE_500 }))
                 .cursor_pointer()
                 .child(label)
@@ -173,16 +201,17 @@ fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
         .items_center()
         .gap(px(6.))
         .child(
-            chip("discount-event".into(), "이벤트 할인(20%)", false)
-                .px(px(8.))
-                .py(px(4.))
-                .on_click(cx.listener(|this, _, window, cx| this.set_discount(20, window, cx)))
-                .test_support(),
+            discount_button(
+                "discount-event",
+                "이벤트 할인(20%)",
+                tw::SLATE_300,
+                tw::CYAN_400,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.set_discount(20, window, cx)))
+            .test_support(),
         )
         .child(
-            chip("discount-reset".into(), "초기화", false)
-                .px(px(8.))
-                .py(px(4.))
+            discount_button("discount-reset", "초기화", tw::SLATE_400, tw::RED_400)
                 .on_click(cx.listener(|this, _, window, cx| this.set_discount(0, window, cx)))
                 .test_support(),
         )
@@ -563,7 +592,10 @@ fn details(d: &Display) -> Div {
                 .bg(alpha(tw::SLATE_900, 0.4))
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.04))
-                .hover(|s| s.border_color(alpha(tw::CYAN_400, 0.3)))
+                .hover(|s| {
+                    s.border_color(alpha(tw::CYAN_400, 0.3))
+                        .bg(alpha(tw::SLATE_900, 0.6))
+                })
                 .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_400))
                 .child(

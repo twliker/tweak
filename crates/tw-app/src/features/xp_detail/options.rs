@@ -95,7 +95,13 @@ fn audio(view: &XpDetailView, sound: &'static str, volume: &'static str, cx: &mu
         .flex()
         .flex_col()
         .gap(px(12.))
-        .child(rows::sound(&view.fields, sound, volume, ACCENT, cx))
+        .child(rows::sound(
+            &view.fields,
+            sound,
+            volume,
+            (ACCENT, ACCENT),
+            cx,
+        ))
         .child(
             div()
                 .flex()

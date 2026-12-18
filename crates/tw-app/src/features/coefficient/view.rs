@@ -12,8 +12,8 @@ use super::{CoefficientView, Modal, SOURCES};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::FocusAccent as _;
-use crate::widgets::{Select, button, card, help_tip, icon, input_height, tool_input};
-use crate::window_frame::{framed, header_button, window_header};
+use crate::widgets::{Select, help_tip, icon, input_height, tool_input};
+use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, CoefficientView>;
 
@@ -83,17 +83,42 @@ fn presets_bar(view: &CoefficientView, cx: &mut Cx) -> Div {
     let mut bar = div()
         .flex()
         .items_center()
-        .gap(px(4.))
+        .gap(px(6.))
         .mr(px(12.))
         .child(presets);
-    for (id, name, color, modal) in [
-        ("preset-add", "plus", tw::INDIGO_400, Modal::Add),
-        ("preset-rename", "pencil", tw::SLATE_400, Modal::Rename),
-        ("preset-delete", "trash-2", tw::RED_400, Modal::Delete),
+    // 기존 `p-1 rounded hover:bg-…` 작은 단추 (그림 14px, 색은 그대로)
+    for (id, name, color, hover, modal) in [
+        (
+            "preset-add",
+            "plus",
+            tw::INDIGO_400,
+            alpha(tw::INDIGO_500, 0.2),
+            Modal::Add,
+        ),
+        (
+            "preset-rename",
+            "pencil",
+            tw::SLATE_400,
+            rgb(tw::SLATE_700),
+            Modal::Rename,
+        ),
+        (
+            "preset-delete",
+            "trash-2",
+            tw::RED_400,
+            alpha(tw::RED_500, 0.2),
+            Modal::Delete,
+        ),
     ] {
         bar = bar.child(
             crate::widgets::tip(
-                header_button(id, name, 14., color),
+                div()
+                    .id(id)
+                    .p(px(4.))
+                    .rounded(px(4.))
+                    .cursor(crate::window_look::HOVER_CURSOR)
+                    .hover(move |s| s.bg(hover))
+                    .child(icon(name, 14., color)),
                 match id {
                     "preset-add" => "추가",
                     "preset-rename" => "이름변경",
@@ -242,18 +267,28 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
         .child(caption("도핑"))
         .child(buffs)
         .when(!out.buff_lines.is_empty(), |d| {
+            // 기존 `px-2 py-0.5 bg-purple-500/10 hover:bg-purple-500/20 text-[10px] font-black`
             d.child(
-                button(
-                    "buff-info-toggle",
-                    if view.show_buff_info {
+                div()
+                    .id("buff-info-toggle")
+                    .px(px(8.))
+                    .py(px(2.))
+                    .rounded(px(4.))
+                    .bg(alpha(tw::PURPLE_500, 0.1))
+                    .border_1()
+                    .border_color(alpha(tw::PURPLE_500, 0.2))
+                    .text_size(px(10.))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(tw::PURPLE_400))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(alpha(tw::PURPLE_500, 0.2)))
+                    .child(if view.show_buff_info {
                         "툴팁 ON"
                     } else {
                         "툴팁 OFF"
-                    },
-                    false,
-                )
-                .on_click(cx.listener(|this, _, _, cx| this.toggle_buff_info(cx)))
-                .test_support(),
+                    })
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_buff_info(cx)))
+                    .test_support(),
             )
         })
         .children(lines.map(|l| deferred(l).with_priority(1)));
@@ -868,98 +903,138 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
     )
 }
 
-fn status_color(s: Status) -> u32 {
-    match s {
-        Status::Impossible => tw::RED_400,
-        Status::Hard => tw::ORANGE_400,
-        Status::Possible => tw::YELLOW_400,
-        Status::Smooth => tw::EMERALD_400,
-        Status::Unknown => tw::SLATE_500,
-    }
-}
-
+/// 콘텐츠 가이드 한 줄 (기존 렌더러 `bg-slate-950/40 p-2.5 rounded-xl` 카드)
 fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
-    let color = status_color(g.status);
+    // 기존: 글자·점은 -400, 막대는 -500, 모르면 slate-400 / slate-500 / slate-700
+    let (color, dot, bar) = match g.status {
+        Status::Smooth => (tw::EMERALD_400, tw::EMERALD_400, tw::EMERALD_500),
+        Status::Possible => (tw::YELLOW_400, tw::YELLOW_400, 0xeab308),
+        Status::Hard => (tw::ORANGE_400, tw::ORANGE_400, tw::ORANGE_500),
+        Status::Impossible => (tw::RED_400, tw::RED_400, tw::RED_500),
+        Status::Unknown => (tw::SLATE_400, tw::SLATE_500, tw::SLATE_700),
+    };
+    let progress = match g.pct {
+        Some(pct) => div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .h(px(12.))
+                    .text_size(px(10.))
+                    .line_height(relative(1.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_400))
+                    .child(
+                        div()
+                            .flex()
+                            .child("계수: ")
+                            .child(
+                                div()
+                                    .text_color(rgb(tw::SLATE_200))
+                                    .child(g.current.clone()),
+                            )
+                            .child(format!(" / {}", g.target)),
+                    )
+                    .child(div().text_color(rgb(color)).child(format!("{}%", pct))),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .h(px(4.))
+                    .rounded_full()
+                    .bg(rgb(tw::SLATE_900))
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .h_full()
+                            .rounded_full()
+                            .w(relative((pct.clamp(0., 100.) / 100.) as f32))
+                            .bg(rgb(bar)),
+                    ),
+            ),
+        None => div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .h(px(12.))
+            .text_size(px(10.))
+            .line_height(relative(1.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_500))
+            .child(
+                div().flex().child("계수: ").child(
+                    div()
+                        .text_color(rgb(tw::SLATE_300))
+                        .child(g.current.clone()),
+                ),
+            )
+            .child(
+                div()
+                    .text_color(alpha(tw::SLATE_500, 0.8))
+                    .child("목표 정보 없음"),
+            ),
+    };
     div()
         .id(sid("guide", i))
         .flex()
         .flex_col()
-        .gap(px(3.))
-        .p(px(8.))
-        .rounded(px(8.))
-        .bg(alpha(tw::WHITE, 0.03))
+        .gap(px(6.))
+        .p(px(10.))
+        .rounded(px(12.))
+        .bg(alpha(tw::SLATE_950, 0.4))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::SLATE_800, 0.4))
+        .hover(|s| {
+            s.bg(alpha(tw::SLATE_950, 0.6))
+                .border_color(alpha(tw::SLATE_800, 0.7))
+        })
         .child(
             div()
                 .flex()
+                .h(px(12.))
                 .items_center()
-                .gap(px(6.))
+                .justify_between()
+                .line_height(relative(1.))
                 .child(
                     div()
-                        .flex_1()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
+                        .max_w(px(170.))
+                        .truncate()
+                        .text_size(px(11.5))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::SLATE_200))
                         .child(g.name),
                 )
                 .child(
                     div()
-                        .text_size(px(12.))
-                        .text_color(rgb(if g.hit_ok {
-                            tw::EMERALD_400
-                        } else {
-                            tw::RED_400
-                        }))
-                        .child(format!(
-                            "명중 {} {}",
-                            g.hit,
-                            if g.hit_ok { "✔" } else { "✘" }
-                        )),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(color))
-                        .child(g.status.label()),
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(
+                            div()
+                                .text_size(px(10.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(if g.hit_ok { 0x4ade80 } else { tw::RED_400 }))
+                                .child(format!(
+                                    "명중 {} {}",
+                                    g.hit,
+                                    if g.hit_ok { "✔" } else { "✘" }
+                                )),
+                        )
+                        .child(div().size(px(6.)).rounded_full().bg(rgb(dot)))
+                        .child(
+                            div()
+                                .text_size(px(10.5))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(color))
+                                .child(g.status.label()),
+                        ),
                 ),
         )
-        .child(
-            div()
-                .flex()
-                .gap(px(4.))
-                .text_size(px(12.))
-                .text_color(rgb(tw::SLATE_500))
-                .child("계수:")
-                .child(
-                    div()
-                        .text_color(rgb(tw::SLATE_300))
-                        .child(g.current.clone()),
-                )
-                .when(g.pct.is_some(), |d| d.child(format!("/ {}", g.target)))
-                .when(g.pct.is_none(), |d| {
-                    d.child(div().flex_1()).child("목표 정보 없음")
-                })
-                .when_some(g.pct, |d, pct| {
-                    d.child(div().flex_1())
-                        .child(div().text_color(rgb(color)).child(format!("{}%", pct)))
-                }),
-        )
-        .when_some(g.pct, |d, pct| {
-            d.child(
-                div()
-                    .h(px(4.))
-                    .rounded(px(2.))
-                    .bg(alpha(tw::WHITE, 0.06))
-                    .child(
-                        div()
-                            .h_full()
-                            .rounded(px(2.))
-                            .w(relative((pct.min(100.) / 100.) as f32))
-                            .bg(rgb(color)),
-                    ),
-            )
-        })
+        .child(progress)
         .test_support()
 }
 
@@ -1028,6 +1103,31 @@ fn guide(out: &Output, cx: &mut Cx) -> Div {
         .child(list)
 }
 
+/// 확인 창 단추 (기존 `#modal-cancel` slate-800 / `#modal-confirm` indigo-600)
+fn modal_button(id: &'static str, label: &'static str, primary: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(16.))
+        .py(px(8.))
+        .rounded(px(8.))
+        .text_size(px(14.))
+        .cursor_pointer()
+        .map(|d| {
+            if primary {
+                d.bg(rgb(tw::INDIGO_600))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(tw::WHITE))
+                    .hover(|s| s.bg(rgb(tw::INDIGO_500)))
+            } else {
+                d.bg(rgb(tw::SLATE_800))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_300))
+                    .hover(|s| s.bg(rgb(tw::SLATE_700)))
+            }
+        })
+        .child(label)
+}
+
 fn dialog(view: &CoefficientView, cx: &mut Cx) -> Option<impl IntoElement + use<>> {
     let modal = view.modal?;
     let (title, message, input) = match modal {
@@ -1036,16 +1136,16 @@ fn dialog(view: &CoefficientView, cx: &mut Cx) -> Option<impl IntoElement + use<
         Modal::Delete => ("삭제", "정말 삭제할까요?", false),
         Modal::KeepOne => ("알림", "최소 1개는 유지해야 합니다.", false),
     };
-    let mut buttons = div().flex().justify_end().gap(px(6.));
+    let mut buttons = div().flex().justify_end().gap(px(8.)).pt(px(8.));
     if modal != Modal::KeepOne {
         buttons = buttons.child(
-            button("dialog-cancel", "취소", false)
+            modal_button("dialog-cancel", "취소", false)
                 .on_click(cx.listener(|this, _, _, cx| this.cancel_modal(cx)))
                 .test_support(),
         );
     }
     buttons = buttons.child(
-        button("dialog-ok", "확인", true)
+        modal_button("dialog-ok", "확인", true)
             .on_click(cx.listener(|this, _, window, cx| this.confirm_modal(window, cx)))
             .test_support(),
     );
@@ -1056,21 +1156,36 @@ fn dialog(view: &CoefficientView, cx: &mut Cx) -> Option<impl IntoElement + use<
             .inset_0()
             // 아래 화면으로 누르기가 새지 않게 막는다.
             .occlude()
-            .bg(alpha(tw::SLATE_950, 0.6))
+            .bg(alpha(tw::BLACK, 0.6))
             .flex()
             .items_center()
             .justify_center()
+            // 기존 `bg-slate-900 border-slate-700 rounded-2xl p-6 w-80 space-y-4`
             .child(
-                card()
-                    .w(px(360.))
-                    .bg(rgb(tw::DIARY_HEADER))
+                div()
+                    .w(px(320.))
+                    .p(px(24.))
+                    .rounded(px(16.))
+                    .bg(rgb(tw::SLATE_900))
+                    .border_1()
+                    .border_color(rgb(tw::SLATE_700))
+                    .shadow_2xl()
+                    .flex()
+                    .flex_col()
+                    .gap(px(16.))
+                    .child(
+                        div()
+                            .text_size(px(16.))
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(tw::SLATE_100))
+                            .child(title),
+                    )
                     .child(
                         div()
                             .text_size(px(14.))
-                            .font_weight(FontWeight::BOLD)
-                            .child(title),
+                            .text_color(rgb(tw::SLATE_400))
+                            .child(message),
                     )
-                    .child(div().text_size(px(12.)).child(message))
                     .when(input, |d| d.child(Input::new(&view.modal_input)))
                     .child(buttons),
             )

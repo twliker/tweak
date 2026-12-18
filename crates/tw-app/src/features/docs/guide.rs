@@ -18,7 +18,7 @@ use crate::commands::{self, Command};
 use crate::features::settings;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
-use crate::window_frame::{WindowHeader, window_header};
+use crate::window_frame::{CloseLook, WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, GuideView>;
 
@@ -72,6 +72,8 @@ pub struct Wizard {
 
 pub struct GuideView {
     pub nav: GuideNav,
+    /// 탭 줄 가로 스크롤 (고른 탭을 가운데로 옮긴다)
+    tabs_scroll: ScrollHandle,
     pub wizard: Wizard,
     focus: FocusHandle,
     folder_task: Option<Task<()>>,
@@ -98,6 +100,7 @@ impl GuideView {
         let log_dir = store.log_dir(cx);
         Self {
             nav: GuideNav::new(TABS.len()),
+            tabs_scroll: ScrollHandle::new(),
             wizard: Wizard {
                 profile,
                 initial_server,
@@ -116,19 +119,40 @@ impl GuideView {
 
     pub fn go(&mut self, tab: usize, cx: &mut Cx) {
         self.nav.go(tab);
+        self.center_tab();
         cx.notify();
     }
 
     pub fn prev(&mut self, cx: &mut Cx) {
         self.nav.prev();
+        self.center_tab();
         cx.notify();
     }
 
     pub fn next(&mut self, cx: &mut Cx) {
         if !self.nav.is_last() {
             self.nav.next();
+            self.center_tab();
             cx.notify();
         }
+    }
+
+    /// 고른 탭을 탭 줄 가운데로 옮긴다 (기존 `switchTab`의 `scrollIntoView`). 아직 그리지 않았으면 그대로 둔다.
+    fn center_tab(&self) {
+        let handle = &self.tabs_scroll;
+        let Some(item) = handle.bounds_for_item(self.nav.page) else {
+            return;
+        };
+        let view = handle.bounds();
+        let offset = handle.offset();
+        let left = f32::from(item.origin.x - view.origin.x - offset.x);
+        let x = tw_core::docs::center_scroll(
+            left,
+            f32::from(item.size.width),
+            f32::from(view.size.width),
+            f32::from(handle.max_offset().x),
+        );
+        handle.set_offset(point(px(-x), offset.y));
     }
 
     pub fn select_server(&mut self, server: i64, cx: &mut Cx) {
@@ -348,7 +372,16 @@ fn primary_button(id: &'static str, label: &str, name: &str, size: f32) -> State
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::WHITE))
         .cursor_pointer()
-        .hover(|s| s.opacity(0.92))
+        // 기존 `:hover { box-shadow: 0 6px 16px rgba(168,85,247,.45) }` (떠오름은 뺀다)
+        .hover(|s| {
+            s.shadow(vec![BoxShadow {
+                color: alpha(tw::PURPLE_500, 0.45).into(),
+                offset: point(px(0.), px(6.)),
+                blur_radius: px(16.),
+                spread_radius: px(0.),
+                inset: false,
+            }])
+        })
         .child(icon(name, 16., tw::WHITE))
         .child(label.to_string())
 }
@@ -357,6 +390,7 @@ fn primary_button(id: &'static str, label: &str, name: &str, size: f32) -> State
 fn nav_button(id: &'static str, label: &str, name: Option<&str>, size: f32) -> Stateful<Div> {
     div()
         .id(id)
+        .group(id)
         .flex()
         .flex_none()
         .items_center()
@@ -377,7 +411,9 @@ fn nav_button(id: &'static str, label: &str, name: Option<&str>, size: f32) -> S
                 .border_color(alpha(tw::PURPLE_500, 0.5))
                 .text_color(rgb(tw::WHITE))
         })
-        .when_some(name, |d, n| d.child(icon(n, 14., 0xe9d5ff)))
+        .when_some(name, |d, n| {
+            d.child(icon(n, 14., 0xe9d5ff).group_hover(id, |s| s.text_color(rgb(tw::WHITE))))
+        })
         .child(label.to_string())
 }
 
@@ -408,13 +444,27 @@ fn screenshot(file: &str, height: f32) -> Div {
         .border_color(alpha(tw::WHITE, 0.08));
     match crate::assets::asset_file(&format!("img/{file}")) {
         // GPUI 그림은 제 비율로 높이를 다시 잡으므로 높이는 상한으로 두고 틀 높이를 못 박는다.
-        Some(path) => frame.h(px(height + 8.)).child(
+        // 틀 높이 = 그림 상한 + 안쪽 여백 8 + 테두리 2 (기존 `max-height`가 테두리까지 잰다).
+        Some(path) => frame.h(px(height + 10.)).child(
             img(path)
                 .w_full()
                 .max_h(px(height))
                 .object_fit(ObjectFit::Contain),
         ),
         None => frame.h(px(height)),
+    }
+}
+
+/// `#sidebar-overlay-controls-guide-image`: 틀 없이 너비 min(100%, 504px), 높이는 그림 비율.
+fn overlay_controls_image() -> AnyElement {
+    match crate::assets::asset_file("img/guide_overlay.png") {
+        Some(path) => img(path)
+            .w_full()
+            .max_w(px(504.))
+            .aspect_ratio(504. / 158.)
+            .rounded(px(4.))
+            .into_any_element(),
+        None => div().into_any_element(),
     }
 }
 
@@ -1344,7 +1394,7 @@ fn pass_through_guide(cx: &App) -> Div {
                 .bg(alpha(tw::SLATE_900, 0.55))
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.07))
-                .child(screenshot("guide_overlay.png", 158.))
+                .child(overlay_controls_image())
                 .child(text(
                     11.5,
                     tw::SLATE_400,
@@ -1441,6 +1491,10 @@ fn header() -> WindowHeader {
     window_header("sparkles", tw::VIOLET_500, tw::VIOLET_400, GUIDE_TITLE)
         .close_tip("닫기 (ESC)")
         .bare(22.)
+        .close_look(CloseLook::Soft {
+            base: 0x64748b,
+            size: 20.,
+        })
         .title_size(18.)
         .title_color(tw::SLATE_300)
 }
@@ -1450,6 +1504,7 @@ fn tab_bar(view: &GuideView, cx: &mut Cx) -> Stateful<Div> {
     div()
         .id("guide-tabs")
         .overflow_x_scroll()
+        .track_scroll(&view.tabs_scroll)
         .flex()
         .flex_none()
         .gap(px(4.))

@@ -11,9 +11,7 @@ use tw_core::xp_display::js_locale_digits;
 use super::{Confirm, EclipseField, EvolutionView, input_number};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{
-    Select, button, card, check_mark, heading, icon, input_height, note, tool_input,
-};
+use crate::widgets::{Select, button, card, check_mark, icon, input_height, note, tool_input};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, EvolutionView>;
@@ -278,52 +276,44 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                 ),
         );
     }
-    card()
-        .child(
+    evo_card()
+        .child(section_title(
+            "필수 진화 재료",
             div()
                 .flex()
                 .items_center()
-                .justify_between()
-                .child(heading("필수 진화 재료"))
+                .gap(px(8.))
                 .child(
                     div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(
-                            div()
-                                .id("step-summary")
-                                .text_size(px(11.))
-                                .text_color(rgb(tw::SLATE_400))
-                                .child(summary)
-                                .test_support(),
-                        )
-                        .child(
-                            // 기존 단추는 테두리·바탕 없는 11px 900 회색 글자
-                            div()
-                                .id("reset-prices")
-                                .cursor_pointer()
-                                .text_size(px(11.))
-                                .font_weight(FontWeight::BLACK)
-                                .text_color(rgb(tw::SLATE_400))
-                                .hover(|s| s.text_color(rgb(tw::WHITE)))
-                                .child("단가 초기화")
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| {
-                                        this.ask(Confirm::ResetPrices, cx)
-                                    }),
-                                )
-                                .test_support(),
-                        ),
+                        .id("step-summary")
+                        .text_size(px(11.))
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(summary)
+                        .test_support(),
+                )
+                .child(
+                    // 기존 단추는 테두리·바탕 없는 11px 900 회색 글자
+                    div()
+                        .id("reset-prices")
+                        .cursor_pointer()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::SLATE_400))
+                        .hover(|s| s.text_color(rgb(tw::WHITE)))
+                        .child("단가 초기화")
+                        .on_click(cx.listener(|this, _, _, cx| this.ask(Confirm::ResetPrices, cx)))
+                        .test_support(),
                 ),
-        )
+        ))
+        // 기존 `.material-header`: 패딩 0 10 7, 칸 사이 8
         .child(
             div()
                 .flex()
-                .gap(px(9.))
-                .px(px(11.))
+                .gap(px(8.))
+                .px(px(10.))
+                .pb(px(7.))
                 .text_size(px(11.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::SLATE_500))
                 .child(div().flex_1().child("재료"))
                 .child(div().w(px(50.)).text_right().child("수량"))
@@ -336,6 +326,18 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
 fn field(
     id: &'static str,
     label: &'static str,
+    hint: &'static str,
+    inputs: Vec<&Entity<InputState>>,
+    seed: f64,
+) -> Div {
+    field_with_image(id, label, None, hint, inputs, seed)
+}
+
+/// 제목 앞에 재료 그림이 붙는 입력 칸 (기존 `.eclipse-field-title`)
+fn field_with_image(
+    id: &'static str,
+    label: &'static str,
+    image: Option<&str>,
     hint: &'static str,
     inputs: Vec<&Entity<InputState>>,
     seed: f64,
@@ -356,11 +358,21 @@ fn field(
         .child(
             div()
                 .flex()
+                .items_center()
                 .justify_between()
+                .gap(px(6.))
                 .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(tw::SLATE_400))
-                .child(label)
+                .child(
+                    div()
+                        .min_w_0()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .children(image.map(|name| eclipse_image(name, 32.)))
+                        .child(label),
+                )
                 .child(
                     div()
                         .text_size(px(10.))
@@ -410,49 +422,161 @@ fn extras(view: &EvolutionView, cx: &App) -> Div {
     ] {
         grid = grid.child(field(key, label, "총액", vec![input(key)], man(key)));
     }
-    card().child(heading("장비 후처리 비용")).child(grid)
+    evo_card()
+        .child(section_title(
+            "장비 후처리 비용",
+            section_tag("OPTIONAL COSTS"),
+        ))
+        .child(grid)
 }
 
-fn radio(id: SharedString, title: &'static str, sub: &'static str, on: bool) -> Stateful<Div> {
+/// 계산기 카드 (기존 `.card`: 패딩 12, 둥글기 14, 바탕 slate-900 .82, 테두리 slate-700 .78)
+fn evo_card() -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .p(px(12.))
+        .rounded(px(14.))
+        .bg(alpha(tw::SLATE_900, 0.82))
+        .border_1()
+        .border_color(alpha(tw::SLATE_700, 0.78))
+}
+
+/// 카드 제목 줄 (기존 `.section-title`: h2 14px 900 + 오른쪽 11px 800 #475569)
+fn section_title(title: &'static str, right: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .mb(px(10.))
+        .child(
+            div()
+                .text_size(px(14.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_200))
+                .child(title),
+        )
+        .child(right)
+}
+
+fn section_tag(text: &'static str) -> Div {
+    div()
+        .text_size(px(11.))
+        .font_weight(FontWeight::EXTRA_BOLD)
+        .text_color(rgb(tw::SLATE_600))
+        .child(text)
+}
+
+/// 이클립스 재료 그림 칸 (기존 `.eclipse-item-image`: 패딩 3, 테두리 #334155, 바탕 #020617)
+fn eclipse_image(name: &str, size: f32) -> Div {
+    let path = asset_file(&format!("assets/items/{}", evo::item_image_file(name)));
+    div()
+        .size(px(size))
+        .flex_none()
+        .p(px(3.))
+        .rounded(px(8.))
+        .bg(rgb(0x020617))
+        .border_1()
+        .border_color(rgb(tw::SLATE_700))
+        .flex()
+        .items_center()
+        .justify_center()
+        .overflow_hidden()
+        .map(|d| match path {
+            Some(p) => d.child(
+                img(p)
+                    .size_full()
+                    .aspect_square()
+                    .object_fit(ObjectFit::Contain),
+            ),
+            None => d.child(icon("package", 15., tw::SLATE_600)),
+        })
+}
+
+/// 고르기 단추 (기존 `.choice-btn` + 동그란 라디오)
+fn radio(
+    id: SharedString,
+    title: &'static str,
+    sub: &'static str,
+    on: bool,
+    image: Option<&str>,
+) -> Stateful<Div> {
+    // `input[type=radio]`: 16px, 테두리 2. 고르면 라임 테두리 안에 어두운 고리와 라임 점.
+    let dot = div()
+        .mt(px(if sub.is_empty() { 0. } else { 1. }))
+        .size(px(16.))
+        .flex_none()
+        .rounded_full()
+        .border_2()
+        .flex()
+        .items_center()
+        .justify_center()
+        .map(|d| {
+            if on {
+                d.border_color(rgb(0xa3e635))
+                    .bg(rgb(tw::SLATE_900))
+                    .shadow(vec![BoxShadow {
+                        color: alpha(0xa3e635, 0.34).into(),
+                        offset: point(px(0.), px(0.)),
+                        blur_radius: px(8.),
+                        spread_radius: px(0.),
+                        inset: false,
+                    }])
+                    .child(div().size(px(4.)).rounded_full().bg(rgb(0xa3e635)))
+            } else {
+                d.border_color(rgb(tw::SLATE_500)).bg(rgb(0x020617))
+            }
+        });
+    let copy = if sub.is_empty() {
+        div().child(title)
+    } else {
+        div()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::SLATE_200))
+                    .child(title),
+            )
+            .child(
+                div()
+                    .text_size(px(10.))
+                    .line_height(relative(1.35))
+                    .text_color(rgb(tw::SLATE_500))
+                    .child(sub),
+            )
+    };
     div()
         .id(id)
         .flex_1()
+        .min_w_0()
         .flex()
-        .gap(px(6.))
-        .items_start()
-        .p(px(8.))
-        .rounded(px(8.))
+        .gap(px(8.))
+        .when(sub.is_empty(), |d| d.items_center())
+        .when(!sub.is_empty(), |d| d.items_start())
+        .p(px(9.))
+        .rounded(px(9.))
         .border_1()
+        .text_size(px(12.))
+        .font_weight(FontWeight::EXTRA_BOLD)
         .cursor_pointer()
         .when(on, |d| {
-            d.border_color(alpha(tw::LIME_400, 0.44))
-                .bg(alpha(tw::LIME_600, 0.16))
+            d.text_color(rgb(tw::LIME_200))
+                .border_color(alpha(0xa3e635, 0.44))
+                .bg(alpha(0x65a30d, 0.16))
         })
-        .when(!on, |d| d.border_color(alpha(tw::WHITE, 0.08)))
-        .child(icon(
-            if on { "circle-dot" } else { "circle" },
-            14.,
-            if on { tw::LIME_200 } else { tw::SLATE_500 },
-        ))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(title),
-                )
-                .when(!sub.is_empty(), |d| {
-                    d.child(
-                        div()
-                            .text_size(px(10.))
-                            .text_color(rgb(tw::SLATE_500))
-                            .child(sub),
-                    )
-                }),
-        )
+        .when(!on, |d| {
+            d.text_color(rgb(tw::SLATE_500))
+                .border_color(rgb(tw::SLATE_700))
+                .bg(rgb(tw::SLATE_900))
+                .hover(|s| s.border_color(rgb(tw::SLATE_600)).bg(rgb(0x131d31)))
+        })
+        .child(dot)
+        .child(copy)
+        .children(image.map(|name| div().ml_auto().child(eclipse_image(name, 34.))))
 }
 
 fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
@@ -461,7 +585,7 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
         |f: EclipseField| (input_number(input(f).read(cx).value().as_ref()) * 10_000.0).round();
     let base = view.base_type;
     let direct = base == BaseType::DirectEvolution;
-    let mut bases = div().flex().gap(px(6.));
+    let mut bases = div().grid().grid_cols(3).gap(px(6.));
     for (b, title, sub) in [
         (
             BaseType::DirectEvolution,
@@ -480,9 +604,15 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
         ),
     ] {
         bases = bases.child(
-            radio(sid("base", b.key()), title, sub, base == b)
-                .on_click(cx.listener(move |this, _, _, cx| this.set_base_type(b, cx)))
-                .test_support(),
+            radio(
+                sid("base", b.key()),
+                title,
+                sub,
+                base == b,
+                (b == BaseType::FakeArmament).then_some("가짜 달여왕 군단의 무구"),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| this.set_base_type(b, cx)))
+            .test_support(),
         );
     }
     let help = if direct {
@@ -491,18 +621,24 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
         format!("{} 비용을 최종 합계에 추가합니다.", base.label())
     };
     let proxy = view.seal_method == SealMethod::Proxy;
-    let mut seals = div().flex().gap(px(6.));
+    let mut seals = div().grid().grid_cols(2).gap(px(6.)).my(px(9.));
     for (m, title) in [
         (SealMethod::SelfMade, "인장 6개 직접 제작"),
         (SealMethod::Proxy, "인장 6개 대리 제작"),
     ] {
         seals = seals.child(
-            radio(sid("seal", m.key()), title, "", view.seal_method == m)
-                .on_click(cx.listener(move |this, _, _, cx| this.set_seal_method(m, cx)))
-                .test_support(),
+            radio(
+                sid("seal", m.key()),
+                title,
+                "",
+                view.seal_method == m,
+                Some("가짜 달여왕 군단의 인장"),
+            )
+            .on_click(cx.listener(move |this, _, _, cx| this.set_seal_method(m, cx)))
+            .test_support(),
         );
     }
-    card()
+    evo_card()
         .flex_none()
         .bg(linear_gradient(
             145.,
@@ -511,52 +647,119 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
         ))
         .border_color(alpha(tw::YELLOW_400, 0.22))
         .id("eclipse-card")
-        .child(heading("어비스 → 이클립스 전용 비용"))
-        .child(note("베이스 장비 확보 방식 (택 1)"))
-        .child(bases)
-        .child(note(help))
-        .when(!direct, |c| {
-            c.child(field(
-                "eclipseBase",
-                if base == BaseType::AbyssEquipment {
-                    "어비스 장비 구매 비용"
-                } else {
-                    "가짜 달여왕 군단의 무구 구매 비용"
-                },
-                "총액",
-                vec![input(EclipseField::BaseCost)],
-                man(EclipseField::BaseCost),
-            ))
-        })
+        .child(section_title(
+            "어비스 → 이클립스 전용 비용",
+            section_tag("ECLIPSE"),
+        ))
+        // 기존 `.field-grid` 안 한 줄 전체 `.field`: 고르기 단추와 도움말
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(9.))
+                .child(
+                    div()
+                        .p(px(10.))
+                        .rounded(px(10.))
+                        .border_1()
+                        .border_color(alpha(tw::SLATE_700, 0.55))
+                        .bg(alpha(tw::SLATE_950, 0.38))
+                        .child(
+                            div()
+                                .mb(px(7.))
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::EXTRA_BOLD)
+                                .text_color(rgb(tw::SLATE_400))
+                                .child("베이스 장비 확보 방식")
+                                .child(
+                                    div()
+                                        .text_size(px(10.))
+                                        .text_color(rgb(tw::SLATE_500))
+                                        .child("택 1"),
+                                ),
+                        )
+                        .child(bases)
+                        .child(
+                            div()
+                                .id("eclipse-base-help")
+                                .mt(px(8.))
+                                .text_size(px(10.))
+                                .line_height(relative(1.45))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(tw::SLATE_500))
+                                .child(help),
+                        ),
+                )
+                .when(!direct, |c| {
+                    c.child(field(
+                        "eclipseBase",
+                        if base == BaseType::AbyssEquipment {
+                            "어비스 장비 구매 비용"
+                        } else {
+                            "가짜 달여왕 군단의 무구 구매 비용"
+                        },
+                        "총액",
+                        vec![input(EclipseField::BaseCost)],
+                        man(EclipseField::BaseCost),
+                    ))
+                }),
+        )
         .child(seals)
+        // 기존 `#seal-self-fields.field-grid`: 두 칸씩, 고정 비용은 한 줄 전체
         .when(!proxy, |c| {
-            c.child(field(
-                "moonMineral",
-                "달의 광물 비용",
-                "총액",
-                vec![input(EclipseField::MoonMineral)],
-                man(EclipseField::MoonMineral),
-            ))
-            .child(field(
-                "runeStone",
-                "룬의 원석 비용",
-                "총액",
-                vec![input(EclipseField::RuneStone)],
-                man(EclipseField::RuneStone),
-            ))
-            .child(
+            c.child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(item_image("달의 약초", 24.))
-                    .child(div().flex_1().text_size(px(12.)).child("달의 약초 비용"))
+                    .grid()
+                    .grid_cols(2)
+                    .gap(px(9.))
+                    .child(field_with_image(
+                        "moonMineral",
+                        "달의 광물 비용",
+                        Some("가공된 달의 광물"),
+                        "총액",
+                        vec![input(EclipseField::MoonMineral)],
+                        man(EclipseField::MoonMineral),
+                    ))
+                    .child(field_with_image(
+                        "runeStone",
+                        "룬의 원석 비용",
+                        Some("룬의 원석"),
+                        "총액",
+                        vec![input(EclipseField::RuneStone)],
+                        man(EclipseField::RuneStone),
+                    ))
+                    // 기존 `.fixed-cost`
                     .child(
                         div()
+                            .col_span_full()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .p(px(10.))
+                            .rounded(px(9.))
+                            .border_1()
+                            .border_dashed()
+                            .border_color(alpha(tw::YELLOW_400, 0.25))
+                            .bg(alpha(0x713f12, 0.1))
                             .text_size(px(12.))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(rgb(tw::LIME_400))
-                            .child("6억 5,000만 시드 · 고정"),
+                            .font_weight(FontWeight::EXTRA_BOLD)
+                            .text_color(rgb(tw::SLATE_400))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.))
+                                    .child(eclipse_image("달의 약초", 32.))
+                                    .child("달의 약초 비용"),
+                            )
+                            .child(
+                                div()
+                                    .font_weight(FontWeight::BLACK)
+                                    .child("6억 5,000만 시드 · 고정"),
+                            ),
                     ),
             )
         })
@@ -905,6 +1108,7 @@ pub fn render(view: &mut EvolutionView, _window: &mut Window, cx: &mut Cx) -> im
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .track_scroll(&view.main_scroll)
         .flex()
         .flex_col()
         .gap(px(12.))

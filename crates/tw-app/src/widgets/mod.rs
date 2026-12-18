@@ -9,7 +9,7 @@ mod slider;
 pub mod testing;
 
 pub use number::NumberBox;
-pub use reorder::{DragRow, drag_handle, drop_row};
+pub use reorder::{DragRow, drag_handle, drag_handle_styled, drop_row};
 pub use select::{Select, close_select};
 pub use slider::RangeBar;
 
@@ -243,11 +243,18 @@ pub fn icon_button(
 }
 
 /// 물음표에 마우스를 올리면 설명을 보인다 (`data-tooltip`)
+/// 물음표 풍선 (기존 `help-circle text-slate-500 hover:text-slate-300`)
 pub fn help_tip(id: impl Into<ElementId>, text: &'static str) -> Stateful<Div> {
+    let id: ElementId = id.into();
+    let group = SharedString::from(format!("help-{id}"));
     div()
         .id(id)
+        .group(group.clone())
         .flex_none()
-        .child(icon("circle-question-mark", 12., tw::SLATE_500))
+        .child(
+            icon("circle-question-mark", 12., tw::SLATE_500)
+                .group_hover(group, |s| s.text_color(rgb(tw::SLATE_300))),
+        )
         .tooltip(move |window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(text).build(window, cx)
         })

@@ -29,10 +29,17 @@ fn field_label(text: &'static str) -> Div {
         .child(text)
 }
 
-/// 줄 안의 흐린 아이콘 단추 (`.row-action`)
-fn row_action(id: SharedString, name: &str) -> Stateful<Div> {
+/// 줄 안의 흐린 아이콘 단추 (`.row-action`). 줄에 마우스를 올리면 진해진다 (`.doping-row:hover .row-actions`).
+fn row_action(id: SharedString, name: &str, row: SharedString, danger: bool) -> Stateful<Div> {
+    let me = SharedString::from(format!("{id}-btn"));
+    let (bg, color) = if danger {
+        (alpha(0xf43f5e, 0.12), 0xfb7185)
+    } else {
+        (alpha(tw::SLATE_400, 0.12), 0xf8fafc)
+    };
     div()
         .id(id)
+        .group(me.clone())
         .size(px(27.))
         .flex_none()
         .flex()
@@ -40,9 +47,10 @@ fn row_action(id: SharedString, name: &str) -> Stateful<Div> {
         .justify_center()
         .rounded(px(7.))
         .cursor_pointer()
-        .opacity(0.45)
-        .hover(|s| s.opacity(1.).bg(alpha(tw::SLATE_400, 0.12)))
-        .child(icon(name, 14., tw::SLATE_400))
+        .opacity(0.35)
+        .group_hover(row, |s| s.opacity(1.))
+        .hover(move |s| s.bg(bg))
+        .child(icon(name, 14., tw::SLATE_400).group_hover(me, move |s| s.text_color(rgb(color))))
 }
 
 fn sid(prefix: &str, id: &str) -> SharedString {
@@ -142,9 +150,11 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
         let toggle_id = id.clone();
         let edit_id = id.clone();
         let delete_id = id.clone();
+        let row = sid("doping-row", &d.id);
         list = list.child(
             div()
                 .id(sid("doping", &d.id))
+                .group(row.clone())
                 .flex()
                 .items_center()
                 .gap(px(9.))
@@ -161,7 +171,15 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                     ))
                     .border_color(alpha(tw::TEAL_400, 0.22))
                 })
-                .when(!d.enabled, |r| r.border_color(alpha(tw::WHITE, 0.055)))
+                // 켜진 줄은 `.active`가 뒤에 와서 마우스를 올려도 그대로다.
+                .when(!d.enabled, |r| {
+                    r.bg(alpha(tw::SLATE_800, 0.34))
+                        .border_color(alpha(tw::WHITE, 0.055))
+                        .hover(|s| {
+                            s.bg(alpha(tw::SLATE_800, 0.62))
+                                .border_color(alpha(tw::SLATE_400, 0.2))
+                        })
+                })
                 .child(
                     div()
                         .id(sid("check", &d.id))
@@ -225,14 +243,14 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                 )
                 .child(percent)
                 .child(
-                    row_action(sid("edit", &d.id), "pencil")
+                    row_action(sid("edit", &d.id), "pencil", row.clone(), false)
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.open_editor(EditKind::Doping, Some(edit_id.clone()), window, cx)
                         }))
                         .test_support(),
                 )
                 .child(
-                    row_action(sid("delete", &d.id), "trash-2")
+                    row_action(sid("delete", &d.id), "trash-2", row.clone(), true)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.ask(Confirm::DeleteDoping(delete_id.clone()), cx)
                         }))
@@ -318,12 +336,25 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                             ),
                         )
                         .child(
-                            button("add-doping", "", false)
+                            // 기존 `.soft-btn.accent` (`hover`는 바탕만 짙어진다)
+                            div()
+                                .id("add-doping")
+                                .flex()
+                                .flex_none()
+                                .items_center()
+                                .justify_center()
                                 .h(px(38.))
+                                .px(px(10.))
                                 .gap(px(6.))
+                                .rounded(px(12.))
+                                .border_1()
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .cursor_pointer()
                                 .bg(alpha(tw::TEAL_500, 0.15))
                                 .border_color(alpha(tw::TEAL_400, 0.3))
                                 .text_color(rgb(tw::TEAL_300))
+                                .hover(|s| s.bg(alpha(0x0d9488, 0.28)))
                                 .child(icon("plus", 14., tw::TEAL_300))
                                 .child("도핑 추가")
                                 .on_click(cx.listener(|this, _, window, cx| {

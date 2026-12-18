@@ -14,7 +14,7 @@ use super::{StopwatchModel, StopwatchView, current_profile};
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
 use crate::widgets::{Select, icon};
-use crate::window_frame::{framed, window_header};
+use crate::window_frame::{CloseLook, framed, window_header};
 use crate::window_registry::WindowRegistry;
 
 type Cx<'a> = Context<'a, StopwatchView>;
@@ -42,7 +42,8 @@ const GUIDE: [(&str, &str); 5] = [
     ),
 ];
 
-fn small_button(id: impl Into<ElementId>, color: u32) -> Stateful<Div> {
+/// 올렸을 때 바탕을 정하는 작은 단추 (계수 계산기 바로가기는 `hover:bg-indigo-500 hover:text-white`)
+fn small_button_hover(id: impl Into<ElementId>, color: u32, hover: Rgba) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
@@ -55,7 +56,7 @@ fn small_button(id: impl Into<ElementId>, color: u32) -> Stateful<Div> {
         .border_color(alpha(color, 0.3))
         .bg(alpha(color, 0.1))
         .cursor_pointer()
-        .hover(|s| s.bg(alpha(color, 0.25)))
+        .hover(move |s| s.bg(hover).text_color(rgb(tw::WHITE)))
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
 }
@@ -99,17 +100,21 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
         )
         .child(div().flex_1())
         .child(
-            small_button("open-calc", tw::INDIGO_500)
+            small_button_hover("open-calc", tw::INDIGO_500, rgb(tw::INDIGO_500))
+                .group("open-calc")
                 .text_color(rgb(tw::INDIGO_300))
                 .on_click(cx.listener(|_, _, _, cx| {
                     let _ = WindowRegistry::open(crate::features::coefficient::ID, cx);
                 }))
-                .child(icon("calculator", 14., tw::INDIGO_300))
+                .child(
+                    icon("calculator", 14., tw::INDIGO_300)
+                        .group_hover("open-calc", |s| s.text_color(rgb(tw::WHITE))),
+                )
                 .child("계수 계산기 바로가기")
                 .test_support(),
         )
         .child(
-            small_button("guide-toggle", tw::SLATE_500)
+            small_button_hover("guide-toggle", tw::SLATE_500, alpha(tw::SLATE_500, 0.2))
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_guide(cx)))
                 .tooltip(|window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new("사용 가이드 토글").build(window, cx)
@@ -134,7 +139,7 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .test_support(),
         )
         .child(
-            small_button("select-profile", tw::SLATE_500)
+            small_button_hover("select-profile", tw::SLATE_500, alpha(tw::WHITE, 0.08))
                 .on_click(cx.listener(|_, _, _, cx| {
                     let _ = WindowRegistry::open(crate::features::profiles::ID, cx);
                 }))
@@ -179,10 +184,11 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
             }))
             .test_support()
     });
-    let (button_text, button_icon, button_color) = if running {
-        ("측정 종료", "square", tw::RED_500)
+    // 기존: 진행 중 `bg-rose-600 hover:bg-rose-500`, 멈춤 `bg-indigo-600 hover:bg-indigo-500`
+    let (button_text, button_icon, button_color, button_hover) = if running {
+        ("측정 종료", "square", 0xe11d48, 0xf43f5e)
     } else {
-        ("측정 시작", "play", tw::INDIGO_600)
+        ("측정 시작", "play", tw::INDIGO_600, tw::INDIGO_500)
     };
     let state = div()
         .flex()
@@ -262,7 +268,10 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .text_size(px(14.))
                 .font_weight(FontWeight::BOLD)
                 .when(waiting, |d| d.opacity(0.4))
-                .when(!waiting, |d| d.cursor_pointer().hover(|s| s.opacity(0.85)))
+                .font_weight(FontWeight::BLACK)
+                .when(!waiting, |d| {
+                    d.cursor_pointer().hover(move |s| s.bg(rgb(button_hover)))
+                })
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_timer(cx)))
                 .child(icon(button_icon, 16., tw::WHITE))
                 .child(button_text)
@@ -558,6 +567,7 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                         .min_w_0()
                         .truncate()
                         .cursor_pointer()
+                        .hover(|s| s.text_color(rgb(tw::INDIGO_400)))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(if empty { tw::SLATE_600 } else { tw::SLATE_200 }))
                         .when(empty, |d| d.italic())
@@ -688,7 +698,13 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                         gpui_kit::component::tooltip::Tooltip::new("상세 스탯 정보 토글")
                             .build(window, cx)
                     })
-                    .child(icon("eye", 14., tw::INDIGO_300))
+                    // 기존 `hover:bg-indigo-500 hover:text-white`
+                    .group("detail-toggle")
+                    .hover(|s| s.bg(rgb(tw::INDIGO_500)))
+                    .child(
+                        icon("eye", 14., tw::INDIGO_300)
+                            .group_hover("detail-toggle", |s| s.text_color(rgb(tw::WHITE))),
+                    )
                     .test_support(),
             ),
         )
@@ -699,9 +715,13 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                     .p(px(4.))
                     .rounded(px(6.))
                     .cursor_pointer()
+                    .group("record-delete")
                     .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
                     .on_click(cx.listener(move |this, _, _, cx| this.ask_delete(id, cx)))
-                    .child(icon("trash", 14., tw::SLATE_500))
+                    .child(
+                        icon("trash", 14., tw::SLATE_500)
+                            .group_hover("record-delete", |s| s.text_color(rgb(0xfb7185))),
+                    )
                     .test_support(),
             ),
         )
@@ -850,6 +870,12 @@ pub fn render(view: &mut StopwatchView, _: &mut Window, cx: &mut Cx) -> impl Int
             "클리어 타임 측정 및 기록",
         )
         .bare(16.)
+        .close_look(CloseLook::Plain {
+            base: tw::SLATE_400,
+            hover: 0xfb7185,
+            bg: true,
+            size: 20.,
+        })
         .title_color(tw::SLATE_200)
         .height(48.),
         body,

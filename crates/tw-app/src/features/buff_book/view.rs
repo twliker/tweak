@@ -64,6 +64,113 @@ fn action(
         .child(label.into())
 }
 
+/// 기존 `.preset-new-button` (호박색 작은 단추, 못 쓰면 회색)
+fn new_button(
+    id: &'static str,
+    icon_name: &'static str,
+    label: impl Into<SharedString>,
+    enabled: bool,
+) -> Stateful<Div> {
+    let color = if enabled {
+        tw::AMBER_400
+    } else {
+        tw::SLATE_500
+    };
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .gap(px(4.))
+        .px(px(8.))
+        .py(px(6.))
+        .rounded(px(8.))
+        .border_1()
+        .text_size(px(10.))
+        .font_weight(FontWeight::BLACK)
+        .text_color(rgb(color))
+        .map(|d| {
+            if enabled {
+                d.border_color(alpha(tw::AMBER_500, 0.3))
+                    .bg(alpha(tw::AMBER_500, 0.08))
+                    .cursor_pointer()
+                    .hover(|s| {
+                        s.border_color(alpha(tw::AMBER_400, 0.58))
+                            .bg(alpha(tw::AMBER_500, 0.15))
+                    })
+            } else {
+                d.border_color(alpha(tw::SLATE_400, 0.14))
+                    .bg(alpha(tw::SLATE_400, 0.04))
+                    .opacity(0.62)
+            }
+        })
+        .child(icon(icon_name, 14., color))
+        .child(label.into())
+}
+
+/// 기존 `.preset-card-action` (수정·삭제): 회색 글자, 올리면 호박색·빨강
+fn card_action(
+    id: SharedString,
+    label: &'static str,
+    danger: bool,
+    enabled: bool,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(8.))
+        .py(px(7.))
+        .rounded(px(7.))
+        .bg(alpha(tw::WHITE, 0.035))
+        .text_size(px(10.))
+        .font_weight(FontWeight::BLACK)
+        .text_color(rgb(tw::SLATE_400))
+        .when(enabled, |d| {
+            d.cursor_pointer().hover(move |s| {
+                if danger {
+                    s.text_color(rgb(tw::RED_400)).bg(alpha(tw::RED_500, 0.11))
+                } else {
+                    s.text_color(rgb(tw::AMBER_400))
+                        .bg(alpha(tw::AMBER_500, 0.12))
+                }
+            })
+        })
+        .when(!enabled, |d| d.opacity(0.56))
+        .child(label)
+}
+
+/// 기존 `.preset-save-actions button` (저장 호박색, 취소 회색)
+fn save_button(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    primary: bool,
+    enabled: bool,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .px(px(12.))
+        .min_h(px(34.))
+        .rounded(px(10.))
+        .text_size(px(11.))
+        .font_weight(FontWeight::BLACK)
+        .map(|d| {
+            if primary {
+                d.bg(rgb(tw::AMBER_500))
+                    .text_color(rgb(0x271604))
+                    .when(enabled, |d| d.hover(|s| s.bg(rgb(tw::AMBER_400))))
+            } else {
+                d.bg(rgb(tw::SLATE_700))
+                    .text_color(rgb(tw::SLATE_300))
+                    .hover(|s| s.bg(rgb(tw::SLATE_600)))
+            }
+        })
+        .when(enabled, |d| d.cursor_pointer())
+        .when(!enabled, |d| d.opacity(0.42))
+        .child(label.into() as SharedString)
+}
+
 /// 기존 `.official-link`·`.clear-selection-button`: 틀 없는 글자 단추
 fn text_button(
     id: &'static str,
@@ -457,7 +564,10 @@ fn left_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                 .when(!active, |d| {
                     d.border_color(alpha(tw::WHITE, 0.1))
                         .text_color(rgb(tw::SLATE_400))
-                        .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+                        .hover(|s| {
+                            s.bg(alpha(tw::AMBER_500, 0.1))
+                                .text_color(rgb(tw::AMBER_400))
+                        })
                 })
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.set_category(key, window, cx)),
@@ -649,12 +759,17 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
             let (edit_id, delete_id) = (id.clone(), id.clone());
             let editable = !c.editing;
             Some(
+                // 기존 `.preset-card-actions`: 왼쪽 선, 패딩 6, 사이 3
                 div()
                     .flex()
                     .flex_none()
-                    .gap(px(4.))
+                    .items_center()
+                    .gap(px(3.))
+                    .p(px(6.))
+                    .border_l_1()
+                    .border_color(alpha(tw::WHITE, 0.07))
                     .child(
-                        action(sid("edit", n), None, "수정", tw::SLATE_300, editable)
+                        card_action(sid("edit", n), "수정", false, editable)
                             .when(editable, |d| {
                                 d.on_click(cx.listener(move |this, _, window, cx| {
                                     this.begin_editing(edit_id.clone(), window, cx)
@@ -663,7 +778,7 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
                             .test_support(),
                     )
                     .child(
-                        action(sid("delete", n), None, "삭제", tw::RED_400, true)
+                        card_action(sid("delete", n), "삭제", true, true)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.ask_delete(delete_id.clone(), cx)
                             }))
@@ -673,13 +788,17 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
         }
         _ => None,
     };
+    let idle = !(c.active || strong);
     div()
-        .pl(px(12.))
-        .pr(px(10.))
-        .py(px(9.))
         .rounded(px(11.))
         .border_1()
         .border_color(border)
+        .when(idle, |d| {
+            d.hover(|s| {
+                s.border_color(alpha(tw::AMBER_400, 0.34))
+                    .bg(alpha(0x78350f, 0.08))
+            })
+        })
         .bg(if strong {
             alpha(0x92400e, 0.24)
         } else if c.active {
@@ -702,9 +821,7 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
             )
         })
         .flex()
-        .items_center()
-        .gap(px(8.))
-        .child(main)
+        .child(main.pl(px(12.)).pr(px(10.)).py(px(9.)))
         .children(actions)
         .into_any_element()
 }
@@ -758,26 +875,22 @@ fn footer(view: &BuffBookView, cx: &mut Cx) -> AnyElement {
                     div()
                         .flex()
                         .justify_end()
-                        .gap(px(6.))
+                        .gap(px(7.))
                         .child(
-                            button("cancel-edit", f.cancel_label.clone(), false)
+                            save_button("cancel-edit", f.cancel_label.clone(), false, true)
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.cancel_editing(window, cx)
                                 }))
                                 .test_support(),
                         )
                         .child(
-                            action(
-                                "save-preset".into(),
-                                None,
-                                f.save_label.clone(),
-                                tw::AMBER_400,
-                                can_save,
-                            )
-                            .when(can_save, |d| {
-                                d.on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
-                            })
-                            .test_support(),
+                            save_button("save-preset", f.save_label.clone(), true, can_save)
+                                .when(can_save, |d| {
+                                    d.on_click(
+                                        cx.listener(|this, _, window, cx| this.save(window, cx)),
+                                    )
+                                })
+                                .test_support(),
                         ),
                 )
         })
@@ -885,7 +998,7 @@ fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                         .flex_col()
                         .gap(px(5.))
                         .child(
-                            action("begin-empty".into(), Some("file-plus-2"), "빈 프리셋 만들기", tw::AMBER_400, empty_ok)
+                            new_button("begin-empty", "file-plus-2", "빈 프리셋 만들기", empty_ok)
                                 .when(empty_ok, |d| {
                                     d.on_click(cx.listener(|this, _, window, cx| {
                                         this.begin_creation(CreationMode::Empty, window, cx)
@@ -894,11 +1007,10 @@ fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                                 .test_support(),
                         )
                         .child(
-                            action(
-                                "begin-selected".into(),
-                                Some("copy-plus"),
+                            new_button(
+                                "begin-selected",
+                                "copy-plus",
                                 format!("선택된 버프로 프리셋 만들기 ({source})"),
-                                tw::AMBER_400,
                                 selected_ok,
                             )
                             .when(selected_ok, |d| {

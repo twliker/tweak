@@ -80,8 +80,10 @@ fn servers(view: &EtaRankingView, cx: &mut Cx) -> Div {
         )
         .children(core::SERVERS.iter().map(|&(code, name)| {
             let on = view.board.server == code;
+            let group = SharedString::from(format!("server-{code}"));
             div()
-                .id(SharedString::from(format!("server-{code}")))
+                .id(group.clone())
+                .group(group.clone())
                 .flex()
                 .items_center()
                 .gap(px(6.))
@@ -106,7 +108,9 @@ fn servers(view: &EtaRankingView, cx: &mut Cx) -> Div {
                     div()
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(if on { tw::WHITE } else { tw::SLATE_300 }))
+                        // 기존: 늘 slate-300, 올리면 흰색
+                        .text_color(rgb(tw::SLATE_300))
+                        .group_hover(group, |s| s.text_color(rgb(tw::WHITE)))
                         .child(name),
                 )
                 .test_support()
@@ -123,12 +127,13 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .items_center()
         .justify_center()
         .rounded(px(8.))
-        .bg(alpha(tw::AMBER_500, 0.85))
+        // 기존 `bg-amber-600 hover:bg-yellow-500 font-black`
+        .bg(rgb(0xd97706))
         .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
+        .font_weight(FontWeight::BLACK)
         .text_color(rgb(tw::WHITE))
         .cursor_pointer()
-        .hover(|s| s.bg(rgb(tw::YELLOW_400)))
+        .hover(|s| s.bg(rgb(0xeab308)))
         .on_click(cx.listener(|this, _, window, cx| this.search(window, cx)))
         .child("검색")
         .test_support();

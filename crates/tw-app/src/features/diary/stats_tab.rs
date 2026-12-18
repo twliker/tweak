@@ -244,7 +244,11 @@ pub fn render(
                     .flex_1()
                     .h(px(28.))
                     .rounded(px(2.))
-                    .bg(color),
+                    .bg(color)
+                    // 기존 `hover:ring-1 hover:ring-teal-300`
+                    .border_1()
+                    .border_color(alpha(tw::TEAL_300, 0.))
+                    .hover(|s| s.border_color(rgb(tw::TEAL_300))),
                 format!("{date}: {count}개 활동"),
             )
             .into_any_element(),

@@ -73,6 +73,7 @@ fn time_box(state: &Entity<gpui_kit::component::time_field::TimeFieldState>) -> 
         .bg(alpha(tw::BLACK, 0.4))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.1))
+        .hover(|s| s.border_color(alpha(tw::PINK_500, 0.3)))
         .child(crate::widgets::date_time::time_field(state))
 }
 
@@ -113,11 +114,25 @@ fn sound_picker(
     )
 }
 
+/// 소리 듣기 (기존 `hover:bg-pink-500 hover:text-white`)
 fn play_button(id: impl Into<ElementId>) -> Stateful<Div> {
-    pink_button(id)
+    let id: ElementId = id.into();
+    let group = SharedString::from(format!("play-{id}"));
+    div()
+        .id(id)
+        .group(group.clone())
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(12.))
+        .bg(alpha(tw::PINK_500, 0.2))
+        .border_1()
+        .border_color(alpha(tw::PINK_500, 0.4))
+        .cursor_pointer()
         .size(px(40.))
         .flex_none()
-        .child(icon("play", 16., tw::PINK_400))
+        .hover(|s| s.bg(rgb(tw::PINK_500)))
+        .child(icon("play", 16., tw::PINK_400).group_hover(group, |s| s.text_color(rgb(tw::WHITE))))
 }
 
 fn kind_tab(
@@ -150,13 +165,18 @@ fn kind_tab(
             d.bg(alpha(tw::WHITE, 0.03))
                 .border_color(alpha(tw::WHITE, 0.08))
                 .text_color(rgb(tw::SLATE_500))
+                .hover(|s| {
+                    s.border_color(alpha(tw::WHITE, 0.15))
+                        .text_color(rgb(tw::SLATE_400))
+                })
         })
+        .group(id)
         .on_click(cx.listener(move |this, _, _, cx| this.set_kind(kind, cx)))
-        .child(icon(
-            name,
-            16.,
-            if on { tw::PINK_400 } else { tw::SLATE_500 },
-        ))
+        .child(
+            icon(name, 16., if on { tw::PINK_400 } else { tw::SLATE_500 }).when(!on, |i| {
+                i.group_hover(id, |s| s.text_color(rgb(tw::SLATE_400)))
+            }),
+        )
         .child(text)
         .test_support()
 }
@@ -173,8 +193,10 @@ fn offsets_row(offsets: [bool; 5], cx: &mut Cx) -> Div {
         .border_color(alpha(tw::WHITE, 0.1))
         .children(OFFSETS.iter().enumerate().map(|(i, &o)| {
             let on = offsets[i];
+            let group = SharedString::from(format!("offset-{i}"));
             div()
                 .id(("offset", i))
+                .group(group.clone())
                 .flex()
                 .items_center()
                 .gap(px(6.))
@@ -197,7 +219,11 @@ fn offsets_row(offsets: [bool; 5], cx: &mut Cx) -> Div {
                         })
                         .when(!on, |d| d.border_color(alpha(tw::WHITE, 0.3))),
                 )
-                .child(offset_label(o))
+                .child(
+                    div()
+                        .group_hover(group, |s| s.text_color(rgb(tw::SLATE_200)))
+                        .child(offset_label(o)),
+                )
                 .test_support()
         }))
 }
@@ -216,7 +242,10 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
     let (edit, draft) = view.form.clone()?;
     let when_input = match draft.kind {
         Kind::Daily => column(field_label("clock", "목표 시각"), time_box(&view.time)),
-        Kind::Hourly => column(field_label("clock", "매시 몇 분"), input_box(&view.minute)),
+        Kind::Hourly => column(
+            field_label("clock", "매시 몇 분"),
+            input_box(&view.minute).hover(|s| s.border_color(alpha(tw::PINK_500, 0.3))),
+        ),
     };
     let volume = draft.volume;
     let preview_sound = draft.sound.clone();
@@ -278,6 +307,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_400))
+                .hover(|s| s.text_color(rgb(tw::WHITE)))
                 .on_click(cx.listener(|this, _, _, cx| this.cancel_form(cx)))
                 .child("취소")
                 .test_support(),
@@ -358,14 +388,21 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
     )
 }
 
-fn icon_button(id: impl Into<ElementId>, name: &str, hover: u32) -> Stateful<Div> {
+/// 수정·삭제 (기존 `hover:text-pink-400 hover:bg-pink-500/10` 등)
+fn icon_button(id: impl Into<ElementId>, name: &str, hover: u32, hover_text: u32) -> Stateful<Div> {
+    let id: ElementId = id.into();
+    let group = SharedString::from(format!("icon-{id}"));
     div()
         .id(id)
+        .group(group.clone())
         .p(px(8.))
         .rounded(px(10.))
         .cursor_pointer()
         .hover(move |s| s.bg(alpha(hover, 0.1)))
-        .child(icon(name, 16., tw::SLATE_400))
+        .child(
+            icon(name, 16., tw::SLATE_400)
+                .group_hover(group, move |s| s.text_color(rgb(hover_text))),
+        )
 }
 
 fn card_title(alert: &CustomAlert) -> Div {
@@ -455,7 +492,7 @@ fn card(
         .items_center()
         .gap(px(8.))
         .child(
-            icon_button(("edit", index), "pencil", tw::PINK_500)
+            icon_button(("edit", index), "pencil", tw::PINK_500, tw::PINK_400)
                 .tip("수정")
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.open_edit(&edit_id, window, cx)),
@@ -472,7 +509,7 @@ fn card(
             .test_support(),
         )
         .child(
-            icon_button(("remove", index), "trash", tw::RED_500)
+            icon_button(("remove", index), "trash", tw::RED_500, tw::RED_400)
                 .tip("삭제")
                 .on_click(cx.listener(move |this, _, _, cx| this.ask_remove(&remove_id, cx)))
                 .test_support(),
@@ -509,6 +546,10 @@ fn card(
         .bg(alpha(tw::SLATE_800, 0.4))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.06))
+        .hover(|s| {
+            s.bg(alpha(tw::PINK_500, 0.08))
+                .border_color(alpha(tw::PINK_500, 0.3))
+        })
         .when(!alert.enabled, |d| d.opacity(0.5))
         .child(
             div()

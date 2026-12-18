@@ -10,7 +10,7 @@ use crate::features::launcher_view::{cloud_look, item_button};
 use crate::icons::icon_path;
 use crate::recording::{RecordingModel, server_name};
 use crate::theme::{alpha, tw};
-use crate::widgets::{DragRow, Select, check_mark, dark_input, drag_handle, drop_row};
+use crate::widgets::{DragRow, Select, check_mark, dark_input, drag_handle_styled, drop_row};
 use crate::window_frame::{sub_text, window_header};
 
 fn icon(name: &str, size: f32, color: u32) -> Svg {
@@ -33,9 +33,12 @@ fn head_button(
     title: &'static str,
     accent: bool,
 ) -> Stateful<Div> {
+    // 기존 `.win-btn:hover`: 흰 .05 바탕 + 그림 흰색, `.btn-mgmt-accent:hover`: 보라 .25 + 테두리 #c084fc
+    let group = SharedString::from(format!("head-{id}"));
     tip(
         div()
             .id(id)
+            .group(group.clone())
             .size(px(30.))
             .flex()
             .items_center()
@@ -43,20 +46,29 @@ fn head_button(
             .rounded(px(8.))
             .cursor_pointer()
             .when(accent, |d| {
-                d.bg(alpha(tw::VIOLET_500, 0.15))
+                d.bg(alpha(tw::PURPLE_500, 0.15))
                     .border_1()
-                    .border_color(alpha(tw::VIOLET_500, 0.3))
+                    .border_color(alpha(tw::PURPLE_500, 0.3))
             })
-            .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-            .child(icon(
-                icon_name,
-                16.,
-                if accent {
-                    tw::VIOLET_400
-                } else {
-                    tw::SLATE_400
-                },
-            )),
+            .when(accent, |d| {
+                d.hover(|s| {
+                    s.bg(alpha(tw::PURPLE_500, 0.25))
+                        .border_color(rgb(0xc084fc))
+                })
+            })
+            .when(!accent, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.05))))
+            .child(
+                icon(
+                    icon_name,
+                    16.,
+                    if accent {
+                        tw::PURPLE_400
+                    } else {
+                        tw::SLATE_400
+                    },
+                )
+                .group_hover(group, |s| s.text_color(rgb(tw::WHITE))),
+            ),
         title.into(),
     )
 }
@@ -530,13 +542,15 @@ fn section_rows(
             );
         if ordered {
             let group = format!("category-{}", kind.reset_type());
-            row = row.child(drag_handle(
+            row = row.child(drag_handle_styled(
                 SharedString::from(format!("cat-drag-{key}")),
                 DragRow {
                     group: group.clone().into(),
                     id: category.clone().into(),
                     label: category.clone().into(),
                 },
+                16.,
+                Some(0xc4b5fd),
             ));
             let (view, target) = (cx.entity(), category.clone());
             row = drop_row(row, group, category.clone(), move |d, after, _, cx| {
@@ -616,13 +630,15 @@ fn item_row(
     let mut actions = div().flex().items_center().gap(px(2.));
     if view.edit_mode {
         if let Some(group) = &group {
-            actions = actions.child(drag_handle(
+            actions = actions.child(drag_handle_styled(
                 SharedString::from(format!("drag-{}", item.id)),
                 DragRow {
                     group: group.clone(),
                     id: item.id.clone().into(),
                     label: item.name.clone().into(),
                 },
+                16.,
+                Some(0xc4b5fd),
             ));
         }
         let eye_id = id.clone();
@@ -1028,7 +1044,13 @@ fn add_form(
                             tw::VIOLET_600
                         }))
                         .cursor_pointer()
-                        .hover(|s| s.opacity(0.9))
+                        .hover(move |s| {
+                            s.bg(rgb(if editing {
+                                tw::BLUE_500
+                            } else {
+                                tw::VIOLET_500
+                            }))
+                        })
                         .child(if editing {
                             "수정 완료"
                         } else {

@@ -91,11 +91,18 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
                     .test_support(),
                 )
+                // 기존 `<label class="group">`: 글자를 눌러도 켜고 끄며, 올리면 흰색
                 .child(
                     div()
+                        .id("boss-enabled-label")
                         .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
+                        .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::SLATE_300))
+                        .when(can_edit, |d| {
+                            d.cursor_pointer()
+                                .hover(|s| s.text_color(rgb(tw::WHITE)))
+                                .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
+                        })
                         .child("필드보스 알림 활성화"),
                 )
                 .child(div().flex_1())
@@ -413,9 +420,21 @@ fn boss_card(
         .gap(px(12.))
         .p(px(16.))
         .rounded(px(16.))
-        .bg(alpha(tw::SLATE_800, 0.4))
+        // 기존 `.boss-item`: rgba(30,35,60,.4) + 흰 .05 테두리, 올리면 빨강 .08 / .4
+        .bg(alpha(0x1e233c, 0.4))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::WHITE, 0.05))
+        .hover(|s| {
+            s.bg(alpha(tw::RED_500, 0.08))
+                .border_color(alpha(tw::RED_500, 0.4))
+                .shadow(vec![BoxShadow {
+                    color: alpha(tw::BLACK, 0.2).into(),
+                    offset: point(px(0.), px(4.)),
+                    blur_radius: px(12.),
+                    spread_radius: px(0.),
+                    inset: false,
+                }])
+        })
         .when(!boss.enabled, |d| d.opacity(0.6))
         .child(
             div()
@@ -468,6 +487,7 @@ fn boss_card(
                 .child(
                     div()
                         .id(("preview", index))
+                        .group("boss-preview")
                         .tip("미리듣기")
                         .size(px(38.))
                         .flex_none()
@@ -479,9 +499,13 @@ fn boss_card(
                         .border_1()
                         .border_color(alpha(tw::RED_500, 0.4))
                         .cursor_pointer()
-                        .hover(|s| s.bg(alpha(tw::RED_500, 0.35)))
+                        // 기존 `hover:bg-red-600 hover:text-white`
+                        .hover(|s| s.bg(rgb(0xdc2626)))
                         .on_click(cx.listener(move |this, _, _, cx| this.preview(name, cx)))
-                        .child(icon("play", 16., tw::RED_400))
+                        .child(
+                            icon("play", 16., tw::RED_400)
+                                .group_hover("boss-preview", |s| s.text_color(rgb(tw::WHITE))),
+                        )
                         .test_support(),
                 ),
         )

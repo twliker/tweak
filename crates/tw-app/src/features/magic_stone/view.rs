@@ -596,15 +596,34 @@ fn diary(view: &MagicStoneView, cx: &mut Cx) -> Div {
             .justify_center()
             .gap(px(6.))
             .cursor_pointer()
-            .child(icon(
-                if view.save_state == SaveState::Done {
-                    "circle-check"
-                } else {
-                    "book-open"
+            .group("save-diary")
+            // 기존 `hover:bg-orange-500 hover:text-white` (기록 완료 때는 초록)
+            .when(
+                matches!(view.save_state, SaveState::Idle | SaveState::Done),
+                |d| {
+                    let fill = if view.save_state == SaveState::Done {
+                        tw::EMERALD_500
+                    } else {
+                        tw::ORANGE_500
+                    };
+                    d.hover(move |s| s.bg(rgb(fill)).text_color(rgb(tw::WHITE)))
                 },
-                15.,
-                color,
-            ))
+            )
+            .child(
+                icon(
+                    if view.save_state == SaveState::Done {
+                        "circle-check"
+                    } else {
+                        "book-open"
+                    },
+                    15.,
+                    color,
+                )
+                .when(
+                    matches!(view.save_state, SaveState::Idle | SaveState::Done),
+                    |i| i.group_hover("save-diary", |s| s.text_color(rgb(tw::WHITE))),
+                ),
+            )
             .child(label)
             .on_click(cx.listener(|this, _, _, cx| this.save_to_diary(cx)))
             .test_support(),

@@ -290,6 +290,7 @@ fn watched(rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Div {
                         .child(
                             div()
                                 .id(("unwatch", no as usize))
+                                .group("unwatch")
                                 .rounded(px(8.))
                                 .cursor_pointer()
                                 .hover(|s| s.bg(alpha(tw::RED_500, 0.1)))
@@ -297,7 +298,10 @@ fn watched(rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Div {
                                     cx.stop_propagation();
                                     this.remove_watch(no, cx);
                                 }))
-                                .child(icon("trash-2", 14., tw::SLATE_600))
+                                .child(
+                                    icon("trash-2", 14., tw::SLATE_600)
+                                        .group_hover("unwatch", |s| s.text_color(rgb(tw::RED_400))),
+                                )
                                 .test_support(),
                         ),
                 )

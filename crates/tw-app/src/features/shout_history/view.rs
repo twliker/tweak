@@ -133,11 +133,15 @@ fn card(index: usize, row: &Shout, query: &str, cx: &mut Cx) -> impl IntoElement
         .gap(px(10.))
         .p(px(14.))
         .rounded(px(16.))
-        .bg(alpha(tw::SLATE_800, 0.4))
+        .bg(alpha(tw::WHITE, 0.03))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.05))
         .cursor_pointer()
-        .hover(|s| s.border_color(alpha(tw::SKY_400, 0.3)))
+        // 기존 `.shout-card:hover` (떠오름은 뺀다)
+        .hover(|s| {
+            s.bg(alpha(0x38bdf8, 0.05))
+                .border_color(alpha(0x38bdf8, 0.3))
+        })
         .on_click(cx.listener(move |this, _, _, cx| this.copy_sender(index, cx)))
         .child(
             div()

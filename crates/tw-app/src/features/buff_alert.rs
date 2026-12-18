@@ -95,6 +95,7 @@ fn alert_card(alert: &CenterAlert, now: Instant) -> Div {
                 img(path)
                     .size_full()
                     .aspect_square()
+                    .rounded(px(6.))
                     .object_fit(ObjectFit::Contain),
             ),
         None => div()

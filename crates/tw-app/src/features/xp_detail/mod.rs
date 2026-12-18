@@ -177,6 +177,16 @@ fn card() -> Div {
         .bg(crate::theme::card())
         .border_1()
         .border_color(crate::theme::border_subtle())
+        // 기존 `.stat-card:hover`: 파란 .3 테두리 + 옅은 빛
+        .hover(|s| {
+            s.border_color(alpha(0x60a5fa, 0.3)).shadow(vec![BoxShadow {
+                color: alpha(0x60a5fa, 0.08).into(),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(12.),
+                spread_radius: px(0.),
+                inset: false,
+            }])
+        })
 }
 
 impl Render for XpDetailView {

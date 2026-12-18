@@ -316,6 +316,10 @@ fn watches_new_conversations_without_ai(cx: &mut TestAppContext) {
     assert_eq!(messages[0].eta_level, Some(312.0));
     assert_eq!((messages[1].is_self, messages[1].eta_level), (true, None));
     assert!(has(cx, h, ("session", 0usize)));
+    // 대화 로그는 기본으로 펼쳐 둔다 (기존 `<details open>`). 누르면 접힌다.
+    assert!(has(cx, h, ("session-log", 0usize)));
+    click(cx, h, ("toggle-log", 0usize));
+    assert!(!has(cx, h, ("session-log", 0usize)));
     click(cx, h, ("toggle-log", 0usize));
     assert!(has(cx, h, ("session-log", 0usize)));
 
@@ -374,6 +378,8 @@ fn test_cases_use_mock_verdicts_and_alert_once(cx: &mut TestAppContext) {
     assert_eq!(board(cx, |b| b.results.len()), 2);
     assert_eq!(s.sounds.0.borrow().len(), 1);
 
+    // 펼친 대화 로그를 접어 결과 칸이 보이게 한다.
+    click(cx, h, ("toggle-log", 0usize));
     click(cx, h, "clear-results");
     assert!(board(cx, |b| b.results.is_empty()));
     click(cx, h, ("close-session", 0usize));

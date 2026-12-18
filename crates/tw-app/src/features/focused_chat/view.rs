@@ -14,9 +14,12 @@ use tw_store::chat_look::ChatLook;
 
 type Cx<'a> = Context<'a, FocusedChatView>;
 
+/// 기존 `.icon-button`: 올리면 그림 흰색 + 빨강 바탕(닫기), `.panel-toggle`은 보라 바탕
 fn icon_button(id: &'static str, name: &str) -> Stateful<Div> {
+    let panel = id == "panel-toggle";
     div()
         .id(id)
+        .group(id)
         .size(px(34.))
         .flex()
         .items_center()
@@ -26,8 +29,16 @@ fn icon_button(id: &'static str, name: &str) -> Stateful<Div> {
         .border_color(alpha(tw::WHITE, 0.1))
         .bg(alpha(tw::WHITE, 0.04))
         .cursor_pointer()
-        .hover(|s| s.bg(alpha(tw::WHITE, 0.1)))
-        .child(icon(name, 18., tw::SLATE_300))
+        .hover(move |s| {
+            if panel {
+                s.bg(alpha(0x7c3aed, 0.2))
+                    .border_color(alpha(tw::PURPLE_500, 0.4))
+            } else {
+                s.bg(alpha(tw::RED_500, 0.18))
+                    .border_color(alpha(tw::RED_500, 0.35))
+            }
+        })
+        .child(icon(name, 18., tw::SLATE_300).group_hover(id, |s| s.text_color(rgb(tw::WHITE))))
 }
 
 fn header(view: &FocusedChatView, cx: &mut Cx) -> Stateful<Div> {
@@ -144,7 +155,9 @@ fn suggestions(
                     .cursor_pointer()
                     .text_color(rgb(if on { tw::WHITE } else { tw::SLATE_300 }))
                     .when(on, |d| d.bg(rgb(tw::VIOLET_600)))
-                    .when(!on, |d| d.hover(|s| s.bg(alpha(tw::PURPLE_500, 0.18))))
+                    .when(!on, |d| {
+                        d.hover(|s| s.bg(alpha(tw::PURPLE_500, 0.18)).text_color(rgb(tw::WHITE)))
+                    })
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, window, cx| {
@@ -225,7 +238,16 @@ fn field_group(
                         .items_center()
                         .rounded(px(12.))
                         .bg(rgb(tw::VIOLET_600))
-                        .hover(|s| s.bg(rgb(tw::PURPLE_500)))
+                        // 기존 `.add-button:hover`: a855f7 + 보라 빛
+                        .hover(|s| {
+                            s.bg(rgb(tw::PURPLE_500)).shadow(vec![BoxShadow {
+                                color: alpha(tw::PURPLE_500, 0.25).into(),
+                                offset: point(px(0.), px(0.)),
+                                blur_radius: px(16.),
+                                spread_radius: px(0.),
+                                inset: false,
+                            }])
+                        })
                         .cursor_pointer()
                         .text_size(px(13.))
                         .font_weight(FontWeight::BOLD)

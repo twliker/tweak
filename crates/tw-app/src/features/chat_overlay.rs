@@ -714,6 +714,7 @@ impl Render for ChatOverlayView {
                 .child(
                     div()
                         .id("search-close")
+                        .group("search-close")
                         .p(px(3.))
                         .rounded(px(4.))
                         .cursor_pointer()
@@ -722,7 +723,8 @@ impl Render for ChatOverlayView {
                             svg()
                                 .path(crate::icons::icon_path("x"))
                                 .size(px(14.))
-                                .text_color(rgb(0x94a3b8)),
+                                .text_color(rgb(0x94a3b8))
+                                .group_hover("search-close", |s| s.text_color(rgb(0xf8fafc))),
                         )
                         .on_click(cx.listener(|this, _, win, cx| this.close_search(win, cx)))
                         .test_support(),
@@ -753,8 +755,12 @@ impl Render for ChatOverlayView {
                 .child(
                     div()
                         .id("search-exit")
+                        .flex_none()
+                        .ml(px(8.))
                         .cursor_pointer()
+                        .underline()
                         .text_color(rgb(0x7dd3fc))
+                        .hover(|s| s.text_color(rgb(0xffffff)))
                         .child("실시간 복귀")
                         .on_click(cx.listener(|this, _, win, cx| this.close_search(win, cx)))
                         .test_support(),

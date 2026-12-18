@@ -12,7 +12,7 @@ use tw_core::word_alarm::{
 use super::{AlarmRow, Confirm, ContextRow, WordAlarmView, sound_select};
 use crate::theme::{alpha, tw};
 use crate::widgets::{dark_input, icon, tinted_switch};
-use crate::window_frame::{WindowHeader, window_header};
+use crate::window_frame::{CloseLook, WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, WordAlarmView>;
 
@@ -49,6 +49,12 @@ fn header() -> WindowHeader {
     )
     .sub("Word Alarm Settings")
     .plain()
+    .close_look(CloseLook::Plain {
+        base: tw::SLATE_400,
+        hover: tw::WHITE,
+        bg: false,
+        size: 20.,
+    })
 }
 
 fn guide() -> Div {
@@ -296,9 +302,13 @@ fn sound(view: &WordAlarmView, cx: &mut Cx) -> Div {
                     .border_1()
                     .border_color(alpha(tw::INDIGO_500, 0.4))
                     .cursor_pointer()
+                    .group("test-play")
                     .hover(|s| s.bg(rgb(tw::INDIGO_600)))
                     .on_click(cx.listener(|this, _, _, cx| this.test_sound(cx)))
-                    .child(icon("play", 16., tw::INDIGO_400))
+                    .child(
+                        icon("play", 16., tw::INDIGO_400)
+                            .group_hover("test-play", |s| s.text_color(rgb(tw::WHITE))),
+                    )
                     .test_support(),
             ),
         )
@@ -410,13 +420,20 @@ fn history(view: &WordAlarmView, cx: &mut Cx) -> Div {
                 .as_ref()
                 .filter(|(o, _)| *o == id)
                 .map(|(_, lines)| lines.as_slice());
+            // 기존 `.history-item`
             div()
+                .id(("history-item", id as usize))
                 .flex()
                 .flex_col()
-                .rounded(px(14.))
-                .bg(alpha(tw::SLATE_800, 0.4))
+                .rounded(px(12.))
+                .overflow_hidden()
+                .bg(alpha(tw::WHITE, 0.02))
                 .border_1()
-                .border_color(alpha(tw::WHITE, 0.05))
+                .border_color(alpha(tw::WHITE, 0.04))
+                .hover(|s| {
+                    s.bg(alpha(tw::WHITE, 0.04))
+                        .border_color(alpha(tw::INDIGO_500, 0.2))
+                })
                 .child(
                     div()
                         .id(("alarm", id as usize))
@@ -463,15 +480,21 @@ fn history(view: &WordAlarmView, cx: &mut Cx) -> Div {
                         .child(
                             div()
                                 .id(("delete-alarm", id as usize))
+                                .group("delete-alarm")
                                 .p(px(4.))
                                 .rounded(px(4.))
                                 .cursor_pointer()
-                                .hover(|s| s.bg(alpha(tw::RED_500, 0.1)))
+                                .hover(|s| s.bg(alpha(0xf43f5e, 0.1)))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
                                     this.ask(Confirm::One(id), cx)
                                 }))
-                                .child(icon("trash", 14., tw::SLATE_500))
+                                .child(
+                                    icon("trash-2", 14., tw::SLATE_500)
+                                        .group_hover("delete-alarm", |s| {
+                                            s.text_color(rgb(0xfb7185))
+                                        }),
+                                )
                                 .test_support(),
                         )
                         .child(icon(

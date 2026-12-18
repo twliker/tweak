@@ -86,35 +86,66 @@ fn picture(image: &str, size: f32, fallback: &str) -> AnyElement {
         .into_any_element()
 }
 
-fn small_button(id: SharedString, icon_name: &str, label: &str, color: u32) -> Stateful<Div> {
+/// 상세 칸 오른쪽 단추 (기존 `bg-X-600/20 hover:bg-X-600/35 text-X-400 hover:text-X-300 border-X-500/20 hover:border-X-500/40`)
+fn detail_action(
+    id: &'static str,
+    icon_name: &str,
+    label: &str,
+    [c600, c500, c400, c300]: [u32; 4],
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .group(id)
+        .w_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .gap(px(6.))
+        .px(px(16.))
+        .py(px(10.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(alpha(c500, 0.2))
+        .bg(alpha(c600, 0.2))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BLACK)
+        .text_color(rgb(c400))
+        .cursor_pointer()
+        .hover(move |s| {
+            s.bg(alpha(c600, 0.35))
+                .border_color(alpha(c500, 0.4))
+                .text_color(rgb(c300))
+        })
+        .child(icon(icon_name, 16., c400).group_hover(id, move |s| s.text_color(rgb(c300))))
+        .child(label.to_string())
+}
+
+const PINK: [u32; 4] = [0xdb2777, 0xec4899, 0xf472b6, 0xf9a8d4];
+const LIME: [u32; 4] = [0x65a30d, 0x84cc16, 0xa3e635, 0xbef264];
+const INDIGO: [u32; 4] = [0x4f46e5, 0x6366f1, 0x818cf8, 0xa5b4fc];
+
+/// 옅은 흰 바탕 단추 (`bg-white/5 hover:bg-white/10`)
+fn plain_button(id: &'static str) -> Stateful<Div> {
     div()
         .id(id)
         .flex()
         .items_center()
-        .gap(px(5.))
-        .px(px(10.))
-        .py(px(6.))
-        .rounded(px(8.))
-        .border_1()
-        .border_color(alpha(color, 0.4))
-        .bg(alpha(color, 0.12))
+        .bg(alpha(tw::WHITE, 0.05))
+        .hover(|s| s.bg(alpha(tw::WHITE, 0.1)))
         .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
-        .text_color(rgb(color))
         .cursor_pointer()
-        .hover(|s| s.bg(alpha(color, 0.22)))
-        .child(icon(icon_name, 13., color))
-        .child(label.to_string())
 }
 
+/// 비교함 빼기 (기존 `.btn-remove-compare`: `text-slate-500 hover:text-red-400`)
 fn remove_button(id: SharedString) -> Stateful<Div> {
+    let group = SharedString::from(format!("{id}-x"));
     div()
         .id(id)
+        .group(group.clone())
         .p(px(2.))
         .rounded(px(4.))
         .cursor_pointer()
-        .hover(|s| s.bg(alpha(tw::RED_500, 0.2)))
-        .child(icon("x", 12., tw::SLATE_400))
+        .child(icon("x", 12., tw::SLATE_500).group_hover(group, |s| s.text_color(rgb(tw::RED_400))))
 }
 
 fn header() -> WindowHeader {
@@ -147,7 +178,11 @@ fn group_chips(view: &EquipmentDicView, cx: &mut Cx) -> Div {
                 .when(!active, |d| {
                     d.border_color(alpha(tw::WHITE, 0.1))
                         .text_color(rgb(tw::SLATE_400))
-                        .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+                        .hover(|s| {
+                            s.bg(alpha(tw::PINK_400, 0.08))
+                                .text_color(rgb(tw::WHITE))
+                                .border_color(alpha(tw::PINK_400, 0.2))
+                        })
                 })
                 .on_click(cx.listener(move |this, _, _, cx| this.set_group(g, cx)))
                 .child(g)
@@ -175,6 +210,7 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .cursor_pointer()
+        .hover(|s| s.border_color(alpha(tw::PINK_500, 0.4)))
         .on_click(cx.listener(|this, _, window, cx| this.toggle_dropdown(window, cx)))
         .child(view.dict.sub.clone())
         .child(icon("chevron-down", 14., tw::SLATE_400))
@@ -210,7 +246,9 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                         d.bg(alpha(tw::PINK_400, 0.18))
                             .text_color(rgb(tw::PINK_400))
                     })
-                    .when(!active, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.06))))
+                    .when(!active, |d| {
+                        d.hover(|s| s.bg(alpha(tw::WHITE, 0.05)).text_color(rgb(0xe2e8f0)))
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_sub(&pick, cx)))
                     .child(o)
                     .test_support()
@@ -253,6 +291,7 @@ fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
     let active = view.dict.selected == Some(index);
     let card = div()
         .id(sid("item", index))
+        .group("item-card")
         .h(px(ROW_HEIGHT - 8.))
         .w_full()
         .flex()
@@ -269,7 +308,10 @@ fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
         .when(!active, |d| {
             d.bg(alpha(tw::SLATE_800, 0.3))
                 .border_color(alpha(tw::WHITE, 0.05))
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+                .hover(|s| {
+                    s.bg(alpha(tw::SLATE_800, 0.45))
+                        .border_color(alpha(tw::PINK_400, 0.2))
+                })
         })
         .on_click(cx.listener(move |this, _, _, cx| this.select(index, cx)))
         .child(picture(
@@ -289,6 +331,7 @@ fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_200))
+                        .group_hover("item-card", |s| s.text_color(rgb(tw::WHITE)))
                         .truncate()
                         .child(item.name.clone()),
                 )
@@ -397,20 +440,23 @@ fn compare_bar(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
     if basket.is_empty() {
         return None;
     }
+    // 기존 `badge`: `flex items-center gap-1 bg-white/5 border border-white/10 rounded-lg px-2 py-0.5 text-[11px] font-bold text-slate-300`
     let badges = basket.iter().enumerate().map(|(n, item)| {
         div()
             .flex()
+            .flex_none()
             .items_center()
-            .gap(px(3.))
-            .px(px(7.))
+            .gap(px(4.))
+            .px(px(8.))
             .py(px(2.))
-            .rounded(px(7.))
+            .rounded(px(8.))
             .bg(alpha(tw::WHITE, 0.05))
             .border_1()
             .border_color(alpha(tw::WHITE, 0.1))
-            .text_size(px(12.))
+            .text_size(px(11.))
             .font_weight(FontWeight::BOLD)
-            .child(div().max_w(px(110.)).truncate().child(item.name.clone()))
+            .text_color(rgb(tw::SLATE_300))
+            .child(div().max_w(px(80.)).truncate().child(item.name.clone()))
             .child(
                 remove_button(sid("badge-remove", n))
                     .on_click(cx.listener(move |this, _, _, cx| this.remove_compare(n, cx)))
@@ -418,43 +464,89 @@ fn compare_bar(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
             )
             .into_any_element()
     });
+    // 기존 `#compare-bar`: `bg-pink-600/10 border border-pink-500/20 rounded-2xl p-4 mb-4 justify-between gap-3 text-xs`
     Some(
         div()
             .flex()
+            .flex_none()
             .items_center()
-            .gap(px(10.))
-            .px(px(12.))
-            .py(px(8.))
-            .rounded(px(10.))
-            .bg(alpha(tw::PINK_500, 0.08))
+            .justify_between()
+            .gap(px(12.))
+            .p(px(16.))
+            .mb(px(4.))
+            .rounded(px(16.))
+            .bg(alpha(0xdb2777, 0.1))
             .border_1()
-            .border_color(alpha(tw::PINK_500, 0.25))
-            .child(icon("git-compare", 15., tw::PINK_400))
+            .border_color(alpha(tw::PINK_500, 0.2))
+            .text_size(px(12.))
             .child(
                 div()
-                    .id("compare-count")
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(format!("비교함: {}/{}", basket.len(), core::BASKET_MAX))
-                    .test_support(),
-            )
-            .child(
-                div()
-                    .flex_1()
                     .flex()
-                    .flex_wrap()
-                    .gap(px(5.))
-                    .children(badges),
+                    .flex_1()
+                    .min_w_0()
+                    .items_center()
+                    .gap(px(8.))
+                    .overflow_hidden()
+                    .text_color(rgb(tw::SLATE_300))
+                    .child(icon("git-compare", 16., tw::PINK_400))
+                    .child(
+                        div()
+                            .id("compare-count")
+                            .flex()
+                            .flex_none()
+                            .font_weight(FontWeight::BOLD)
+                            .child("비교함: ")
+                            .child(
+                                div()
+                                    .text_color(rgb(tw::PINK_400))
+                                    .child(basket.len().to_string()),
+                            )
+                            .child(format!("/{}", core::BASKET_MAX))
+                            .test_support(),
+                    )
+                    .child(
+                        div()
+                            .ml(px(8.))
+                            .py(px(2.))
+                            .flex()
+                            .gap(px(6.))
+                            .min_w_0()
+                            .overflow_hidden()
+                            .children(badges),
+                    ),
             )
             .child(
-                small_button("show-compare".into(), "table", "비교표 보기", tw::PINK_400)
-                    .on_click(cx.listener(|this, _, _, cx| this.show_compare(cx)))
-                    .test_support(),
-            )
-            .child(
-                small_button("clear-compare".into(), "trash-2", "비우기", tw::SLATE_400)
-                    .on_click(cx.listener(|this, _, _, cx| this.clear_basket(cx)))
-                    .test_support(),
+                div()
+                    .flex()
+                    .flex_none()
+                    .gap(px(8.))
+                    .child(
+                        div()
+                            .id("show-compare")
+                            .px(px(14.))
+                            .py(px(6.))
+                            .rounded(px(8.))
+                            .bg(rgb(0xdb2777))
+                            .hover(|s| s.bg(rgb(0xec4899)))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(tw::WHITE))
+                            .cursor_pointer()
+                            .child("비교표 보기")
+                            .on_click(cx.listener(|this, _, _, cx| this.show_compare(cx)))
+                            .test_support(),
+                    )
+                    .child(
+                        plain_button("clear-compare")
+                            .px(px(8.))
+                            .py(px(6.))
+                            .rounded(px(8.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_400))
+                            .child("비우기")
+                            .on_click(cx.listener(|this, _, _, cx| this.clear_basket(cx)))
+                            .test_support(),
+                    ),
             ),
     )
 }
@@ -640,6 +732,7 @@ fn stats_block(item: &Item) -> Div {
                 };
                 div()
                     .id(sid("stat-row", n))
+                    .hover(|s| s.bg(alpha(tw::WHITE, 0.02)))
                     .child(table_row(
                         vec![(r.label, label), (r.base, value), (r.max, tw::EMERALD_400)],
                         170.,
@@ -692,37 +785,22 @@ fn detail(item: &Item, cx: &mut Cx) -> impl IntoElement + use<> {
             .child(text.to_string())
     };
     let mut buttons = div().flex().flex_col().flex_none().gap(px(8.)).child(
-        small_button(
-            "add-compare".into(),
-            "git-compare",
-            "비교 추가",
-            tw::PINK_400,
-        )
-        .on_click(cx.listener(|this, _, _, cx| this.add_to_compare(cx)))
-        .test_support(),
+        detail_action("add-compare", "git-compare", "비교 추가", PINK)
+            .on_click(cx.listener(|this, _, _, cx| this.add_to_compare(cx)))
+            .test_support(),
     );
     if item.shows_evolution() {
         buttons = buttons.child(
-            small_button(
-                "calc-evolution".into(),
-                "trending-up",
-                "진화 비용 계산",
-                tw::EMERALD_400,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.send_to_evolution(cx)))
-            .test_support(),
+            detail_action("calc-evolution", "trending-up", "진화 비용 계산", LIME)
+                .on_click(cx.listener(|this, _, _, cx| this.send_to_evolution(cx)))
+                .test_support(),
         );
     }
     if item.shows_coefficient() {
         buttons = buttons.child(
-            small_button(
-                "send-coefficient".into(),
-                "calculator",
-                "계수 계산기 입력",
-                tw::INDIGO_400,
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.send_to_coefficient(cx)))
-            .test_support(),
+            detail_action("send-coefficient", "calculator", "계수 계산기 입력", INDIGO)
+                .on_click(cx.listener(|this, _, _, cx| this.send_to_coefficient(cx)))
+                .test_support(),
         );
     }
     let meta = item.meta();
@@ -914,14 +992,17 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                         .child("장비 능력치 비교표"),
                 )
                 .child(
-                    small_button(
-                        "close-compare".into(),
-                        "arrow-left",
-                        "상세 보기로 돌아가기",
-                        tw::SLATE_300,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| this.close_compare(cx)))
-                    .test_support(),
+                    plain_button("close-compare")
+                        .gap(px(6.))
+                        .px(px(16.))
+                        .py(px(8.))
+                        .rounded(px(12.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::SLATE_300))
+                        .child(icon("arrow-left", 16., tw::SLATE_300))
+                        .child("상세 보기로 돌아가기")
+                        .on_click(cx.listener(|this, _, _, cx| this.close_compare(cx)))
+                        .test_support(),
                 ),
         )
         .child(

@@ -15,7 +15,7 @@ use crate::scam_ai::{Job, ScamAi};
 use crate::scam_board::{self, AiState, ScamBoard};
 use crate::theme::{alpha, tw};
 use crate::widgets::{Select, button, colored_switch, icon};
-use crate::window_frame::window_header;
+use crate::window_frame::{CloseLook, window_header};
 use tw_core::scam_model::{self, GPU_CHOICES};
 
 type Cx<'a> = Context<'a, ScamDetectorView>;
@@ -242,73 +242,163 @@ fn status_text(s: &Session, now: i64) -> String {
     }
 }
 
+/// 대화 한 줄 (기존 `messagesHtml`): 내 말은 오른쪽 초록 말풍선, 상대 말은 왼쪽 회색 말풍선.
 fn message_row(m: &Message) -> Div {
     if m.is_system {
         return div()
-            .text_size(px(12.))
-            .text_color(rgb(0xc8c8ff))
-            .child(format!("[시스템] {}", m.content));
+            .my(px(4.))
+            .py(px(2.))
+            .px(px(8.))
+            .rounded(px(6.))
+            .bg(alpha(tw::SLATE_900, 0.4))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.05))
+            .text_size(px(11.))
+            .text_color(rgb(tw::SLATE_500))
+            .flex()
+            .justify_center()
+            .child(m.content.clone());
     }
-    let badge = (!m.is_self).then(|| {
-        let (text, color) = match m.eta_level {
-            Some(level) => (format!("에타 {}", level.round() as i64), tw::INDIGO_500),
-            None => ("에타 -".to_string(), tw::SLATE_700),
-        };
+    let time = (!m.timestamp.is_empty()).then(|| {
         div()
-            .flex_none()
-            .px(px(5.))
+            .text_size(px(12.))
+            .text_color(rgb(tw::SLATE_600))
+            .child(m.timestamp.clone())
+    });
+    let bubble = |bg: Rgba, border: Rgba, color: u32| {
+        div()
+            .max_w(relative(0.85))
+            .px(px(10.))
+            .py(px(6.))
+            .rounded(px(8.))
+            .bg(bg)
+            .border_1()
+            .border_color(border)
+            .text_size(px(13.))
+            .line_height(relative(1.625))
+            .text_color(rgb(color))
+            .child(m.content.clone())
+    };
+    if m.is_self {
+        return div()
+            .my(px(6.))
+            .flex()
+            .flex_col()
+            .items_end()
+            .gap(px(4.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .text_size(px(11.))
+                    .children(time)
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::EMERALD_400))
+                            .child(m.sender.clone()),
+                    ),
+            )
+            .child(
+                bubble(alpha(0x022c22, 0.2), alpha(tw::EMERALD_500, 0.2), 0xd1fae5)
+                    .rounded_tr_none(),
+            );
+    }
+    let eta = match m.eta_level {
+        Some(level) => div()
+            .px(px(6.))
+            .py(px(2.))
             .rounded(px(4.))
-            .bg(alpha(color, 0.6))
+            .bg(linear_gradient(
+                90.,
+                linear_color_stop(rgb(0x8b5cf6), 0.),
+                linear_color_stop(rgb(tw::INDIGO_500), 1.),
+            ))
+            .border_1()
+            .border_color(alpha(tw::INDIGO_500, 0.3))
+            .text_size(px(9.))
+            .font_weight(FontWeight::BLACK)
+            .text_color(rgb(tw::WHITE))
+            .child(format!("에타 {}", level.round() as i64)),
+        None => div()
+            .px(px(6.))
+            .py(px(2.))
+            .rounded(px(4.))
+            .bg(rgb(tw::SLATE_900))
+            .border_1()
+            .border_color(rgb(tw::SLATE_800))
             .text_size(px(9.))
             .font_weight(FontWeight::BOLD)
-            .text_color(rgb(tw::WHITE))
-            .child(text)
-    });
+            .text_color(rgb(tw::SLATE_500))
+            .child("에타 -"),
+    };
     let warn = suspicious_sender(&m.sender);
-    div()
-        .flex()
-        .items_start()
-        .gap(px(5.))
-        .text_size(px(12.))
-        .child(
-            div()
-                .flex_none()
-                .text_color(rgb(tw::SLATE_600))
-                .child(m.timestamp.clone()),
-        )
-        .children(badge)
-        .when(warn, |d| {
-            d.child(
+    let sender = if warn {
+        // `.suspicious-badge` + `.suspicious-sender`
+        div()
+            .flex()
+            .items_center()
+            .child(
                 div()
-                    .flex_none()
-                    .px(px(4.))
+                    .mr(px(4.))
+                    .px(px(5.))
+                    .py(px(1.))
                     .rounded(px(4.))
-                    .bg(alpha(tw::RED_500, 0.3))
-                    .text_size(px(9.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(tw::RED_300))
+                    .bg(linear_gradient(
+                        135.,
+                        linear_color_stop(rgb(0xef4444), 0.),
+                        linear_color_stop(rgb(0xb91c1c), 1.),
+                    ))
+                    .border_1()
+                    .border_color(alpha(tw::WHITE, 0.2))
+                    .text_size(px(8.25))
+                    .font_weight(FontWeight::EXTRA_BOLD)
+                    .text_color(rgb(tw::WHITE))
                     .child("⚠️ 사칭주의"),
             )
-        })
+            .child(
+                div()
+                    .px(px(6.))
+                    .py(px(1.))
+                    .rounded(px(4.))
+                    .bg(alpha(tw::RED_500, 0.15))
+                    .border_1()
+                    .border_dashed()
+                    .border_color(alpha(tw::RED_500, 0.5))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::RED_400))
+                    .child(m.sender.clone()),
+            )
+    } else {
+        div()
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_300))
+            .child(m.sender.clone())
+    };
+    div()
+        .my(px(6.))
+        .flex()
+        .flex_col()
+        .items_start()
+        .gap(px(4.))
         .child(
             div()
-                .flex_none()
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(if m.is_self {
-                    0xc8ffc8
-                } else if warn {
-                    tw::RED_400
-                } else {
-                    tw::SLATE_200
-                }))
-                .child(format!("{}:", m.sender)),
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .text_size(px(11.))
+                .child(eta)
+                .child(sender)
+                .children(time),
         )
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .text_color(rgb(tw::SLATE_300))
-                .child(m.content.clone()),
+            bubble(
+                alpha(tw::SLATE_800, 0.4),
+                alpha(tw::SLATE_700, 0.4),
+                tw::SLATE_200,
+            )
+            .rounded_tl_none(),
         )
 }
 
@@ -365,6 +455,18 @@ fn stream_box(i: usize, text: &str, analyzing: bool, scroll: ScrollHandle) -> Op
     )
 }
 
+/// 기존 `.verdict-chip` 색 (바탕, 글자, 테두리)
+fn verdict_look(v: tw_core::scam::Verdict) -> (Rgba, u32, Rgba) {
+    use tw_core::scam::Verdict;
+    match v {
+        Verdict::Scam => (alpha(0xef4444, 0.2), 0xf87171, alpha(0xef4444, 0.45)),
+        Verdict::Suspicious => (alpha(0xf59e0b, 0.15), 0xfbbf24, alpha(0xf59e0b, 0.4)),
+        Verdict::Safe => (alpha(0x22c55e, 0.15), 0x4ade80, alpha(0x22c55e, 0.4)),
+        Verdict::Unknown => (alpha(0x475569, 0.2), 0x94a3b8, alpha(0x475569, 0.35)),
+    }
+}
+
+/// 세션 카드 (기존 `.session-card`). 대화 로그는 기본으로 펼쳐 둔다 (기존 `<details open>`).
 fn session_card(
     i: usize,
     s: &Session,
@@ -373,110 +475,200 @@ fn session_card(
     stream: (&str, ScrollHandle),
     cx: &mut Cx,
 ) -> AnyElement {
+    use tw_core::scam::Verdict;
     let path = s.path.clone();
     let (p1, p2, p3) = (path.clone(), path.clone(), path.clone());
+    let border = if s.analyzing {
+        alpha(0xf59e0b, 0.4)
+    } else {
+        match s.last_verdict {
+            Verdict::Scam => alpha(0xef4444, 0.5),
+            Verdict::Suspicious => alpha(0xf59e0b, 0.35),
+            _ => alpha(tw::WHITE, 0.06),
+        }
+    };
+    let can_analyze = !s.analyzing && !s.messages.is_empty();
+    let (chip_bg, chip_color, chip_border) = verdict_look(s.last_verdict);
+    let dot = div().mt(px(6.)).size(px(9.)).flex_none().rounded_full();
+    let dot = if s.analyzing {
+        dot.bg(rgb(0xf59e0b))
+            .with_animation(
+                ("session-dot", i),
+                Animation::new(std::time::Duration::from_secs(1)).repeat(),
+                |el, t| el.opacity(1. - 0.7 * (1. - (2. * t - 1.).abs())),
+            )
+            .into_any_element()
+    } else {
+        dot.bg(rgb(0x475569)).into_any_element()
+    };
     div()
         .id(("session", i))
         .flex()
         .flex_col()
-        .gap(px(6.))
-        .p(px(10.))
+        .px(px(12.))
+        .py(px(10.))
         .rounded(px(10.))
         .bg(alpha(tw::BLACK, 0.25))
         .border_1()
-        .border_color(alpha(
-            if s.last_verdict.alarming() {
-                tw::RED_500
-            } else {
-                tw::WHITE
-            },
-            if s.last_verdict.alarming() { 0.4 } else { 0.06 },
-        ))
+        .border_color(border)
         .child(
             div()
                 .flex()
-                .items_center()
+                .items_start()
+                .justify_between()
                 .gap(px(8.))
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
                         .flex()
-                        .flex_col()
+                        .items_start()
+                        .gap(px(8.))
+                        .min_w_0()
+                        .child(dot)
                         .child(
                             div()
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::BOLD)
-                                .truncate()
-                                .child(s.file_name().to_string()),
-                        )
-                        .child(
-                            div()
-                                .id(("session-status", i))
-                                .text_size(px(12.))
-                                .text_color(rgb(tw::SLATE_500))
-                                .child(format!(
-                                    "{} {} · {} · 메시지 {}개",
-                                    s.last_verdict.icon(),
-                                    s.last_verdict.label(),
-                                    status_text(s, now),
-                                    s.messages.len()
-                                ))
-                                .test_support(),
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .child(
+                                    div()
+                                        .text_size(px(12.))
+                                        .font_weight(FontWeight::BOLD)
+                                        .text_color(rgb(tw::SLATE_200))
+                                        .truncate()
+                                        .child(s.file_name().to_string()),
+                                )
+                                .child(
+                                    div()
+                                        .mt(px(2.))
+                                        .text_size(px(11.))
+                                        .text_color(rgb(tw::SLATE_500))
+                                        .child(format!("메시지 {}개", s.messages.len())),
+                                )
+                                .child(
+                                    div()
+                                        .id(("session-status", i))
+                                        .mt(px(2.))
+                                        .text_size(px(11.))
+                                        .text_color(rgb(tw::SLATE_400))
+                                        .child(status_text(s, now))
+                                        .test_support(),
+                                ),
                         ),
                 )
                 .child(
-                    button(("analyze", i), "▶ 분석", false)
-                        .when(s.analyzing || s.messages.is_empty(), |d| d.opacity(0.4))
-                        .on_click(cx.listener(move |this, _, _, cx| this.analyze_now(&p1, cx)))
-                        .test_support(),
-                )
-                .child(
                     div()
-                        .id(("close-session", i))
-                        .px(px(4.))
-                        .cursor_pointer()
-                        .text_size(px(15.))
-                        .text_color(rgb(tw::SLATE_500))
-                        .on_click(cx.listener(move |this, _, _, cx| this.close_session(&p2, cx)))
-                        .child("×")
-                        .test_support(),
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(
+                            div()
+                                .id(("verdict", i))
+                                .px(px(9.))
+                                .py(px(2.))
+                                .rounded_full()
+                                .bg(chip_bg)
+                                .border_1()
+                                .border_color(chip_border)
+                                .text_size(px(11.))
+                                .font_weight(FontWeight::EXTRA_BOLD)
+                                .text_color(rgb(chip_color))
+                                .child(format!(
+                                    "{} {}",
+                                    s.last_verdict.icon(),
+                                    s.last_verdict.label()
+                                ))
+                                .test_support(),
+                        )
+                        .child(
+                            div()
+                                .id(("analyze", i))
+                                .px(px(7.))
+                                .py(px(2.))
+                                .rounded(px(8.))
+                                .bg(alpha(0x3b82f6, 0.12))
+                                .border_1()
+                                .border_color(alpha(0x3b82f6, 0.3))
+                                .text_size(px(11.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(if can_analyze { 0x60a5fa } else { 0x334155 }))
+                                .when(can_analyze, |d| d.cursor_pointer())
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.analyze_now(&p1, cx)),
+                                )
+                                .child("▶ 분석")
+                                .test_support(),
+                        )
+                        .child(
+                            div()
+                                .id(("close-session", i))
+                                .px(px(2.))
+                                .rounded(px(4.))
+                                .cursor_pointer()
+                                .text_size(px(15.))
+                                .line_height(relative(1.))
+                                .text_color(rgb(tw::SLATE_600))
+                                .hover(|s| s.text_color(rgb(tw::RED_400)))
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.close_session(&p2, cx)),
+                                )
+                                .child("×")
+                                .test_support(),
+                        ),
                 ),
         )
+        .children(stream_box(i, stream.0, s.analyzing, stream.1).map(|b| div().mt(px(8.)).child(b)))
+        // 기존 `<details class="mt-2.5 border-t border-white/5 pt-2" open>`
         .child(
             div()
-                .id(("toggle-log", i))
-                .cursor_pointer()
-                .text_size(px(12.))
-                .text_color(rgb(tw::SLATE_400))
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle_session(&p3, cx)))
-                .child(format!(
-                    "{} 대화 로그 보기 ({})",
-                    if open { "▾" } else { "▸" },
-                    s.messages.len()
-                ))
-                .test_support(),
+                .mt(px(10.))
+                .pt(px(8.))
+                .border_t_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(
+                    div()
+                        .id(("toggle-log", i))
+                        .flex()
+                        .items_center()
+                        .gap(px(4.))
+                        .py(px(4.))
+                        .cursor_pointer()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::SLATE_500))
+                        .hover(|s| s.text_color(rgb(tw::SLATE_300)))
+                        .on_click(cx.listener(move |this, _, _, cx| this.toggle_session(&p3, cx)))
+                        .child(icon("message-square", 12., tw::SLATE_500))
+                        .child(format!("대화 로그 보기 ({})", s.messages.len()))
+                        .test_support(),
+                )
+                .when(open, |d| {
+                    d.child(
+                        div()
+                            .id(("session-log", i))
+                            .mt(px(6.))
+                            .pr(px(4.))
+                            .flex()
+                            .flex_col()
+                            .max_h(px(160.))
+                            .overflow_y_scroll()
+                            .when(s.messages.is_empty(), |d| {
+                                d.child(
+                                    div()
+                                        .py(px(8.))
+                                        .flex()
+                                        .justify_center()
+                                        .italic()
+                                        .text_size(px(11.))
+                                        .text_color(rgb(tw::SLATE_600))
+                                        .child("수집된 메시지가 없습니다."),
+                                )
+                            })
+                            .children(s.messages.iter().map(message_row))
+                            .test_support(),
+                    )
+                }),
         )
-        .children(stream_box(i, stream.0, s.analyzing, stream.1))
-        .when(open, |d| {
-            d.child(
-                div()
-                    .id(("session-log", i))
-                    .flex()
-                    .flex_col()
-                    .gap(px(3.))
-                    .max_h(px(220.))
-                    .overflow_y_scroll()
-                    .p(px(6.))
-                    .rounded(px(6.))
-                    .bg(alpha(tw::BLACK, 0.3))
-                    .when(s.messages.is_empty(), |d| {
-                        d.child(muted("수집된 메시지가 없습니다."))
-                    })
-                    .children(s.messages.iter().map(message_row))
-                    .test_support(),
-            )
-        })
         .test_support()
         .into_any_element()
 }
@@ -516,7 +708,8 @@ fn sessions(view: &ScamDetectorView, cx: &mut Cx) -> Div {
             session_card(
                 i,
                 s,
-                view.expanded.contains(&s.path),
+                // `expanded`에는 접은 세션이 들어 있다 (기본은 펼침).
+                !view.expanded.contains(&s.path),
                 now,
                 (text, scroll),
                 cx,
@@ -1052,32 +1245,112 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
         )
 }
 
-fn tests_panel(cx: &mut Cx) -> Div {
+/// 기존 `updateTestButtons`의 안내 (실시간 탐지가 꺼져 있으면 단추도 잠근다)
+fn test_hint(enabled: bool, ai: scam_board::AiState) -> Option<&'static str> {
+    if !enabled {
+        Some("⚠️ 실시간 탐지를 활성화해야 테스트를 실행할 수 있습니다.")
+    } else {
+        match ai {
+            scam_board::AiState::Disabled => {
+                Some("ℹ️ AI 분석(LLM)이 비활성화되어 가상 분석(Mock)으로 테스트가 실행됩니다.")
+            }
+            scam_board::AiState::NotInstalled => {
+                Some("ℹ️ AI 모델이 준비되지 않아 가상 분석(Mock)으로 테스트가 실행됩니다.")
+            }
+            scam_board::AiState::Ready => None,
+        }
+    }
+}
+
+/// 기존 `.test-btn` 색 (`danger`·`warning`·`success`): 바탕, 테두리, 글자, 그림
+fn test_look(id: &str) -> (u32, f32, f32, u32, &'static str) {
+    match id {
+        "scam_keyword" => (0xef4444, 0.12, 0.35, 0xf87171, "triangle-alert"),
+        "scam_duo" => (0xef4444, 0.12, 0.35, 0xf87171, "users"),
+        "scam_seed" => (0xef4444, 0.12, 0.35, 0xf87171, "coins"),
+        "scam_impersonation" => (0xef4444, 0.12, 0.35, 0xf87171, "shield-alert"),
+        "suspicious" => (0xf59e0b, 0.1, 0.3, 0xfbbf24, "eye"),
+        _ => (0x22c55e, 0.1, 0.3, 0x4ade80, "circle-check"),
+    }
+}
+
+fn tests_panel(
+    view: &ScamDetectorView,
+    enabled: bool,
+    ai: scam_board::AiState,
+    cx: &mut Cx,
+) -> Div {
     panel()
         .child(section_title("flask-conical", "테스트 케이스"))
         .child(muted("샘플 대화를 주입해 탐지→알람 전체 흐름을 테스트합니다. 세션 목록에서 실시간 추론을 확인할 수 있습니다."))
-        .children(TEST_CASES.iter().map(|(id, title, desc)| {
-            let id: &'static str = id;
+        .children(test_hint(enabled, ai).map(|t| {
             div()
-                .id(SharedString::from(format!("test-{id}")))
-                .p(px(8.))
-                .rounded(px(8.))
-                .bg(alpha(tw::WHITE, 0.03))
-                .cursor_pointer()
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
-                .on_click(cx.listener(move |this, _, _, cx| this.inject_test(id, cx)))
-                .child(
+                .id("test-buttons-hint")
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(0xfbbf24))
+                .child(t)
+                .test_support()
+        }))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .children(TEST_CASES.iter().map(|(id, title, desc)| {
+                    let id: &'static str = id;
+                    let (tint, bg, border, color, name) = test_look(id);
                     div()
+                        .id(SharedString::from(format!("test-{id}")))
+                        .w_full()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .px(px(12.))
+                        .py(px(8.))
+                        .rounded(px(10.))
+                        .bg(alpha(tint, bg))
+                        .border_1()
+                        .border_color(alpha(tint, border))
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
-                        .child(*title),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(rgb(tw::SLATE_500))
-                        .child(*desc),
-                )
+                        .text_color(rgb(color))
+                        .when(!enabled, |d| d.opacity(0.3))
+                        // `filter: brightness(1.15)`를 바탕·테두리를 조금 짙게 해 흉내 낸다.
+                        .when(enabled, |d| {
+                            d.cursor_pointer()
+                                .hover(move |s| {
+                                    s.bg(alpha(tint, bg * 1.5))
+                                        .border_color(alpha(tint, border * 1.3))
+                                })
+                                .on_click(
+                                    cx.listener(move |this, _, _, cx| this.inject_test(id, cx)),
+                                )
+                        })
+                        .child(icon(name, 16., color))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .child(*title)
+                                .child(
+                                    div()
+                                        .text_size(px(11.))
+                                        .font_weight(FontWeight::NORMAL)
+                                        .opacity(0.7)
+                                        .child(*desc),
+                                ),
+                        )
+                        .test_support()
+                })),
+        )
+        .children(view.test_result.clone().map(|(text, color)| {
+            div()
+                .id("test-result")
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(color))
+                .child(text)
                 .test_support()
         }))
 }
@@ -1094,7 +1367,7 @@ pub fn render(
     let results = results(cx);
     let settings = settings(view, cx);
     let model = model(view, cx);
-    let tests = cfg!(debug_assertions).then(|| tests_panel(cx));
+    let tests = Some(tests_panel(view, enabled, ai, cx));
     div()
         .id("scam-detector")
         .track_focus(&view.focus)
@@ -1118,6 +1391,12 @@ pub fn render(
         .child(
             window_header("shield-alert", tw::RED_500, tw::RED_400, "사기꾼 탐지")
                 .bare(16.)
+                .close_look(CloseLook::Plain {
+                    base: tw::SLATE_500,
+                    hover: tw::WHITE,
+                    bg: false,
+                    size: 16.,
+                })
                 .height(48.)
                 .badge(
                     div()

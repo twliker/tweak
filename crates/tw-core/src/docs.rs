@@ -162,6 +162,12 @@ impl GuideNav {
     }
 }
 
+/// 고른 탭을 탭 줄 가운데로 옮길 가로 스크롤 거리 (기존 `scrollIntoView({ inline: 'center' })`).
+/// `left`는 스크롤 전 내용 기준 탭 왼쪽, `max`는 최대 스크롤 거리. 0..=max로 자른다.
+pub fn center_scroll(left: f32, width: f32, view: f32, max: f32) -> f32 {
+    (left + width / 2. - view / 2.).clamp(0., max.max(0.))
+}
+
 /// 업데이트 공지
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Notice {
@@ -598,5 +604,17 @@ mod tests {
         assert_eq!(l.index, 2);
         l.next(1);
         assert_eq!(l.index, 2);
+    }
+
+    #[test]
+    fn center_scroll_centres_and_clamps() {
+        // 가운데 탭은 가운데로
+        assert_eq!(center_scroll(400., 100., 600., 300.), 150.);
+        // 앞쪽 탭은 0 아래로 가지 않는다
+        assert_eq!(center_scroll(10., 100., 600., 300.), 0.);
+        // 끝 탭은 최대 스크롤에서 멈춘다
+        assert_eq!(center_scroll(850., 100., 600., 300.), 300.);
+        // 넘치지 않으면 움직이지 않는다
+        assert_eq!(center_scroll(400., 100., 600., 0.), 0.);
     }
 }

@@ -11,7 +11,9 @@ use super::LuminaView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{icon, note};
-use crate::window_frame::{WindowHeader, framed, header_badge, header_button, window_header};
+use crate::window_frame::{
+    CloseLook, WindowHeader, framed, header_badge, header_button, window_header,
+};
 
 /// 기존 `font-mono` (윈도 Chromium의 ui-monospace)
 const MONO: &str = "Consolas";
@@ -131,6 +133,7 @@ fn head_button(id: &'static str, label: &'static str, lead: Option<&'static str>
 /// 기존 머리: 샘플 1·샘플 2·초기화, 가는 칸막이, 최소화 (붙여넣기·파일 선택은 머리에 없다)
 fn header(cx: &mut Cx) -> WindowHeader {
     window_header("compass", tw::SKY_500, tw::SKY_400, "루미나의 회랑 길잡이")
+        .close_look(CloseLook::Compact)
         .badge(header_badge(
             "auto-badge",
             "자동 분석",
@@ -170,7 +173,9 @@ fn header(cx: &mut Cx) -> WindowHeader {
                 .bg(alpha(tw::WHITE, 0.1)),
         )
         .action(
+            // 기존 `w-7 h-7 rounded-lg hover:bg-white/5 hover:text-white`
             header_button("minimize", "minus", 14., tw::SLATE_400)
+                .size(px(28.))
                 .on_click(|_, window, _| window.minimize_window())
                 .test_support(),
         )
@@ -430,9 +435,11 @@ fn map(view: &LuminaView, cx: &mut Cx) -> Option<impl IntoElement + use<>> {
             .h(px(h))
             .cursor_pointer()
             .child(
+                // GPUI는 둥근 틀로 그림을 잘라 주지 않으므로 그림 모서리를 직접 깎는다 (틀 16 - 테두리 1).
                 img(ImageSource::Render(loaded.render.clone()))
                     .size_full()
-                    .aspect_ratio(w / h),
+                    .aspect_ratio(w / h)
+                    .rounded(px(15.)),
             )
             .child(overlay)
             .children(nodes)

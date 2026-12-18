@@ -65,6 +65,8 @@ pub struct ScamDetectorView {
     /// 교체할 그래픽카드 (`nvidia`·`amd`·`intel`·`none`)
     pub gpu_choice: &'static str,
     pub message: Option<SharedString>,
+    /// 테스트 주입 결과 (기존 `#test-result`: 글, 색)
+    pub test_result: Option<(SharedString, u32)>,
     pub focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -105,6 +107,7 @@ impl ScamDetectorView {
             sounds: sound_list(&DeviceSettings::values(cx)),
             gpu_choice: "nvidia",
             message: None,
+            test_result: None,
             focus,
             _subscriptions: subscriptions,
         }
@@ -215,11 +218,31 @@ impl ScamDetectorView {
         cx.notify();
     }
 
+    /// 기존 `injectTest`: 결과를 테스트 칸 아래에 초록·빨강 글로 남긴다.
     pub fn inject_test(&mut self, scenario: &str, cx: &mut Context<Self>) {
-        self.message = scam_board::inject_test(scenario, crate::recording::now_ms(), cx)
-            .err()
-            .map(Into::into);
+        let label = test_label(scenario);
+        self.test_result = Some(
+            match scam_board::inject_test(scenario, crate::recording::now_ms(), cx) {
+                Ok(()) => (
+                    format!("✅ [{label}] 주입 완료. 세션 목록에서 AI 추론을 확인하세요.").into(),
+                    0x4ade80,
+                ),
+                Err(e) => (format!("❌ 실패: {e}").into(), 0xf87171),
+            },
+        );
         cx.notify();
+    }
+}
+
+/// 기존 `injectTest`의 `labels`
+pub fn test_label(scenario: &str) -> &'static str {
+    match scenario {
+        "scam_keyword" => "가중치/별전 사기",
+        "scam_duo" => "2인 1조 사칭",
+        "scam_seed" => "추가 시드 유도",
+        "scam_impersonation" => "특수문자 사칭",
+        "suspicious" => "의심 행동",
+        _ => "정상 거래",
     }
 }
 

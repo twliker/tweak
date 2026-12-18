@@ -300,6 +300,7 @@ fn shortcuts(cx: &mut Cx) -> Div {
         grid = grid.child(
             div()
                 .id(SharedString::from(format!("shortcut-{}", s.key)))
+                .group(SharedString::from(format!("shortcut-{}", s.key)))
                 .w(px(220.))
                 .p(px(12.))
                 .flex()
@@ -326,6 +327,10 @@ fn shortcuts(cx: &mut Cx) -> Div {
                                 .text_size(px(12.))
                                 .font_weight(FontWeight::BOLD)
                                 .child(icon(s.icon, 14., s.color))
+                                .group_hover(
+                                    SharedString::from(format!("shortcut-{}", s.key)),
+                                    |st| st.text_color(rgb(tw::WHITE)),
+                                )
                                 .child(s.title),
                         )
                         .child(
@@ -335,7 +340,12 @@ fn shortcuts(cx: &mut Cx) -> Div {
                                 .child(s.detail),
                         ),
                 )
-                .child(icon("chevron-right", 15., tw::SLATE_500))
+                .child(
+                    icon("chevron-right", 15., tw::SLATE_500)
+                        .group_hover(SharedString::from(format!("shortcut-{}", s.key)), |st| {
+                            st.text_color(rgb(tw::SLATE_300))
+                        }),
+                )
                 .test_support(),
         );
     }
@@ -511,7 +521,14 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
                         .text_color(rgb(tw::WHITE))
                 })
                 .children(schema::icon(key).map(|name| icon(name, 16., tw::PURPLE_500)))
-                .child(f.label),
+                // 기존 `<label class="group">` 안 글자: 줄에 올리면 흰색
+                .child(
+                    div()
+                        .group_hover(SharedString::from(format!("row-{key}")), |s| {
+                            s.text_color(rgb(tw::WHITE))
+                        })
+                        .child(f.label),
+                ),
         )
         .when(!f.help.is_empty(), |d| d.child(note(f.help)))
         .when(
@@ -519,12 +536,14 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
             |d| d.child(note("이 PC에만 적용")),
         );
     div()
+        .group(SharedString::from(format!("row-{key}")))
         .flex()
         .items_center()
         .gap(px(12.))
         .px(px(14.))
         .when(boxed, |d| {
-            d.min_h(px(60.))
+            d.hover(|s| s.border_color(alpha(tw::PURPLE_500, 0.3)))
+                .min_h(px(60.))
                 .py(px(12.))
                 .rounded(px(12.))
                 .border_1()
@@ -545,8 +564,10 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
 
 /// 설명이 붙은 동그란 고르기 한 칸
 fn radio(id: SharedString, label: &'static str, detail: &'static str, on: bool) -> Stateful<Div> {
+    let group = id.clone();
     div()
         .id(id)
+        .group(group.clone())
         .w(relative(0.5))
         .flex()
         .items_center()
@@ -574,6 +595,7 @@ fn radio(id: SharedString, label: &'static str, detail: &'static str, on: bool) 
                         .text_size(px(14.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_200))
+                        .group_hover(group, |s| s.text_color(rgb(tw::WHITE)))
                         .child(label),
                 )
                 .child(
@@ -651,7 +673,7 @@ fn hud_components(view: &SettingsView, cx: &mut Cx) -> Div {
             "timer",
             "스톱워치 타이머 HUD",
             "클리어 타임 측정 (단축키: Ctrl+Shift+S)",
-            tw::AMBER_400,
+            tw::INDIGO_400,
             "shortcut-tools",
             Detail::None,
         ),
@@ -659,7 +681,7 @@ fn hud_components(view: &SettingsView, cx: &mut Cx) -> Div {
             "notebook-tabs",
             "오늘의 요약 HUD",
             "일일 획득 SEED/ELSO/아이템/숙제 현황",
-            tw::PURPLE_400,
+            0x2dd4bf,
             "shortcut-hud",
             Detail::Page("today-summary"),
         ),
@@ -675,15 +697,15 @@ fn hud_components(view: &SettingsView, cx: &mut Cx) -> Div {
             "gem",
             "어벤던로드 위젯",
             "지역별 횟수, 실시간 마정석 수익 HUD",
-            tw::CYAN_400,
+            tw::AMBER_400,
             "shortcut-hud",
             Detail::Open(crate::features::magic_stone::ID),
         ),
         (
-            "zap",
+            "flask-conical",
             "지능형 버프 HUD",
             "도핑 버프 잔여 시간 원형 링 모니터링",
-            tw::RED_400,
+            tw::PURPLE_400,
             "shortcut-hud",
             Detail::Jump(super::Jump::BuffTimer),
         ),
@@ -692,57 +714,97 @@ fn hud_components(view: &SettingsView, cx: &mut Cx) -> Div {
         .iter()
         .find(|f| f.key == "digsiteHudEnabled")
         .expect("발굴지 항목");
-    let mut list = div().flex().flex_col().gap(px(8.));
+    // 기존 `grid grid-cols-1 md:grid-cols-2 gap-3`
+    let mut list = div().grid().grid_cols(2).gap(px(12.));
+    // "상세 설정" 단추 색 (`bg-…-600/20 hover:bg-…-600/30 text-…-300 border-…-500/30`)
+    let detail_look = |glyph: &str| match glyph {
+        "notebook-tabs" => (0x0d9488, 0x14b8a6, 0x5eead4),
+        "trending-up" => (0x059669, 0x10b981, 0x6ee7b7),
+        "gem" => (0xd97706, 0xf59e0b, 0xfcd34d),
+        _ => (tw::PURPLE_600, tw::PURPLE_500, tw::PURPLE_300),
+    };
     for (i, (glyph, title, detail, color, shortcut_page, more)) in items.into_iter().enumerate() {
+        let (dbg, dborder, dtext) = detail_look(glyph);
         list = list.child(
             div()
                 .flex()
                 .items_center()
+                .justify_between()
                 .gap(px(12.))
-                .p(px(12.))
+                .p(px(16.))
                 .rounded(px(12.))
                 .bg(alpha(tw::BLACK, 0.2))
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.05))
-                .child(icon(glyph, 18., color))
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
                         .child(
                             div()
-                                .text_size(px(13.))
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .text_size(px(14.))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::SLATE_200))
+                                .child(icon(glyph, 16., color).flex_none())
                                 .child(title),
                         )
-                        .child(note(detail)),
+                        .child(
+                            div()
+                                .mt(px(2.))
+                                .text_size(px(12.))
+                                .text_color(rgb(tw::SLATE_500))
+                                .child(detail),
+                        ),
                 )
                 .child(
-                    button(("hud-item-shortcut", i), "단축키", false)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Some(place) = super::pages::find(shortcut_page) {
-                                this.select_page(place, cx);
-                            }
-                        }))
-                        .test_support(),
-                )
-                .when(!matches!(more, Detail::None), |d| {
-                    d.child(
-                        button(("hud-item-detail", i), "상세 설정", false)
-                            .on_click(cx.listener(move |this, _, _, cx| match more {
-                                Detail::None => {}
-                                Detail::Page(id) => {
-                                    if let Some(place) = super::pages::find(id) {
-                                        this.select_page(place, cx);
-                                    }
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_none()
+                        .gap(px(6.))
+                        .child(
+                            hud_button(
+                                ("hud-item-shortcut", i),
+                                "단축키",
+                                (tw::WHITE, 0.05, 0.1),
+                                tw::WHITE,
+                                0.05,
+                                tw::SLATE_300,
+                            )
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Some(place) = super::pages::find(shortcut_page) {
+                                    this.select_page(place, cx);
                                 }
-                                Detail::Jump(j) => this.jump(j, cx),
-                                Detail::Open(id) => this.open_feature(id, cx),
                             }))
                             .test_support(),
-                    )
-                }),
+                        )
+                        .when(!matches!(more, Detail::None), |d| {
+                            d.child(
+                                hud_button(
+                                    ("hud-item-detail", i),
+                                    "상세 설정",
+                                    (dbg, 0.2, 0.3),
+                                    dborder,
+                                    0.3,
+                                    dtext,
+                                )
+                                .on_click(cx.listener(move |this, _, _, cx| match more {
+                                    Detail::None => {}
+                                    Detail::Page(id) => {
+                                        if let Some(place) = super::pages::find(id) {
+                                            this.select_page(place, cx);
+                                        }
+                                    }
+                                    Detail::Jump(j) => this.jump(j, cx),
+                                    Detail::Open(id) => this.open_feature(id, cx),
+                                }))
+                                .test_support(),
+                            )
+                        }),
+                ),
         );
     }
     card()
@@ -1042,7 +1104,8 @@ fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
                 .overflow_hidden()
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.1))
-                .child(img(path).w_full().object_fit(ObjectFit::Contain))
+                // 둥근 틀이 그림을 잘라 주지 않으므로 그림 모서리도 깎는다 (틀 8 - 테두리 1).
+                .child(img(path).w_full().rounded(px(7.)).object_fit(ObjectFit::Contain))
         }));
     div()
         .flex()
@@ -1814,4 +1877,82 @@ fn help(cx: &mut Cx) -> Div {
                 cx.listener(|this, _, _, cx| this.open_doc(crate::features::docs::NOTICE_ID, cx)),
             ),
         ))
+}
+
+/// 위치 편집 막대 단추의 색 (기존 `#btn-*-hud-edit`·`#btn-*-notif-edit`)
+#[derive(Clone, Copy)]
+pub enum EditLook {
+    /// `bg-purple-600 hover:bg-purple-500`
+    Start,
+    /// `bg-emerald-600 hover:bg-emerald-500`
+    Save,
+    /// `bg-slate-800 hover:bg-slate-700 text-slate-300 border-white/10`
+    Plain,
+}
+
+/// 아이콘이 붙은 위치 편집 단추 (`px-4 py-2.5 rounded-xl text-xs font-bold gap-1.5`)
+pub fn edit_button(
+    id: &'static str,
+    name: &str,
+    label: &'static str,
+    look: EditLook,
+) -> Stateful<Div> {
+    let (bg, hover, text) = match look {
+        EditLook::Start => (tw::PURPLE_600, tw::PURPLE_500, tw::WHITE),
+        EditLook::Save => (0x059669, 0x10b981, tw::WHITE),
+        EditLook::Plain => (tw::SLATE_800, tw::SLATE_700, tw::SLATE_300),
+    };
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(6.))
+        .px(px(if matches!(look, EditLook::Plain) {
+            14.
+        } else {
+            16.
+        }))
+        .py(px(10.))
+        .rounded(px(12.))
+        .bg(rgb(bg))
+        .when(matches!(look, EditLook::Plain), |d| {
+            d.border_1().border_color(alpha(tw::WHITE, 0.1))
+        })
+        .cursor_pointer()
+        .hover(move |s| s.bg(rgb(hover)))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(text))
+        .child(icon(name, 16., text))
+        .child(label)
+}
+
+/// HUD 목록 줄의 작은 단추 (`w-20 px-2.5 py-1 rounded-lg text-xs font-semibold`).
+/// `bg`는 (색, 평소 투명도, 올렸을 때 투명도)
+fn hud_button(
+    id: impl Into<ElementId>,
+    label: &'static str,
+    (bg, rest, hover): (u32, f32, f32),
+    border: u32,
+    border_alpha: f32,
+    text: u32,
+) -> Stateful<Div> {
+    div()
+        .id(id)
+        .w(px(80.))
+        .px(px(10.))
+        .py(px(4.))
+        .flex()
+        .justify_center()
+        .rounded(px(8.))
+        .bg(alpha(bg, rest))
+        .border_1()
+        .border_color(alpha(border, border_alpha))
+        .cursor_pointer()
+        .hover(move |s| s.bg(alpha(bg, hover)))
+        .text_size(px(12.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(text))
+        .child(label)
 }

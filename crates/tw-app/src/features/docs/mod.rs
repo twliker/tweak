@@ -34,6 +34,16 @@ use crate::recording::RecordingModelHandle;
 pub const GUIDE_ID: FeatureId = FeatureId("welcome-guide");
 pub const NOTICE_ID: FeatureId = FeatureId("update-notice");
 pub const GUIDE_TITLE: &str = "TWeak 사용 가이드";
+
+/// 화면 대조용: 가이드를 열고 `tab`번째 탭으로 간다 (개발 빌드만).
+#[cfg(debug_assertions)]
+pub fn open_guide_tab(tab: usize, cx: &mut App) {
+    let _ = crate::window_registry::WindowRegistry::open_with::<guide::GuideView>(
+        GUIDE_ID,
+        cx,
+        |v, _, cx| v.go(tab, cx),
+    );
+}
 pub const NOTICE_TITLE: &str = "업데이트 공지";
 
 pub const NOTICE_MD: &str = include_str!("../../../../../assets/docs/notice.md");

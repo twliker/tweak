@@ -14,6 +14,8 @@
 //! - DB와 오버레이 창 조작은 [`PathSource`]·[`OverlayPlatform`]으로 바꿀 수 있다(테스트는 가짜).
 
 mod editor;
+#[cfg(debug_assertions)]
+pub use editor::EditorView;
 mod map;
 mod overlay;
 

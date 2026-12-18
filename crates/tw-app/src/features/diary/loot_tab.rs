@@ -413,13 +413,15 @@ pub fn render(
                         .flex()
                         .flex_col()
                         .children(h.rows.iter().map(|r| {
+                            // 기존 `min-h-[54px] px-4 border-white/5 hover:bg-white/[0.025]`
                             div()
                                 .flex()
                                 .items_center()
+                                .min_h(px(54.))
                                 .px(px(16.))
-                                .py(px(8.))
                                 .border_b_1()
-                                .border_color(alpha(tw::SLATE_800, 0.5))
+                                .border_color(alpha(tw::WHITE, 0.05))
+                                .hover(|s| s.bg(alpha(tw::WHITE, 0.025)))
                                 .child(
                                     div()
                                         .w(px(100.))

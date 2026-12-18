@@ -97,13 +97,17 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
             el.child(
                 div()
                     .id(("toast-close", id))
+                    .group("toast-close")
                     .flex_none()
                     .p_1()
                     .rounded(px(6.))
                     .bg(rgba(0xffffff, 0.05))
                     .hover(|s| s.bg(rgba(0xef4444, 0.8)))
                     .cursor_pointer()
-                    .child(icon("x", 14., 0x94a3b8))
+                    .child(
+                        icon("x", 14., 0x94a3b8)
+                            .group_hover("toast-close", |s| s.text_color(rgb(0xffffff))),
+                    )
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         crate::alert_toast::close(toast, cx);
@@ -192,12 +196,13 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
                         .py(px(6.))
                         .rounded(px(8.))
                         .border_1()
-                        .border_color(rgba(LOGIN_COLOR, 0.4))
-                        .bg(rgba(LOGIN_COLOR, 0.1))
-                        .hover(|s| s.bg(rgba(LOGIN_COLOR, 0.3)))
+                        // 기존 `bg-rose-500/10 border-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white`
+                        .border_color(rgba(0xf43f5e, 0.2))
+                        .bg(rgba(0xf43f5e, 0.1))
+                        .hover(|s| s.bg(rgb(0xf43f5e)).text_color(rgb(0xffffff)))
                         .text_size(px(11.))
                         .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(LOGIN_COLOR))
+                        .text_color(rgb(0xfda4af))
                         .cursor_pointer()
                         .child(LOGIN_BUTTON)
                         .on_click(move |_, _, cx| {

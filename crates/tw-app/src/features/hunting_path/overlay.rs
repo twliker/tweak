@@ -262,42 +262,36 @@ impl OverlayView {
     }
 }
 
-fn slider_row(
-    label: &str,
-    icon_name: &str,
-    text_id: &'static str,
-    value: f64,
-    slider: &Entity<SliderState>,
-) -> Div {
+/// 기존 `#overlayControlPanel`의 맵 크기·지도 불투명도 줄 (10px 이름, 고정폭 굵은 값).
+fn slider_row(label: &str, text_id: &'static str, value: f64, slider: &Entity<SliderState>) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(6.))
+        .gap(px(4.))
         .child(
             div()
                 .flex()
                 .items_center()
                 .justify_between()
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
+                .text_size(px(10.))
                 .text_color(rgb(tw::SLATE_400))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.))
-                        .child(icon(icon_name, 12., tw::SLATE_400))
-                        .child(label.to_string()),
-                )
+                .child(label.to_string())
                 .child(
                     div()
                         .id(text_id)
+                        .font_family(crate::features::alert_card::MONO)
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::EMERALD_400))
                         .child(percent_text(value))
                         .test_support(),
                 ),
         )
-        .child(Slider::new(slider))
+        // 기존 `accent-emerald-500`
+        .child(
+            Slider::new(slider)
+                .bg(rgb(tw::EMERALD_500))
+                .text_color(rgb(tw::EMERALD_500)),
+        )
 }
 
 impl Render for OverlayView {
@@ -311,10 +305,13 @@ impl Render for OverlayView {
             .w(px(PANEL_WIDTH))
             .flex()
             .flex_col()
+            .gap(px(10.))
+            .p(px(12.))
             .rounded(px(12.))
-            .bg(alpha(tw::SLATE_950, 0.85))
+            .bg(alpha(tw::SLATE_900, 0.9))
             .border_1()
-            .border_color(alpha(tw::WHITE, 0.1))
+            .border_color(alpha(tw::EMERALD_500, 0.25))
+            .shadow_2xl()
             .occlude()
             .child(
                 canvas(move |b, _, _| panel_cell.set(Some(b)), |_, _, _, _| {})
@@ -329,10 +326,10 @@ impl Render for OverlayView {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .px(px(10.))
-                    .py(px(8.))
+                    .pb(px(6.))
+                    .mb(px(2.))
                     .border_b_1()
-                    .border_color(alpha(tw::WHITE, 0.08))
+                    .border_color(alpha(tw::WHITE, 0.1))
                     .cursor(crate::window_look::GRAB_CURSOR)
                     .on_mouse_down(
                         MouseButton::Left,
@@ -343,32 +340,30 @@ impl Render for OverlayView {
                             .flex()
                             .items_center()
                             .gap(px(4.))
-                            .text_size(px(12.))
-                            .font_weight(FontWeight::BOLD)
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::BLACK)
                             .text_color(rgb(tw::EMERALD_300))
-                            .child(icon("grip-vertical", 12., tw::SLATE_500))
+                            .child(icon("grip-horizontal", 14., tw::EMERALD_400))
                             .child("오버레이 제어"),
                     )
                     .child(
                         div()
                             .id("edit-btn")
-                            .flex()
-                            .items_center()
-                            .gap(px(3.))
                             .px(px(6.))
-                            .py(px(3.))
-                            .rounded(px(6.))
-                            .bg(alpha(tw::EMERALD_400, 0.15))
-                            .text_size(px(12.))
+                            .py(px(2.))
+                            .rounded(px(4.))
+                            .bg(alpha(tw::RED_500, 0.1))
+                            .border_1()
+                            .border_color(alpha(tw::RED_500, 0.2))
+                            .text_size(px(10.))
                             .font_weight(FontWeight::BOLD)
-                            .text_color(rgb(tw::EMERALD_400))
+                            .text_color(rgb(tw::RED_400))
                             .cursor_pointer()
-                            .hover(|s| s.bg(alpha(tw::EMERALD_400, 0.3)))
+                            .hover(|s| s.bg(alpha(tw::RED_500, 0.2)))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.back_to_editor(window, cx)),
                             )
-                            .child(icon("pencil", 11., tw::EMERALD_400))
                             .child("편집 복귀")
                             .test_support(),
                     )
@@ -378,18 +373,15 @@ impl Render for OverlayView {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(12.))
-                    .p(px(12.))
+                    .gap(px(10.))
                     .child(slider_row(
                         "맵 크기",
-                        "maximize-2",
                         "scale-text",
                         self.sim.scale,
                         &self.scale_slider,
                     ))
                     .child(slider_row(
                         "지도 불투명도",
-                        "eye",
                         "opacity-text",
                         self.sim.opacity,
                         &self.opacity_slider,

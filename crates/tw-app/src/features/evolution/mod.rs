@@ -111,6 +111,8 @@ struct Snapshot {
 
 pub struct EvolutionView {
     store: Rc<dyn ToolStore>,
+    /// 본문 스크롤 (개발용 화면 찍기에서 맨 아래로 내린다)
+    pub main_scroll: ScrollHandle,
     data: &'static EvolutionData,
     pub category: Category,
     pub part: String,
@@ -204,6 +206,7 @@ impl EvolutionView {
             }));
         }
         let mut view = Self {
+            main_scroll: ScrollHandle::new(),
             store,
             data: &DATA,
             category: Category::Weapon,

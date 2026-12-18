@@ -135,13 +135,16 @@ pub fn toggle<V: FieldHost>(
 }
 
 /// 소리 고르기와 들어 보기. 음량 막대는 [`volume`].
+/// 소리 고르기 + 들어 보기 단추. 들어 보기는 올리면 `hover` 색으로 채우고 그림은 흰색
+/// (기존 `bg-…-600/20 border-…-500/40 hover:bg-…-600 hover:text-white`).
 pub fn sound<V: FieldHost>(
     fields: &FeatureFields,
     key: &'static str,
     volume_key: &'static str,
-    color: u32,
+    (color, hover): (u32, u32),
     cx: &Context<V>,
 ) -> Div {
+    let group = SharedString::from(format!("preview-{key}"));
     let current = fields.value(key, cx).as_str().unwrap_or("").to_string();
     let (this, set) = (cx.weak_entity(), set_from::<V>(key));
     div()
@@ -163,7 +166,8 @@ pub fn sound<V: FieldHost>(
         )
         .child(
             div()
-                .id(SharedString::from(format!("preview-{key}")))
+                .id(group.clone())
+                .group(group.clone())
                 .size(px(40.))
                 .flex_none()
                 .flex()
@@ -174,7 +178,7 @@ pub fn sound<V: FieldHost>(
                 .border_1()
                 .border_color(alpha(color, 0.4))
                 .cursor(crate::window_look::HOVER_CURSOR)
-                .hover(|s| s.bg(alpha(color, 0.45)))
+                .hover(move |s| s.bg(rgb(hover)))
                 .on_click(cx.listener(move |v, _, _, cx| {
                     let file = v.fields().value(key, cx);
                     let volume = v.fields().number(volume_key, cx).clamp(0., 100.) as u8;
@@ -185,7 +189,9 @@ pub fn sound<V: FieldHost>(
                         crate::alert_sound::play_feedback(file, volume, cx);
                     }
                 }))
-                .child(icon("play", 16., color))
+                .child(
+                    icon("play", 16., color).group_hover(group, |s| s.text_color(rgb(tw::WHITE))),
+                )
                 .test_support(),
         )
 }

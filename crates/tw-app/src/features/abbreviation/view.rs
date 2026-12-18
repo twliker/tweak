@@ -41,7 +41,11 @@ fn chips(view: &AbbreviationView, cx: &mut Cx) -> Div {
                     d.bg(alpha(tw::WHITE, 0.03))
                         .border_color(alpha(tw::WHITE, 0.06))
                         .text_color(rgb(tw::SLATE_400))
-                        .hover(|s| s.bg(alpha(tw::BLUE_500, 0.08)).text_color(rgb(tw::WHITE)))
+                        .hover(|s| {
+                            s.bg(alpha(tw::BLUE_500, 0.08))
+                                .text_color(rgb(tw::WHITE))
+                                .border_color(alpha(tw::BLUE_500, 0.2))
+                        })
                 })
                 .on_click(cx.listener(move |this, _, _, cx| this.set_category(category, cx)))
                 .child(label)
@@ -60,7 +64,10 @@ fn card(index: usize, term: &Term) -> impl IntoElement + use<> {
         .bg(alpha(tw::SLATE_800, 0.3))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.03))
-        .hover(|s| s.border_color(alpha(tw::BLUE_500, 0.3)))
+        .hover(|s| {
+            s.bg(alpha(tw::SLATE_800, 0.5))
+                .border_color(alpha(tw::BLUE_500, 0.3))
+        })
         .child(
             div()
                 .flex()

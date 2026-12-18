@@ -38,6 +38,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                 .id("server-badge")
                 .cursor_pointer()
                 .text_color(rgb(tw::BLUE_400))
+                .hover(|s| s.underline())
                 .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
                 .child(server)
                 .test_support(),
@@ -188,6 +189,7 @@ fn guide(view: &TradeView, cx: &mut Cx) -> Div {
                 .py(px(5.))
                 .rounded(px(8.))
                 .bg(alpha(color, 0.2))
+                .hover(move |s| s.bg(alpha(color, 0.3)))
                 .cursor_pointer()
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
@@ -222,6 +224,7 @@ fn post_list(view: &TradeView, posts: &[TradePost], cx: &mut Cx) -> impl IntoEle
             let url = p.url.clone();
             div()
                 .id(("post", p.no as usize))
+                .group("post-item")
                 .flex()
                 .items_center()
                 .gap(px(8.))
@@ -245,6 +248,7 @@ fn post_list(view: &TradeView, posts: &[TradePost], cx: &mut Cx) -> impl IntoEle
                                 .text_size(px(12.))
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(ACCENT))
+                                .group_hover("post-item", |s| s.text_color(rgb(tw::EMERALD_300)))
                                 .overflow_hidden()
                                 .text_ellipsis()
                                 .whitespace_nowrap()

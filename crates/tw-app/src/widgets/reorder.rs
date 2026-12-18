@@ -38,12 +38,30 @@ impl Render for Ghost {
 
 /// 끄는 손잡이. 누름은 줄로 넘기지 않는다.
 pub fn drag_handle(id: impl Into<ElementId>, row: DragRow) -> AnyElement {
+    drag_handle_styled(id, row, 14., None)
+}
+
+/// 그림 크기와 올렸을 때 색을 정하는 손잡이 (숙제 체크리스트: 16px, 올리면 `#c4b5fd`)
+pub fn drag_handle_styled(
+    id: impl Into<ElementId>,
+    row: DragRow,
+    size: f32,
+    hover: Option<u32>,
+) -> AnyElement {
+    let id: ElementId = id.into();
+    let group = SharedString::from(format!("grip-{id}"));
+    let grip = icon("grip-vertical", size, tw::SLATE_500);
+    let grip = match hover {
+        Some(color) => grip.group_hover(group.clone(), move |s| s.text_color(rgb(color))),
+        None => grip,
+    };
     div()
         .id(id)
+        .group(group)
         .p(px(4.))
         .flex_none()
         .cursor(GRAB_CURSOR)
-        .child(icon("grip-vertical", 14., tw::SLATE_500))
+        .child(grip)
         .on_click(|_, _, cx| cx.stop_propagation())
         .on_drag(row, |row, _, _, cx| {
             let label = row.label.clone();

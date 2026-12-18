@@ -357,6 +357,13 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
             })
             .detach();
         }
+        // `TWEAK_GUIDE_TAB=번호`: 사용 가이드를 그 탭으로 연다.
+        if let Some(tab) = std::env::var("TWEAK_GUIDE_TAB")
+            .ok()
+            .and_then(|t| t.parse::<usize>().ok())
+        {
+            features::docs::open_guide_tab(tab, cx);
+        }
         if let Some(place) = std::env::var("TWEAK_PAGE")
             .ok()
             .and_then(|p| features::settings::pages::find(&p))
@@ -366,6 +373,67 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
                 cx,
                 |v, _, cx| v.select_page(place, cx),
             );
+        }
+        // `TWEAK_DEMO=lumina-sample,equip-select`: 창을 연 뒤 그림이 나오는 상태로 바꾼다.
+        if let Ok(demo) = std::env::var("TWEAK_DEMO") {
+            cx.spawn(async move |cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(6))
+                    .await;
+                cx.update(|cx| {
+                    use window_registry::WindowRegistry as W;
+                    for step in demo.split(',') {
+                        let _ = match step.trim() {
+                            "lumina-sample" => W::open_with::<features::lumina::LuminaView>(
+                                features::lumina::ID,
+                                cx,
+                                |v, _, cx| v.load_sample(1, cx),
+                            ),
+                            "equip-select" => {
+                                W::open_with::<features::equipment_dic::EquipmentDicView>(
+                                    features::equipment_dic::ID,
+                                    cx,
+                                    |v, _, cx| v.select(0, cx),
+                                )
+                            }
+                            "equip-compare" => {
+                                W::open_with::<features::equipment_dic::EquipmentDicView>(
+                                    features::equipment_dic::ID,
+                                    cx,
+                                    |v, _, cx| {
+                                        v.select(0, cx);
+                                        v.add_to_compare(cx);
+                                        v.select(1, cx);
+                                    },
+                                )
+                            }
+                            "path-overlay" => W::open_with::<features::hunting_path::EditorView>(
+                                features::hunting_path::ID,
+                                cx,
+                                |v, window, cx| v.enter_overlay(window, cx),
+                            ),
+                            // 어비스 → 이클립스: 이클립스 칸이 한눈에 보이게 한다.
+                            "evo-abyss" => W::open_with::<features::evolution::EvolutionView>(
+                                features::evolution::ID,
+                                cx,
+                                |v, window, cx| v.set_from(3, window, cx),
+                            ),
+                            "evo-bottom" => W::open_with::<features::evolution::EvolutionView>(
+                                features::evolution::ID,
+                                cx,
+                                |v, _, cx| {
+                                    let max = v.main_scroll.max_offset();
+                                    v.main_scroll
+                                        .set_offset(gpui_kit::point(gpui_kit::px(0.), -max.y));
+                                    cx.notify();
+                                },
+                            ),
+                            _ => Ok(()),
+                        };
+                    }
+                });
+            })
+            .detach();
         }
         return;
     }

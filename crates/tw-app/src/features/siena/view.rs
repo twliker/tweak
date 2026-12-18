@@ -67,9 +67,7 @@ fn chip(id: SharedString, active: bool, enabled: bool) -> Stateful<Div> {
             d.border_color(alpha(tw::WHITE, 0.08))
                 .text_color(rgb(tw::SLATE_400))
         })
-        .when(enabled, |d| {
-            d.cursor_pointer().hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
-        })
+        .when(enabled, |d| d.cursor_pointer())
         .when(!enabled, |d| d.opacity(0.4))
 }
 
@@ -131,6 +129,14 @@ fn action(
     (from, to): (u32, u32),
     enabled: bool,
 ) -> Stateful<Div> {
+    // 기존 `hover:from-…-600 hover:to-…-500` (한 단계 밝게), 회색은 slate-600
+    let (hover_from, hover_to) = match (from, to) {
+        PURPLE => (0x9333ea, 0xa855f7),
+        EMERALD => (0x059669, 0x10b981),
+        INDIGO => (0x4f46e5, 0x6366f1),
+        GRAY => (0x475569, 0x475569),
+        _ => (0xef4444, 0xef4444),
+    };
     div()
         .id(id)
         .w_full()
@@ -143,7 +149,10 @@ fn action(
         .text_size(px(12.))
         .font_weight(FontWeight::BLACK)
         .child(label.into())
-        .when(enabled, |d| d.cursor_pointer().hover(|s| s.opacity(0.85)))
+        .when(enabled, |d| {
+            d.cursor_pointer()
+                .hover(move |s| s.bg(shade(hover_from, hover_to)))
+        })
         .when(!enabled, |d| d.opacity(0.4))
 }
 
@@ -203,10 +212,20 @@ fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
             .h_full()
             .items_center()
             .px(px(20.))
-            .when(on, |d| d.text_color(rgb(tw::SLATE_100)))
+            .rounded(px(8.))
+            .font_weight(FontWeight::BLACK)
+            // 기존 `.tab-btn.active` 보라 .2 바탕 + .3 테두리, 나머지는 올리면 slate-400 + 흰 .05
+            .when(on, |d| {
+                d.bg(alpha(tw::PURPLE_500, 0.2))
+                    .border_color(alpha(tw::PURPLE_500, 0.3))
+                    .text_color(rgb(0xf8fafc))
+            })
             .when(!on, |d| {
                 d.border_color(alpha(tw::WHITE, 0.))
                     .text_color(rgb(tw::SLATE_500))
+            })
+            .when(!on && !busy, |d| {
+                d.hover(|s| s.bg(alpha(tw::WHITE, 0.05)).text_color(rgb(tw::SLATE_400)))
             });
         if !busy {
             c = c.on_click(cx.listener(move |this, _, _, cx| this.set_tab(t, cx)));
@@ -228,7 +247,10 @@ fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
     }
     let mut set = chip("instant-set".into(), false, !busy)
         .border_color(alpha(tw::WHITE, 0.))
-        .text_color(rgb(tw::PURPLE_200));
+        .rounded(px(8.))
+        .font_weight(FontWeight::BLACK)
+        .text_color(rgb(tw::PURPLE_200))
+        .when(!busy, |d| d.hover(|s| s.bg(alpha(tw::PURPLE_500, 0.3))));
     if !busy {
         set = set.on_click(cx.listener(|this, _, _, cx| this.instant_set(cx)));
     }
@@ -243,6 +265,7 @@ fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
         .border_color(alpha(tw::RED_500, 0.2))
         .text_size(px(14.))
         .text_color(rgb(tw::RED_400))
+        .when(!busy, |d| d.hover(|s| s.bg(alpha(tw::RED_500, 0.2))))
         .child(icon("rotate-ccw", 12., tw::RED_400));
     if !busy {
         reset = reset.on_click(cx.listener(|this, _, _, cx| this.reset(cx)));
@@ -347,11 +370,18 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                                     .child(format!("{} +{}", s.name, js_number_string(s.value))),
                             ),
                     )
-                    .child(if s.locked {
-                        icon("lock", 15., tw::AMBER_500)
-                    } else {
-                        icon("lock-open", 15., tw::SLATE_600)
-                    });
+                    // 기존 `p-1.5 hover:bg-white/10 rounded-lg` 자물쇠 칸
+                    .child(
+                        div()
+                            .p(px(6.))
+                            .rounded(px(8.))
+                            .when(!busy, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.1))))
+                            .child(if s.locked {
+                                icon("lock", 16., tw::AMBER_500)
+                            } else {
+                                icon("lock-open", 16., tw::SLATE_600)
+                            }),
+                    );
                 if !busy {
                     r = r
                         .cursor_pointer()
@@ -697,14 +727,37 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
             )
         }
         Tab::Extra => {
-            let mut kinds = div().w(px(116.)).flex().flex_col().gap(px(6.));
+            let mut kinds = div().w(px(110.)).flex().flex_col().gap(px(6.));
             for (key, k, file) in [
                 ("all", ExtraKind::All, "img/siena/환류의서.gif"),
                 ("single", ExtraKind::Single, "img/siena/정환의서.gif"),
             ] {
-                let mut c = chip(sid("kind", key), sim.extra_kind == k, idle)
-                    .gap(px(6.))
+                // 기존 `px-2.5 py-1.5 rounded-lg border-slate-700 bg-slate-900/50`,
+                // 고르면 보라 테두리 + 보라 .1, 올리면 테두리 slate-500
+                let on = sim.extra_kind == k;
+                let mut c = div()
+                    .id(sid("kind", key))
+                    .flex()
                     .items_center()
+                    .gap(px(8.))
+                    .px(px(10.))
+                    .py(px(6.))
+                    .rounded(px(8.))
+                    .border_1()
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(tw::SLATE_100))
+                    .when(on, |d| {
+                        d.border_color(rgb(tw::PURPLE_500))
+                            .bg(alpha(tw::PURPLE_500, 0.1))
+                    })
+                    .when(!on, |d| {
+                        d.border_color(rgb(tw::SLATE_700))
+                            .bg(alpha(tw::SLATE_900, 0.5))
+                            .when(idle, |d| d.hover(|s| s.border_color(rgb(tw::SLATE_500))))
+                    })
+                    .when(idle, |d| d.cursor_pointer())
+                    .when(!idle, |d| d.opacity(0.4))
                     .child(image(file, 16.))
                     .child(k.book());
                 if idle {
@@ -903,6 +956,7 @@ fn cost_card(
         .p(px(12.))
         .rounded(px(16.))
         .bg(alpha(tw::BLACK, 0.3))
+        .hover(|s| s.bg(alpha(tw::BLACK, 0.5)))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.05))
         .child(
@@ -1107,6 +1161,7 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                     .flex_col()
                     .rounded(px(16.))
                     .bg(alpha(tw::BLACK, 0.3))
+                    .hover(|s| s.bg(alpha(tw::BLACK, 0.5)))
                     .border_1()
                     .border_color(alpha(tw::WHITE, 0.05))
             };

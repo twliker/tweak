@@ -40,6 +40,25 @@ pub struct WindowHeader {
     plain: bool,
     close: Option<CloseHandler>,
     close_tip: &'static str,
+    close_look: CloseLook,
+}
+
+/// 닫기 단추 모양
+#[derive(Clone, Copy)]
+pub enum CloseLook {
+    /// `.win-btn.win-close-btn`: 빨간 바탕, 그림은 흰색
+    Win,
+    /// 문서 창의 `.close-btn`: 빨간 바탕, 그림은 빨강(`#ef4444`)
+    Soft { base: u32, size: f32 },
+    /// 바탕 없이 글자색만 바뀌는 단추 (`p-1`, `bg`면 `hover:bg-white/5 rounded-lg`)
+    Plain {
+        base: u32,
+        hover: u32,
+        bg: bool,
+        size: f32,
+    },
+    /// 루미나의 작은 닫기 (`w-7 h-7 rounded-lg hover:bg-rose-500/20 hover:text-rose-400`, 그림 14)
+    Compact,
 }
 
 /// `box_color`는 아이콘 칸 바탕(Tailwind 500), `icon_color`는 아이콘 색(400)
@@ -66,6 +85,7 @@ pub fn window_header(
         plain: false,
         close: None,
         close_tip: "닫기",
+        close_look: CloseLook::Win,
     }
 }
 
@@ -127,6 +147,11 @@ impl WindowHeader {
     /// 바탕과 아래 줄이 없는 표시줄
     pub fn plain(mut self) -> Self {
         self.plain = true;
+        self
+    }
+    /// 닫기 단추 모양 (기본 `.win-close-btn`)
+    pub fn close_look(mut self, look: CloseLook) -> Self {
+        self.close_look = look;
         self
     }
     /// 닫기 전에 물어볼 것이 있는 창
@@ -221,7 +246,7 @@ impl RenderOnce for WindowHeader {
                     .gap(px(6.))
                     .children(self.actions)
                     .child(
-                        crate::widgets::tip(close_button(), self.close_tip)
+                        crate::widgets::tip(close_button(self.close_look), self.close_tip)
                             .on_click(close)
                             .test_support(),
                     ),
@@ -253,9 +278,12 @@ pub fn header_badge(
         .into_any_element()
 }
 
+/// 마우스를 올리면 그림이 흰색이 된다 (기존 `.win-btn:hover *  { color: #fff }`, 닫기 단추도 같다).
 fn button_base(id: ElementId, name: &str, size: f32, color: u32) -> Stateful<Div> {
+    let group = SharedString::from(format!("win-btn-{id}"));
     div()
         .id(id)
+        .group(group.clone())
         .size(px(32.))
         .flex_none()
         .flex()
@@ -263,7 +291,7 @@ fn button_base(id: ElementId, name: &str, size: f32, color: u32) -> Stateful<Div
         .justify_center()
         .rounded(px(8.))
         .cursor(HOVER_CURSOR)
-        .child(icon(name, size, color))
+        .child(icon(name, size, color).group_hover(group, |s| s.text_color(rgb(tw::WHITE))))
 }
 
 /// 표시줄 단추 (`.win-btn`)
@@ -271,8 +299,39 @@ pub fn header_button(id: impl Into<ElementId>, name: &str, size: f32, color: u32
     button_base(id.into(), name, size, color).hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
 }
 
-fn close_button() -> Stateful<Div> {
-    button_base("close".into(), "x", 20., tw::SLATE_400).hover(|s| s.bg(alpha(tw::RED_500, 0.2)))
+fn close_button(look: CloseLook) -> Stateful<Div> {
+    let group = "win-close";
+    let (base, hover, size) = match look {
+        CloseLook::Win => (tw::SLATE_400, tw::WHITE, 20.),
+        CloseLook::Compact => (tw::SLATE_400, 0xfb7185, 14.),
+        CloseLook::Soft { base, size } => (base, tw::RED_500, size),
+        CloseLook::Plain {
+            base, hover, size, ..
+        } => (base, hover, size),
+    };
+    let button = div()
+        .id("close")
+        .group(group)
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor(HOVER_CURSOR)
+        .child(icon("x", size, base).group_hover(group, move |s| s.text_color(rgb(hover))));
+    match look {
+        CloseLook::Plain { bg, .. } => button
+            .p(px(4.))
+            .rounded(px(8.))
+            .when(bg, |d| d.hover(|s| s.bg(alpha(tw::WHITE, 0.05)))),
+        CloseLook::Compact => button
+            .size(px(28.))
+            .rounded(px(8.))
+            .hover(|s| s.bg(alpha(0xf43f5e, 0.2))),
+        _ => button
+            .size(px(32.))
+            .rounded(px(8.))
+            .hover(|s| s.bg(alpha(tw::RED_500, 0.2))),
+    }
 }
 
 /// 표시줄 아래에 본문을 채운 창

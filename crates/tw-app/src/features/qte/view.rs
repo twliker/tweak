@@ -467,7 +467,14 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
             .text_color(rgb(tw::WHITE))
             .text_size(px(12.))
             .font_weight(FontWeight::BLACK)
-            .hover(|s| s.opacity(0.92))
+            // 기존 `filter: brightness(1.12)`: 두 색을 12% 밝힌 그러데이션
+            .hover(|s| {
+                s.bg(linear_gradient(
+                    135.,
+                    linear_color_stop(rgb(0x09a2c7), 0.),
+                    linear_color_stop(rgb(0x296fff), 1.),
+                ))
+            })
             .cursor_pointer()
             .child(icon("play", 16., tw::WHITE))
             .child(g.start_label())

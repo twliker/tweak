@@ -29,7 +29,7 @@ fn surface() -> Div {
         .rounded(px(8.))
         .bg(rgb(0x1f1c38))
         .border_1()
-        .border_color(alpha(ACCENT, 0.15))
+        .border_color(alpha(ACCENT, 0.1))
 }
 
 fn header(view: &BuffTimerView, cx: &mut Cx) -> WindowHeader {
@@ -125,6 +125,8 @@ fn tracked_list(view: &BuffTimerView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .gap(px(8.))
                 .px(px(10.))
                 .py(px(7.))
+                // 기존 `.buff-item:hover`
+                .hover(|s| s.bg(alpha(ACCENT, 0.15)).border_color(alpha(ACCENT, 0.4)))
                 .when(!on, |d| d.opacity(0.4))
                 .child(picture(&tracked_image(file), 20., div))
                 .child(
@@ -138,7 +140,13 @@ fn tracked_list(view: &BuffTimerView, cx: &mut Cx) -> impl IntoElement + use<> {
                                 .text_color(rgb(TEXT))
                                 .child(name),
                         )
-                        .child(div().text_size(px(11.)).text_color(rgb(MUTED)).child(time)),
+                        .child(
+                            div()
+                                .mt(px(1.))
+                                .text_size(px(10.))
+                                .text_color(rgb(MUTED))
+                                .child(time),
+                        ),
                 )
                 .child(
                     colored_switch(
@@ -182,11 +190,18 @@ fn small_button_with(
                     linear_color_stop(rgb(tw::ORANGE_400), 1.),
                 ))
                 .text_color(rgb(tw::WHITE))
+                .hover(|s| {
+                    s.bg(linear_gradient(
+                        135.,
+                        linear_color_stop(rgb(0xea580c), 0.),
+                        linear_color_stop(rgb(tw::ORANGE_500), 1.),
+                    ))
+                })
             } else {
                 d.border_1()
-                    .border_color(alpha(ACCENT, 0.15))
+                    .border_color(alpha(ACCENT, 0.1))
                     .text_color(rgb(MUTED))
-                    .hover(|s| s.text_color(rgb(TEXT)))
+                    .hover(|s| s.bg(rgb(0x1f1c38)).text_color(rgb(TEXT)))
             }
         })
         .when_some(lead, |d, name| {
@@ -226,15 +241,23 @@ fn warn_section(view: &BuffTimerView, cx: &mut Cx) -> Div {
                     chip()
                         .bg(rgb(0x1f1c38))
                         .border_1()
-                        .border_color(alpha(ACCENT, 0.15))
+                        .border_color(alpha(ACCENT, 0.1))
+                        .hover(|s| s.border_color(alpha(tw::RED_500, 0.4)))
                         .text_color(rgb(TEXT))
                         .child(warn_label(sec))
                         .child(
                             div()
                                 .id(("warn-remove", sec as usize))
+                                .group("warn-remove")
+                                .opacity(0.6)
+                                .hover(|s| s.opacity(1.))
                                 .cursor(HOVER_CURSOR)
                                 .on_click(cx.listener(move |v, _, _, cx| v.remove_warn(sec, cx)))
-                                .child(icon("x", 10., MUTED))
+                                .child(
+                                    icon("x", 10., MUTED).group_hover("warn-remove", |s| {
+                                        s.text_color(rgb(tw::RED_500))
+                                    }),
+                                )
                                 .test_support(),
                         )
                 }))
@@ -343,7 +366,7 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
                     f,
                     "buffTimerSound",
                     "buffTimerVolume",
-                    ACCENT,
+                    (ACCENT, 0xea580c),
                     cx,
                 ))
                 .child(
@@ -471,7 +494,10 @@ fn active_row(s: &BuffState, cx: &mut Cx) -> impl IntoElement + use<> {
         .px(px(12.))
         .py(px(8.))
         .text_size(px(12.))
-        .hover(|d| d.border_color(alpha(tw::RED_500, 0.15)))
+        .hover(|d| {
+            d.bg(alpha(tw::RED_500, 0.03))
+                .border_color(alpha(tw::RED_500, 0.15))
+        })
         .child(picture(&s.image, 24., || {
             div()
                 .size_full()
@@ -503,6 +529,7 @@ fn active_row(s: &BuffState, cx: &mut Cx) -> impl IntoElement + use<> {
         .child(
             div()
                 .id(SharedString::from(format!("remove-{}", s.buff_id)))
+                .group("buff-remove")
                 .tip("버프 제거")
                 .size(px(24.))
                 .flex()
@@ -514,7 +541,10 @@ fn active_row(s: &BuffState, cx: &mut Cx) -> impl IntoElement + use<> {
                 .on_click(
                     cx.listener(move |v, _, _, cx| v.run(BuffCommand::Deactivate(id.clone()), cx)),
                 )
-                .child(icon("trash-2", 14., MUTED))
+                .child(
+                    icon("trash-2", 14., MUTED)
+                        .group_hover("buff-remove", |s| s.text_color(rgb(tw::RED_500))),
+                )
                 .test_support(),
         )
         .test_support()
