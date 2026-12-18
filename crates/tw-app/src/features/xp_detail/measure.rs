@@ -217,7 +217,8 @@ fn session(stats: &XpStats, blocked: bool, cx: &mut Cx) -> Div {
     } else if stats.is_active {
         ACCENT
     } else {
-        tw::SLATE_400
+        // 기존 `var(--text-muted)` = `--ui-secondary` #cbd5e1
+        tw::SLATE_300
     };
     // 그림이 글자 앞에 오도록 글자는 따로 넣는다.
     let button = small("session", "", color, blocked)

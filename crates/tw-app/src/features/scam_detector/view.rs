@@ -115,6 +115,19 @@ fn setting_label(name: &str, text: &'static str) -> Div {
         .child(text)
 }
 
+/// `text`에서 `word`가 처음 나오는 자리를 amber-400 굵게 (`prefix`는 `word`로 끝나는 앞부분).
+fn amber_bold(prefix: &str, word: &str) -> Vec<(std::ops::Range<usize>, HighlightStyle)> {
+    let start = prefix.find(word).unwrap_or(0);
+    vec![(
+        start..start + word.len(),
+        HighlightStyle {
+            color: Some(rgb(tw::AMBER_400).into()),
+            font_weight: Some(FontWeight::BOLD),
+            ..Default::default()
+        },
+    )]
+}
+
 fn muted(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(12.))
@@ -177,7 +190,8 @@ fn toggle_row(
                         .text_right()
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(if on { 0x4ade80 } else { tw::SLATE_400 }))
+                        // 기존 `label.style.color`: #4ade80 / #64748b
+                        .text_color(rgb(if on { 0x4ade80 } else { 0x64748b }))
                         .child(if on { "켜짐" } else { "꺼짐" }),
                 ),
         )
@@ -837,7 +851,8 @@ fn note(id: &'static str, (text, ok): &(String, bool)) -> Stateful<Div> {
         .id(id)
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
-        .text_color(rgb(if *ok { tw::EMERALD_400 } else { tw::RED_400 }))
+        // 기존 `statusEl.style.color`: 성공 #4ade80, 실패 #f87171
+        .text_color(rgb(if *ok { 0x4ade80 } else { 0xf87171 }))
         .child(text.clone())
 }
 
@@ -933,12 +948,13 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
     let gpu_info = ai.gpu_info.clone();
     let notice = ai.notice.clone();
     let binary_notice = ai.binary_notice.clone();
+    // 기존 `statusEl.style.color`: 받는 중 #fbbf24, 준비 #4ade80, 필요 #94a3b8
     let status_color = if job.is_some() {
-        tw::AMBER_400
+        0xfbbf24
     } else if ready {
-        tw::EMERALD_400
+        0x4ade80
     } else {
-        tw::SLATE_400
+        0x94a3b8
     };
     panel()
         .child(section_title("cpu", "AI 모델 (GEMMA 4 E2B)"))
@@ -1028,9 +1044,13 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                     .on_click(cx.listener(|this, _, _, cx| this.start_download(cx)))
                     .test_support(),
             )
-            .child(muted(
-                "모델 ~3.15 GB · llama-server ~34 MB (GPU에 따라 다름)",
-            ))
+            // 기존 `text-slate-400` 12px
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::SLATE_400))
+                    .child("모델 ~3.15 GB · llama-server ~34 MB"),
+            )
         })
         .when_some(notice.filter(|(_, ok)| !ok), |d, n| {
             d.child(note("model-notice", &n).test_support())
@@ -1184,9 +1204,6 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
 fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
     let current = scam_board::alert_sound(cx);
     let this = cx.weak_entity();
-    let auto = scam_board::msger_log_dir(cx)
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
     panel()
         .child(section_title("settings", "설정"))
         .child(
@@ -1222,9 +1239,10 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
         .child(
             div()
                 .id("msger-dir")
-                .text_size(px(12.))
-                .text_color(rgb(tw::SLATE_600))
-                .child(format!("비워두면 ChatLog 설정에서 자동 탐색합니다. 지금: {auto}"))
+                // 기존 인라인 11px #334155
+                .text_size(px(11.))
+                .text_color(rgb(tw::SLATE_700))
+                .child("비워두면 ChatLog 설정에서 자동 탐색합니다.")
                 .test_support(),
         )
         .child(fold(
@@ -1238,9 +1256,17 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                 .gap(px(8.))
                 .text_size(px(12.))
                 .line_height(relative(1.6))
-                .child(div().text_color(rgb(tw::SLATE_400)).child(
-                    "대화 내용을 AI가 분석하려면 아래와 같이 Log 버튼을 눌러 로그 기록을 활성화해야 합니다. 활성화하면 1:1 대화가 HTML 파일로 저장되어 실시간 분석이 가능합니다.",
-                ))
+                // 기존: "Log 버튼"만 amber-400 굵게
+                .child(
+                    div()
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(StyledText::new(
+                            "대화 내용을 AI가 분석하려면 아래와 같이 Log 버튼을 눌러 로그 기록을 활성화해야 합니다. 활성화하면 1:1 대화가 HTML 파일로 저장되어 실시간 분석이 가능합니다.",
+                        ).with_highlights(amber_bold(
+                            "대화 내용을 AI가 분석하려면 아래와 같이 Log 버튼을 눌러",
+                            "Log 버튼",
+                        ))),
+                )
                 .when_some(asset_file("assets/img/msger-log.png"), |d, path| {
                     d.child(
                         img(path)
@@ -1250,9 +1276,24 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                             .border_color(alpha(tw::WHITE, 0.07)),
                     )
                 })
-                .child(div().text_color(rgb(tw::SLATE_500)).child(
-                    "💡 Log 버튼이 활성화(파란색) 상태여야 대화가 파일로 저장됩니다. 대화 시작 전에 미리 켜두는 것을 권장합니다.",
-                )),
+                // 기존 11px slate-500, "활성화(파란색)"은 amber-400 굵게, "전"은 굵게
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(rgb(tw::SLATE_500))
+                        .child(StyledText::new(
+                            "💡 Log 버튼이 활성화(파란색) 상태여야 대화가 파일로 저장됩니다. 대화 시작 전에 미리 켜두는 것을 권장합니다.",
+                        ).with_highlights({
+                            let text = "💡 Log 버튼이 활성화(파란색) 상태여야 대화가 파일로 저장됩니다. 대화 시작 전에";
+                            let mut h = amber_bold(text, "활성화(파란색)");
+                            let end = text.len();
+                            h.push((end - "전".len()..end, HighlightStyle {
+                                font_weight: Some(FontWeight::BOLD),
+                                ..Default::default()
+                            }));
+                            h
+                        })),
+                ),
             cx,
         ))
         .child(

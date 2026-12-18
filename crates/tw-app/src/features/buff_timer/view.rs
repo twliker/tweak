@@ -479,8 +479,10 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
                         .test_support(),
                 )
                 .child(
+                    // 기존 인라인 `font-size:10px` (클래스가 아니라 12px 규칙과 무관)
                     div()
-                        .text_size(px(12.))
+                        .mt(px(5.))
+                        .text_size(px(10.))
                         .italic()
                         .text_color(rgb(MUTED))
                         .child("* 화면 왼쪽·아래쪽으로부터의 거리입니다."),

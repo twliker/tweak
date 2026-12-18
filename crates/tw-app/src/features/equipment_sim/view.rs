@@ -294,7 +294,8 @@ fn tabs(view: &EquipmentSimView, cx: &mut Cx) -> Div {
                 d.bg(alpha(tw::WHITE, 0.03))
                     .border_color(alpha(tw::WHITE, 0.06))
                     .text_color(rgb(tw::SLATE_400))
-                    .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
+                    // 기존 `.nav-tab:hover`: 흰 .06 바탕, #e2e8f0 글자
+                    .hover(|s| s.bg(alpha(tw::WHITE, 0.06)).text_color(rgb(tw::SLATE_200)))
             })
             .child(icon(
                 t.icon(),

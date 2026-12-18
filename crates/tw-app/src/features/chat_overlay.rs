@@ -600,6 +600,15 @@ fn sub_button(
         .px(px(6.))
         .py(px(2.))
         .rounded(px(4.))
+        .border_1()
+        // 기존 `btnOpenSub*.style`: 열리면 에메랄드 .15 바탕·.3 테두리, 아니면 흰 .1 테두리
+        .map(|d| {
+            if on {
+                d.bg(rgba(0x34d399, 0.15)).border_color(rgba(0x34d399, 0.3))
+            } else {
+                d.border_color(rgba(0xffffff, 0.1))
+            }
+        })
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(if on { 0x34d399 } else { 0x94a3b8 }))

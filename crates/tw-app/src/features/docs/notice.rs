@@ -219,7 +219,36 @@ fn gallery(images: &[PathBuf], cx: &mut Cx) -> impl IntoElement + use<> {
         .test_support()
 }
 
-fn round_button(id: &'static str, glyph: &'static str, size: f32, hover: Rgba) -> Stateful<Div> {
+const NAV_BG: Rgba = Rgba {
+    r: 15. / 255.,
+    g: 23. / 255.,
+    b: 42. / 255.,
+    a: 0.75,
+};
+const NAV_HOVER: (Rgba, Rgba) = (
+    Rgba {
+        r: 168. / 255.,
+        g: 85. / 255.,
+        b: 247. / 255.,
+        a: 1.,
+    },
+    Rgba {
+        r: 192. / 255.,
+        g: 132. / 255.,
+        b: 252. / 255.,
+        a: 1.,
+    },
+);
+
+/// 둥근 그림 단추. `base`는 평소 바탕, `hover`는 (바탕, 테두리).
+/// 기존 `.lightbox-close-btn`(흰 .1 → 빨강 .5·#ef4444)·`.lightbox-nav-btn`(slate-900 .75 → #a855f7·#c084fc)
+fn round_button(
+    id: &'static str,
+    glyph: &'static str,
+    size: f32,
+    base: Rgba,
+    hover: (Rgba, Rgba),
+) -> Stateful<Div> {
     div()
         .id(id)
         .size(px(size))
@@ -228,11 +257,11 @@ fn round_button(id: &'static str, glyph: &'static str, size: f32, hover: Rgba) -
         .flex()
         .items_center()
         .justify_center()
-        .bg(alpha(tw::SLATE_900, 0.75))
+        .bg(base)
         .border_1()
         .border_color(alpha(tw::WHITE, 0.2))
         .cursor_pointer()
-        .hover(move |s| s.bg(hover))
+        .hover(move |s| s.bg(hover.0).border_color(hover.1))
         .child(icon(glyph, 18., tw::WHITE))
 }
 
@@ -359,7 +388,13 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
                         })),
                 )
                 .child(
-                    round_button("lightbox-close", "x", 34., alpha(tw::RED_500, 0.5))
+                    round_button(
+                        "lightbox-close",
+                        "x",
+                        34.,
+                        alpha(tw::WHITE, 0.1),
+                        (alpha(tw::RED_500, 0.5), rgb(tw::RED_500)),
+                    )
                         .on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.close_image(cx);
@@ -386,7 +421,7 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
                             .flex()
                             .items_center()
                             .child(
-                                round_button("lightbox-prev", "chevron-left", 40., rgb(tw::PURPLE_500))
+                                round_button("lightbox-prev", "chevron-left", 40., NAV_BG, NAV_HOVER)
                                     .tip("이전 이미지 (←)")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         cx.stop_propagation();
@@ -404,7 +439,7 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
                             .flex()
                             .items_center()
                             .child(
-                                round_button("lightbox-next", "chevron-right", 40., rgb(tw::PURPLE_500))
+                                round_button("lightbox-next", "chevron-right", 40., NAV_BG, NAV_HOVER)
                                     .tip("다음 이미지 (→)")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         cx.stop_propagation();

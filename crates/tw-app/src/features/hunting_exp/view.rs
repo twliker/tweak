@@ -10,8 +10,8 @@ use super::{Confirm, EditKind, HuntingView};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{
-    Select, TipExt as _, button, card, colored_switch, heading, icon, icon_button, input_height,
-    note, tool_input,
+    Select, TipExt as _, button, card, colored_switch, heading, icon, input_height, note,
+    tool_input,
 };
 use crate::window_frame::{framed, window_header};
 
@@ -19,6 +19,60 @@ type Cx<'a> = Context<'a, HuntingView>;
 
 /// 기존 숫자 글꼴 `'JetBrains Mono', monospace` — 따로 설치하지 않은 PC에서는 Consolas로 그려진다.
 const MONO: &str = "Consolas";
+
+/// 기존 `.soft-btn` (`accent`면 `.soft-btn.accent`): 11px 800, 모서리 9.
+/// 보통은 slate-700 .38 바탕 → hover slate-600 .58·흰 글자, accent는 teal-600 .16 → .28.
+fn soft_btn(id: impl Into<ElementId>, accent: bool) -> Stateful<Div> {
+    let id: ElementId = id.into();
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .gap(px(6.))
+        .px(px(10.))
+        .py(px(7.))
+        .rounded(px(9.))
+        .border_1()
+        .text_size(px(11.))
+        .font_weight(FontWeight::EXTRA_BOLD)
+        .cursor_pointer()
+        .map(|d| {
+            if accent {
+                d.border_color(alpha(0x14b8a6, 0.28))
+                    .bg(alpha(0x0d9488, 0.16))
+                    .text_color(rgb(0x5eead4))
+                    .hover(|s| s.bg(alpha(0x0d9488, 0.28)))
+            } else {
+                d.border_color(alpha(tw::SLATE_400, 0.16))
+                    .bg(alpha(tw::SLATE_700, 0.38))
+                    .text_color(rgb(tw::SLATE_300))
+                    .hover(|s| s.bg(alpha(tw::SLATE_600, 0.58)).text_color(rgb(tw::WHITE)))
+            }
+        })
+}
+
+/// 기존 `.icon-btn`: 38px, slate-700 .35 바탕·slate-400 그림 → hover slate-600 .55·흰 그림.
+fn icon_btn(id: &'static str, name: &'static str, tip: &'static str) -> Stateful<Div> {
+    let group = SharedString::from(format!("{id}-g"));
+    div()
+        .id(id)
+        .group(group.clone())
+        .size(px(38.))
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(9.))
+        .border_1()
+        .border_color(alpha(tw::SLATE_400, 0.16))
+        .bg(alpha(tw::SLATE_700, 0.35))
+        .cursor_pointer()
+        .hover(|s| s.bg(alpha(tw::SLATE_600, 0.55)))
+        .child(icon(name, 16., tw::SLATE_400).group_hover(group, |s| s.text_color(rgb(tw::WHITE))))
+        .tip(tip)
+}
 
 /// 입력 칸 이름 (`.field-label`)
 fn field_label(text: &'static str) -> Div {
@@ -300,30 +354,35 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                                 .flex()
                                 .gap(px(4.))
                                 .child(
-                                    button("enable-all", "전체 적용", false)
+                                    soft_btn("enable-all", false)
+                                        .child("전체 적용")
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.set_all(true, cx)),
                                         )
                                         .test_support(),
                                 )
                                 .child(
-                                    button("disable-all", "전체 해제", false)
+                                    soft_btn("disable-all", false)
+                                        .child("전체 해제")
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.set_all(false, cx)),
                                         )
                                         .test_support(),
                                 )
                                 .child(
-                                    icon_button(
-                                        "reset-dopings",
-                                        "rotate-ccw",
-                                        34.,
-                                        "기본 목록 복원",
-                                    )
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.ask(Confirm::ResetDopings, cx)
-                                    }))
-                                    .test_support(),
+                                    soft_btn("reset-dopings", false)
+                                        .group("reset-dopings-g")
+                                        .child(
+                                            icon("rotate-ccw", 14., tw::SLATE_300)
+                                                .group_hover("reset-dopings-g", |s| {
+                                                    s.text_color(rgb(tw::WHITE))
+                                                }),
+                                        )
+                                        .tip("기본 목록 복원")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.ask(Confirm::ResetDopings, cx)
+                                        }))
+                                        .test_support(),
                                 ),
                         ),
                 )
@@ -339,26 +398,9 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                             ),
                         )
                         .child(
-                            // 기존 `.soft-btn.accent` (`hover`는 바탕만 짙어진다)
-                            div()
-                                .id("add-doping")
-                                .flex()
-                                .flex_none()
-                                .items_center()
-                                .justify_center()
+                            soft_btn("add-doping", true)
                                 .h(px(38.))
-                                .px(px(10.))
-                                .gap(px(6.))
-                                .rounded(px(12.))
-                                .border_1()
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .cursor_pointer()
-                                .bg(alpha(tw::TEAL_500, 0.15))
-                                .border_color(alpha(tw::TEAL_400, 0.3))
-                                .text_color(rgb(tw::TEAL_300))
-                                .hover(|s| s.bg(alpha(0x0d9488, 0.28)))
-                                .child(icon("plus", 14., tw::TEAL_300))
+                                .child(icon("plus", 16., 0x5eead4))
                                 .child("도핑 추가")
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.open_editor(EditKind::Doping, None, window, cx)
@@ -413,7 +455,7 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
         .gap(px(6.))
         .child(grounds)
         .child(
-            icon_button("add-ground", "plus", 38., "사냥터 추가")
+            icon_btn("add-ground", "plus", "사냥터 추가")
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.open_editor(EditKind::Ground, None, window, cx)
                 }))
@@ -423,14 +465,14 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
         let delete = id.clone();
         tools = tools
             .child(
-                icon_button("edit-ground", "pencil", 38., "사냥터 수정")
+                icon_btn("edit-ground", "pencil", "사냥터 수정")
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.open_editor(EditKind::Ground, Some(id.clone()), window, cx)
                     }))
                     .test_support(),
             )
             .child(
-                icon_button("delete-ground", "trash-2", 38., "사냥터 삭제")
+                icon_btn("delete-ground", "trash-2", "사냥터 삭제")
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.ask(Confirm::DeleteGround(delete.clone()), cx)
                     }))
@@ -715,12 +757,15 @@ fn dialog(view: &HuntingView, cx: &mut Cx) -> Option<impl IntoElement> {
                     .justify_end()
                     .gap(px(6.))
                     .child(
-                        button("editor-cancel", "취소", false)
+                        soft_btn("editor-cancel", false)
+                            .child("취소")
                             .on_click(cx.listener(|this, _, _, cx| this.close_editor(cx)))
                             .test_support(),
                     )
                     .child(
-                        button("editor-save", "저장", true)
+                        soft_btn("editor-save", true)
+                            .px(px(20.))
+                            .child("저장")
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.save_editor(window, cx)),
                             )
