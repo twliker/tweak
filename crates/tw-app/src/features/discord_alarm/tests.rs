@@ -204,12 +204,14 @@ fn rules_need_a_profile_and_save_to_it(cx: &mut TestAppContext) {
         )
     });
     assert_eq!(cleared, (String::new(), String::new()));
+    // 감지 대상도 모두 켠 처음 상태로 돌아간다.
+    assert_eq!(view.read_with(cx, |v, _| v.targets), [true; 3]);
 
     // 같은 단어, 대상 없음
     type_into(cx, h, &view, |v| v.keyword.clone(), "지원");
     click(cx, h, "add-rule");
     assert_eq!(message(cx, &view), Some((DUPLICATE.into(), true)));
-    for i in 0..2usize {
+    for i in 0..3usize {
         click(cx, h, ("target", i));
     }
     type_into(cx, h, &view, |v| v.keyword.clone(), "대기");

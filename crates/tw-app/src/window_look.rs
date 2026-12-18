@@ -23,6 +23,10 @@ const KOREAN_FONTS: [&str; 2] = ["Noto Sans KR", "Malgun Gothic"];
 pub const HOVER_CURSOR: CursorStyle = CursorStyle::Crosshair;
 /// 끌어서 옮기는 곳
 pub const GRAB_CURSOR: CursorStyle = CursorStyle::ResizeRow;
+/// 설명이 뜨는 곳의 물음표 커서 (기존 `.cursor-help`·`.help-cursor`). 그림은 [`tw_win32::use_cursor_images`]가 바꾼다.
+pub const HELP_CURSOR: CursorStyle = CursorStyle::ResizeUpRightDownLeft;
+/// 칼 모양 커서 (기존 `.cursor-custom-sword`: 필드보스 처치 기록 칸). 그림은 [`tw_win32::use_cursor_images`]가 바꾼다.
+pub const SWORD_CURSOR: CursorStyle = CursorStyle::ResizeColumn;
 
 struct WindowLook {
     cursor_ready: bool,

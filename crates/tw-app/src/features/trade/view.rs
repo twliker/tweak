@@ -93,7 +93,12 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                     tw::SLATE_600
                 },
             ),
-            "거래 게시판 알림 켜기/끄기",
+            // 기존 `button.title`: 켜져 있으면 "끄기", 꺼져 있으면 "켜기"
+            if view.settings.notify {
+                "거래 게시판 알림 끄기"
+            } else {
+                "거래 게시판 알림 켜기"
+            },
         )
         .w(px(26.))
         .on_click(cx.listener(|this, _, _, cx| this.toggle_notify(cx)))

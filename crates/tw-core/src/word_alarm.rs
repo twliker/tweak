@@ -41,6 +41,25 @@ pub const NO_CONTEXT: &str = "저장된 대화 맥락이 없습니다.";
 pub const DELETE_ONE: &str = "이 알림 이력을 삭제하시겠습니까?";
 pub const DELETE_ALL: &str = "최근 24시간 동안의 모든 감지 이력을 삭제하시겠습니까?\n(연관된 5분 대화 맥락도 함께 영구 삭제됩니다.)";
 
+/// 펼친 대화 맥락 칸을 어디로 옮기나 (기존 `loadContextData`)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContextScroll {
+    /// 감지한 줄 (마지막으로 맞은 줄)
+    Line(usize),
+    /// 감지한 줄이 없으면 맨 아래
+    Bottom,
+}
+
+/// 줄마다 "감지한 줄인가"를 받아 옮길 곳을 고른다. 기존처럼 여럿이면 마지막 줄이다.
+pub fn context_scroll(is_trigger: impl IntoIterator<Item = bool>) -> ContextScroll {
+    is_trigger
+        .into_iter()
+        .enumerate()
+        .filter(|(_, t)| *t)
+        .last()
+        .map_or(ContextScroll::Bottom, |(i, _)| ContextScroll::Line(i))
+}
+
 /// 단어 하나 정리 (`normalizeNotificationKeyword`)
 pub fn clean_keyword(value: &str) -> Option<String> {
     let k = value.trim();
@@ -406,5 +425,15 @@ mod tests {
         // 5분이 지나면 그만 모은다
         let step = w.chat(&s, Channel::General, "c", "x", "#fff", 2 * CONTEXT_MS + 2);
         assert!(step.follow.is_empty());
+    }
+
+    #[test]
+    fn context_scroll_goes_to_last_trigger_or_bottom() {
+        assert_eq!(
+            context_scroll([false, true, false, true, false]),
+            ContextScroll::Line(3)
+        );
+        assert_eq!(context_scroll([false, false]), ContextScroll::Bottom);
+        assert_eq!(context_scroll([]), ContextScroll::Bottom);
     }
 }

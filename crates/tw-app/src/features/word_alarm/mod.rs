@@ -234,6 +234,10 @@ pub struct WordAlarmView {
     pub rows: Vec<AlarmRow>,
     /// 펼친 이력과 그 대화
     pub opened: Option<(i64, Vec<ContextRow>)>,
+    /// 펼친 대화 맥락 칸의 스크롤
+    pub context_scroll: ScrollHandle,
+    /// 다음 그리기 뒤 대화 맥락 칸을 옮길 곳 (기존 `loadContextData`의 스크롤)
+    pub context_target: Option<tw_core::word_alarm::ContextScroll>,
     pub confirm: Option<Confirm>,
     /// 저장 실패·프로필 안내
     pub message: Option<SharedString>,
@@ -302,6 +306,8 @@ impl WordAlarmView {
             volume_slider,
             rows: Vec::new(),
             opened: None,
+            context_scroll: ScrollHandle::new(),
+            context_target: None,
             confirm: None,
             message: None,
             chat_log_ok: crate::chat_log_status::is_ok(cx),
@@ -349,6 +355,8 @@ impl WordAlarmView {
                 .iter()
                 .any(|r| r.id == id)
                 .then(|| (id, source.context(id)));
+            // 기존처럼 다시 읽을 때도 감지한 줄로 옮긴다
+            self.aim_context();
         }
         if !self.chat_log_ok {
             self.chat_log_ok = crate::chat_log_status::is_ok(cx);
@@ -440,8 +448,44 @@ impl WordAlarmView {
             self.opened = None;
         } else if let Some(source) = Self::alarms(cx) {
             self.opened = Some((id, source.context(id)));
+            self.aim_context();
         }
         cx.notify();
+    }
+
+    /// 펼친 대화 맥락을 감지한 줄(없으면 맨 아래)로 옮기도록 잡아 둔다.
+    fn aim_context(&mut self) {
+        self.context_target = self.opened.as_ref().map(|(id, lines)| {
+            let row = self.rows.iter().find(|r| r.id == *id);
+            tw_core::word_alarm::context_scroll(
+                lines
+                    .iter()
+                    .map(|l| row.is_some_and(|r| l.sender == r.sender && l.message == r.message)),
+            )
+        });
+    }
+
+    /// 그려진 뒤 대화 맥락 칸을 옮긴다. 감지한 줄은 위에서 40px 아래에 둔다.
+    pub fn scroll_context(&mut self, window: &mut Window) {
+        let Some(target) = self.context_target.take() else {
+            return;
+        };
+        let handle = self.context_scroll.clone();
+        window.on_next_frame(move |window, _| {
+            let max = handle.max_offset().y;
+            let y = match target {
+                tw_core::word_alarm::ContextScroll::Line(ix) => {
+                    let (Some(item), list) = (handle.bounds_for_item(ix), handle.bounds()) else {
+                        return;
+                    };
+                    let inside = item.top() - list.top() - handle.offset().y;
+                    -(inside - px(40.)).clamp(px(0.), max)
+                }
+                tw_core::word_alarm::ContextScroll::Bottom => -max,
+            };
+            handle.set_offset(point(px(0.), y));
+            window.refresh();
+        });
     }
 
     pub fn ask(&mut self, confirm: Confirm, cx: &mut Context<Self>) {

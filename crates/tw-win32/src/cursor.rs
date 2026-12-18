@@ -34,6 +34,8 @@ enum Kind {
     Grab,
     /// 설명이 있는 곳 (`IDC_SIZENESW` 자리)
     Help,
+    /// 필드보스 처치 기록처럼 칼 모양으로 누르는 곳 (`IDC_SIZEWE` 자리, 기존 `.cursor-custom-sword`)
+    Sword,
     Blocked,
     /// 크기 바꾸기처럼 Windows 모양을 그대로 쓰는 커서
     System(isize),
@@ -50,6 +52,8 @@ impl Kind {
             (Kind::Grab, false) => "grab",
             (Kind::Grab, true) => "grabbing",
             (Kind::Help, _) => "help",
+            (Kind::Sword, false) => "sword",
+            (Kind::Sword, true) => "sword_pressed",
             (Kind::Blocked, _) => "blocked",
             (Kind::System(_), _) => return None,
         })
@@ -82,16 +86,16 @@ fn kind_of(cursor: isize) -> Kind {
         (IDC_CROSS, Kind::Hover),
         (IDC_SIZENS, Kind::Grab),
         (IDC_SIZENESW, Kind::Help),
+        (IDC_SIZEWE, Kind::Sword),
         (IDC_NO, Kind::Blocked),
     ] {
         if cursor == system(name) {
             return kind;
         }
     }
-    for name in [IDC_SIZEWE, IDC_SIZENWSE] {
-        if cursor == system(name) {
-            return Kind::System(cursor);
-        }
+    // 대각선 크기 바꾸기는 시스템 커서 그대로
+    if cursor == system(IDC_SIZENWSE) {
+        return Kind::System(cursor);
     }
     // 화살표와 글자 칸(기존 앱은 입력 칸에서도 화살표다)
     Kind::Default
@@ -243,6 +247,7 @@ mod tests {
             Kind::Grab,
             Kind::Help,
             Kind::Blocked,
+            Kind::Sword,
         ] {
             for pressed in [false, true] {
                 let path = dir().join(format!("{}.cur", kind.file(pressed).unwrap()));
@@ -259,6 +264,8 @@ mod tests {
         assert_eq!(kind_of(system(IDC_IBEAM)), Kind::Default);
         assert_eq!(kind_of(system(IDC_HAND)), Kind::Button);
         assert_eq!(kind_of(system(IDC_NO)), Kind::Blocked);
+        assert_eq!(kind_of(system(IDC_SIZEWE)), Kind::Sword);
+        assert_eq!(Kind::Sword.file(true), Some("sword_pressed"));
         let resize = system(IDC_SIZENWSE);
         assert_eq!(kind_of(resize), Kind::System(resize));
         assert_eq!(Kind::Button.file(false), Some("default"));

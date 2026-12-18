@@ -251,6 +251,8 @@ pub fn help_tip(id: impl Into<ElementId>, text: &'static str) -> Stateful<Div> {
         .id(id)
         .group(group.clone())
         .flex_none()
+        // 기존 `.cursor-help`: 물음표 커서
+        .cursor(crate::window_look::HELP_CURSOR)
         .child(
             icon("circle-question-mark", 12., tw::SLATE_500)
                 .group_hover(group, |s| s.text_color(rgb(tw::SLATE_300))),

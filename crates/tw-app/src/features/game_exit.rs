@@ -21,7 +21,7 @@ use crate::feature::{Feature, FeatureId};
 use crate::game_model::GameModel;
 use crate::recording;
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{TipExt as _, icon};
 use crate::window_registry::WindowRegistry;
 
 pub const ID: FeatureId = FeatureId("game-exit-reminder");
@@ -125,7 +125,12 @@ impl Feature for GameExitReminder {
             is_resizable: false,
             ..Default::default()
         };
-        let (handle, _) = gpui_kit::open_window(options, cx, |_, cx| cx.new(ExitView::new))?;
+        let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
+            let view = cx.new(ExitView::new);
+            let focus = view.read(cx).focus.clone();
+            focus.focus(window, cx);
+            view
+        })?;
         Ok(handle)
     }
 }
@@ -136,6 +141,11 @@ pub struct ExitView {
     /// 보고 있는 프로필
     pub selected: Option<String>,
     scroll: ScrollHandle,
+    /// 탭 줄 (프로필이 많으면 옆으로 넘긴다, 기존 `.profile-tabs` overflow-x)
+    tabs_scroll: ScrollHandle,
+    /// 프로필별로 보던 숙제 목록 위치 (기존 `positions`)
+    positions: std::collections::HashMap<String, Point<Pixels>>,
+    focus: FocusHandle,
 }
 
 impl ExitView {
@@ -145,6 +155,9 @@ impl ExitView {
             message: String::new(),
             selected: None,
             scroll: ScrollHandle::new(),
+            tabs_scroll: ScrollHandle::new(),
+            positions: Default::default(),
+            focus: cx.focus_handle(),
         };
         view.refresh(cx);
         view
@@ -160,10 +173,42 @@ impl ExitView {
         cx.notify();
     }
 
+    /// 탭을 고른다. 떠나는 프로필의 목록 위치를 기억하고, 고른 프로필은 보던 자리로 돌린다.
     pub fn select(&mut self, id: String, cx: &mut Context<Self>) {
+        if let Some(prev) = self.selected.take() {
+            self.positions.insert(prev, self.scroll.offset());
+        }
+        let at = self.positions.get(&id).copied().unwrap_or_default();
+        self.scroll.set_offset(at);
+        if let Some(i) = self.contents.profiles.iter().position(|p| p.id == id) {
+            self.tabs_scroll.scroll_to_item(i);
+        }
         self.selected = Some(id);
-        self.scroll.set_offset(point(px(0.), px(0.)));
         cx.notify();
+    }
+
+    /// ←·→·Home·End로 탭을 옮긴다 (기존 탭 줄 keydown, 끝에서 처음으로 돈다).
+    fn step(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        let n = self.contents.profiles.len();
+        if n == 0 || self.contents.unavailable {
+            return false;
+        }
+        let i = self
+            .contents
+            .profiles
+            .iter()
+            .position(|p| Some(&p.id) == self.selected.as_ref())
+            .unwrap_or(0);
+        let next = match key {
+            "home" => 0,
+            "end" => n - 1,
+            "right" => (i + 1) % n,
+            "left" => (i + n - 1) % n,
+            _ => return false,
+        };
+        let id = self.contents.profiles[next].id.clone();
+        self.select(id, cx);
+        true
     }
 }
 
@@ -186,6 +231,9 @@ impl Render for ExitView {
         let show_tabs = !c.unavailable && !c.profiles.is_empty();
         // 기존 `.profile-tab`: 12px, 선택하면 숙제 보라 테두리·15% 바탕·흰 글
         let mut tabs = div()
+            .id("exit-tabs")
+            .track_scroll(&self.tabs_scroll)
+            .overflow_x_scroll()
             .flex()
             .gap(px(6.))
             .flex_none()
@@ -245,6 +293,7 @@ impl Render for ExitView {
                                 .bg(alpha(tw::WHITE, 0.1))
                                 .child(p.tasks.len().to_string()),
                         )
+                        .tip(format!("{} · {}", p.name, game_exit::summary(p)))
                         .on_click(cx.listener(move |this, _, _, cx| this.select(id.clone(), cx)))
                         .test_support(),
                 );
@@ -263,10 +312,21 @@ impl Render for ExitView {
             .map(|c| c.to_vec())
             .collect();
         div()
+            .id("game-exit")
+            .track_focus(&self.focus)
             .size_full()
             .flex()
             .flex_col()
             .bg(alpha(0x0f121e, 0.96))
+            // Esc로 닫고, ←·→·Home·End로 프로필 탭을 옮긴다 (기존 `bindEscapeClose`, 탭 줄 keydown).
+            .on_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
+                let key = e.keystroke.key.as_str();
+                if key == "escape" {
+                    window.remove_window();
+                } else if this.step(key, cx) {
+                    cx.stop_propagation();
+                }
+            }))
             .text_color(rgb(tw::WHITE))
             // 기존 `.header-bg`: 위에서 아래로 옅어지는 보라, 가운데 아이콘 상자와 제목
             .child(
@@ -448,6 +508,7 @@ fn task_card(i: usize, t: tw_core::game_exit::ExitTask) -> impl IntoElement + us
     let color = if t.period == "weekly" { HOMEWORK } else { XP };
     div()
         .id(("exit-task", i))
+        .tip(t.name.clone())
         .flex_1()
         .min_w_0()
         .flex()
@@ -486,7 +547,7 @@ fn task_card(i: usize, t: tw_core::game_exit::ExitTask) -> impl IntoElement + us
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::WHITE))
                         .whitespace_normal()
-                        .child(t.name),
+                        .child(t.name.clone()),
                 ),
         )
         .test_support()
@@ -588,6 +649,23 @@ mod tests {
             read(cx),
             (tw_core::game_exit::DEFAULT_MESSAGE.into(), Some("a".into()))
         );
+        // ←·→·Home·End로 탭을 옮기고 끝에서 처음으로 돈다.
+        let step = |cx: &mut TestAppContext, key: &'static str| {
+            cx.update(|cx| {
+                let mut out = None;
+                WindowRegistry::open_with::<ExitView>(ID, cx, |v, _, cx| {
+                    assert!(v.step(key, cx));
+                    out = v.selected.clone();
+                })
+                .unwrap();
+                out
+            })
+        };
+        assert_eq!(step(cx, "right"), Some("b".into()));
+        assert_eq!(step(cx, "right"), Some("a".into()));
+        assert_eq!(step(cx, "left"), Some("b".into()));
+        assert_eq!(step(cx, "home"), Some("a".into()));
+        assert_eq!(step(cx, "end"), Some("b".into()));
         cx.update_window(handle, |_, window, cx| {
             window.render_frame(cx);
             window.click("exit-confirm", cx);

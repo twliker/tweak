@@ -333,9 +333,14 @@ fn sound(view: &WordAlarmView, cx: &mut Cx) -> Div {
         )
 }
 
-fn context_list(row: &AlarmRow, lines: &[ContextRow]) -> impl IntoElement + use<> {
+fn context_list(
+    row: &AlarmRow,
+    lines: &[ContextRow],
+    scroll: &ScrollHandle,
+) -> impl IntoElement + use<> {
     let list = div()
         .id(("context", row.id as usize))
+        .track_scroll(scroll)
         .max_h(px(240.))
         .overflow_y_scroll()
         .py(px(8.))
@@ -508,7 +513,9 @@ fn history(view: &WordAlarmView, cx: &mut Cx) -> Div {
                         ))
                         .test_support(),
                 )
-                .when_some(opened, |d, lines| d.child(context_list(row, lines)))
+                .when_some(opened, |d, lines| {
+                    d.child(context_list(row, lines, &view.context_scroll))
+                })
         }))
     };
     div()
@@ -618,6 +625,7 @@ pub fn render(
     cx: &mut Cx,
 ) -> impl IntoElement + use<> {
     let lit = view.flash.lit(window);
+    view.scroll_context(window);
     let body = div()
         .id("main-scroll")
         .track_scroll(&view.scroll)

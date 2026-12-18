@@ -646,7 +646,14 @@ fn error(message: &str) -> Stateful<Div> {
             div()
                 .text_size(px(13.))
                 .text_color(rgb(tw::RED_300))
-                .child(format!("공지를 불러오지 못했습니다. {message}")),
+                .child("업데이트 공지를 불러오지 못했습니다."),
+        )
+        // 원본은 이유를 보이지 않는다. 찾는 데 쓰도록 작게만 남긴다.
+        .child(
+            div()
+                .text_size(px(10.))
+                .text_color(rgb(tw::SLATE_500))
+                .child(message.to_string()),
         )
 }
 

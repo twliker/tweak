@@ -334,9 +334,13 @@ fn time_tag(
             gpui_kit::component::tooltip::Tooltip::new(tag.tooltip()).build(window, cx)
         })
         .when(enabled, |d| {
-            d.cursor_pointer()
-                .hover(|s| s.border_color(alpha(tw::RED_400, 0.5)))
-                .on_click(cx.listener(move |this, _, _, cx| this.record_kill(name, time, cx)))
+            // 지난 시각(기록하기)은 칼 커서, 기록 취소는 손가락 (기존 `past cursor-custom-sword`)
+            d.map(|d| match tag {
+                TimeTag::Past => d.cursor(crate::window_look::SWORD_CURSOR),
+                _ => d.cursor_pointer(),
+            })
+            .hover(|s| s.border_color(alpha(tw::RED_400, 0.5)))
+            .on_click(cx.listener(move |this, _, _, cx| this.record_kill(name, time, cx)))
         })
         .child(
             svg()

@@ -98,7 +98,12 @@ fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> W
                     16.,
                     if view.notify { ACCENT } else { tw::SLATE_600 },
                 ),
-                "갤러리 알림 켜기/끄기",
+                // 기존 `button.title`: 켜져 있으면 "끄기", 꺼져 있으면 "켜기"
+                if view.notify {
+                    "갤러리 알림 끄기"
+                } else {
+                    "갤러리 알림 켜기"
+                },
             )
             .on_click(cx.listener(|this, _, _, cx| this.toggle_notify(cx)))
             .test_support(),

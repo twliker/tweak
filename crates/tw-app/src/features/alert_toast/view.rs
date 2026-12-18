@@ -154,7 +154,8 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
                             .border_1()
                             .border_color(rgba(0x10b981, 0.2))
                             .text_color(rgb(0x34d399))
-                            .cursor_pointer()
+                            // 기존 `cursor-custom-sword`: 칼 커서
+                            .cursor(crate::window_look::SWORD_CURSOR)
                             .hover(|s| s.bg(rgb(0x10b981)).text_color(rgb(0xffffff)))
                             .on_click(move |_, _, cx| {
                                 cx.stop_propagation();

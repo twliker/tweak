@@ -102,13 +102,11 @@ pub fn rules_from(values: &Map<String, Value>) -> Vec<Rule> {
             let flag = |k: &str| v.get(k).and_then(Value::as_bool).unwrap_or(false);
             Some(Rule {
                 keyword: clean(v.get("keyword")?.as_str()?)?,
-                normal: flag("targetNormal"),
+                // 옛 `targetMe`는 일반 채팅으로 옮겨 읽는다 (기존 창의 보정 `targetNormal || !!targetMe`).
+                normal: flag("targetNormal") || flag("targetMe"),
                 club: flag("targetClub"),
-                // 옛 조건에 빠졌을 수 있는 외치기는 켠 것으로 본다 (기존 창의 보정)
-                shout: v
-                    .get("targetShout")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(true),
+                // 옛 조건에 빠진 외치기는 끈 것으로 본다 (기존 창 `targetShout ?? false`, 감지도 `!rule.targetShout`면 건너뜀).
+                shout: flag("targetShout"),
                 sender: v
                     .get("targetSender")
                     .and_then(Value::as_str)
@@ -297,8 +295,16 @@ mod tests {
             "discordKeywords": ["무시"],
         });
         let rules = rules_from(values.as_object().unwrap());
-        assert_eq!(rules, vec![rule("지원", true, false, true, "철수")]);
-        assert_eq!(rules[0].targets_text(), "일반, 외치기");
+        // 외치기 값이 빠지면 끈 것으로 본다 (기존 창·감지와 같음).
+        assert_eq!(rules, vec![rule("지원", true, false, false, "철수")]);
+        assert_eq!(rules[0].targets_text(), "일반");
+        // 옛 `targetMe`는 일반 채팅으로 읽는다.
+        let me =
+            json!({"discordRules": [{"keyword": "도움", "targetMe": true, "targetShout": true}]});
+        assert_eq!(
+            rules_from(me.as_object().unwrap()),
+            vec![rule("도움", true, false, true, "")]
+        );
         assert_eq!(rules[0].sender_text(), "@철수");
 
         let legacy = json!({"discordRules": [], "discordKeywords": ["헬프", " 헬프", "대기"]});

@@ -538,6 +538,12 @@ fn server_card(
 fn wizard_tab(view: &GuideView, cx: &mut Cx) -> Div {
     let w = &view.wizard;
     let (status_color, status_icon, status) = match &w.check {
+        // 경로가 비면 빨간 안내 (기존 `updatePathDisplay`의 빈 경로)
+        _ if w.log_dir.as_os_str().is_empty() => (
+            0xf87171,
+            "circle-alert",
+            "로그 폴더를 찾을 수 없습니다. [경로 변경]을 눌러주세요.".to_string(),
+        ),
         FolderCheck::Found(n) => (
             0x34d399,
             "circle-check",

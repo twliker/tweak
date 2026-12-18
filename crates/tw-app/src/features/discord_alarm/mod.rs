@@ -207,6 +207,9 @@ impl DiscordAlarmView {
                 if self.save_rules(&rules, cx) {
                     self.keyword.update(cx, |s, cx| s.set_value("", window, cx));
                     self.sender.update(cx, |s, cx| s.set_value("", window, cx));
+                    // 감지 대상도 처음처럼 모두 켠다 (기존 입력란 초기화).
+                    self.targets = [true; 3];
+                    cx.notify();
                 }
             }
             Err(e) => {

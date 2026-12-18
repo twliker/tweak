@@ -407,7 +407,7 @@ fn icon_button(id: impl Into<ElementId>, name: &str, hover: u32, hover_text: u32
 
 fn card_title(alert: &CustomAlert) -> Div {
     let (kind_icon, kind_color, badge) = if alert.kind == Kind::Hourly {
-        ("repeat", tw::PURPLE_400, "매시 반복")
+        ("repeat", tw::PURPLE_400, "매시반복") // 원본 그대로 붙여 씀
     } else {
         ("calendar-clock", tw::BLUE_400, "매일 반복")
     };
