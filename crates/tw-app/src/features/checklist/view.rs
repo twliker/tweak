@@ -10,7 +10,9 @@ use crate::features::launcher_view::{cloud_look, item_button};
 use crate::icons::icon_path;
 use crate::recording::{RecordingModel, server_name};
 use crate::theme::{alpha, tw};
-use crate::widgets::{DragRow, Select, check_mark, dark_input, drag_handle_styled, drop_row};
+use crate::widgets::{
+    DragRow, Select, TipExt as _, check_mark, dark_input, drag_handle_styled, drop_row,
+};
 use crate::window_frame::{sub_text, window_header};
 
 fn icon(name: &str, size: f32, color: u32) -> Svg {
@@ -106,48 +108,58 @@ fn badge(text: &'static str, color: u32) -> Div {
         .child(text)
 }
 
-/// 접힌 제목줄. 마우스를 올리거나 펼치기를 누르면 펼친다.
+/// 접힌 제목줄 (기존 `body.contents-collapsed`): 평소 제목줄에서 진행률·단추를 숨기고
+/// "숙제 목록 펼치기" 화살표와 닫기만 남긴다. 제목 쪽에 마우스를 올리면 펼치고,
+/// 단추 위에서는 펼치지 않는다 (닫기를 누르기 전에 펼쳐지지 않게).
 pub fn collapsed(view: &mut ChecklistView, cx: &mut Context<ChecklistView>) -> AnyElement {
-    let (done, total, pct) = model::progress(&view.items);
-    div()
-        .id("checklist-collapsed")
-        .window_control_area(WindowControlArea::Drag)
-        .w_full()
-        .h(px(tw_core::app_behavior::COLLAPSED_HEIGHT as f32))
+    let controls = div()
+        .id("collapsed-controls")
         .flex()
         .items_center()
-        .gap(px(8.))
-        .px(px(12.))
+        .on_mouse_move(|_, _, cx| cx.stop_propagation())
+        .child(
+            head_button(
+                "checklist-expand",
+                "chevron-down",
+                "숙제 목록 펼치기",
+                false,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.expand(window, cx)))
+            .test_support(),
+        );
+    let mut header = window_header(
+        "square-check",
+        tw::VIOLET_500,
+        tw::VIOLET_400,
+        "숙제 체크리스트",
+    )
+    .action(controls);
+    if view.edit_mode {
+        header = header.badge(mode_badge());
+    }
+    div()
+        .id("checklist-collapsed")
+        .size_full()
         .bg(rgb(tw::SLATE_900))
-        .on_hover(cx.listener(|this, hovered: &bool, window, cx| {
-            if *hovered {
-                this.expand(window, cx);
-            }
-        }))
-        .child(icon("square-check", 16., tw::VIOLET_400))
-        .child(
-            div()
-                .flex_1()
-                .text_size(px(13.))
-                .font_weight(FontWeight::BOLD)
-                .child(format!("숙제 체크리스트 · {pct}% ({done}/{total})")),
-        )
-        .child(
-            div()
-                .id("checklist-expand")
-                .occlude()
-                .px(px(8.))
-                .py(px(2.))
-                .rounded(px(6.))
-                .cursor_pointer()
-                .bg(alpha(tw::WHITE, 0.08))
-                .text_size(px(11.))
-                .child("펼치기")
-                .on_click(cx.listener(|this, _, window, cx| this.expand(window, cx)))
-                .test_support(),
-        )
+        .on_mouse_move(cx.listener(|this, _, window, cx| this.expand(window, cx)))
+        .child(header)
         .test_support()
         .into_any_element()
+}
+
+/// 관리 모드 표시 (`#mode-badge`)
+fn mode_badge() -> impl IntoElement {
+    div()
+        .id("mode-badge")
+        .px(px(6.))
+        .py(px(1.))
+        .rounded(px(4.))
+        .bg(alpha(tw::VIOLET_500, 0.2))
+        .text_size(px(10.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::VIOLET_300))
+        .child("관리 모드")
+        .test_support()
 }
 
 pub fn render(
@@ -192,7 +204,7 @@ pub fn render(
                 .test_support(),
         )
         .child(
-            head_button("btn-profiles", "users", "프로필 관리", true)
+            head_button("btn-profiles", "users", "캐릭터 관리", true)
                 .on_click(cx.listener(|_, _, _, cx| {
                     crate::commands::run(
                         crate::commands::Command::ToggleFeature(crate::features::profiles::ID),
@@ -230,19 +242,7 @@ pub fn render(
     .sub_element(sub_text(subtitle).id("progress-text").test_support())
     .action(actions);
     if view.edit_mode {
-        header = header.badge(
-            div()
-                .id("mode-badge")
-                .px(px(6.))
-                .py(px(1.))
-                .rounded(px(4.))
-                .bg(alpha(tw::VIOLET_500, 0.2))
-                .text_size(px(10.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::VIOLET_300))
-                .child("관리 모드")
-                .test_support(),
-        );
+        header = header.badge(mode_badge());
     }
     let bar = div().h(px(3.)).w_full().bg(alpha(tw::WHITE, 0.05)).child(
         div()
@@ -542,16 +542,21 @@ fn section_rows(
             );
         if ordered {
             let group = format!("category-{}", kind.reset_type());
-            row = row.child(drag_handle_styled(
-                SharedString::from(format!("cat-drag-{key}")),
-                DragRow {
-                    group: group.clone().into(),
-                    id: category.clone().into(),
-                    label: category.clone().into(),
-                },
-                16.,
-                Some(0xc4b5fd),
-            ));
+            row = row.child(
+                div()
+                    .id(SharedString::from(format!("cat-handle-{key}")))
+                    .child(drag_handle_styled(
+                        SharedString::from(format!("cat-drag-{key}")),
+                        DragRow {
+                            group: group.clone().into(),
+                            id: category.clone().into(),
+                            label: category.clone().into(),
+                        },
+                        16.,
+                        Some(0xc4b5fd),
+                    ))
+                    .tip("드래그하여 카테고리 순서 변경"),
+            );
             let (view, target) = (cx.entity(), category.clone());
             row = drop_row(row, group, category.clone(), move |d, after, _, cx| {
                 view.update(cx, |this, cx| {
@@ -630,16 +635,21 @@ fn item_row(
     let mut actions = div().flex().items_center().gap(px(2.));
     if view.edit_mode {
         if let Some(group) = &group {
-            actions = actions.child(drag_handle_styled(
-                SharedString::from(format!("drag-{}", item.id)),
-                DragRow {
-                    group: group.clone(),
-                    id: item.id.clone().into(),
-                    label: item.name.clone().into(),
-                },
-                16.,
-                Some(0xc4b5fd),
-            ));
+            actions = actions.child(
+                div()
+                    .id(SharedString::from(format!("handle-{}", item.id)))
+                    .child(drag_handle_styled(
+                        SharedString::from(format!("drag-{}", item.id)),
+                        DragRow {
+                            group: group.clone(),
+                            id: item.id.clone().into(),
+                            label: item.name.clone().into(),
+                        },
+                        16.,
+                        Some(0xc4b5fd),
+                    ))
+                    .tip("드래그하여 숙제 순서 변경"),
+            );
         }
         let eye_id = id.clone();
         actions = actions.child(

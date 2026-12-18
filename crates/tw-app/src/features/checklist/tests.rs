@@ -536,6 +536,10 @@ fn auto_collapse_size_and_open_state(cx: &mut TestAppContext) {
         assert!(window.try_find("checklist-collapsed").is_some());
         assert!(window.try_find("check-d1").is_none());
         assert!(window.try_find("checklist-expand").is_some());
+        // 기존처럼 평소 제목줄에 닫기만 남고 진행률·다른 단추는 숨긴다.
+        assert!(window.try_find("close").is_some());
+        assert!(window.try_find("progress-text").is_none());
+        assert!(window.try_find("btn-reset").is_none());
         // 마우스를 올리면 펼친다 (펼치기 단추는 올리기 전에 누를 수 없으므로 같은 동작).
         window.hover("checklist-collapsed", cx);
         window.render_frame(cx);

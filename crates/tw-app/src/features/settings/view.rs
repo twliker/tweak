@@ -14,7 +14,9 @@ use crate::app_settings::AppSettings;
 use crate::device_settings::DeviceSettings;
 use crate::game_model::GameModelHandle;
 use crate::theme::{alpha, tw};
-use crate::widgets::{NumberBox, RangeBar, Select, button, card, heading, icon, note, switch};
+use crate::widgets::{
+    NumberBox, RangeBar, Select, TipExt as _, button, card, heading, icon, note, switch,
+};
 
 type Cx<'a> = Context<'a, SettingsView>;
 
@@ -923,7 +925,9 @@ fn game_gimmicks(view: &SettingsView, cx: &mut Cx) -> Div {
         .gap(px(12.))
         .child(heading(super::game_alarms::GIMMICK_SECTION));
     for (i, (name, detail, keys)) in super::game_alarms::GROUPS.iter().enumerate() {
-        let open = !view.collapsed.contains(name);
+        // 기존: 보스 기믹·콘텐츠 알림만 `<details>`(눌러서 접기/펼치기), 기타 묶음은 늘 펼친 칸
+        let foldable = i < 2;
+        let open = !foldable || !view.collapsed.contains(name);
         let name: &'static str = name;
         let rows: Vec<Div> = keys
             .iter()
@@ -946,26 +950,29 @@ fn game_gimmicks(view: &SettingsView, cx: &mut Cx) -> Div {
                         .flex()
                         .items_center()
                         .justify_between()
-                        .cursor_pointer()
                         .text_size(px(13.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_200))
                         .child(name)
-                        .child(icon(
-                            if open {
-                                "chevron-down"
-                            } else {
-                                "chevron-right"
-                            },
-                            16.,
-                            tw::SLATE_400,
-                        ))
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if !this.collapsed.remove(name) {
-                                this.collapsed.insert(name);
-                            }
-                            cx.notify();
-                        }))
+                        .when(foldable, |d| {
+                            d.cursor_pointer()
+                                .child(icon(
+                                    if open {
+                                        "chevron-down"
+                                    } else {
+                                        "chevron-right"
+                                    },
+                                    16.,
+                                    tw::SLATE_400,
+                                ))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if !this.collapsed.remove(name) {
+                                        this.collapsed.insert(name);
+                                    }
+                                    cx.notify();
+                                }))
+                                .tip("눌러서 접기/펼치기")
+                        })
                         .test_support(),
                 )
                 .when(open && !detail.is_empty(), |d| d.child(note(*detail)))

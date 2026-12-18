@@ -12,7 +12,7 @@ use crate::icons::icon_path;
 use crate::profiles_source::{PAGE_SIZE, ProfileEntry, ProfilesSnapshot};
 use crate::recording::{self, server_name};
 use crate::theme::{alpha, tw};
-use crate::widgets::{DragRow, Select, drag_handle, drop_row};
+use crate::widgets::{DragRow, Select, TipExt as _, drag_handle, drop_row};
 use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, ProfilesView>;
@@ -269,6 +269,13 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
         .child(body.test_support())
         .when(show_footer, |d| d.child(footer));
     div()
+        .id("profiles-keys")
+        .track_focus(&view.keys)
+        .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
+            if this.order_key(&e.keystroke.key, cx) {
+                cx.stop_propagation();
+            }
+        }))
         .size_full()
         .relative()
         .child(root)
@@ -450,6 +457,11 @@ fn profile_row(
                     false,
                 )
                 .when(edge || disabled, |d| d.opacity(0.4))
+                .tip(if up {
+                    "위로 이동"
+                } else {
+                    "아래로 이동"
+                })
                 .when(!edge, |d| {
                     d.on_click(cx.listener(move |this, _, _, cx| this.move_profile(&id, up, cx)))
                 })
@@ -498,14 +510,31 @@ fn profile_row(
                 .items_center()
                 .gap(px(12.))
                 .when(view.order_mode && !disabled, |d| {
-                    d.child(drag_handle(
-                        SharedString::from(format!("drag-{}", p.id)),
-                        DragRow {
-                            group: PROFILE_ROWS.into(),
-                            id: p.id.clone().into(),
-                            label: model::display_name(p).to_string().into(),
-                        },
-                    ))
+                    let picked = view.order_focus.as_deref() == Some(p.id.as_str());
+                    let id = p.id.clone();
+                    d.child(
+                        // 기존 손잡이: 안내 "드래그 또는 ↑·↓ 방향키로 이동", 누르면 방향키로 옮길 프로필
+                        div()
+                            .id(SharedString::from(format!("handle-{}", p.id)))
+                            .rounded(px(6.))
+                            .when(picked, |d| d.border_1().border_color(rgb(tw::PURPLE_400)))
+                            .child(drag_handle(
+                                SharedString::from(format!("drag-{}", p.id)),
+                                DragRow {
+                                    group: PROFILE_ROWS.into(),
+                                    id: p.id.clone().into(),
+                                    label: model::display_name(p).to_string().into(),
+                                },
+                            ))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _, window, cx| {
+                                    this.pick_handle(&id, window, cx)
+                                }),
+                            )
+                            .tip("드래그 또는 ↑·↓ 방향키로 이동")
+                            .test_support(),
+                    )
                 })
                 .child(identity)
                 .child(actions.flex_none()),

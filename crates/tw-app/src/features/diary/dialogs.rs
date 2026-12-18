@@ -7,6 +7,7 @@
 //! - 이전 프로필 정리: 프로필 기능을 쓸 때 조회 범위 줄에 버튼이 있다. 목록에서 "무시하기" → "미배정으로 옮기기"
 //!   두 번 눌러야 옮긴다. 옮기면 조회 범위를 미배정 기록으로 바꿔 다시 읽는다.
 
+use crate::widgets::TipExt as _;
 use crate::widgets::date_time;
 use gpui_kit::component::date_picker::DatePickerState;
 use std::path::Path;
@@ -528,5 +529,6 @@ pub fn export_button(cx: &mut Context<DiaryView>) -> impl IntoElement {
                 .group_hover("export-open", |s| s.text_color(rgb(tw::WHITE))),
         )
         .on_click(cx.listener(|this, _, window, cx| this.open_export(window, cx)))
+        .tip("기간별 기록 내보내기")
         .test_support()
 }

@@ -12,6 +12,7 @@ use super::SienaView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::Select;
+use crate::widgets::TipExt as _;
 use crate::widgets::icon;
 use crate::window_frame::{WindowHeader, sub_text, window_header};
 
@@ -1059,7 +1060,8 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                     .child(icon("rotate-ccw", 12., tw::RED_400))
             };
             let line = || div().flex().items_center().justify_between();
-            let mut all_reset = reset_button("all-cost-reset".into());
+            let mut all_reset =
+                reset_button("all-cost-reset".into()).tip("환류의 서 누적 비용 일괄 초기화");
             if idle {
                 all_reset = all_reset
                     .cursor_pointer()
@@ -1070,7 +1072,8 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
             for (i, o) in sim.extras.iter().enumerate().filter(|(_, o)| o.open) {
                 any = true;
                 let c = &o.cost;
-                let mut reset = reset_button(sid("slot-cost", i));
+                let mut reset =
+                    reset_button(sid("slot-cost", i)).tip("이 슬롯의 정환의 서 누적 비용 초기화");
                 if idle {
                     reset = reset
                         .cursor_pointer()

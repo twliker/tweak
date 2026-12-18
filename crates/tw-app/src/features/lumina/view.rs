@@ -10,7 +10,7 @@ use tw_core::tools::{js_number_string, locale};
 use super::LuminaView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{icon, note};
+use crate::widgets::{TipExt as _, icon, note};
 use crate::window_frame::{
     CloseLook, WindowHeader, framed, header_badge, header_button, window_header,
 };
@@ -552,6 +552,13 @@ fn options(view: &LuminaView, cx: &mut Cx) -> Div {
     for n in 1..=4u8 {
         party = party.child(
             chip(sid("party", n), format!("{n}명"), view.party == n)
+                // 기존 title: 인원 보너스
+                .tip(match n {
+                    1 => "1명 (+0%)",
+                    2 => "2명 (+4%)",
+                    3 => "3명 (+7%)",
+                    _ => "4명 (+10%)",
+                })
                 .on_click(cx.listener(move |this, _, _, cx| this.set_party(n, cx)))
                 .test_support(),
         );
@@ -592,6 +599,11 @@ fn options(view: &LuminaView, cx: &mut Cx) -> Div {
                 })
                 .child(icon(name, 12., color))
                 .child(m.label())
+                // 기존 title (고득점은 "고득점 루트")
+                .tip(match m {
+                    Mode::HighScore => "고득점 루트",
+                    _ => m.label(),
+                })
                 .on_click(cx.listener(move |this, _, _, cx| this.set_mode(m, cx)))
                 .test_support(),
         );

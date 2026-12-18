@@ -14,7 +14,7 @@ use crate::scam_ai::server::ServerStatus;
 use crate::scam_ai::{Job, ScamAi};
 use crate::scam_board::{self, AiState, ScamBoard};
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, colored_switch, icon};
+use crate::widgets::{Select, TipExt as _, button, colored_switch, icon};
 use crate::window_frame::{CloseLook, window_header};
 use tw_core::scam_model::{self, GPU_CHOICES};
 
@@ -128,6 +128,7 @@ fn toggle_row(
     title: &str,
     desc: &str,
     on: bool,
+    tip: Option<&'static str>,
     cx: &mut Cx,
     action: fn(&mut ScamDetectorView, &mut Cx),
 ) -> Div {
@@ -167,6 +168,7 @@ fn toggle_row(
                 .child(
                     colored_switch(id.into(), on, true, 0x10b981)
                         .on_click(cx.listener(move |this, _, _, cx| action(this, cx)))
+                        .when_some(tip, |d, t| d.tip(t))
                         .test_support(),
                 )
                 .child(
@@ -189,6 +191,9 @@ fn control(enabled: bool, ai: AiState, cx: &mut Cx) -> Div {
             "1:1 대화 실시간 탐지",
             "게임 내 1:1 대화방을 실시간으로 감시하여 대화 로그를 기록하고 상대방의 에타 레벨 배지를 자동으로 조회합니다.",
             enabled,
+            // 기존: 모델이 없을 때만 이 스위치(`scam-enabled-toggle`)에 title
+            (ai == AiState::NotInstalled)
+                .then_some("AI 모델이 없으므로 대화 기록 및 에타 조회만 동작합니다."),
             cx,
             ScamDetectorView::toggle_enabled,
         ))
@@ -197,6 +202,7 @@ fn control(enabled: bool, ai: AiState, cx: &mut Cx) -> Div {
             "AI 대화 위험도 분석",
             "AI 모델(LLM)을 활용하여 대화 내용을 실시간 판독하고 사기 위험도(위험/의심/안전) 및 행동 지침을 자동으로 제공합니다.",
             ai != AiState::Disabled,
+            None,
             cx,
             ScamDetectorView::toggle_llm,
         )))
@@ -613,6 +619,7 @@ fn session_card(
                                     cx.listener(move |this, _, _, cx| this.close_session(&p2, cx)),
                                 )
                                 .child("×")
+                                .tip("세션 닫기")
                                 .test_support(),
                         ),
                 ),

@@ -12,7 +12,7 @@ use super::{CoefficientView, Modal, SOURCES};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::FocusAccent as _;
-use crate::widgets::{Select, help_tip, icon, input_height, tool_input};
+use crate::widgets::{Select, TipExt as _, help_tip, icon, input_height, tool_input};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, CoefficientView>;
@@ -80,12 +80,12 @@ fn presets_bar(view: &CoefficientView, cx: &mut Cx) -> Div {
             cx.listener(move |this, _, window, cx| this.switch_preset(&target, window, cx)),
         );
     }
-    let mut bar = div()
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .mr(px(12.))
-        .child(presets);
+    let mut bar = div().flex().items_center().gap(px(6.)).mr(px(12.)).child(
+        div()
+            .id("preset-tip")
+            .child(presets)
+            .tip("이 프로필의 계산 프리셋"),
+    );
     // 기존 `p-1 rounded hover:bg-…` 작은 단추 (그림 14px, 색은 그대로)
     for (id, name, color, hover, modal) in [
         (
@@ -288,6 +288,7 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                         "툴팁 OFF"
                     })
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_buff_info(cx)))
+                    .tip("도핑 상세정보 토글")
                     .test_support(),
             )
         })
@@ -392,6 +393,8 @@ fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
         )
         .child(
             result_card(tw::INDIGO_500)
+                .id("main-stat-card")
+                .tip("캐릭터 주스탯 / 장비 주스탯")
                 .min_w(px(142.))
                 .child(caption("주스탯 (캐릭터 / 장비)").text_size(px(11.)))
                 .child(

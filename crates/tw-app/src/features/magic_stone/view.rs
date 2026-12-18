@@ -79,6 +79,7 @@ fn header(view: &MagicStoneView, cx: &mut Cx) -> WindowHeader {
         .child(
             switch("overlay-toggle".into(), enabled, true)
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_overlay(cx)))
+                .tip("어벤던로드 오버레이 표시/숨김")
                 .test_support(),
         )
         .child(text(

@@ -122,6 +122,10 @@ pub struct ProfilesView {
     /// 다음 그리기 때 편집 칸에 다시 채울 프로필
     resync: Option<Option<String>>,
     pub order_mode: bool,
+    /// 순서 바꾸기에서 손잡이를 누른 프로필 (↑·↓ 방향키로 옮긴다, 기존 손잡이 `keydown`)
+    pub order_focus: Option<String>,
+    /// 방향키를 받는 곳
+    pub keys: FocusHandle,
     pub page: usize,
     /// 카드마다 고른 배정 프로필
     pub targets: HashMap<String, String>,
@@ -195,6 +199,8 @@ impl ProfilesView {
             baseline: (String::new(), None),
             resync: None,
             order_mode: false,
+            order_focus: None,
+            keys: cx.focus_handle(),
             page: 0,
             targets: HashMap::new(),
             expanded: HashSet::new(),
@@ -563,7 +569,36 @@ impl ProfilesView {
             return;
         }
         self.order_mode = !self.order_mode;
+        self.order_focus = None;
         cx.notify();
+    }
+
+    /// 손잡이를 누름: 안내를 띄우고 방향키로 옮길 프로필로 잡는다 (기존 손잡이 `click`).
+    pub fn pick_handle(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        self.order_focus = Some(id.to_string());
+        self.status = Some((
+            "손잡이를 드래그하거나 ↑·↓ 방향키로 순서를 바꿀 수 있습니다.".into(),
+            false,
+        ));
+        self.keys.focus(window, cx);
+        cx.notify();
+    }
+
+    /// ↑·↓ 방향키 (순서 바꾸기 중 손잡이를 누른 프로필)
+    pub fn order_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        let up = match key {
+            "up" => true,
+            "down" => false,
+            _ => return false,
+        };
+        let Some(id) = self.order_focus.clone().filter(|_| self.order_mode) else {
+            return false;
+        };
+        if self.disabled() {
+            return true;
+        }
+        self.move_profile(&id, up, cx);
+        true
     }
 
     pub fn move_profile(&mut self, id: &str, up: bool, cx: &mut Context<Self>) {

@@ -7,7 +7,7 @@ use gpui_kit::*;
 use super::SettingsView;
 use super::pages::{GROUPS, Group};
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{TipExt as _, icon};
 
 type Cx<'a> = Context<'a, SettingsView>;
 
@@ -114,6 +114,8 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
         .pb(px(12.))
         .child(
             div()
+                .id("settings-quick-search")
+                .tip("설정 검색 (Ctrl+F)")
                 .flex()
                 .items_center()
                 .pl(px(12.))

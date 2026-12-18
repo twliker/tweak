@@ -10,7 +10,7 @@ use tw_core::docs::{
 
 use super::{NOTICE_TITLE, notice_text, state};
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{TipExt as _, icon};
 use crate::window_frame::{CloseLook, WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, NoticeView>;
@@ -387,6 +387,7 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
                             .items_center()
                             .child(
                                 round_button("lightbox-prev", "chevron-left", 40., rgb(tw::PURPLE_500))
+                                    .tip("이전 이미지 (←)")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.with_lightbox(cx, |l, n| l.prev(n));
@@ -404,6 +405,7 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
                             .items_center()
                             .child(
                                 round_button("lightbox-next", "chevron-right", 40., rgb(tw::PURPLE_500))
+                                    .tip("다음 이미지 (→)")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.with_lightbox(cx, |l, n| l.next(n));

@@ -9,7 +9,7 @@ use tw_core::focused_chat::{NO_TARGET_HELP, channel_label, empty_state};
 use super::{Field, FocusedChatView};
 use crate::features::nickname_notes::Badges;
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{TipExt as _, icon};
 use tw_store::chat_look::ChatLook;
 
 type Cx<'a> = Context<'a, FocusedChatView>;
@@ -99,12 +99,18 @@ fn header(view: &FocusedChatView, cx: &mut Cx) -> Stateful<Div> {
             )
             .occlude()
             .on_click(cx.listener(|this, _, _, cx| this.toggle_panel(cx)))
+            .tip(if view.collapsed {
+                "닉네임 설정 펼치기"
+            } else {
+                "닉네임 설정 접기"
+            })
             .test_support(),
         )
         .child(
             icon_button("close", "x")
                 .occlude()
                 .on_click(cx.listener(|_, _, window, _| window.remove_window()))
+                .tip("닫기")
                 .test_support(),
         )
 }
@@ -299,6 +305,7 @@ fn target_chips(view: &FocusedChatView, cx: &mut Cx) -> Div {
                     .id(("remove-target", i))
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| this.remove_target(&name, cx)))
+                    .tip(format!("{target} 제거"))
                     .child(icon("x", 14., tw::EMERALD_300))
                     .test_support(),
             )
@@ -442,6 +449,7 @@ fn bubble(
                 .on_mouse_down(MouseButton::Right, move |_, _, cx| {
                     crate::features::nickname_notes::open_note(&name, cx)
                 })
+                .tip("우클릭: 정보·메모")
                 .child(item.sender.clone()),
         )
         .child(
@@ -684,6 +692,7 @@ pub fn render(
         .child(messages)
         .child(
             crate::resize_grip::grip_element("resize-grip", 0.4)
+                .tip("창 크기 조절")
                 .opacity(0.75)
                 .hover(|s| s.opacity(1.))
                 .on_mouse_down(

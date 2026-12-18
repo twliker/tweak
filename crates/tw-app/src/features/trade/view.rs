@@ -8,7 +8,7 @@ use super::TradeView;
 use crate::theme::{alpha, tw};
 use crate::trade_board::TradeBoard;
 use crate::widgets::FocusAccent as _;
-use crate::widgets::{dark_input, icon};
+use crate::widgets::{TipExt as _, dark_input, icon};
 use crate::window_frame::{WindowHeader, header_badge, header_button, window_header};
 
 type Cx<'a> = Context<'a, TradeView>;
@@ -41,6 +41,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                 .hover(|s| s.underline())
                 .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
                 .child(server)
+                .tip("클릭하여 서버 설정 열기")
                 .test_support(),
         )
         .child(

@@ -14,7 +14,7 @@ use crate::feature::{Feature, FeatureId};
 use crate::notification_edit::{Edit, EditBoard};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::theme::tw;
-use crate::widgets::{button, check_mark};
+use crate::widgets::{TipExt as _, button, check_mark};
 
 /// 브라우저 기본 체크 칸 색
 const CHECKBOX: u32 = 0x0075ff;
@@ -325,6 +325,7 @@ fn card(edit: &Edit, index: usize, view: (f32, f32), cx: &mut Cx) -> impl IntoEl
                                     this.act(|b, cx| b.reset_card(group, cx), cx)
                                 }))
                                 .child("↺ 기본 위치")
+                                .tip("이 알림을 기본 위치로 되돌리기")
                                 .test_support(),
                         ),
                 ),

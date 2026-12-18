@@ -253,6 +253,40 @@ fn lists_profiles_with_progress(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn order_handle_moves_with_arrow_keys(cx: &mut TestAppContext) {
+    let _fake = setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("btn-order", cx);
+        window.render_frame(cx);
+        // 손잡이를 누르면 안내가 뜨고, ↓ 방향키로 한 칸 내려간다 (기존 손잡이 `keydown`)
+        window.click("handle-p1", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.order_focus.as_deref(), Some("p1"));
+        assert_eq!(
+            v.status,
+            Some((
+                "손잡이를 드래그하거나 ↑·↓ 방향키로 순서를 바꿀 수 있습니다.".into(),
+                false
+            ))
+        );
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.dispatch_keystroke(gpui_kit::Keystroke::parse("down").unwrap(), cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        let s = v.snapshot.as_ref().unwrap();
+        assert_eq!(s.profiles[1].id, "p1");
+    });
+}
+
+#[gpui_kit::test]
 fn creates_profile_and_uses_it(cx: &mut TestAppContext) {
     let fake = setup(cx);
     let (handle, view) = open(cx);

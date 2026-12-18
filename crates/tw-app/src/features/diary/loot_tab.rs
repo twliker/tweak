@@ -12,6 +12,7 @@ use tw_core::diary_view::loot_split;
 use super::DiaryView;
 use super::widgets::{icon, picture_or_icon, with_tooltip};
 use crate::theme::{alpha, tw};
+use crate::widgets::TipExt as _;
 
 /// 구분선 두께
 const RESIZER: f32 = 20.;
@@ -481,6 +482,7 @@ pub fn render(
     let height = loot_split::clamp(view.loot_split.height, container.get(), RESIZER);
     let resizer = div()
         .id("loot-pane-resizer")
+        .tip("위아래로 드래그하여 영역 높이 조절")
         .h(px(RESIZER))
         .flex_none()
         .flex()

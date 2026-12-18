@@ -373,19 +373,53 @@ impl Render for ChatListsEditor {
                             )
                         })),
                 )
-                .child(
-                    button(
-                        ("custom-tab-delete", i),
-                        if confirming {
-                            "삭제 확인"
-                        } else {
-                            "삭제"
-                        },
-                        confirming,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| this.delete_tab(id.clone(), cx)))
-                    .test_support(),
-                )
+                .map(|row| {
+                    let delete = cx.listener(move |this: &mut Self, _: &ClickEvent, _, cx| {
+                        this.delete_tab(id.clone(), cx)
+                    });
+                    if confirming {
+                        // 기존 `confirm("'이름' 탭을 삭제하시겠습니까?")`
+                        row.child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(rgb(tw::ROSE_400))
+                                .child(format!("'{}' 탭을 삭제하시겠습니까?", t.name)),
+                        )
+                        .child(
+                            button(("custom-tab-delete", i), "삭제", true)
+                                .on_click(delete)
+                                .test_support(),
+                        )
+                        .child(
+                            button(("custom-tab-cancel", i), "취소", false)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.delete_confirm = None;
+                                    cx.notify();
+                                }))
+                                .test_support(),
+                        )
+                    } else {
+                        // 기존 휴지통 단추 (`text-slate-400 hover:text-rose-400 hover:bg-white/5`)
+                        row.child(
+                            div()
+                                .id(("custom-tab-delete", i))
+                                .group("custom-tab-delete")
+                                .p(px(4.))
+                                .rounded(px(4.))
+                                .cursor_pointer()
+                                .hover(|s| s.bg(crate::theme::alpha(tw::WHITE, 0.05)))
+                                .child(
+                                    icon("trash-2", 14., tw::SLATE_400)
+                                        .group_hover("custom-tab-delete", |s| {
+                                            s.text_color(rgb(tw::ROSE_400))
+                                        }),
+                                )
+                                .on_click(delete)
+                                .tip("탭 삭제")
+                                .test_support(),
+                        )
+                    }
+                })
         });
         let filter_list = filters.iter().enumerate().map(|(i, f)| {
             div()

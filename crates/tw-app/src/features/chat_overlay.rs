@@ -409,6 +409,12 @@ fn chat_row(
                         el.on_mouse_down(MouseButton::Right, move |_, _, cx| {
                             crate::features::nickname_notes::open_note(&name, cx)
                         })
+                        .tooltip(|window, cx| {
+                            gpui_kit::component::tooltip::Tooltip::new(
+                                "클릭: 닉네임 복사 · 우클릭: 정보·메모",
+                            )
+                            .build(window, cx)
+                        })
                     })
                     .child(marked(sender, query))
                     .test_support(),
@@ -468,6 +474,7 @@ fn chat_row(
 /// 제목줄 아이콘 단추 (기존 `.new-win-btn`)
 fn icon_action(
     id: &'static str,
+    tip: &'static str,
     name: &str,
     hover: u32,
     active: bool,
@@ -489,13 +496,17 @@ fn icon_action(
                 .group_hover(group, move |s| s.text_color(rgb(hover))),
         )
         .on_click(move |_, _, cx| on_click(cx))
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
+        })
         .test_support()
 }
 
-/// 보조 창 단추 (`SUB 1`·`SUB 2`)
+/// 보조 창 단추 (`SUB 1`·`SUB 2`). 안내는 열림에 따라 "Sub N 창 열기/닫기"
 fn sub_button(
     id: &'static str,
     label: &'static str,
+    tip: &'static str,
     on: bool,
     on_click: impl Fn(&mut App) + 'static,
 ) -> impl IntoElement {
@@ -511,6 +522,9 @@ fn sub_button(
         .hover(|s| s.text_color(rgb(0x34d399)))
         .child(label)
         .on_click(move |_, _, cx| on_click(cx))
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
+        })
         .test_support()
 }
 
@@ -703,6 +717,7 @@ impl Render for ChatOverlayView {
                 }))
                 .child(icon_action(
                     "search-run",
+                    "검색 (Enter)",
                     "search",
                     0x38bdf8,
                     true,
@@ -727,6 +742,10 @@ impl Render for ChatOverlayView {
                                 .group_hover("search-close", |s| s.text_color(rgb(0xf8fafc))),
                         )
                         .on_click(cx.listener(|this, _, win, cx| this.close_search(win, cx)))
+                        .tooltip(|window, cx| {
+                            gpui_kit::component::tooltip::Tooltip::new("검색 닫기 (Esc)")
+                                .build(window, cx)
+                        })
                         .test_support(),
                 )
         });
@@ -860,6 +879,7 @@ impl Render for ChatOverlayView {
                                     .gap(px(6.))
                                     .child(icon_action(
                                         "open-log",
+                                        "오늘의 채팅로그 열기",
                                         "external-link",
                                         0x38bdf8,
                                         false,
@@ -869,6 +889,7 @@ impl Render for ChatOverlayView {
                                         let b = b.clone();
                                         icon_action(
                                             "search-open",
+                                            "채팅 검색 (Ctrl+F)",
                                             "search",
                                             0x38bdf8,
                                             view.search_open,
@@ -886,6 +907,7 @@ impl Render for ChatOverlayView {
                                     })
                                     .child(icon_action(
                                         "open-settings",
+                                        "채팅 오버레이 설정",
                                         "settings",
                                         0x34d399,
                                         false,
@@ -895,6 +917,7 @@ impl Render for ChatOverlayView {
                                     ))
                                     .child(icon_action(
                                         "open-notes",
+                                        "닉네임 메모",
                                         "sticky-note",
                                         0xf8fafc,
                                         false,
@@ -912,6 +935,11 @@ impl Render for ChatOverlayView {
                                         el.child(sub_button(
                                             "open-sub1",
                                             "SUB 1",
+                                            if open[1] {
+                                                "Sub 1 창 닫기"
+                                            } else {
+                                                "Sub 1 창 열기"
+                                            },
                                             open[1],
                                             move |cx| {
                                                 b1.update(cx, |b, cx| {
@@ -921,20 +949,37 @@ impl Render for ChatOverlayView {
                                             },
                                         ))
                                         .child(
-                                            sub_button("open-sub2", "SUB 2", open[2], move |cx| {
-                                                b2.update(cx, |b, cx| {
-                                                    b.toggle_sub(ChatWindow::Sub2);
-                                                    cx.notify();
-                                                })
-                                            }),
+                                            sub_button(
+                                                "open-sub2",
+                                                "SUB 2",
+                                                if open[2] {
+                                                    "Sub 2 창 닫기"
+                                                } else {
+                                                    "Sub 2 창 열기"
+                                                },
+                                                open[2],
+                                                move |cx| {
+                                                    b2.update(cx, |b, cx| {
+                                                        b.toggle_sub(ChatWindow::Sub2);
+                                                        cx.notify();
+                                                    })
+                                                },
+                                            ),
                                         )
                                     })
-                                    .child(icon_action("close", "x", 0xef4444, false, move |cx| {
-                                        b.update(cx, |b, cx| {
-                                            b.close(window);
-                                            cx.notify();
-                                        })
-                                    })),
+                                    .child(icon_action(
+                                        "close",
+                                        "오버레이 닫기",
+                                        "x",
+                                        0xef4444,
+                                        false,
+                                        move |cx| {
+                                            b.update(cx, |b, cx| {
+                                                b.close(window);
+                                                cx.notify();
+                                            })
+                                        },
+                                    )),
                             ),
                     )
                     .child(

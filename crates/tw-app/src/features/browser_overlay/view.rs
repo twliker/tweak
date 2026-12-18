@@ -8,7 +8,7 @@ use tw_core::browser_overlay::status_label;
 
 use super::BrowserView;
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{TipExt as _, icon};
 
 type Cx<'a> = Context<'a, BrowserView>;
 
@@ -53,6 +53,7 @@ fn title_bar(cx: &mut Cx) -> impl IntoElement {
                 .hover(|s| s.bg(alpha(tw::RED_500, 0.1)))
                 .on_mouse_down(MouseButton::Left, stop)
                 .on_click(cx.listener(|_, _, window, _| window.remove_window()))
+                .tip("오버레이 닫기")
                 .child(
                     icon("x", 14., tw::SLATE_500)
                         .group_hover("browser-close", |s| s.text_color(rgb(tw::RED_400))),

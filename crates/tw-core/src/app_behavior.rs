@@ -29,8 +29,8 @@ pub const DIARY_KEEP_MAX: i64 = 3_650;
 pub const CHECKLIST_DEFAULT_SIZE: (f64, f64) = (420., 900.);
 pub const CHECKLIST_MIN_SIZE: (f64, f64) = (320., 240.);
 pub const CHECKLIST_MAX_SIZE: (f64, f64) = (2_000., 2_000.);
-/// 접었을 때 숙제창 높이
-pub const COLLAPSED_HEIGHT: f64 = 44.;
+/// 접었을 때 숙제창 높이 (기존 `.win-header` 56px)
+pub const COLLAPSED_HEIGHT: f64 = 56.;
 /// 자동 접기까지 기다리는 시간
 pub const AUTO_COLLAPSE_MS: i64 = 15_000;
 
