@@ -76,6 +76,7 @@ fn setup(cx: &mut TestAppContext, current: Option<ProfileSettings>) -> Setup {
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
+    let _ = std::fs::remove_dir_all(&dir); // 지난 실행이 남긴 폴더를 지운다 (같은 프로세스 번호 재사용 대비)
     std::fs::create_dir_all(&dir).unwrap();
     let profiles = Rc::new(Profiles::default());
     *profiles.profile.borrow_mut() = current;
@@ -299,7 +300,8 @@ fn reloads_on_profile_change(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn game_hud_follows_settings(cx: &mut TestAppContext) {
-    setup(cx, None);
+    // 임시 폴더가 테스트 끝까지 살아 있어야 한다 (바로 버리면 지운 뒤 다시 써서 남는다).
+    let _s = setup(cx, None);
     let sync = |cx: &mut TestAppContext| {
         cx.update(features::sync_overlays);
         cx.run_until_parked();

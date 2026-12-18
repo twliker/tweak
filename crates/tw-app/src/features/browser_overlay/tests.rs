@@ -341,7 +341,8 @@ fn toolbar_hides_after_leaving_and_shows_status(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn opacity_slider_saves_and_close_button_closes(cx: &mut TestAppContext) {
-    setup(cx, json!({ "opacity": 0.6 }));
+    // 임시 폴더가 테스트 끝까지 살아 있어야 한다 (바로 버리면 지운 뒤 다시 써서 남는다).
+    let _s = setup(cx, json!({ "opacity": 0.6 }));
     let (h, v) = open(cx, Command::ToggleFeature(ID));
     assert_eq!(cx.update(|cx| v.read(cx).config.opacity), 0.6);
     cx.update(|cx| v.update(cx, |v, cx| v.set_opacity(0.05, cx)));
@@ -355,7 +356,8 @@ fn opacity_slider_saves_and_close_button_closes(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn quitting_keeps_overlay_for_next_start(cx: &mut TestAppContext) {
-    setup(cx, json!({ "overlayVisible": true }));
+    // 임시 폴더가 테스트 끝까지 살아 있어야 한다 (바로 버리면 지운 뒤 다시 써서 남는다).
+    let _s = setup(cx, json!({ "overlayVisible": true }));
     cx.update(features::browser_overlay::restore);
     cx.run_until_parked();
     assert!(is_open(cx));
@@ -370,7 +372,8 @@ fn quitting_keeps_overlay_for_next_start(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn restore_does_nothing_when_closed_last_time(cx: &mut TestAppContext) {
-    setup(cx, json!({ "overlayVisible": false }));
+    // 임시 폴더가 테스트 끝까지 살아 있어야 한다 (바로 버리면 지운 뒤 다시 써서 남는다).
+    let _s = setup(cx, json!({ "overlayVisible": false }));
     cx.update(features::browser_overlay::restore);
     cx.run_until_parked();
     assert!(!is_open(cx));
