@@ -842,24 +842,38 @@ fn note(id: &'static str, (text, ok): &(String, bool)) -> Stateful<Div> {
 }
 
 fn server_row(status: ServerStatus, cx: &mut Cx) -> Div {
-    let (color, text) = if status.ready {
-        (tw::EMERALD_400, "llama-server 실행 중")
+    // 기존 `.status-dot.running|starting|stopped`와 글자 색 (#4ade80, #fbbf24, #64748b)
+    let (color, dot, text) = if status.ready {
+        (0x4ade80, 0x22c55e, "llama-server 실행 중")
     } else if status.running {
-        (tw::AMBER_400, "서버 시작 중...")
+        (0xfbbf24, 0xf59e0b, "서버 시작 중...")
     } else {
-        (tw::SLATE_400, "서버 중지됨")
+        (0x64748b, 0x475569, "서버 중지됨")
+    };
+    let dot = div()
+        .size(px(9.))
+        .mr(px(4.))
+        .rounded_full()
+        .bg(rgb(dot))
+        .when(status.ready, |d| {
+            d.shadow(vec![crate::theme::css_shadow(0., 6., 0., 0x22c55e, 0.6)])
+        });
+    // 시작 중에는 1초마다 깜빡인다 (기존 `@keyframes blink`).
+    let dot = if status.running && !status.ready {
+        dot.with_animation(
+            "server-dot-blink",
+            Animation::new(std::time::Duration::from_secs(1)).repeat(),
+            |d, t| d.opacity(1. - 0.7 * (1. - (2. * t - 1.).abs())),
+        )
+        .into_any_element()
+    } else {
+        dot.into_any_element()
     };
     div()
         .flex()
         .items_center()
         .gap(px(6.))
-        .child(
-            div()
-                .size(px(9.))
-                .mr(px(4.))
-                .rounded_full()
-                .bg(rgb(if status.running { color } else { tw::SLATE_600 })),
-        )
+        .child(dot)
         .child(
             div()
                 .id("server-status")

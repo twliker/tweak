@@ -560,7 +560,11 @@ impl Render for ChatLookEditor {
             LookPart::Windows => body
                 .child(
                 card()
-                    .child(heading("인게임 채팅 오버레이 및 에타 연동"))
+                    .child(super::section_label(
+                        "message-square",
+                        tw::INDIGO_400,
+                        "인게임 채팅 오버레이 및 에타 연동",
+                    ))
                     .child(switches)
                     .child(note("보조 창은 메인 채팅 창을 사용할 때 표시합니다. 마우스 통과(Ctrl+Shift+T) 상태도 다음 실행 때 그대로 유지됩니다.")),
             )

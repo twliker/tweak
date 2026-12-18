@@ -178,6 +178,7 @@ pub fn sound<V: FieldHost>(
                 .bg(alpha(color, 0.18))
                 .border_1()
                 .border_color(alpha(color, 0.4))
+                .shadow(crate::theme::shadow(crate::theme::Shadow::Lg))
                 .cursor(crate::window_look::HOVER_CURSOR)
                 .hover(move |s| s.bg(rgb(hover)))
                 .on_click(cx.listener(move |v, _, _, cx| {

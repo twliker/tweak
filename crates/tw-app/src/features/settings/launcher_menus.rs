@@ -39,9 +39,11 @@ pub fn contents(cx: &mut Cx) -> Div {
     let hidden = hidden(cx);
     let mut categories: Vec<_> = CATEGORIES.iter().collect();
     categories.sort_by_key(|c| c.tray_order);
-    let mut body = card()
-        .gap(px(16.))
-        .child(crate::widgets::heading("사이드바 메뉴 관리"));
+    let mut body = card().gap(px(16.)).child(super::section_label(
+        "list-checks",
+        crate::theme::tw::PURPLE_400,
+        "사이드바 메뉴 관리",
+    ));
     for c in categories {
         let menus: Vec<_> = MENUS
             .iter()

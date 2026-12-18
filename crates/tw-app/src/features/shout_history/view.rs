@@ -256,7 +256,7 @@ pub fn render(view: &mut ShoutHistoryView, cx: &mut Cx) -> impl IntoElement + us
             d.child(
                 div()
                     .absolute()
-                    .bottom(px(24.))
+                    .bottom(px(30.))
                     .left_0()
                     .right_0()
                     .flex()
@@ -267,14 +267,19 @@ pub fn render(view: &mut ShoutHistoryView, cx: &mut Cx) -> impl IntoElement + us
                             .flex()
                             .items_center()
                             .gap(px(8.))
-                            .px(px(14.))
-                            .py(px(8.))
-                            .rounded(px(10.))
-                            .bg(rgb(tw::SKY_400))
+                            // 기존 `.copy-toast`: 하늘 .95 바탕, 흰 테 .2, 12px 800, 둥글기 16,
+                            // `0 10px 40px` 검정 .6
+                            .px(px(24.))
+                            .py(px(10.))
+                            .rounded(px(16.))
+                            .bg(alpha(tw::SKY_400, 0.95))
+                            .border_1()
+                            .border_color(alpha(tw::WHITE, 0.2))
+                            .shadow(vec![crate::theme::css_shadow(10., 40., 0., 0, 0.6)])
                             .text_size(px(12.))
-                            .font_weight(FontWeight::BOLD)
+                            .font_weight(FontWeight::EXTRA_BOLD)
                             .text_color(rgb(tw::WHITE))
-                            .child(icon("circle-check", 14., tw::WHITE))
+                            .child(icon("circle-check", 16., tw::WHITE))
                             .child(COPIED)
                             .test_support(),
                     ),

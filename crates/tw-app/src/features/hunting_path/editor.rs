@@ -297,6 +297,14 @@ fn header(view: &EditorView, cx: &mut Cx) -> WindowHeader {
             .when(active, |d| {
                 d.bg(alpha(tw::EMERALD_400, 0.2))
                     .border_color(alpha(tw::EMERALD_400, 0.3))
+                    // 기존 `.tab-btn.active` `0 4px 12px` 에메랄드 .15
+                    .shadow(vec![crate::theme::css_shadow(
+                        4.,
+                        12.,
+                        0.,
+                        tw::EMERALD_400,
+                        0.15,
+                    )])
                     .text_color(rgb(0xf8fafc))
             })
             .when(!active, |d| {

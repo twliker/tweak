@@ -169,6 +169,8 @@ pub fn canvas_frame(inner: impl IntoElement, overlay: bool) -> Div {
                 .bg(rgb(0x070913))
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.08))
+                // 기존 `.canvas-area` `0 15px 30px` 검정 .4
+                .shadow(vec![crate::theme::css_shadow(15., 30., 0., 0, 0.4)])
         })
         .child(inner)
 }

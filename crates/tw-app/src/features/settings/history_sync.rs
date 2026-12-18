@@ -136,17 +136,11 @@ impl Render for HistorySyncCard {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(8.))
-                                    .text_size(px(13.))
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(rgb(tw::SLATE_200))
-                                    .child(icon("refresh-cw", 16., tw::PURPLE_400))
-                                    .child("과거 채팅 로그 데이터 동기화"),
-                            )
+                            .child(super::section_label(
+                                "refresh-cw",
+                                tw::PURPLE_400,
+                                "과거 채팅 로그 데이터 동기화",
+                            ))
                             .child(note(
                                 "모험일지 보관 기간 안에서 아직 분석하지 않았거나 이후 내용이 추가된 채팅 로그를 처리합니다. 과거 모험일지 기록은 날짜별로 복원하고, 숙제 체크리스트에는 현재 일일·주간 주기의 기록만 반영합니다.",
                             ).mt(px(4.)))
@@ -214,7 +208,7 @@ impl Render for HistorySyncCard {
                             .min_w_0()
                             .child(
                                 div()
-                                    .text_size(px(13.))
+                                    .text_size(px(14.))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(rgb(tw::SLATE_200))
                                     .child("이미 동기화한 로그도 다시 분석"),

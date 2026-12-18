@@ -232,7 +232,7 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
         .child(
             div()
                 .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child("세부 카테고리 필터"),
         )
@@ -315,7 +315,16 @@ fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
         .cursor_pointer()
         .when(active, |d| {
             d.bg(alpha(tw::PINK_400, 0.12))
-                .border_color(alpha(tw::PINK_400, 0.45))
+                .border_color(alpha(tw::PINK_400, 0.4))
+                // 기존 `.item-card.active` 안쪽 분홍빛 .1
+                .shadow(vec![crate::theme::css_inset(
+                    0.,
+                    0.,
+                    10.,
+                    0.,
+                    tw::PINK_400,
+                    0.1,
+                )])
         })
         .when(!active, |d| {
             d.bg(alpha(tw::SLATE_800, 0.3))
@@ -890,7 +899,7 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                 .px(px(12.))
                 .py(px(10.))
                 .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::SLATE_400))
                 .child("비교 항목"),
         )

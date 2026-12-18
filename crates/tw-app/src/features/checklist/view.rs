@@ -1021,6 +1021,8 @@ fn add_form(
         .border_t_1()
         .border_color(alpha(tw::VIOLET_400, 0.3))
         .bg(alpha(tw::SLATE_900, 0.98))
+        // 기존 `.add-form-container` `0 -10px 25px` 검정 .5
+        .shadow(vec![crate::theme::css_shadow(-10., 25., 0., 0, 0.5)])
         .child(
             div()
                 .flex()
@@ -1116,9 +1118,11 @@ fn add_form(
                         .flex_1()
                         .py(px(14.))
                         .rounded(px(12.))
+                        // 기존 `text-xs font-black shadow-lg`
+                        .shadow_lg()
                         .text_center()
                         .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
+                        .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::WHITE))
                         .bg(rgb(if editing {
                             tw::BLUE_600
@@ -1213,6 +1217,11 @@ fn add_form(
 }
 
 fn modal(content: Div) -> Div {
+    modal_sized(content, 340., 24., 0.8)
+}
+
+/// 기존 모달 카드 (`bg-slate-900 border-violet-500/30 rounded-2xl shadow-2xl`, 폭·여백·뒤 어둡기는 창마다 다름)
+fn modal_sized(content: Div, width: f32, pad: f32, dim: f32) -> Div {
     div()
         .absolute()
         .inset_0()
@@ -1221,15 +1230,16 @@ fn modal(content: Div) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .bg(alpha(tw::BLACK, 0.8))
+        .bg(alpha(tw::BLACK, dim))
         .child(
             content
-                .w(px(340.))
-                .p(px(24.))
+                .w(px(width))
+                .p(px(pad))
                 .rounded(px(16.))
                 .bg(rgb(tw::SLATE_900))
                 .border_1()
-                .border_color(alpha(tw::VIOLET_500, 0.3)),
+                .border_color(alpha(tw::VIOLET_500, 0.3))
+                .shadow(crate::theme::shadow(crate::theme::Shadow::Xxl)),
         )
 }
 
@@ -1320,7 +1330,8 @@ fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
         this.help_open = false;
         cx.notify();
     };
-    modal(
+    // 기존 `#help-modal`: 폭 420, 여백 28, 뒤 검정 .85
+    modal_sized(
         div()
             .flex()
             .flex_col()
@@ -1338,8 +1349,10 @@ fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
                             .child(icon("circle-help", 20., tw::VIOLET_400))
                             .child(
                                 div()
-                                    .text_size(px(13.))
-                                    .font_weight(FontWeight::BOLD)
+                                    // 기존 `text-sm font-black text-white uppercase`
+                                    .text_size(px(14.))
+                                    .font_weight(FontWeight::BLACK)
+                                    .text_color(rgb(tw::WHITE))
                                     .child("체크리스트 활용 가이드"),
                             ),
                     )
@@ -1395,5 +1408,8 @@ fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
                     .on_click(cx.listener(move |this, _, _, cx| close(this, cx)))
                     .test_support(),
             ),
+        420.,
+        28.,
+        0.85,
     )
 }

@@ -194,7 +194,12 @@ impl QuickSlotsEditor {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BLACK)
                 .cursor_pointer()
-                .when(on, |d| d.bg(rgb(tw::PURPLE_600)).text_color(rgb(tw::WHITE)))
+                .when(on, |d| {
+                    // 기존 `bg-purple-600 text-white shadow-lg shadow-purple-900/40`
+                    d.bg(rgb(tw::PURPLE_600)).text_color(rgb(tw::WHITE)).shadow(
+                        crate::theme::tinted_shadow(crate::theme::Shadow::Lg, tw::PURPLE_900, 0.4),
+                    )
+                })
                 .when(!on, |d| d.text_color(rgb(tw::SLATE_500)))
                 .child(label)
                 .on_click(cx.listener(move |this, _, window, cx| {

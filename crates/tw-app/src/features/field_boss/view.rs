@@ -339,7 +339,11 @@ fn time_tag(
                 TimeTag::Past => d.cursor(crate::window_look::SWORD_CURSOR),
                 _ => d.cursor_pointer(),
             })
-            .hover(|s| s.border_color(alpha(tw::RED_400, 0.5)))
+            // 기존 `.time-tag:hover` `0 4px 8px` 검정 .3 (2px 들림은 빼고)
+            .hover(|s| {
+                s.border_color(alpha(tw::RED_400, 0.5))
+                    .shadow(vec![crate::theme::css_shadow(4., 8., 0., 0, 0.3)])
+            })
             .on_click(cx.listener(move |this, _, _, cx| this.record_kill(name, time, cx)))
         })
         .child(
@@ -380,29 +384,35 @@ fn boss_card(
     let times = times_of(name);
     let entry = entry_minutes(name).map(|minutes| {
         let on = view.settings.entry.iter().any(|n| n == name);
+        // 기존 `.ui-toggle-row.ui-inset`: 여백 16, 흰 .08 테두리, 검정 .4 바탕, 간격 16
         div()
             .flex()
             .items_center()
             .justify_between()
-            .px(px(12.))
-            .py(px(8.))
+            .gap(px(16.))
+            .p(px(16.))
             .rounded(px(12.))
-            .bg(alpha(tw::BLACK, 0.25))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.08))
+            .bg(alpha(tw::BLACK, 0.4))
             .child(
                 div()
+                    .min_w_0()
                     .flex()
                     .flex_col()
                     .child(
                         div()
-                            .text_size(px(12.))
+                            .text_size(px(14.))
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::SLATE_200))
                             .child("입장 마감까지 HUD 표시"),
                     )
                     .child(
+                        // `.ui-description`: 12px, slate-300, 줄 높이 1.65
                         div()
                             .text_size(px(12.))
-                            .text_color(rgb(tw::SLATE_500))
+                            .line_height(relative(1.65))
+                            .text_color(rgb(tw::SLATE_300))
                             .child(format!("등장 후 {minutes}분 · 마지막 1분 강조")),
                     ),
             )
@@ -493,7 +503,9 @@ fn boss_card(
                         .id(("preview", index))
                         .group("boss-preview")
                         .tip("미리듣기")
-                        .size(px(38.))
+                        // 기존 `w-10 h-10 ... shadow-lg`
+                        .size(px(40.))
+                        .shadow(crate::theme::shadow(crate::theme::Shadow::Lg))
                         .flex_none()
                         .flex()
                         .items_center()

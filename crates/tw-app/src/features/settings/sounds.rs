@@ -18,7 +18,7 @@ use super::SettingsView;
 use crate::alert_sound::AlertSound;
 use crate::device_settings::DeviceSettings;
 use crate::theme::{alpha, tw};
-use crate::widgets::{TipExt as _, card, heading, icon, note};
+use crate::widgets::{TipExt as _, card, icon, note};
 
 type Cx<'a> = Context<'a, SettingsView>;
 
@@ -282,14 +282,11 @@ pub fn custom_sounds_card(view: &SettingsView, cx: &mut Cx) -> Div {
                         .flex_col()
                         .gap(px(4.))
                         .min_w_0()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(8.))
-                                .child(icon("music", 16., tw::PURPLE_400))
-                                .child(heading("커스텀 알림음 관리")),
-                        )
+                        .child(super::section_label(
+                            "music",
+                            tw::PURPLE_400,
+                            "커스텀 알림음 관리",
+                        ))
                         .child(note(format!(
                             "원하는 오디오 파일(.mp3, .wav 등)을 추가하여 다른 알림음에 연동할 수 있습니다. 삭제한 소리를 쓰던 알림은 기본 알림음으로 울립니다. ({})",
                             CUSTOM_EXTENSIONS.join(", ")
@@ -306,6 +303,11 @@ pub fn custom_sounds_card(view: &SettingsView, cx: &mut Cx) -> Div {
                         .py(px(6.))
                         .rounded(px(12.))
                         .bg(rgb(tw::PURPLE_600))
+                        .shadow(crate::theme::tinted_shadow(
+                            crate::theme::Shadow::Lg,
+                            tw::PURPLE_900,
+                            0.2,
+                        ))
                         .hover(|s| s.bg(rgb(tw::PURPLE_500)))
                         .cursor_pointer()
                         .text_size(px(12.))

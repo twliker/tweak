@@ -9,7 +9,7 @@ use super::GalleryView;
 use crate::gallery_board::GalleryBoard;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
-use crate::window_frame::{WindowHeader, header_badge, header_button, sub_text, window_header};
+use crate::window_frame::{WindowHeader, header_button, sub_text, window_header};
 
 type Cx<'a> = Context<'a, GalleryView>;
 
@@ -34,6 +34,7 @@ fn add_button(id: &'static str, busy: bool) -> Stateful<Div> {
         .items_center()
         .rounded(px(8.))
         .bg(rgb(tw::PURPLE_600))
+        .shadow(crate::theme::shadow(crate::theme::Shadow::Lg))
         .hover(|s| s.bg(rgb(tw::PURPLE_500)))
         .cursor_pointer()
         .text_size(px(12.))
@@ -56,6 +57,38 @@ fn section(name: &str, text: &'static str) -> Div {
         .child(text)
 }
 
+/// 기존 `#keyword-badge`: 키워드가 없으면 보라 .2 바탕·보라 글, 있으면 보라 600 바탕·흰 글·purple-400
+/// 테두리·보라 빛 (`shadow-[0_0_8px_rgba(168,85,247,0.4)]`). 둘 다 `rounded-full font-black`.
+fn keyword_badge(text: String, on: bool) -> AnyElement {
+    div()
+        .id("keyword-badge")
+        .px(px(6.))
+        .py(px(2.))
+        .rounded_full()
+        .border_1()
+        .text_size(px(12.))
+        .font_weight(FontWeight::BLACK)
+        .whitespace_nowrap()
+        .when(on, |d| {
+            d.bg(rgb(tw::PURPLE_600))
+                .border_color(rgb(tw::PURPLE_400))
+                .text_color(rgb(tw::WHITE))
+                .shadow(vec![crate::features::alert_card::glow(
+                    tw::PURPLE_500,
+                    0.4,
+                    8.,
+                )])
+        })
+        .when(!on, |d| {
+            d.bg(alpha(tw::PURPLE_500, 0.2))
+                .border_color(alpha(tw::PURPLE_500, 0.3))
+                .text_color(rgb(tw::PURPLE_400))
+        })
+        .child(text)
+        .test_support()
+        .into_any_element()
+}
+
 fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> WindowHeader {
     let badge = if view.keywords.is_empty() {
         "전체 알림".to_string()
@@ -70,12 +103,7 @@ fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> W
         "Disconnected"
     };
     window_header("bell", tw::PURPLE_500, tw::PURPLE_400, "갤러리 모니터")
-        .badge(header_badge(
-            "keyword-badge",
-            badge,
-            tw::PURPLE_500,
-            tw::PURPLE_400,
-        ))
+        .badge(keyword_badge(badge, !view.keywords.is_empty()))
         .sub_element(
             sub_text(status)
                 .id("conn-status")
@@ -232,6 +260,7 @@ fn watched(rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Div {
                 .bg(alpha(tw::PURPLE_500, 0.08))
                 .border_1()
                 .border_color(alpha(tw::PURPLE_500, 0.3))
+                .shadow(vec![crate::features::alert_card::drop(4., 12., 0.1)])
                 .cursor_pointer()
                 .hover(|s| {
                     s.bg(alpha(tw::PURPLE_500, 0.12))

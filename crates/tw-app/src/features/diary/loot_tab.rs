@@ -313,8 +313,17 @@ pub fn render(
             (
                 "0종".to_string(),
                 notice("품목별 합계를 불러오지 못했습니다.", true).into_any_element(),
-                notice("득템 기록을 불러오지 못했습니다.", true)
+                // 기존: 테두리 없이 `min-h-[180px] text-sm font-bold text-red-400/80`
+                div()
+                    .w_full()
                     .min_h(px(180.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(14.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(alpha(tw::RED_400, 0.8))
+                    .child("득템 기록을 불러오지 못했습니다.")
                     .into_any_element(),
             )
         }
@@ -403,7 +412,8 @@ pub fn render(
                         .items_center()
                         .justify_center()
                         .gap(px(8.))
-                        .text_size(px(12.))
+                        // 기존 `span.text-sm font-bold`
+                        .text_size(px(14.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_600))
                         .child(icon("package-open", 32., tw::SLATE_600))

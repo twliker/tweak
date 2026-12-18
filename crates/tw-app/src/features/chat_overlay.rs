@@ -1118,19 +1118,29 @@ impl Render for ChatOverlayView {
                 if shown < 1. {
                     win.request_animation_frame();
                 }
+                // 기존 `.copy-toast`: 아래 20px 가운데, 에메랄드 .9 바탕 흰 글 11px 700, 둥글기 20,
+                // 아래에서 10px 올라오며 나타남, `0 4px 12px` 에메랄드 .3 그림자
                 el.child(
                     div()
                         .absolute()
-                        .bottom(px(8. - 10. * (1. - shown)))
+                        .left_0()
+                        .right_0()
+                        .bottom(px(20. - 10. * (1. - shown)))
+                        .flex()
+                        .justify_center()
                         .opacity(shown)
-                        .right(px(8.))
-                        .px_2()
-                        .py_1()
-                        .rounded(px(6.))
-                        .bg(rgba(0x0f172a, 0.95))
-                        .text_size(px(11.))
-                        .text_color(rgb(0x34d399))
-                        .child("닉네임이 복사되었습니다."),
+                        .child(
+                            div()
+                                .px(px(14.))
+                                .py(px(6.))
+                                .rounded(px(20.))
+                                .bg(rgba(0x10b981, 0.9))
+                                .shadow(vec![crate::theme::css_shadow(4., 12., 0., 0x10b981, 0.3)])
+                                .text_size(px(11.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(0xffffff))
+                                .child("닉네임이 복사되었습니다."),
+                        ),
                 )
             })
             .when(chrome > 0., |el| {

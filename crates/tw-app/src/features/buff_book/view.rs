@@ -394,10 +394,17 @@ fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> Any
                     linear_color_stop(alpha(tw::AMBER_500, 0.15), 0.),
                     linear_color_stop(alpha(tw::AMBER_500, 0.06), 1.),
                 ))
+                // 기존 `.buff-card.selected`: 안쪽 호박빛 + `0 8px 24px` 검정 .2
+                .shadow(vec![
+                    crate::theme::css_inset(0., 0., 30., 0., tw::AMBER_500, 0.05),
+                    crate::theme::css_shadow(8., 24., 0., 0, 0.2),
+                ])
             } else {
                 d.bg(alpha(0x1e233c, 0.4)).hover(|s| {
                     s.bg(alpha(tw::AMBER_500, 0.05))
                         .border_color(alpha(tw::AMBER_500, 0.3))
+                        // 기존 `.buff-card:hover` `0 6px 18px` 검정 .18
+                        .shadow(vec![crate::theme::css_shadow(6., 18., 0., 0, 0.18)])
                 })
             }
         })
@@ -816,6 +823,28 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
             alpha(0x78350f, 0.16)
         } else {
             alpha(0x020617, 0.48)
+        })
+        // 기존: 수정·생성 중 `0 0 18px` 호박 .1, 사용 중 `0 0 0 1px` 호박 .08
+        .map(|d| {
+            if strong {
+                d.shadow(vec![crate::theme::css_shadow(
+                    0.,
+                    18.,
+                    0.,
+                    tw::AMBER_500,
+                    0.1,
+                )])
+            } else if c.active {
+                d.shadow(vec![crate::theme::css_shadow(
+                    0.,
+                    0.,
+                    1.,
+                    tw::AMBER_500,
+                    0.08,
+                )])
+            } else {
+                d
+            }
         })
         // 사용 중 카드 왼쪽 3px 호박색 띠 (기존 inset box-shadow)
         .relative()

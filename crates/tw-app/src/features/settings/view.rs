@@ -123,7 +123,7 @@ fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<A
                 .collect();
             return Some(
                 paint(card().p(px(24.)).gap(px(10.)))
-                    .when(titled, |d| d.child(heading(*section)))
+                    .when(titled, |d| d.child(super::section_title(section)))
                     .children(fields)
                     .into_any_element(),
             );
@@ -170,8 +170,36 @@ fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<A
 /// 채팅 쪽 끝의 "채팅 오버레이 설정 즉시 적용" (기존 `applyChatOverlaySettingsOnly`).
 /// 채팅 설정은 바꾸는 즉시 채팅 창에 반영되므로, 누르면 채팅 창을 다시 그리고 적용됐다고 알린다.
 fn chat_apply(cx: &mut Cx) -> impl IntoElement {
-    div().flex().justify_end().child(
-        button("chat-apply", "채팅 오버레이 설정 즉시 적용", true)
+    // 기존: 폭 전체, indigo-600 .3 바탕·indigo-300 글·indigo-500 .3 테두리, 12px 900, 둥글기 12,
+    // 새로고침 그림, `shadow-lg shadow-indigo-950/20`
+    div().flex().child(
+        div()
+            .id("chat-apply")
+            .w_full()
+            .py(px(10.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .gap(px(8.))
+            .rounded(px(12.))
+            .bg(alpha(tw::INDIGO_600, 0.3))
+            .border_1()
+            .border_color(alpha(tw::INDIGO_500, 0.3))
+            .hover(|s| {
+                s.bg(alpha(tw::INDIGO_600, 0.5))
+                    .border_color(alpha(tw::INDIGO_500, 0.5))
+            })
+            .shadow(crate::theme::tinted_shadow(
+                crate::theme::Shadow::Lg,
+                0x1e1b4b,
+                0.2,
+            ))
+            .cursor_pointer()
+            .text_size(px(12.))
+            .font_weight(FontWeight::BLACK)
+            .text_color(rgb(tw::INDIGO_300))
+            .child(icon("refresh-cw", 16., tw::INDIGO_300))
+            .child("채팅 오버레이 설정 즉시 적용")
             .on_click(cx.listener(|this, _, _, cx| {
                 // 기존: 작성 중인 탭이 있으면 적용하지 않고 알린다.
                 if this.chat_lists.read(cx).has_tab_draft(cx) {
@@ -360,7 +388,13 @@ fn shortcuts(cx: &mut Cx) -> Div {
                 .test_support(),
         );
     }
-    card().child(heading("기능별 상세 설정")).child(grid)
+    card()
+        .child(super::section_label(
+            "link",
+            tw::PURPLE_400,
+            "기능별 상세 설정",
+        ))
+        .child(grid)
 }
 
 fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
@@ -863,7 +897,11 @@ fn hud_components(view: &SettingsView, cx: &mut Cx) -> Div {
     card()
         .p(px(24.))
         .gap(px(10.))
-        .child(heading(super::HUD_LIST_SECTION))
+        .child(super::section_label(
+            "layout-grid",
+            tw::PURPLE_400,
+            super::HUD_LIST_SECTION,
+        ))
         .child(list)
         .child(field_row(view, digsite, cx))
 }
@@ -990,7 +1028,29 @@ fn game_gimmicks(view: &SettingsView, cx: &mut Cx) -> Div {
                 .when(open && i == 0, |d| {
                     d.child(
                         div().flex().child(
-                            button("preview-ethos", "에토스 화면 미리보기", false)
+                            // 기존 `#btn-ethos-visual-preview`: indigo-600 바탕 흰 글, 12px 700,
+                            // 둥글기 8, 눈 그림, `shadow-md shadow-indigo-500/20`
+                            div()
+                                .id("preview-ethos")
+                                .px(px(12.))
+                                .py(px(6.))
+                                .flex()
+                                .items_center()
+                                .gap(px(6.))
+                                .rounded(px(8.))
+                                .bg(rgb(tw::INDIGO_600))
+                                .hover(|s| s.bg(rgb(tw::INDIGO_500)))
+                                .shadow(crate::theme::tinted_shadow(
+                                    crate::theme::Shadow::Md,
+                                    tw::INDIGO_500,
+                                    0.2,
+                                ))
+                                .cursor_pointer()
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(tw::WHITE))
+                                .child(icon("eye", 14., tw::WHITE))
+                                .child("화면 미리보기")
                                 .on_click(cx.listener(|_, _, _, cx| {
                                     crate::mechanic_alert::preview_ethos(cx)
                                 }))
@@ -1029,17 +1089,11 @@ fn browser_home(view: &SettingsView, cx: &mut Cx) -> Div {
         .p(px(24.))
         .gap(px(10.))
         .child(heading(super::BROWSER_SECTION))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_400))
-                .child(icon("house", 14., tw::SLATE_400))
-                .child("기본 웹사이트 (Home URL)"),
-        )
+        .child(super::section_label(
+            "house",
+            tw::PURPLE_400,
+            "기본 웹사이트 (Home URL)",
+        ))
         .child(Input::new(&view.home_url))
         .children(fields)
 }
@@ -1104,17 +1158,11 @@ fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
                 .test_support(),
         );
     let folder = card()
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .text_size(px(13.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(tw::SLATE_200))
-                .child(icon("folder-search", 16., tw::PURPLE_400))
-                .child("채팅 로그 폴더 경로"),
-        )
+        .child(super::section_label(
+            "folder-search",
+            tw::INDIGO_400,
+            "채팅 로그 폴더 경로",
+        ))
         .child(Input::new(&view.log_path))
         .child(button_row)
         .child(note(
@@ -1238,6 +1286,12 @@ fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
         .bg(alpha(tw::AMBER_500, 0.1))
         .border_1()
         .border_color(alpha(tw::AMBER_500, 0.3))
+        // 기존 `shadow-lg shadow-amber-900/10`
+        .shadow(crate::theme::tinted_shadow(
+            crate::theme::Shadow::Lg,
+            0x78350f,
+            0.1,
+        ))
         .child(icon("triangle-alert", 20., tw::AMBER_400))
         .child(
             div()
@@ -1825,14 +1879,13 @@ fn version_card(cx: &mut Context<SettingsView>) -> Div {
                 .text_size(px(14.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(tw::WHITE))
+                // 기존 `shadow-lg shadow-green-900/40`
                 .when(green, |d| {
-                    d.shadow(vec![BoxShadow {
-                        color: alpha(0x14532d, 0.4).into(),
-                        offset: point(px(0.), px(10.)),
-                        blur_radius: px(15.),
-                        spread_radius: px(-3.),
-                        inset: false,
-                    }])
+                    d.shadow(crate::theme::tinted_shadow(
+                        crate::theme::Shadow::Lg,
+                        0x14532d,
+                        0.4,
+                    ))
                 })
                 .when(!live, |d| d.opacity(0.5))
                 .when(live, |d| {
@@ -2113,14 +2166,11 @@ fn help(cx: &mut Cx) -> Div {
         .flex()
         .flex_col()
         .gap(px(16.))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .child(icon("circle-help", 16., tw::PURPLE_400))
-                .child(heading("앱 안내 및 가이드")),
-        )
+        .child(super::section_label(
+            "circle-help",
+            tw::PURPLE_400,
+            "앱 안내 및 가이드",
+        ))
         .child(row(
             "초기 사용 가이드 팝업",
             "최초 기동 시 노출되었던 핵심 조작법 및 단축키 안내 창을 다시 띄웁니다.",
@@ -2174,6 +2224,21 @@ pub fn edit_button(
         .py(px(10.))
         .rounded(px(12.))
         .bg(rgb(bg))
+        // 기존 시작 `shadow-lg shadow-purple-900/20`, 저장 `shadow-lg shadow-emerald-900/20`
+        .when(matches!(look, EditLook::Start), |d| {
+            d.shadow(crate::theme::tinted_shadow(
+                crate::theme::Shadow::Lg,
+                tw::PURPLE_900,
+                0.2,
+            ))
+        })
+        .when(matches!(look, EditLook::Save), |d| {
+            d.shadow(crate::theme::tinted_shadow(
+                crate::theme::Shadow::Lg,
+                0x064e3b,
+                0.2,
+            ))
+        })
         .when(matches!(look, EditLook::Plain), |d| {
             d.border_1().border_color(alpha(tw::WHITE, 0.1))
         })

@@ -190,6 +190,14 @@ fn small_button_with(
                     linear_color_stop(rgb(tw::ORANGE_400), 1.),
                 ))
                 .text_color(rgb(tw::WHITE))
+                // 기존 `.btn-primary` `0 2px 8px` 주황 .25
+                .shadow(vec![crate::theme::css_shadow(
+                    2.,
+                    8.,
+                    0.,
+                    tw::ORANGE_400,
+                    0.25,
+                )])
                 .hover(|s| {
                     s.bg(linear_gradient(
                         135.,
@@ -607,6 +615,14 @@ fn footer(view: &BuffTimerView, cx: &mut Cx) -> Div {
         .border_t_1()
         .border_color(alpha(ACCENT, 0.15))
         .bg(rgb(0x17152b))
+        // 기존 `.footer` `0 -1px 0` 주황 .08
+        .shadow(vec![crate::theme::css_shadow(
+            -1.,
+            0.,
+            0.,
+            tw::ORANGE_400,
+            0.08,
+        )])
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))

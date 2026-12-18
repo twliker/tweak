@@ -239,6 +239,11 @@ fn drop_zone(busy: bool, cx: &mut Cx) -> impl IntoElement + use<> {
                 .bg(alpha(tw::SKY_500, 0.1))
                 .border_1()
                 .border_color(alpha(tw::SKY_500, 0.2))
+                .shadow(crate::theme::tinted_shadow(
+                    crate::theme::Shadow::Lg,
+                    tw::SKY_500,
+                    0.05,
+                ))
                 .child(icon(
                     if busy { "loader" } else { "image-plus" },
                     32.,
@@ -292,6 +297,11 @@ fn drop_zone(busy: bool, cx: &mut Cx) -> impl IntoElement + use<> {
                         .py(px(8.))
                         .rounded(px(12.))
                         .bg(rgb(tw::SKY_500))
+                        .shadow(crate::theme::tinted_shadow(
+                            crate::theme::Shadow::Lg,
+                            tw::SKY_500,
+                            0.2,
+                        ))
                         .hover(|s| s.bg(rgb(tw::SKY_400)))
                         .text_size(px(12.))
                         .font_weight(FontWeight::BLACK)

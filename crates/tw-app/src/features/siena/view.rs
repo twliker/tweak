@@ -146,6 +146,8 @@ fn action(
         .py(px(6.))
         .rounded(px(8.))
         .bg(shade(from, to))
+        // 기존 단추 모두 `shadow-lg`
+        .shadow(crate::theme::shadow(crate::theme::Shadow::Lg))
         .text_color(rgb(tw::WHITE))
         .text_size(px(12.))
         .font_weight(FontWeight::BLACK)
@@ -535,13 +537,19 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                             linear_color_stop(rgb(tw::SLATE_800), 0.),
                             linear_color_stop(rgb(tw::SLATE_900), 1.),
                         ))
-                        .shadow(vec![BoxShadow {
-                            color: alpha(tw::PURPLE_500, 0.25).into(),
-                            offset: point(px(0.), px(0.)),
-                            blur_radius: px(40.),
-                            spread_radius: px(4.),
-                            inset: false,
-                        }])
+                        // 뒤 보라 빛 + 기존 `shadow-2xl`
+                        .shadow(
+                            [BoxShadow {
+                                color: alpha(tw::PURPLE_500, 0.25).into(),
+                                offset: point(px(0.), px(0.)),
+                                blur_radius: px(40.),
+                                spread_radius: px(4.),
+                                inset: false,
+                            }]
+                            .into_iter()
+                            .chain(crate::theme::shadow(crate::theme::Shadow::Xxl))
+                            .collect(),
+                        )
                         .text_size(px(36.))
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::PURPLE_400))
@@ -566,7 +574,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
+                        .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::SLATE_400))
                         .child("현재 강화 단계"),
                 ),
@@ -838,12 +846,19 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
         .bg(alpha(tw::SLATE_800, 0.3))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.1))
+        // 기존 `shadow-xl`
+        .shadow(crate::theme::shadow(crate::theme::Shadow::Xl))
         .child(body)
 }
 
 /// 이름을 위에 단 목표 칸
 fn goal(title: &'static str) -> Div {
-    div().flex().flex_col().gap(px(6.)).child(label(title))
+    // 기존 `text-xs font-black text-slate-500`
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(label(title).font_weight(FontWeight::BLACK))
 }
 
 /// 왼쪽에 상태와 목표, 오른쪽에 실행 단추 두 개
@@ -1522,7 +1537,7 @@ fn expectation(v: &SienaView) -> impl IntoElement + use<> {
             .child(
                 div()
                     .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
+                    .font_weight(FontWeight::BLACK)
                     .text_color(rgb(tw::PURPLE_300))
                     .child("목표 단계 도달 완료"),
             ),

@@ -267,8 +267,14 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .py(px(12.))
                 .rounded(px(12.))
                 .bg(rgb(button_color))
+                // 기존 `font-black shadow-lg shadow-indigo-900/30`(진행 중 `shadow-rose-950/30`)
+                .shadow(crate::theme::tinted_shadow(
+                    crate::theme::Shadow::Lg,
+                    if running { 0x4c0519 } else { 0x312e81 },
+                    0.3,
+                ))
                 .text_size(px(14.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::BLACK)
                 .when(waiting, |d| d.opacity(0.4))
                 .font_weight(FontWeight::BLACK)
                 .when(!waiting, |d| {

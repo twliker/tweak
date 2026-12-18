@@ -142,8 +142,10 @@ fn toggle(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
                     .flex_col()
                     .child(
                         div()
-                            .text_size(px(13.))
+                            // 기존 `h3.text-sm font-bold text-slate-200`
+                            .text_size(px(14.))
                             .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_200))
                             .child("디스코드 알림 사용"),
                     )
                     .child(

@@ -166,6 +166,11 @@ fn tab_button(
         .when(on, |d| {
             d.bg(alpha(tw::TEAL_500, 0.2))
                 .border_color(alpha(tw::TEAL_500, 0.3))
+                .shadow(crate::theme::tinted_shadow(
+                    crate::theme::Shadow::Lg,
+                    tw::TEAL_500,
+                    0.1,
+                ))
         })
         .when(!on, |d| {
             d.border_color(alpha(tw::SLATE_800, 0.0))

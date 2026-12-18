@@ -51,6 +51,14 @@ fn chip(id: SharedString, label: impl Into<SharedString>, active: bool) -> State
         .when(active, |d| {
             d.bg(alpha(tw::CYAN_400, 0.08))
                 .border_color(alpha(tw::CYAN_400, 0.5))
+                // 기존 `.opt-btn.active` `0 0 10px` 시안 .1
+                .shadow(vec![crate::theme::css_shadow(
+                    0.,
+                    10.,
+                    0.,
+                    tw::CYAN_400,
+                    0.1,
+                )])
                 .text_color(rgb(tw::CYAN_400))
         })
         .when(!active, |d| {

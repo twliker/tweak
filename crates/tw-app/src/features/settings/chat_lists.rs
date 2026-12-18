@@ -503,6 +503,9 @@ impl Render for ChatListsEditor {
                                             .py(px(6.))
                                             .rounded(px(12.))
                                             .bg(rgb(tw::INDIGO_600))
+                                            .shadow(crate::theme::shadow(
+                                                crate::theme::Shadow::Sm,
+                                            ))
                                             .hover(|s| s.bg(rgb(tw::INDIGO_500)))
                                             .cursor_pointer()
                                             .text_size(px(12.))

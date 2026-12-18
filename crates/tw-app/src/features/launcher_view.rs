@@ -446,9 +446,11 @@ pub fn dock_button(look: &ItemLook) -> Stateful<Div> {
                 .border_1()
                 .border_color(rgba(0xffffff, 0.))
                 .group_hover(group.clone(), |s| {
+                    // 기존 `.dock-item:hover` `0 8px 24px` 칸 색 .15 (창 밖으로 나가는 부분은 잘린다)
                     s.top(px(-5.))
                         .bg(rgba(color, 0.15))
                         .border_color(rgba(0xffffff, 0.12))
+                        .shadow(vec![crate::theme::css_shadow(8., 24., 0., color, 0.15)])
                 })
                 .child(content(look, 20., 25., &group))
                 .when(look.active, |el| {

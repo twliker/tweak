@@ -251,6 +251,12 @@ fn footer(cx: &mut Cx) -> impl IntoElement + use<> {
                 .text_center()
                 .rounded(px(8.))
                 .bg(rgb(tw::VIOLET_600))
+                // 기존 `shadow-lg shadow-purple-900/20`
+                .shadow(crate::theme::tinted_shadow(
+                    crate::theme::Shadow::Lg,
+                    tw::PURPLE_900,
+                    0.2,
+                ))
                 .when(!locked, |d| {
                     d.hover(|s| s.bg(rgb(tw::VIOLET_500))).cursor_pointer()
                 })

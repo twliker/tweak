@@ -41,6 +41,7 @@ fn header(view: &CustomAlertView, cx: &mut Cx) -> WindowHeader {
     }
     header.action(
         pink_button("add-btn")
+            .shadow(crate::theme::shadow(crate::theme::Shadow::Md))
             .px(px(14.))
             .py(px(8.))
             .on_click(cx.listener(|this, _, window, cx| this.open_add(window, cx)))
@@ -130,6 +131,7 @@ fn play_button(id: impl Into<ElementId>) -> Stateful<Div> {
         .border_color(alpha(tw::PINK_500, 0.4))
         .cursor_pointer()
         .size(px(40.))
+        .shadow(crate::theme::shadow(crate::theme::Shadow::Lg))
         .flex_none()
         .hover(|s| s.bg(rgb(tw::PINK_500)))
         .child(icon("play", 16., tw::PINK_400).group_hover(group, |s| s.text_color(rgb(tw::WHITE))))
@@ -328,6 +330,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
             .border_b_1()
             .border_color(alpha(tw::PINK_500, 0.1))
             .bg(alpha(tw::WHITE, 0.02))
+            .shadow(crate::theme::shadow(crate::theme::Shadow::Inner))
             .child(
                 div()
                     .flex()

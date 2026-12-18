@@ -745,7 +745,11 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
         .bg(alpha(tw::SLATE_900, 0.98))
         .border_1()
         .border_color(alpha(tw::SLATE_700, 0.8))
-        .shadow_lg()
+        // 기존 `.custom-dropdown-menu`: `0 10px 25px -5px`, `0 8px 10px -6px` 검정 .5
+        .shadow(vec![
+            crate::theme::css_shadow(10., 25., -5., 0, 0.5),
+            crate::theme::css_shadow(8., 10., -6., 0, 0.5),
+        ])
         .flex()
         .flex_col()
         .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_picker(cx)))
@@ -847,11 +851,13 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
                         d.child(help_tip(sid("tip", label), tip))
                     }),
             )
-            .child(
-                name_cell()
-                    .italic()
-                    .when(label == "아바타", |d| d.child("(기본+15 자동)")),
-            );
+            .child(name_cell().italic().when(label == "아바타", |d| {
+                // 기존 `td.text-xs text-slate-700 italic pl-1`
+                d.pl(px(4.))
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::SLATE_700))
+                    .child("(기본+15 자동)")
+            }));
         for c in cells {
             line = line.child(match c {
                 K(key) => field(

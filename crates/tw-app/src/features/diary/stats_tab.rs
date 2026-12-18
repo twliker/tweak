@@ -67,6 +67,45 @@ fn card(icon_name: &str, color: u32, label: &str, value: String, unit: String) -
         )
 }
 
+/// 기존 `.tooltip-content`: 등급 산정 기준 풍선 (slate-800 바탕, slate-700 테, 11px slate-300,
+/// 제목 900 purple-300, D 줄은 slate-500, `0 10px 15px -3px` 검정 .5)
+struct GradeTip;
+
+impl Render for GradeTip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let line = |text: &'static str, color: u32| div().text_color(rgb(color)).child(text);
+        div()
+            .max_w(px(220.))
+            .px(px(14.))
+            .py(px(10.))
+            .rounded(px(8.))
+            .bg(rgb(0x1e293b))
+            .border_1()
+            .border_color(rgb(0x334155))
+            .shadow(vec![crate::theme::css_shadow(10., 15., -3., 0, 0.5)])
+            .text_size(px(11.))
+            .text_color(rgb(tw::SLATE_300))
+            .child(
+                div()
+                    .mb(px(4.))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(tw::PURPLE_300))
+                    .child("[등급 산정 기준]"),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(2.))
+                    .child(line("S: 출석 25일 이상", tw::SLATE_300))
+                    .child(line("A: 출석 20일 이상", tw::SLATE_300))
+                    .child(line("B: 출석 12일 이상", tw::SLATE_300))
+                    .child(line("C: 출석 5일 이상", tw::SLATE_300))
+                    .child(line("D: 그 외", tw::SLATE_500)),
+            )
+    }
+}
+
 fn grade_color(grade: &str) -> u32 {
     match grade {
         "S" => tw::YELLOW_400,
@@ -158,7 +197,7 @@ pub fn render(
         .flex_col()
         .items_center()
         .justify_center()
-        .child(with_tooltip(
+        .child(
             div()
                 .id("grade-help")
                 .flex()
@@ -168,15 +207,17 @@ pub fn render(
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::PURPLE_400))
+                .cursor(crate::window_look::HELP_CURSOR)
+                .tooltip(|_, cx| cx.new(|_| GradeTip).into())
                 .child("모험 등급")
                 .child(icon("circle-help", 12., tw::SLATE_500)),
-            "[등급 산정 기준]\nS: 출석 25일 이상\nA: 출석 20일 이상\nB: 출석 12일 이상\nC: 출석 5일 이상\nD: 그 외".into(),
-        ))
+        )
         .child(
             div()
                 .id("stats-grade")
                 .text_size(px(36.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::BLACK)
+                // 기존 `drop-shadow-[0_0_8px_…]` 글자 빛은 GPUI가 그리지 못한다.
                 .text_color(rgb(grade_color(stats.grade)))
                 .child(stats.grade)
                 .test_support(),
@@ -414,7 +455,9 @@ pub fn render(
     let has_weekly = stats.weekly_seed_list.iter().any(|s| *s != 0);
     let weekly_seed = panel()
         .child(heading("gem", tw::ORANGE_500, "주차별 수익 요약"))
-        .when(!has_weekly, |p| p.child(empty("수익 기록이 없습니다.")))
+        .when(!has_weekly, |p| {
+            p.child(empty("수익 기록이 없습니다.").py(px(8.)))
+        })
         .children(
             stats
                 .weekly_seed_list
@@ -548,7 +591,7 @@ pub fn render(
             "일별 수익 추이 (Seed)",
         ))
         .child(if chart_points.is_empty() {
-            empty("수익 기록이 없습니다.").into_any_element()
+            empty("수익 기록이 없습니다.").py(px(8.)).into_any_element()
         } else {
             div()
                 .id("revenue-chart")

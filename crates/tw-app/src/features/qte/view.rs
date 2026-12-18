@@ -22,48 +22,60 @@ fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
     SharedString::from(format!("{prefix}-{id}"))
 }
 
+/// 오른쪽 기록·도전과제·규칙 칸 (기존 `section.card`: 제목과 내용이 각자 안쪽 여백을 갖는다)
 fn panel() -> Div {
-    div()
-        .p(px(12.))
-        .rounded(px(12.))
-        .bg(alpha(tw::WHITE, 0.03))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .flex()
-        .flex_col()
-        .gap(px(8.))
+    card().flex().flex_col()
 }
 
-/// 기존 `.card`: 회색 12% 테두리, 16px 모서리, 짙은 남색 66% 바탕
+/// 기존 `.card`: 회색 12% 테두리, 16px 모서리, 짙은 남색 66% 바탕, 위쪽 1px 흰 안쪽 줄 .025
 fn card() -> Div {
     div()
         .rounded(px(16.))
         .bg(alpha(tw::SLATE_900, 0.66))
         .border_1()
         .border_color(alpha(tw::SLATE_400, 0.12))
+        .shadow(vec![crate::theme::css_inset(
+            0.,
+            1.,
+            0.,
+            0.,
+            tw::WHITE,
+            0.025,
+        )])
 }
 
+/// 기존 `.record-cell span`: 9px 900 slate-500
 fn small_label(text: impl Into<SharedString>) -> Div {
     div()
-        .text_size(px(9.5))
-        .font_weight(FontWeight::BOLD)
+        .text_size(px(9.))
+        .font_weight(FontWeight::BLACK)
         .text_color(rgb(tw::SLATE_500))
         .child(text.into())
 }
 
+/// 기존 `.side-title`: 안쪽 13 14 9, 제목 13px 1000 slate-200, 부제 9px 900 slate-600
 fn side_title(title: &str, sub: &str) -> Div {
     div()
         .flex()
         .items_center()
         .justify_between()
+        .pt(px(13.))
+        .px(px(14.))
+        .pb(px(9.))
         .child(
             div()
                 .text_size(px(13.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::SLATE_200))
                 .child(title.to_string()),
         )
-        .child(small_label(sub.to_string()))
+        .child(
+            div()
+                .text_size(px(9.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_600))
+                .child(sub.to_string()),
+        )
 }
 
 /// 12시를 0도로 시계 방향
@@ -301,7 +313,13 @@ fn mouse(pressed: bool, failed: bool) -> Div {
                 .border_r_2()
                 .border_color(rgb(0x94a3b8))
                 .rounded_tl(px(24.))
-                .bg(rgb(left)),
+                .bg(rgb(left))
+                // 기존 `.qte-stage.pressed .mouse-left` 안쪽 그림자
+                .when(pressed && !failed, |d| {
+                    d.shadow(vec![crate::theme::css_inset(
+                        0., 5., 8., 0., 0x020617, 0.35,
+                    )])
+                }),
         )
         .child(
             div()
@@ -553,7 +571,13 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
             linear_color_stop(alpha(tw::SLATE_900, 0.78), 0.),
             linear_color_stop(alpha(tw::SLATE_950, 0.88), 1.),
         ))
-        .when(fever_on, |d| d.border_color(alpha(tw::YELLOW_400, 0.42)))
+        // 기존 `.fever-active .play-card`: 노란 테두리, 안쪽·바깥 호박빛 .08
+        .when(fever_on, |d| {
+            d.border_color(alpha(tw::YELLOW_400, 0.42)).shadow(vec![
+                crate::theme::css_inset(0., 0., 38., 0., tw::AMBER_500, 0.08),
+                crate::theme::css_shadow(0., 30., 0., tw::AMBER_500, 0.08),
+            ])
+        })
         .child(
             div()
                 .absolute()
@@ -657,35 +681,58 @@ fn aside(view: &QteView) -> Div {
     let r = &view.game.records;
     let texts = r.texts();
     let unlocked = r.achievements();
+    // 기존 `.record-cell`: p10, 둥글기 11, 짙은 남색 .45, 이름 9px 900 slate-500, 값 18px 1000
     let record = |id: &'static str, label: &str, value: String| {
         div()
-            .flex_1()
-            .min_w(px(110.))
-            .p(px(8.))
-            .rounded(px(9.))
-            .bg(alpha(tw::SLATE_900, 0.7))
+            .p(px(10.))
+            .rounded(px(11.))
+            .bg(alpha(tw::SLATE_950, 0.45))
             .child(small_label(label.to_string()))
             .child(
                 div()
                     .id(id)
+                    .mt(px(3.))
                     .text_size(px(18.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(tw::SLATE_100))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(0xf8fafc))
                     .child(value)
                     .test_support(),
             )
     };
     let [best, combo, stage, rate] = texts;
     let (guide_title, strong, rest) = view.game.guide();
+    // 기존 `.rule`: 10px 750 slate-400, 간격 8
     let rule = |color: u32, text: &'static str| {
         div()
             .flex()
             .items_center()
             .gap(px(8.))
-            .text_size(px(10.5))
+            .text_size(px(10.))
+            .font_weight(FontWeight(750.))
             .text_color(rgb(tw::SLATE_400))
-            .child(div().size(px(8.)).rounded_full().bg(rgb(color)))
+            // 기존 `.rule-dot`: 9px, `0 0 8px` 같은 색 빛 (빨강만 .4)
+            .child(
+                div()
+                    .size(px(9.))
+                    .flex_none()
+                    .rounded_full()
+                    .bg(rgb(color))
+                    .shadow(vec![crate::theme::css_shadow(
+                        0.,
+                        8.,
+                        0.,
+                        color,
+                        if color == tw::ROSE_400 { 0.4 } else { 0.45 },
+                    )]),
+            )
             .child(text)
+    };
+    let row = |a: Div, b: Div| {
+        div()
+            .flex()
+            .gap(px(7.))
+            .child(a.flex_1().min_w_0())
+            .child(b.flex_1().min_w_0())
     };
     div()
         .w(relative(0.366))
@@ -693,81 +740,127 @@ fn aside(view: &QteView) -> Div {
         .flex_none()
         .flex()
         .flex_col()
-        .gap(px(10.))
+        .gap(px(12.))
         .child(
             panel()
                 .child(side_title("개인 기록", "LOCAL RECORD"))
+                // 기존 `.record-grid`: 2칸, 간격 7, 안쪽 0 10 11
                 .child(
                     div()
                         .flex()
-                        .flex_wrap()
-                        .gap(px(6.))
-                        .child(record("best-score", "최고 점수", best))
-                        .child(record("best-combo", "최대 콤보", combo))
-                        .child(record("best-stage", "최고 스테이지", stage))
-                        .child(record("great-rate", "대성공률", rate)),
+                        .flex_col()
+                        .gap(px(7.))
+                        .px(px(10.))
+                        .pb(px(11.))
+                        .child(row(
+                            record("best-score", "최고 점수", best),
+                            record("best-combo", "최대 콤보", combo),
+                        ))
+                        .child(row(
+                            record("best-stage", "최고 스테이지", stage),
+                            record("great-rate", "대성공률", rate),
+                        )),
                 ),
         )
         .child(
             panel()
                 .child(side_title("도전과제", "ACHIEVEMENTS"))
-                .children(ACHIEVEMENTS.iter().zip(unlocked).enumerate().map(
-                    |(i, (&(name, desc, ic), on))| {
-                        div()
-                            .id(sid("achievement", i))
-                            .flex()
-                            .items_center()
-                            .gap(px(8.))
-                            .p(px(7.))
-                            .rounded(px(9.))
-                            .border_1()
-                            .when(on, |d| {
-                                d.border_color(alpha(tw::YELLOW_400, 0.18))
-                                    .bg(alpha(tw::AMBER_500, 0.07))
-                            })
-                            .when(!on, |d| d.border_color(alpha(tw::WHITE, 0.05)))
-                            .child(icon(
-                                ic,
-                                16.,
-                                if on { tw::YELLOW_400 } else { tw::SLATE_600 },
-                            ))
-                            .child(
+                // 기존 `.achievement-list`: 간격 6, 안쪽 0 10 11
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.))
+                        .px(px(10.))
+                        .pb(px(11.))
+                        .children(ACHIEVEMENTS.iter().zip(unlocked).enumerate().map(
+                            |(i, (&(name, desc, ic), on))| {
+                                // 기존 `.achievement(.unlocked)`: p9, 둥글기 11, 간격 9
+                                let text = if on { tw::SLATE_300 } else { tw::SLATE_600 };
                                 div()
+                                    .id(sid("achievement", i))
                                     .flex()
-                                    .flex_col()
+                                    .items_center()
+                                    .gap(px(9.))
+                                    .p(px(9.))
+                                    .rounded(px(11.))
+                                    .border_1()
+                                    .when(on, |d| {
+                                        d.border_color(alpha(tw::YELLOW_400, 0.18))
+                                            .bg(alpha(tw::AMBER_500, 0.07))
+                                    })
+                                    .when(!on, |d| {
+                                        d.border_color(transparent_black())
+                                            .bg(alpha(tw::SLATE_950, 0.4))
+                                    })
+                                    // 기존 `.achievement-icon`: 30px, 둥글기 9
                                     .child(
                                         div()
-                                            .text_size(px(11.5))
-                                            .font_weight(FontWeight::BOLD)
-                                            .text_color(rgb(if on {
-                                                tw::SLATE_300
+                                            .size(px(30.))
+                                            .flex_none()
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .rounded(px(9.))
+                                            .bg(if on {
+                                                alpha(tw::AMBER_500, 0.15)
                                             } else {
-                                                tw::SLATE_600
-                                            }))
-                                            .child(name),
+                                                alpha(tw::SLATE_800, 0.8)
+                                            })
+                                            .child(icon(
+                                                ic,
+                                                16.,
+                                                if on { tw::YELLOW_400 } else { tw::SLATE_600 },
+                                            )),
                                     )
                                     .child(
                                         div()
-                                            .text_size(px(10.))
-                                            .text_color(rgb(tw::SLATE_500))
-                                            .child(desc),
-                                    ),
-                            )
-                            .test_support()
-                    },
-                )),
+                                            .flex()
+                                            .flex_col()
+                                            .text_color(rgb(text))
+                                            .child(
+                                                div()
+                                                    .text_size(px(11.))
+                                                    .font_weight(FontWeight::BLACK)
+                                                    .child(name),
+                                            )
+                                            .child(
+                                                div()
+                                                    .mt(px(1.))
+                                                    .text_size(px(9.))
+                                                    .font_weight(FontWeight::BOLD)
+                                                    .child(desc),
+                                            ),
+                                    )
+                                    .test_support()
+                            },
+                        )),
+                ),
         )
         .child(
             panel()
                 .child(side_title(guide_title, "HOW TO PLAY"))
-                .child(rule(tw::CYAN_400, "파란색 영역 좌클릭: 일반 성공"))
-                .child(rule(tw::YELLOW_400, "노란색 영역 좌클릭: 대성공"))
-                .child(rule(tw::RED_400, "영역 밖 클릭 또는 한 바퀴 초과: 실패"))
+                // 기존 `.rule-list`: 간격 7, 안쪽 0 12 13
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(7.))
+                        .px(px(12.))
+                        .pb(px(13.))
+                        .child(rule(tw::CYAN_400, "파란색 영역 좌클릭: 일반 성공"))
+                        .child(rule(tw::YELLOW_400, "노란색 영역 좌클릭: 대성공"))
+                        .child(rule(tw::ROSE_400, "영역 밖 클릭 또는 한 바퀴 초과: 실패")),
+                )
+                // 기존 `.mode-description`: 10px slate-500, 줄 높이 1.55, 강조 slate-300
                 .child(
                     div()
                         .id("mode-description")
-                        .text_size(px(10.5))
-                        .text_color(rgb(tw::SLATE_400))
+                        .px(px(12.))
+                        .pb(px(13.))
+                        .text_size(px(10.))
+                        .line_height(relative(1.55))
+                        .text_color(rgb(tw::SLATE_500))
                         .child(
                             div()
                                 .font_weight(FontWeight::BOLD)

@@ -151,11 +151,18 @@ fn essence(stats: &XpStats, per_hour: String, eta: String, progress: f64) -> Div
                 .h(px(6.))
                 .rounded_full()
                 .bg(alpha(tw::SLATE_800, 0.5))
+                .overflow_hidden()
                 .child(
+                    // 기존 `#essence-progress`: 보라 채움 + `shadow-[0_0_8px_rgba(168,85,247,0.6)]`(틀 밖은 잘림)
                     div()
                         .h_full()
                         .rounded_full()
                         .bg(rgb(tw::PURPLE_500))
+                        .shadow(vec![crate::features::alert_card::glow(
+                            tw::PURPLE_500,
+                            0.6,
+                            8.,
+                        )])
                         .w(relative(progress as f32 / 100.)),
                 ),
         )

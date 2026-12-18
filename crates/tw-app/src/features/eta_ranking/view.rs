@@ -129,6 +129,7 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .rounded(px(8.))
         // 기존 `bg-amber-600 hover:bg-yellow-500 font-black`
         .bg(rgb(0xd97706))
+        .shadow(crate::theme::shadow(crate::theme::Shadow::Lg))
         .text_size(px(12.))
         .font_weight(FontWeight::BLACK)
         .text_color(rgb(tw::WHITE))

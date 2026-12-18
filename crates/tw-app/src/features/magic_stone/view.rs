@@ -495,6 +495,7 @@ fn calculator(view: &MagicStoneView, cx: &mut Cx) -> Div {
         .gap(px(16.))
         .rounded(px(16.))
         .border_color(rgb(tw::SLATE_700))
+        .shadow(crate::theme::shadow(crate::theme::Shadow::Xl))
         .bg(linear_gradient(
             135.,
             linear_color_stop(rgb(tw::SLATE_800), 0.),
@@ -586,55 +587,50 @@ fn diary(view: &MagicStoneView, cx: &mut Cx) -> Div {
             }))
             .child(chips)
     });
-    let (label, color) = match view.save_state {
-        SaveState::Idle => ("일지에 수익 기록", tw::ORANGE_400),
-        SaveState::Pending => ("기록 중...", tw::SLATE_400),
-        SaveState::Done => ("기록 완료!", tw::EMERALD_400),
-        SaveState::Failed => ("기록 실패 · 다시 시도", tw::RED_400),
+    // 기존 `#save-diary-btn`: 테두리 없이 주황 .2 바탕·주황 글, 13px 900, 둥글기 12, `shadow-md`.
+    // 기록 중·실패 때는 글만 바뀌고(그림 없음) 색은 그대로, 완료 2초 동안은 초록.
+    let label = match view.save_state {
+        SaveState::Idle => "일지에 수익 기록",
+        SaveState::Pending => "기록 중...",
+        SaveState::Done => "기록 완료!",
+        SaveState::Failed => "기록 실패 · 다시 시도",
+    };
+    let done = view.save_state == SaveState::Done;
+    let (text, fill) = if done {
+        (tw::EMERALD_400, tw::EMERALD_500)
+    } else {
+        (tw::ORANGE_400, tw::ORANGE_500)
+    };
+    let icon_name = match view.save_state {
+        SaveState::Idle => Some("book-open-check"),
+        SaveState::Done => Some("circle-check"),
+        _ => None,
     };
     card().children(picker).child(
         div()
             .id("save-diary")
-            .py(px(8.))
-            .rounded(px(8.))
-            .border_1()
-            .border_color(alpha(color, 0.5))
-            .bg(alpha(color, 0.15))
-            .text_color(rgb(color))
+            .py(px(10.))
+            .rounded(px(12.))
+            .bg(alpha(fill, 0.2))
+            .text_color(rgb(text))
             .text_size(px(13.))
-            .font_weight(FontWeight::BOLD)
+            .font_weight(FontWeight::BLACK)
+            .shadow(crate::theme::shadow(crate::theme::Shadow::Md))
             .flex()
+            .items_center()
             .justify_center()
-            .gap(px(6.))
+            .gap(px(8.))
             .cursor_pointer()
             .group("save-diary")
-            // 기존 `hover:bg-orange-500 hover:text-white` (기록 완료 때는 초록)
-            .when(
-                matches!(view.save_state, SaveState::Idle | SaveState::Done),
-                |d| {
-                    let fill = if view.save_state == SaveState::Done {
-                        tw::EMERALD_500
-                    } else {
-                        tw::ORANGE_500
-                    };
-                    d.hover(move |s| s.bg(rgb(fill)).text_color(rgb(tw::WHITE)))
-                },
-            )
-            .child(
-                icon(
-                    if view.save_state == SaveState::Done {
-                        "circle-check"
-                    } else {
-                        "book-open"
-                    },
-                    15.,
-                    color,
+            .when(view.save_state != SaveState::Pending, |d| {
+                d.hover(move |s| s.bg(rgb(fill)).text_color(rgb(tw::WHITE)))
+            })
+            .when_some(icon_name, |d, name| {
+                d.child(
+                    icon(name, 16., text)
+                        .group_hover("save-diary", |s| s.text_color(rgb(tw::WHITE))),
                 )
-                .when(
-                    matches!(view.save_state, SaveState::Idle | SaveState::Done),
-                    |i| i.group_hover("save-diary", |s| s.text_color(rgb(tw::WHITE))),
-                ),
-            )
+            })
             .child(label)
             .on_click(cx.listener(|this, _, _, cx| this.save_to_diary(cx)))
             .test_support(),

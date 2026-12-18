@@ -446,6 +446,8 @@ fn evo_card() -> Div {
         .bg(alpha(tw::SLATE_900, 0.82))
         .border_1()
         .border_color(alpha(tw::SLATE_700, 0.78))
+        // 기존 `.card` 위쪽 1px 흰 안쪽 줄 .02
+        .shadow(vec![crate::theme::css_inset(0., 1., 0., 0., tw::WHITE, 0.02)])
 }
 
 /// 카드 제목 줄 (기존 `.section-title`: h2 14px 900 + 오른쪽 11px 800 #475569)

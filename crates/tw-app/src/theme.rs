@@ -106,6 +106,7 @@ pub mod tw {
     pub const PURPLE_400: u32 = 0xc084fc;
     pub const PURPLE_500: u32 = 0xa855f7;
     pub const PURPLE_600: u32 = 0x9333ea;
+    pub const PURPLE_900: u32 = 0x581c87;
     pub const INDIGO_200: u32 = 0xc7d2fe;
     pub const INDIGO_300: u32 = 0xa5b4fc;
     pub const INDIGO_400: u32 = 0x818cf8;
@@ -175,5 +176,75 @@ mod tests {
             .map(|t| t["name"].as_str().unwrap())
             .collect();
         assert_eq!(names, vec![THEME_NAME]);
+    }
+}
+
+/// Tailwind v3 `shadow-*` 크기
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shadow {
+    Sm,
+    Md,
+    Lg,
+    Xl,
+    Xxl,
+    Inner,
+}
+
+/// Tailwind v3 `shadow-*` 그림자 (검정, 기본 투명도).
+pub fn shadow(size: Shadow) -> Vec<gpui_kit::BoxShadow> {
+    let a = match size {
+        Shadow::Sm | Shadow::Inner => 0.05,
+        Shadow::Xxl => 0.25,
+        _ => 0.1,
+    };
+    tinted_shadow(size, 0x000000, a)
+}
+
+/// CSS `box-shadow: 0 y blur spread rgba(color, a)` 한 겹 (`inset`이면 안쪽).
+pub fn css_shadow(y: f32, blur: f32, spread: f32, color: u32, a: f32) -> gpui_kit::BoxShadow {
+    gpui_kit::BoxShadow {
+        color: alpha(color, a).into(),
+        offset: gpui_kit::point(gpui_kit::px(0.), gpui_kit::px(y)),
+        blur_radius: gpui_kit::px(blur),
+        spread_radius: gpui_kit::px(spread),
+        inset: false,
+    }
+}
+
+/// CSS `box-shadow: inset x y blur spread rgba(color, a)` 한 겹.
+pub fn css_inset(
+    x: f32,
+    y: f32,
+    blur: f32,
+    spread: f32,
+    color: u32,
+    a: f32,
+) -> gpui_kit::BoxShadow {
+    gpui_kit::BoxShadow {
+        color: alpha(color, a).into(),
+        offset: gpui_kit::point(gpui_kit::px(x), gpui_kit::px(y)),
+        blur_radius: gpui_kit::px(blur),
+        spread_radius: gpui_kit::px(spread),
+        inset: true,
+    }
+}
+
+/// 색을 넣은 `shadow-* shadow-{color}/{a}` (Tailwind는 모든 겹의 색을 그 색으로 바꾼다).
+pub fn tinted_shadow(size: Shadow, color: u32, a: f32) -> Vec<gpui_kit::BoxShadow> {
+    use gpui_kit::{BoxShadow, point, px};
+    let layer = |y: f32, blur: f32, spread: f32, inset: bool| BoxShadow {
+        color: alpha(color, a).into(),
+        offset: point(px(0.), px(y)),
+        blur_radius: px(blur),
+        spread_radius: px(spread),
+        inset,
+    };
+    match size {
+        Shadow::Sm => vec![layer(1., 2., 0., false)],
+        Shadow::Md => vec![layer(4., 6., -1., false), layer(2., 4., -2., false)],
+        Shadow::Lg => vec![layer(10., 15., -3., false), layer(4., 6., -4., false)],
+        Shadow::Xl => vec![layer(20., 25., -5., false), layer(8., 10., -6., false)],
+        Shadow::Xxl => vec![layer(25., 50., -12., false)],
+        Shadow::Inner => vec![layer(2., 4., 0., true)],
     }
 }

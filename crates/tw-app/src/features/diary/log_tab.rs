@@ -280,6 +280,8 @@ fn day_cell(view: &DiaryView, d: &CalendarDay, cx: &mut Context<DiaryView>) -> i
                 .bg(alpha(bg, a))
                 .border_1()
                 .border_color(alpha(bg, b))
+                // 기존 `.loot-badge ... shadow-sm`
+                .shadow(crate::theme::shadow(crate::theme::Shadow::Sm))
                 .text_size(px(9.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(text))

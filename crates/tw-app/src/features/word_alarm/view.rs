@@ -147,7 +147,8 @@ fn toggle_row(
                 .flex_col()
                 .child(
                     div()
-                        .text_size(px(13.))
+                        // 기존 `h3.text-sm font-bold text-slate-200`
+                        .text_size(px(14.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_200))
                         .child(title),
@@ -296,6 +297,7 @@ fn sound(view: &WordAlarmView, cx: &mut Cx) -> Div {
                     .id("test-sound")
                     .tip("소리 테스트")
                     .size(px(40.))
+                    .shadow(crate::theme::shadow(crate::theme::Shadow::Lg))
                     .flex()
                     .items_center()
                     .justify_center()

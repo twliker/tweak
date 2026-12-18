@@ -149,7 +149,8 @@ fn suggestions(
             .border_1()
             .border_color(alpha(tw::PURPLE_500, 0.35))
             .bg(rgb(0x111421))
-            .shadow_lg()
+            // 기존 `.autocomplete-menu` `0 12px 28px` 검정 .5
+            .shadow(vec![crate::theme::css_shadow(12., 28., 0., 0, 0.5)])
             .children(list.into_iter().enumerate().map(move |(i, value)| {
                 let on = active == Some(i);
                 div()
@@ -160,7 +161,18 @@ fn suggestions(
                     .text_size(px(13.))
                     .cursor_pointer()
                     .text_color(rgb(if on { tw::WHITE } else { tw::SLATE_300 }))
-                    .when(on, |d| d.bg(rgb(tw::VIOLET_600)))
+                    .when(on, |d| {
+                        // 기존 `.autocomplete-option.active`: 안쪽 1px 흰 테 .16
+                        d.bg(rgb(tw::VIOLET_600))
+                            .shadow(vec![crate::theme::css_inset(
+                                0.,
+                                0.,
+                                0.,
+                                1.,
+                                tw::WHITE,
+                                0.16,
+                            )])
+                    })
                     .when(!on, |d| {
                         d.hover(|s| s.bg(alpha(tw::PURPLE_500, 0.18)).text_color(rgb(tw::WHITE)))
                     })

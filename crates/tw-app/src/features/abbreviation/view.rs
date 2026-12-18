@@ -35,6 +35,14 @@ fn chips(view: &AbbreviationView, cx: &mut Cx) -> Div {
                 .when(active, |d| {
                     d.bg(rgb(tw::BLUE_600))
                         .border_color(rgb(tw::BLUE_400))
+                        // 기존 `.cat-chip.active` `0 4px 12px` 파랑 .2
+                        .shadow(vec![crate::theme::css_shadow(
+                            4.,
+                            12.,
+                            0.,
+                            tw::BLUE_600,
+                            0.2,
+                        )])
                         .text_color(rgb(tw::WHITE))
                 })
                 .when(!active, |d| {

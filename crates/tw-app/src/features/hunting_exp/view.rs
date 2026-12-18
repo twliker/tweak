@@ -676,9 +676,13 @@ fn dialog(view: &HuntingView, cx: &mut Cx) -> Option<impl IntoElement> {
             )
     } else if let Some(editing) = &view.editing {
         let doping = editing.kind == EditKind::Doping;
+        // 기존 `.modal-card`: p18, slate-400 .2 테두리, `0 24px 80px` 검정 .55
         card()
             .w(px(430.))
+            .p(px(18.))
             .bg(rgb(tw::DIARY_HEADER))
+            .border_color(alpha(0x94a3b8, 0.2))
+            .shadow(vec![crate::theme::css_shadow(24., 80., 0., 0, 0.55)])
             .child(heading(format!(
                 "{} · {}",
                 if editing.id.is_some() {

@@ -1186,6 +1186,51 @@ impl Render for SettingsView {
     }
 }
 
+/// 기존 `settings.html`에서 `.section-label`로 그린 소제목과 그 아이콘·색.
+/// 같은 이름의 설정 조각 제목은 이 모양으로 그린다 ([`section_title`]).
+const SECTION_LABELS: [(&str, &str, u32); 21] = {
+    use crate::theme::tw::{CYAN_400, INDIGO_400, ORANGE_400, PURPLE_400};
+    [
+        ("앱 안내 및 가이드", "circle-help", PURPLE_400),
+        ("사이드바 배치 설정", "layout", PURPLE_400),
+        ("게임 종료 리마인더", "message-square-warning", PURPLE_400),
+        ("사이드바 메뉴 관리", "list-checks", PURPLE_400),
+        ("숙제 체크리스트 효과음 볼륨", "square-check", CYAN_400),
+        ("계산기 및 일지 기록 효과음 볼륨", "calculator", ORANGE_400),
+        ("기능별 상세 설정", "link", PURPLE_400),
+        ("커스텀 알림음 관리", "music", PURPLE_400),
+        ("오버레이 HUD 컴포넌트 목록", "layout-grid", PURPLE_400),
+        ("기본 웹사이트 (Home URL)", "house", PURPLE_400),
+        ("오버레이 너비", "maximize", PURPLE_400),
+        ("오버레이 높이", "minimize", PURPLE_400),
+        ("채팅 로그 폴더 경로", "folder-search", INDIGO_400),
+        ("과거 채팅 로그 데이터 동기화", "refresh-cw", PURPLE_400),
+        ("오래된 채팅 로그 자동 삭제", "trash-2", INDIGO_400),
+        (
+            "인게임 채팅 오버레이 및 에타 연동",
+            "message-square",
+            INDIGO_400,
+        ),
+        ("득템 알림 및 모험일지 기록 키워드", "gem", INDIGO_400),
+        (
+            "인게임 외치기(Shout) 알림 키워드",
+            "message-square-more",
+            PURPLE_400,
+        ),
+        ("인게임 기믹 및 시스템 알림", "shield-alert", INDIGO_400),
+        ("도전과제 완료 알림 설정", "badge-check", INDIGO_400),
+        ("모험 일지 데이터 보관 설정", "book-heart", PURPLE_400),
+    ]
+};
+
+/// 설정 조각 제목: 기존이 `.section-label`이면 그 모양, 아니면 보통 제목.
+pub fn section_title(text: &'static str) -> gpui_kit::Div {
+    match SECTION_LABELS.iter().find(|(t, _, _)| *t == text) {
+        Some((_, icon, color)) => section_label(icon, *color, text),
+        None => crate::widgets::heading(text),
+    }
+}
+
 /// 기존 설정 카드의 `.section-label` (11px 굵은 slate-400 대문자, 앞에 색 아이콘)
 pub fn section_label(icon: &'static str, color: u32, text: &'static str) -> gpui_kit::Div {
     use gpui_kit::*;
