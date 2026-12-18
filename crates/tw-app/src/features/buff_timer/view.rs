@@ -13,7 +13,7 @@ use crate::features::buff_hud::{self, buff_image};
 use crate::features::field_rows as rows;
 use crate::recording::{self, BuffCommand};
 use crate::theme::{alpha, tw};
-use crate::widgets::{colored_switch, icon};
+use crate::widgets::{FocusLook, FocusLookExt as _, colored_switch, icon, note_focus};
 use crate::window_frame::{WindowHeader, framed, header_button, window_header};
 use crate::window_look::HOVER_CURSOR;
 
@@ -21,6 +21,7 @@ type Cx<'a> = Context<'a, BuffTimerView>;
 
 /// 이 창의 바탕·글자 색 (기존 `:root`)
 const TEXT: u32 = 0xede9fe;
+const SURFACE2: u32 = 0x1f1c38;
 const MUTED: u32 = 0xa89fc5;
 const ACCENT: u32 = tw::ORANGE_400;
 
@@ -302,8 +303,23 @@ fn warn_section(view: &BuffTimerView, cx: &mut Cx) -> Div {
                     .child(
                         div()
                             .id("warn-input")
-                            .w(px(80.))
-                            .child(Input::new(&view.warn_input).small())
+                            .w(px(70.))
+                            // 기존 `.add-input-row input` (+ `:focus` 주황 테두리·띠 2px)
+                            .child(
+                                Input::new(&view.warn_input)
+                                    .small()
+                                    .text_size(px(12.))
+                                    .rounded(px(6.))
+                                    .bg(rgb(SURFACE2))
+                                    .border_color(alpha(ACCENT, 0.1))
+                                    .text_color(rgb(TEXT))
+                                    .focus_look(
+                                        &view.warn_input,
+                                        FocusLook::border(rgb(ACCENT))
+                                            .ring(2., alpha(ACCENT, 0.25)),
+                                        cx,
+                                    ),
+                            )
                             .test_support(),
                     )
                     .child(
@@ -631,8 +647,19 @@ fn footer(view: &BuffTimerView, cx: &mut Cx) -> Div {
         .child("테스트 시간")
         .child(
             div()
-                .w(px(76.))
-                .child(Input::new(&view.test_input).small().text_size(px(12.))),
+                .w(px(70.))
+                // 기존 인라인 style: surface2 바탕, 주황 .1 테두리, 둥글기 4, 11px 700 가운데, 초점 모양 없음
+                .child(
+                    Input::new(&view.test_input)
+                        .small()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::BOLD)
+                        .rounded(px(4.))
+                        .bg(rgb(SURFACE2))
+                        .border_color(alpha(ACCENT, 0.1))
+                        .text_color(rgb(TEXT))
+                        .focus_bordered(false),
+                ),
         )
         .child("초")
         .child(div().flex_1())
@@ -668,6 +695,7 @@ pub fn render(
     window: &mut Window,
     cx: &mut Cx,
 ) -> impl IntoElement + use<> {
+    note_focus(window, cx);
     let lit = view.flash.lit(window);
     let body = div()
         .id("buff-timer")

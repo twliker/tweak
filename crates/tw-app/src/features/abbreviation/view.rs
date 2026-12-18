@@ -258,6 +258,12 @@ pub fn render(view: &mut AbbreviationView, focused: bool, cx: &mut Cx) -> impl I
                 } else {
                     alpha(tw::WHITE, 0.05)
                 })
+                // 기존 `:focus-within`의 `0 0 0 3px` 파랑 .1 띠
+                .when(focused, |i| {
+                    crate::widgets::FocusLook::border(rgb(tw::BLUE_500))
+                        .ring(3., alpha(tw::BLUE_500, 0.1))
+                        .apply(i)
+                })
                 .prefix(icon(
                     "search",
                     16.,

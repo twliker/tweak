@@ -1778,10 +1778,15 @@ mod hud_cards {
             let b = HudBoard::global(cx);
             assert_eq!(b.read(cx).error.as_deref(), Some(hud::NOT_RUNNING));
         });
-        // 시작하면 HUD를 모두 열고 도구 줄과 어둡게 덮기를 띄운다. 알림 위치 편집은 끝낸다.
+        // 알림 위치 편집 중에는 HUD 시작 단추가 꺼져 있다 (기존 `updatePositionEditControls`).
         game(cx, true);
         click(cx, handle, &["notif-start"]);
         assert!(editing(cx));
+        click(cx, handle, &["hud-start"]);
+        assert!(!cx.update(|cx| hud::editing(cx)));
+        click(cx, handle, &["notif-cancel"]);
+        assert!(!editing(cx));
+        // 시작하면 HUD를 모두 열고 도구 줄과 어둡게 덮기를 띄운다.
         click(cx, handle, &["hud-start"]);
         assert!(cx.update(|cx| hud::editing(cx)));
         assert!(!editing(cx));

@@ -230,17 +230,24 @@ fn field_group(
                         .flex_1()
                         .min_w_0()
                         .child(
-                            div()
-                                .h(px(40.))
-                                .px(px(12.))
-                                .flex()
-                                .items_center()
-                                .rounded(px(12.))
-                                .border_1()
-                                .border_color(alpha(tw::WHITE, 0.1))
-                                .bg(alpha(tw::BLACK, 0.4))
-                                .text_size(px(14.))
-                                .child(Input::new(input).appearance(false).px_0()),
+                            // 기존 `.nickname-input:focus`: #a855f7 테두리, 보라 .12 띠 3px
+                            crate::widgets::FocusLook::border(rgb(tw::PURPLE_500))
+                                .ring(3., alpha(tw::PURPLE_500, 0.12))
+                                .when_focused(
+                                    div()
+                                        .h(px(40.))
+                                        .px(px(12.))
+                                        .flex()
+                                        .items_center()
+                                        .rounded(px(12.))
+                                        .border_1()
+                                        .border_color(alpha(tw::WHITE, 0.1))
+                                        .bg(alpha(tw::BLACK, 0.4))
+                                        .text_size(px(14.))
+                                        .child(Input::new(input).appearance(false).px_0()),
+                                    input,
+                                    cx,
+                                ),
                         )
                         // 아래 말풍선 목록보다 위에 그리고 누르게 한다.
                         .children(
@@ -624,6 +631,7 @@ pub fn render(
     window: &mut Window,
     cx: &mut Cx,
 ) -> impl IntoElement + use<> {
+    crate::widgets::note_focus(window, cx);
     if view.grip.active() {
         window.request_animation_frame();
         use super::{HEIGHT_KEY, MAX_SIZE, MIN_SIZE, WIDTH_KEY};

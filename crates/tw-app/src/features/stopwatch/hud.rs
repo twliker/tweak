@@ -178,7 +178,15 @@ impl Render for StopwatchHudView {
                             .flex()
                             .items_center()
                             .gap(px(6.))
-                            .child(icon("timer", 14., INDIGO))
+                            // 기존 `.timer-hud-icon-wrap`: `timer-pulse-indigo` 2.5초 (가운데 .5)
+                            .child(icon("timer", 14., INDIGO).with_animation(
+                                "timer-pulse",
+                                Animation::new(std::time::Duration::from_millis(2500)).repeat(),
+                                |el, t| {
+                                    let wave = (1. - (t * std::f32::consts::TAU).cos()) / 2.;
+                                    el.opacity(1. - 0.5 * wave)
+                                },
+                            ))
                             .child(
                                 div()
                                     // 기존 `.timer-hud-title`: 10px·800

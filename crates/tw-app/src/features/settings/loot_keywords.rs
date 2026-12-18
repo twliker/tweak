@@ -12,7 +12,7 @@ use super::section_label;
 use crate::assets::asset_file;
 use crate::loot_items;
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, icon, note};
+use crate::widgets::{FocusLookExt as _, button, icon, note};
 
 pub struct LootKeywordsEditor {
     value: ProfileValue,
@@ -211,7 +211,8 @@ fn bulk_button(
 }
 
 impl Render for LootKeywordsEditor {
-    fn render(&mut self, _: &mut Window, cx: &mut Cx) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+        crate::widgets::note_focus(window, cx);
         let bulk = [
             (
                 "loot-restore",
@@ -317,7 +318,13 @@ impl Render for LootKeywordsEditor {
                                 .h(px(26.))
                                 .rounded(px(8.))
                                 .bg(alpha(tw::BLACK, 0.4))
-                                .border_color(alpha(tw::WHITE, 0.1)),
+                                .border_color(alpha(tw::WHITE, 0.1))
+                                // 기존 `focus:border-indigo-500/50`
+                                .focus_look(
+                                    &self.search,
+                                    crate::widgets::FocusLook::border(alpha(tw::INDIGO_500, 0.5)),
+                                    cx,
+                                ),
                         )
                         .into_any_element(),
                     left,

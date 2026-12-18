@@ -28,13 +28,20 @@ pub fn contents(el: Div, cx: &mut Context<SettingsView>) -> Div {
     let (text, color) = badge(board.read(cx));
     let editing = board.read(cx).edit.is_some();
     let error = board.read(cx).error.clone();
+    // 기존 `updatePositionEditControls`: 다른 쪽 위치 편집 중이면 시작·초기화 단추를 끈다
+    // (`button:disabled { opacity: .5 }`).
+    let other = crate::notification_edit::wanted(cx);
     let act = |id: &'static str,
                (name, label): (&'static str, &'static str),
                look: EditLook,
                work: fn(&mut EditBoard, &mut Context<EditBoard>)| {
         let board = board.clone();
+        let locked = other && (id.ends_with("-start") || id.ends_with("-reset"));
         edit_button(id, name, label, look)
-            .on_click(move |_, _, cx| board.update(cx, work))
+            .when(locked, |d| d.opacity(0.5))
+            .when(!locked, |d| {
+                d.on_click(move |_, _, cx| board.update(cx, work))
+            })
             .test_support()
     };
     el.child(

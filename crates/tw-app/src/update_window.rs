@@ -118,24 +118,56 @@ impl Render for SplashView {
             .border_1()
             .border_color(alpha(tw::PURPLE_500, 0.3))
             .bg(rgba(0x0f121ed9))
+            // 기존 `.floating`(3초 위아래 10px)과 오른쪽 아래 도는 `#spinnerBadge`
             .child(
                 div()
-                    .size(px(96.))
-                    .rounded(px(30.))
-                    .border_1()
-                    .border_color(alpha(tw::WHITE, 0.1))
-                    .bg(alpha(tw::WHITE, 0.05))
-                    .flex()
-                    .items_center()
-                    .justify_center()
+                    .relative()
                     .child(
-                        img(std::sync::Arc::new(Image::from_bytes(
-                            ImageFormat::Png,
-                            crate::tray::ICON_PNG.to_vec(),
-                        )))
-                        .size(px(68.))
-                        .aspect_square()
-                        .object_fit(ObjectFit::Contain),
+                        div()
+                            .size(px(96.))
+                            .rounded(px(30.))
+                            .border_1()
+                            .border_color(alpha(tw::WHITE, 0.1))
+                            .bg(alpha(tw::WHITE, 0.05))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                img(std::sync::Arc::new(Image::from_bytes(
+                                    ImageFormat::Png,
+                                    crate::tray::ICON_PNG.to_vec(),
+                                )))
+                                .size(px(68.))
+                                .aspect_square()
+                                .object_fit(ObjectFit::Contain),
+                            ),
+                    )
+                    .when(percent.is_none() && !store_actions, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .bottom(px(-4.))
+                                .right(px(-4.))
+                                .p(px(8.))
+                                .rounded(px(12.))
+                                .bg(alpha(0x131728, 0.9))
+                                .border_1()
+                                .border_color(alpha(tw::PURPLE_500, 0.4))
+                                .child(crate::widgets::spin_icon(
+                                    "splash-spin",
+                                    "loader-circle",
+                                    16.,
+                                    tw::PURPLE_400,
+                                )),
+                        )
+                    })
+                    .with_animation(
+                        "splash-float",
+                        Animation::new(std::time::Duration::from_secs(3)).repeat(),
+                        |el, t| {
+                            let wave = (1. - (t * std::f32::consts::TAU).cos()) / 2.;
+                            el.top(px(-10. * wave))
+                        },
                     ),
             )
             .child(
@@ -176,13 +208,39 @@ impl Render for SplashView {
                             .border_1()
                             .border_color(alpha(tw::WHITE, 0.05))
                             .overflow_hidden()
-                            .child(div().h_full().rounded_full().bg(rgb(tw::PURPLE_500)).map(
-                                |d| match percent {
-                                    Some(p) => d.w(relative(p as f32 / 100.)),
-                                    // 확인 중: 진행률을 모른다.
-                                    None => d.w(relative(0.45)).ml(relative(0.3)),
-                                },
-                            )),
+                            .relative()
+                            .child(match percent {
+                                Some(p) => div()
+                                    .h_full()
+                                    .rounded_full()
+                                    .bg(rgb(tw::PURPLE_500))
+                                    .w(relative(p as f32 / 100.))
+                                    .into_any_element(),
+                                // 확인 중: 기존 `loading-move` 1.8초 (너비 0→45%→0, 왼쪽 -10%→30%→110%)
+                                None => div()
+                                    .absolute()
+                                    .top_0()
+                                    .h_full()
+                                    .rounded_full()
+                                    .bg(rgb(tw::PURPLE_500))
+                                    .with_animation(
+                                        "splash-loading",
+                                        Animation::new(std::time::Duration::from_millis(1800))
+                                            .repeat(),
+                                        |el, t| {
+                                            let e = |x: f32| x * x * (3. - 2. * x);
+                                            let (w, l) = if t < 0.5 {
+                                                let k = e(t / 0.5);
+                                                (0.45 * k, -0.1 + 0.4 * k)
+                                            } else {
+                                                let k = e((t - 0.5) / 0.5);
+                                                (0.45 * (1. - k), 0.3 + 0.8 * k)
+                                            };
+                                            el.w(relative(w)).left(relative(l))
+                                        },
+                                    )
+                                    .into_any_element(),
+                            }),
                     )
                     .child(
                         div()

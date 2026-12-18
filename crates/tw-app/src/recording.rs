@@ -1178,6 +1178,8 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         crate::alert_toast::show(ToastRequest::message(text), cx);
     }
     for region in &ten_regions {
+        // 기존 `showAbandonedAlert`: 화면 가운데 호박색 빛이 0.9초 번쩍인다.
+        crate::effect_stage::trigger(tw_core::effects::EffectKind::AmberFlash, cx);
         // 데스크톱 알림 다음에 소리 (기존 순서).
         let (title, body) = crate::notify::abandoned_ten(region);
         crate::notify::show(title, &body, cx);

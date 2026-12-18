@@ -54,6 +54,9 @@ impl EffectOverlayView {
     }
 }
 
+/// 플래시 빛을 흉내 내는 겹친 타원 수
+const GLOW_LAYERS: usize = 16;
+
 fn hex(c: u32, a: f32) -> Hsla {
     let mut r = rgb(c);
     r.a = a;
@@ -124,6 +127,37 @@ fn sprite(s: Sprite, w: f32, h: f32) -> Option<AnyElement> {
                         .object_fit(ObjectFit::Contain),
                 )
                 .test_support()
+                .into_any_element()
+        }
+        Sprite::Glow {
+            color,
+            alpha,
+            opacity,
+        } => {
+            // GPUI에는 원형 그라데이션이 없어 가운데가 같은 겹친 타원으로 흉내 낸다.
+            // `ellipse at center`의 65% 지점 = 가로·세로 반지름 0.65 × (반 너비·반 높이 × √2).
+            let (rx, ry) = (
+                w / 2. * std::f32::consts::SQRT_2 * 0.65,
+                h / 2. * std::f32::consts::SQRT_2 * 0.65,
+            );
+            // 겹친 층이 모여 가운데가 `alpha`가 되도록 층마다 같은 옅은 색을 쓴다.
+            let layer = 1. - (1. - alpha).powf(1. / GLOW_LAYERS as f32);
+            div()
+                .absolute()
+                .inset_0()
+                .opacity(opacity)
+                .children((1..=GLOW_LAYERS).map(|k| {
+                    let f = k as f32 / GLOW_LAYERS as f32;
+                    let (ew, eh) = (rx * 2. * f, ry * 2. * f);
+                    div()
+                        .absolute()
+                        .left(px(w / 2. - ew / 2.))
+                        .top(px(h / 2. - eh / 2.))
+                        .w(px(ew))
+                        .h(px(eh))
+                        .rounded_full()
+                        .bg(hex(color, layer))
+                }))
                 .into_any_element()
         }
         Sprite::Jelly {

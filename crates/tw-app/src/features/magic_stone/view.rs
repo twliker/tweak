@@ -11,8 +11,8 @@ use crate::assets::asset_file;
 use crate::features::field_rows as rows;
 use crate::recording::{RecordingModel, now_ms};
 use crate::theme::{alpha, tw};
-use crate::widgets::FocusAccent as _;
 use crate::widgets::TipExt as _;
+use crate::widgets::{FocusAccent as _, FocusLookExt as _};
 use crate::widgets::{Select, button, card, icon, input_height, note, switch};
 use crate::window_frame::{WindowHeader, framed, header_button, window_header};
 
@@ -462,7 +462,15 @@ fn calculator(view: &MagicStoneView, cx: &mut Cx) -> Div {
                                 alpha(tw::ORANGE_500, 0.3)
                             } else {
                                 rgb(tw::SLATE_700)
-                            }),
+                            })
+                            // 기존 `.input-field:focus`: #f97316 테두리, slate-800 .8 바탕, 주황 .2 띠 2px
+                            .focus_look(
+                                &view.counts[i],
+                                crate::widgets::FocusLook::border(rgb(tw::ORANGE_500))
+                                    .bg(alpha(tw::SLATE_800, 0.8))
+                                    .ring(2., alpha(tw::ORANGE_500, 0.2)),
+                                cx,
+                            ),
                         38.,
                     )),
                 ),

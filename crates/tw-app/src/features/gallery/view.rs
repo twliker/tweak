@@ -105,10 +105,19 @@ fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> W
     window_header("bell", tw::PURPLE_500, tw::PURPLE_400, "갤러리 모니터")
         .badge(keyword_badge(badge, !view.keywords.is_empty()))
         .sub_element(
-            sub_text(status)
-                .id("conn-status")
-                .when(!connected, |d| d.text_color(rgb(tw::RED_500)))
-                .test_support(),
+            // 기존: 끊기면 `text-red-500 font-black animate-pulse`
+            crate::widgets::pulse(
+                sub_text(status)
+                    .id("conn-status")
+                    .when(!connected, |d| {
+                        d.text_color(rgb(tw::RED_500))
+                            .font_weight(FontWeight::BLACK)
+                    })
+                    .test_support(),
+                "conn-pulse",
+                !connected && !checking,
+                1.,
+            ),
         )
         .action(
             crate::widgets::tip(

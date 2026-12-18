@@ -9,8 +9,11 @@ use tw_core::tools::equipment_sim::{
 
 use super::{EquipmentSimView, Tab};
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, card, check_mark, icon, input_height, note, tool_input};
+use crate::widgets::{
+    FocusLook, FocusLookExt as _, Select, card, check_mark, icon, input_height, note, tool_input,
+};
 use crate::window_frame::window_header;
+use gpui_kit::component::input::InputState;
 
 type Cx<'a> = Context<'a, EquipmentSimView>;
 
@@ -118,20 +121,26 @@ fn badge(
 }
 
 /// 기존 `.field`: #090d18 바탕, 흰 .12 테두리, 둥글기 10, 흰 글
-fn sim_field(input: gpui_kit::component::input::Input) -> gpui_kit::component::input::Input {
-    input
+/// 기존 `.field` (+ `:focus`: #6366f1 테두리, 남색 .2 띠 2px)
+fn sim_field(state: &Entity<InputState>, cx: &App) -> gpui_kit::component::input::Input {
+    tool_input(state)
         .bg(rgb(0x090d18))
         .border_color(alpha(tw::WHITE, 0.12))
         .rounded(px(10.))
         .text_color(rgb(tw::WHITE))
+        .focus_look(
+            state,
+            FocusLook::border(rgb(tw::INDIGO_500)).ring(2., alpha(tw::INDIGO_500, 0.2)),
+            cx,
+        )
 }
 
-fn number_field(view: &EquipmentSimView, f: Field, label: String) -> Div {
-    aligned_field(view, f, label, true)
+fn number_field(view: &EquipmentSimView, f: Field, label: String, cx: &App) -> Div {
+    aligned_field(view, f, label, true, cx)
 }
 
 /// 기존: 단가 칸만 오른쪽 정렬(`text-right`), 횟수·축복치 칸은 왼쪽 정렬
-fn aligned_field(view: &EquipmentSimView, f: Field, label: String, right: bool) -> Div {
+fn aligned_field(view: &EquipmentSimView, f: Field, label: String, right: bool, cx: &App) -> Div {
     let enabled = view.forms.enabled(f);
     div()
         .flex_1()
@@ -142,7 +151,7 @@ fn aligned_field(view: &EquipmentSimView, f: Field, label: String, right: bool) 
         .when(!enabled, |d| d.opacity(0.5))
         .child(label_text(label))
         .child(
-            input_height(sim_field(tool_input(view.input(f))), 34.)
+            input_height(sim_field(view.input(f), cx), 34.)
                 .when(right, |i| i.text_right())
                 .disabled(!enabled),
         )
@@ -162,7 +171,13 @@ fn fee_label(f: Field, c: Currency) -> String {
 }
 
 /// 기존 `grid grid-cols-N gap-2.5`: 재화 고르기와 단가 칸이 같은 너비로 한 줄에 놓인다.
-fn fee_row(currency: Div, view: &EquipmentSimView, fields: &[Field], cur: Currency) -> Div {
+fn fee_row(
+    currency: Div,
+    view: &EquipmentSimView,
+    fields: &[Field],
+    cur: Currency,
+    cx: &App,
+) -> Div {
     div()
         .flex()
         .items_end()
@@ -171,7 +186,7 @@ fn fee_row(currency: Div, view: &EquipmentSimView, fields: &[Field], cur: Curren
         .children(
             fields
                 .iter()
-                .map(|&f| number_field(view, f, fee_label(f, cur)).min_w_0()),
+                .map(|&f| number_field(view, f, fee_label(f, cur), cx).min_w_0()),
         )
 }
 
@@ -457,6 +472,7 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 Field::Enhance(EnhancePrice::Scroll),
             ],
             e.currency,
+            cx,
         ));
     let mut result = card()
         .child(
@@ -552,10 +568,19 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                     )
                     .child(
                         cell(2).child(
+                            // 기존 `bg-slate-900 border-white/15 rounded text-xs text-amber-200 focus:border-amber-400`
                             input_height(tool_input(&view.stage_inputs[r.stage]), 26.)
                                 .w(px(96.))
                                 .text_size(px(12.))
                                 .rounded(px(4.))
+                                .bg(rgb(tw::SLATE_900))
+                                .border_color(alpha(tw::WHITE, 0.15))
+                                .text_color(rgb(tw::AMBER_200))
+                                .focus_look(
+                                    &view.stage_inputs[r.stage],
+                                    FocusLook::border(rgb(tw::AMBER_400)),
+                                    cx,
+                                )
                                 .text_right(),
                         ),
                     )
@@ -716,6 +741,7 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                                         Field::EnchantBlessing,
                                         Field::EnchantBlessing.label().into(),
                                         false,
+                                        cx,
                                     )
                                     .min_w_0(),
                                 )
@@ -725,6 +751,7 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                                         Field::EnchantTarget,
                                         Field::EnchantTarget.label().into(),
                                         false,
+                                        cx,
                                     )
                                     .min_w_0(),
                                 ),
@@ -754,6 +781,7 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 Field::Enchant(EnchantPrice::Enhance),
             ],
             c.currency,
+            cx,
         ));
     let result = card()
         .child(
@@ -862,6 +890,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                         Field::IncryptCurrent,
                         Field::IncryptCurrent.label().into(),
                         false,
+                        cx,
                     )
                     .min_w_0(),
                 )
@@ -871,6 +900,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                         Field::IncryptTarget,
                         Field::IncryptTarget.label().into(),
                         false,
+                        cx,
                     )
                     .min_w_0(),
                 )
@@ -892,9 +922,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                                 .child(
                                     div().flex_1().min_w_0().child(
                                         input_height(
-                                            sim_field(tool_input(
-                                                view.input(Field::IncryptProtect),
-                                            )),
+                                            sim_field(view.input(Field::IncryptProtect), cx),
                                             34.,
                                         )
                                         .disabled(!view.forms.enabled(Field::IncryptProtect)),
@@ -960,6 +988,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 Field::Incrypt(IncryptPrice::Equip),
             ],
             i.currency,
+            cx,
         ));
     // 기존 `grid grid-cols-3 gap-2`: 세 칸씩 같은 너비로 줄을 채운다.
     let cells: Vec<AnyElement> = res
@@ -1096,6 +1125,7 @@ pub fn render(
     _window: &mut Window,
     cx: &mut Cx,
 ) -> impl IntoElement + use<> {
+    crate::widgets::note_focus(_window, cx);
     let body = match view.tab {
         Tab::Enhance => enhance(view, cx),
         Tab::Enchant => enchant(view, cx),

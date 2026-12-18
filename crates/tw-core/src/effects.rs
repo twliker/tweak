@@ -36,7 +36,12 @@ pub const DIM_ALPHA: f32 = 0.55;
 pub enum EffectKind {
     Firework,
     JellyRain,
+    /// 어벤던로드 10회 화면 플래시 (기존 `.abandoned-flash`의 `ar-flash` 0.9초)
+    AmberFlash,
 }
+
+/// 어벤던로드 10회 플래시 길이 (ms)
+pub const FLASH_MS: f64 = 900.;
 
 /// 같은 씨앗이면 같은 수열 (xorshift)
 struct Rng(u64);
@@ -117,6 +122,12 @@ pub enum Sprite {
     },
     /// 가운데 감사 그림 (화면의 절반 안, 배율)
     Thanks { scale: f32, opacity: f32 },
+    /// 가운데서 퍼지는 빛 (기존 `radial-gradient(ellipse at center, 색 a 0%, transparent 65%)`)
+    Glow {
+        color: u32,
+        alpha: f32,
+        opacity: f32,
+    },
     /// 젤리삐 (크기 px, 돈 각도)
     Jelly {
         x: f32,
@@ -138,6 +149,12 @@ pub struct Frame {
 /// 강한 감속 (CSS cubic-bezier 감속 곡선 근사)
 fn ease_out(p: f64) -> f64 {
     1. - (1. - p.clamp(0., 1.)).powi(4)
+}
+
+/// CSS `ease-out` (cubic-bezier(0, 0, 0.58, 1)) 근사
+fn ease_out_css(p: f64) -> f64 {
+    let p = p.clamp(0., 1.);
+    1. - (1. - p).powf(1.7)
 }
 
 fn lerp(a: f64, b: f64, p: f64) -> f64 {
@@ -176,6 +193,11 @@ impl Scene {
                         delay: rng.range(0., 3000.),
                     })
                     .collect(),
+            },
+            EffectKind::AmberFlash => Self {
+                kind,
+                rockets: Vec::new(),
+                jellies: Vec::new(),
             },
         }
     }
@@ -256,6 +278,7 @@ impl Scene {
                 .iter()
                 .map(|j| j.delay + j.duration)
                 .fold(JELLY_DIM_MS, f64::max),
+            EffectKind::AmberFlash => FLASH_MS,
         }
     }
 
@@ -278,6 +301,7 @@ impl Scene {
         let dim_until = match self.kind {
             EffectKind::Firework => FIREWORK_DIM_MS,
             EffectKind::JellyRain => JELLY_DIM_MS,
+            EffectKind::AmberFlash => 0.,
         };
         let mut frame = Frame {
             dim: if t < dim_until { DIM_ALPHA } else { 0. },
@@ -336,6 +360,15 @@ impl Scene {
             frame.sprites.push(Sprite::Thanks {
                 scale: keyframes(p, &[(0., 0.6), (0.15, 1.), (0.8, 1.), (1., 0.85)]) as f32,
                 opacity: keyframes(p, &[(0., 0.), (0.15, 1.), (0.8, 1.), (1., 0.)]) as f32,
+            });
+        }
+        if self.kind == EffectKind::AmberFlash && t < FLASH_MS {
+            // `ar-flash`: 0% 투명 → 20% 보임 → 100% 투명 (ease-out)
+            let p = ease_out_css(t / FLASH_MS);
+            frame.sprites.push(Sprite::Glow {
+                color: 0xfbbf24,
+                alpha: 0.28,
+                opacity: keyframes(p, &[(0., 0.), (0.2, 1.), (1., 0.)]) as f32,
             });
         }
         for j in &self.jellies {
@@ -454,6 +487,31 @@ mod tests {
             assert!((2000. ..5000.).contains(&j.duration));
             assert!((0. ..3000.).contains(&j.delay));
         }
+    }
+
+    #[test]
+    fn amber_flash_fades_in_then_out() {
+        let s = Scene::new(EffectKind::AmberFlash, 1);
+        assert_eq!(s.duration(), FLASH_MS);
+        assert!(s.done(FLASH_MS));
+        let glow = |t: f64| match s.frame(t, 1000., 600.).sprites.as_slice() {
+            [
+                Sprite::Glow {
+                    color,
+                    alpha,
+                    opacity,
+                },
+            ] => {
+                assert_eq!((*color, *alpha), (0xfbbf24, 0.28));
+                *opacity
+            }
+            other => panic!("{other:?}"),
+        };
+        assert!(glow(0.) < 0.01);
+        assert!(glow(100.) > 0.9);
+        assert!(glow(850.) < 0.1);
+        assert_eq!(s.frame(10., 1000., 600.).dim, 0.);
+        assert!(s.frame(FLASH_MS, 1000., 600.).sprites.is_empty());
     }
 
     #[test]

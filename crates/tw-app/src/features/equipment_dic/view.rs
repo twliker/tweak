@@ -10,7 +10,7 @@ use tw_core::tools::equipment_dic::{self as core, DetailBody, Item, NO_STATS, Pa
 use super::EquipmentDicView;
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::FocusAccent as _;
+use crate::widgets::{FocusAccent as _, FocusLookExt as _};
 use crate::widgets::{dark_input, icon};
 use crate::window_frame::{WindowHeader, window_header};
 
@@ -429,10 +429,27 @@ fn left_pane(view: &EquipmentDicView, visible: Vec<usize>, cx: &mut Cx) -> Div {
         .border_r_1()
         .border_color(alpha(tw::WHITE, 0.08))
         .child(
+            // 기존 `.search-box-inner` (검정 .25, 흰 .05) → `:focus-within` 검정 .4, #f472b6, 분홍 .1 띠 3px
             dark_input(&view.search, 46.)
                 .text_size(px(14.))
-                .prefix(icon("search", 16., tw::PINK_400))
-                .focus_accent(&view.search, rgb(tw::PINK_400), cx),
+                .bg(alpha(tw::BLACK, 0.25))
+                .border_color(alpha(tw::WHITE, 0.05))
+                .prefix(icon(
+                    "search",
+                    16.,
+                    if crate::widgets::has_focus(&view.search, cx) {
+                        tw::PINK_400
+                    } else {
+                        tw::SLATE_500
+                    },
+                ))
+                .focus_look(
+                    &view.search,
+                    crate::widgets::FocusLook::border(rgb(tw::PINK_400))
+                        .bg(alpha(tw::BLACK, 0.4))
+                        .ring(3., alpha(tw::PINK_400, 0.1)),
+                    cx,
+                ),
         )
         .child(group_chips(view, cx))
         .children(sub_dropdown(view, cx))

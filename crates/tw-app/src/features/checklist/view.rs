@@ -1,6 +1,6 @@
 //! 숙제 체크리스트 창 그리기.
 
-use gpui_kit::component::input::Input;
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -11,7 +11,8 @@ use crate::icons::icon_path;
 use crate::recording::{RecordingModel, server_name};
 use crate::theme::{alpha, tw};
 use crate::widgets::{
-    DragRow, Select, TipExt as _, check_mark, dark_input, drag_handle_styled, drop_row,
+    DragRow, FocusLook, FocusLookExt as _, Select, TipExt as _, check_mark, dark_input,
+    drag_handle_styled, drop_row, input_height,
 };
 use crate::window_frame::{sub_text, window_header};
 
@@ -435,7 +436,22 @@ pub fn render(
         .children(columns)
         .child(body.test_support())
         .when(view.edit_mode && view.profile.is_some(), |d| {
-            d.child(add_form(view, window, cx))
+            // 기존 `.add-form-container.show`: 아래에서 0.25초 동안 올라온다 (`slideUp`, 감속).
+            d.child(
+                div()
+                    .flex_none()
+                    .relative()
+                    .child(add_form(view, window, cx))
+                    .with_animation(
+                        "add-form-slide",
+                        Animation::new(std::time::Duration::from_millis(250)),
+                        // 테스트는 시간이 흐르지 않으므로 처음부터 제자리에 둔다.
+                        |el, t| {
+                            let t = if cfg!(test) { 1. } else { t };
+                            el.top(px(320. * (1. - t).powi(3)))
+                        },
+                    ),
+            )
         });
     div()
         .size_full()
@@ -952,6 +968,28 @@ fn chip(id: impl Into<ElementId>, label: String, on: bool) -> Stateful<Div> {
         .child(label)
 }
 
+/// 기존 `.form-input`: 검정 .4 바탕, 흰 .1 테두리, 둥글기 10, 13px 600, 높이 42.
+/// `:focus`면 #a78bfa 테두리, 검정 .5 바탕, 보라 .2 띠 2px.
+fn form_input(state: &Entity<InputState>, cx: &App) -> Input {
+    input_height(
+        Input::new(state)
+            .text_size(px(13.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .rounded(px(10.))
+            .bg(alpha(tw::BLACK, 0.4))
+            .border_color(alpha(tw::WHITE, 0.1))
+            .text_color(rgb(tw::WHITE))
+            .focus_look(
+                state,
+                FocusLook::border(rgb(0xa78bfa))
+                    .bg(alpha(tw::BLACK, 0.5))
+                    .ring(2., alpha(0xa78bfa, 0.2)),
+                cx,
+            ),
+        42.,
+    )
+}
+
 fn add_form(
     view: &ChecklistView,
     _window: &mut Window,
@@ -1081,8 +1119,8 @@ fn add_form(
             div()
                 .flex()
                 .gap(px(8.))
-                .child(div().flex_1().child(Input::new(&view.name)))
-                .child(div().flex_1().child(Input::new(&view.category))),
+                .child(div().flex_1().child(form_input(&view.name, cx)))
+                .child(div().flex_1().child(form_input(&view.category, cx))),
         )
         .child(
             div()
@@ -1105,7 +1143,7 @@ fn add_form(
                             .text_color(rgb(tw::SLATE_400))
                             .child("주간 수행 횟수:"),
                     )
-                    .child(div().w(px(80.)).child(Input::new(&view.max_count))),
+                    .child(div().w(px(80.)).child(form_input(&view.max_count, cx))),
             )
         })
         .child(

@@ -207,29 +207,44 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .items_center()
                 .gap(px(12.))
                 .child(
+                    // 기존 `#status-icon-idle`(slate .1 바탕·.2 테두리, play)와
+                    // `#status-icon-running`(indigo .2·.4, 도는 loader-2, `status-pulse` 1.8초 깜빡임)
                     div()
                         .size(px(40.))
                         .flex()
                         .items_center()
                         .justify_center()
                         .rounded(px(12.))
-                        .bg(alpha(
+                        .border_1()
+                        .map(|d| {
                             if running {
-                                tw::INDIGO_500
+                                d.bg(alpha(tw::INDIGO_500, 0.2))
+                                    .border_color(alpha(tw::INDIGO_500, 0.4))
+                                    .child(crate::widgets::spin_icon(
+                                        "status-spin",
+                                        "loader-circle",
+                                        20.,
+                                        tw::INDIGO_400,
+                                    ))
                             } else {
-                                tw::SLATE_500
+                                d.bg(alpha(tw::SLATE_500, 0.1))
+                                    .border_color(alpha(tw::SLATE_500, 0.2))
+                                    .child(icon("play", 20., tw::SLATE_400))
+                            }
+                        })
+                        .with_animation(
+                            ("status-pulse", running as usize),
+                            Animation::new(std::time::Duration::from_millis(1800)).repeat(),
+                            move |d, t| {
+                                if running {
+                                    // 0%·100% .3, 50% 1 (ease-in-out)
+                                    let wave = (1. - (t * std::f32::consts::TAU).cos()) / 2.;
+                                    d.opacity(0.3 + 0.7 * wave)
+                                } else {
+                                    d
+                                }
                             },
-                            0.15,
-                        ))
-                        .child(icon(
-                            if running { "loader-circle" } else { "play" },
-                            20.,
-                            if running {
-                                tw::INDIGO_400
-                            } else {
-                                tw::SLATE_400
-                            },
-                        )),
+                        ),
                 )
                 .child(
                     div()
@@ -275,7 +290,8 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                 ))
                 .text_size(px(14.))
                 .font_weight(FontWeight::BLACK)
-                .when(waiting, |d| d.opacity(0.4))
+                // 기존 `#btn-toggle-timer:disabled { opacity: .5 }`
+                .when(waiting, |d| d.opacity(0.5))
                 .font_weight(FontWeight::BLACK)
                 .when(!waiting, |d| {
                     d.cursor_pointer().hover(move |s| s.bg(rgb(button_hover)))

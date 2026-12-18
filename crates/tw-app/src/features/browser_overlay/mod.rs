@@ -422,6 +422,7 @@ impl BrowserView {
 
 impl Render for BrowserView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::widgets::note_focus(window, cx);
         self.fit();
         if std::mem::take(&mut self.pending_address) {
             let url = self.url.clone();

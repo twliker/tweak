@@ -690,6 +690,7 @@ pub fn open_today_log(cx: &mut App) {
 
 impl Render for ChatOverlayView {
     fn render(&mut self, win: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::widgets::note_focus(win, cx);
         let window = self.window;
         let click_through = self.game.read(cx).click_through;
         // 마우스 통과를 바꾸면 제목줄·탭·손잡이가 0.25초 동안 나타나거나 사라진다.
@@ -816,6 +817,7 @@ impl Render for ChatOverlayView {
                 .border_b_1()
                 .border_color(rgba(0xffffff, 0.08))
                 .child(div().flex_1().min_w_0().child({
+                    use crate::widgets::FocusLookExt as _;
                     use gpui_kit::component::Sizable as _;
                     gpui_kit::component::input::Input::new(&self.search_input)
                         .small()
@@ -825,6 +827,13 @@ impl Render for ChatOverlayView {
                         .bg(rgba(0x000000, 0.35))
                         .border_color(rgba(0xffffff, 0.12))
                         .cleanable(true)
+                        // 기존 `.search-input:focus`: #38bdf8 테두리, 검정 .55 바탕
+                        .focus_look(
+                            &self.search_input,
+                            crate::widgets::FocusLook::border(rgb(0x38bdf8))
+                                .bg(rgba(0x000000, 0.55)),
+                            cx,
+                        )
                 }))
                 .child(icon_action(
                     "search-run",

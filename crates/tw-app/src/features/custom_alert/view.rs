@@ -369,7 +369,12 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
             )
             .child(div().flex().gap(px(16.)).child(when_input).child(column(
                 field_label("message-square", "알림 메시지"),
-                input_box(&view.message_input),
+                // 기존 `focus:border-pink-500/40`
+                crate::widgets::FocusLook::border(alpha(tw::PINK_500, 0.4)).when_focused(
+                    input_box(&view.message_input),
+                    &view.message_input,
+                    cx,
+                ),
             )))
             .child(column(
                 field_label("bell-ring", "알림 시점 (중복 선택 가능)"),
@@ -598,7 +603,13 @@ fn empty() -> impl IntoElement + use<> {
         .items_center()
         .gap(px(12.))
         .py(px(80.))
-        .child(icon("clock", 48., tw::SLATE_700))
+        // 기존 `w-12 h-12 opacity-30 animate-pulse text-slate-400`
+        .child(crate::widgets::pulse(
+            icon("clock", 48., tw::SLATE_400),
+            "empty-pulse",
+            true,
+            0.3,
+        ))
         .child(
             div()
                 .text_size(px(12.))
@@ -676,7 +687,12 @@ fn confirm(cx: &mut Cx) -> impl IntoElement + use<> {
         .test_support()
 }
 
-pub fn render(view: &mut CustomAlertView, _: &mut Window, cx: &mut Cx) -> impl IntoElement + use<> {
+pub fn render(
+    view: &mut CustomAlertView,
+    window: &mut Window,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    crate::widgets::note_focus(window, cx);
     let alerts = view.alerts.clone();
     let list = div()
         .id("alert-list")

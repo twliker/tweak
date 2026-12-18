@@ -116,7 +116,12 @@ impl Render for HistorySyncCard {
             .text_color(rgb(tw::WHITE));
         let action = if running {
             sync.opacity(0.5)
-                .child(icon("loader", 16., tw::WHITE))
+                .child(crate::widgets::spin_icon(
+                    "history-sync-spin",
+                    "loader",
+                    16.,
+                    tw::WHITE,
+                ))
                 .child("동기화 중...")
         } else {
             sync.cursor_pointer()

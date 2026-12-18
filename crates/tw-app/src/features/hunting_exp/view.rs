@@ -1,6 +1,6 @@
 //! 사냥 도핑 & 예상 경험치 창 그리기.
 
-use gpui_kit::component::input::Input;
+use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::hunting_exp::{self, EDITABLE_PERCENT_ID};
@@ -10,8 +10,8 @@ use super::{Confirm, EditKind, HuntingView};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{
-    Select, TipExt as _, button, card, colored_switch, heading, icon, input_height, note,
-    tool_input,
+    FocusLook, FocusLookExt as _, Select, TipExt as _, button, card, colored_switch, heading, icon,
+    input_height, note, tool_input,
 };
 use crate::window_frame::{framed, window_header};
 
@@ -54,8 +54,15 @@ fn soft_btn(id: impl Into<ElementId>, accent: bool) -> Stateful<Div> {
 }
 
 /// 기존 `.icon-btn`: 38px, slate-700 .35 바탕·slate-400 그림 → hover slate-600 .55·흰 그림.
-fn icon_btn(id: &'static str, name: &'static str, tip: &'static str) -> Stateful<Div> {
+/// 꺼지면(`:disabled`) .25로 흐리고 올림 모양이 없다.
+fn icon_btn(
+    id: &'static str,
+    name: &'static str,
+    tip: &'static str,
+    enabled: bool,
+) -> Stateful<Div> {
     let group = SharedString::from(format!("{id}-g"));
+    let glyph = icon(name, 16., tw::SLATE_400);
     div()
         .id(id)
         .group(group.clone())
@@ -68,10 +75,33 @@ fn icon_btn(id: &'static str, name: &'static str, tip: &'static str) -> Stateful
         .border_1()
         .border_color(alpha(tw::SLATE_400, 0.16))
         .bg(alpha(tw::SLATE_700, 0.35))
-        .cursor_pointer()
-        .hover(|s| s.bg(alpha(tw::SLATE_600, 0.55)))
-        .child(icon(name, 16., tw::SLATE_400).group_hover(group, |s| s.text_color(rgb(tw::WHITE))))
+        .when(!enabled, |d| d.opacity(0.25))
+        .when(enabled, |d| {
+            d.cursor_pointer()
+                .hover(|s| s.bg(alpha(tw::SLATE_600, 0.55)))
+        })
+        .child(if enabled {
+            glyph.group_hover(group, |s| s.text_color(rgb(tw::WHITE)))
+        } else {
+            glyph
+        })
         .tip(tip)
+}
+
+/// 기존 `.field`: slate-500 .42 테두리, slate-900 .72 바탕, #f8fafc, 둥글기 10.
+/// `:focus`면 청록 .7 테두리와 .1 띠 3px.
+fn hunt_field(state: &Entity<InputState>, cx: &App) -> Input {
+    tool_input(state)
+        .font_weight(FontWeight::NORMAL)
+        .rounded(px(10.))
+        .bg(alpha(tw::SLATE_900, 0.72))
+        .border_color(alpha(tw::SLATE_500, 0.42))
+        .text_color(rgb(0xf8fafc))
+        .focus_look(
+            state,
+            FocusLook::border(alpha(0x2dd4bf, 0.7)).ring(3., alpha(0x14b8a6, 0.1)),
+            cx,
+        )
 }
 
 /// 입력 칸 이름 (`.field-label`)
@@ -162,8 +192,10 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                 .border_1()
                 .map(|d| {
                     if crate::widgets::has_focus(&view.siokan, cx) {
-                        d.border_color(alpha(tw::TEAL_400, 0.8))
+                        FocusLook::border(alpha(tw::TEAL_400, 0.8))
                             .bg(alpha(0x0d9488, 0.15))
+                            .ring(2., alpha(0x14b8a6, 0.2))
+                            .apply(d)
                     } else {
                         d.border_color(alpha(tw::TEAL_400, 0.35))
                             .bg(alpha(tw::SLATE_900, 0.85))
@@ -392,8 +424,8 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                         .gap(px(6.))
                         .child(
                             div().flex_1().child(
-                                input_height(tool_input(&view.search), 38.)
-                                    .rounded(px(10.))
+                                input_height(hunt_field(&view.search, cx), 38.)
+                                    .text_size(px(12.))
                                     .prefix(icon("search", 14., tw::SLATE_500)),
                             ),
                         )
@@ -455,30 +487,33 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
         .gap(px(6.))
         .child(grounds)
         .child(
-            icon_btn("add-ground", "plus", "사냥터 추가")
+            icon_btn("add-ground", "plus", "사냥터 추가", true)
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.open_editor(EditKind::Ground, None, window, cx)
                 }))
                 .test_support(),
         );
-    if let Some(id) = edit_id {
-        let delete = id.clone();
-        tools = tools
-            .child(
-                icon_btn("edit-ground", "pencil", "사냥터 수정")
-                    .on_click(cx.listener(move |this, _, window, cx| {
+    // 기존: 고른 사냥터가 없으면 수정·삭제 단추를 끈다 (`.icon-btn:disabled { opacity: .25 }`).
+    let (edit, delete) = (edit_id.clone(), edit_id);
+    tools = tools
+        .child(
+            icon_btn("edit-ground", "pencil", "사냥터 수정", edit.is_some())
+                .when_some(edit, |d, id| {
+                    d.on_click(cx.listener(move |this, _, window, cx| {
                         this.open_editor(EditKind::Ground, Some(id.clone()), window, cx)
                     }))
-                    .test_support(),
-            )
-            .child(
-                icon_btn("delete-ground", "trash-2", "사냥터 삭제")
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.ask(Confirm::DeleteGround(delete.clone()), cx)
+                })
+                .test_support(),
+        )
+        .child(
+            icon_btn("delete-ground", "trash-2", "사냥터 삭제", delete.is_some())
+                .when_some(delete, |d, id| {
+                    d.on_click(cx.listener(move |this, _, _, cx| {
+                        this.ask(Confirm::DeleteGround(id.clone()), cx)
                     }))
-                    .test_support(),
-            );
-    }
+                })
+                .test_support(),
+        );
     card()
         .gap(px(7.))
         .child(
@@ -526,8 +561,8 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
         )
         .child(field_label("시간당 처치 수").mt(px(10.)))
         .child(
-            input_height(tool_input(&view.kills), 42.)
-                .rounded(px(10.))
+            input_height(hunt_field(&view.kills, cx), 42.)
+                .text_size(px(14.))
                 .font_family(MONO),
         )
         .child(
@@ -735,18 +770,18 @@ fn dialog(view: &HuntingView, cx: &mut Cx) -> Option<impl IntoElement> {
                 if doping { "도핑" } else { "사냥터" }
             )))
             .child(note("이름"))
-            .child(input_height(tool_input(&view.inputs.name), 40.))
+            .child(input_height(hunt_field(&view.inputs.name, cx), 40.))
             .child(note(if doping {
                 "경험치 증가율 (%)"
             } else {
                 "몬스터 기본 경험치"
             }))
-            .child(input_height(tool_input(&view.inputs.value), 40.))
+            .child(input_height(hunt_field(&view.inputs.value, cx), 40.))
             .when(doping, |c| {
                 c.child(note("지속시간"))
-                    .child(input_height(tool_input(&view.inputs.duration), 40.))
+                    .child(input_height(hunt_field(&view.inputs.duration, cx), 40.))
                     .child(note("메모"))
-                    .child(input_height(tool_input(&view.inputs.note), 40.))
+                    .child(input_height(hunt_field(&view.inputs.note, cx), 40.))
             })
             .when_some(view.message.clone(), |c, (text, _)| {
                 c.child(note(text).text_color(rgb(tw::RED_400)))

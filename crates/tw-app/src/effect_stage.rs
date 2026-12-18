@@ -47,13 +47,19 @@ pub fn trigger(kind: EffectKind, cx: &mut App) -> bool {
     if crate::all_windows::hidden(cx) {
         return false;
     }
-    crate::analytics::event(
-        match kind {
-            EffectKind::Firework => "trigger_firework_global",
-            EffectKind::JellyRain => "trigger_jellyppy_rain_global",
-        },
-        cx,
-    );
+    let event = match kind {
+        EffectKind::Firework => Some("trigger_firework_global"),
+        EffectKind::JellyRain => Some("trigger_jellyppy_rain_global"),
+        // 어벤던로드 플래시는 사용 통계를 남기지 않는다 (기존과 같음).
+        EffectKind::AmberFlash => None,
+    };
+    if kind == EffectKind::AmberFlash && wanted(cx) {
+        // 폭죽·젤리삐가 도는 중이면 끊지 않는다.
+        return false;
+    }
+    if let Some(event) = event {
+        crate::analytics::event(event, cx);
+    }
     let seed = crate::recording::now_ms() as u64;
     stage(cx).update(cx, |s, cx| {
         s.scene = Some((Scene::new(kind, seed), Instant::now()));

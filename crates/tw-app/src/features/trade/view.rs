@@ -44,7 +44,8 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                 .tip("클릭하여 서버 설정 열기")
                 .test_support(),
         )
-        .child(
+        // 기존: 끊기면 `text-red-500 font-black animate-pulse`
+        .child(crate::widgets::pulse(
             div()
                 .id("conn-status")
                 .text_color(rgb(if connected {
@@ -52,6 +53,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                 } else {
                     tw::RED_500
                 }))
+                .when(!connected && !busy, |d| d.font_weight(FontWeight::BLACK))
                 .child(if busy {
                     "CHECKING..."
                 } else if connected {
@@ -60,7 +62,10 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                     "DISCONNECTED"
                 })
                 .test_support(),
-        );
+            "conn-pulse",
+            !connected && !busy,
+            1.,
+        ));
     window_header(
         "store",
         tw::EMERALD_500,

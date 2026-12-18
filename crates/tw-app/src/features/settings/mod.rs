@@ -1182,6 +1182,7 @@ impl DraftHolder for SettingsView {
 
 impl Render for SettingsView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::widgets::note_focus(window, cx);
         view::render(self, window, cx)
     }
 }

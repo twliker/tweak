@@ -111,9 +111,15 @@ fn page_header(view: &SettingsView, cx: &mut Cx) -> Div {
 }
 
 /// 쪽의 조각 하나를 그린다.
-fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<AnyElement> {
-    let flash = lit && block.section().is_some() && view.flash_section == block.section();
-    let paint = |el: Div| crate::highlight::paint(el, flash, tw::VIOLET_500);
+fn block(
+    view: &SettingsView,
+    block: &Block,
+    pulse: Option<f32>,
+    cx: &mut Cx,
+) -> Option<AnyElement> {
+    let flash = block.section().is_some() && view.flash_section == block.section();
+    // 기존 `highlightSettingsTarget`의 `.highlight-pulse-effect`
+    let paint = |el: Div| crate::highlight::pulse_paint(el, pulse.filter(|_| flash));
     let card_block = match block {
         Block::Fields(section) => {
             // 조각이 하나뿐이고 제목이 쪽 제목과 같은 말이면 생략한다.
@@ -219,7 +225,7 @@ fn chat_apply(cx: &mut Cx) -> impl IntoElement {
 }
 
 pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
-    let lit = view.flash.lit(window);
+    let lit = view.flash.pulse(window);
     if !view.flash.active() {
         view.flash_section = None;
     }
@@ -238,7 +244,18 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
         .blocks
         .iter()
         .filter_map(|b| block(view, b, lit, cx))
-        .map(|el| div().flex_none().child(el))
+        .enumerate()
+        .map(|(i, el)| {
+            // 기존 `.sub-tab-content.active`: 쪽을 바꾸면 0.3초 동안 4px 아래에서 떠오르며 나타난다.
+            div().flex_none().relative().child(el).with_animation(
+                SharedString::from(format!("page-fade-{}-{i}", page.id)),
+                Animation::new(std::time::Duration::from_millis(300)),
+                |el, t| {
+                    let e = 1. - (1. - t).powi(2);
+                    el.opacity(e).top(px(4. * (1. - e)))
+                },
+            )
+        })
         .collect();
     let body = div()
         .id("settings-body")
@@ -1386,7 +1403,7 @@ fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
                     div()
                         .relative()
                         .flex_none()
-                        .child(
+                        .child(crate::widgets::pulse(
                             div()
                                 .id(SharedString::from(format!("change-{}", action.key())))
                                 .w(px(192.))
@@ -1399,6 +1416,12 @@ fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
                                     rgb(tw::PURPLE_500)
                                 } else {
                                     alpha(tw::WHITE, 0.1)
+                                })
+                                // 기존 입력 대기: `animate-pulse !border-purple-500 ring-2 ring-purple-500/20`
+                                .when(capturing, |d| {
+                                    crate::widgets::FocusLook::border(rgb(tw::PURPLE_500))
+                                        .ring(2., alpha(tw::PURPLE_500, 0.2))
+                                        .apply(d)
                                 })
                                 .cursor_pointer()
                                 .flex()
@@ -1418,7 +1441,10 @@ fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
                                     this.start_capture(action, window, cx)
                                 }))
                                 .test_support(),
-                        )
+                            SharedString::from(format!("capture-pulse-{}", action.key())),
+                            capturing,
+                            1.,
+                        ))
                         .child(
                             div()
                                 .id(SharedString::from(format!("reset-{}", action.key())))
@@ -1869,7 +1895,7 @@ fn version_card(cx: &mut Context<SettingsView>) -> Div {
             } else {
                 (tw::PURPLE_600, tw::PURPLE_500)
             };
-            div()
+            let button = div()
                 .id(id)
                 .flex_none()
                 .px(px(24.))
@@ -1898,7 +1924,20 @@ fn version_card(cx: &mut Context<SettingsView>) -> Div {
                         }))
                 })
                 .child(label)
-                .test_support()
+                .test_support();
+            // 기존 다운로드 단추는 `animate-bounce`(1초마다 높이의 25% 튀어 오름)
+            if id == "update-download" && live {
+                div()
+                    .relative()
+                    .child(button.with_animation(
+                        "update-bounce",
+                        Animation::new(std::time::Duration::from_secs(1)).repeat(),
+                        |el, t| el.relative().top(px(-10. * bounce_lift(t))),
+                    ))
+                    .into_any_element()
+            } else {
+                button.into_any_element()
+            }
         });
     let header = div()
         .flex()
@@ -2320,4 +2359,16 @@ fn restore_caution() -> StyledText {
             ..Default::default()
         },
     )])
+}
+
+/// Tailwind `bounce`의 높이 비율 (0 = 제자리, 1 = 가장 높이): 0%·100% 위, 50% 아래.
+/// 내려올 때 ease-in, 올라갈 때 ease-out.
+fn bounce_lift(t: f32) -> f32 {
+    if t < 0.5 {
+        let p = t / 0.5;
+        1. - p * p * p
+    } else {
+        let q = (t - 0.5) / 0.5;
+        1. - (1. - q).powi(3)
+    }
 }

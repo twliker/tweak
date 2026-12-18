@@ -791,6 +791,7 @@ impl ProfileDraft for ChecklistView {
 
 impl Render for ChecklistView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::widgets::note_focus(window, cx);
         if self.collapse.collapsed {
             return view::collapsed(self, cx);
         }

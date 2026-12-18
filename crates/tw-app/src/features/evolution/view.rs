@@ -11,7 +11,10 @@ use tw_core::xp_display::js_locale_digits;
 use super::{Confirm, EclipseField, EvolutionView, input_number};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::{Select, button, card, check_mark, icon, input_height, note, tool_input};
+use crate::widgets::{
+    FocusLook, FocusLookExt as _, Select, button, card, check_mark, icon, input_height, note,
+    tool_input,
+};
 use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, EvolutionView>;
@@ -263,7 +266,7 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .w(px(105.))
-                        .child(input_height(tool_input(price_state), 38.).disabled(by_elso)),
+                        .child(input_height(evo_input(price_state, cx), 38.).disabled(by_elso)),
                 )
                 .child(
                     div()
@@ -329,14 +332,30 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
         .child(list)
 }
 
+/// 기존 `.number-input`·`.text-input`: #334155 테두리, #0f172a 바탕, #d9f99d 13px 800, 둥글기 8.
+/// `:focus`면 라임 .55 테두리와 .08 띠 2px.
+fn evo_input(state: &Entity<InputState>, cx: &App) -> gpui_kit::component::input::Input {
+    tool_input(state)
+        .font_weight(FontWeight::EXTRA_BOLD)
+        .bg(rgb(tw::SLATE_900))
+        .border_color(rgb(tw::SLATE_700))
+        .text_color(rgb(0xd9f99d))
+        .focus_look(
+            state,
+            FocusLook::border(alpha(0xa3e635, 0.55)).ring(2., alpha(0x84cc16, 0.08)),
+            cx,
+        )
+}
+
 fn field(
     id: &'static str,
     label: &'static str,
     hint: &'static str,
     inputs: Vec<&Entity<InputState>>,
     seed: f64,
+    cx: &App,
 ) -> Div {
-    field_with_image(id, label, None, hint, inputs, seed)
+    field_with_image(id, label, None, hint, inputs, seed, cx)
 }
 
 /// 제목 앞에 재료 그림이 붙는 입력 칸 (기존 `.eclipse-field-title`)
@@ -347,10 +366,11 @@ fn field_with_image(
     hint: &'static str,
     inputs: Vec<&Entity<InputState>>,
     seed: f64,
+    cx: &App,
 ) -> Div {
     let mut row = div().flex().gap(px(6.));
     for state in inputs {
-        row = row.child(div().flex_1().child(tool_input(state)));
+        row = row.child(div().flex_1().child(evo_input(state, cx)));
     }
     div()
         .flex()
@@ -417,6 +437,7 @@ fn extras(view: &EvolutionView, cx: &App) -> Div {
             input("enchantScrollUnitPriceMan"),
         ],
         scroll,
+        cx,
     ));
     for (key, label) in [
         ("enchantAttemptCostMan", "인챈트 시도 비용"),
@@ -426,7 +447,7 @@ fn extras(view: &EvolutionView, cx: &App) -> Div {
         ("attributeGrantCostMan", "속성 부여 비용"),
         ("enhancementCostMan", "강화 비용"),
     ] {
-        grid = grid.child(field(key, label, "총액", vec![input(key)], man(key)));
+        grid = grid.child(field(key, label, "총액", vec![input(key)], man(key), cx));
     }
     evo_card()
         .child(section_title(
@@ -719,6 +740,7 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
                         "총액",
                         vec![input(EclipseField::BaseCost)],
                         man(EclipseField::BaseCost),
+                        cx,
                     ))
                 }),
         )
@@ -737,6 +759,7 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
                         "총액",
                         vec![input(EclipseField::MoonMineral)],
                         man(EclipseField::MoonMineral),
+                        cx,
                     ))
                     .child(field_with_image(
                         "runeStone",
@@ -745,6 +768,7 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
                         "총액",
                         vec![input(EclipseField::RuneStone)],
                         man(EclipseField::RuneStone),
+                        cx,
                     ))
                     // 기존 `.fixed-cost`
                     .child(
@@ -785,6 +809,7 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
                 "총액",
                 vec![input(EclipseField::ProxyFee)],
                 man(EclipseField::ProxyFee),
+                cx,
             ))
         })
         .test_support()
@@ -927,7 +952,7 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .child(
                     div()
                         .flex_1()
-                        .child(input_height(tool_input(&view.title), 38.)),
+                        .child(input_height(evo_input(&view.title, cx), 38.)),
                 )
                 .when(view.editing.is_some(), |d| {
                     d.child(
@@ -1266,6 +1291,7 @@ fn dialog(view: &EvolutionView, cx: &mut Cx) -> Option<impl IntoElement + use<>>
 }
 
 pub fn render(view: &mut EvolutionView, _window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+    crate::widgets::note_focus(_window, cx);
     let scroll = div()
         .id("evolution-main")
         .flex_1()

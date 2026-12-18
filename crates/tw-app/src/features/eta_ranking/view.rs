@@ -43,11 +43,8 @@ fn header(view: &EtaRankingView, cx: &mut Cx) -> WindowHeader {
             crate::widgets::tip(
                 header_button(
                     "refresh",
-                    if view.board.loading {
-                        "loader-circle"
-                    } else {
-                        "refresh-cw"
-                    },
+                    // 기존 새로고침 단추는 그림이 바뀌지 않는다 (도는 그림은 검색 단추에).
+                    "refresh-cw",
                     16.,
                     tw::SLATE_400,
                 ),
@@ -136,7 +133,19 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .cursor_pointer()
         .hover(|s| s.bg(rgb(0xeab308)))
         .on_click(cx.listener(|this, _, window, cx| this.search(window, cx)))
-        .child("검색")
+        // 기존 `fetchRanking`: 조회 중에는 글 대신 도는 loader-2
+        .map(|d| {
+            if view.board.loading {
+                d.child(crate::widgets::spin_icon(
+                    "search-spin",
+                    "loader-circle",
+                    16.,
+                    tw::WHITE,
+                ))
+            } else {
+                d.child("검색")
+            }
+        })
         .test_support();
     div()
         .flex()

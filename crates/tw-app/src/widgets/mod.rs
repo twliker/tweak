@@ -46,6 +46,39 @@ pub fn icon(name: &str, size: f32, color: u32) -> Svg {
         .text_color(rgb(color))
 }
 
+/// 숨 쉬듯 흐려졌다 돌아온다 (기존 Tailwind `animate-pulse`: 2초, 가운데 불투명도 .5배).
+/// `on`이 아니면 그대로 그린다. `base`는 원래 불투명도.
+pub fn pulse<E: IntoElement + Styled + 'static>(
+    el: E,
+    id: impl Into<ElementId>,
+    on: bool,
+    base: f32,
+) -> AnimationElement<E> {
+    el.with_animation(
+        id,
+        Animation::new(std::time::Duration::from_secs(2)).repeat(),
+        move |el, t| {
+            if on {
+                let wave = (1. - (t * std::f32::consts::TAU).cos()) / 2.;
+                el.opacity(base * (1. - 0.5 * wave))
+            } else {
+                el.opacity(base)
+            }
+        },
+    )
+}
+
+/// 도는 아이콘 (기존 Tailwind `animate-spin`: 1초에 한 바퀴).
+pub fn spin_icon(id: impl Into<ElementId>, name: &str, size: f32, color: u32) -> AnyElement {
+    icon(name, size, color)
+        .with_animation(
+            id,
+            Animation::new(std::time::Duration::from_secs(1)).repeat(),
+            |el, t| el.with_transformation(Transformation::rotate(percentage(t))),
+        )
+        .into_any_element()
+}
+
 pub fn button(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -412,6 +445,113 @@ pub trait FocusAccent {
         color: impl Into<gpui_kit::Hsla>,
         cx: &gpui_kit::App,
     ) -> Self;
+}
+
+/// 초점을 가진 입력 칸 모양 (기존 창 CSS `:focus` 규칙): 테두리 색, 바깥 빛(`box-shadow: 0 0 0 N색`), 바탕.
+#[derive(Clone, Copy)]
+pub struct FocusLook {
+    pub border: gpui_kit::Hsla,
+    /// 바깥으로 번지는 띠 (두께 px, 색)
+    pub ring: Option<(f32, gpui_kit::Hsla)>,
+    /// 0 0 N 퍼지는 빛 (흐림 px, 색) — 기존 `0 0 15px …`
+    pub glow: Option<(f32, gpui_kit::Hsla)>,
+    pub bg: Option<gpui_kit::Hsla>,
+}
+
+impl FocusLook {
+    pub fn border(color: impl Into<gpui_kit::Hsla>) -> Self {
+        Self {
+            border: color.into(),
+            ring: None,
+            glow: None,
+            bg: None,
+        }
+    }
+
+    pub fn ring(mut self, width: f32, color: impl Into<gpui_kit::Hsla>) -> Self {
+        self.ring = Some((width, color.into()));
+        self
+    }
+
+    pub fn glow(mut self, blur: f32, color: impl Into<gpui_kit::Hsla>) -> Self {
+        self.glow = Some((blur, color.into()));
+        self
+    }
+
+    pub fn bg(mut self, color: impl Into<gpui_kit::Hsla>) -> Self {
+        self.bg = Some(color.into());
+        self
+    }
+
+    /// 칸을 감싼 틀(`appearance(false)` 입력 칸의 바깥)에, 칸이 초점을 가졌을 때만 입힌다.
+    pub fn when_focused<E: Styled>(
+        self,
+        el: E,
+        state: &gpui_kit::Entity<gpui_kit::component::input::InputState>,
+        cx: &gpui_kit::App,
+    ) -> E {
+        if has_focus(state, cx) {
+            self.apply(el)
+        } else {
+            el
+        }
+    }
+
+    /// 칸(또는 칸을 감싼 틀)에 이 모양을 입힌다.
+    pub fn apply<E: Styled>(self, el: E) -> E {
+        let mut shadows = Vec::new();
+        if let Some((w, c)) = self.ring {
+            shadows.push(BoxShadow {
+                color: c,
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(w),
+                inset: false,
+            });
+        }
+        if let Some((b, c)) = self.glow {
+            shadows.push(BoxShadow {
+                color: c,
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(b),
+                spread_radius: px(0.),
+                inset: false,
+            });
+        }
+        let el = el.border_color(self.border);
+        let el = match self.bg {
+            Some(bg) => el.bg(bg),
+            None => el,
+        };
+        if shadows.is_empty() {
+            el
+        } else {
+            el.shadow(shadows)
+        }
+    }
+}
+
+/// 입력 칸에 초점 모양 [`FocusLook`]을 붙인다 ([`note_focus`] 뒤에 부른다).
+pub trait FocusLookExt {
+    fn focus_look(
+        self,
+        state: &gpui_kit::Entity<gpui_kit::component::input::InputState>,
+        look: FocusLook,
+        cx: &gpui_kit::App,
+    ) -> Self;
+}
+
+impl FocusLookExt for gpui_kit::component::input::Input {
+    fn focus_look(
+        self,
+        state: &gpui_kit::Entity<gpui_kit::component::input::InputState>,
+        look: FocusLook,
+        cx: &gpui_kit::App,
+    ) -> Self {
+        let focused = has_focus(state, cx);
+        let input = self.focus_bordered(false);
+        if focused { look.apply(input) } else { input }
+    }
 }
 
 impl FocusAccent for gpui_kit::component::input::Input {

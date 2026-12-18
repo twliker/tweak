@@ -123,6 +123,14 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.1))
                 .bg(alpha(tw::BLACK, 0.4))
+                // 기존 `focus:border-purple-500/60`
+                .map(|d| {
+                    crate::widgets::FocusLook::border(alpha(tw::PURPLE_500, 0.6)).when_focused(
+                        d,
+                        &view.search,
+                        cx,
+                    )
+                })
                 .child(icon("search", 14., tw::SLATE_400))
                 .child(
                     div()

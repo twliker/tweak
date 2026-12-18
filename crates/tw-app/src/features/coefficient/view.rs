@@ -11,7 +11,7 @@ use tw_core::tools::coefficient::{
 use super::{CoefficientView, Modal, SOURCES};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
-use crate::widgets::FocusAccent as _;
+use crate::widgets::{FocusAccent as _, FocusLookExt as _};
 use crate::widgets::{Select, TipExt as _, help_tip, icon, input_height, tool_input};
 use crate::window_frame::{framed, window_header};
 
@@ -47,7 +47,28 @@ fn bordered_field(state: &Entity<InputState>, w: f32, (color, border): (u32, u32
             .bg(alpha(tw::SLATE_900, 0.8))
             .border_color(alpha(border, 0.18))
             .text_color(rgb(color))
-            .text_right(),
+            .text_right()
+            // 기존 `.ci.upg` 등 색 규칙이 `.ci:focus`보다 뒤에 있어 초점이어도 테두리가 그대로다.
+            .focus_bordered(false),
+    )
+}
+
+/// 위 스탯 칸 (기존 `.sb-input`): slate-900 .9, slate-700 .7 테두리, 둥글기 6, 15px 700, 84px.
+/// `:focus`면 남색 .5 테두리.
+fn sb_field(state: &Entity<InputState>, color: u32, cx: &App) -> Div {
+    cell(84.).child(
+        input_height(tool_input(state).small(), 26.)
+            .rounded(px(6.))
+            .bg(alpha(tw::SLATE_900, 0.9))
+            .border_color(alpha(tw::SLATE_700, 0.7))
+            .text_size(px(15.))
+            .text_color(rgb(color))
+            .text_right()
+            .focus_look(
+                state,
+                crate::widgets::FocusLook::border(alpha(tw::INDIGO_500, 0.5)),
+                cx,
+            ),
     )
 }
 
@@ -203,14 +224,11 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                 .items_center()
                 .gap(px(4.))
                 .child(caption(STAT_LABELS[i]).when(hit, |d| d.text_color(rgb(tw::AMBER_500))))
-                .child(
-                    field(
-                        state,
-                        84.,
-                        if hit { tw::YELLOW_400 } else { tw::INDIGO_400 },
-                    )
-                    .text_size(px(15.)),
-                ),
+                .child(sb_field(
+                    state,
+                    if hit { tw::YELLOW_400 } else { tw::INDIGO_400 },
+                    cx,
+                )),
         );
     }
     let mut buffs = Select::new("buff")

@@ -86,6 +86,13 @@ fn address_row(view: &BrowserView, cx: &mut Cx) -> Div {
                 .bg(alpha(tw::BLACK, 0.35))
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.08))
+                // 기존 `.url-container:focus-within`: 검정 .5, 보라 .4 테두리, 0 0 15px 보라 .15
+                .map(|d| {
+                    crate::widgets::FocusLook::border(alpha(tw::PURPLE_500, 0.4))
+                        .bg(alpha(tw::BLACK, 0.5))
+                        .glow(15., alpha(tw::PURPLE_500, 0.15))
+                        .when_focused(d, &view.address, cx)
+                })
                 .child(
                     div()
                         .flex_1()
