@@ -497,8 +497,33 @@ fn title_saves_on_blur_and_limits(cx: &mut TestAppContext) {
         s.memory.rows.borrow()[0].record.title.chars().count(),
         tw_core::stopwatch::TITLE_MAX
     );
-    // 저장 실패·없는 기록은 안내한다
+    // 화면에서 제목 저장에 실패하면 입력을 남기고 안내한다 (기존 `saveTitle`의 catch)
     s.memory.fail.set(true);
+    click(cx, h, ("edit", 0usize));
+    let input = editor(cx, &view);
+    cx.update_window(h, |_, window, cx| {
+        input.update(cx, |st, cx| {
+            st.set_value("새 제목", window, cx);
+            cx.emit(InputEvent::PressEnter {
+                secondary: false,
+                shift: false,
+            });
+        });
+    })
+    .unwrap();
+    cx.run_until_parked();
+    let (still, error) = cx.update(|cx| {
+        let v = view.read(cx);
+        (
+            v.editing
+                .as_ref()
+                .map(|(_, i)| i.read(cx).value().to_string()),
+            v.error.clone(),
+        )
+    });
+    assert_eq!(still.as_deref(), Some("새 제목"));
+    assert_eq!(error.as_deref(), Some(super::TITLE_FAILED));
+    // 저장 실패·없는 기록은 안내한다
     let result = cx.update(|cx| mutate(7, Mutation::Title("x".into()), cx));
     assert_eq!(result, Err(MUTATE_FAILED.to_string()));
     assert_eq!(

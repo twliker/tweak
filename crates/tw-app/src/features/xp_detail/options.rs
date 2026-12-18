@@ -90,7 +90,13 @@ fn choice(
     select
 }
 
-fn audio(view: &XpDetailView, sound: &'static str, volume: &'static str, cx: &mut Cx) -> Div {
+fn audio(
+    view: &XpDetailView,
+    sound: &'static str,
+    volume: &'static str,
+    label: &'static str,
+    cx: &mut Cx,
+) -> Div {
     div()
         .flex()
         .flex_col()
@@ -100,6 +106,7 @@ fn audio(view: &XpDetailView, sound: &'static str, volume: &'static str, cx: &mu
             sound,
             volume,
             (ACCENT, ACCENT),
+            label,
             cx,
         ))
         .child(
@@ -194,6 +201,7 @@ pub fn sections(view: &XpDetailView, lit: bool, cx: &mut Cx) -> Vec<AnyElement> 
             view,
             "xpEfficiencyAlertSound",
             "xpEfficiencyAlertVolume",
+            "경험치 감소 확인",
             cx,
         ))
         .child(
@@ -208,7 +216,13 @@ pub fn sections(view: &XpDetailView, lit: bool, cx: &mut Cx) -> Vec<AnyElement> 
             "자동 교환이 감지되지 않으면 버프를 확인하도록 알립니다.",
             rows::toggle(f, "essenceAlertEnabled", ACCENT, cx),
         )))
-        .child(audio(view, "essenceAlertSound", "essenceAlertVolume", cx));
+        .child(audio(
+            view,
+            "essenceAlertSound",
+            "essenceAlertVolume",
+            "경험의 정수 버프 확인",
+            cx,
+        ));
     let display = section("monitor", "표시 설정")
         .child(
             line().child(rows::row(

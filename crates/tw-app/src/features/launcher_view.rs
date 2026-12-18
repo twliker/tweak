@@ -154,31 +154,48 @@ fn menu_look(
     icon: &'static str,
     color: &str,
     action: MenuAction,
+    dock: bool,
     cx: &App,
 ) -> ItemLook {
     let active = is_active(action, cx);
     let pending = menu_target(action) == Target::Pending;
-    // 상태에 따라 아이콘·문구가 바뀌는 시스템 메뉴 (기존 `updateClickThroughStatus`·`updateMasterMuteButton`)
+    // 상태에 따라 아이콘·문구가 바뀌는 시스템 메뉴. 문구는 사이드바(`updateMasterMuteButton`,
+    // 투과는 메뉴 안내 그대로)와 Dock(`renderDock`·`updateClickThroughStatus`)이 다르다.
     let (icon, color, label) = match action {
         MenuAction::ToggleMasterMute if active => (
             "volume-x",
             "red-400",
-            "모든 소리 음소거 (현재: 음소거 켜짐)".to_string(),
+            if dock {
+                "모든 소리 음소거 (현재: 음소거 켜짐)"
+            } else {
+                "모든 소리 음소거\n현재: 음소거 켜짐 (무음)"
+            }
+            .to_string(),
         ),
         MenuAction::ToggleMasterMute => (
             icon,
             color,
-            "모든 소리 음소거 (현재: 소리 켜짐)".to_string(),
+            if dock {
+                "모든 소리 음소거 (현재: 소리 켜짐)"
+            } else {
+                "모든 소리 음소거\n현재: 소리 켜짐 (정상)"
+            }
+            .to_string(),
         ),
         MenuAction::ToggleClickThrough if active => (
             "mouse-pointer-off",
             color,
-            "마우스 투과 켜짐 · 오버레이 입력이 게임으로 전달됩니다".to_string(),
+            if dock {
+                "마우스 투과 켜짐 · 웹 브라우저와 채팅 오버레이 입력이 게임으로 전달됩니다"
+            } else {
+                label
+            }
+            .to_string(),
         ),
-        MenuAction::ToggleClickThrough => (
+        MenuAction::ToggleClickThrough if dock => (
             icon,
             color,
-            "마우스 투과 꺼짐 · 오버레이를 조작할 수 있습니다".to_string(),
+            "마우스 투과 꺼짐 · 웹 브라우저와 채팅 오버레이를 조작할 수 있습니다".to_string(),
         ),
         _ => (icon, color, label.to_string()),
     };
@@ -250,7 +267,8 @@ pub fn item_look(item: &LauncherItem, board: &LauncherBoard, cx: &App) -> ItemLo
                 Some(c) if c.id == tw_core::launcher::HOMEWORK => (c.icon, c.color),
                 _ => (menu.icon, menu.color),
             };
-            let mut look = menu_look(menu.id, menu.label, icon, color, menu.action, cx);
+            let dock = board.mode().is_dock();
+            let mut look = menu_look(menu.id, menu.label, icon, color, menu.action, dock, cx);
             if cat.is_none_or(|c| c.id != tw_core::launcher::HOMEWORK) {
                 look.image = menu.image;
             }
@@ -268,6 +286,7 @@ pub fn item_look(item: &LauncherItem, board: &LauncherBoard, cx: &App) -> ItemLo
             menu.icon,
             menu.color,
             menu.action,
+            board.mode().is_dock(),
             cx,
         ),
         LauncherItem::CloudSync => {

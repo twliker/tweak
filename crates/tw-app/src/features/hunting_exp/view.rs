@@ -10,8 +10,8 @@ use super::{Confirm, EditKind, HuntingView};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{
-    Select, button, card, colored_switch, heading, icon, icon_button, input_height, note,
-    tool_input,
+    Select, TipExt as _, button, card, colored_switch, heading, icon, icon_button, input_height,
+    note, tool_input,
 };
 use crate::window_frame::{framed, window_header};
 
@@ -128,6 +128,7 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                     ),
                 )
                 .child("%")
+                .tip("시오칸 코어 경험치 증가율 직접 입력")
                 .test_support()
                 .into_any_element()
         } else {
@@ -244,6 +245,7 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                 .child(percent)
                 .child(
                     row_action(sid("edit", &d.id), "pencil", row.clone(), false)
+                        .tip("수정")
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.open_editor(EditKind::Doping, Some(edit_id.clone()), window, cx)
                         }))
@@ -251,6 +253,7 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
                 )
                 .child(
                     row_action(sid("delete", &d.id), "trash-2", row.clone(), true)
+                        .tip("삭제")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.ask(Confirm::DeleteDoping(delete_id.clone()), cx)
                         }))

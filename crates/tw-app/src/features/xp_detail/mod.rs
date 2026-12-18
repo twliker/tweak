@@ -253,7 +253,12 @@ impl Render for XpDetailView {
             .action(
                 crate::widgets::tip(
                     header_button("hud-show", eye.0, 16., eye.1),
-                    "오버레이 HUD 표시 토글",
+                    // 기존: 설정을 읽은 뒤 상태에 맞춰 바뀐다
+                    if shown {
+                        "게임 화면에서 HUD 숨기기"
+                    } else {
+                        "게임 화면에 HUD 표시"
+                    },
                 )
                 .on_click(cx.listener(|v, _, _, cx| v.toggle_widget(cx)))
                 .test_support(),

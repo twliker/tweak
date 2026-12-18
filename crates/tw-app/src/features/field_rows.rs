@@ -134,7 +134,7 @@ pub fn toggle<V: FieldHost>(
     .test_support()
 }
 
-/// 소리 고르기와 들어 보기. 음량 막대는 [`volume`].
+/// 소리 고르기와 들어 보기. 음량 막대는 [`volume`]. `label`은 미리보기 카드 이름표.
 /// 소리 고르기 + 들어 보기 단추. 들어 보기는 올리면 `hover` 색으로 채우고 그림은 흰색
 /// (기존 `bg-…-600/20 border-…-500/40 hover:bg-…-600 hover:text-white`).
 pub fn sound<V: FieldHost>(
@@ -142,6 +142,7 @@ pub fn sound<V: FieldHost>(
     key: &'static str,
     volume_key: &'static str,
     (color, hover): (u32, u32),
+    label: &'static str,
     cx: &Context<V>,
 ) -> Div {
     let group = SharedString::from(format!("preview-{key}"));
@@ -182,11 +183,9 @@ pub fn sound<V: FieldHost>(
                 .on_click(cx.listener(move |v, _, _, cx| {
                     let file = v.fields().value(key, cx);
                     let volume = v.fields().number(volume_key, cx).clamp(0., 100.) as u8;
-                    if let Some(file) = file
-                        .as_str()
-                        .filter(|f| *f != tw_core::mechanic_alert::NO_SOUND)
-                    {
-                        crate::alert_sound::play_feedback(file, volume, cx);
+                    // 기존 `playPreview(소리, 음량, 이름표)`: 소리와 함께 미리보기 카드
+                    if let Some(file) = file.as_str() {
+                        crate::alert_toast::preview(file, volume, label, cx);
                     }
                 }))
                 .child(

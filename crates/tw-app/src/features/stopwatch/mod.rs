@@ -42,7 +42,10 @@ pub const SAVE_FAILED: &str =
 pub const MUTATE_FAILED: &str = "측정 기록을 저장하지 못했습니다. 다시 시도해 주세요.";
 pub const NO_OWNER: &str = "당시 도핑 정보가 없어 다시 계산할 수 없습니다.";
 pub const NOT_FOUND: &str = "측정 기록을 찾을 수 없습니다. 목록을 새로 확인해 주세요.";
-pub const LOAD_FAILED: &str = "측정 기록을 불러오지 못했습니다.";
+pub const LOAD_FAILED: &str = "기록을 불러오지 못했습니다. 기록 보기를 다시 선택해 주세요.";
+/// 제목을 저장하지 못했을 때 (입력 칸은 그대로 남는다)
+pub const TITLE_FAILED: &str =
+    "기록 제목을 저장하지 못했습니다. 입력은 유지됩니다. 다시 저장해 주세요.";
 
 /// 측정 기록 저장소
 pub trait StopwatchSource {
@@ -515,10 +518,19 @@ impl StopwatchView {
         };
         let title = record.record.title.clone();
         let input = cx.new(|cx| InputState::new(window, cx).placeholder("기록 제목"));
-        input.update(cx, |s, cx| {
-            s.set_value(title, window, cx);
-            s.focus(window, cx);
-        });
+        input.update(cx, |s, cx| s.set_value(title, window, cx));
+        self.edit_with(id, input, window, cx);
+    }
+
+    /// 입력 칸으로 고치기를 이어 간다 (Enter·칸 밖으로 나가면 저장).
+    fn edit_with(
+        &mut self,
+        id: i64,
+        input: Entity<InputState>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        input.update(cx, |s, cx| s.focus(window, cx));
         self._edit_subscription = Some(cx.subscribe_in(
             &input,
             window,
@@ -547,8 +559,19 @@ impl StopwatchView {
             cx.notify();
             return;
         }
-        let result = mutate(id, Mutation::Title(title), cx);
-        self.show(result, cx);
+        match mutate(id, Mutation::Title(title), cx) {
+            Ok(()) => self.show(Ok(()), cx),
+            // 기존처럼 입력을 남기고 다시 저장하게 한다
+            Err(e) => {
+                let message = if e == MUTATE_FAILED {
+                    TITLE_FAILED.into()
+                } else {
+                    e
+                };
+                self.error = Some(message.into());
+                self.edit_with(id, input, window, cx);
+            }
+        }
     }
 
     /// 제목 고치기 취소 (Esc)

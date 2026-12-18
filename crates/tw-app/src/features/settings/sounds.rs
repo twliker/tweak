@@ -103,7 +103,7 @@ impl SettingsView {
     }
 
     pub fn preview_custom_sound(&mut self, file: &str, cx: &mut Cx) {
-        crate::alert_sound::play_feedback(file, 50, cx);
+        crate::alert_toast::preview(file, 50, "커스텀 알림음 미리보기", cx);
     }
 
     pub fn start_rename(&mut self, file: String, window: &mut Window, cx: &mut Cx) {

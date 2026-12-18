@@ -687,7 +687,8 @@ impl SettingsView {
         self.choose(key, file, cx);
     }
 
-    /// 고른 알림음을 짝인 음량으로 미리 듣는다 (기존 `previewAlertSound`). 소리 없음이면 울리지 않는다.
+    /// 고른 알림음을 짝인 음량으로 미리 듣는다 (기존 `previewAlertSound`): 소리와 함께 이름표 카드를 띄운다.
+    /// 소리 없음이면 아무것도 하지 않는다(웨이브 알림만 기존처럼 카드는 띄운다).
     pub fn preview_sound(&mut self, key: &'static str, cx: &mut Context<Self>) {
         let Some(field) = schema::field(key) else {
             return;
@@ -700,12 +701,14 @@ impl SettingsView {
         let volume = schema::field(volume)
             .and_then(|v| v.current(&values).as_f64())
             .unwrap_or(40.);
-        if let Some(file) = file
-            .as_str()
-            .filter(|f| *f != tw_core::mechanic_alert::NO_SOUND)
-        {
-            crate::alert_sound::play_feedback(file, volume.clamp(0., 100.).round() as u8, cx);
+        let Some(file) = file.as_str() else {
+            return;
+        };
+        let (label, allow_none) = schema::preview_label(key);
+        if file == tw_core::mechanic_alert::NO_SOUND && !allow_none {
+            return;
         }
+        crate::alert_toast::preview(file, volume.clamp(0., 100.).round() as u8, label, cx);
     }
 
     pub fn choose_number(&mut self, key: &str, value: i64, cx: &mut Context<Self>) {

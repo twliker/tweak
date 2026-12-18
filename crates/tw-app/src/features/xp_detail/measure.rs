@@ -11,7 +11,7 @@ use crate::features::field_rows::section_label;
 use crate::features::xp_view::detail_text;
 use crate::recording::{self, XpCommand};
 use crate::theme::{alpha, tw};
-use crate::widgets::icon;
+use crate::widgets::{TipExt as _, icon};
 use crate::window_look::HOVER_CURSOR;
 
 type Cx<'a> = Context<'a, XpDetailView>;
@@ -176,6 +176,26 @@ fn essence(stats: &XpStats, per_hour: String, eta: String, progress: f64) -> Div
         )
 }
 
+/// 단추 안내: 프로필을 고르기 전엔 고르라는 말 (기존 `setXpCommandTarget`)
+const BLOCKED_TITLE: &str = "측정할 프로필을 먼저 선택해 주세요.";
+
+/// 측정 단추 안내 (기존 `btn.title`)
+fn session_title(stats: &XpStats, rest: bool, blocked: bool) -> &'static str {
+    if blocked {
+        BLOCKED_TITLE
+    } else if rest {
+        "자동 재개를 끄고 수동 정지"
+    } else if stats.is_active {
+        "세션 측정 중지"
+    } else {
+        "세션 측정 시작"
+    }
+}
+
+fn blocked_or(blocked: bool, title: &'static str) -> &'static str {
+    if blocked { BLOCKED_TITLE } else { title }
+}
+
 fn session(stats: &XpStats, blocked: bool, cx: &mut Cx) -> Div {
     let d = detail_text(stats, recording::now_ms());
     let start = clock_text(stats.start_time, &tw_win32::SystemLocalOffset);
@@ -203,7 +223,8 @@ fn session(stats: &XpStats, blocked: bool, cx: &mut Cx) -> Div {
         .child(d.button)
         .when(!blocked, |b| {
             b.on_click(cx.listener(|v, _, _, cx| v.run(XpCommand::Toggle, cx)))
-        });
+        })
+        .tip(session_title(stats, rest, blocked));
     card().child(
         div()
             .flex()
@@ -297,8 +318,14 @@ pub fn sections(view: &XpDetailView, cx: &mut Cx) -> Vec<AnyElement> {
     let d = detail_text(&stats, recording::now_ms());
     let warning = stats.efficiency.warning.is_some();
     let kill_xp = xp_per_kill(stats.hunting_xp, stats.kills) as f64;
-    let mut reset = small("reset", "초기화", tw::RED_400, blocked);
-    let mut baseline = small("baseline", "기준 다시 측정", ACCENT, blocked);
+    let mut reset = small("reset", "초기화", tw::RED_400, blocked).tip(blocked_or(
+        blocked,
+        "누적 경험치·처치 수·세션 정수 횟수 초기화",
+    ));
+    let mut baseline = small("baseline", "기준 다시 측정", ACCENT, blocked).tip(blocked_or(
+        blocked,
+        "누적 기록을 유지하고 현재 사냥 기준을 다시 측정",
+    ));
     if !blocked {
         reset = reset.on_click(cx.listener(|v, _, _, cx| v.run(XpCommand::Reset, cx)));
         baseline =
@@ -310,7 +337,7 @@ pub fn sections(view: &XpDetailView, cx: &mut Cx) -> Vec<AnyElement> {
             div()
                 .text_size(px(12.))
                 .text_color(rgb(tw::RED_400))
-                .child("측정할 프로필을 먼저 선택해 주세요.")
+                .child(BLOCKED_TITLE)
                 .into_any_element(),
         );
     }

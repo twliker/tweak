@@ -118,6 +118,27 @@ const fn sound(
     }
 }
 
+/// 미리듣기 카드 이름표와 "소리 없음"이어도 카드를 띄우는지 (기존 `previewAlertSound`의 `label`·`allowNone`)
+pub fn preview_label(key: &str) -> (&'static str, bool) {
+    match key {
+        "waveMonsterWarningSound" => ("몬스터 웨이브 종료 대기 알림", true),
+        "questCompleteAlertSound" => ("도전과제 완료 알림", false),
+        "abyssTreasureAlertSound" => ("심연의 보물창고 완료 알림", false),
+        "specialMonsterAlertSound" => ("공허 특별 몬스터 출현 알림", false),
+        "abandonedAlertSound" => ("어벤던로드 10회 완료 알림", false),
+        "golgothaAlertSound" => ("골고다 강력한 적 출현 알림", false),
+        "ethosAlertSound" => ("에토스 기믹 알림", false),
+        "abyssApostleStartSound" => ("제2사도 반사 시작", false),
+        "abyssApostleEndSound" => ("제2사도 반사 종료", false),
+        "lokagosAlertSound" => ("로카고스 기믹 알림", false),
+        // 경험치 HUD·버프 타이머 창의 미리듣기와 같은 이름표
+        "essenceAlertSound" => ("경험의 정수 버프 확인", false),
+        "xpEfficiencyAlertSound" => ("경험치 감소 확인", false),
+        "buffTimerSound" => ("버프 타이머 테스트", false),
+        _ => (tw_core::alert_toast::PREVIEW_LABEL, false),
+    }
+}
+
 /// 이 PC 알림음 크기 (0~100%, 기본 40)
 const fn volume(section: &'static str, key: &'static str, label: &'static str) -> Field {
     Field {

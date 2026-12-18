@@ -78,6 +78,20 @@ pub fn show(request: Request, cx: &mut App) -> u64 {
     })
 }
 
+/// 미리듣기 (기존 `window.playPreview` → `preview-boss-sound`): 소리를 울리고 이름표 카드를 띄운다.
+/// 소리 없음(`none`)이면 카드만 띄운다. 이름표가 비면 "미리보기".
+pub fn preview(file: &str, volume: u8, label: &str, cx: &mut App) {
+    if file != tw_core::mechanic_alert::NO_SOUND && !file.is_empty() {
+        crate::alert_sound::play_feedback(file, volume, cx);
+    }
+    let label = if label.is_empty() {
+        tw_core::alert_toast::PREVIEW_LABEL
+    } else {
+        label
+    };
+    show(Request::preview(label), cx);
+}
+
 /// 시간이 다 된 토스트를 닫는다.
 pub fn tick(cx: &mut App) {
     let Some(board) = ToastBoard::try_global(cx) else {

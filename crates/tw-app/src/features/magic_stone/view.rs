@@ -12,6 +12,7 @@ use crate::features::field_rows as rows;
 use crate::recording::{RecordingModel, now_ms};
 use crate::theme::{alpha, tw};
 use crate::widgets::FocusAccent as _;
+use crate::widgets::TipExt as _;
 use crate::widgets::{Select, button, card, icon, input_height, note, switch};
 use crate::window_frame::{WindowHeader, framed, header_button, window_header};
 
@@ -377,12 +378,18 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                 .border_t_1()
                 .border_color(alpha(tw::SLATE_700, 0.5))
                 .child(note("누 전체 알림"))
-                .child(text(
-                    "nu-broadcast".into(),
-                    age.text,
-                    tone_color(age.tone),
-                    11.,
-                )),
+                .child(
+                    // 기존 title: "마지막 공지: … (N분 전)" / "수신된 누 전체 공지 없음"
+                    div()
+                        .id("nu-broadcast-tip")
+                        .child(text(
+                            "nu-broadcast".into(),
+                            age.text,
+                            tone_color(age.tone),
+                            11.,
+                        ))
+                        .tip(age.title),
+                ),
         )
         .child(
             div()

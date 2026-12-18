@@ -677,6 +677,24 @@ fn gimmick_sounds_choose_preview_and_ethos_preview(cx: &mut TestAppContext) {
     let (path, volume) = sounds.0.borrow().last().cloned().unwrap();
     assert!(path.ends_with("제2사도_반사_패턴_종료.mp3"));
     assert_eq!(volume, 40);
+    // 기존처럼 이름표가 있는 미리보기 카드도 뜬다.
+    let labels = cx.update(|cx| {
+        crate::alert_toast::ToastBoard::global(cx)
+            .read(cx)
+            .toasts
+            .items
+            .iter()
+            .map(|t| t.request.label.clone())
+            .collect::<Vec<_>>()
+    });
+    assert!(
+        labels.contains(&"제2사도 반사 종료".to_string()),
+        "{labels:?}"
+    );
+    assert!(
+        labels.contains(&"로카고스 기믹 알림".to_string()),
+        "{labels:?}"
+    );
 
     // 에토스 화면 미리보기
     click(

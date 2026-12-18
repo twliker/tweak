@@ -490,13 +490,7 @@ impl CustomAlertView {
 
     /// 들어 보기 (알람 이력에 남기지 않는다). 알림 문구(비면 "미리보기")로 토스트를 띄운다.
     pub fn preview(&mut self, sound: &str, volume: u8, label: &str, cx: &mut Context<Self>) {
-        crate::alert_sound::play_feedback(sound, volume, cx);
-        let label = if label.is_empty() {
-            tw_core::alert_toast::PREVIEW_LABEL
-        } else {
-            label
-        };
-        crate::alert_toast::show(tw_core::alert_toast::Request::preview(label), cx);
+        crate::alert_toast::preview(sound, volume, label, cx);
     }
 }
 

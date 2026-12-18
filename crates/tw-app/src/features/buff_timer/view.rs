@@ -367,6 +367,7 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
                     "buffTimerSound",
                     "buffTimerVolume",
                     (ACCENT, 0xea580c),
+                    "버프 타이머 테스트",
                     cx,
                 ))
                 .child(
