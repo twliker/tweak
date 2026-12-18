@@ -62,20 +62,22 @@ fn dragging_at(at: u64, now: u64) -> bool {
 /// 묶음 안에서 창이 놓이는 자리.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
+    /// 사이드바·Dock의 분류 메뉴와 이름 안내 (보이는 동안 늘 맨 위)
+    Popup,
     Sub,
     Sidebar,
     Dock,
     GameOverlay,
 }
 
-/// 오버레이 기능이 놓이는 자리. 기존 사이드바·Dock 창 안에 있던 메뉴·안내는 그 실행 창과 함께 움직이고,
-/// 기존 게임 오버레이 창 하나에 있던 HUD·알림은 맨 아래에 둔다.
-pub fn part_of(feature: FeatureId, mode: LauncherMode) -> Part {
-    let launcher_extra = feature == launcher_hint::ID || launcher_flyout::IDS.contains(&feature);
-    let dock_mode = matches!(mode, LauncherMode::DockBottom | LauncherMode::DockTop);
-    if feature == sidebar::ID || (launcher_extra && !dock_mode) {
+/// 오버레이 기능이 놓이는 자리. 사이드바·Dock의 분류 메뉴와 이름 안내는 맨 위(기존은 실행 창 안에 있어
+/// 도구 창 뒤에 가려졌다), 기존 게임 오버레이 창 하나에 있던 HUD·알림은 맨 아래에 둔다.
+pub fn part_of(feature: FeatureId) -> Part {
+    if feature == launcher_hint::ID || launcher_flyout::IDS.contains(&feature) {
+        Part::Popup
+    } else if feature == sidebar::ID {
         Part::Sidebar
-    } else if feature == dock::ID || launcher_extra {
+    } else if feature == dock::ID {
         Part::Dock
     } else if [
         chat_overlay::MAIN_ID,
@@ -102,7 +104,6 @@ pub fn our_windows(cx: &mut App) -> Vec<u64> {
 
 /// 보이는 오버레이를 자리별로 (각 자리 안에서는 위→아래, 실행 창 자체는 그 메뉴·안내보다 아래).
 fn overlay_parts(native: &dyn ZOrderNative, cx: &App) -> Vec<(Part, u64)> {
-    let mode = LauncherBoard::global(cx).read(cx).mode();
     let mut parts: Vec<(Part, bool, u64)> = cx
         .global::<WindowRegistry>()
         .overlay_entries()
@@ -110,7 +111,7 @@ fn overlay_parts(native: &dyn ZOrderNative, cx: &App) -> Vec<(Part, u64)> {
         .filter(|&(_, id)| native.is_visible(id))
         .map(|(feature, id)| {
             let launcher = feature == sidebar::ID || feature == dock::ID;
-            (part_of(feature, mode), launcher, id)
+            (part_of(feature), launcher, id)
         })
         .collect();
     parts.sort_by_key(|&(_, launcher, _)| launcher);
@@ -122,9 +123,11 @@ pub fn dock_hovered(native: &dyn ZOrderNative, cx: &App) -> bool {
     let Some((x, y)) = tw_win32::cursor_position() else {
         return false;
     };
+    let mode = LauncherBoard::global(cx).read(cx).mode();
+    let dock_mode = matches!(mode, LauncherMode::DockBottom | LauncherMode::DockTop);
     overlay_parts(native, cx)
         .into_iter()
-        .filter(|&(part, _)| part == Part::Dock)
+        .filter(|&(part, _)| part == Part::Dock || (dock_mode && part == Part::Popup))
         .filter_map(|(_, id)| native.rect(id))
         .any(|r| x >= r.x && x < r.right() && y >= r.y && y < r.bottom())
 }
@@ -158,6 +161,7 @@ pub fn group(
             .collect()
     };
     ordered_group(&GroupParts {
+        popups: of(Part::Popup),
         subs: recent.newest_first(&subs),
         sidebar: of(Part::Sidebar),
         dock: of(Part::Dock),
@@ -177,32 +181,23 @@ mod tests {
         browser_overlay, buff_hud, chat_overlay, dock, launcher_flyout, launcher_hint, sidebar,
         xp_widget,
     };
-    use tw_core::launcher::LauncherMode;
 
     #[test]
-    fn launcher_menus_follow_their_launcher() {
-        let flyout = launcher_flyout::IDS[0];
-        assert_eq!(part_of(flyout, LauncherMode::SidebarRight), Part::Sidebar);
-        assert_eq!(
-            part_of(launcher_hint::ID, LauncherMode::SidebarLeft),
-            Part::Sidebar
-        );
-        assert_eq!(part_of(flyout, LauncherMode::DockBottom), Part::Dock);
-        assert_eq!(
-            part_of(launcher_hint::ID, LauncherMode::DockTop),
-            Part::Dock
-        );
-        assert_eq!(part_of(sidebar::ID, LauncherMode::DockTop), Part::Sidebar);
-        assert_eq!(part_of(dock::ID, LauncherMode::SidebarRight), Part::Dock);
+    fn launcher_menus_and_hint_go_on_top() {
+        for flyout in launcher_flyout::IDS {
+            assert_eq!(part_of(flyout), Part::Popup);
+        }
+        assert_eq!(part_of(launcher_hint::ID), Part::Popup);
+        assert_eq!(part_of(sidebar::ID), Part::Sidebar);
+        assert_eq!(part_of(dock::ID), Part::Dock);
     }
 
     #[test]
     fn chat_and_browser_overlays_are_sub_windows_and_huds_stay_at_the_bottom() {
-        let mode = LauncherMode::SidebarRight;
-        assert_eq!(part_of(chat_overlay::SUB2_ID, mode), Part::Sub);
-        assert_eq!(part_of(browser_overlay::ID, mode), Part::Sub);
-        assert_eq!(part_of(buff_hud::ID, mode), Part::GameOverlay);
-        assert_eq!(part_of(xp_widget::ID, mode), Part::GameOverlay);
+        assert_eq!(part_of(chat_overlay::SUB2_ID), Part::Sub);
+        assert_eq!(part_of(browser_overlay::ID), Part::Sub);
+        assert_eq!(part_of(buff_hud::ID), Part::GameOverlay);
+        assert_eq!(part_of(xp_widget::ID), Part::GameOverlay);
     }
 
     #[test]

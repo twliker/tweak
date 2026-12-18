@@ -2,8 +2,11 @@
 //!
 //! - 묶음에는 게임 위 HUD만이 아니라 보이는 TWeak 창이 모두 들어간다. 그래서 게임이나 TWeak 창이 앞에 있는 동안
 //!   설정·일지 같은 도구 창도 게임 위에 남고, 다른 프로그램이 앞에 오면 함께 게임 바로 위로 내려간다.
-//! - 위에서 아래로: 보조 창(최근에 보이거나 포커스를 받은 창이 위) → 사이드바 → Dock → 게임 위 HUD.
-//!   사이드바 메뉴를 써도 도구 창은 사이드바 앞에 남는다.
+//! - 위에서 아래로: 실행 창 메뉴·이름 안내 → 보조 창(최근에 보이거나 포커스를 받은 창이 위) → 사이드바 → Dock
+//!   → 게임 위 HUD. 사이드바를 눌러도 도구 창은 사이드바 앞에 남는다.
+//! - 사이드바·Dock의 분류 메뉴와 이름 안내는 보이는 동안 늘 맨 위다. 기존은 이것들이 사이드바 창 안에 그려져
+//!   겹친 도구 창 뒤에 가려졌는데(기술적 한계), TWeak은 따로 된 창이라 위에 둔다. 마우스가 떠나면 닫히므로
+//!   다른 창을 가린 채 남지 않는다.
 //! - 마우스가 Dock 위에 있는 동안만 Dock(과 그 메뉴 창)을 보조 창보다 위로 올린다.
 //! - 숨은 창은 빠지고 순서만 기억한다. 닫힌 창은 잊는다.
 //!
@@ -52,11 +55,13 @@ impl RecentWindows {
 /// 묶음을 이루는 부분. 모두 지금 보이는 창만, 각 부분 안에서는 위→아래 순서.
 #[derive(Default, Debug, Clone, PartialEq, Eq)]
 pub struct GroupParts {
+    /// 사이드바·Dock의 분류 메뉴와 이름 안내 (늘 맨 위)
+    pub popups: Vec<WindowId>,
     /// 보조 창 (최근 것부터)
     pub subs: Vec<WindowId>,
-    /// 사이드바와 그 메뉴 창
+    /// 사이드바
     pub sidebar: Vec<WindowId>,
-    /// Dock과 그 메뉴 창
+    /// Dock
     pub dock: Vec<WindowId>,
     /// 게임 위 HUD (기존 게임 오버레이 창 하나에 있던 것들)
     pub game_overlay: Vec<WindowId>,
@@ -67,7 +72,7 @@ pub struct GroupParts {
 /// z-order 묶음 (위→아래).
 pub fn ordered_group(parts: &GroupParts) -> Vec<WindowId> {
     let dock_on_top = parts.dock_interactive && !parts.dock.is_empty();
-    let mut group = Vec::new();
+    let mut group = parts.popups.clone();
     if dock_on_top {
         group.extend(&parts.dock);
     }
@@ -89,9 +94,11 @@ mod tests {
     const MAIN: WindowId = 21;
     const DOCK: WindowId = 22;
     const OVERLAY: WindowId = 23;
+    const MENU: WindowId = 31;
 
     fn parts(recent: &RecentWindows, dock_interactive: bool) -> GroupParts {
         GroupParts {
+            popups: vec![],
             subs: recent.newest_first(&[OLDER, NEWER]),
             sidebar: vec![MAIN],
             dock: vec![DOCK],
@@ -147,9 +154,22 @@ mod tests {
         assert_eq!(recent.newest_first(&[OLDER, NEWER]), [NEWER, OLDER]);
     }
 
+    /// 사용자 요청: 사이드바 분류 메뉴·이름 안내는 겹친 도구 창에 가려지지 않는다 (Dock을 올릴 때도 맨 위).
+    #[test]
+    fn launcher_menus_stay_above_tool_windows() {
+        let mut recent = RecentWindows::default();
+        recent.sync(&[OLDER, NEWER], &[OLDER, NEWER]);
+        for dock_interactive in [false, true] {
+            let mut p = parts(&recent, dock_interactive);
+            p.popups = vec![MENU];
+            assert_eq!(ordered_group(&p)[0], MENU);
+        }
+    }
+
     #[test]
     fn hidden_dock_is_never_lifted() {
         let p = GroupParts {
+            popups: vec![],
             subs: vec![NEWER],
             sidebar: vec![],
             dock: vec![],
