@@ -5,6 +5,7 @@
 //! - 편집하는 동안 게임 창 전체를 옅게 어둡게 덮는다(마우스는 통과). HUD는 그 위에 보인다.
 //! - 게임 창 위 가운데(위에서 12)에 도구 줄: 고른 HUD 이름, "모서리 맞춤"(기본 켬), 저장, 취소.
 
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::HudAnchor;
 
@@ -74,7 +75,7 @@ impl Feature for HudEditShade {
             placement: OverlayPlacement::Cover,
             click: ClickMode::Always,
         };
-        let handle = overlay::open(spec, cx, |_, cx| cx.new(|_| HudEditShadeView))?;
+        let handle = overlay::open(spec, cx, |_, cx| cx.new(HudEditShadeView::new))?;
         // 어둡게 덮는 창은 HUD 아래에 둔다.
         cx.global_mut::<crate::window_registry::WindowRegistry>()
             .lower_overlay(SHADE_ID);
@@ -83,11 +84,56 @@ impl Feature for HudEditShade {
     }
 }
 
-pub struct HudEditShadeView;
+/// HUD 아래를 어둡게 덮고, 끄는 동안 맞춘 기준선을 하늘색 줄로 보인다 (기존 `.hud-snap-guide`).
+pub struct HudEditShadeView {
+    board: Entity<HudBoard>,
+    _board: Subscription,
+}
+
+impl HudEditShadeView {
+    pub fn new(cx: &mut Context<Self>) -> Self {
+        let board = HudBoard::global(cx);
+        let sub = cx.observe(&board, |_, _, cx| cx.notify());
+        Self { board, _board: sub }
+    }
+}
 
 impl Render for HudEditShadeView {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().bg(rgba(0x0f172a, 0.45))
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let scale = window.scale_factor();
+        let guides = self
+            .board
+            .read(cx)
+            .edit
+            .as_ref()
+            .and_then(|e| e.guides)
+            .unwrap_or_default();
+        let line = || div().absolute().bg(rgb(0x38bdf8));
+        div()
+            .id("hud-edit-shade")
+            .size_full()
+            .relative()
+            .bg(rgba(0x0f172a, 0.45))
+            .when_some(guides.0, |d, x| {
+                d.child(
+                    line()
+                        .id("hud-snap-guide-x")
+                        .left(px(x as f32 / scale))
+                        .top_0()
+                        .bottom_0()
+                        .w(px(1.)),
+                )
+            })
+            .when_some(guides.1, |d, y| {
+                d.child(
+                    line()
+                        .id("hud-snap-guide-y")
+                        .top(px(y as f32 / scale))
+                        .left_0()
+                        .right_0()
+                        .h(px(1.)),
+                )
+            })
     }
 }
 

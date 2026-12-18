@@ -325,7 +325,10 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
             .test_support()
     });
     let age = broadcast_age(&state, now_ms());
-    let mut auto_hide = Select::new("autohide").width(90.).height(28.);
+    let mut auto_hide = Select::new("autohide")
+        .width(90.)
+        .height(28.)
+        .color(tw::AMBER_500); // 원본 입력 칸 focus 호박색
     for m in AUTO_HIDE_CHOICES {
         auto_hide = auto_hide.option(
             sid("autohide", m),

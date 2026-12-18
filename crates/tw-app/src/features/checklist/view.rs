@@ -741,7 +741,7 @@ fn check_box(id: SharedString, checked: bool) -> Stateful<Div> {
         .justify_center()
         .rounded(px(8.))
         .border_2()
-        .cursor_pointer()
+        .cursor(crate::window_look::HOVER_CURSOR) // 원본 `.check-box`: 호버 커서
         .when(checked, |d| {
             d.bg(rgb(tw::EMERALD_500))
                 .border_color(rgb(tw::EMERALD_500))
@@ -877,7 +877,7 @@ fn add_form(
 ) -> impl IntoElement {
     let editing = view.editing.is_some();
     let view_entity = cx.entity();
-    let mut hour = Select::new("hour").width(96.);
+    let mut hour = Select::new("hour").width(96.).color(tw::VIOLET_400); // 원본 `.form-input:focus` #a78bfa
     for h in 0..24_i64 {
         let target = view_entity.clone();
         hour = hour.option(
@@ -892,7 +892,7 @@ fn add_form(
             },
         );
     }
-    let mut kind = Select::new("reset-type");
+    let mut kind = Select::new("reset-type").color(tw::VIOLET_400);
     for (id, label, weekly) in [
         ("type-daily", "매일 초기화", false),
         ("type-weekly", "매주 초기화", true),
@@ -905,7 +905,7 @@ fn add_form(
             })
         });
     }
-    let mut day = Select::new("reset-day");
+    let mut day = Select::new("reset-day").color(tw::VIOLET_400);
     for (n, label) in [
         (1, "월요일 (기본)"),
         (2, "화요일"),

@@ -605,7 +605,8 @@ fn radio(id: SharedString, label: &'static str, detail: &'static str, on: bool) 
         .items_center()
         .gap(px(12.))
         .py(px(10.))
-        .cursor(crate::window_look::HOVER_CURSOR)
+        // 원본 `label.cursor-pointer`: 평소 화살표, 누르는 동안만 손가락
+        .cursor_pointer()
         .child(
             div()
                 .size(px(20.))

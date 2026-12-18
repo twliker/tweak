@@ -392,7 +392,7 @@ fn result_card(label: &'static str, id: &'static str, value: String, color: u32)
 fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
     let s = &view.state;
     let selected = s.ground();
-    let mut grounds = Select::new("ground").color(tw::EMERALD_500);
+    let mut grounds = Select::new("ground").color(tw::TEAL_400); // 원본 `.field:focus` 청록
     for g in &s.grounds {
         let id = g.id.clone();
         grounds = grounds.option(

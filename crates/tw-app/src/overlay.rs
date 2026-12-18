@@ -514,21 +514,65 @@ impl<V: Render> OverlayFrame<V> {
         }
     }
 
-    fn drag_to(&mut self) {
+    fn drag_to(&mut self, cx: &mut App) {
         let (Some(drag), Some(overlay), Some((cx_, cy_))) =
             (self.drag, self.overlay, tw_win32::cursor_position())
         else {
             return;
         };
-        let rect = Rect::new(
+        let mut rect = Rect::new(
             drag.window.x + cx_ - drag.cursor.0,
             drag.window.y + cy_ - drag.cursor.1,
             drag.window.width,
             drag.window.height,
         );
+        // HUD 위치 편집은 끄는 동안 게임 화면 안에 두고 바로 맞추며 안내선을 보인다
+        // (기존 `edit-mode.ts` onPointerMove).
+        if self.hud_editing(cx)
+            && let Some(game) = self.game
+        {
+            let (placed, guides) = self.hud_place(rect, overlay, game.bounds, cx);
+            rect = placed;
+            let board = crate::hud_edit::HudBoard::global(cx);
+            board.update(cx, |b, cx| b.set_guides(guides, cx));
+        }
         overlay.set_bounds(rect);
         self.placed = Some(rect);
         crate::zorder_windows::note_user_drag();
+    }
+
+    /// HUD 편집 중 끄는 자리: 게임 화면 안으로 넣고, "모서리 맞춤"이 켜져 있으면 맞춘다.
+    /// 안내선은 게임 왼쪽 위 기준 물리 픽셀이다.
+    fn hud_place(
+        &self,
+        rect: Rect,
+        overlay: OverlayWindow,
+        area: Rect,
+        cx: &App,
+    ) -> (Rect, crate::hud_edit::Guides) {
+        let max_x = (area.right() - rect.width).max(area.x);
+        let max_y = (area.bottom() - rect.height).max(area.y);
+        let clamped = Rect::new(
+            rect.x.clamp(area.x, max_x),
+            rect.y.clamp(area.y, max_y),
+            rect.width,
+            rect.height,
+        );
+        if !crate::hud_edit::snap(cx).unwrap_or(false) {
+            return (clamped, None);
+        }
+        let shade = crate::features::hud_edit::SHADE_ID;
+        let peers: Vec<Rect> = cx
+            .global::<WindowRegistry>()
+            .overlays()
+            .iter()
+            .filter(|o| o.window != overlay && o.feature != shade && o.window.is_visible())
+            .filter_map(|o| o.window.bounds())
+            .collect();
+        let s = snap(clamped, &peers, area, SNAP_DISTANCE);
+        let guides = (s.guide_x.is_some() || s.guide_y.is_some())
+            .then(|| (s.guide_x.map(|x| x - area.x), s.guide_y.map(|y| y - area.y)));
+        (Rect::new(s.x, s.y, rect.width, rect.height), guides)
     }
 
     /// 놓은 자리에서 스냅하고 게임 기준 상대 위치로 저장한다.
@@ -552,13 +596,10 @@ impl<V: Render> OverlayFrame<V> {
             .filter(|o| o.window != overlay && o.window.is_visible())
             .filter_map(|o| o.window.bounds())
             .collect();
-        // HUD 위치 편집 중이면 도구 줄의 "모서리 맞춤"을 따른다.
-        let snapping = if self.spec.click == ClickMode::Hud {
-            crate::hud_edit::snap(cx).unwrap_or(false)
-        } else {
-            snap_enabled(cx)
-        };
-        let rect = if snapping {
+        // HUD 위치 편집은 끄는 동안 이미 맞췄다. 같은 규칙으로 한 번 더 맞춘다.
+        let rect = if self.hud_editing(cx) {
+            self.hud_place(rect, overlay, game.bounds, cx).0
+        } else if snap_enabled(cx) {
             let area = tw_win32::work_area(rect).unwrap_or(game.bounds);
             let snapped = snap(rect, &peers, area, SNAP_DISTANCE);
             Rect::new(snapped.x, snapped.y, rect.width, rect.height)
@@ -650,9 +691,9 @@ impl<V: Render> Render for OverlayFrame<V> {
                     }
                 }),
             )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, _| {
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                 if this.drag.is_some() && event.pressed_button == Some(MouseButton::Left) {
-                    this.drag_to();
+                    this.drag_to(cx);
                 }
             }))
             .on_mouse_up(

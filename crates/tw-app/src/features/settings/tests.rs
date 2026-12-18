@@ -1772,6 +1772,25 @@ mod hud_cards {
         assert!(open_now(cx, bar::BAR_ID));
         assert!(open_now(cx, bar::SHADE_ID));
         assert!(visible(cx, handle, "hud-save"));
+        // 끄는 동안 맞춘 기준선을 보이고, 놓으면 지운다 (기존 `.hud-snap-guide`).
+        let guides = |cx: &mut TestAppContext| {
+            cx.update(|cx| {
+                HudBoard::global(cx)
+                    .read(cx)
+                    .edit
+                    .as_ref()
+                    .and_then(|e| e.guides)
+            })
+        };
+        cx.update(|cx| {
+            HudBoard::global(cx).update(cx, |b, cx| {
+                b.grab(xp_widget::ID, cx);
+                b.set_guides(Some((Some(0), None)), cx);
+            })
+        });
+        assert_eq!(guides(cx), Some((Some(0), None)));
+        cx.update(|cx| HudBoard::global(cx).update(cx, |b, cx| b.release(cx)));
+        assert_eq!(guides(cx), None);
         // 끌어 옮긴 뒤 취소하면 시작 전 자리로 되돌린다.
         set_xp(cx, at(40));
         click(cx, handle, &["hud-cancel"]);

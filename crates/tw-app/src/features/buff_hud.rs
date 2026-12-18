@@ -74,13 +74,18 @@ pub struct BuffHudView {
     model: Entity<RecordingModel>,
     _observe: Subscription,
     _settings: Subscription,
+    /// 위치 편집을 켜고 끄면 임시 뱃지를 보이고 지운다.
+    _edit: Subscription,
 }
 
 impl BuffHudView {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let model = RecordingModel::global(cx);
         let observe = cx.observe(&model, |_, _, cx| cx.notify());
+        let board = crate::hud_edit::HudBoard::global(cx);
+        let edit = cx.observe(&board, |_, _, cx| cx.notify());
         Self {
+            _edit: edit,
             model,
             _observe: observe,
             _settings: cx
@@ -181,10 +186,13 @@ fn ring(fraction: f32, color: Rgba, scale: f32) -> impl IntoElement {
 
 /// 뱃지 하나. 자리는 그대로 두고 그 안에서 `pose`대로 밀리고 작아진다.
 fn badge(state: &BuffState, opacity: f32, pulse: f32, pose: Pose) -> Div {
-    let scale = pose.scale;
-    let colors = phase_colors(state.phase, pulse);
+    badge_with(state, category_icon(state), true, opacity, pulse, pose)
+}
+
+/// 그림이 있으면 그림, 없으면 분류 글자.
+fn category_icon(state: &BuffState) -> Div {
     let category = BuffCategory::of(&state.buff_id);
-    let icon = match buff_image(&state.image) {
+    match buff_image(&state.image) {
         Some(path) => div().absolute().inset_0().child(
             img(path)
                 .size_full()
@@ -202,7 +210,49 @@ fn badge(state: &BuffState, opacity: f32, pulse: f32, pose: Pose) -> Div {
             .text_xs()
             .font_weight(FontWeight::BOLD)
             .child(category.label()),
-    };
+    }
+}
+
+/// 위치 편집 중 버프가 없을 때 보이는 임시 뱃지 두 개 (기존 `ensureDummyContent`: 링 없음).
+fn edit_samples(pulse: f32) -> Vec<Div> {
+    [
+        (BuffPhase::Normal, 600_000, 0x22c55e, "sparkles", 0xd8b4fe),
+        (BuffPhase::Warn1, 45_000, 0x3b82f6, "zap", 0x93c5fd),
+    ]
+    .into_iter()
+    .map(|(phase, remaining_ms, bg, name, color)| {
+        let state = BuffState {
+            buff_id: String::new(),
+            name: String::new(),
+            image: String::new(),
+            duration_ms: 0,
+            remaining_ms,
+            used_by: String::new(),
+            phase,
+        };
+        let icon = div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgba(bg, 0.22))
+            .child(crate::widgets::icon(name, 16., color));
+        badge_with(&state, icon, false, 1., pulse, Pose::REST)
+    })
+    .collect()
+}
+
+fn badge_with(
+    state: &BuffState,
+    icon: Div,
+    with_ring: bool,
+    opacity: f32,
+    pulse: f32,
+    pose: Pose,
+) -> Div {
+    let scale = pose.scale;
+    let colors = phase_colors(state.phase, pulse);
     let inset = CELL * (1. - scale) / 2.;
     let body = div()
         .absolute()
@@ -251,11 +301,13 @@ fn badge(state: &BuffState, opacity: f32, pulse: f32, pose: Pose) -> Div {
                         ),
                 ),
         )
-        .child(ring(
-            ring_fraction(state.remaining_ms, state.duration_ms),
-            colors.ring,
-            scale,
-        ));
+        .when(with_ring, |d| {
+            d.child(ring(
+                ring_fraction(state.remaining_ms, state.duration_ms),
+                colors.ring,
+                scale,
+            ))
+        });
     div().relative().size(px(CELL)).flex_shrink_0().child(body)
 }
 
@@ -287,6 +339,13 @@ impl Render for BuffHudView {
                 badge(s, opacity, p, pose)
             })
             .collect();
+        // 위치 편집 중 버프가 없으면 자리를 잡을 수 있게 임시 뱃지를 보인다.
+        let badges =
+            if badges.is_empty() && board.leaving.is_empty() && crate::hud_edit::editing(cx) {
+                edit_samples(p)
+            } else {
+                badges
+            };
         // 사라지는 뱃지는 남은 시간이 가장 짧던 것이므로 앞에 둔다.
         let leaving: Vec<Div> = board
             .leaving

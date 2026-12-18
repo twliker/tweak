@@ -63,12 +63,17 @@ struct Snapshot {
     fixed: BTreeMap<String, Value>,
 }
 
+/// 끄는 동안 맞춘 기준선 (세로 x, 가로 y). 게임 왼쪽 위 기준 물리 픽셀.
+pub type Guides = Option<(Option<i32>, Option<i32>)>;
+
 pub struct Edit {
     pub snap: bool,
     /// 도구 줄 왼쪽 글 (고른 HUD 이름)
     pub selection: SharedString,
     /// 끄는 중인 HUD
     pub dragging: Option<FeatureId>,
+    /// 끄는 동안 맞춘 기준선 (게임 왼쪽 위 기준 물리 픽셀, 기존 `.hud-snap-guide`)
+    pub guides: Guides,
     snapshot: Snapshot,
 }
 
@@ -186,6 +191,7 @@ impl HudBoard {
             snap: true,
             selection: START_TEXT.into(),
             dragging: None,
+            guides: None,
             snapshot: snapshot(cx),
         });
         crate::zorder_windows::request();
@@ -225,12 +231,24 @@ impl HudBoard {
         }
     }
 
-    /// HUD를 놓았다.
-    pub fn release(&mut self, cx: &mut Cx) {
+    /// 끄는 동안 맞춘 기준선을 바꾼다 (바뀔 때만 다시 그린다).
+    pub fn set_guides(&mut self, guides: Guides, cx: &mut Cx) {
         if let Some(e) = &mut self.edit
-            && e.dragging.take().is_some()
+            && e.guides != guides
         {
+            e.guides = guides;
             cx.notify();
+        }
+    }
+
+    /// HUD를 놓았다. 안내선도 지운다.
+    pub fn release(&mut self, cx: &mut Cx) {
+        if let Some(e) = &mut self.edit {
+            let dropped = e.dragging.take().is_some();
+            let cleared = e.guides.take().is_some();
+            if dropped || cleared {
+                cx.notify();
+            }
         }
     }
 

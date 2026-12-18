@@ -62,7 +62,8 @@ pub fn contents(cx: &mut Cx) -> Div {
                     .items_center()
                     .gap(px(12.))
                     .py(px(4.))
-                    .cursor(crate::window_look::HOVER_CURSOR)
+                    // 원본 `label.cursor-pointer`: 평소 화살표, 누르는 동안만 손가락
+                    .cursor_pointer()
                     .text_size(px(12.))
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_400))

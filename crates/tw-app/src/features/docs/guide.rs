@@ -1569,7 +1569,12 @@ fn content(view: &GuideView, cx: &mut Cx) -> impl IntoElement + use<> {
         .px(px(24.))
         .py(px(18.))
         .overflow_y_scroll()
-        .child(panel)
+        // 탭을 바꾸면 0.2초 동안 3px 아래에서 서서히 나타난다 (기존 `.content-panel` fadeIn).
+        .child(panel.relative().with_animation(
+            ("guide-panel-fade", view.nav.page),
+            Animation::new(std::time::Duration::from_millis(200)).with_easing(ease_in_out),
+            |d, t| d.opacity(t).top(px(3. * (1. - t))),
+        ))
         .test_support()
 }
 
