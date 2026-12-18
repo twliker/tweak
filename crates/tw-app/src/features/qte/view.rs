@@ -190,21 +190,31 @@ fn hud_cell(id: &'static str, label: &str, value: String, color: u32) -> impl In
         )
 }
 
-fn header(view: &QteView, cx: &mut Cx) -> WindowHeader {
+fn header(view: &QteView, narrow: bool, cx: &mut Cx) -> WindowHeader {
     let mode = view.game.mode;
     let tab = |id: &'static str, label: &'static str, m: Mode, cx: &mut Cx| {
         let active = mode == m;
+        // 기존 `.mode-tab`: 최소 88px, 7·14, 둥글기 9, 12px 900.
+        // 고르면 흰 글자 + 청록→파랑 그라데이션과 청록 그림자
         div()
             .id(id)
-            .px(px(12.))
-            .py(px(5.))
-            .rounded(px(7.))
+            .min_w(px(88.))
+            .flex()
+            .justify_center()
+            .px(px(14.))
+            .py(px(7.))
+            .rounded(px(9.))
             .cursor_pointer()
             .text_size(px(12.))
-            .font_weight(FontWeight::BOLD)
+            .font_weight(FontWeight::BLACK)
             .when(active, |d| {
-                d.bg(alpha(tw::CYAN_400, 0.14))
-                    .text_color(rgb(tw::CYAN_400))
+                d.bg(linear_gradient(
+                    135.,
+                    linear_color_stop(alpha(0x0891b2, 0.88), 0.),
+                    linear_color_stop(alpha(0x2563eb, 0.82), 1.),
+                ))
+                .shadow(vec![crate::theme::css_shadow(7., 22., 0., 0x0891b2, 0.2)])
+                .text_color(rgb(tw::WHITE))
             })
             .when(!active, |d| {
                 d.text_color(rgb(tw::SLATE_500))
@@ -215,35 +225,40 @@ fn header(view: &QteView, cx: &mut Cx) -> WindowHeader {
             .test_support()
     };
     let sound_on = view.game.records.sound_enabled;
+    // 기존 `.mode-tabs`: 왼쪽 22px(800px 이하 8px), 안쪽 4, 둥글기 12, 테두리 slate-400 .12
     let tabs = div()
         .flex()
         .gap(px(4.))
-        .ml(px(10.))
-        .p(px(3.))
-        .rounded(px(9.))
-        .bg(alpha(tw::SLATE_900, 0.8))
+        .ml(px(if narrow { 8. } else { 22. }))
+        .p(px(4.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(alpha(tw::SLATE_400, 0.12))
+        .bg(alpha(0x020617, 0.54))
         .child(tab("practice-tab", "실전 연습", Mode::Practice, cx))
         .child(tab("challenge-tab", "챌린지", Mode::Challenge, cx));
+    // 기존 `.sound-btn`: 34px, 둥글기 10, 남색 .72 바탕, 오른쪽 6px. 켜지면 #67e8f9·청록 .3 테두리
     let sound = div()
         .id("sound-toggle")
         .tip("효과음 켜기/끄기")
-        .p(px(6.))
-        .rounded(px(8.))
+        .size(px(34.))
+        .mr(px(6.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(10.))
         .border_1()
         .cursor_pointer()
+        .bg(alpha(tw::SLATE_900, 0.72))
         .border_color(if sound_on {
             alpha(tw::CYAN_400, 0.3)
         } else {
-            alpha(tw::WHITE, 0.1)
+            alpha(tw::SLATE_400, 0.14)
         })
         .child(icon(
             if sound_on { "volume-2" } else { "volume-x" },
             16.,
-            if sound_on {
-                tw::CYAN_400
-            } else {
-                tw::SLATE_400
-            },
+            if sound_on { 0x67e8f9 } else { tw::SLATE_400 },
         ))
         .on_click(cx.listener(|this, _, _, cx| this.toggle_sound(cx)))
         .test_support();
@@ -340,7 +355,7 @@ fn mouse(pressed: bool, failed: bool) -> Div {
         )
 }
 
-fn play_area(view: &QteView, cx: &mut Cx) -> Div {
+fn play_area(view: &QteView, narrow: bool, cx: &mut Cx) -> Div {
     let g = &view.game;
     let hud = g.hud();
     let fever_on = g.fever_glow;
@@ -557,10 +572,10 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
         .child(hud_cell("life-value", "LIFE", hud.life, tw::ROSE_300))
         .child(hud_cell("stage-value", "STAGE", hud.stage, tw::SLATE_100))
         .child(hud_cell("round-value", "ROUND", hud.round, tw::SLATE_100));
-    // 기존 `.card.play-card`: 최소 390px, 가운데 무대, 위쪽에 떠 있는 피버 띠
+    // 기존 `.card.play-card`: 최소 390px(800px 이하 370px), 가운데 무대, 위쪽에 떠 있는 피버 띠
     let play_card = card()
         .relative()
-        .min_h(px(390.))
+        .min_h(px(if narrow { 370. } else { 390. }))
         .flex()
         .flex_col()
         .items_center()
@@ -677,7 +692,7 @@ fn play_area(view: &QteView, cx: &mut Cx) -> Div {
         })
 }
 
-fn aside(view: &QteView) -> Div {
+fn aside(view: &QteView, narrow: bool) -> Div {
     let r = &view.game.records;
     let texts = r.texts();
     let unlocked = r.achievements();
@@ -735,8 +750,13 @@ fn aside(view: &QteView) -> Div {
             .child(b.flex_1().min_w_0())
     };
     div()
-        .w(relative(0.366))
-        .min_w(px(300.))
+        .map(|d| {
+            if narrow {
+                d.w_full()
+            } else {
+                d.w(relative(0.366)).min_w(px(300.))
+            }
+        })
         .flex_none()
         .flex()
         .flex_col()
@@ -873,24 +893,28 @@ fn aside(view: &QteView) -> Div {
         )
 }
 
-pub fn render(view: &mut QteView, _window: &mut Window, cx: &mut Cx) -> impl IntoElement + use<> {
+pub fn render(view: &mut QteView, window: &mut Window, cx: &mut Cx) -> impl IntoElement + use<> {
+    // 기존 `@media (max-width: 800px)`: 기록 칸을 무대 아래로 내린다.
+    let narrow = f32::from(window.viewport_size().width) <= 800.;
     div()
         .size_full()
         .flex()
         .flex_col()
         .bg(rgb(0x0b1020))
         .text_color(rgb(tw::SLATE_200))
-        .child(header(view, cx))
+        .child(header(view, narrow, cx))
         .child(
+            // 기존 `.qte-content`: 안쪽 14, 칸 사이 14
             div()
                 .id("qte-body")
                 .flex_1()
                 .overflow_y_scroll()
                 .p(px(14.))
                 .flex()
-                .gap(px(12.))
+                .when(narrow, |d| d.flex_col())
+                .gap(px(14.))
                 .items_start()
-                .child(play_area(view, cx))
-                .child(aside(view)),
+                .child(play_area(view, narrow, cx).when(narrow, |d| d.w_full().flex_none()))
+                .child(aside(view, narrow)),
         )
 }

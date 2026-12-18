@@ -337,11 +337,9 @@ fn rich(size: f32, parts: Vec<Div>) -> Div {
         .children(parts)
 }
 
+/// 기존 `<strong>`: 굵게만 하고 색은 둘레 글을 따른다.
 fn strong(t: &str) -> Div {
-    div()
-        .font_weight(FontWeight::BOLD)
-        .text_color(rgb(tw::SLATE_100))
-        .child(t.to_string())
+    div().font_weight(FontWeight::BOLD).child(t.to_string())
 }
 
 /// `.primary-btn` (보라·남색 그라데이션)
@@ -432,7 +430,8 @@ fn shortcut_button(
 }
 
 /// `.guide-screenshot-frame`
-fn screenshot(file: &str, height: f32) -> Div {
+/// `.guide-screenshot-frame`: 그림이 없으면 기존 `onerror`처럼 그림 아이콘과 설명을 보인다.
+fn screenshot(file: &str, height: f32, caption: &'static str) -> Div {
     let frame = div()
         .flex()
         .items_center()
@@ -451,7 +450,16 @@ fn screenshot(file: &str, height: f32) -> Div {
                 .max_h(px(height))
                 .object_fit(ObjectFit::Contain),
         ),
-        None => frame.h(px(height)),
+        None => frame.h(px(height)).child(
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(8.))
+                .text_color(rgb(tw::SLATE_400))
+                .child(icon("image", 24., tw::SLATE_400).opacity(0.6))
+                .child(div().text_size(px(13.)).child(caption)),
+        ),
     }
 }
 
@@ -871,7 +879,11 @@ fn setup_tab() -> Div {
         .child(shortcut_button("go-chatlog", "채팅 로그 설정 바로 가기", |cx| {
             settings::open_section(settings::LOG_FOLDER_SECTION, cx)
         }))
-        .child(screenshot("guide_setup.png", 170.))
+        .child(screenshot(
+            "guide_setup.png",
+            170.,
+            "설정 화면의 경로 지정 가이드 스크린샷 영역",
+        ))
 }
 
 /// HUD 탭의 한 줄 (`.feature-bullet`)
@@ -1078,14 +1090,20 @@ fn fullscreen_tab(cx: &mut Cx) -> Div {
                     tw::RED_400,
                     "Q. 왜 오버레이 창이 게임 화면 뒤로 숨나요?",
                 ))
-                .child(rich(
-                    13.,
-                    vec![
-                        div().child("테일즈위버가"),
-                        strong("독점적 전체화면 모드"),
-                        div().child("일 때는 윈도우 OS 특성상 오버레이 창이 게임 뒤로 가려집니다."),
-                    ],
-                )),
+                .child(
+                    rich(
+                        13.,
+                        vec![
+                            div().child("테일즈위버가"),
+                            strong("독점적 전체화면 모드"),
+                            div().child(
+                                "일 때는 윈도우 OS 특성상 오버레이 창이 게임 뒤로 가려집니다.",
+                            ),
+                        ],
+                    )
+                    // 기존 `line-height: 1.55`
+                    .line_height(relative(1.55)),
+                ),
         )
         .child(
             accent_card(0x34d399, 0x10b981)
@@ -1113,7 +1131,11 @@ fn fullscreen_tab(cx: &mut Cx) -> Div {
                     ],
                 )),
         )
-        .child(screenshot("guide_dock_ingame.png", 160.))
+        .child(screenshot(
+            "guide_dock_ingame.png",
+            160.,
+            "인게임 독(Dock) 모드 배치 스크린샷 영역",
+        ))
 }
 
 fn sound_tab() -> Div {
@@ -1464,11 +1486,27 @@ fn pass_through_guide(cx: &App) -> Div {
                 .pt(px(9.))
                 .border_t_1()
                 .border_color(alpha(tw::WHITE, 0.06))
-                .child(text(
-                    12.,
-                    tw::AMBER_300,
-                    "※ 채팅 오버레이 보이기/숨기기와 마우스 투과는 서로 다른 기능이며, 창을 다시 표시해도 저장된 투과 상태가 유지됩니다.",
-                )),
+                .child({
+                    // 기존: `<strong>보이기/숨기기</strong>`와 `<strong>마우스 투과</strong>`만 굵게
+                    let line = "※ 채팅 오버레이 보이기/숨기기와 마우스 투과는 서로 다른 기능이며, 창을 다시 표시해도 저장된 투과 상태가 유지됩니다.";
+                    let bold = |word: &str| {
+                        let at = line.find(word).expect("굵은 말");
+                        (
+                            at..at + word.len(),
+                            HighlightStyle {
+                                font_weight: Some(FontWeight::BOLD),
+                                ..Default::default()
+                            },
+                        )
+                    };
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::AMBER_300))
+                        .child(
+                            StyledText::new(line)
+                                .with_highlights([bold("보이기/숨기기"), bold("마우스 투과")]),
+                        )
+                }),
         )
 }
 

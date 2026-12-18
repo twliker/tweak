@@ -165,14 +165,24 @@ impl XpDetailView {
     }
 }
 
-/// 원본 카드 (`.stat-card`)
+thread_local! {
+    /// 이번에 그리는 창이 좁은지 (기존 `@media (max-width:380px)`). 그리기 시작할 때 정한다.
+    static NARROW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// 창 너비 380px 이하인지 (그리는 동안)
+fn narrow() -> bool {
+    NARROW.with(|n| n.get())
+}
+
+/// 원본 카드 (`.stat-card`): 안쪽 16px, 좁으면 10px
 fn card() -> Div {
     div()
         .flex()
         .flex_col()
         .flex_none()
         .gap(px(4.))
-        .p(px(16.))
+        .p(px(if narrow() { 10. } else { 16. }))
         .rounded(px(24.))
         .bg(crate::theme::card())
         .border_1()
@@ -192,6 +202,8 @@ fn card() -> Div {
 impl Render for XpDetailView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let lit = self.flash.lit(window);
+        let narrow = f32::from(window.viewport_size().width) <= 380.;
+        NARROW.with(|n| n.set(narrow));
         let shown = xp_widget::wanted(cx);
         let (sections, gap) = match self.tab {
             Tab::Measure => (measure::sections(self, cx), 8.),
@@ -232,8 +244,14 @@ impl Render for XpDetailView {
                     .flex()
                     .flex_col()
                     .gap(px(gap))
-                    .p(px(16.))
-                    .pb(px(24.))
+                    // 기존 `.scroll-area`: 16·16·24, 좁으면 10px
+                    .map(|d| {
+                        if narrow {
+                            d.p(px(10.))
+                        } else {
+                            d.p(px(16.)).pb(px(24.))
+                        }
+                    })
                     .children(sections),
             )
             .children(message.map(|m| div().flex_none().px(px(16.)).py(px(8.)).child(m)));

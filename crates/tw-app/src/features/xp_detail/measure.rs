@@ -223,7 +223,8 @@ fn session(stats: &XpStats, blocked: bool, cx: &mut Cx) -> Div {
     // 그림이 글자 앞에 오도록 글자는 따로 넣는다.
     let button = small("session", "", color, blocked)
         .h(px(36.))
-        .px(px(10.))
+        // 기존 `.session-button`: 좌우 10px, 좁으면 8px
+        .px(px(if super::narrow() { 8. } else { 10. }))
         .flex()
         .items_center()
         .gap(px(6.))

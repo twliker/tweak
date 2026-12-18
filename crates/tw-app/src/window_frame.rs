@@ -40,6 +40,8 @@ pub struct WindowHeader {
     /// (바탕, 아래 줄 투명도). 없으면 기본 `.win-header`
     fill: Option<(u32, f32)>,
     plain: bool,
+    /// 좁은 창에서 줄이는 정도 (0 평소, 1 = 450px 이하, 2 = 330px 이하; 기존 숙제 창의 미디어 쿼리)
+    squeeze: u8,
     close: Option<CloseHandler>,
     close_tip: &'static str,
     close_look: CloseLook,
@@ -86,6 +88,7 @@ pub fn window_header(
         height: 56.,
         fill: None,
         plain: false,
+        squeeze: 0,
         close: None,
         close_tip: "닫기",
         close_look: CloseLook::Win,
@@ -152,6 +155,11 @@ impl WindowHeader {
         self.fill = Some((bg, line));
         self
     }
+    /// 좁은 창에서 여백·아이콘·단추를 줄인다 (0·1·2)
+    pub fn squeeze(mut self, level: u8) -> Self {
+        self.squeeze = level;
+        self
+    }
     /// 바탕과 아래 줄이 없는 표시줄
     pub fn plain(mut self) -> Self {
         self.plain = true;
@@ -182,8 +190,9 @@ impl RenderOnce for WindowHeader {
             .unwrap_or_else(|| Box::new(|_, window, _| window.remove_window()));
         let mark = match self.bare_icon {
             Some(size) => icon(self.icon, size, self.icon_color).into_any_element(),
+            None if self.squeeze >= 2 => div().into_any_element(),
             None => div()
-                .size(px(36.))
+                .size(px(if self.squeeze >= 1 { 28. } else { 36. }))
                 .flex_none()
                 .flex()
                 .items_center()
@@ -204,8 +213,12 @@ impl RenderOnce for WindowHeader {
             .flex()
             .items_center()
             .justify_between()
-            .gap(px(12.))
-            .px(px(16.))
+            .gap(px(if self.squeeze >= 1 { 4. } else { 12. }))
+            .px(px(match self.squeeze {
+                0 => 16.,
+                1 => 10.,
+                _ => 6.,
+            }))
             .when(!self.plain, |d| {
                 let (bg, line) = self
                     .fill
@@ -217,7 +230,7 @@ impl RenderOnce for WindowHeader {
                     .min_w_0()
                     .flex()
                     .items_center()
-                    .gap(px(12.))
+                    .gap(px(if self.squeeze >= 1 { 8. } else { 12. }))
                     .child(mark)
                     .child(
                         div()
@@ -237,6 +250,7 @@ impl RenderOnce for WindowHeader {
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(rgb(self.title_color))
                                             .whitespace_nowrap()
+                                            .when(self.squeeze >= 1, |d| d.min_w_0().truncate())
                                             .child(self.title),
                                     )
                                     .children(self.badge),
@@ -252,12 +266,17 @@ impl RenderOnce for WindowHeader {
                     .flex_none()
                     .flex()
                     .items_center()
-                    .gap(px(6.))
+                    .gap(px(if self.squeeze >= 1 { 2. } else { 6. }))
                     .children(self.actions)
                     .child(
-                        crate::widgets::tip(close_button(self.close_look), self.close_tip)
-                            .on_click(close)
-                            .test_support(),
+                        crate::widgets::tip(
+                            close_button(self.close_look).when(self.squeeze >= 1, |d| {
+                                d.w(px(if self.squeeze >= 2 { 24. } else { 28. }))
+                            }),
+                            self.close_tip,
+                        )
+                        .on_click(close)
+                        .test_support(),
                     ),
             )
     }

@@ -793,7 +793,7 @@ impl Render for ChecklistView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::widgets::note_focus(window, cx);
         if self.collapse.collapsed {
-            return view::collapsed(self, cx);
+            return view::collapsed(self, window, cx);
         }
         div()
             .size_full()

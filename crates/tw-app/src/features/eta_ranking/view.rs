@@ -170,12 +170,14 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .child(button)
 }
 
-fn safety(cx: &mut Cx) -> Div {
+fn safety(compact: bool, cx: &mut Cx) -> Div {
     div()
         .flex()
         .flex_col()
         .gap(px(4.))
-        .p(px(12.))
+        .mt(px(4.))
+        // 기존 `.eta-safety-note`: p-3, 좁으면 10px
+        .p(px(if compact { 10. } else { 12. }))
         .rounded(px(12.))
         .bg(alpha(tw::RED_500, 0.1))
         .border_1()
@@ -362,7 +364,7 @@ fn results(view: &EtaRankingView) -> Stateful<Div> {
         .child(body)
 }
 
-pub fn render(view: &EtaRankingView, cx: &mut Cx) -> impl IntoElement + use<> {
+pub fn render(view: &EtaRankingView, compact: bool, cx: &mut Cx) -> impl IntoElement + use<> {
     div()
         .track_focus(&view.focus)
         .size_full()
@@ -382,11 +384,12 @@ pub fn render(view: &EtaRankingView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .min_h_0()
                 .flex()
                 .flex_col()
-                .gap(px(16.))
-                .p(px(20.))
+                // 기존 `.eta-content p-6 gap-5`, 좁거나 낮으면 16px·14px
+                .gap(px(if compact { 14. } else { 20. }))
+                .p(px(if compact { 16. } else { 24. }))
                 .child(servers(view, cx))
                 .child(search_bar(view, cx))
-                .child(safety(cx))
+                .child(safety(compact, cx))
                 .when(view.board.stale, |d| {
                     d.child(
                         div()

@@ -290,6 +290,9 @@ impl EtaRankingView {
 impl Render for EtaRankingView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::widgets::note_focus(window, cx);
-        view::render(self, cx)
+        let size = window.viewport_size();
+        // 기존 `@media (max-width: 600px), (max-height: 640px)`
+        let compact = f32::from(size.width) <= 600. || f32::from(size.height) <= 640.;
+        view::render(self, compact, cx)
     }
 }

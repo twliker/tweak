@@ -214,7 +214,7 @@ fn header() -> WindowHeader {
 
 // ---------- 왼쪽: 버프 백과 ----------
 
-fn picture(buff: &Buff) -> AnyElement {
+fn picture(buff: &Buff, narrow: bool) -> AnyElement {
     let inner = match asset_file(&buff.image) {
         Some(path) => img(path)
             .size(px(36.))
@@ -223,9 +223,9 @@ fn picture(buff: &Buff) -> AnyElement {
             .into_any_element(),
         None => icon("sparkles", 16., tw::AMBER_300).into_any_element(),
     };
-    // 기존 `.buff-image-shell`: 44px, 안쪽 3px, 둥근 12px
+    // 기존 `.buff-image-shell`: 44px(좁으면 `.buff-card-main` 첫 칸 40px), 안쪽 3px, 둥근 12px
     div()
-        .size(px(44.))
+        .size(px(if narrow { 40. } else { 44. }))
         .p(px(3.))
         .flex_none()
         .rounded(px(12.))
@@ -240,7 +240,13 @@ fn picture(buff: &Buff) -> AnyElement {
         .into_any_element()
 }
 
-fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> AnyElement {
+fn buff_card(
+    view: &BuffBookView,
+    i: usize,
+    groups: &[&str],
+    narrow: bool,
+    cx: &mut Cx,
+) -> AnyElement {
     let buff = &view.book.buffs[i];
     let state = core::card_state(buff, &view.book.selected, groups);
     let inspected = view.book.inspected.as_deref() == Some(buff.id.as_str());
@@ -260,14 +266,15 @@ fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> Any
         .min_w_0()
         .flex()
         .items_center()
-        .gap(px(11.))
+        // 기존 `@media (max-width: 980px)`: 사이 8px
+        .gap(px(if narrow { 8. } else { 11. }))
         .px(px(4.))
         .py(px(2.))
         .cursor_pointer()
         .on_click(
             cx.listener(move |this, _, window, cx| this.inspect(inspect_id.clone(), window, cx)),
         )
-        .child(picture(buff))
+        .child(picture(buff, narrow))
         .child(
             div()
                 .flex_1()
@@ -356,7 +363,7 @@ fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> Any
         .id(sid("pick", i))
         .flex()
         .flex_none()
-        .min_w(px(62.))
+        .min_w(px(if narrow { 56. } else { 62. }))
         .items_center()
         .justify_center()
         .gap(px(5.))
@@ -453,37 +460,63 @@ fn buff_card(view: &BuffBookView, i: usize, groups: &[&str], cx: &mut Cx) -> Any
         .into_any_element()
 }
 
-fn summary(view: &BuffBookView) -> AnyElement {
+/// 기존 `@media (max-width: 980px)`의 창 너비
+const NARROW: f32 = 980.;
+
+/// 기존 `.buff-summary-footer`: 합산 효과 (6칸, 좁으면 3칸)
+fn summary(view: &BuffBookView, narrow: bool) -> AnyElement {
     let n = view.book.selected.len();
     let rows = core::totals(&view.book.selected_buffs());
+    // 기존 `.summary-empty`: 점선 테두리 상자
+    let empty = |text: String| {
+        div()
+            .p(px(12.))
+            .border_1()
+            .border_dashed()
+            .border_color(alpha(tw::WHITE, 0.1))
+            .rounded(px(10.))
+            .text_center()
+            .text_size(px(11.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_500))
+            .child(text)
+            .into_any_element()
+    };
     let body: AnyElement = if n == 0 {
-        note("버프를 선택하면 합산 수치가 여기에 표시됩니다.").into_any_element()
+        empty("버프를 선택하면 합산 수치가 여기에 표시됩니다.".into())
     } else if rows.is_empty() {
-        note(format!("{n}개 선택 · 합산 가능한 수치 없음")).into_any_element()
+        empty(format!("{n}개 선택 · 합산 가능한 수치 없음"))
     } else {
         div()
-            .flex()
-            .flex_wrap()
+            .grid()
+            .grid_cols(if narrow { 3 } else { 6 })
             .gap(px(6.))
             .children(rows.into_iter().map(|(label, value, color)| {
+                // 기존 `.stat-card`: 안쪽 7·9, 둥근 10, 흰 .08 테두리, 흰 .035 바탕
                 div()
-                    .px(px(10.))
-                    .py(px(6.))
-                    .rounded(px(8.))
-                    .bg(alpha(tw::WHITE, 0.05))
+                    .min_w_0()
+                    .px(px(9.))
+                    .py(px(7.))
+                    .rounded(px(10.))
+                    .border_1()
+                    .border_color(alpha(tw::WHITE, 0.08))
+                    .bg(alpha(tw::WHITE, 0.035))
                     .flex()
-                    .gap(px(8.))
+                    .flex_col()
+                    .gap(px(1.))
                     .child(
                         div()
-                            .text_size(px(11.))
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::SLATE_400))
                             .child(label),
                     )
                     .child(
                         div()
                             .text_size(px(13.))
-                            .font_weight(FontWeight::BOLD)
+                            .font_weight(FontWeight::BLACK)
                             .text_color(rgb(total_color(color)))
+                            .truncate()
                             .child(value),
                     )
             }))
@@ -491,10 +524,16 @@ fn summary(view: &BuffBookView) -> AnyElement {
     };
     div()
         .id("summary")
-        .p(px(12.))
+        .flex_none()
+        .pt(px(11.))
+        .px(px(16.))
+        .pb(px(12.))
         .border_t_1()
         .border_color(alpha(tw::WHITE, 0.08))
-        .bg(alpha(tw::BLACK, 0.25))
+        .bg(alpha(tw::SLATE_900, 0.97))
+        .shadow(vec![crate::theme::css_shadow(
+            -10., 24., 0., 0x020617, 0.22,
+        )])
         .flex()
         .flex_col()
         .gap(px(8.))
@@ -502,22 +541,31 @@ fn summary(view: &BuffBookView) -> AnyElement {
             div()
                 .flex()
                 .items_center()
+                .justify_between()
+                .gap(px(12.))
                 .child(
                     div()
-                        .flex_1()
                         .child(
                             div()
-                                .text_size(px(11.))
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(rgb(tw::AMBER_300))
+                                .text_size(px(10.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(tw::AMBER_500))
                                 .child("TOTAL BUFF EFFECT"),
                         )
-                        .child(note("선택한 버프의 합산 효과를 실시간으로 계산합니다.")),
+                        .child(
+                            div()
+                                .mt(px(2.))
+                                .text_size(px(10.))
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(rgb(tw::SLATE_500))
+                                .child("선택한 버프의 합산 효과를 실시간으로 계산합니다."),
+                        ),
                 )
                 .child(
                     div()
                         .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::AMBER_300))
                         .child(format!("{n}개 선택")),
                 ),
         )
@@ -526,12 +574,12 @@ fn summary(view: &BuffBookView) -> AnyElement {
         .into_any_element()
 }
 
-fn left_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
+fn left_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
     let visible = view.book.visible();
     let groups = core::active_groups(&view.book.buffs, &view.book.selected);
     let cards: Vec<AnyElement> = visible
         .iter()
-        .map(|&i| buff_card(view, i, &groups, cx))
+        .map(|&i| buff_card(view, i, &groups, narrow, cx))
         .collect();
     let empty = visible.is_empty().then(|| {
         div()
@@ -693,7 +741,7 @@ fn left_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
                 .children(cards)
                 .children(empty),
         )
-        .child(summary(view))
+        .child(summary(view, narrow))
 }
 
 // ---------- 오른쪽: 계산 조합과 프리셋 ----------
@@ -938,7 +986,7 @@ fn footer(view: &BuffBookView, cx: &mut Cx) -> AnyElement {
         .into_any_element()
 }
 
-fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
+fn right_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
     let n = view.book.selected.len();
     let (empty_ok, selected_ok) = view.book.creation_enabled();
     let source = view.book.creation.2;
@@ -949,8 +997,9 @@ fn right_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
         .enumerate()
         .map(|(i, c)| preset_card(i, c, cx))
         .collect();
+    // 기존 `.buff-workspace`: 오른쪽 340px, 창 너비 980px 이하면 310px
     div()
-        .w(px(380.))
+        .w(px(if narrow { 310. } else { 340. }))
         .flex_none()
         .flex()
         .flex_col()
@@ -1125,11 +1174,12 @@ fn dialog(view: &BuffBookView, cx: &mut Cx) -> Option<impl IntoElement + use<>> 
 
 pub fn render(
     view: &mut BuffBookView,
-    _window: &mut Window,
+    window: &mut Window,
     cx: &mut Cx,
 ) -> impl IntoElement + use<> {
-    let left = left_pane(view, cx);
-    let right = right_pane(view, cx);
+    let narrow = f32::from(window.viewport_size().width) <= NARROW;
+    let left = left_pane(view, narrow, cx);
+    let right = right_pane(view, narrow, cx);
     div()
         .track_focus(&view.focus)
         .relative()

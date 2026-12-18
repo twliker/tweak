@@ -61,7 +61,7 @@ fn small_button_hover(id: impl Into<ElementId>, color: u32, hover: Rgba) -> Stat
         .font_weight(FontWeight::BOLD)
 }
 
-fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
+fn control(view: &StopwatchView, compact: bool, cx: &mut Cx) -> impl IntoElement + use<> {
     let profile = current_profile(cx).ok();
     let (selection_required, active_name) = {
         let m = RecordingModel::global(cx).read(cx);
@@ -191,12 +191,13 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
     } else {
         ("측정 시작", "play", tw::INDIGO_600, tw::INDIGO_500)
     };
+    // 기존 `#stopwatch-control-state p-4`, 낮으면 12px
     let state = div()
         .flex()
         .items_center()
         .justify_between()
         .gap(px(16.))
-        .p(px(14.))
+        .p(px(if compact { 12. } else { 16. }))
         .rounded(px(12.))
         .bg(alpha(tw::BLACK, 0.2))
         .border_1()
@@ -301,11 +302,12 @@ fn control(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .child(button_text)
                 .test_support(),
         );
+    // 기존 `#stopwatch-control-card p-5 gap-4`, 낮으면 16px·12px
     div()
         .flex()
         .flex_col()
-        .gap(px(14.))
-        .p(px(18.))
+        .gap(px(if compact { 12. } else { 16. }))
+        .p(px(if compact { 16. } else { 20. }))
         .rounded(px(16.))
         .bg(alpha(tw::WHITE, 0.03))
         .border_1()
@@ -922,7 +924,13 @@ fn confirm(cx: &mut Cx) -> impl IntoElement + use<> {
         .test_support()
 }
 
-pub fn render(view: &mut StopwatchView, _: &mut Window, cx: &mut Cx) -> impl IntoElement + use<> {
+pub fn render(
+    view: &mut StopwatchView,
+    window: &mut Window,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    // 기존 `@media (max-height: 650px)`: 여백을 줄인다.
+    let compact = f32::from(window.viewport_size().height) <= 650.;
     let records = view.records.clone();
     let rows: Vec<AnyElement> = records
         .iter()
@@ -960,8 +968,9 @@ pub fn render(view: &mut StopwatchView, _: &mut Window, cx: &mut Cx) -> impl Int
         .min_h_0()
         .flex()
         .flex_col()
+        // 기존 `#stopwatch-history-card p-5 gap-3`, 낮으면 16px
         .gap(px(12.))
-        .p(px(18.))
+        .p(px(if compact { 16. } else { 20. }))
         .rounded(px(16.))
         .bg(alpha(tw::WHITE, 0.03))
         .border_1()
@@ -976,8 +985,9 @@ pub fn render(view: &mut StopwatchView, _: &mut Window, cx: &mut Cx) -> impl Int
         .size_full()
         .flex()
         .flex_col()
-        .gap(px(14.))
-        .p(px(18.))
+        // 기존 `#stopwatch-layout p-5 gap-4`, 낮으면 16px·12px
+        .gap(px(if compact { 12. } else { 16. }))
+        .p(px(if compact { 16. } else { 20. }))
         .bg(crate::theme::panel_glass())
         .text_color(rgb(tw::SLATE_200))
         .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
@@ -986,7 +996,7 @@ pub fn render(view: &mut StopwatchView, _: &mut Window, cx: &mut Cx) -> impl Int
                 cx.stop_propagation();
             }
         }))
-        .child(control(view, cx))
+        .child(control(view, compact, cx))
         .child(history)
         .children(confirm)
         .test_support();

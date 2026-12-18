@@ -141,7 +141,7 @@ fn sid(prefix: &str, id: &str) -> SharedString {
     SharedString::from(format!("{prefix}-{id}"))
 }
 
-fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
+fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
     let query = view.query(cx);
     let shown: Vec<_> = view
         .state
@@ -349,13 +349,18 @@ fn dopings(view: &HuntingView, cx: &mut Cx) -> Div {
         );
     }
 
+    // 기존 `.left-pane`: 760px 이하면 한 줄로 쌓이며 높이 560px, 오른쪽 줄 대신 아래 줄
     div()
-        .w(relative(0.617))
+        .map(|d| {
+            if narrow {
+                d.w_full().h(px(560.)).border_b_1()
+            } else {
+                d.w(relative(0.617)).min_h_0().border_r_1()
+            }
+        })
         .flex_none()
-        .min_h_0()
         .flex()
         .flex_col()
-        .border_r_1()
         .border_color(alpha(tw::WHITE, 0.07))
         .child(
             div()
@@ -826,21 +831,28 @@ fn dialog(view: &HuntingView, cx: &mut Cx) -> Option<impl IntoElement> {
     )
 }
 
-pub fn render(view: &mut HuntingView, _window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+pub fn render(view: &mut HuntingView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+    // 기존 `@media (max-width: 760px)`: 두 칸을 위아래로 쌓고 창 전체를 굴린다.
+    let narrow = f32::from(window.viewport_size().width) <= 760.;
     let notice = view
         .profile
         .is_none()
         .then_some("프로필을 고르기 전이라 계산만 하고 저장하지 않습니다.");
-    let left = dopings(view, cx);
+    let left = dopings(view, narrow, cx);
     let right = div()
         .id("right-pane")
-        .flex_1()
-        .min_w_0()
-        .overflow_y_scroll()
+        .map(|d| {
+            if narrow {
+                d.flex_none().w_full()
+            } else {
+                d.flex_1().min_w_0().overflow_y_scroll()
+            }
+        })
         .flex()
         .flex_col()
         .gap(px(12.))
-        .p(px(16.))
+        // 기존 `.right-pane { padding: 18px }`
+        .p(px(18.))
         .children(notice.map(|t| div().id("profile-notice").child(note(t)).test_support()))
         // 스크롤 칸 안에서 줄어들면 계산식 줄이 잘린다
         .child(conditions(view, cx).flex_none())
@@ -869,15 +881,21 @@ pub fn render(view: &mut HuntingView, _window: &mut Window, cx: &mut Cx) -> impl
             "지속시간은 참고 정보이며 계산에는 포함되지 않습니다. 도핑 증가율은 합산하고, 해피아워는 최종 경험치에 1.5배로 적용합니다. 경험의 정수는 1개당 100억 경험치로 환산합니다.",
         ).flex_1().min_w_0()));
     let dialog = dialog(view, cx);
+    // 좁아서 굴려도 확인 창은 창 가운데에 머문다.
     let body = div()
-        .id("hunting-exp")
         .relative()
         .size_full()
-        .flex()
         .bg(crate::theme::panel_glass())
         .text_color(crate::theme::text_primary())
-        .child(left)
-        .child(right)
+        .child(
+            div()
+                .id("hunting-exp")
+                .size_full()
+                .flex()
+                .when(narrow, |d| d.flex_col().overflow_y_scroll())
+                .child(left)
+                .child(right),
+        )
         .children(dialog);
     let context = crate::widgets::profile_context(cx, None, None, None);
     framed(

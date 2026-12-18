@@ -51,18 +51,24 @@ fn item_image(name: &str, size: f32) -> Div {
         })
 }
 
-fn chip(id: SharedString, label: impl Into<SharedString>, active: bool) -> Stateful<Div> {
+fn chip(
+    id: SharedString,
+    label: impl Into<SharedString>,
+    active: bool,
+    narrow: bool,
+) -> Stateful<Div> {
     div()
         .id(id)
         .flex_1()
         .min_w_0()
         .flex()
         .justify_center()
-        .px(px(6.))
+        // 기존 `.part-btn`: 좁으면(820px 이하) 좌우 4px·11px
+        .px(px(if narrow { 4. } else { 6. }))
         .py(px(9.))
         .rounded(px(8.))
         .border_1()
-        .text_size(px(12.))
+        .text_size(px(if narrow { 11. } else { 12. }))
         .font_weight(FontWeight::BOLD)
         .cursor_pointer()
         .when(active, |d| {
@@ -79,16 +85,16 @@ fn chip(id: SharedString, label: impl Into<SharedString>, active: bool) -> State
         .child(label.into())
 }
 
-fn selector(view: &EvolutionView, cx: &mut Cx) -> Div {
+fn selector(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
     let selected = match view.category {
         Category::Weapon => "weapon".to_string(),
         Category::Equipment => view.part.clone(),
     };
-    let mut options = div().flex().gap(px(6.));
+    let mut options = div().flex().gap(px(if narrow { 4. } else { 6. }));
     for (id, label) in std::iter::once(("weapon", "무기")).chain(PARTS) {
         let option = id.to_string();
         options = options.child(
-            chip(sid("option", id), label, selected == id)
+            chip(sid("option", id), label, selected == id, narrow)
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.select_option(&option, window, cx)),
                 )
@@ -167,7 +173,7 @@ fn selector(view: &EvolutionView, cx: &mut Cx) -> Div {
         )
 }
 
-fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
+fn materials(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
     let steps = view.steps();
     let summary = if steps.is_empty() {
         "MATERIALS".to_string()
@@ -256,7 +262,7 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                 )
                 .child(
                     div()
-                        .w(px(50.))
+                        .w(px(if narrow { 42. } else { 50. }))
                         .text_right()
                         .text_size(px(13.))
                         .font_weight(FontWeight::BOLD)
@@ -265,12 +271,14 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                 )
                 .child(
                     div()
-                        .w(px(105.))
+                        .w(px(if narrow { 92. } else { 105. }))
                         .child(input_height(evo_input(price_state, cx), 38.).disabled(by_elso)),
                 )
                 .child(
                     div()
                         .id(sid("subtotal", i))
+                        // 기존 `@media (max-width: 820px)`: 소계 칸을 숨긴다.
+                        .when(narrow, |d| d.hidden())
                         .w(px(110.))
                         .text_right()
                         .text_size(px(13.))
@@ -325,9 +333,21 @@ fn materials(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::SLATE_500))
                 .child(div().flex_1().child("재료"))
-                .child(div().w(px(50.)).text_right().child("수량"))
-                .child(div().w(px(105.)).text_center().child("단가(만원)"))
-                .child(div().w(px(110.)).text_right().child("소계")),
+                .child(
+                    div()
+                        .w(px(if narrow { 42. } else { 50. }))
+                        .text_right()
+                        .child("수량"),
+                )
+                .child(
+                    div()
+                        .w(px(if narrow { 92. } else { 105. }))
+                        .text_center()
+                        .child("단가(만원)"),
+                )
+                .when(!narrow, |d| {
+                    d.child(div().w(px(110.)).text_right().child("소계"))
+                }),
         )
         .child(list)
 }
@@ -1005,7 +1025,7 @@ fn tier_select(d: Stateful<Div>, open: bool) -> Stateful<Div> {
         .hover(|s| s.border_color(rgb(0x4d6334)).bg(rgb(0x132033)))
 }
 
-fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
+fn history(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
     let records = view.ordered_records();
     let mut list = div()
         .id("history-list")
@@ -1217,8 +1237,9 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .test_support(),
         );
     }
+    // 기존 `.app-shell`: 오른쪽 330px, 820px 이하면 285px
     div()
-        .w(px(330.))
+        .w(px(if narrow { 285. } else { 330. }))
         .flex_none()
         .h_full()
         .flex()
@@ -1290,8 +1311,9 @@ fn dialog(view: &EvolutionView, cx: &mut Cx) -> Option<impl IntoElement + use<>>
     )
 }
 
-pub fn render(view: &mut EvolutionView, _window: &mut Window, cx: &mut Cx) -> impl IntoElement {
-    crate::widgets::note_focus(_window, cx);
+pub fn render(view: &mut EvolutionView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
+    crate::widgets::note_focus(window, cx);
+    let narrow = f32::from(window.viewport_size().width) <= 820.;
     let scroll = div()
         .id("evolution-main")
         .flex_1()
@@ -1302,7 +1324,7 @@ pub fn render(view: &mut EvolutionView, _window: &mut Window, cx: &mut Cx) -> im
         .flex_col()
         .gap(px(12.))
         .p(px(14.))
-        .child(materials(view, cx).flex_none())
+        .child(materials(view, narrow, cx).flex_none())
         .child(extras(view, cx).flex_none())
         .when(view.eclipse_included(), |d| d.child(eclipse(view, cx)));
     let main = div()
@@ -1311,7 +1333,7 @@ pub fn render(view: &mut EvolutionView, _window: &mut Window, cx: &mut Cx) -> im
         .h_full()
         .flex()
         .flex_col()
-        .child(selector(view, cx))
+        .child(selector(view, narrow, cx))
         .child(scroll)
         .when_some(view.message.clone(), |d, text| {
             d.child(
@@ -1327,7 +1349,7 @@ pub fn render(view: &mut EvolutionView, _window: &mut Window, cx: &mut Cx) -> im
             )
         })
         .child(footer(view, cx));
-    let aside = history(view, cx);
+    let aside = history(view, narrow, cx);
     let dialog = dialog(view, cx);
     let body = div()
         .id("evolution")

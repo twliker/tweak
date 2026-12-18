@@ -1117,7 +1117,7 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
         .test_support()
 }
 
-fn guide(out: &Output, cx: &mut Cx) -> Div {
+fn guide(out: &Output, narrow: bool, cx: &mut Cx) -> Div {
     let mut sources = div()
         .flex()
         .items_center()
@@ -1151,14 +1151,24 @@ fn guide(out: &Output, cx: &mut Cx) -> Div {
         .gap(px(10.))
         .p(px(12.))
         .children(out.guide.iter().enumerate().map(|(i, g)| guide_line(i, g)));
+    // 기존 `.calculator-guide-pane`: 오른쪽 360px. 창 너비 1000px 이하면 표 아래 높이 360px.
     div()
-        .w(px(360.))
-        .h_full()
+        .map(|d| {
+            if narrow {
+                d.w_full()
+                    .h(px(360.))
+                    .border_t_1()
+                    .border_color(alpha(tw::SLATE_700, 0.6))
+            } else {
+                d.w(px(360.))
+                    .h_full()
+                    .border_l_1()
+                    .border_color(alpha(tw::SLATE_800, 0.6))
+            }
+        })
         .flex_none()
         .flex()
         .flex_col()
-        .border_l_1()
-        .border_color(alpha(tw::SLATE_800, 0.6))
         .child(
             div()
                 .flex()
@@ -1276,12 +1286,17 @@ fn dialog(view: &CoefficientView, cx: &mut Cx) -> Option<impl IntoElement + use<
 pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
     view.label_rows(window, cx);
     let out = view.output();
+    // 기존 `@media (max-width: 1000px)`: 안내를 표 아래로 내리고 창 전체를 세로로 굴린다.
+    let narrow = f32::from(window.viewport_size().width) <= 1000.;
     let table = div()
         .id("coefficient-main")
-        .flex_1()
-        .min_w_0()
-        .h_full()
-        .overflow_y_scroll()
+        .map(|d| {
+            if narrow {
+                d.flex_none().w_full().pb(px(8.))
+            } else {
+                d.flex_1().min_w_0().h_full().overflow_y_scroll()
+            }
+        })
         .flex()
         .flex_col()
         .px(px(12.))
@@ -1290,9 +1305,11 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
         .child(gear_rows(view, &out, cx))
         .child(bonus_rows(view, &out));
     let main = div()
+        .id("coefficient-page")
         .w_full()
         .flex_1()
         .min_h_0()
+        .when(narrow, |d| d.overflow_y_scroll())
         .flex()
         .flex_col()
         .child(tabs(view, cx))
@@ -1312,11 +1329,16 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
         })
         .child(
             div()
-                .flex_1()
-                .min_h_0()
+                .map(|d| {
+                    if narrow {
+                        d.flex_none().flex_col()
+                    } else {
+                        d.flex_1().min_h_0()
+                    }
+                })
                 .flex()
                 .child(table)
-                .child(guide(&out, cx)),
+                .child(guide(&out, narrow, cx)),
         );
     let dialog = dialog(view, cx);
     let body = div()

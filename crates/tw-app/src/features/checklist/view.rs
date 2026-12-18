@@ -30,7 +30,29 @@ fn tip(el: Stateful<Div>, text: String) -> Stateful<Div> {
     })
 }
 
+/// 기존 `@media (max-width: 450px)`·`(max-width: 330px)`: 좁을수록 표시줄을 줄인다 (0·1·2).
+fn squeeze(window: &Window) -> u8 {
+    let w = f32::from(window.viewport_size().width);
+    if w <= 330. {
+        2
+    } else if w <= 450. {
+        1
+    } else {
+        0
+    }
+}
+
+/// `.win-controls .win-btn` 너비 (평소 30, 450px 이하 28, 330px 이하 24)
+fn button_width(squeeze: u8) -> f32 {
+    match squeeze {
+        0 => 30.,
+        1 => 28.,
+        _ => 24.,
+    }
+}
+
 fn head_button(
+    width: f32,
     id: &'static str,
     icon_name: &'static str,
     title: &'static str,
@@ -42,7 +64,8 @@ fn head_button(
         div()
             .id(id)
             .group(group.clone())
-            .size(px(30.))
+            .h(px(30.))
+            .w(px(width))
             .flex()
             .items_center()
             .justify_center()
@@ -163,7 +186,13 @@ fn auto_tip(el: Stateful<Div>, text: String, semi: bool) -> Stateful<Div> {
 /// 접힌 제목줄 (기존 `body.contents-collapsed`): 평소 제목줄에서 진행률·단추를 숨기고
 /// "숙제 목록 펼치기" 화살표와 닫기만 남긴다. 제목 쪽에 마우스를 올리면 펼치고,
 /// 단추 위에서는 펼치지 않는다 (닫기를 누르기 전에 펼쳐지지 않게).
-pub fn collapsed(view: &mut ChecklistView, cx: &mut Context<ChecklistView>) -> AnyElement {
+pub fn collapsed(
+    view: &mut ChecklistView,
+    window: &mut Window,
+    cx: &mut Context<ChecklistView>,
+) -> AnyElement {
+    let squeeze = squeeze(window);
+    let btn_w = button_width(squeeze);
     let controls = div()
         .id("collapsed-controls")
         .flex()
@@ -171,6 +200,7 @@ pub fn collapsed(view: &mut ChecklistView, cx: &mut Context<ChecklistView>) -> A
         .on_mouse_move(|_, _, cx| cx.stop_propagation())
         .child(
             head_button(
+                btn_w,
                 "checklist-expand",
                 "chevron-down",
                 "숙제 목록 펼치기",
@@ -185,7 +215,8 @@ pub fn collapsed(view: &mut ChecklistView, cx: &mut Context<ChecklistView>) -> A
         tw::VIOLET_400,
         "숙제 체크리스트",
     )
-    .action(controls);
+    .action(controls)
+    .squeeze(squeeze);
     if view.edit_mode {
         header = header.badge(mode_badge());
     }
@@ -223,6 +254,8 @@ pub fn render(
     cx: &mut Context<ChecklistView>,
 ) -> AnyElement {
     let (done, total, pct) = model::progress(&view.items);
+    let squeeze = squeeze(window);
+    let btn_w = button_width(squeeze);
     let subtitle = if view.source.is_none() {
         let reason = RecordingModel::global(cx)
             .read(cx)
@@ -246,12 +279,12 @@ pub fn render(
                 .test_support()
         }))
         .child(
-            head_button("btn-sound", "volume-2", "소리 설정", false)
+            head_button(btn_w, "btn-sound", "volume-2", "소리 설정", false)
                 .on_click(|_, _, cx| crate::features::settings::open_sounds(cx))
                 .test_support(),
         )
         .child(
-            head_button("btn-help", "circle-help", "사용 가이드", false)
+            head_button(btn_w, "btn-help", "circle-help", "사용 가이드", false)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.help_open = true;
                     cx.notify();
@@ -259,7 +292,7 @@ pub fn render(
                 .test_support(),
         )
         .child(
-            head_button("btn-profiles", "users", "프로필 관리", true)
+            head_button(btn_w, "btn-profiles", "users", "프로필 관리", true)
                 .on_click(cx.listener(|_, _, _, cx| {
                     crate::commands::run(
                         crate::commands::Command::ToggleFeature(crate::features::profiles::ID),
@@ -269,7 +302,7 @@ pub fn render(
                 .test_support(),
         )
         .child(
-            head_button("btn-reset", "refresh-cw", "전체 상태 동기화", false)
+            head_button(btn_w, "btn-reset", "refresh-cw", "전체 상태 동기화", false)
                 .on_click(cx.listener(|this, _, _, cx| {
                     if this.profile.is_some() {
                         this.confirm = Some(Confirm::Reset);
@@ -280,6 +313,7 @@ pub fn render(
         )
         .child(
             head_button(
+                btn_w,
                 "btn-edit",
                 if view.edit_mode { "check" } else { "settings" },
                 "환경설정",
@@ -295,7 +329,8 @@ pub fn render(
         "숙제 체크리스트",
     )
     .sub_element(sub_text(subtitle).id("progress-text").test_support())
-    .action(actions);
+    .action(actions)
+    .squeeze(squeeze);
     if view.edit_mode {
         header = header.badge(mode_badge());
     }
