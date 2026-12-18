@@ -617,7 +617,8 @@ fn custom_sounds_add_preview_rename_delete(cx: &mut TestAppContext) {
     click_id(cx, handle, ("custom-sound-play", 0usize));
     assert_eq!(sounds.0.borrow().last().unwrap(), &(copied.clone(), 50));
 
-    click_id(cx, handle, ("custom-sound-rename", 0usize));
+    // 이름 칸을 누르면 고칠 수 있다 (기존 이름 입력 칸).
+    click_id(cx, handle, ("custom-sound-name", 0usize));
     let input = view
         .read_with(cx, |v, _| v.sound_rename.as_ref().map(|(_, i)| i.clone()))
         .unwrap();
@@ -625,7 +626,8 @@ fn custom_sounds_add_preview_rename_delete(cx: &mut TestAppContext) {
         input.update(cx, |s, cx| s.set_value("보스 소리", window, cx));
     })
     .unwrap();
-    click_id(cx, handle, ("custom-sound-save", 0usize));
+    // Enter·칸 벗어남과 같은 저장
+    view.update(cx, |v, cx| v.finish_rename(cx));
     let list = tw_core::sound_settings::custom_sounds(&device(cx));
     assert_eq!(list[0].name, "보스 소리");
 

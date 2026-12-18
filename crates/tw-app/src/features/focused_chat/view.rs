@@ -683,7 +683,9 @@ pub fn render(
         .when(!view.collapsed, |d| d.child(settings_panel(view, cx)))
         .child(messages)
         .child(
-            crate::resize_grip::grip_element("resize-grip")
+            crate::resize_grip::grip_element("resize-grip", 0.4)
+                .opacity(0.75)
+                .hover(|s| s.opacity(1.))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {

@@ -159,8 +159,8 @@ fn block(view: &SettingsView, block: &Block, lit: bool, cx: &mut Cx) -> Option<A
         Card::Profiles => profiles(cx).into_any_element(),
         Card::Share => paint(card()).child(view.share.clone()).into_any_element(),
         Card::FastPing => view.fast_ping.clone().into_any_element(),
-        Card::Version => about(view, cx).into_any_element(),
-        Card::Update => return update_card(cx).map(IntoElement::into_any_element),
+        Card::Version => version_card(cx).into_any_element(),
+        Card::About => about(view, cx).into_any_element(),
         Card::Help => help(cx).into_any_element(),
     })
 }
@@ -407,15 +407,47 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
                 .child(editor)
                 .when(key.starts_with("volume") || key.ends_with("Volume"), |d| {
                     let muted = current.as_f64() == Some(0.);
-                    let mut b = button(
-                        SharedString::from(format!("mute-{key}")),
-                        if muted {
+                    // 기존 `updateMuteButtonState`: 음소거면 빨강 글자·테두리 + "음소거 해제"
+                    let mut b = div()
+                        .id(SharedString::from(format!("mute-{key}")))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(4.))
+                        .px(px(8.))
+                        .py(px(4.))
+                        .rounded(px(4.))
+                        .bg(alpha(tw::WHITE, 0.05))
+                        .border_1()
+                        .border_color(if muted {
+                            alpha(tw::RED_500, 0.3)
+                        } else {
+                            alpha(tw::WHITE, 0.1)
+                        })
+                        .cursor_pointer()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(if muted { tw::RED_400 } else { tw::SLATE_400 }))
+                        .hover(|s| s.text_color(rgb(tw::WHITE)))
+                        .child(
+                            svg()
+                                .path(crate::icons::icon_path(if muted {
+                                    "volume-x"
+                                } else {
+                                    "volume-2"
+                                }))
+                                .size(px(14.))
+                                .text_color(rgb(if muted { tw::RED_400 } else { tw::SLATE_400 }))
+                                .group_hover(SharedString::from(format!("mute-{key}")), |s| {
+                                    s.text_color(rgb(tw::WHITE))
+                                }),
+                        )
+                        .group(SharedString::from(format!("mute-{key}")))
+                        .child(if muted {
                             "음소거 해제"
                         } else {
                             "음소거"
-                        },
-                        muted,
-                    );
+                        });
                     if enabled {
                         b = b
                             .on_click(cx.listener(move |this, _, _, cx| this.toggle_mute(key, cx)));
@@ -626,11 +658,20 @@ fn sound_control(
     } else {
         sound_name(&list, &current)
     };
-    let mut preview = button(
-        SharedString::from(format!("preview-{key}")),
-        "▶ 미리듣기",
-        false,
-    );
+    // 기존 `px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-lg text-xs`
+    let mut preview = div()
+        .id(SharedString::from(format!("preview-{key}")))
+        .flex_none()
+        .px(px(12.))
+        .py(px(6.))
+        .rounded(px(8.))
+        .bg(rgb(tw::SLATE_800))
+        .cursor_pointer()
+        .hover(|s| s.bg(rgb(tw::SLATE_700)))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_300))
+        .child("▶ 미리듣기");
     if enabled {
         preview = preview.on_click(cx.listener(move |this, _, _, cx| this.preview_sound(key, cx)));
     }
@@ -1018,24 +1059,29 @@ fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
     let button_row = div()
         .flex()
         .flex_wrap()
-        .gap(px(6.))
+        .gap(px(8.))
         .child(
-            button("log-find-running", "실행 중인 게임에서 찾기", false)
-                .on_click(cx.listener(|this, _, window, cx| this.find_running_game_log(window, cx)))
-                .test_support(),
+            log_button(
+                "log-find-running",
+                "folder-search",
+                "실행 중인 게임에서 찾기",
+                false,
+            )
+            .on_click(cx.listener(|this, _, window, cx| this.find_running_game_log(window, cx)))
+            .test_support(),
         )
         .child(
-            button("log-pick-folder", "폴더 선택", false)
+            log_button("log-pick-folder", "folder-open", "폴더 선택", false)
                 .on_click(cx.listener(|this, _, window, cx| this.pick_log_folder(window, cx)))
                 .test_support(),
         )
         .child(
-            button("log-start", "인식 시작", true)
+            log_button("log-start", "play", "인식 시작", true)
                 .on_click(cx.listener(|this, _, _, cx| this.start_log_watch(cx)))
                 .test_support(),
         )
         .child(
-            button("log-path-default", "기본 위치로", false)
+            log_button("log-path-default", "rotate-ccw", "기본 위치로", false)
                 .on_click(cx.listener(|this, _, window, cx| this.default_log_path(window, cx)))
                 .test_support(),
         );
@@ -1554,190 +1600,364 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
         })
 }
 
-/// 버전·업데이트 상태 (기존 앱 정보 › 버전·업데이트)
-fn update_card(cx: &mut Context<SettingsView>) -> Option<Div> {
+/// 업데이트 쪽 화면 상태 (기존 `onUpdateStatus`의 state별 문구·단추)
+struct UpdateView {
+    title: String,
+    desc: Option<String>,
+    percent: Option<u64>,
+    notes: Option<String>,
+    /// (id, 글, 누를 수 있는지, 초록 단추인지)
+    action: (&'static str, &'static str, bool, bool),
+}
+
+fn update_view(state: &crate::updater::State, cx: &App) -> Option<UpdateView> {
     use crate::updater::State;
-    let updater = crate::updater::Updater::try_global(cx)?;
-    let state = updater.read(cx).state.clone();
-    let (title, desc, error): (String, Option<String>, bool) = match &state {
-        State::Idle => ("업데이트를 확인하지 않았습니다.".into(), None, false),
-        State::Off(why) => (
-            "업데이트를 확인하지 않습니다.".into(),
-            Some(why.clone()),
-            false,
-        ),
-        State::StoreAvailable { version, mandatory } => (
-            format!(
-                "{}Microsoft Store에 새 버전{}이(가) 있습니다.",
-                if *mandatory { "[필수] " } else { "" },
-                version
-                    .as_deref()
-                    .map(|v| format!(" v{v}"))
-                    .unwrap_or_default()
-            ),
-            None,
-            false,
-        ),
-        State::StoreInstalling { percent, .. } => (
-            format!("Microsoft Store 업데이트 설치 중… {percent}%"),
-            None,
-            false,
-        ),
-        State::StoreReady => (
-            "업데이트를 설치했습니다. 다시 시작합니다.".into(),
-            None,
-            false,
-        ),
-        State::Checking => ("업데이트 확인 중…".into(), None, false),
-        State::Latest => ("최신 버전을 쓰고 있습니다.".into(), None, false),
-        State::Available(o) => (
-            format!(
-                "{}새 버전 v{}이(가) 있습니다.",
-                if o.mandatory { "[필수] " } else { "" },
-                o.release.version
-            ),
-            (o.latest != o.release.version).then(|| {
+    let version = env!("CARGO_PKG_VERSION");
+    let check = ("update-check", "업데이트 확인", true, false);
+    let found = |v: Option<&str>, mandatory: bool| match (v, mandatory) {
+        (Some(v), true) => format!("필수 업데이트 발견! (v{v})"),
+        (None, true) => "필수 업데이트 발견!".to_string(),
+        (Some(v), false) => format!("새 버전 발견! (v{v})"),
+        (None, false) => "새 업데이트 발견!".to_string(),
+    };
+    let store = crate::updater::Updater::try_global(cx).is_some_and(|u| u.read(cx).store_mode());
+    let notes = |o: &tw_core::update::Offer| Some(o.notes.clone()).filter(|n| !n.is_empty());
+    Some(match state {
+        // 처음에는 안내 영역 없이 "업데이트 확인" 단추만 (기존 `#update-message-area.hidden`)
+        State::Idle => UpdateView {
+            title: String::new(),
+            desc: None,
+            percent: None,
+            notes: None,
+            action: check,
+        },
+        State::Off(why) => UpdateView {
+            title: "업데이트를 확인하지 않습니다".into(),
+            desc: Some(why.clone()),
+            percent: None,
+            notes: None,
+            action: check,
+        },
+        State::Checking => UpdateView {
+            title: "업데이트 확인 중".into(),
+            desc: Some(if store {
+                "Microsoft Store에서 새로운 버전을 찾고 있습니다...".into()
+            } else {
+                "GitHub 서버에서 새로운 버전을 찾고 있습니다...".into()
+            }),
+            percent: None,
+            notes: None,
+            action: ("update-check", "확인 중", false, false),
+        },
+        State::Latest => UpdateView {
+            title: "최신 버전 사용 중".into(),
+            desc: Some(format!("현재 최신 버전을 사용하고 있습니다. (v{version})")),
+            percent: None,
+            notes: None,
+            action: check,
+        },
+        State::Available(o) if o.mandatory => UpdateView {
+            title: found(Some(&o.release.version), true),
+            desc: Some("이 버전은 반드시 설치해야 합니다. 자동으로 다운로드를 시작합니다.".into()),
+            percent: None,
+            notes: notes(o),
+            action: ("update-download", "필수 업데이트 진행 중", false, false),
+        },
+        State::Available(o) => UpdateView {
+            title: found(Some(&o.release.version), false),
+            desc: Some(if o.latest != o.release.version {
                 format!(
                     "가장 새 버전은 v{}입니다. 필수 버전을 먼저 설치합니다.",
                     o.latest
                 )
+            } else {
+                "새로운 업데이트를 다운로드할 준비가 되었습니다.".into()
             }),
-            false,
-        ),
+            percent: None,
+            notes: notes(o),
+            action: ("update-download", "다운로드 시작", true, false),
+        },
+        State::StoreAvailable { version, mandatory } => UpdateView {
+            title: found(version.as_deref(), *mandatory),
+            desc: Some(if *mandatory {
+                "이 버전은 반드시 설치해야 합니다. 자동으로 다운로드를 시작합니다.".into()
+            } else {
+                "새로운 업데이트를 다운로드할 준비가 되었습니다.".into()
+            }),
+            percent: None,
+            notes: None,
+            action: if *mandatory {
+                ("update-download", "필수 업데이트 진행 중", false, false)
+            } else {
+                (
+                    "update-download",
+                    "Microsoft Store에서 업데이트",
+                    true,
+                    false,
+                )
+            },
+        },
         State::Downloading {
-            offer,
-            received,
-            total,
-        } => (
-            format!(
-                "v{} 받는 중… {}%",
-                offer.release.version,
-                if *total == 0 {
-                    0
-                } else {
-                    received * 100 / total
-                }
-            ),
-            None,
-            false,
-        ),
-        State::Downloaded { offer, .. } => (
-            format!(
-                "v{}을(를) 받았습니다. 설치하고 다시 시작합니다.",
-                offer.release.version
-            ),
-            None,
-            false,
-        ),
-        State::Error(e) => ("업데이트하지 못했습니다.".into(), Some(e.clone()), true),
-    };
-    let notes = match &state {
-        State::Available(o)
-        | State::Downloading { offer: o, .. }
-        | State::Downloaded { offer: o, .. } => Some(o.notes.clone()).filter(|n| !n.is_empty()),
-        _ => None,
-    };
-    let action = match &state {
-        State::Available(_) | State::StoreAvailable { .. } => {
-            Some(("update-download", "받아서 설치"))
-        }
-        State::Downloaded { .. } => Some(("update-install", "다시 시작해 설치")),
-        State::Checking
-        | State::Downloading { .. }
-        | State::StoreInstalling { .. }
-        | State::StoreReady => None,
-        _ => Some(("update-check", "업데이트 확인")),
-    };
-    Some(
-        card()
-            .child(heading("버전·업데이트"))
-            .child(
-                div()
-                    .id("update-status")
-                    .text_size(px(13.))
-                    .text_color(rgb(if error { tw::RED_400 } else { tw::SLATE_200 }))
-                    .child(title)
-                    .test_support(),
-            )
-            .when_some(desc, |c, d| c.child(note(d)))
-            .when_some(notes, |c, n| {
-                c.child(
-                    div()
-                        .id("update-notes")
-                        .max_h(px(220.))
-                        .overflow_y_scroll()
-                        .p(px(10.))
-                        .rounded(px(8.))
-                        .bg(alpha(tw::WHITE, 0.04))
-                        .text_size(px(12.))
-                        .text_color(rgb(tw::SLATE_300))
-                        .whitespace_normal()
-                        .child(n)
-                        .test_support(),
-                )
-            })
-            .when_some(action, |c, (id, label)| {
-                c.child(
-                    div().flex().child(
-                        button(id, label, true)
-                            .on_click(cx.listener(move |_, _, _, cx| match id {
-                                "update-download" => crate::updater::download(cx),
-                                "update-install" => crate::updater::install(cx),
-                                _ => crate::updater::check(true, cx),
-                            }))
-                            .test_support(),
-                    ),
-                )
+            received, total, ..
+        } => UpdateView {
+            title: "업데이트 다운로드 중".into(),
+            desc: Some("백그라운드에서 설치 파일을 다운로드하고 있습니다.".into()),
+            percent: Some(if *total == 0 {
+                0
+            } else {
+                received * 100 / total
             }),
-    )
+            notes: None,
+            action: ("update-download", "다운로드 중", false, false),
+        },
+        State::StoreInstalling { percent, .. } => UpdateView {
+            title: "업데이트 다운로드 중".into(),
+            desc: Some("Microsoft Store에서 업데이트를 다운로드하고 있습니다.".into()),
+            percent: Some(u64::from(*percent)),
+            notes: None,
+            action: ("update-download", "다운로드 중", false, false),
+        },
+        State::StoreReady => UpdateView {
+            title: "업데이트 설치 준비 완료".into(),
+            desc: Some("앱을 종료하고 업데이트 설치를 시작합니다.".into()),
+            percent: None,
+            notes: None,
+            action: ("update-install", "재시작 및 설치", false, true),
+        },
+        State::Downloaded { offer, .. } => UpdateView {
+            title: "업데이트 설치 준비 완료".into(),
+            desc: Some("모든 파일이 준비되었습니다. 재시작하여 업데이트를 완료하세요.".into()),
+            percent: None,
+            notes: notes(offer),
+            action: ("update-install", "재시작 및 설치", true, true),
+        },
+        State::Error(e) => UpdateView {
+            title: "업데이트 오류 발생".into(),
+            desc: Some(format!("오류: {e}")),
+            percent: None,
+            notes: None,
+            action: ("update-check", "다시 시도", true, false),
+        },
+    })
 }
 
-fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
+/// 버전·업데이트 카드 (기존 `#section-about [data-settings-pages="updates"]`):
+/// 로고·이름·현재 버전과 오른쪽 동작 단추, 아래에 상태 제목·진행 막대·설명·릴리스 노트.
+fn version_card(cx: &mut Context<SettingsView>) -> Div {
     // 로고를 3초 안에 7번 누르면 젤리삐 비 (기존 이스터 에그)
     let logo = div()
-        .id("app-logo")
-        .size(px(48.))
+        .size(px(64.))
         .flex_none()
-        .cursor_pointer()
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(16.))
+        .bg(alpha(tw::WHITE, 0.05))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.1))
+        .overflow_hidden()
         .child(
-            img(std::sync::Arc::new(Image::from_bytes(
-                ImageFormat::Png,
-                crate::tray::ICON_PNG.to_vec(),
-            )))
-            .size_full()
-            .aspect_square()
-            .object_fit(ObjectFit::Contain),
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            if this.logo_clicks.click(crate::recording::now_ms()) {
-                crate::effect_stage::trigger(tw_core::effects::EffectKind::JellyRain, cx);
-            }
-        }))
-        .test_support();
-    card()
+            div()
+                .id("app-logo")
+                .size(px(48.))
+                .cursor_pointer()
+                .child(
+                    img(std::sync::Arc::new(Image::from_bytes(
+                        ImageFormat::Png,
+                        crate::tray::ICON_PNG.to_vec(),
+                    )))
+                    .size_full()
+                    .aspect_square()
+                    .object_fit(ObjectFit::Contain),
+                )
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if this.logo_clicks.click(crate::recording::now_ms()) {
+                        crate::effect_stage::trigger(tw_core::effects::EffectKind::JellyRain, cx);
+                    }
+                }))
+                .test_support(),
+        );
+    let state = crate::updater::Updater::try_global(cx).map(|u| u.read(cx).state.clone());
+    let shown = state.as_ref().and_then(|s| update_view(s, cx));
+    let action = shown
+        .as_ref()
+        .map(|v| v.action)
+        .map(|(id, label, live, green)| {
+            // 기존 `btn-primary px-6 py-2.5`, 준비 완료는 `bg-green-600 hover:bg-green-500`
+            let (bg, hover) = if green {
+                (0x16a34a, 0x22c55e)
+            } else {
+                (tw::PURPLE_600, tw::PURPLE_500)
+            };
+            div()
+                .id(id)
+                .flex_none()
+                .px(px(24.))
+                .py(px(10.))
+                .rounded(px(12.))
+                .bg(rgb(bg))
+                .text_size(px(14.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(tw::WHITE))
+                .when(green, |d| {
+                    d.shadow(vec![BoxShadow {
+                        color: alpha(0x14532d, 0.4).into(),
+                        offset: point(px(0.), px(10.)),
+                        blur_radius: px(15.),
+                        spread_radius: px(-3.),
+                        inset: false,
+                    }])
+                })
+                .when(!live, |d| d.opacity(0.5))
+                .when(live, |d| {
+                    d.cursor_pointer()
+                        .hover(move |s| s.bg(rgb(hover)))
+                        .on_click(cx.listener(move |_, _, _, cx| match id {
+                            "update-download" => crate::updater::download(cx),
+                            "update-install" => crate::updater::install(cx),
+                            _ => crate::updater::check(true, cx),
+                        }))
+                })
+                .child(label)
+                .test_support()
+        });
+    let header = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(16.))
         .child(
-            div().flex().items_center().gap(px(10.)).child(logo).child(
-                div().flex().flex_col().child(heading("TWeak")).child(
-                    div()
-                        .id("app-version")
-                        .flex()
-                        .gap(px(4.))
-                        .text_size(px(13.))
-                        .text_color(rgb(tw::SLATE_400))
-                        .child("현재 버전")
-                        .child(
-                            div()
-                                .text_color(rgb(tw::PURPLE_400))
-                                .child(env!("CARGO_PKG_VERSION")),
-                        )
-                        .test_support(),
-                ),
+            div().flex().items_center().gap(px(16.)).child(logo).child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .text_size(px(20.))
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(tw::WHITE))
+                            .child("TWeak"),
+                    )
+                    .child(
+                        div()
+                            .id("app-version")
+                            .mt(px(4.))
+                            .flex()
+                            .gap(px(4.))
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::SLATE_500))
+                            .child("현재 버전")
+                            .child(
+                                div()
+                                    .text_color(rgb(tw::PURPLE_400))
+                                    .child(env!("CARGO_PKG_VERSION")),
+                            )
+                            .test_support(),
+                    ),
             ),
         )
+        .children(action);
+    // 기존 `#update-message-area`: 처음(확인 전)에는 숨긴다.
+    let message = shown.filter(|v| !v.title.is_empty()).map(|v| {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.))
+            .pt(px(16.))
+            .border_t_1()
+            .border_color(alpha(tw::WHITE, 0.05))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .id("update-status")
+                            .text_size(px(14.))
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(tw::WHITE))
+                            .child(v.title)
+                            .test_support(),
+                    )
+                    .children(v.percent.map(|p| {
+                        div()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(tw::PURPLE_400))
+                            .child(format!("{p}%"))
+                    })),
+            )
+            .children(v.percent.map(|p| {
+                div()
+                    .w_full()
+                    .h(px(8.))
+                    .rounded_full()
+                    .overflow_hidden()
+                    .bg(alpha(tw::WHITE, 0.05))
+                    .child(
+                        div()
+                            .h_full()
+                            .w(relative(p.min(100) as f32 / 100.))
+                            .bg(rgb(tw::PURPLE_500)),
+                    )
+            }))
+            .children(v.desc.map(|d| {
+                div()
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_500))
+                    .child(d)
+            }))
+            .children(v.notes.map(|n| {
+                div()
+                    .id("update-notes")
+                    .mt(px(4.))
+                    .max_h(px(192.))
+                    .overflow_y_scroll()
+                    .p(px(16.))
+                    .rounded(px(12.))
+                    .bg(alpha(tw::BLACK, 0.4))
+                    .border_1()
+                    .border_color(alpha(tw::WHITE, 0.05))
+                    .text_size(px(11.))
+                    .line_height(relative(1.625))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(tw::SLATE_400))
+                    .whitespace_normal()
+                    .child(n)
+                    .test_support()
+            }))
+    });
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(16.))
+        .p(px(24.))
+        .rounded(px(16.))
+        .bg(alpha(tw::WHITE, 0.05))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+        .child(header)
+        .children(message)
+}
+
+/// 도움말 쪽 끝의 앱 정보 카드 (기존 `#section-about [data-settings-pages="help"]`의 `p-6 bg-white/5 rounded-2xl`).
+fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(16.))
+        .p(px(24.))
+        .rounded(px(16.))
+        .bg(alpha(tw::WHITE, 0.05))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+        .child(about_links(cx))
         .when_some(view.data_dir.clone(), |c, dir| {
             c.child(note(format!("데이터 폴더: {}", dir.display())))
         })
-        .child(about_links(cx))
 }
 
 /// 기존 앱 정보의 개발자·저장소·의견·개인정보처리방침 줄과 저작권 안내.
@@ -1762,23 +1982,22 @@ fn about_links(cx: &mut Cx) -> Div {
             "https://twliker.github.io/tw-overlay/privacy/",
         ),
     ];
+    // 기존 `flex justify-between items-center text-xs` 줄 (이름 slate-500 굵게)
     let line = |label: &'static str, value: AnyElement| {
         div()
             .flex()
             .items_center()
             .justify_between()
-            .py(px(8.))
-            .border_b_1()
-            .border_color(alpha(tw::WHITE, 0.05))
-            .text_size(px(13.))
-            .child(div().text_color(rgb(tw::SLATE_400)).child(label))
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .child(div().text_color(rgb(tw::SLATE_500)).child(label))
             .child(value)
     };
-    let mut rows = div().flex().flex_col().child(line(
+    let mut rows = div().flex().flex_col().gap(px(16.)).child(line(
         "개발자",
         div()
             .font_weight(FontWeight::BOLD)
-            .text_color(rgb(tw::SLATE_200))
+            .text_color(rgb(tw::SLATE_300))
             .child("twliker")
             .into_any_element(),
     ));
@@ -1803,15 +2022,27 @@ fn about_links(cx: &mut Cx) -> Div {
                 .into_any_element(),
         ));
     }
+    // 기존 저작권 상자 (`mt-4 pt-4 border-t p-4 bg-white/3 rounded-xl border-white/5`)
     rows.child(
         div()
-            .pt(px(12.))
+            .mt(px(16.))
+            .p(px(16.))
+            .rounded(px(12.))
+            .bg(alpha(tw::WHITE, 0.03))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.05))
             .flex()
             .flex_col()
-            .gap(px(4.))
             .text_size(px(11.))
+            .line_height(relative(1.625))
+            .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::SLATE_500))
-            .child("© NEXON Korea Corporation.")
+            .child(
+                div()
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(tw::SLATE_400))
+                    .child("© NEXON Korea Corporation."),
+            )
             .child("이 프로그램에서 사용되는 테일즈위버 관련 이미지, 사운드 등의 리소스에 대한 저작권은 ㈜넥슨코리아에 있습니다.")
             .child("TWeak는 넥슨과 무관한 비공식 팬 제작 도구이며, 해당 리소스를 상업적 목적으로 사용하지 않습니다."),
     )
@@ -1954,5 +2185,32 @@ fn hud_button(
         .text_size(px(12.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(text))
+        .child(label)
+}
+
+/// 채팅 로그 폴더 단추 (기존 `px-4 py-2 rounded-xl text-xs font-bold gap-2`):
+/// 보통 `bg-slate-800 hover:bg-slate-700 text-slate-200`, 인식 시작 `bg-purple-600 hover:bg-purple-500`
+fn log_button(id: &'static str, name: &str, label: &'static str, primary: bool) -> Stateful<Div> {
+    let (bg, hover, text) = if primary {
+        (tw::PURPLE_600, tw::PURPLE_500, tw::WHITE)
+    } else {
+        (tw::SLATE_800, tw::SLATE_700, tw::SLATE_200)
+    };
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(8.))
+        .px(px(16.))
+        .py(px(8.))
+        .rounded(px(12.))
+        .bg(rgb(bg))
+        .hover(move |s| s.bg(rgb(hover)))
+        .cursor_pointer()
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(text))
+        .child(icon(name, 14., text))
         .child(label)
 }

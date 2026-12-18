@@ -10,7 +10,7 @@ use gpui_kit::*;
 use crate::history_sync;
 use crate::recording::{RecordingModel, server_name};
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, check_mark, icon, note};
+use crate::widgets::{card, check_mark, icon, note};
 
 pub struct HistorySyncCard {
     /// 이미 동기화한 로그도 다시 분석
@@ -81,15 +81,46 @@ impl Render for HistorySyncCard {
                     )
                 })
             });
+        // 기존 `#btn-manual-sync`: 보라→남색 그라데이션, 올리면 한 단계 밝게 + 보라 그림자
+        let base = |hover: bool| {
+            let (from, to) = if hover {
+                (tw::PURPLE_500, tw::INDIGO_500)
+            } else {
+                (tw::PURPLE_600, tw::INDIGO_600)
+            };
+            linear_gradient(
+                90.,
+                linear_color_stop(rgb(from), 0.),
+                linear_color_stop(rgb(to), 1.),
+            )
+        };
+        let sync = div()
+            .id("history-sync-start")
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(8.))
+            .px(px(16.))
+            .py(px(10.))
+            .rounded(px(12.))
+            .bg(base(false))
+            .shadow(vec![BoxShadow {
+                color: crate::theme::alpha(0x581c87, 0.3).into(),
+                offset: point(px(0.), px(10.)),
+                blur_radius: px(15.),
+                spread_radius: px(-3.),
+                inset: false,
+            }])
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::WHITE));
         let action = if running {
-            button("history-sync-start", "", true)
-                .opacity(0.5)
-                .gap(px(8.))
+            sync.opacity(0.5)
                 .child(icon("loader", 16., tw::WHITE))
                 .child("동기화 중...")
         } else {
-            button("history-sync-start", "", true)
-                .gap(px(8.))
+            sync.cursor_pointer()
+                .hover(move |s| s.bg(base(true)))
                 .child(icon("sparkles", 16., tw::WHITE))
                 .child("과거 로그 동기화")
                 .on_click(cx.listener(|this, _, _, cx| this.start(cx)))

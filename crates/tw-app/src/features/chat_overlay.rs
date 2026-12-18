@@ -977,8 +977,8 @@ impl Render for ChatOverlayView {
             })
             .when(chrome > 0., |el| {
                 el.child(
-                    grip_element("resize-grip")
-                        .opacity(0.6 * chrome)
+                    grip_element("resize-grip", 0.3)
+                        .opacity(chrome)
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {

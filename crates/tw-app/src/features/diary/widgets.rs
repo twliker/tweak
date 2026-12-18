@@ -10,7 +10,7 @@ use crate::icons::icon_path;
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
 use crate::widgets::Select;
-use crate::window_frame::{header_button, window_header};
+use crate::window_frame::{header_button_on, window_header};
 
 pub fn icon(name: &str, size: f32, color: u32) -> Svg {
     svg()
@@ -208,23 +208,32 @@ pub fn render_root(
         .sub("Adventure Log")
         .action(dialogs::export_button(cx))
         .action(
-            header_button("loot-settings", "settings", 20., tw::SLATE_400)
-                .on_click(cx.listener(|_, _, _, cx| {
-                    crate::features::settings::open_section(
-                        crate::features::settings::LOOT_SECTION,
-                        cx,
-                    )
-                }))
-                .tooltip_text("득템 설정".into())
-                .test_support(),
+            header_button_on(
+                "loot-settings",
+                "settings",
+                20.,
+                tw::SLATE_400,
+                rgb(tw::SLATE_800),
+            )
+            .on_click(cx.listener(|_, _, _, cx| {
+                crate::features::settings::open_section(crate::features::settings::LOOT_SECTION, cx)
+            }))
+            .tooltip_text("득템 설정".into())
+            .test_support(),
         )
         .action(
-            header_button("data-settings", "database", 20., tw::SLATE_400)
-                .on_click(cx.listener(|_, _, _, cx| {
-                    crate::features::settings::open_section("모험 일지 데이터 보관 설정", cx)
-                }))
-                .tooltip_text("모험일지 보관 설정".into())
-                .test_support(),
+            header_button_on(
+                "data-settings",
+                "database",
+                20.,
+                tw::SLATE_400,
+                rgb(tw::SLATE_800),
+            )
+            .on_click(cx.listener(|_, _, _, cx| {
+                crate::features::settings::open_section("모험 일지 데이터 보관 설정", cx)
+            }))
+            .tooltip_text("모험일지 보관 설정".into())
+            .test_support(),
         );
     let error = (!view.read_errors.is_empty()).then(|| {
         div()

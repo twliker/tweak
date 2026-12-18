@@ -296,7 +296,19 @@ fn button_base(id: ElementId, name: &str, size: f32, color: u32) -> Stateful<Div
 
 /// 표시줄 단추 (`.win-btn`)
 pub fn header_button(id: impl Into<ElementId>, name: &str, size: f32, color: u32) -> Stateful<Div> {
-    button_base(id.into(), name, size, color).hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+    header_button_on(id, name, size, color, alpha(tw::WHITE, 0.05))
+}
+
+/// 올렸을 때 바탕을 따로 정하는 머리 단추 (모험 일지의 `win-btn hover:bg-slate-800`)
+pub fn header_button_on(
+    id: impl Into<ElementId>,
+    name: &str,
+    size: f32,
+    color: u32,
+    hover: impl Into<Hsla>,
+) -> Stateful<Div> {
+    let hover = hover.into();
+    button_base(id.into(), name, size, color).hover(move |s| s.bg(hover))
 }
 
 fn close_button(look: CloseLook) -> Stateful<Div> {

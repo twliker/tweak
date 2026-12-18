@@ -97,20 +97,38 @@ impl Render for FastPingCard {
             }
             None => ("확인 중...", tw::SLATE_300),
             Some(Err(_)) => ("상태를 확인하지 못했습니다", tw::RED_400),
-            Some(Ok(_)) if on => ("최적화 적용 중", tw::EMERALD_400),
+            Some(Ok(_)) if on => ("최적화 적용 중", 0x4ade80),
             Some(Ok(_)) => ("최적화 해제됨", tw::SLATE_300),
         };
         let action = match status {
-            Some(_) if !self.working => button(
-                "fast-ping-action",
-                if on {
-                    "최적화 해제"
-                } else {
-                    "최적화 적용"
-                },
-                !on,
-            )
-            .on_click(cx.listener(move |this, _, _, cx| this.set(!on, cx))),
+            // 기존: 해제는 `bg-red-500 hover:bg-red-600 font-black border-red-400/30`, 적용은 `btn-primary px-6 py-2.5`
+            Some(_) if !self.working && on => div()
+                .id("fast-ping-action")
+                .flex_none()
+                .px(px(24.))
+                .py(px(10.))
+                .rounded(px(12.))
+                .bg(rgb(tw::RED_500))
+                .border_1()
+                .border_color(alpha(tw::RED_400, 0.3))
+                .shadow(vec![BoxShadow {
+                    color: alpha(0x7f1d1d, 0.4).into(),
+                    offset: point(px(0.), px(10.)),
+                    blur_radius: px(15.),
+                    spread_radius: px(-3.),
+                    inset: false,
+                }])
+                .cursor_pointer()
+                .hover(|s| s.bg(rgb(0xdc2626)))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::WHITE))
+                .child("최적화 해제")
+                .on_click(cx.listener(move |this, _, _, cx| this.set(false, cx))),
+            Some(_) if !self.working => button("fast-ping-action", "최적화 적용", true)
+                .px(px(24.))
+                .py(px(10.))
+                .on_click(cx.listener(move |this, _, _, cx| this.set(true, cx))),
             Some(_) | None if self.working => {
                 button("fast-ping-action", "확인 중", false).opacity(0.5)
             }
@@ -130,7 +148,30 @@ impl Render for FastPingCard {
                             .flex()
                             .items_center()
                             .gap(px(10.))
-                            .child(icon("activity", 22., color))
+                            // 기존 상태 그림 상자 (`w-12 h-12 rounded-2xl`)
+                            .child(
+                                div()
+                                    .size(px(48.))
+                                    .flex_none()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(16.))
+                                    .border_1()
+                                    .when(on, |d| {
+                                        d.border_color(alpha(0x22c55e, 0.3))
+                                            .bg(alpha(0x22c55e, 0.1))
+                                    })
+                                    .when(!on, |d| {
+                                        d.border_color(alpha(tw::WHITE, 0.1))
+                                            .bg(rgb(tw::SLATE_800))
+                                    })
+                                    .child(icon(
+                                        "activity",
+                                        24.,
+                                        if on { 0x4ade80 } else { tw::SLATE_500 },
+                                    )),
+                            )
                             .child(
                                 div()
                                     .child(note("네트워크 최적화 상태"))

@@ -515,6 +515,7 @@ pub fn render_archives(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<
 pub fn export_button(cx: &mut Context<DiaryView>) -> impl IntoElement {
     div()
         .id("export-open")
+        .group("export-open")
         .size(px(32.))
         .flex()
         .items_center()
@@ -522,7 +523,10 @@ pub fn export_button(cx: &mut Context<DiaryView>) -> impl IntoElement {
         .rounded(px(8.))
         .cursor_pointer()
         .hover(|s| s.bg(rgb(tw::SLATE_800)))
-        .child(icon("download", 18., tw::SLATE_400))
+        .child(
+            icon("download", 18., tw::SLATE_400)
+                .group_hover("export-open", |s| s.text_color(rgb(tw::WHITE))),
+        )
         .on_click(cx.listener(|this, _, window, cx| this.open_export(window, cx)))
         .test_support()
 }

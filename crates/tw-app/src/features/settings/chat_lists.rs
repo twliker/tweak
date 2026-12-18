@@ -21,8 +21,8 @@ use tw_store::chat_settings::{
 
 use crate::device_settings::DeviceSettings;
 use crate::recording::now_ms;
-use crate::theme::tw;
-use crate::widgets::{button, card, heading, note};
+use crate::theme::{alpha, tw};
+use crate::widgets::{TipExt as _, button, card, check_mark, heading, icon, note};
 
 /// 쪽마다 보일 부분
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -204,8 +204,45 @@ fn toggle(list: &mut Vec<String>, key: &str) {
     }
 }
 
+/// 칩 모양 체크 (기존 `bg-black/40 px-2.5 py-1 rounded-lg border-white/5` 안 체크박스)
 fn check(id: SharedString, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
-    button(id, label, on)
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .px(px(10.))
+        .py(px(4.))
+        .rounded(px(8.))
+        .bg(alpha(tw::BLACK, 0.4))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+        .cursor_pointer()
+        .text_size(px(12.))
+        .text_color(rgb(tw::SLATE_300))
+        .child(check_mark(on, 13., tw::INDIGO_500))
+        .child(label.into())
+}
+
+/// 통합 탭 채널 칸 (기존 `p-2 bg-black/10 rounded-lg` 안 `font-bold hover:text-white` 체크)
+fn channel_cell(id: SharedString, label: &'static str, on: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .p(px(8.))
+        .rounded(px(8.))
+        .bg(alpha(tw::BLACK, 0.1))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.05))
+        .cursor_pointer()
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_300))
+        .hover(|s| s.text_color(rgb(tw::WHITE)))
+        .child(check_mark(on, 16., 0x4f46e5))
+        .child(label)
 }
 
 fn channel_label(key: &str) -> &'static str {
@@ -223,7 +260,7 @@ impl Render for ChatListsEditor {
         let tab_row = div()
             .flex()
             .flex_wrap()
-            .gap(px(6.))
+            .gap(px(8.))
             .children(BUILT_IN_TABS.map(|tab| {
                 let label = tab_label(tab);
                 check(
@@ -235,12 +272,12 @@ impl Render for ChatListsEditor {
                 .test_support()
             }));
         let channel_row = div()
-            .flex()
-            .flex_wrap()
-            .gap(px(6.))
+            .grid()
+            .grid_cols(3)
+            .gap(px(8.))
             .children(Channel::ALL.map(|c| {
                 let key = c.key();
-                check(
+                channel_cell(
                     format!("basic-channel-{key}").into(),
                     c.badge(),
                     channels.iter().any(|k| k == key),
@@ -252,7 +289,7 @@ impl Render for ChatListsEditor {
         let draft_row = div()
             .flex()
             .flex_wrap()
-            .gap(px(6.))
+            .gap(px(8.))
             .children(Channel::ALL.map(|c| {
                 let key = c.key();
                 check(
@@ -264,25 +301,32 @@ impl Render for ChatListsEditor {
                 .test_support()
             }));
         let with_system = self.draft_channels.iter().any(|c| c == "system");
+        // 기존 `#custom-tab-sys-colors-area`: 색 점이 붙은 체크 칸, 올리면 예시 풍선
         let colors = div()
-            .flex()
-            .flex_col()
-            .gap(px(4.))
+            .grid()
+            .grid_cols(3)
+            .gap(px(8.))
             .children(SYSTEM_COLORS.map(|(id, label, rgb_, sample)| {
                 let on = self.draft_colors.iter().any(|c| c == id);
                 div()
+                    .id(SharedString::from(format!("new-tab-color-{id}")))
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(div().size(px(10.)).rounded(px(5.)).bg(rgb(rgb_)))
-                    .child(
-                        check(format!("new-tab-color-{id}").into(), label, on)
-                            .on_click(
-                                cx.listener(move |this, _, _, cx| this.toggle_draft_color(id, cx)),
-                            )
-                            .test_support(),
-                    )
-                    .child(note(sample))
+                    .p(px(6.))
+                    .rounded(px(8.))
+                    .bg(alpha(tw::BLACK, 0.3))
+                    .border_1()
+                    .border_color(alpha(tw::WHITE, 0.05))
+                    .cursor_pointer()
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::SLATE_300))
+                    .child(check_mark(on, 14., rgb_))
+                    .child(div().size(px(10.)).flex_none().rounded_full().bg(rgb(rgb_)))
+                    .child(div().min_w_0().child(label))
+                    .tip(sample)
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_draft_color(id, cx)))
+                    .test_support()
             }));
         let tab_list = tabs.iter().enumerate().map(|(i, t)| {
             let id = t.id.clone();
@@ -385,23 +429,91 @@ impl Render for ChatListsEditor {
                 card()
                     .child(heading("사용자 정의(커스텀) 탭 관리"))
                     .child(note("선택한 채널들을 하나의 새 탭으로 묶습니다. 탭 이름을 입력하고 반드시 ‘탭 추가’를 눌러 주세요."))
+                    // 기존 탭 추가 입력 상자 (`p-3.5 bg-black/30 rounded-xl border-white/5`)
                     .child(
                         div()
                             .flex()
-                            .gap(px(6.))
-                            .child(div().flex_1().child(Input::new(&self.tab_name)))
+                            .flex_col()
+                            .gap(px(12.))
+                            .p(px(14.))
+                            .rounded(px(12.))
+                            .bg(alpha(tw::BLACK, 0.3))
+                            .border_1()
+                            .border_color(alpha(tw::WHITE, 0.05))
                             .child(
-                                button("custom-tab-add", "탭 추가", true)
-                                    .on_click(cx.listener(|this, _, window, cx| this.add_tab(window, cx)))
-                                    .test_support(),
-                            ),
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.))
+                                    .child(div().flex_1().child(Input::new(&self.tab_name)))
+                                    .child(
+                                        div()
+                                            .id("custom-tab-add")
+                                            .flex()
+                                            .flex_none()
+                                            .items_center()
+                                            .gap(px(4.))
+                                            .px(px(16.))
+                                            .py(px(6.))
+                                            .rounded(px(12.))
+                                            .bg(rgb(tw::INDIGO_600))
+                                            .hover(|s| s.bg(rgb(tw::INDIGO_500)))
+                                            .cursor_pointer()
+                                            .text_size(px(12.))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(rgb(tw::WHITE))
+                                            .child(icon("plus", 14., tw::WHITE))
+                                            .child("탭 추가")
+                                            .on_click(cx.listener(|this, _, window, cx| this.add_tab(window, cx)))
+                                            .test_support(),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(10.))
+                                    .text_color(alpha(tw::INDIGO_300, 0.8))
+                                    .child("이름과 채널을 선택한 뒤 탭 추가를 눌러야 등록됩니다. 작성 중인 내용은 즉시 적용 버튼만 눌러도 사라지지 않습니다."),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(6.))
+                                    .child(
+                                        div()
+                                            .text_size(px(11.))
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(rgb(tw::SLATE_400))
+                                            .child("포함할 채널 선택:"),
+                                    )
+                                    .child(draft_row),
+                            )
+                            .when(with_system, |d| {
+                                d.child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(8.))
+                                        .p(px(10.))
+                                        .rounded(px(12.))
+                                        .bg(alpha(tw::BLACK, 0.4))
+                                        .border_1()
+                                        .border_color(alpha(tw::INDIGO_500, 0.2))
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .items_center()
+                                                .gap(px(4.))
+                                                .text_size(px(11.))
+                                                .font_weight(FontWeight::BOLD)
+                                                .text_color(rgb(tw::INDIGO_300))
+                                                .child(icon("palette", 12., tw::INDIGO_300))
+                                                .child("포함할 시스템 메시지 색상 선택:"),
+                                        )
+                                        .child(colors),
+                                )
+                            }),
                     )
-                    .child(note("이름과 채널을 선택한 뒤 탭 추가를 눌러야 등록됩니다. 작성 중인 내용은 즉시 적용 버튼만 눌러도 사라지지 않습니다."))
-                    .child(note("포함할 채널 선택:"))
-                    .child(draft_row)
-                    .when(with_system, |d| {
-                        d.child(note("포함할 시스템 메시지 색상 선택:")).child(colors)
-                    })
                     .when(tabs.is_empty(), |d| {
                         d.child(note("등록된 커스텀 탭이 없습니다. 위에서 원하는 탭을 추가해보세요."))
                     })

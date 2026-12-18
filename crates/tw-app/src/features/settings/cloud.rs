@@ -259,17 +259,40 @@ fn act(
     action: Action,
 ) -> AnyElement {
     let id: ElementId = id.into();
-    button(
-        SharedString::from(id.to_string()),
-        label.to_string(),
-        primary,
-    )
-    .when(!enabled, |el| el.opacity(0.5))
-    .when(enabled, |el| {
-        el.on_click(move |_, _, cx| run(action.clone(), cx))
-    })
-    .test_support()
-    .into_any_element()
+    let name = SharedString::from(id.to_string());
+    // 기존 `#btn-google-cancel-login`(rose)·`#btn-google-logout`(red)은 따로 색이 있다.
+    let tone = match name.as_ref() {
+        "cloud-cancel-login" => Some((tw::ROSE_500, 0.3, 0xfda4af, 0xfecdd3)),
+        "cloud-logout" => Some((tw::RED_500, 0.2, tw::RED_400, tw::RED_400)),
+        _ => None,
+    };
+    let base = match tone {
+        Some((color, border, text, hover_text)) => div()
+            .id(name)
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .px(px(12.))
+            .py(px(8.))
+            .rounded(px(12.))
+            .border_1()
+            .border_color(alpha(color, border))
+            .bg(alpha(color, 0.1))
+            .cursor_pointer()
+            .text_size(px(12.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(rgb(text))
+            .hover(move |s| s.bg(alpha(color, 0.2)).text_color(rgb(hover_text)))
+            .child(label.to_string()),
+        None => button(name, label.to_string(), primary),
+    };
+    base.when(!enabled, |el| el.opacity(0.5))
+        .when(enabled, |el| {
+            el.on_click(move |_, _, cx| run(action.clone(), cx))
+        })
+        .test_support()
+        .into_any_element()
 }
 
 fn panel() -> Div {

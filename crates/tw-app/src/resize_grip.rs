@@ -82,9 +82,11 @@ impl Grip {
     }
 }
 
-/// 손잡이 모양 (오른쪽 아래 모서리의 빗금). 누르기는 부르는 쪽이 붙인다.
-pub fn grip_element(id: impl Into<ElementId>) -> Stateful<Div> {
-    let line = |w: f32| {
+/// 손잡이 모양 (오른쪽 아래 모서리의 빗금). 빗금은 흰색 `line_alpha` 투명도.
+/// 투명도·올림 효과와 누르기는 부르는 쪽이 붙인다
+/// (기존 채팅 오버레이 `.resize-handle` 흰 .3, 집중 채팅 흰 .4 + 평소 .75).
+pub fn grip_element(id: impl Into<ElementId>, line_alpha: f32) -> Stateful<Div> {
+    let line = move |w: f32| {
         div()
             .absolute()
             .right(px(2.))
@@ -93,7 +95,7 @@ pub fn grip_element(id: impl Into<ElementId>) -> Stateful<Div> {
             .h(px(w))
             .border_r_2()
             .border_b_2()
-            .border_color(rgba(0xffffffaa))
+            .border_color(crate::theme::alpha(0xffffff, line_alpha))
             .rounded_br(px(2.))
     };
     div()
@@ -103,8 +105,6 @@ pub fn grip_element(id: impl Into<ElementId>) -> Stateful<Div> {
         .bottom(px(0.))
         .size(px(16.))
         .cursor(CursorStyle::ResizeUpLeftDownRight)
-        .opacity(0.6)
-        .hover(|s| s.opacity(1.))
         .child(line(10.))
         .child(line(5.))
 }

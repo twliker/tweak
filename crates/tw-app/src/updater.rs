@@ -144,6 +144,11 @@ struct UpdaterHandle(Entity<Updater>);
 impl Global for UpdaterHandle {}
 
 impl Updater {
+    /// Microsoft Store 설치본인지 (설정 화면 문구가 GitHub·Store로 갈린다)
+    pub fn store_mode(&self) -> bool {
+        self.host.store_mode()
+    }
+
     pub fn init(host: Rc<dyn UpdateHost>, cx: &mut App) -> Entity<Updater> {
         let state = if host.store_mode() {
             State::Idle

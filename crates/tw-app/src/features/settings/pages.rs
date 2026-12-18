@@ -47,7 +47,7 @@ pub enum Card {
     Share,
     FastPing,
     Version,
-    Update,
+    About,
     Help,
 }
 
@@ -354,9 +354,10 @@ pub static GROUPS: &[Group] = &[
             page(
                 "updates",
                 "버전·업데이트",
-                &[C(Card::Version), F("버전·업데이트"), C(Card::Update)],
+                // 기존: 자동 업데이트 줄을 맨 위로 옮기고 그 아래 버전·업데이트 카드
+                &[F("버전·업데이트"), C(Card::Version)],
             ),
-            page("help", "도움말", &[C(Card::Help)]),
+            page("help", "도움말", &[C(Card::Help), C(Card::About)]),
         ],
     ),
 ];

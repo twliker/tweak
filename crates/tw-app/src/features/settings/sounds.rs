@@ -17,8 +17,8 @@ use tw_core::sound_settings::{
 use super::SettingsView;
 use crate::alert_sound::AlertSound;
 use crate::device_settings::DeviceSettings;
-use crate::theme::tw;
-use crate::widgets::{button, card, heading, note};
+use crate::theme::{alpha, tw};
+use crate::widgets::{TipExt as _, card, heading, icon, note};
 
 type Cx<'a> = Context<'a, SettingsView>;
 
@@ -117,8 +117,9 @@ impl SettingsView {
             s.set_value(name, window, cx);
             s
         });
+        // 기존 이름 칸의 `change`: Enter나 칸을 벗어날 때 저장한다.
         cx.subscribe(&input, |this, _, e: &InputEvent, cx| {
-            if let InputEvent::PressEnter { .. } = e {
+            if matches!(e, InputEvent::PressEnter { .. } | InputEvent::Blur) {
                 this.finish_rename(cx);
             }
         })
@@ -173,79 +174,145 @@ pub fn custom_sounds_card(view: &SettingsView, cx: &mut Cx) -> Div {
             .map(|(_, input)| input.clone());
         let confirming = view.sound_delete.as_deref() == Some(s.file.as_str());
         let (f1, f2, f3) = (file.clone(), file.clone(), file.clone());
+        // 기존 `createCustomSoundRow`: [미리듣기] [이름 칸] [삭제]
+        let square = |id: (&'static str, usize), name: &'static str, color: u32, solid: bool| {
+            let group = SharedString::from(format!("{}-{}", id.0, id.1));
+            div()
+                .id(id)
+                .group(group.clone())
+                .size(px(32.))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(px(8.))
+                .border_1()
+                .border_color(alpha(color, 0.3))
+                .bg(if solid { rgb(color) } else { alpha(color, 0.1) })
+                .cursor_pointer()
+                .hover(move |s| s.bg(rgb(color)))
+                .child(
+                    icon(name, 16., if solid { tw::WHITE } else { color })
+                        .group_hover(group, |s| s.text_color(rgb(tw::WHITE))),
+                )
+        };
+        let name_box = |d: Div| {
+            d.flex_1()
+                .min_w_0()
+                .rounded(px(12.))
+                .bg(alpha(tw::BLACK, 0.4))
+                .border_1()
+                .text_size(px(14.))
+                .text_color(rgb(tw::WHITE))
+        };
         div()
             .id(("custom-sound", i))
             .flex()
             .items_center()
-            .gap(px(6.))
-            .px(px(10.))
-            .py(px(6.))
-            .rounded(px(8.))
-            .bg(crate::theme::alpha(tw::WHITE, 0.03))
+            .gap(px(12.))
+            .p(px(12.))
+            .rounded(px(12.))
+            .bg(alpha(tw::WHITE, 0.05))
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.05))
+            .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
+            .child(
+                square(("custom-sound-play", i), "play", tw::PURPLE_500, false)
+                    .tip("미리듣기")
+                    .on_click(cx.listener(move |this, _, _, cx| this.preview_custom_sound(&f1, cx)))
+                    .test_support(),
+            )
             .child(match renaming {
-                Some(input) => div().flex_1().child(Input::new(&input)).into_any_element(),
-                None => div()
+                Some(input) => name_box(div())
+                    .border_color(rgb(tw::PURPLE_500))
+                    .child(Input::new(&input).appearance(false))
+                    .into_any_element(),
+                None => name_box(div())
+                    .border_color(alpha(tw::WHITE, 0.1))
                     .id(("custom-sound-name", i))
-                    .flex_1()
-                    .min_w_0()
-                    .text_size(px(12.))
+                    .px(px(12.))
+                    .py(px(6.))
+                    .truncate()
+                    .cursor_text()
                     .child(s.name.clone())
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.start_rename(f2.clone(), window, cx)
+                    }))
                     .test_support()
                     .into_any_element(),
             })
             .child(
-                button(("custom-sound-play", i), "▶", false)
-                    .on_click(cx.listener(move |this, _, _, cx| this.preview_custom_sound(&f1, cx)))
-                    .test_support(),
-            )
-            .child(
-                if view
-                    .sound_rename
-                    .as_ref()
-                    .is_some_and(|(f, _)| *f == s.file)
-                {
-                    button(("custom-sound-save", i), "저장", true)
-                        .on_click(cx.listener(|this, _, _, cx| this.finish_rename(cx)))
-                        .test_support()
-                } else {
-                    button(("custom-sound-rename", i), "이름 바꾸기", false)
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.start_rename(f2.clone(), window, cx)
-                        }))
-                        .test_support()
-                },
-            )
-            .child(
-                button(
+                square(
                     ("custom-sound-delete", i),
-                    if confirming {
-                        "삭제 확인"
-                    } else {
-                        "삭제"
-                    },
+                    "trash-2",
+                    tw::RED_500,
                     confirming,
                 )
+                .tip(if confirming {
+                    "한 번 더 누르면 삭제합니다"
+                } else {
+                    "삭제"
+                })
                 .on_click(
                     cx.listener(move |this, _, _, cx| this.delete_custom_sound(f3.clone(), cx)),
                 )
                 .test_support(),
             )
     });
+    // 기존 머리: 제목·설명 왼쪽, "파일 선택 및 추가" 오른쪽, 아래 테두리
     card()
-        .child(heading("커스텀 알림음 관리"))
-        .child(note(format!(
-            "원하는 오디오 파일(.mp3, .wav 등)을 추가하여 다른 알림음에 연동할 수 있습니다. 삭제한 소리를 쓰던 알림은 기본 알림음으로 울립니다. ({})",
-            CUSTOM_EXTENSIONS.join(", ")
-        )))
-        .when(list.is_empty(), |d| d.child(note("추가된 커스텀 알림음이 없습니다.")))
-        .children(rows)
         .child(
-            div().flex().child(
-                button("custom-sound-add", "파일 선택 및 추가", true)
-                    .on_click(cx.listener(|this, _, window, cx| this.pick_custom_sound(window, cx)))
-                    .test_support(),
-            ),
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(12.))
+                .pb(px(16.))
+                .border_b_1()
+                .border_color(alpha(tw::WHITE, 0.05))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .min_w_0()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .child(icon("music", 16., tw::PURPLE_400))
+                                .child(heading("커스텀 알림음 관리")),
+                        )
+                        .child(note(format!(
+                            "원하는 오디오 파일(.mp3, .wav 등)을 추가하여 다른 알림음에 연동할 수 있습니다. 삭제한 소리를 쓰던 알림은 기본 알림음으로 울립니다. ({})",
+                            CUSTOM_EXTENSIONS.join(", ")
+                        ))),
+                )
+                .child(
+                    div()
+                        .id("custom-sound-add")
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .gap(px(6.))
+                        .px(px(12.))
+                        .py(px(6.))
+                        .rounded(px(12.))
+                        .bg(rgb(tw::PURPLE_600))
+                        .hover(|s| s.bg(rgb(tw::PURPLE_500)))
+                        .cursor_pointer()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::WHITE))
+                        .child(icon("plus", 14., tw::WHITE))
+                        .child("파일 선택 및 추가")
+                        .on_click(cx.listener(|this, _, window, cx| this.pick_custom_sound(window, cx)))
+                        .test_support(),
+                ),
         )
+        .when(list.is_empty(), |d| d.child(note("추가된 커스텀 알림음이 없습니다.")))
+        .child(div().flex().flex_col().gap(px(12.)).children(rows))
         .when_some(view.sound_message.clone(), |d, (text, error)| {
             d.child(
                 div()
