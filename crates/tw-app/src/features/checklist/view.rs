@@ -93,19 +93,69 @@ fn small_icon_button(
     )
 }
 
-fn badge(text: &'static str, color: u32) -> Div {
+/// 기존 배지: 바탕 `base`/20·테두리 `base`/30, 글은 `color` (CUSTOM sky-500·sky-400, SEMI amber-500·amber-300,
+/// AUTO violet-500·violet-400).
+fn badge(text: &'static str, base: u32, color: u32) -> Div {
     div()
         .px(px(4.))
         .py(px(1.))
         .rounded(px(3.))
         .flex_none()
-        .bg(alpha(color, 0.2))
+        .bg(alpha(base, 0.2))
         .border_1()
-        .border_color(alpha(color, 0.3))
+        .border_color(alpha(base, 0.3))
         .text_size(px(8.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .child(text)
+}
+
+/// 기존 `.contents-checker-tooltip.theme-semi|auto`: 자동 완료 안내 풍선 (SEMI 호박색, AUTO 보라).
+struct AutoTip {
+    text: SharedString,
+    semi: bool,
+}
+
+impl Render for AutoTip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let (border, color) = if self.semi {
+            (alpha(tw::AMBER_500, 0.5), 0xfef3c7)
+        } else {
+            (alpha(tw::PURPLE_500, 0.5), 0xf3e8ff)
+        };
+        div()
+            .max_w(px(280.))
+            .px(px(10.))
+            .py(px(6.))
+            .rounded(px(8.))
+            .bg(alpha(0x0f172a, 0.98))
+            .border_1()
+            .border_color(border)
+            .shadow(vec![BoxShadow {
+                color: alpha(tw::BLACK, 0.6).into(),
+                offset: point(px(0.), px(8.)),
+                blur_radius: px(24.),
+                spread_radius: px(0.),
+                inset: false,
+            }])
+            .text_size(px(11.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .line_height(relative(1.4))
+            .text_color(rgb(color))
+            .child(self.text.clone())
+    }
+}
+
+fn auto_tip(el: Stateful<Div>, text: String, semi: bool) -> Stateful<Div> {
+    let text = SharedString::from(text);
+    el.cursor(crate::window_look::HELP_CURSOR)
+        .tooltip(move |_, cx| {
+            cx.new(|_| AutoTip {
+                text: text.clone(),
+                semi,
+            })
+            .into()
+        })
 }
 
 /// 접힌 제목줄 (기존 `body.contents-collapsed`): 평소 제목줄에서 진행률·단추를 숨기고
@@ -603,19 +653,32 @@ fn item_row(
             .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::SLATE_100))
-            .child(item.name.clone()),
+            .child(item.name.clone())
+            .map(|name| match &item.auto {
+                // 기존: 자동 완료 숙제는 이름에 "이름 • 안내" 풍선(테마색)
+                Some((label, help)) => auto_tip(
+                    name.id(SharedString::from(format!("auto-name-{id}"))),
+                    format!("{} • {help}", item.name),
+                    *label == "SEMI",
+                )
+                .into_any_element(),
+                None => name.into_any_element(),
+            }),
     );
     if item.custom {
-        title = title.child(badge("CUSTOM", tw::SKY_400));
+        title = title.child(badge("CUSTOM", tw::SKY_500, tw::SKY_400));
     }
-    if let Some((label, _)) = &item.auto {
-        title = title.child(badge(
-            label,
-            if *label == "SEMI" {
-                tw::AMBER_300
-            } else {
-                tw::VIOLET_400
-            },
+    if let Some((label, help)) = &item.auto {
+        let semi = *label == "SEMI";
+        let (base, color) = if semi {
+            (tw::AMBER_500, tw::AMBER_300)
+        } else {
+            (tw::VIOLET_500, tw::VIOLET_400)
+        };
+        title = title.child(auto_tip(
+            badge(label, base, color).id(SharedString::from(format!("auto-badge-{id}"))),
+            help.clone(),
+            semi,
         ));
     }
     let info = tip(

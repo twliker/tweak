@@ -36,11 +36,16 @@ fn dash(w: f32) -> Div {
 }
 
 fn field(state: &Entity<InputState>, w: f32, color: u32) -> Div {
+    bordered_field(state, w, (color, color))
+}
+
+/// 글자색과 다른 테두리색을 쓰는 칸 (기존 `.ci.bas`·`.ci.abil`)
+fn bordered_field(state: &Entity<InputState>, w: f32, (color, border): (u32, u32)) -> Div {
     cell(w).child(
         input_height(tool_input(state).small(), 26.)
             .rounded(px(4.))
             .bg(alpha(tw::SLATE_900, 0.8))
-            .border_color(alpha(color, 0.2))
+            .border_color(alpha(border, 0.18))
             .text_color(rgb(color))
             .text_right(),
     )
@@ -56,14 +61,15 @@ fn name_cell() -> Div {
 }
 
 /// 칸마다의 글자 색 (원본 `.ci.bas`·`.upg`·`.abil`·`.dex`)
-const ROW_COLORS: [u32; 7] = [
-    tw::SLATE_300,
-    tw::SLATE_300,
-    tw::AMBER_400,
-    tw::EMERALD_400,
-    tw::EMERALD_400,
-    tw::PURPLE_400,
-    tw::AMBER_400,
+const ROW_COLORS: [(u32, u32); 7] = [
+    // (글자, 테두리): `.bas`는 slate-500 테두리, `.abil`은 violet-400 테두리, 나머지는 글자색 테두리
+    (tw::SLATE_300, tw::SLATE_500),
+    (tw::SLATE_300, tw::SLATE_500),
+    (tw::AMBER_400, tw::AMBER_400),
+    (tw::EMERALD_400, tw::EMERALD_400),
+    (tw::EMERALD_400, tw::EMERALD_400),
+    (tw::PURPLE_400, tw::VIOLET_400),
+    (tw::AMBER_400, tw::AMBER_400),
 ];
 
 fn presets_bar(view: &CoefficientView, cx: &mut Cx) -> Div {
@@ -590,7 +596,7 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
             )
             .child(gear);
         for (state, color) in view.rows[p].iter().zip(ROW_COLORS) {
-            line = line.child(field(state, NUM_W, color));
+            line = line.child(bordered_field(state, NUM_W, color));
         }
         body = body.child(line.child(equip_coeff(out.rows[p].clone())));
     }

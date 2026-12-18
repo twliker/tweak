@@ -37,6 +37,8 @@ pub struct WindowHeader {
     title_size: f32,
     bare_icon: Option<f32>,
     height: f32,
+    /// (바탕, 아래 줄 투명도). 없으면 기본 `.win-header`
+    fill: Option<(u32, f32)>,
     plain: bool,
     close: Option<CloseHandler>,
     close_tip: &'static str,
@@ -82,6 +84,7 @@ pub fn window_header(
         title_size: 14.,
         bare_icon: None,
         height: 56.,
+        fill: None,
         plain: false,
         close: None,
         close_tip: "닫기",
@@ -144,6 +147,11 @@ impl WindowHeader {
         self.height = height;
         self
     }
+    /// 창만의 표시줄 바탕과 아래 줄 (예: 사기꾼 탐지 `#0d1020`, 흰 .07)
+    pub fn fill(mut self, bg: u32, line: f32) -> Self {
+        self.fill = Some((bg, line));
+        self
+    }
     /// 바탕과 아래 줄이 없는 표시줄
     pub fn plain(mut self) -> Self {
         self.plain = true;
@@ -199,9 +207,10 @@ impl RenderOnce for WindowHeader {
             .gap(px(12.))
             .px(px(16.))
             .when(!self.plain, |d| {
-                d.bg(alpha(0x0f121e, 0.85))
-                    .border_b_1()
-                    .border_color(alpha(tw::WHITE, 0.05))
+                let (bg, line) = self
+                    .fill
+                    .map_or((alpha(0x0f121e, 0.85), 0.05), |(bg, line)| (rgb(bg), line));
+                d.bg(bg).border_b_1().border_color(alpha(tw::WHITE, line))
             })
             .child(
                 div()

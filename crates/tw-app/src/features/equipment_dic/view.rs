@@ -158,25 +158,35 @@ fn group_chips(view: &EquipmentDicView, cx: &mut Cx) -> Div {
     div()
         .flex()
         .flex_wrap()
-        .gap(px(5.))
+        .gap(px(6.))
         .children(core::GROUPS.iter().enumerate().map(|(n, &g)| {
             let active = view.dict.group == g;
             div()
                 .id(sid("group", n))
+                // 기존 `.cat-chip`: 6×12, 둥글기 8, 11px 700, 흰 .03 바탕·.06 테두리·muted 글.
+                // 고르면 #db2777 바탕·#fbcfe8 테두리·흰 글·그림자.
                 .px(px(12.))
                 .py(px(6.))
-                .rounded(px(9.))
+                .rounded(px(8.))
                 .border_1()
-                .text_size(px(12.))
+                .text_size(px(11.))
                 .font_weight(FontWeight::BOLD)
                 .cursor_pointer()
                 .when(active, |d| {
                     d.bg(rgb(0xdb2777))
-                        .border_color(rgb(tw::PINK_400))
+                        .border_color(rgb(0xfbcfe8))
                         .text_color(rgb(tw::WHITE))
+                        .shadow(vec![BoxShadow {
+                            color: alpha(0xdb2777, 0.2).into(),
+                            offset: point(px(0.), px(4.)),
+                            blur_radius: px(12.),
+                            spread_radius: px(0.),
+                            inset: false,
+                        }])
                 })
                 .when(!active, |d| {
-                    d.border_color(alpha(tw::WHITE, 0.1))
+                    d.bg(alpha(tw::WHITE, 0.03))
+                        .border_color(alpha(tw::WHITE, 0.06))
                         .text_color(rgb(tw::SLATE_400))
                         .hover(|s| {
                             s.bg(alpha(tw::PINK_400, 0.08))
@@ -237,17 +247,19 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                 let pick = o.clone();
                 div()
                     .id(sid("sub-opt", n))
+                    // 기존 `.sub-opt-item`: 7×10, 11px 600, muted 글. 고르면 pink-400 .15 바탕·#fbcfe8 글.
                     .px(px(10.))
-                    .py(px(5.))
+                    .py(px(7.))
                     .rounded(px(6.))
-                    .text_size(px(12.))
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::SEMIBOLD)
                     .cursor_pointer()
                     .when(active, |d| {
-                        d.bg(alpha(tw::PINK_400, 0.18))
-                            .text_color(rgb(tw::PINK_400))
+                        d.bg(alpha(tw::PINK_400, 0.15)).text_color(rgb(0xfbcfe8))
                     })
                     .when(!active, |d| {
-                        d.hover(|s| s.bg(alpha(tw::WHITE, 0.05)).text_color(rgb(0xe2e8f0)))
+                        d.text_color(rgb(tw::SLATE_400))
+                            .hover(|s| s.bg(alpha(tw::WHITE, 0.05)).text_color(rgb(0xe2e8f0)))
                     })
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_sub(&pick, cx)))
                     .child(o)

@@ -31,7 +31,11 @@ pub struct Select {
     placeholder: SharedString,
     compact: bool,
     fill: Option<u32>,
+    skin: Option<Skin>,
 }
+
+/// 창마다 다른 닫힌 칸 모양 (기본 모양 위에 덧칠한다). 두 번째 값은 펼쳤는지.
+pub type Skin = fn(Stateful<Div>, bool) -> Stateful<Div>;
 
 struct SelectState {
     open: bool,
@@ -54,6 +58,7 @@ impl Select {
             placeholder: "선택".into(),
             compact: false,
             fill: None,
+            skin: None,
         }
     }
 
@@ -113,6 +118,12 @@ impl Select {
     pub fn fill(mut self, bg: u32) -> Self {
         self.fill = Some(bg);
         self.text = tw::WHITE;
+        self
+    }
+
+    /// 닫힌 칸에 창만의 모양을 덧칠한다 (예: 진화 계산기 `.tier-select`).
+    pub fn skin(mut self, skin: Skin) -> Self {
+        self.skin = Some(skin);
         self
     }
 
@@ -344,6 +355,7 @@ impl RenderOnce for Select {
                 FontWeight::BOLD
             })
             .text_color(rgb(self.text))
+            .when_some(self.skin, |d, skin| skin(d, open))
             .when(self.disabled, |d| d.opacity(0.4))
             .when(!self.disabled, |d| {
                 d.cursor_pointer()

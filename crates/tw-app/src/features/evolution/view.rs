@@ -93,7 +93,10 @@ fn selector(view: &EvolutionView, cx: &mut Cx) -> Div {
         );
     }
     let chain = view.chain().to_vec();
-    let mut from = Select::new("from").color(tw::LIME_500).text(tw::LIME_400);
+    let mut from = Select::new("from")
+        .color(tw::LIME_500)
+        .text(0xd9f99d)
+        .skin(tier_select);
     for (i, name) in chain.iter().enumerate().take(chain.len().saturating_sub(1)) {
         from = from.option(
             sid("from", i),
@@ -102,7 +105,10 @@ fn selector(view: &EvolutionView, cx: &mut Cx) -> Div {
             cx.listener(move |this, _, window, cx| this.set_from(i, window, cx)),
         );
     }
-    let mut to = Select::new("to").color(tw::LIME_500).text(tw::LIME_400);
+    let mut to = Select::new("to")
+        .color(tw::LIME_500)
+        .text(0xd9f99d)
+        .skin(tier_select);
     for (i, name) in chain.iter().enumerate().skip(view.from + 1) {
         to = to.option(
             sid("to", i),
@@ -858,11 +864,49 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
         )
         .when_some(editing_title, |c, title| {
             c.child(
+                // 기존 `.editing-status`: 라임 칸, 빛나는 점, 제목은 굵은 흰 글
                 div()
                     .id("editing-status")
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::LIME_200))
-                    .child(format!("'{title}' 이력을 수정 중입니다."))
+                    .flex()
+                    .items_center()
+                    .gap(px(7.))
+                    .px(px(10.))
+                    .py(px(8.))
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(alpha(0xa3e635, 0.32))
+                    .bg(alpha(0x65a30d, 0.12))
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::EXTRA_BOLD)
+                    .text_color(rgb(0xd9f99d))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(7.))
+                            .rounded_full()
+                            .bg(rgb(0xa3e635))
+                            .shadow(vec![BoxShadow {
+                                color: alpha(0xa3e635, 0.7).into(),
+                                offset: point(px(0.), px(0.)),
+                                blur_radius: px(8.),
+                                spread_radius: px(0.),
+                                inset: false,
+                            }]),
+                    )
+                    .child(
+                        div().min_w_0().child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .child(
+                                    div()
+                                        .font_weight(FontWeight::BLACK)
+                                        .text_color(rgb(0xf8fafc))
+                                        .child(format!("'{title}'")),
+                                )
+                                .child("\u{a0}이력을 수정 중입니다."),
+                        ),
+                    )
                     .test_support(),
             )
         })
@@ -908,6 +952,25 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
         )
 }
 
+/// 기존 `.tier-select`: 둥글기 8, slate-700 테두리, #111c2e→#0b1322 바탕, #d9f99d 14px 900.
+/// 올리면 #4d6334 테두리·#132033 바탕, 펼치면 라임 테두리.
+fn tier_select(d: Stateful<Div>, open: bool) -> Stateful<Div> {
+    d.rounded(px(8.))
+        .border_color(if open {
+            alpha(0xa3e635, 0.65)
+        } else {
+            rgb(tw::SLATE_700)
+        })
+        .bg(linear_gradient(
+            180.,
+            linear_color_stop(rgb(0x111c2e), 0.),
+            linear_color_stop(rgb(0x0b1322), 1.),
+        ))
+        .text_size(px(14.))
+        .font_weight(FontWeight::BLACK)
+        .hover(|s| s.border_color(rgb(0x4d6334)).bg(rgb(0x132033)))
+}
+
 fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
     let records = view.ordered_records();
     let mut list = div()
@@ -917,16 +980,24 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
         .overflow_y_scroll()
         .flex()
         .flex_col()
-        .gap(px(8.));
+        .gap(px(7.));
     if records.is_empty() {
         list = list.child(
+            // 기존 `.empty-state`: 가운데, 최소 높이 150, 12px 800, slate-500
             div()
-                .py(px(58.))
+                .min_h(px(150.))
+                .p(px(24.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
                 .text_center()
                 .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
+                .line_height(relative(1.5))
+                .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(tw::SLATE_500))
-                .child("저장된 계산 이력이 없습니다.\n제목과 함께 현재 계산값을 저장해 보세요."),
+                .child("저장된 계산 이력이 없습니다.")
+                .child("제목과 함께 현재 계산값을 저장해 보세요."),
         );
     }
     for r in records {
@@ -941,62 +1012,139 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
             &tw_win32::SystemLocalOffset,
         );
         let (edit_id, delete_id) = (r.id.clone(), r.id.clone());
+        // 기존 `.history-card` (`.editing`이면 라임 테두리·빛)
+        let small_button = |id: SharedString, label: &'static str| {
+            div()
+                .id(id)
+                .px(px(8.))
+                .py(px(5.))
+                .rounded(px(6.))
+                .bg(rgb(tw::SLATE_800))
+                .text_size(px(10.))
+                .font_weight(FontWeight::BLACK)
+                .text_color(rgb(tw::SLATE_400))
+                .cursor_pointer()
+                .child(label)
+        };
         list = list.child(
             div()
                 .id(sid("history", &r.id))
-                .p(px(10.))
-                .rounded(px(10.))
+                .p(px(11.))
+                .rounded(px(11.))
                 .border_1()
                 .when(editing, |d| {
-                    d.border_color(alpha(tw::LIME_400, 0.44))
-                        .bg(alpha(tw::LIME_600, 0.1))
+                    d.border_color(alpha(0xa3e635, 0.72))
+                        .bg(alpha(0x65a30d, 0.1))
+                        .shadow(vec![
+                            BoxShadow {
+                                color: alpha(0xa3e635, 0.12).into(),
+                                offset: point(px(0.), px(0.)),
+                                blur_radius: px(0.),
+                                spread_radius: px(1.),
+                                inset: false,
+                            },
+                            BoxShadow {
+                                color: alpha(0x65a30d, 0.08).into(),
+                                offset: point(px(0.), px(0.)),
+                                blur_radius: px(18.),
+                                spread_radius: px(0.),
+                                inset: false,
+                            },
+                        ])
                 })
                 .when(!editing, |d| {
-                    d.border_color(alpha(tw::WHITE, 0.08))
-                        .bg(alpha(tw::WHITE, 0.025))
+                    d.border_color(rgb(tw::SLATE_800))
+                        .bg(alpha(tw::SLATE_900, 0.72))
                 })
                 .flex()
                 .flex_col()
-                .gap(px(3.))
                 .child(
                     div()
                         .flex()
+                        .items_start()
                         .justify_between()
+                        .gap(px(8.))
                         .child(
                             div()
+                                .min_w_0()
                                 .text_size(px(13.))
-                                .font_weight(FontWeight::BOLD)
-                                .truncate()
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(tw::SLATE_200))
                                 .child(r.title.clone()),
                         )
                         .when(editing, |d| {
                             d.child(
                                 div()
-                                    .text_size(px(10.))
-                                    .text_color(rgb(tw::LIME_200))
+                                    .flex_none()
+                                    .px(px(6.))
+                                    .py(px(3.))
+                                    .rounded(px(5.))
+                                    .bg(rgb(0xa3e635))
+                                    .text_size(px(9.))
+                                    .font_weight(FontWeight::BLACK)
+                                    .text_color(rgb(0x172103))
                                     .child("수정 중"),
                             )
                         }),
                 )
-                .child(note(format!(
-                    "{part} · {} → {}",
-                    r.selection.from_label, r.selection.to_label
-                )))
+                .child(
+                    div()
+                        .mt(px(6.))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .min_w_0()
+                        .child(
+                            div()
+                                .flex_none()
+                                .px(px(7.))
+                                .py(px(3.))
+                                .rounded(px(6.))
+                                .border_1()
+                                .border_color(alpha(0xa3e635, 0.3))
+                                .bg(alpha(0x65a30d, 0.14))
+                                .text_size(px(10.))
+                                .font_weight(FontWeight::BLACK)
+                                .text_color(rgb(0xd9f99d))
+                                .child(part),
+                        )
+                        .child(
+                            div()
+                                .min_w_0()
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::EXTRA_BOLD)
+                                .text_color(rgb(0x84cc16))
+                                .child(format!(
+                                    "{} → {}",
+                                    r.selection.from_label, r.selection.to_label
+                                )),
+                        ),
+                )
                 .when(r.eclipse.enabled, |d| {
-                    d.child(note(format!("베이스: {}", r.eclipse.base_type.label())))
+                    d.child(
+                        div()
+                            .mt(px(5.))
+                            .text_size(px(10.))
+                            .font_weight(FontWeight::EXTRA_BOLD)
+                            .text_color(rgb(0xd6a94e))
+                            .child(format!("베이스: {}", r.eclipse.base_type.label())),
+                    )
                 })
                 .child(
                     div()
-                        .text_size(px(14.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(tw::LIME_400))
+                        .mt(px(8.))
+                        .text_size(px(19.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(0xf8fafc))
                         .child(format!("{} 시드", evo::format_seed(r.result.total_seed))),
                 )
                 .when(r.result.total_elso > 0.0, |d| {
                     d.child(
                         div()
+                            .mt(px(3.))
                             .text_size(px(11.))
-                            .text_color(rgb(tw::PURPLE_400))
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(0xc084fc))
                             .child(format!(
                                 "+ {} 엘소",
                                 js_locale_digits(r.result.total_elso, 0)
@@ -1005,23 +1153,26 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
                 })
                 .child(
                     div()
+                        .mt(px(9.))
                         .flex()
                         .justify_between()
                         .items_center()
-                        .child(note(time))
+                        .text_size(px(10.))
+                        .text_color(rgb(tw::SLATE_500))
+                        .child(time)
                         .child(
                             div()
                                 .flex()
-                                .gap(px(4.))
+                                .gap(px(5.))
                                 .child(
-                                    button(sid("edit", &r.id), "수정", false)
+                                    small_button(sid("edit", &r.id), "수정")
                                         .on_click(cx.listener(move |this, _, window, cx| {
                                             this.edit_history(&edit_id, window, cx)
                                         }))
                                         .test_support(),
                                 )
                                 .child(
-                                    button(sid("delete", &r.id), "삭제", false)
+                                    small_button(sid("delete", &r.id), "삭제")
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.ask(Confirm::DeleteHistory(delete_id.clone()), cx)
                                         }))
@@ -1049,11 +1200,14 @@ fn history(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .border_color(rgb(tw::SLATE_800))
                 .text_size(px(16.))
                 .font_weight(FontWeight::BLACK)
+                .text_color(rgb(0xf8fafc))
                 .child("계산 이력")
                 .child(
                     div()
                         .mt(px(5.))
                         .text_size(px(11.))
+                        .line_height(relative(1.4))
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .child("계산 당시 모든 단가와 선택값을 함께 저장합니다."),
                 ),

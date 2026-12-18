@@ -117,6 +117,15 @@ fn badge(
         .test_support()
 }
 
+/// 기존 `.field`: #090d18 바탕, 흰 .12 테두리, 둥글기 10, 흰 글
+fn sim_field(input: gpui_kit::component::input::Input) -> gpui_kit::component::input::Input {
+    input
+        .bg(rgb(0x090d18))
+        .border_color(alpha(tw::WHITE, 0.12))
+        .rounded(px(10.))
+        .text_color(rgb(tw::WHITE))
+}
+
 fn number_field(view: &EquipmentSimView, f: Field, label: String) -> Div {
     aligned_field(view, f, label, true)
 }
@@ -133,7 +142,7 @@ fn aligned_field(view: &EquipmentSimView, f: Field, label: String, right: bool) 
         .when(!enabled, |d| d.opacity(0.5))
         .child(label_text(label))
         .child(
-            input_height(tool_input(view.input(f)), 34.)
+            input_height(sim_field(tool_input(view.input(f))), 34.)
                 .when(right, |i| i.text_right())
                 .disabled(!enabled),
         )
@@ -881,7 +890,9 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                                 .child(
                                     div().flex_1().min_w_0().child(
                                         input_height(
-                                            tool_input(view.input(Field::IncryptProtect)),
+                                            sim_field(tool_input(
+                                                view.input(Field::IncryptProtect),
+                                            )),
                                             34.,
                                         )
                                         .disabled(!view.forms.enabled(Field::IncryptProtect)),
@@ -1092,7 +1103,8 @@ pub fn render(
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::SLATE_950))
+        // 기존 `body { background:#0b1020 }`
+        .bg(rgb(0x0b1020))
         .text_color(rgb(tw::SLATE_200))
         .child(
             window_header("calculator", tw::INDIGO_500, tw::INDIGO_400, "장비 기댓값 계산기")
@@ -1104,11 +1116,13 @@ pub fn render(
                 .flex()
                 .flex_col()
                 .gap(px(10.))
-                .px(px(16.))
-                .pt(px(14.))
-                .pb(px(10.))
+                // 기존 탭 줄 `px-5 pt-3 pb-2 border-white/5 bg-[#090d19]/80`
+                .px(px(20.))
+                .pt(px(12.))
+                .pb(px(8.))
                 .border_b_1()
-                .border_color(alpha(tw::WHITE, 0.08))
+                .border_color(alpha(tw::WHITE, 0.05))
+                .bg(alpha(0x090d19, 0.8))
                 .child(tabs(view, cx)),
         )
         .child(
@@ -1116,7 +1130,10 @@ pub fn render(
                 .id("body")
                 .flex_1()
                 .overflow_y_scroll()
-                .p(px(16.))
+                // 기존 `.body { padding:16px 20px 24px }`
+                .pt(px(16.))
+                .px(px(20.))
+                .pb(px(24.))
                 .flex()
                 .flex_col()
                 .gap(px(12.))

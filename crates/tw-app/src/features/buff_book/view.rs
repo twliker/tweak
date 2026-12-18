@@ -541,29 +541,40 @@ fn left_pane(view: &BuffBookView, cx: &mut Cx) -> Div {
             ))
             .test_support()
     });
+    // 기존 `#category-container`: 한 줄, 간격 8
     let chips = div()
         .flex()
         .flex_wrap()
-        .gap(px(5.))
+        .gap(px(8.))
         .children(CATEGORIES.iter().enumerate().map(|(n, &(key, label))| {
             let active = view.book.category == key;
             div()
                 .id(sid("category", n))
-                .px(px(10.))
-                .py(px(4.))
-                .rounded(px(7.))
+                // 기존 `.cat-chip`: 7×12, 둥글기 12, 12px 800, 흰 .03 바탕·.08 테두리·slate-300 글.
+                // 고르면 #d97706 바탕·amber-500 테두리·흰 글·그림자.
+                .px(px(12.))
+                .py(px(7.))
+                .rounded(px(12.))
                 .border_1()
-                .text_size(px(11.5))
-                .font_weight(FontWeight::BOLD)
+                .text_size(px(12.))
+                .font_weight(FontWeight::EXTRA_BOLD)
                 .cursor_pointer()
                 .when(active, |d| {
-                    d.bg(alpha(tw::AMBER_400, 0.18))
-                        .border_color(alpha(tw::AMBER_400, 0.55))
-                        .text_color(rgb(tw::AMBER_300))
+                    d.bg(rgb(0xd97706))
+                        .border_color(rgb(tw::AMBER_500))
+                        .text_color(rgb(tw::WHITE))
+                        .shadow(vec![BoxShadow {
+                            color: alpha(0xd97706, 0.3).into(),
+                            offset: point(px(0.), px(4.)),
+                            blur_radius: px(12.),
+                            spread_radius: px(0.),
+                            inset: false,
+                        }])
                 })
                 .when(!active, |d| {
-                    d.border_color(alpha(tw::WHITE, 0.1))
-                        .text_color(rgb(tw::SLATE_400))
+                    d.bg(alpha(tw::WHITE, 0.03))
+                        .border_color(alpha(tw::WHITE, 0.08))
+                        .text_color(rgb(tw::SLATE_300))
                         .hover(|s| {
                             s.bg(alpha(tw::AMBER_500, 0.1))
                                 .text_color(rgb(tw::AMBER_400))

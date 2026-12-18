@@ -298,7 +298,8 @@ fn target_chips(view: &FocusedChatView, cx: &mut Cx) -> Div {
             .bg(alpha(tw::EMERALD_400, 0.1))
             .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
-            .text_color(rgb(tw::EMERALD_300))
+            // 기존 `.target-chip`·`.remove-target`: #a7f3d0
+            .text_color(rgb(0xa7f3d0))
             .child(div().truncate().child(target.clone()))
             .child(
                 div()
@@ -306,7 +307,7 @@ fn target_chips(view: &FocusedChatView, cx: &mut Cx) -> Div {
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| this.remove_target(&name, cx)))
                     .tip(format!("{target} 제거"))
-                    .child(icon("x", 14., tw::EMERALD_300))
+                    .child(icon("x", 14., 0xa7f3d0))
                     .test_support(),
             )
     }))
@@ -448,10 +449,11 @@ fn bubble(
         .mb(px(3.))
         .child(
             div()
+                // 기존 `.sender` 12px 800 #e2e8f0, 내 글 `.self .sender` #fde047
                 .text_size(px(12.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::EXTRA_BOLD)
                 .truncate()
-                .text_color(rgb(if mine { tw::YELLOW_400 } else { tw::SLATE_200 }))
+                .text_color(rgb(if mine { 0xfde047 } else { tw::SLATE_200 }))
                 .id(("sender", index))
                 .on_mouse_down(MouseButton::Right, move |_, _, cx| {
                     crate::features::nickname_notes::open_note(&name, cx)

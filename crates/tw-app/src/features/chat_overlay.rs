@@ -332,9 +332,16 @@ fn marked(text: String, query: Option<&str>) -> AnyElement {
     if ranges.is_empty() {
         return text.into_any_element();
     }
+    // 기존 `.search-highlight`: yellow-500 .35 바탕, #fef08a 700 글, yellow-500 .6 밑줄
     let style = HighlightStyle {
-        background_color: Some(rgba(0xfacc15, 0.35).into()),
+        background_color: Some(rgba(0xeab308, 0.35).into()),
         color: Some(rgb(0xfef08a).into()),
+        font_weight: Some(FontWeight::BOLD),
+        underline: Some(UnderlineStyle {
+            thickness: px(1.),
+            color: Some(rgba(0xeab308, 0.6).into()),
+            wavy: false,
+        }),
         ..Default::default()
     };
     StyledText::new(text)

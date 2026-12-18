@@ -881,7 +881,24 @@ fn server_row(status: ServerStatus, cx: &mut Cx) -> Div {
         .child(div().flex_1())
         .when(status.running, |d| {
             d.child(
-                button("server-stop", "서버 종료", false)
+                // 기존 `#server-stop-btn`: red-800 .5 바탕, red-700 .45 테두리, #fca5a5 12px 굵게, 네모 그림
+                div()
+                    .id("server-stop")
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .px(px(12.))
+                    .py(px(6.))
+                    .rounded(px(8.))
+                    .cursor_pointer()
+                    .bg(alpha(0x991b1b, 0.5))
+                    .border_1()
+                    .border_color(alpha(0xb91c1c, 0.45))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(0xfca5a5))
+                    .child(icon("square", 14., 0xfca5a5))
+                    .child("서버 종료")
                     .on_click(cx.listener(|this, _, _, cx| this.stop_server(cx)))
                     .test_support(),
             )
@@ -1405,13 +1422,16 @@ pub fn render(
                     size: 16.,
                 })
                 .height(48.)
+                // 기존 머리줄 `background:#0d1020; border-bottom:1px solid rgba(255,255,255,0.07)`
+                .fill(0x0d1020, 0.07)
                 .badge(
                     div()
                         .px(px(6.))
+                        .py(px(1.))
                         .rounded(px(3.))
                         .bg(rgb(tw::AMBER_500))
                         .text_size(px(9.))
-                        .font_weight(FontWeight::BOLD)
+                        .font_weight(FontWeight::EXTRA_BOLD)
                         .text_color(rgb(tw::BLACK))
                         .child("BETA"),
                 ),
