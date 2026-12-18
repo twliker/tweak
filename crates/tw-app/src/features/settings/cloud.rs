@@ -17,7 +17,7 @@ use tw_sync::coordinator::{Choice, Connection, Details};
 use crate::cloud_sync::presentation::Status;
 use crate::cloud_sync::{Action, CloudBoard, run};
 use crate::theme::{alpha, tw};
-use crate::widgets::{button, card, heading, note, switch};
+use crate::widgets::{note, switch, ui};
 
 /// 이보다 긴 글은 줄여 보이고 "내용 자세히 보기"를 둔다
 const LONG: usize = 180;
@@ -285,9 +285,10 @@ fn act(
             .text_color(rgb(text))
             .hover(move |s| s.bg(alpha(color, 0.2)).text_color(rgb(hover_text)))
             .child(label.to_string()),
-        None => button(name, label.to_string(), primary),
+        None if primary => ui::primary_button(name, None, label.to_string(), true, enabled),
+        None => ui::button(name, None, label.to_string(), true, enabled),
     };
-    base.when(!enabled, |el| el.opacity(0.5))
+    base.when(!enabled && tone.is_some(), |el| el.opacity(0.4))
         .when(enabled, |el| {
             el.on_click(move |_, _, cx| run(action.clone(), cx))
         })
@@ -295,24 +296,14 @@ fn act(
         .into_any_element()
 }
 
+/// 안쪽 묶음 (`.ui-inset`)
 fn panel() -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(8.))
-        .p(px(12.))
-        .rounded(px(10.))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .bg(alpha(tw::WHITE, 0.03))
+    ui::inset()
 }
 
+/// 묶음 제목 (`.nickname-note-list-item strong`과 같은 흰 600)
 fn title(text: impl Into<SharedString>) -> Div {
-    div()
-        .text_size(px(13.))
-        .font_weight(FontWeight::BOLD)
-        .text_color(rgb(tw::SLATE_200))
-        .child(text.into())
+    ui::item_title(text).text_size(px(14.))
 }
 
 impl CloudSyncCard {
@@ -347,34 +338,12 @@ impl CloudSyncCard {
         let current = usize::from(
             !s.reauth && matches!(connection, Connection::Checking | Connection::Choice),
         );
-        Some(
-            div().flex().flex_wrap().gap(px(6.)).children(
-                ["1. Google 로그인", "2. 동기화 설정", "3. 설정 완료"]
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, text)| {
-                        div()
-                            .px(px(10.))
-                            .py(px(4.))
-                            .rounded_full()
-                            .text_size(px(12.))
-                            .bg(alpha(
-                                if i == current {
-                                    tw::BLUE_400
-                                } else {
-                                    tw::WHITE
-                                },
-                                if i == current { 0.2 } else { 0.05 },
-                            ))
-                            .text_color(rgb(if i == current {
-                                tw::BLUE_400
-                            } else {
-                                tw::SLATE_400
-                            }))
-                            .child(text)
-                    }),
-            ),
-        )
+        // 기존 `#profile-sync-steps`: `.ui-chip` 셋, 지금 단계만 보라 테두리
+        Some(ui::steps(
+            "cloud-step",
+            &["Google 로그인", "동기화 설정", "설정 완료"],
+            current + 1,
+        ))
     }
 
     fn buttons(s: &Status, busy: Option<&Action>) -> Div {
@@ -383,11 +352,7 @@ impl CloudSyncCard {
         let ready = s.linked && connection == Connection::Ready;
         let logging_in = busy == Some(&Action::Login);
         let backup = s.details.as_ref().is_some_and(|d| d.backup_available);
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap(px(8.))
+        ui::actions()
             .when(s.linked && connection == Connection::Disconnected, |el| {
                 el.child(act(
                     "cloud-resume",
@@ -502,31 +467,31 @@ impl CloudSyncCard {
         cx: &mut Cx,
     ) -> impl IntoElement + use<> {
         let on = self.method == Some(choice);
-        div()
-            .id(if choice == Choice::Merge {
+        ui::list_item(
+            if choice == Choice::Merge {
                 "cloud-method-merge"
             } else {
                 "cloud-method-remote"
-            })
-            .flex()
-            .flex_col()
-            .gap(px(3.))
-            .p(px(10.))
-            .rounded(px(8.))
-            .border_1()
-            .cursor_pointer()
-            .border_color(alpha(
-                if on { tw::BLUE_400 } else { tw::WHITE },
-                if on { 0.7 } else { 0.1 },
-            ))
-            .when(on, |el| el.bg(alpha(tw::BLUE_400, 0.1)))
-            .child(title(name))
-            .child(note(text))
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.method = Some(choice);
-                cx.notify();
-            }))
-            .test_support()
+            },
+            on,
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(8.))
+                .child(ui::item_title(name))
+                .when(on, |d| {
+                    d.child(crate::widgets::icon("circle-check", 16., ui::BRAND))
+                }),
+        )
+        .child(ui::item_detail(text))
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.method = Some(choice);
+            cx.notify();
+        }))
+        .test_support()
     }
 
     fn choice(&self, s: &Status, d: &Details, busy: Option<&Action>, cx: &mut Cx) -> Div {
@@ -562,8 +527,12 @@ impl CloudSyncCard {
             .children(d.remote_profiles.iter().enumerate().map(|(i, p)| {
                 div()
                     .id(("cloud-remote-profile", i))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
                     .text_size(px(12.))
                     .text_color(rgb(tw::SLATE_200))
+                    .child(crate::widgets::icon("user", 14., ui::MUTED))
                     .child(format!("{} · {}", p.name, server(Some(p.server))))
                     .test_support()
             }))
@@ -592,10 +561,7 @@ impl CloudSyncCard {
                     })
             })
             .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap(px(8.))
+                ui::actions()
                     .child(act(
                         "cloud-start",
                         if applying {
@@ -785,39 +751,65 @@ impl Render for CloudSyncCard {
                         .collect::<Vec<_>>(),
                 )
         });
-        card()
-            .child(heading(super::CLOUD_SECTION))
+        ui::card()
+            .child(ui::heading("cloud", ui::BRAND, super::CLOUD_SECTION))
             // 기존 프로필 동기화 화면(`renderProfile`)은 카드를 새로 그린다: 제목과 안내 두 줄
             // (예전 "설정과 숙제를…"·개인정보처리방침 줄은 없다. 방침은 정보 쪽에 있다).
-            .child(note(
-                "프로필·숙제·프로필 설정과 공통 알림 설정을 다른 PC에서 이어서 사용합니다.",
-            ))
-            .child(note(
-                "모험일지·채팅 로그·창 배치·로그 경로는 이 PC에만 보관합니다.",
-            ))
-            .children(Self::steps(&status))
             .child(
                 div()
-                    .id("cloud-state")
-                    .text_size(px(14.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(color))
-                    .child(text)
-                    .test_support(),
+                    .flex()
+                    .flex_col()
+                    .child(ui::description(
+                        "프로필·숙제·프로필 설정과 공통 알림 설정을 다른 PC에서 이어서 사용합니다.",
+                    ))
+                    .child(ui::status(
+                        "모험일지·채팅 로그·창 배치·로그 경로는 이 PC에만 보관합니다.",
+                    )),
             )
+            .children(Self::steps(&status))
+            // 지금 상태: 색 점 + 상태 글, 아래에 계정
             .child(
-                div()
-                    .id("cloud-account")
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::SLATE_400))
-                    .child(account_text(&status))
-                    .test_support(),
+                ui::inset()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(div().size(px(8.)).flex_none().rounded_full().bg(rgb(color)))
+                            .child(
+                                div()
+                                    .id("cloud-state")
+                                    .text_size(px(14.))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(color))
+                                    .child(text)
+                                    .test_support(),
+                            ),
+                    )
+                    .child(
+                        ui::status(account_text(&status))
+                            .id("cloud-account")
+                            .pl(px(16.))
+                            .test_support(),
+                    ),
             )
             // 기존 연결 전 안내
             .when(!status.linked, |el| {
-                el.child(title("Google 계정으로 동기화 시작하기")).child(note(
-                    "한 번 연결하면 설정과 숙제 변경 내용을 자동으로 저장하고 다른 PC에 반영합니다.",
-                ))
+                el.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(ui::heading(
+                            "log-in",
+                            ui::MUTED,
+                            "Google 계정으로 동기화 시작하기",
+                        ))
+                        .child(ui::description(
+                            "한 번 연결하면 설정과 숙제 변경 내용을 자동으로 저장하고 다른 PC에 반영합니다.",
+                        )),
+                )
             })
             .when(status.linked && connection == Connection::Checking, |el| {
                 el.child(note(status.error.clone().unwrap_or_else(|| {
@@ -832,16 +824,16 @@ impl Render for CloudSyncCard {
                     .map(capacity_notes)
                     .unwrap_or_default()
                     .into_iter()
-                    .map(note),
+                    .map(ui::status),
             )
             .children(reviews)
             .children(feedback.map(|(text, error)| {
-                div()
-                    .id("cloud-feedback")
-                    .text_size(px(12.))
-                    .text_color(rgb(if error { tw::RED_400 } else { tw::EMERALD_400 }))
-                    .child(text)
-                    .test_support()
+                ui::notice(
+                    "cloud-feedback",
+                    text,
+                    if error { tw::RED_400 } else { tw::EMERALD_400 },
+                )
+                .test_support()
             }))
     }
 }

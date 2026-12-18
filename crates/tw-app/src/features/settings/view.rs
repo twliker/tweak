@@ -1534,21 +1534,55 @@ fn import_old(cx: &mut Cx) -> Div {
         }
         _ => "이 PC 설정은 TWeak에 저장되어 있습니다.".to_string(),
     };
+    // 바로 위 "과거 채팅 로그 데이터 동기화" 카드와 같은 짜임: 왼쪽 그림 제목·설명, 오른쪽 단추
     card()
-                .child(heading("기존 TW-Overlay 데이터"))
-                .child(note(
-                    "모험일지·프로필·숙제·설정을 TWeak으로 옮깁니다. 옮기기 전 원본을 백업 ZIP으로 남깁니다.",
-                ))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(16.))
                 .child(
-                    div().flex().gap(px(6.)).child(
-                        button("open-import", "데이터 가져오기", true)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_feature(crate::features::import_wizard::ID, cx)
-                            }))
-                            .test_support(),
-                    ),
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(super::section_label(
+                            "import",
+                            tw::PURPLE_400,
+                            "기존 TW-Overlay 데이터",
+                        ))
+                        .child(
+                            note(
+                                "모험일지·프로필·숙제·설정을 TWeak으로 옮깁니다. 옮기기 전 원본을 백업 ZIP으로 남깁니다.",
+                            )
+                            .mt(px(4.)),
+                        ),
                 )
-                .child(div().id("config-source").child(note(source)).test_support())
+                .child(
+                    crate::widgets::ui::primary_button(
+                        "open-import",
+                        Some("download"),
+                        "데이터 가져오기",
+                        false,
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.open_feature(crate::features::import_wizard::ID, cx)
+                    }))
+                    .test_support(),
+                ),
+        )
+        // 이 PC 설정을 어디서 시작했는지 (`.ui-inset`)
+        .child(
+            crate::widgets::ui::inset()
+                .id("config-source")
+                .flex_row()
+                .items_center()
+                .gap(px(10.))
+                .child(icon("info", 16., tw::SLATE_400))
+                .child(crate::widgets::ui::description(source))
+                .test_support(),
+        )
 }
 
 fn profiles(cx: &mut Cx) -> Div {

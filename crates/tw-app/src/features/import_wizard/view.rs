@@ -10,78 +10,40 @@ use super::{CleanupAction, ImportView, Step, ZipUse};
 use crate::import_flow::{Prepared, ResultView, kind_label};
 use crate::recording::{self, server_name};
 use crate::theme::{alpha, tw};
+use crate::widgets::{icon, ui};
 use crate::window_frame::window_header;
 
 type Cx<'a> = Context<'a, ImportView>;
+
+// 기존 `style.css`의 `.ui-*` 규칙(새 화면 공용)으로 그린다.
 
 fn button(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
     primary: bool,
 ) -> Stateful<Div> {
-    div()
-        .id(id)
-        .px(px(12.))
-        .py(px(6.))
-        .rounded(px(6.))
-        .border_1()
-        .flex_none()
-        .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
-        .cursor_pointer()
-        .when(primary, |d| {
-            d.bg(alpha(tw::VIOLET_500, 0.25))
-                .border_color(alpha(tw::VIOLET_500, 0.55))
-                .text_color(rgb(tw::VIOLET_300))
-                .hover(|s| s.bg(alpha(tw::VIOLET_500, 0.35)))
-        })
-        .when(!primary, |d| {
-            d.border_color(alpha(tw::WHITE, 0.12))
-                .text_color(rgb(tw::SLATE_300))
-                .hover(|s| s.bg(alpha(tw::WHITE, 0.06)))
-        })
-        .child(label.into())
+    if primary {
+        ui::primary_button(id, None, label, false, true)
+    } else {
+        ui::button(id, None, label, false, true)
+    }
 }
 
 fn card() -> Div {
-    div()
-        .p(px(14.))
-        .rounded(px(12.))
-        .bg(alpha(tw::WHITE, 0.03))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.08))
-        .flex()
-        .flex_col()
-        .gap(px(8.))
+    ui::card()
 }
 
 fn note(text: impl Into<SharedString>) -> Div {
-    div()
-        .text_size(px(12.))
-        .text_color(rgb(tw::SLATE_400))
-        .child(text.into())
+    ui::description(text)
 }
 
-fn title(text: impl Into<SharedString>) -> Div {
-    div()
-        .text_size(px(14.))
-        .font_weight(FontWeight::BOLD)
-        .child(text.into())
+/// 카드 제목 (`.ui-heading`, 보라 그림)
+fn title(name: &str, text: impl Into<SharedString>) -> Div {
+    ui::heading(name, ui::BRAND, text)
 }
 
 fn alert(id: &'static str, text: String, error: bool) -> impl IntoElement {
-    let color = if error { tw::RED_400 } else { tw::EMERALD_400 };
-    div()
-        .id(id)
-        .p(px(10.))
-        .rounded(px(8.))
-        .bg(alpha(color, 0.1))
-        .border_1()
-        .border_color(alpha(color, 0.3))
-        .text_size(px(12.))
-        .text_color(rgb(color))
-        .child(text)
-        .test_support()
+    ui::notice(id, text, if error { tw::RED_400 } else { tw::EMERALD_400 }).test_support()
 }
 
 fn bullet_list(id: &'static str, lines: &[String], color: u32) -> impl IntoElement {
@@ -93,44 +55,32 @@ fn bullet_list(id: &'static str, lines: &[String], color: u32) -> impl IntoEleme
         .children(lines.iter().map(|l| {
             div()
                 .flex()
-                .gap(px(6.))
+                .gap(px(8.))
                 .text_size(px(12.))
+                .line_height(relative(1.65))
                 .text_color(rgb(color))
-                .child("•")
+                .child(div().text_color(rgb(ui::MUTED)).child("•"))
                 .child(div().flex_1().min_w_0().child(l.clone()))
         }))
         .test_support()
 }
 
 fn steps(current: usize) -> impl IntoElement {
-    let mut row = div().flex().gap(px(6.));
-    for (i, label) in ["원본 고르기", "확인", "적용"].iter().enumerate() {
-        let on = i + 1 == current;
-        let done = i + 1 < current;
-        let color = if on {
-            tw::VIOLET_400
-        } else if done {
-            tw::EMERALD_400
-        } else {
-            tw::SLATE_500
-        };
-        row = row.child(
-            div()
-                .id(SharedString::from(format!("step-{}", i + 1)))
-                .flex_1()
-                .px(px(8.))
-                .py(px(6.))
-                .rounded(px(6.))
-                .border_1()
-                .border_color(alpha(color, 0.4))
-                .text_size(px(11.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(color))
-                .child(format!("{}. {label}", i + 1))
-                .test_support(),
-        );
-    }
-    row
+    ui::steps("step", &["원본 고르기", "확인", "적용"], current)
+}
+
+/// 단추 줄: 왼쪽 묶음과 오른쪽 주 단추, 위에 옅은 줄 (`.note-actions`)
+fn footer(left: impl IntoElement, right: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .justify_between()
+        .items_center()
+        .gap(px(12.))
+        .pt(px(16.))
+        .border_t_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .child(left)
+        .child(right)
 }
 
 fn modified(source: &LegacySource) -> String {
@@ -158,15 +108,25 @@ pub fn render(view: &mut ImportView, _window: &mut Window, cx: &mut Cx) -> AnyEl
         Step::Working => div()
             .flex()
             .flex_col()
-            .gap(px(12.))
+            .gap(px(16.))
             .child(steps(2))
             .child(
                 card().child(
                     div()
-                        .id("working")
-                        .text_size(px(13.))
-                        .child("원본 백업과 사본을 만들고 확인하는 중입니다… 데이터가 많으면 몇 초 걸립니다.")
-                        .test_support(),
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .child(crate::widgets::spin_icon(
+                            "working-spin",
+                            "loader-circle",
+                            18.,
+                            ui::BRAND,
+                        ))
+                        .child(
+                            ui::description("원본 백업과 사본을 만들고 확인하는 중입니다… 데이터가 많으면 몇 초 걸립니다.")
+                                .id("working")
+                                .test_support(),
+                        ),
                 ),
             )
             .into_any_element(),
@@ -178,8 +138,8 @@ pub fn render(view: &mut ImportView, _window: &mut Window, cx: &mut Cx) -> AnyEl
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::SLATE_900))
-        .text_color(rgb(tw::SLATE_200))
+        .bg(crate::theme::panel_glass())
+        .text_color(rgb(ui::SECONDARY))
         .child(header)
         .child(
             div()
@@ -187,7 +147,7 @@ pub fn render(view: &mut ImportView, _window: &mut Window, cx: &mut Cx) -> AnyEl
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
-                .p(px(16.))
+                .p(px(24.))
                 .child(body),
         );
     div()
@@ -199,40 +159,29 @@ pub fn render(view: &mut ImportView, _window: &mut Window, cx: &mut Cx) -> AnyEl
 }
 
 fn choose(view: &ImportView, cx: &mut Cx) -> Div {
-    let mut list = card().child(title("가져올 데이터"));
+    let mut list = card().child(title("database", "가져올 데이터"));
     if view.sources.is_empty() {
         list = list.child(
-            div()
+            ui::empty("이 PC에서 TW-Overlay 데이터를 찾지 못했습니다.")
                 .id("no-sources")
-                .text_size(px(12.))
-                .child("이 PC에서 TW-Overlay 데이터를 찾지 못했습니다.")
                 .test_support(),
         );
     }
     for (i, s) in view.sources.iter().enumerate() {
         let on = i == view.chosen;
         list = list.child(
-            div()
-                .id(SharedString::from(format!("source-{i}")))
-                .p(px(10.))
-                .rounded(px(8.))
-                .border_1()
-                .border_color(alpha(
-                    if on { tw::VIOLET_500 } else { tw::WHITE },
-                    if on { 0.6 } else { 0.08 },
-                ))
-                .cursor_pointer()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
+            ui::list_item(SharedString::from(format!("source-{i}")), on)
                 .child(
                     div()
-                        .text_size(px(13.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(kind_label(s.kind)),
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.))
+                        .child(ui::item_title(kind_label(s.kind)))
+                        .when(on, |d| d.child(icon("circle-check", 16., ui::BRAND))),
                 )
-                .child(note(s.dir.display().to_string()))
-                .child(note(if s.has_database {
+                .child(ui::item_detail(s.dir.display().to_string()))
+                .child(ui::item_detail(if s.has_database {
                     format!(
                         "데이터 {:.1}MB · {}",
                         s.database_bytes as f64 / 1_000_000.0,
@@ -252,7 +201,7 @@ fn choose(view: &ImportView, cx: &mut Cx) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(12.))
+        .gap(px(16.))
         .child(steps(1))
         .child(list)
         .when(view.old_running, |d| {
@@ -265,11 +214,8 @@ fn choose(view: &ImportView, cx: &mut Cx) -> Div {
         .when_some(view.error.clone(), |d, e| d.child(alert("error", e, true)))
         .child(tool_values(view, ZipUse::FillNow, cx))
         .child(
-            div()
-                .flex()
-                .justify_between()
-                .child(
-                    div().flex().gap(px(6.)).child(
+            footer(
+                    div().flex().gap(px(8.)).child(
                         button("recheck", "다시 확인", false)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.rescan();
@@ -284,13 +230,16 @@ fn choose(view: &ImportView, cx: &mut Cx) -> Div {
                                 .test_support(),
                         )
                     }),
-                )
-                .child(
-                    button("next", "백업하고 확인하기", true)
-                        .when(!chosen_ok || view.old_running, |d| d.opacity(0.5))
-                        .on_click(cx.listener(|this, _, _, cx| this.start(cx)))
-                        .test_support(),
-                ),
+                    ui::primary_button(
+                        "next",
+                        Some("archive"),
+                        "백업하고 확인하기",
+                        false,
+                        chosen_ok && !view.old_running,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.start(cx)))
+                    .test_support(),
+            ),
         )
 }
 
@@ -309,14 +258,18 @@ fn tool_values(view: &ImportView, what: ZipUse, cx: &mut Cx) -> Div {
         .as_ref()
         .filter(|_| what == ZipUse::WithImport);
     card()
-        .child(title("도구 화면 저장 값"))
+        .child(title("package-open", "도구 화면 저장 값"))
         .child(note(body))
         .when_some(chosen, |d, (path, count)| {
             d.child(
-                div()
+                ui::inset()
                     .id("zip-chosen")
+                    .flex_row()
+                    .items_center()
+                    .gap(px(8.))
                     .text_size(px(12.))
                     .text_color(rgb(tw::EMERALD_400))
+                    .child(icon("file-archive", 16., tw::EMERALD_400))
                     .child(format!("{} (값 {count}개)", path.display()))
                     .test_support(),
             )
@@ -325,26 +278,25 @@ fn tool_values(view: &ImportView, what: ZipUse, cx: &mut Cx) -> Div {
             d.child(alert("zip-notice", text, !ok))
         })
         .child(
-            div()
-                .flex()
-                .gap(px(6.))
+            ui::actions()
                 .child(
-                    button(
+                    ui::button(
                         "pick-zip",
+                        Some("folder-open"),
                         if view.renderer_busy {
                             "읽는 중…"
                         } else {
                             "백업 파일 고르기"
                         },
-                        false,
+                        true,
+                        !view.renderer_busy,
                     )
-                    .when(view.renderer_busy, |d| d.opacity(0.5))
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_zip(what, cx)))
                     .test_support(),
                 )
                 .when(chosen.is_some(), |d| {
                     d.child(
-                        button("drop-zip", "고르지 않기", false)
+                        ui::button("drop-zip", None, "고르지 않기", true, true)
                             .on_click(cx.listener(|this, _, _, cx| this.drop_zip(cx)))
                             .test_support(),
                     )
@@ -401,9 +353,9 @@ fn review(view: &ImportView, p: &Prepared, cx: &mut Cx) -> Div {
     }
     let replace = matches!(p.decision, Decision::Replace { .. });
     let can_apply = (!replace || view.confirm_replace) && !view.renderer_busy;
-    let mut col = div().flex().flex_col().gap(px(12.)).child(steps(2)).child(
+    let mut col = div().flex().flex_col().gap(px(16.)).child(steps(2)).child(
         card()
-            .child(title("가져올 내용"))
+            .child(title("list-checks", "가져올 내용"))
             .child(bullet_list("summary", &lines, tw::SLATE_200)),
     );
     col = match &p.decision {
@@ -417,23 +369,29 @@ fn review(view: &ImportView, p: &Prepared, cx: &mut Cx) -> Div {
         )),
         Decision::Replace { .. } => col.child(
             card()
+                .child(ui::heading("triangle-alert", tw::AMBER_400, "TWeak 데이터 바꾸기"))
                 .child(
-                    div()
-                        .id("decision")
-                        .text_size(px(12.))
-                        .text_color(rgb(tw::AMBER_300))
-                        .child("TWeak에 이미 다른 데이터가 있습니다. 바꾸기 전에 TWeak 데이터를 백업하고, 가져온 데이터로 바꿉니다. TWeak에서 쓴 기록은 합치지 않습니다.")
-                        .test_support(),
+                    ui::notice(
+                        "decision",
+                        "TWeak에 이미 다른 데이터가 있습니다. 바꾸기 전에 TWeak 데이터를 백업하고, 가져온 데이터로 바꿉니다. TWeak에서 쓴 기록은 합치지 않습니다.",
+                        tw::AMBER_400,
+                    )
+                    .test_support(),
                 )
                 .child(
                     div()
                         .id("confirm-replace")
                         .flex()
                         .items_center()
-                        .gap(px(6.))
+                        .gap(px(10.))
                         .cursor_pointer()
-                        .text_size(px(12.))
-                        .child(if view.confirm_replace { "☑" } else { "☐" })
+                        .text_size(px(14.))
+                        .text_color(rgb(ui::SECONDARY))
+                        .child(crate::widgets::check_mark(
+                            view.confirm_replace,
+                            18.,
+                            ui::BRAND,
+                        ))
                         .child("백업한 뒤 TWeak 데이터를 바꾸는 데 동의합니다.")
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_replace(cx)))
                         .test_support(),
@@ -447,92 +405,94 @@ fn review(view: &ImportView, p: &Prepared, cx: &mut Cx) -> Div {
     };
     col = col.child(tool_values(view, what, cx));
     col.when_some(view.error.clone(), |d, e| d.child(alert("error", e, true)))
-        .child(
-            div()
-                .flex()
-                .justify_between()
-                .child(
-                    button("cancel", "처음으로", false)
-                        .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
-                        .test_support(),
-                )
-                .when(p.decision != Decision::AlreadyImported, |d| {
-                    d.child(
-                        button("apply", "가져오기 적용", true)
-                            .when(!can_apply, |d| d.opacity(0.5))
-                            .on_click(cx.listener(|this, _, _, cx| this.apply(cx)))
-                            .test_support(),
+        .child(footer(
+            button("cancel", "처음으로", false)
+                .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+                .test_support(),
+            div().when(p.decision != Decision::AlreadyImported, |d| {
+                d.child(
+                    ui::primary_button(
+                        "apply",
+                        Some("download"),
+                        "가져오기 적용",
+                        false,
+                        can_apply,
                     )
-                }),
-        )
+                    .on_click(cx.listener(|this, _, _, cx| this.apply(cx)))
+                    .test_support(),
+                )
+            }),
+        ))
 }
 
 fn queued(cx: &mut Cx) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(12.))
+        .gap(px(16.))
         .child(steps(3))
         .child(
             card()
-                .child(title("다시 시작하면 적용됩니다"))
+                .child(title("rotate-ccw", "다시 시작하면 적용됩니다"))
                 .child(
-                    div()
+                    ui::description("")
                         .id("queued")
-                        .text_size(px(12.))
                         .child("기록 중인 데이터 파일은 실행 중에 바꿀 수 없어, TWeak을 다시 시작할 때 가져온 데이터를 적용합니다. 적용 결과는 다시 시작한 뒤 이 창에서 보여 드립니다.")
                         .test_support(),
                 ),
         )
-        .child(
-            div()
-                .flex()
-                .justify_between()
-                .child(
-                    button("cancel-queue", "가져오기 취소", false)
-                        .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
-                        .test_support(),
-                )
-                .child(
-                    button("restart", "지금 다시 시작", true)
-                        .on_click(cx.listener(|this, _, _, cx| this.restart(cx)))
-                        .test_support(),
-                ),
-        )
+        .child(footer(
+            button("cancel-queue", "가져오기 취소", false)
+                .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+                .test_support(),
+            ui::primary_button("restart", Some("refresh-cw"), "지금 다시 시작", false, true)
+                .on_click(cx.listener(|this, _, _, cx| this.restart(cx)))
+                .test_support(),
+        ))
 }
 
 fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
     let mut col = div()
         .flex()
         .flex_col()
-        .gap(px(12.))
+        .gap(px(16.))
         .child(
             card()
-                .child(title(if r.success {
-                    "가져오기를 마쳤습니다"
+                .child(if r.success {
+                    ui::heading("circle-check", tw::EMERALD_400, "가져오기를 마쳤습니다")
                 } else {
-                    "가져오지 못했습니다"
-                }))
+                    ui::heading("circle-x", tw::RED_400, "가져오지 못했습니다")
+                })
                 .when(!r.imported.is_empty(), |d| {
                     d.child(bullet_list("imported", &r.imported, tw::SLATE_200))
                 }),
         )
-        .child(card().child(title("가져오지 못한 것")).child(bullet_list(
-            "not-imported",
-            &r.not_imported,
-            tw::AMBER_300,
-        )));
+        .child(
+            card()
+                .child(ui::heading(
+                    "circle-alert",
+                    tw::AMBER_400,
+                    "가져오지 못한 것",
+                ))
+                .child(bullet_list("not-imported", &r.not_imported, tw::AMBER_300)),
+        );
     if r.success {
         col = col.child(tool_values(view, ZipUse::FillNow, cx));
-        let mut cleanup = card().child(title("기존 앱 정리")).child(note(
+        let mut cleanup = card().child(title("trash-2", "기존 앱 정리")).child(note(
             "TWeak으로 옮긴 뒤 기존 TW-Overlay를 지울 수 있습니다. 원본 데이터 폴더는 지우지 않습니다.",
         ));
         match &view.cleanup {
             None => {
                 cleanup = cleanup.child(
-                    button("plan-cleanup", "정리할 항목 찾기", false)
-                        .on_click(cx.listener(|this, _, _, cx| this.plan_cleanup(cx)))
-                        .test_support(),
+                    ui::button(
+                        "plan-cleanup",
+                        Some("search"),
+                        "정리할 항목 찾기",
+                        true,
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.plan_cleanup(cx)))
+                    .test_support(),
                 );
             }
             Some(Err(e)) => cleanup = cleanup.child(alert("cleanup-error", e.clone(), true)),
@@ -545,11 +505,17 @@ fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
                             .items_center()
                             .child(note(format!("제거 프로그램: {}", info.display_name)))
                             .child(
-                                button("cleanup-uninstall", "제거 프로그램 실행", false)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.ask(CleanupAction::Uninstall, cx)
-                                    }))
-                                    .test_support(),
+                                ui::button(
+                                    "cleanup-uninstall",
+                                    None,
+                                    "제거 프로그램 실행",
+                                    true,
+                                    true,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.ask(CleanupAction::Uninstall, cx)
+                                }))
+                                .test_support(),
                             ),
                     );
                 } else if plan.open_store_settings {
@@ -562,11 +528,17 @@ fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
                                 "Microsoft Store 설치본은 Windows 앱 설정에서 제거합니다.",
                             ))
                             .child(
-                                button("cleanup-store", "Windows 앱 설정 열기", false)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.ask(CleanupAction::StoreSettings, cx)
-                                    }))
-                                    .test_support(),
+                                ui::button(
+                                    "cleanup-store",
+                                    None,
+                                    "Windows 앱 설정 열기",
+                                    true,
+                                    true,
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.ask(CleanupAction::StoreSettings, cx)
+                                }))
+                                .test_support(),
                             ),
                     );
                 } else {
@@ -581,7 +553,7 @@ fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
                             .items_center()
                             .child(note(format!("TW-Overlay 자동 실행 등록 {n}개")))
                             .child(
-                                button("cleanup-autorun", "자동 실행 정리", false)
+                                ui::button("cleanup-autorun", None, "자동 실행 정리", true, true)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.ask(CleanupAction::Autorun, cx)
                                     }))
@@ -598,13 +570,12 @@ fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
     col.when_some(view.notice.clone(), |d, (text, ok)| {
         d.child(alert("notice", text, !ok))
     })
-    .child(
-        div().flex().justify_end().child(
-            button("back-home", "처음으로", false)
-                .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
-                .test_support(),
-        ),
-    )
+    .child(footer(
+        div(),
+        button("back-home", "처음으로", false)
+            .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+            .test_support(),
+    ))
 }
 
 fn confirm(action: CleanupAction, cx: &mut Cx) -> impl IntoElement {
@@ -634,25 +605,36 @@ fn confirm(action: CleanupAction, cx: &mut Cx) -> impl IntoElement {
         .flex()
         .items_center()
         .justify_center()
-        .bg(alpha(tw::BLACK, 0.8))
+        .bg(alpha(tw::BLACK, 0.5))
         .child(
+            // 기존 확인 대화상자(`.nickname-note-dialog`와 같은 틀): 400px, 안쪽 24, 둥글기 12
             div()
                 .w(px(400.))
-                .p(px(22.))
-                .rounded(px(14.))
-                .bg(rgb(tw::SLATE_900))
+                .p(px(24.))
+                .rounded(px(12.))
+                .bg(crate::theme::panel_glass())
                 .border_1()
-                .border_color(alpha(tw::VIOLET_500, 0.3))
+                .border_color(alpha(tw::WHITE, 0.12))
+                .shadow(vec![crate::theme::css_shadow(10., 30., 0., 0, 0.5)])
                 .flex()
                 .flex_col()
-                .gap(px(14.))
-                .child(title(heading))
+                .gap(px(16.))
+                .child(
+                    div()
+                        .text_size(px(18.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(tw::WHITE))
+                        .child(heading),
+                )
                 .child(note(body))
                 .child(
                     div()
                         .flex()
                         .justify_end()
                         .gap(px(8.))
+                        .pt(px(16.))
+                        .border_t_1()
+                        .border_color(alpha(tw::WHITE, 0.08))
                         .child(
                             button("dialog-cancel", "취소", false)
                                 .on_click(cx.listener(|this, _, _, cx| this.dialog_cancel(cx)))

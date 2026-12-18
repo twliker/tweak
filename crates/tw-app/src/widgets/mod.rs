@@ -7,6 +7,7 @@ mod select;
 mod slider;
 #[cfg(test)]
 pub mod testing;
+pub mod ui;
 
 pub use number::NumberBox;
 pub use reorder::{DragRow, drag_handle_styled, drag_handle_with, drop_row};

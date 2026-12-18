@@ -7,7 +7,7 @@ use tw_core::nickname_notes as rules;
 
 use super::{Mode, NicknameNotesView, notes};
 use crate::theme::{alpha, tw};
-use crate::widgets::{ui_button, ui_button_danger};
+use crate::widgets::{ui, ui_button, ui_button_danger};
 use crate::window_frame::{framed, window_header};
 
 impl NicknameNotesView {
@@ -91,26 +91,8 @@ impl NicknameNotesView {
             .map(|(i, n)| {
                 let name = n.nickname.clone();
                 // 기존 `.nickname-note-list-item`
-                div()
-                    .id(("note-item", i))
-                    .px(px(16.))
-                    .py(px(12.))
-                    .rounded(px(12.))
-                    .border_1()
-                    .border_color(alpha(tw::WHITE, 0.08))
-                    .bg(alpha(tw::WHITE, 0.03))
-                    .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
-                    .cursor_pointer()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.))
-                    .child(
-                        div()
-                            .text_size(px(14.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(tw::WHITE))
-                            .child(n.nickname),
-                    )
+                ui::list_item(("note-item", i), false)
+                    .child(ui::item_title(n.nickname))
                     .child(div().text_size(px(12.)).child(n.note))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.edit(Some(name.clone()), true, window, cx)
@@ -118,43 +100,34 @@ impl NicknameNotesView {
                     .test_support()
             })
             .collect();
+        // 기존 `#nickname-notes-panel`(`.ui-stack`): 채팅 창 안 대화상자라 제목·닫기를 따로 두었다.
+        // TWeak은 창 머리에 제목과 닫기가 있으므로 서버 줄부터 보인다.
         div()
             .flex()
             .flex_col()
             .gap(px(16.))
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(16.))
-                    .child(
-                        div()
-                            .id("notes-server")
-                            .text_size(px(12.))
-                            .child(format!("{} · {count}개", rules::server_name(server)))
-                            .test_support(),
-                    )
-                    .child(
-                        ui_button("notes-close", "닫기")
-                            .on_click(cx.listener(|_, _, window, _| window.remove_window()))
-                            .test_support(),
-                    ),
+                ui::card_header(
+                    ui::description(rules::server_name(server))
+                        .id("notes-server")
+                        .test_support(),
+                )
+                .child(ui::chip("notes-count", format!("{count}개"), false)),
             )
             .child(
-                ui_button("note-add", "메모 추가")
+                ui::button("note-add", Some("plus"), "메모 추가", false, true)
                     .w_full()
                     .on_click(cx.listener(|this, _, window, cx| this.edit(None, true, window, cx)))
                     .test_support(),
             )
+            // 기존 목록이 비면 `.ui-empty`(점선 상자)
             .when(count == 0, |d| {
                 d.child(
-                    div()
-                        .id("notes-empty")
-                        .child(help(
-                            "이 서버에 저장한 메모가 없습니다. 채팅 닉네임을 우클릭하거나 메모 추가를 눌러 보세요.",
-                        ))
-                        .test_support(),
+                    ui::empty(
+                        "이 서버에 저장한 메모가 없습니다. 채팅 닉네임을 우클릭하거나 메모 추가를 눌러 보세요.",
+                    )
+                    .id("notes-empty")
+                    .test_support(),
                 )
             })
             .child(div().flex().flex_col().gap(px(8.)).children(items))
@@ -180,22 +153,7 @@ impl NicknameNotesView {
                 .into_any_element(),
         };
         let danger = ui_button_danger("note-remove", "삭제");
-        let primary = div()
-            .id("note-save")
-            .flex()
-            .items_center()
-            .justify_center()
-            .min_h(px(38.))
-            .px(px(14.))
-            .py(px(8.))
-            .rounded(px(12.))
-            .bg(rgb(tw::PURPLE_600))
-            .hover(|s| s.bg(rgb(tw::PURPLE_500)))
-            .text_size(px(14.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(rgb(tw::WHITE))
-            .cursor_pointer()
-            .child("저장");
+        let primary = ui::primary_button("note-save", None, "저장", false, true);
         div()
             .flex()
             .flex_col()
@@ -213,17 +171,7 @@ impl NicknameNotesView {
                             .text_color(rgb(tw::WHITE))
                             .child("닉네임 정보·메모"),
                     )
-                    .child(
-                        div()
-                            .px(px(8.))
-                            .py(px(4.))
-                            .rounded(px(12.))
-                            .bg(alpha(tw::WHITE, 0.03))
-                            .border_1()
-                            .border_color(alpha(tw::WHITE, 0.08))
-                            .text_size(px(12.))
-                            .child("개인 메모"),
-                    ),
+                    .child(ui::chip("note-chip", "개인 메모", false)),
             )
             .child(help(format!(
                 "{} · 내 개인 메모",
@@ -232,12 +180,8 @@ impl NicknameNotesView {
             .child(labeled("닉네임", name_field))
             // 기존 `.ui-inset`
             .child(
-                div()
-                    .p(px(16.))
-                    .rounded(px(12.))
-                    .bg(alpha(tw::BLACK, 0.4))
-                    .border_1()
-                    .border_color(alpha(tw::WHITE, 0.08))
+                ui::inset()
+                    .gap(px(0.))
                     .child(
                         div()
                             .id("note-info")
