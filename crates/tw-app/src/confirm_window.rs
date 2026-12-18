@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use gpui_kit::*;
 
-use crate::theme::tw;
-use crate::widgets::button;
+use crate::theme::{alpha, tw};
+use crate::widgets::{icon, ui};
 
 pub struct Dialog {
     /// 단추 id (`(id, 순번)`)
@@ -28,7 +28,7 @@ pub fn open(
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
             None,
-            size(px(440.), px(230.)),
+            size(px(440.), px(240.)),
             cx,
         ))),
         titlebar: crate::window_frame::titlebar(dialog.title),
@@ -72,14 +72,19 @@ impl ConfirmView {
 
 impl Render for ConfirmView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // 첫 단추가 기본(Enter) 답이라 주 단추로 보이고, 나머지는 보통 단추다. 순서는 기존 Windows 물음 창처럼 넘겨받은 대로 둔다.
         let buttons = self
             .dialog
             .buttons
             .iter()
             .enumerate()
             .map(|(i, label)| {
-                button((self.dialog.id, i), *label, i == 0)
-                    .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
+                let el = if i == 0 {
+                    ui::primary_button((self.dialog.id, i), None, *label, false, true)
+                } else {
+                    ui::button((self.dialog.id, i), None, *label, false, true)
+                };
+                el.on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
                     .test_support()
             })
             .collect::<Vec<_>>();
@@ -96,29 +101,50 @@ impl Render for ConfirmView {
             .size_full()
             .flex()
             .flex_col()
-            .gap(px(10.))
-            .p(px(20.))
-            .bg(rgb(0x0f121e))
+            .gap(px(12.))
+            .p(px(24.))
+            .bg(crate::theme::panel_glass())
+            .border_1()
+            .border_color(alpha(tw::WHITE, 0.12))
             .text_color(rgb(tw::SLATE_200))
             .child(
+                // 기존 확인 대화상자 제목(`.nickname-note-dialog h3`)처럼 굵게, 앞에 보라 물음 아이콘
                 div()
                     .id("window-header")
                     .window_control_area(WindowControlArea::Drag)
-                    .text_size(px(15.))
-                    .font_weight(FontWeight::BOLD)
-                    .whitespace_normal()
-                    .child(self.dialog.message.clone()),
+                    .flex()
+                    .items_start()
+                    .gap(px(10.))
+                    .child(div().pt(px(2.)).child(icon("circle-alert", 18., ui::BRAND)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(px(16.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(rgb(tw::WHITE))
+                            .whitespace_normal()
+                            .child(self.dialog.message.clone()),
+                    ),
             )
             .child(
                 div()
+                    .id("confirm-detail")
                     .flex_1()
                     .min_h_0()
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::SLATE_400))
-                    .whitespace_normal()
-                    .child(self.dialog.detail.clone()),
+                    .overflow_y_scroll()
+                    .child(ui::description(self.dialog.detail.clone())),
             )
-            .child(div().flex().justify_end().gap(px(8.)).children(buttons))
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(8.))
+                    .pt(px(16.))
+                    .border_t_1()
+                    .border_color(alpha(tw::WHITE, 0.08))
+                    .children(buttons),
+            )
             .test_support()
     }
 }

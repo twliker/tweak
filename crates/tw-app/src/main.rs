@@ -407,6 +407,30 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
                                     },
                                 )
                             }
+                            // 저장 안 한 입력 물음을 띄운다 (물음 창 모양 확인용, 답은 버린다).
+                            "exit-confirm" => {
+                                let drafts =
+                                    [("고정 메모", tw_core::exit_guard::DraftState::Dirty)];
+                                match tw_core::exit_guard::question(
+                                    &drafts,
+                                    tw_core::exit_guard::Purpose::Quit,
+                                ) {
+                                    Some((q, _)) => confirm_window::open(
+                                        confirm_window::Dialog {
+                                            id: "demo-confirm",
+                                            title: q.title,
+                                            message: q.message,
+                                            detail: q.detail,
+                                            buttons: q.buttons.iter().map(|b| b.0).collect(),
+                                            cancel: 0,
+                                        },
+                                        |_, _| {},
+                                        cx,
+                                    )
+                                    .map(|_| ()),
+                                    None => continue,
+                                }
+                            }
                             "path-overlay" => W::open_with::<features::hunting_path::EditorView>(
                                 features::hunting_path::ID,
                                 cx,
