@@ -173,6 +173,15 @@ fn chat_apply(cx: &mut Cx) -> impl IntoElement {
     div().flex().justify_end().child(
         button("chat-apply", "채팅 오버레이 설정 즉시 적용", true)
             .on_click(cx.listener(|this, _, _, cx| {
+                // 기존: 작성 중인 탭이 있으면 적용하지 않고 알린다.
+                if this.chat_lists.read(cx).has_tab_draft(cx) {
+                    this.message = Some((
+                        "작성 중인 사용자 정의 탭이 있습니다. 이름과 채널을 확인한 뒤 먼저 “탭 추가”를 눌러 주세요. 작성 내용은 그대로 유지됩니다.".into(),
+                        true,
+                    ));
+                    cx.notify();
+                    return;
+                }
                 crate::chat_board::ChatBoard::global(cx).update(cx, |_, cx| cx.notify());
                 this.message = Some(("오버레이에 즉시 적용되었습니다!".into(), false));
                 cx.notify();
@@ -1524,7 +1533,7 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
             "데이터 불러오기 (복구)",
             "이전에 백업한 파일을 선택하여 모든 데이터를 복구합니다.",
             button("backup-restore", "불러오기", false)
-                .on_click(cx.listener(|this, _, _, cx| this.pick_backup_source(cx)))
+                .on_click(cx.listener(|this, _, _, cx| this.ask_restore(cx)))
                 .test_support()
                 .into_any_element(),
         ))
@@ -1569,7 +1578,7 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
                     .test_support(),
             )
         })
-        .when_some(view.restore_candidate.clone(), |c, path| {
+        .when(view.restore_asking, |c| {
             c.child(
                 div()
                     .id("restore-confirm-box")
@@ -1579,16 +1588,16 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
                     .p(px(10.))
                     .rounded(px(8.))
                     .bg(alpha(tw::AMBER_500, 0.12))
-                    .child(note(format!(
-                        "{}(으)로 복구하고 TWeak을 다시 시작할까요? 지금 데이터는 backups 폴더에 남깁니다.",
-                        path.display()
-                    )))
+                    // 기존 `confirm` 문구
+                    .child(note(
+                        "데이터를 불러오시겠습니까? 현재 기록이 모두 교체되며 앱이 재시작됩니다.",
+                    ))
                     .child(
                         div()
                             .flex()
                             .gap(px(6.))
                             .child(
-                                button("restore-confirm", "복구하고 다시 시작", true)
+                                button("restore-confirm", "확인", true)
                                     .on_click(
                                         cx.listener(|this, _, _, cx| this.confirm_restore(cx)),
                                     )
@@ -1597,7 +1606,7 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
                             .child(
                                 button("restore-cancel", "취소", false)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.restore_candidate = None;
+                                        this.restore_asking = false;
                                         cx.notify();
                                     }))
                                     .test_support(),

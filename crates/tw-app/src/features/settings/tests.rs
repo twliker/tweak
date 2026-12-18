@@ -774,6 +774,14 @@ fn chat_tabs_channels_custom_tabs_and_filters(cx: &mut TestAppContext) {
 
     // 사용자 탭: 채널 없이 거절, 시스템 색 하나 빼고 추가, 두 번 눌러 삭제
     type_in(cx, |e| e.tab_name.clone(), "사냥용");
+    // 기존: 작성 중인 탭이 있으면 "즉시 적용"을 막고 알린다.
+    click(cx, handle, &["chat-apply"]);
+    let applied = view.read_with(cx, |v, _| {
+        v.message.as_ref().map(|(t, e)| (t.to_string(), *e))
+    });
+    assert!(
+        applied.is_some_and(|(t, e)| e && t.starts_with("작성 중인 사용자 정의 탭이 있습니다."))
+    );
     click(cx, handle, &["custom-tab-add"]);
     assert!(message(cx).unwrap().0.contains("채널"));
     assert!(!visible(cx, handle, "new-tab-color-red"));
@@ -1067,19 +1075,13 @@ fn backup_restore_and_chat_log_retention(cx: &mut TestAppContext) {
             .unwrap(),
         b"db-copy"
     );
-    // 복구: 고르면 확인을 묻고, 확인하면 준비한 뒤 다시 시작한다.
-    view.update(cx, |v, cx| {
-        v.restore_candidate = Some(zip.clone());
-        cx.notify();
-    });
+    // 복구: 기존처럼 먼저 묻고(취소하면 아무것도 안 함), 확인하면 파일을 고른 뒤 준비하고 다시 시작한다.
+    click(cx, handle, &["backup-restore"]);
+    view.read_with(cx, |v, _| assert!(v.restore_asking));
     click(cx, handle, &["restore-cancel"]);
-    view.read_with(cx, |v, _| assert!(v.restore_candidate.is_none()));
+    view.read_with(cx, |v, _| assert!(!v.restore_asking));
     assert!(!host.restarted.get());
-    view.update(cx, |v, cx| {
-        v.restore_candidate = Some(zip.clone());
-        cx.notify();
-    });
-    click(cx, handle, &["restore-confirm"]);
+    view.update(cx, |v, cx| v.restore_from(&zip, cx));
     assert!(host.restarted.get());
     assert!(tw_import::data_backup::has_pending(&data));
     // 엉뚱한 파일은 바꾸지 않는다.
@@ -1087,10 +1089,7 @@ fn backup_restore_and_chat_log_retention(cx: &mut TestAppContext) {
     let bogus = s._dir.0.join("bogus.zip");
     std::fs::write(&bogus, "not a zip").unwrap();
     host.restarted.set(false);
-    view.update(cx, |v, cx| {
-        v.restore_candidate = Some(bogus);
-        v.confirm_restore(cx);
-    });
+    view.update(cx, |v, cx| v.restore_from(&bogus, cx));
     assert!(!host.restarted.get());
     assert!(message(cx, &view).unwrap().1);
 

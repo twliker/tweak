@@ -188,7 +188,8 @@ pub fn add_blacklist(values: &Map<String, Value>, input: &str) -> Result<Value, 
             return Err("유효하지 않은 정규식 표현입니다.".into());
         }
     } else if val.chars().count() < FILTER_MIN_CHARS {
-        return Err("일반 필터링 문구는 최소 5글자 이상이어야 합니다. 정규식은 /패턴/i 형태로 입력해 주세요.".into());
+        // 기존 alert 문구 그대로
+        return Err("일반 필터링 문구는 최소 5글자 이상이어야 합니다.\n(짧은 문구로 인한 의도치 않은 필터링 방지)\n\n※ 정규식으로 등록하려면 /패턴/i 형태로 입력해 주세요.\n(예: /남은 공격 횟수/)".into());
     }
     let mut list = blacklist(values);
     if list.iter().any(|f| f == val) {

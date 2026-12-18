@@ -49,6 +49,11 @@ type Cx<'a> = Context<'a, ChatListsEditor>;
 
 impl ChatListsEditor {
     /// 아직 더하지 않은 탭 이름·차단어가 있는지
+    /// 작성 중인 사용자 정의 탭 (기존 `hasPendingCustomChatTabDraft`: 이름이나 고른 채널이 있다)
+    pub fn has_tab_draft(&self, cx: &App) -> bool {
+        !self.tab_name.read(cx).value().trim().is_empty() || !self.draft_channels.is_empty()
+    }
+
     pub fn has_input(&self, cx: &App) -> bool {
         [&self.filter_input, &self.tab_name]
             .iter()
@@ -116,6 +121,10 @@ impl ChatListsEditor {
 
     pub fn add_filter(&mut self, window: &mut Window, cx: &mut Cx) {
         let text = self.filter_input.read(cx).value().to_string();
+        // 기존: 빈 칸이면 아무 말 없이 넘긴다.
+        if text.trim().is_empty() {
+            return;
+        }
         match chat_settings::add_blacklist(&DeviceSettings::values(cx), &text) {
             Ok(v) => {
                 if self.save(BLACKLIST_KEY, v, cx) {

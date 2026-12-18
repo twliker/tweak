@@ -161,7 +161,9 @@ fn adds_and_deletes_manual_records(cx: &mut TestAppContext) {
         // 빈 이름은 저장하지 않는다.
         window.click("loot-add", cx);
         view.update(cx, |v, cx| {
-            assert_eq!(v.status.as_deref(), Some("아이템 이름을 입력하세요."));
+            // 기존: 글 없이 이름 칸에 붉은 테두리
+            assert_eq!(v.ring, Some(super::RecordField::LootName));
+            assert_eq!(v.status, None);
             v.loot_name
                 .update(cx, |s, cx| s.set_value("붉은 보석", window, cx));
             v.loot_count
@@ -181,6 +183,8 @@ fn adds_and_deletes_manual_records(cx: &mut TestAppContext) {
         window.render_frame(cx);
         window.click("seed-add", cx);
         window.render_frame(cx);
+        // 기존: 저장하면 단추가 1초 "추가됨!"
+        view.read_with(cx, |v, _| assert!(v.seed_added));
     })
     .unwrap();
     let data = db

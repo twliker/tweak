@@ -116,8 +116,19 @@ pub fn display_text(text: &str) -> String {
 /// 게임 화면 메모 창 크기 (기존 너비 260, 최대 높이는 화면의 45%라 TWeak은 고정 높이를 쓴다)
 pub const HUD_WIDTH: f32 = 260.;
 pub const HUD_HEIGHT: f32 = 360.;
-/// 넘치는 본문 안내
-pub const OVERFLOW_HINT: &str = "내용이 더 있습니다\n메모 창에서 전체 보기";
+/// 넘치는 본문 안내 (기존 `refreshNoteLayout`)
+pub const OVERFLOW_HINT: &str = "내용이 더 있습니다\nHUD 위치 설정에서 스크롤";
+/// HUD 위치 편집 중 넘치는 본문 안내. 편집 중에는 본문을 스크롤할 수 있다.
+pub const OVERFLOW_HINT_EDITING: &str = "본문을 스크롤해 전체 보기\n제목을 끌어 위치 이동";
+
+/// 넘치는 본문 안내 글 (편집 중이면 스크롤 안내)
+pub fn overflow_hint(editing: bool) -> &'static str {
+    if editing {
+        OVERFLOW_HINT_EDITING
+    } else {
+        OVERFLOW_HINT
+    }
+}
 
 /// 본문이 메모 창에 다 들어가지 않을지 어림한다 (한글·넓은 글자는 글자 크기, 좁은 글자는 0.55배, 줄 높이 1.5배).
 pub fn overflows(text: &str, font: u8, background: bool) -> bool {
@@ -140,6 +151,19 @@ pub fn overflows(text: &str, font: u8, background: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 기존 `refreshNoteLayout`: 평소엔 위치 설정에서 스크롤하라는 안내, 편집 중엔 스크롤·끌기 안내.
+    #[test]
+    fn overflow_hint_follows_edit_mode() {
+        assert_eq!(
+            overflow_hint(false),
+            "내용이 더 있습니다\nHUD 위치 설정에서 스크롤"
+        );
+        assert_eq!(
+            overflow_hint(true),
+            "본문을 스크롤해 전체 보기\n제목을 끌어 위치 이동"
+        );
+    }
 
     #[test]
     fn styles() {

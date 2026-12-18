@@ -134,6 +134,13 @@ pub enum ReadPart {
     Statistics,
 }
 
+/// 직접 기록 칸 가운데 잘못 넣으면 붉은 테두리를 두르는 칸
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecordField {
+    LootName,
+    SeedAmount,
+}
+
 pub struct DiaryView {
     pub source: Option<Rc<dyn DiarySource>>,
     items: &'static [ContentItem],
@@ -166,6 +173,12 @@ pub struct DiaryView {
     pub seed_desc: Entity<InputState>,
     pub seed_amount: Entity<InputState>,
     pub seed_expense: bool,
+    /// 잘못 넣어 붉은 테두리를 1.5초 두른 칸 (기존 `ring-2 ring-rose-500`)
+    pub ring: Option<RecordField>,
+    /// SEED "추가"를 "추가됨!"으로 1초 보이는 중 (기존 `btn.innerText='추가됨!'`)
+    pub seed_added: bool,
+    _ring_task: Option<Task<()>>,
+    _added_task: Option<Task<()>>,
     pub status: Option<String>,
     pub export: Option<dialogs::ExportDialog>,
     pub archives: Option<dialogs::Archives>,
@@ -255,6 +268,10 @@ impl DiaryView {
             seed_desc: input("내용 (예: 장사 수익, 아이템 구매)", "", window, cx),
             seed_amount: input("금액", "", window, cx),
             seed_expense: false,
+            ring: None,
+            seed_added: false,
+            _ring_task: None,
+            _added_task: None,
             status: None,
             export: None,
             archives: None,
@@ -583,14 +600,15 @@ impl DiaryView {
         };
         let name = self.loot_name.read(cx).value().trim().to_string();
         if name.is_empty() {
-            self.status = Some("아이템 이름을 입력하세요.".into());
-            cx.notify();
+            // 기존: 이름 칸에 초점과 1.5초 붉은 테두리, 글은 없음
+            self.flag_field(RecordField::LootName, window, cx);
             return;
         }
         let count = match self.loot_count.read(cx).value().trim().parse::<i64>() {
             Ok(n) if n > 0 && n <= 9_007_199_254_740_991 => n,
             _ => {
-                self.status = Some("수량은 1 이상의 정수로 입력하세요.".into());
+                // 기존: 수량 칸에 초점만
+                self.loot_count.update(cx, |s, cx| s.focus(window, cx));
                 cx.notify();
                 return;
             }
@@ -634,8 +652,7 @@ impl DiaryView {
             return;
         };
         let Some(magnitude) = self.seed_magnitude(cx) else {
-            self.status = Some("금액은 1 이상의 정수로 입력하세요.".into());
-            cx.notify();
+            self.flag_field(RecordField::SeedAmount, window, cx);
             return;
         };
         let expense = self.seed_expense;
@@ -665,7 +682,37 @@ impl DiaryView {
                 .update(cx, |s, cx| s.set_value("", window, cx));
             self.seed_amount
                 .update(cx, |s, cx| s.set_value("", window, cx));
+            self.seed_added = true;
+            self._added_task = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(1000))
+                    .await;
+                let _ = this.update(cx, |v, cx| {
+                    v.seed_added = false;
+                    cx.notify();
+                });
+            }));
         }
+        cx.notify();
+    }
+
+    /// 잘못 넣은 칸에 초점을 주고 1.5초 붉은 테두리를 두른다.
+    fn flag_field(&mut self, field: RecordField, window: &mut Window, cx: &mut Context<Self>) {
+        let input = match field {
+            RecordField::LootName => &self.loot_name,
+            RecordField::SeedAmount => &self.seed_amount,
+        };
+        input.update(cx, |s, cx| s.focus(window, cx));
+        self.ring = Some(field);
+        self._ring_task = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(1500))
+                .await;
+            let _ = this.update(cx, |v, cx| {
+                v.ring = None;
+                cx.notify();
+            });
+        }));
         cx.notify();
     }
 

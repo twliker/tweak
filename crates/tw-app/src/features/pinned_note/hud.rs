@@ -2,12 +2,13 @@
 //!
 //! - 본문은 지금 프로필의 메모([`RecordingModel::pinned_note`]), 모양은 기기 설정([`super::Style`])을 따른다.
 //! - 기본 위치는 게임 창 왼쪽 위에서 오른쪽 24, 아래 390(기존 위치). 클릭 투과를 끄면 끌어 옮길 수 있다.
-//! - 배경을 끄면 제목 줄과 판 없이 글자만 보인다. 본문이 창보다 길면 아래에 안내를 붙인다.
+//! - 배경을 끄면 제목 줄과 판 없이 글자만 보인다(HUD 위치 편집 중에는 제목 줄을 보인다).
+//! - 본문이 창보다 길면 아래에 안내를 붙인다. HUD 위치 편집 중에는 본문을 스크롤해 끝까지 읽는다.
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::pinned_note::{
-    HUD_HEIGHT, HUD_WIDTH, OVERFLOW_HINT, color_value, display_text, overflows,
+    HUD_HEIGHT, HUD_WIDTH, color_value, display_text, overflow_hint, overflows,
 };
 use tw_core::{GameCorner, RelativePosition};
 
@@ -55,9 +56,11 @@ pub struct PinnedNoteHudView {
 impl PinnedNoteHudView {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let model = RecordingModel::global(cx);
+        let board = crate::hud_edit::HudBoard::global(cx);
         Self {
             _observe: vec![
                 cx.observe(&model, |_, _, cx| cx.notify()),
+                cx.observe(&board, |_, _, cx| cx.notify()),
                 cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
             ],
         }
@@ -65,7 +68,7 @@ impl PinnedNoteHudView {
 }
 
 /// 메모 판 (편집 창 미리보기도 같은 모양을 쓴다)
-pub fn card(text: &str, style: &Style, max_height: Option<f32>) -> Stateful<Div> {
+pub fn card(text: &str, style: &Style, max_height: Option<f32>, editing: bool) -> Stateful<Div> {
     let body = div()
         .id("note-text")
         .min_h_0()
@@ -82,7 +85,11 @@ pub fn card(text: &str, style: &Style, max_height: Option<f32>) -> Stateful<Div>
             .flex_none()
             .text_size(px(12.))
             .text_color(rgb(tw::SLATE_400))
-            .children(OVERFLOW_HINT.lines().map(|l| div().child(l.to_string())))
+            .children(
+                overflow_hint(editing)
+                    .lines()
+                    .map(|l| div().child(l.to_string())),
+            )
             .test_support()
     });
     div()
@@ -98,24 +105,41 @@ pub fn card(text: &str, style: &Style, max_height: Option<f32>) -> Stateful<Div>
                 .bg(alpha(0x0f121e, 0.82))
                 .border_1()
                 .border_color(alpha(tw::AMBER_400, 0.3))
-                .child(
-                    div()
-                        .id("note-heading")
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .mb(px(8.))
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(tw::AMBER_400))
-                        .child(icon("sticky-note", 14., tw::AMBER_400))
-                        .child("고정 메모")
-                        .test_support(),
-                )
         })
         .when(!style.background, |d| d.p(px(4.)))
-        .child(div().flex_1().min_h_0().overflow_hidden().child(body))
+        // 기존: 글자만 모드도 HUD 위치 편집 중에는 제목 줄을 보인다.
+        .when(style.background || editing, |d| {
+            d.child(
+                div()
+                    .id("note-heading")
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .mb(px(8.))
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::AMBER_400))
+                    .child(icon("sticky-note", 14., tw::AMBER_400))
+                    .child("고정 메모")
+                    .test_support(),
+            )
+        })
+        // 기존 `body.hud-edit-mode #pinned-note-content { overflow-y:auto }`
+        .child(
+            div()
+                .id("note-body")
+                .flex_1()
+                .min_h_0()
+                .map(|d| {
+                    if editing {
+                        d.overflow_y_scroll()
+                    } else {
+                        d.overflow_hidden()
+                    }
+                })
+                .child(body),
+        )
         .children(hint)
 }
 
@@ -131,7 +155,12 @@ impl Render for PinnedNoteHudView {
             .items_start()
             .child(crate::hud_edit::card(
                 HUD_ID,
-                card(&text, &style, Some(HUD_HEIGHT)),
+                card(
+                    &text,
+                    &style,
+                    Some(HUD_HEIGHT),
+                    crate::hud_edit::editing(cx),
+                ),
             ))
             .test_support()
     }

@@ -192,7 +192,8 @@ pub struct SettingsView {
     /// 게임 종료 안내 문구
     pub exit_message: Entity<InputState>,
     /// 복구할 백업 (확인 대기)
-    pub restore_candidate: Option<std::path::PathBuf>,
+    /// 복구 확인을 묻는 중 (기존 `handleRestore`: 먼저 묻고 파일을 고른다)
+    pub restore_asking: bool,
     /// 파일 고르기 창을 기다리는 일
     file_task: Option<Task<()>>,
     data_dir: Option<PathBuf>,
@@ -476,7 +477,7 @@ impl SettingsView {
             log_status: Default::default(),
             home_url,
             exit_message,
-            restore_candidate: None,
+            restore_asking: false,
             file_task: None,
             data_dir: crate::import_host::host(cx).map(|h| h.data_dir()),
             logo_clicks: Default::default(),
@@ -1017,8 +1018,18 @@ impl SettingsView {
         cx.notify();
     }
 
-    /// 복구할 백업 ZIP을 고른다.
-    pub fn pick_backup_source(&mut self, cx: &mut Context<Self>) {
+    /// "불러오기": 기존처럼 먼저 "데이터를 불러오시겠습니까?"를 묻는다.
+    pub fn ask_restore(&mut self, cx: &mut Context<Self>) {
+        self.restore_asking = true;
+        cx.notify();
+    }
+
+    /// 확인하면 복구할 백업 ZIP을 고르고, 고르면 바로 복구한다.
+    pub fn confirm_restore(&mut self, cx: &mut Context<Self>) {
+        if !std::mem::take(&mut self.restore_asking) {
+            return;
+        }
+        cx.notify();
         let rx = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -1029,20 +1040,14 @@ impl SettingsView {
             if let Ok(Ok(Some(paths))) = rx.await
                 && let Some(path) = paths.into_iter().next()
             {
-                let _ = this.update(cx, |this, cx| {
-                    this.restore_candidate = Some(path);
-                    cx.notify();
-                });
+                let _ = this.update(cx, |this, cx| this.restore_from(&path, cx));
             }
         }));
     }
 
     /// 고른 백업으로 복구를 준비하고 다시 시작한다.
-    pub fn confirm_restore(&mut self, cx: &mut Context<Self>) {
-        let Some(path) = self.restore_candidate.take() else {
-            return;
-        };
-        self.message = Some(match crate::data_backup::restore(&path, cx) {
+    pub fn restore_from(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        self.message = Some(match crate::data_backup::restore(path, cx) {
             Ok(staged) => (
                 format!(
                     "파일 {}개를 복구하려고 TWeak을 다시 시작합니다.",

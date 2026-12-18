@@ -12,7 +12,7 @@ use tw_core::diary_view::{
 };
 
 use super::widgets::{icon, picture, picture_or_icon, with_tooltip};
-use super::{Detail, DiaryView, Selection};
+use super::{Detail, DiaryView, RecordField, Selection};
 use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
 use crate::widgets::FocusAccent as _;
@@ -647,6 +647,18 @@ pub(super) fn small_button(
     cx: &mut Context<DiaryView>,
     run: impl Fn(&mut DiaryView, &mut Window, &mut Context<DiaryView>) + 'static,
 ) -> impl IntoElement {
+    small_button_active(id, label, hover, false, cx, run)
+}
+
+/// `active`면 누른 뒤 모습(바탕 `hover` 색, 검은 글)으로 그린다 (기존 "추가됨!" 1초).
+pub(super) fn small_button_active(
+    id: &'static str,
+    label: String,
+    hover: u32,
+    active: bool,
+    cx: &mut Context<DiaryView>,
+    run: impl Fn(&mut DiaryView, &mut Window, &mut Context<DiaryView>) + 'static,
+) -> impl IntoElement {
     div()
         .id(id)
         .px(px(16.))
@@ -658,6 +670,7 @@ pub(super) fn small_button(
         .text_color(rgb(tw::SLATE_300))
         .cursor_pointer()
         .hover(move |s| s.bg(rgb(hover)).text_color(rgb(tw::BLACK)))
+        .when(active, |d| d.bg(rgb(hover)).text_color(rgb(tw::BLACK)))
         .child(label)
         .on_click(cx.listener(move |this, _, window, cx| run(this, window, cx)))
         .test_support()
@@ -697,6 +710,19 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
             .bg(alpha(tw::BLACK, 0.4))
             .border_color(alpha(tw::SLATE_700, 0.5))
     };
+    // 기존 `ring-2 ring-rose-500`: 잘못 넣은 칸 바깥 2px 붉은 테두리
+    let ringed = |el: Div, which: RecordField| {
+        el.rounded(px(12.)).when(view.ring == Some(which), |d| {
+            d.shadow(vec![BoxShadow {
+                color: rgb(tw::ROSE_500).into(),
+                offset: point(px(0.), px(0.)),
+                blur_radius: px(0.),
+                spread_radius: px(2.),
+                inset: false,
+            }])
+        })
+    };
+    let seed_added = view.seed_added;
     div()
         .flex()
         .flex_col()
@@ -725,7 +751,7 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                     div()
                         .flex()
                         .gap(px(8.))
-                        .child(div().flex_1().child(
+                        .child(ringed(div().flex_1(), RecordField::LootName).child(
                             field(Input::new(&view.loot_name)).focus_accent(
                                 &view.loot_name,
                                 alpha(tw::AMBER_500, 0.5),
@@ -780,7 +806,7 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                         .flex()
                         .gap(px(8.))
                         .child(
-                            div().flex_1().child(
+                            ringed(div().flex_1(), RecordField::SeedAmount).child(
                                 field(Input::new(&view.seed_amount))
                                     .text_right()
                                     .focus_accent(
@@ -790,10 +816,11 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                                     ),
                             ),
                         )
-                        .child(small_button(
+                        .child(small_button_active(
                             "seed-add",
-                            "추가".into(),
+                            if seed_added { "추가됨!" } else { "추가" }.into(),
                             tw::ORANGE_500,
+                            seed_added,
                             cx,
                             |this, window, cx| this.save_seed(window, cx),
                         )),
