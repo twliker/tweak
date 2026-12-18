@@ -394,10 +394,13 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
             }
             None => {
                 r = r.opacity(0.25).child(
+                    // 기존 `text-xs text-slate-700 italic font-medium ml-1`
                     div()
+                        .ml(px(4.))
                         .text_size(px(12.))
                         .italic()
-                        .text_color(rgb(tw::SLATE_600))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(rgb(tw::SLATE_700))
                         .child("미개방"),
                 )
             }
@@ -1417,7 +1420,13 @@ fn middle_panel(v: &SienaView, cx: &mut Cx) -> Div {
     let mut currency = tray().p(px(2.)).rounded(px(8.));
     if sim.tab != Tab::Summary {
         for (key, c) in [("seed", Currency::Seed), ("elso", Currency::Elso)] {
-            let mut b = filled(sid("cur", key), sim.currency == c, idle, 0x059669);
+            // 기존: SEED는 emerald-600, ELSO는 amber-600 바탕
+            let fill = if c == Currency::Seed {
+                0x059669
+            } else {
+                0xd97706
+            };
+            let mut b = filled(sid("cur", key), sim.currency == c, idle, fill);
             if idle {
                 b = b.on_click(cx.listener(move |this, _, _, cx| this.set_currency(c, cx)));
             }
@@ -1777,12 +1786,22 @@ fn right_panel(v: &SienaView) -> Div {
                         .flex()
                         .items_center()
                         .gap(px(12.))
-                        .child(icon_box(icon_name, color, tw::PURPLE_500))
+                        // 기존 `#expectation-icon-box`: purple-500 .2
+                        .child(
+                            icon_box(icon_name, color, tw::PURPLE_500)
+                                .bg(alpha(tw::PURPLE_500, 0.2)),
+                        )
+                        // 기존 `#expectation-title`: 탭마다 purple/emerald/indigo/blue-200
                         .child(
                             div()
                                 .text_size(px(14.))
                                 .font_weight(FontWeight::BLACK)
-                                .text_color(rgb(tw::PURPLE_200))
+                                .text_color(rgb(match sim.tab {
+                                    Tab::Amplify => tw::PURPLE_200,
+                                    Tab::Stats => 0xa7f3d0,
+                                    Tab::Extra => 0xc7d2fe,
+                                    Tab::Summary => 0xbfdbfe,
+                                }))
                                 .child(title),
                         ),
                 )

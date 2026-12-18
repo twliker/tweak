@@ -455,98 +455,184 @@ fn owner_label(r: &TimerRecord, cx: &App) -> String {
         .unwrap_or_else(|| "미배정 기록".into())
 }
 
-fn stat_card(
-    title: String,
-    lines: Vec<(String, String)>,
-    total: Option<(String, String)>,
-    color: u32,
-) -> Div {
+/// 상세 카드 색 (300 글, 400 점, 500 바탕·테두리)
+#[derive(Clone, Copy)]
+struct Tone {
+    text: u32,
+    dot: u32,
+    base: u32,
+}
+
+const INDIGO: Tone = Tone {
+    text: tw::INDIGO_300,
+    dot: 0x818cf8,
+    base: tw::INDIGO_500,
+};
+const PURPLE: Tone = Tone {
+    text: tw::PURPLE_300,
+    dot: tw::PURPLE_400,
+    base: tw::PURPLE_500,
+};
+const EMERALD: Tone = Tone {
+    text: 0x6ee7b7,
+    dot: tw::EMERALD_400,
+    base: tw::EMERALD_500,
+};
+
+/// 값 (기존 `font-mono … font-bold`)
+fn value(text: String, color: u32, weight: FontWeight) -> Div {
+    div()
+        .font_family(crate::features::alert_card::MONO)
+        .font_weight(weight)
+        .text_color(rgb(color))
+        .child(text)
+}
+
+/// 이름·값 한 줄 (기존 `flex justify-between text-slate-400`)
+fn stat_line(label: String, v: Div) -> Div {
+    div()
+        .flex()
+        .justify_between()
+        .text_color(rgb(tw::SLATE_400))
+        .child(label)
+        .child(v)
+}
+
+/// 기존 상세 카드: c-500 .05 바탕·.1 테두리, 둥글기 8, p10, 간격 6, 제목은 c-300 굵게·아래 줄·점
+fn stat_card(title: String, tone: Tone, rows: Vec<Div>) -> Div {
     div()
         .flex_1()
+        .min_w_0()
         .flex()
         .flex_col()
-        .gap(px(4.))
+        .gap(px(6.))
         .p(px(10.))
-        .rounded(px(10.))
-        .bg(alpha(tw::WHITE, 0.03))
+        .rounded(px(8.))
+        .bg(alpha(tone.base, 0.05))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.06))
-        .text_size(px(12.))
+        .border_color(alpha(tone.base, 0.1))
         .child(
             div()
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .pb(px(4.))
+                .mb(px(4.))
+                .border_b_1()
+                .border_color(alpha(tone.base, 0.2))
                 .font_weight(FontWeight::BOLD)
-                .text_color(rgb(color))
+                .text_color(rgb(tone.text))
+                .child(div().size(px(6.)).rounded_full().bg(rgb(tone.dot)))
                 .child(title),
         )
-        .children(lines.into_iter().map(|(k, v)| {
-            div()
-                .flex()
-                .justify_between()
-                .text_color(rgb(tw::SLATE_400))
-                .child(k)
-                .child(div().text_color(rgb(tw::SLATE_200)).child(v))
-        }))
-        .when_some(total, |d, (k, v)| {
-            d.child(div().h(px(1.)).bg(alpha(tw::WHITE, 0.06))).child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .font_weight(FontWeight::BOLD)
-                    .child(k)
-                    .child(div().text_color(rgb(color)).child(v)),
-            )
-        })
+        .children(rows)
 }
 
 fn detail(index: usize, r: &TimerRecord) -> impl IntoElement + use<> {
     let rec = &r.record;
     let (main, sub) = stat_names(&rec.series);
-    let card = |name: &str, ch: i64, base: i64, enchant: i64, color: u32| {
+    let card = |name: &str, ch: i64, base: i64, enchant: i64, tone: Tone| {
         stat_card(
             format!("{name} 세부 정보"),
+            tone,
             vec![
-                (format!("캐릭터 {name}:"), ch.to_string()),
-                (format!("장비 {name}:"), base.to_string()),
-                (format!("강화 {name}:"), format!("+{enchant}")),
+                stat_line(
+                    format!("캐릭터 {name}:"),
+                    value(ch.to_string(), tw::SLATE_200, FontWeight::BOLD),
+                ),
+                stat_line(
+                    format!("장비 {name}:"),
+                    value(base.to_string(), tw::SLATE_200, FontWeight::BOLD),
+                ),
+                stat_line(
+                    format!("강화 {name}:"),
+                    value(format!("+{enchant}"), tw::PURPLE_300, FontWeight::BOLD),
+                ),
+                div().h(px(1.)).my(px(2.)).bg(alpha(tw::WHITE, 0.05)),
+                // 기존 최종 줄: slate-300 굵게, 이름 c-300, 값 흰 글 + 12px slate-500 보통 괄호
+                div()
+                    .flex()
+                    .justify_between()
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::SLATE_300))
+                    .child(
+                        div()
+                            .text_color(rgb(tone.text))
+                            .child(format!("최종 {name}:")),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_baseline()
+                            .gap(px(4.))
+                            .font_family(crate::features::alert_card::MONO)
+                            .text_color(rgb(tw::WHITE))
+                            .child((ch + base + enchant).to_string())
+                            .child(
+                                div()
+                                    .text_size(px(12.))
+                                    .font_weight(FontWeight::NORMAL)
+                                    .text_color(rgb(tw::SLATE_500))
+                                    .child(format!("({ch}/{})", base + enchant)),
+                            ),
+                    ),
             ],
-            Some((
-                format!("최종 {name}:"),
-                format!("{} ({ch}/{})", ch + base + enchant, base + enchant),
-            )),
-            color,
         )
     };
+    // 기존 `td.p-3` 안 `grid-cols-3 gap-4 bg-slate-900/60 border-white/[0.04] rounded-xl p-3.5 text-xs`
     div()
         .id(("detail", index))
-        .flex()
-        .gap(px(10.))
-        .px(px(10.))
-        .py(px(10.))
+        .p(px(12.))
         .bg(alpha(tw::SLATE_950, 0.2))
-        .child(card(
-            main,
-            rec.char_main,
-            rec.base_main,
-            rec.enchant_main,
-            tw::INDIGO_300,
-        ))
-        .child(card(
-            sub,
-            rec.char_sub,
-            rec.base_sub,
-            rec.enchant_sub,
-            tw::EMERALD_400,
-        ))
-        .child(stat_card(
-            "기타 전투 정보".into(),
-            vec![
-                ("최종 명중(DEX):".into(), rec.accuracy.to_string()),
-                ("계열 정보:".into(), series_label(&rec.series)),
-                ("코어 상태:".into(), core_label(&rec.core_master)),
-            ],
-            None,
-            tw::AMBER_400,
-        ))
+        .border_b_1()
+        .border_color(alpha(tw::WHITE, 0.02))
+        .child(
+            div()
+                .flex()
+                .gap(px(16.))
+                .p(px(14.))
+                .rounded(px(12.))
+                .bg(alpha(tw::SLATE_900, 0.6))
+                .border_1()
+                .border_color(alpha(tw::WHITE, 0.04))
+                .text_size(px(12.))
+                .child(card(
+                    main,
+                    rec.char_main,
+                    rec.base_main,
+                    rec.enchant_main,
+                    INDIGO,
+                ))
+                .child(card(
+                    sub,
+                    rec.char_sub,
+                    rec.base_sub,
+                    rec.enchant_sub,
+                    PURPLE,
+                ))
+                .child(stat_card(
+                    "기타 전투 정보".into(),
+                    EMERALD,
+                    vec![
+                        stat_line(
+                            "최종 명중(DEX):".into(),
+                            value(rec.accuracy.to_string(), tw::EMERALD_400, FontWeight::BLACK),
+                        ),
+                        stat_line(
+                            "계열 정보:".into(),
+                            value(series_label(&rec.series), tw::SLATE_200, FontWeight::BOLD),
+                        ),
+                        stat_line(
+                            "코어 상태:".into(),
+                            value(
+                                core_label(&rec.core_master),
+                                tw::SLATE_200,
+                                FontWeight::BOLD,
+                            ),
+                        ),
+                    ],
+                )),
+        )
         .test_support()
 }
 
