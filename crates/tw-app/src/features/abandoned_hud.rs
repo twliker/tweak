@@ -18,6 +18,7 @@ use tw_core::motion::{DECELERATE, fraction};
 use tw_core::trackers::abandoned::AbandonedState;
 use tw_core::{GameCorner, RelativePosition};
 
+use super::alert_card as card;
 use crate::assets::asset_file;
 use crate::feature::{Feature, FeatureId};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
@@ -178,6 +179,7 @@ pub fn body(state: &AbandonedState, now: i64, shortcuts: bool) -> Div {
         .bg(rgba(0x0f121e, 0.8))
         .border_1()
         .border_color(rgba(0xfbbf24, 0.3))
+        .shadow(vec![card::drop(8., 24., 0.5)])
         .child(
             div()
                 .mb(px(4.))

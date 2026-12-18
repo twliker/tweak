@@ -14,6 +14,7 @@ use tw_core::trackers::digsite::DigsiteBoard;
 use tw_core::{GameCorner, RelativePosition};
 
 use super::abandoned_hud::{every_second, rgba};
+use super::alert_card as card;
 use crate::feature::{Feature, FeatureId};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::recording::{RecordingModel, now_ms};
@@ -137,6 +138,10 @@ pub fn body(board: &DigsiteBoard, now: i64) -> Div {
         ))
         .border_1()
         .border_color(rgba(0x22d3ee, 0.32))
+        .shadow(vec![
+            card::drop(8., 26., 0.52),
+            card::glow(0x22d3ee, 0.08, 18.),
+        ])
         .text_color(rgb(0xe2e8f0))
         .child(
             div()

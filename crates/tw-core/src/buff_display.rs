@@ -80,6 +80,17 @@ impl BuffCategory {
             Self::Utility => 0x2dd4bf,
         }
     }
+
+    /// 바탕 색 (기존 CSS `cat-*`의 background, 투명도 .22로 쓴다)
+    pub fn fill(self) -> u32 {
+        match self {
+            Self::Exp => 0x22c55e,
+            Self::Drop => 0xa855f7,
+            Self::Stats => 0x3b82f6,
+            Self::Damage => 0xf97316,
+            Self::Utility => 0x14b8a6,
+        }
+    }
 }
 
 /// 링에 채울 비율 0~1 (기존 `remainingMs / durationMs`, 길이가 0이면 0).

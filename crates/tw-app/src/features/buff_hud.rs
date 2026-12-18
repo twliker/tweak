@@ -23,6 +23,7 @@ use tw_core::motion::fraction;
 use tw_core::trackers::buff_timer::{BuffPhase, BuffState};
 use tw_core::{GameCorner, RelativePosition};
 
+use super::alert_card as card;
 use crate::assets::asset_file;
 use crate::buff_board::{BADGE_LEAVE, Pose};
 use crate::feature::{Feature, FeatureId};
@@ -106,6 +107,8 @@ struct PhaseColors {
     time: Rgba,
     border: Rgba,
     tint: Option<Rgba>,
+    /// 기존 `.phase-*`의 box-shadow (안쪽 1px 테두리 빛, 바깥 빛, 아래 그림자)
+    shadows: Vec<BoxShadow>,
 }
 
 fn phase_colors(phase: BuffPhase, pulse: f32) -> PhaseColors {
@@ -115,12 +118,18 @@ fn phase_colors(phase: BuffPhase, pulse: f32) -> PhaseColors {
             time: rgba(0xe2e8f0, 1.),
             border: rgba(0xffffff, 0.08),
             tint: None,
+            shadows: vec![card::inner_ring(0xa855f7, 0.15), card::drop(4., 12., 0.35)],
         },
         BuffPhase::Warn1 => PhaseColors {
             ring: rgba(0xeab308, 0.9),
             time: rgba(0xfbbf24, 1.),
             border: rgba(0xeab308, 0.65),
             tint: Some(rgba(0xeab308, 0.07)),
+            shadows: vec![
+                card::inner_ring(0xeab308, 0.15),
+                card::glow(0xeab308, 0.25, 14.),
+                card::drop(4., 12., 0.35),
+            ],
         },
         BuffPhase::Warn2 => PhaseColors {
             ring: rgba(0xef4444, 1.),
@@ -128,6 +137,11 @@ fn phase_colors(phase: BuffPhase, pulse: f32) -> PhaseColors {
             // 기존 badge-danger-pulse: 테두리 0.55 ↔ 1.0 (0.65초)
             border: rgba(0xef4444, 0.55 + 0.45 * pulse),
             tint: Some(rgba(0xef4444, 0.1)),
+            // badge-danger-pulse: 안쪽 .2↔.3, 바깥 빛 8px .35 ↔ 22px .75
+            shadows: vec![
+                card::inner_ring(0xef4444, 0.2 + 0.1 * pulse),
+                card::glow(0xef4444, 0.35 + 0.4 * pulse, 8. + 14. * pulse),
+            ],
         },
     }
 }
@@ -205,10 +219,11 @@ fn category_icon(state: &BuffState) -> Div {
             .flex()
             .items_center()
             .justify_center()
-            .bg(rgba(category.color(), 0.22))
+            // 기존 `.buff-badge-icon.cat-*`: 500 계열 .22 바탕, 400 계열 글, 12px 900
+            .bg(rgba(category.fill(), 0.22))
             .text_color(rgba(category.color(), 1.))
-            .text_xs()
-            .font_weight(FontWeight::BOLD)
+            .text_size(px(12.))
+            .font_weight(FontWeight::BLACK)
             .child(category.label()),
     }
 }
@@ -270,6 +285,7 @@ fn badge_with(
                 .overflow_hidden()
                 .border_1()
                 .border_color(colors.border)
+                .shadow(colors.shadows.clone())
                 .bg(rgba(0x0f121e, 0.92))
                 .child(icon)
                 .when_some(colors.tint, |el, tint| {
@@ -295,7 +311,7 @@ fn badge_with(
                             div()
                                 .text_size(px(9. * scale))
                                 .line_height(px(9. * scale))
-                                .font_weight(FontWeight::BOLD)
+                                .font_weight(FontWeight::BLACK)
                                 .text_color(colors.time)
                                 .child(badge_time(state.remaining_ms)),
                         ),

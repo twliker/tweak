@@ -17,6 +17,7 @@ use tw_core::today_display::{
 use tw_core::{GameCorner, RelativePosition};
 use tw_store::today_summary::TodaySummary;
 
+use super::alert_card as card;
 use crate::device_settings::DeviceSettings;
 use crate::feature::{Feature, FeatureId};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
@@ -201,6 +202,7 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
             .py(px(10.))
             .bg(rgba(0x0f121e, 0.85))
             .border_color(rgba(0xffffff, 0.15))
+            .shadow(vec![card::drop(8., 24., 0.4)])
             .children(
                 compact_text(
                     s.total_seed,
@@ -228,7 +230,8 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
         .px(px(14.))
         .py(px(12.))
         .bg(rgba(0x0f121e, 0.9))
-        .border_color(rgba(0x14b8a6, 0.34));
+        .border_color(rgba(0x14b8a6, 0.34))
+        .shadow(vec![card::drop(10., 30., 0.5)]);
     let loot: Vec<(String, i64)> = s
         .loot_items
         .iter()
