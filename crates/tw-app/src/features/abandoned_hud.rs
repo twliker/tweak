@@ -332,10 +332,13 @@ impl Render for AbandonedHudView {
             .flex_col()
             .justify_end()
             .items_start()
-            .child(body(
-                state,
-                now_ms(),
-                crate::app_behavior::hud_shortcuts_visible(cx),
+            .child(crate::hud_edit::card(
+                ID,
+                body(
+                    state,
+                    now_ms(),
+                    crate::app_behavior::hud_shortcuts_visible(cx),
+                ),
             ))
     }
 }

@@ -135,7 +135,8 @@ impl Render for XpWidgetView {
             .justify_end()
             .items_start();
         let Some(stats) = m.xp.clone() else {
-            return root.child(
+            return root.child(crate::hud_edit::card(
+                ID,
                 card.child(
                     div()
                         .text_size(px(12.))
@@ -143,10 +144,11 @@ impl Render for XpWidgetView {
                         .text_color(rgb(0x94a3b8))
                         .child("측정할 프로필을 기다리는 중"),
                 ),
-            );
+            ));
         };
         let w = widget_text(&stats, now);
-        root.child(
+        root.child(crate::hud_edit::card(
+            ID,
             card.child(
                 div()
                     .text_size(px(12.))
@@ -171,6 +173,6 @@ impl Render for XpWidgetView {
             .child(row("분당 경험치", 0x34d399, w.epm, false))
             .child(row("잡은 몬스터", 0xfb7185, w.kills, false))
             .child(row("경과 시간", 0xfbbf24, w.elapsed, w.paused)),
-        )
+        ))
     }
 }

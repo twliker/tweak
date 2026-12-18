@@ -166,15 +166,26 @@ fn settings_are_saved_where_the_original_keeps_them(cx: &mut TestAppContext) {
             "warn-add",
         ],
     );
-    // 5초 이하·1200초 이상·숫자 아닌 값은 더하지 않고 알린다.
-    for bad in ["5", "1200", "열", ""] {
+    // "추가"는 5초 이하·숫자 아닌 값이면 말없이 칸을 닫는다 (기존 `confirm-add-warn`).
+    for bad in ["5", "열", ""] {
         warn(cx, bad);
         click(cx, &["warn-confirm"]);
         view.read_with(cx, |v, _| {
-            assert!(v.adding && v.fields.message.is_some(), "{bad}");
+            assert!(!v.adding && v.fields.message.is_none(), "{bad}");
             assert_eq!(v.warns(), vec![60, 10]);
         });
+        click(cx, &["warn-add"]);
     }
+    // "저장"은 잘못 적은 시점이면 칸을 두고 알린다.
+    warn(cx, "4");
+    click(cx, &["save"]);
+    view.read_with(cx, |v, _| {
+        assert!(v.adding);
+        assert_eq!(
+            v.fields.message.as_deref(),
+            Some("경고 시점은 5초보다 큰 정수로 입력해 주세요.")
+        );
+    });
     // "저장"은 적어 둔 시점도 더한다.
     warn(cx, "300");
     click(cx, &["save"]);

@@ -201,6 +201,6 @@ impl Render for DigsiteHudView {
             .flex_col()
             .justify_end()
             .items_start()
-            .child(body(board, now_ms()))
+            .child(crate::hud_edit::card(ID, body(board, now_ms())))
     }
 }

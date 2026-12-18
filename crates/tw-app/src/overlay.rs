@@ -615,55 +615,84 @@ impl<V: Render> OverlayFrame<V> {
     }
 }
 
+/// HUD 편집 이름표 높이 (11px 글 + 위아래 2px)
+const BADGE_HEIGHT: f32 = 18.;
+
 impl<V: Render> Render for OverlayFrame<V> {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let editing = self.hud_editing(cx);
         let feature = self.spec.feature;
         let dragging = editing && crate::hud_edit::dragging(cx) == Some(feature);
+        // 편집 테두리는 HUD 카드에 두른다. 카드를 아직 그리지 않았으면 창 전체에.
+        let card = editing
+            .then(|| crate::hud_edit::card_bounds(feature, cx))
+            .flatten();
         let frame = div()
             .id("overlay-frame")
             .size_full()
             .relative()
             .child(self.content.clone())
             // HUD 위치 편집: 점선 테두리·빛과 이름표 (기존 `.hud-draggable`, `.hud-edit-badge`).
-            // 내용이 없는 HUD도 잡을 수 있게 자리를 옅게 칠한다.
             .when(editing, |d| {
-                let (line, glow) = if dragging {
-                    (0x38bdf8, 0.6)
+                let (line, glow, blur) = if dragging {
+                    (0x38bdf8, 0.6, 30.)
                 } else {
-                    (0xa855f7, 0.4)
+                    (0xa855f7, 0.4, 20.)
                 };
-                d.child(
-                    div()
-                        .absolute()
+                // 기존 `outline: 2px dashed; outline-offset: 4px` (칠하지 않음)
+                let outline = div()
+                    .absolute()
+                    .border_2()
+                    .border_dashed()
+                    .border_color(crate::theme::alpha(line, 0.75))
+                    .shadow(vec![BoxShadow {
+                        color: crate::theme::alpha(line, glow).into(),
+                        offset: point(px(0.), px(0.)),
+                        blur_radius: px(blur),
+                        spread_radius: px(0.),
+                        inset: false,
+                    }]);
+                let outline = match card {
+                    Some(b) => outline
+                        .left(b.origin.x - px(6.))
+                        .top(b.origin.y - px(6.))
+                        .w(b.size.width + px(12.))
+                        .h(b.size.height + px(12.)),
+                    // 카드가 없으면 창 자리를 옅게 칠해 잡을 수 있게 한다.
+                    None => outline
                         .inset_0()
                         .rounded(px(6.))
-                        .border_2()
-                        .border_dashed()
-                        .border_color(crate::theme::alpha(line, 0.75))
-                        .bg(crate::theme::alpha(line, 0.08))
-                        .shadow(vec![BoxShadow {
-                            color: crate::theme::alpha(line, glow).into(),
-                            offset: point(px(0.), px(0.)),
-                            blur_radius: px(20.),
-                            spread_radius: px(0.),
-                            inset: false,
-                        }]),
-                )
-                .child(
+                        .bg(crate::theme::alpha(line, 0.08)),
+                };
+                // 기존 이름표: 카드 위 8px (`bottom: calc(100% + 8px); left: 0`). 창 밖이면 창 위 끝에.
+                let (badge_x, badge_y) = match card {
+                    Some(b) => (b.origin.x, (b.origin.y - px(8. + BADGE_HEIGHT)).max(px(0.))),
+                    None => (px(4.), px(4.)),
+                };
+                d.child(outline).child(
                     div()
                         .id("hud-edit-badge")
                         .absolute()
-                        .top(px(4.))
-                        .left(px(4.))
+                        .left(badge_x)
+                        .top(badge_y)
+                        .h(px(BADGE_HEIGHT))
+                        .flex()
+                        .items_center()
+                        .gap(px(4.))
                         .px(px(8.))
-                        .py(px(2.))
                         .rounded(px(6.))
                         .bg(linear_gradient(
                             135.,
                             linear_color_stop(rgb(0xa855f7), 0.),
                             linear_color_stop(rgb(0x6366f1), 1.),
                         ))
+                        .shadow(vec![BoxShadow {
+                            color: crate::theme::alpha(0x000000, 0.5).into(),
+                            offset: point(px(0.), px(2.)),
+                            blur_radius: px(8.),
+                            spread_radius: px(0.),
+                            inset: false,
+                        }])
                         .text_size(px(11.))
                         .font_weight(FontWeight::EXTRA_BOLD)
                         .text_color(rgb(0xffffff))
@@ -683,7 +712,19 @@ impl<V: Render> Render for OverlayFrame<V> {
             })
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, _, _, cx| {
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    // 편집 중에는 카드(테두리·이름표 포함)를 눌렀을 때만 끈다 (기존 `closest('.hud-draggable')`).
+                    if this.hud_editing(cx)
+                        && let Some(b) = crate::hud_edit::card_bounds(feature, cx)
+                    {
+                        let grab = Bounds::from_corners(
+                            point(b.origin.x - px(6.), b.origin.y - px(14. + BADGE_HEIGHT)),
+                            point(b.right() + px(6.), b.bottom() + px(6.)),
+                        );
+                        if !grab.contains(&event.position) {
+                            return;
+                        }
+                    }
                     this.start_drag();
                     if this.hud_editing(cx) {
                         let board = crate::hud_edit::HudBoard::global(cx);

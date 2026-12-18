@@ -321,13 +321,14 @@ impl Render for TodaySummaryView {
         let shortcuts = crate::app_behavior::hud_shortcuts_visible(cx);
         let opacity = opacity_percent(DeviceSettings::get(cx, OPACITY_KEY).as_ref()) as f32 / 100.;
         let today = &self.model.read(cx).today;
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .items_start()
-            .when_some(today.summary.as_ref(), |el, s| {
-                el.child(body(s, today.mode, shortcuts).opacity(opacity))
-            })
+        div().size_full().flex().flex_col().items_start().when_some(
+            today.summary.as_ref(),
+            |el, s| {
+                el.child(crate::hud_edit::card(
+                    ID,
+                    body(s, today.mode, shortcuts).opacity(opacity),
+                ))
+            },
+        )
     }
 }

@@ -118,7 +118,7 @@ pub fn state_text(s: &Status) -> (String, u32) {
                 if s.linked {
                     "Google 로그인 유지 중 · 동기화 설정 일시 중지"
                 } else {
-                    "연동 안 됨"
+                    "이 PC에 저장 중 · Google 동기화 꺼짐"
                 }
                 .into(),
                 tw::SLATE_300,
@@ -400,10 +400,11 @@ impl CloudSyncCard {
             .when(!s.linked || logging_in, |el| {
                 el.child(act(
                     "cloud-login",
-                    match (logging_in, s.reauth) {
-                        (true, _) => "브라우저에서 로그인해 주세요…",
-                        (false, true) => "다시 로그인",
-                        (false, false) => "Google 계정으로 로그인",
+                    // 기존: 로그인 중에도 글은 그대로(누를 수 없음) 두고 옆에 "로그인 취소"를 붙인다.
+                    if s.reauth {
+                        "다시 로그인"
+                    } else {
+                        "Google 계정으로 연결"
                     },
                     true,
                     free,
@@ -775,32 +776,10 @@ impl Render for CloudSyncCard {
         });
         card()
             .child(heading(super::CLOUD_SECTION))
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(note("설정과 숙제를 다른 PC에서도 그대로 이어서 사용합니다."))
-                    .child(note("|"))
-                    .child(
-                        div()
-                            .id("cloud-privacy")
-                            .cursor_pointer()
-                            .text_size(px(12.))
-                            .text_color(rgb(tw::PURPLE_400))
-                            .underline()
-                            .child("개인정보처리방침")
-                            .on_click(|_, _, cx| {
-                                let _ = crate::links::open_link(
-                                    "https://twliker.github.io/tw-overlay/privacy/",
-                                    cx,
-                                );
-                            }),
-                    ),
-            )
+            // 기존 프로필 동기화 화면(`renderProfile`)은 카드를 새로 그린다: 제목과 안내 두 줄
+            // (예전 "설정과 숙제를…"·개인정보처리방침 줄은 없다. 방침은 정보 쪽에 있다).
             .child(note(
-                "프로필·숙제·프로필 설정과 공통 알림 설정을 동기화합니다.",
+                "프로필·숙제·프로필 설정과 공통 알림 설정을 다른 PC에서 이어서 사용합니다.",
             ))
             .child(note(
                 "모험일지·채팅 로그·창 배치·로그 경로는 이 PC에만 보관합니다.",

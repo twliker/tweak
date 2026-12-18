@@ -41,6 +41,40 @@ pub const HUDS: [(FeatureId, &str); 6] = [
     (buff_hud::ID, "🧪 버프 HUD"),
 ];
 
+/// HUD 창 안에서 실제 HUD 카드가 그려진 자리 (창 기준 논리 픽셀).
+/// HUD 창은 내용보다 크므로, 편집 테두리는 창이 아니라 이 자리에 두른다 (기존 `.hud-draggable`).
+#[derive(Default)]
+struct CardBounds(std::collections::HashMap<FeatureId, Bounds<Pixels>>);
+
+impl Global for CardBounds {}
+
+/// HUD 카드를 감싸 그 자리를 남긴다. 자리가 바뀌면 창을 다시 그린다.
+pub fn card(feature: FeatureId, content: impl IntoElement) -> Div {
+    div().relative().child(content).child(
+        canvas(
+            move |bounds, window, cx| {
+                let map = &mut cx.default_global::<CardBounds>().0;
+                if map.get(&feature) != Some(&bounds) {
+                    map.insert(feature, bounds);
+                    window.refresh();
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0(),
+    )
+}
+
+/// 마지막으로 그린 HUD 카드 자리. 크기가 없으면 `None`.
+pub fn card_bounds(feature: FeatureId, cx: &App) -> Option<Bounds<Pixels>> {
+    cx.try_global::<CardBounds>()?
+        .0
+        .get(&feature)
+        .copied()
+        .filter(|b| b.size.width > px(0.) && b.size.height > px(0.))
+}
+
 /// HUD 이름표
 pub fn label(feature: FeatureId) -> &'static str {
     HUDS.iter()
@@ -307,5 +341,53 @@ pub fn dragging(cx: &App) -> Option<FeatureId> {
 pub fn cancel(cx: &mut App) {
     if editing(cx) {
         HudBoard::global(cx).update(cx, |b, cx| b.cancel(cx));
+    }
+}
+
+#[cfg(test)]
+mod card_tests {
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{
+        AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Render, Styled as _,
+        TestAppContext, Window, WindowBounds, WindowOptions, div, point, px, size,
+    };
+
+    use super::{card, card_bounds};
+    use crate::feature::FeatureId;
+
+    const ID: FeatureId = FeatureId("card-test");
+
+    struct Hud;
+    impl Render for Hud {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            // HUD 창처럼 창 전체에 깔고 카드는 왼쪽 아래에 붙인다.
+            div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .justify_end()
+                .items_start()
+                .child(card(ID, div().w(px(120.)).h(px(40.))))
+        }
+    }
+
+    /// 편집 테두리는 창이 아니라 카드 크기·자리를 따른다 (기존 `.hud-draggable`).
+    #[gpui_kit::test]
+    fn card_bounds_follow_content(cx: &mut TestAppContext) {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: point(px(0.), px(0.)),
+                size: size(px(400.), px(300.)),
+            })),
+            ..Default::default()
+        };
+        let handle = cx
+            .update(|cx| cx.open_window(options, |_, cx| cx.new(|_| Hud)))
+            .unwrap();
+        cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
+            .unwrap();
+        let b = cx.update(|cx| card_bounds(ID, cx)).expect("카드 자리");
+        assert_eq!(b.size, size(px(120.), px(40.)));
+        assert_eq!(b.origin, point(px(0.), px(260.)));
     }
 }

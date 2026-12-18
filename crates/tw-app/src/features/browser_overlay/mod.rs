@@ -251,7 +251,7 @@ impl BrowserView {
         cx: &mut Context<Self>,
     ) -> Self {
         let address = cx.new(|cx| {
-            let mut s = InputState::new(window, cx).placeholder("주소 입력 (예: youtube.com)");
+            let mut s = InputState::new(window, cx).placeholder("주소 입력 또는 검색...");
             s.set_value(url.clone(), window, cx);
             s
         });

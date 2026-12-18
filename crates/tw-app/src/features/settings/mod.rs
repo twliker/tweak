@@ -388,7 +388,7 @@ impl SettingsView {
             .unwrap_or_default()
             .to_string();
         let log_path = cx.new(|cx| {
-            let mut s = InputState::new(window, cx).placeholder(DEFAULT_LOG_DIR);
+            let mut s = InputState::new(window, cx).placeholder("채팅 로그 폴더를 찾아주세요");
             s.set_value(current, window, cx);
             s
         });
@@ -419,7 +419,7 @@ impl SettingsView {
         let quest_position = cx.new(|cx| game_alarms::QuestPositionEditor::new(window, cx));
         let notifications = crate::notification_edit::EditBoard::global(cx);
         let huds = crate::hud_edit::HudBoard::global(cx);
-        let search = cx.new(|cx| InputState::new(window, cx).placeholder("설정 검색..."));
+        let search = cx.new(|cx| InputState::new(window, cx).placeholder("설정 검색"));
         let mut subscriptions = vec![
             cx.subscribe_in(
                 &search,

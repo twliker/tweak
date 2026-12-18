@@ -366,7 +366,8 @@ impl Render for BuffHudView {
             .flex_col()
             .justify_end()
             .items_start()
-            .child(
+            .child(crate::hud_edit::card(
+                ID,
                 div()
                     .max_w(px(340.))
                     .flex()
@@ -397,7 +398,7 @@ impl Render for BuffHudView {
                             .children(leaving)
                             .children(badges),
                     ),
-            )
+            ))
     }
 }
 

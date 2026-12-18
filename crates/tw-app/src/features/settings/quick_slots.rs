@@ -74,7 +74,7 @@ fn icon_names(query: &str) -> Vec<String> {
 
 impl QuickSlotsEditor {
     pub fn new(window: &mut Window, cx: &mut Cx) -> Self {
-        let icon_query = cx.new(|cx| InputState::new(window, cx).placeholder("아이콘 검색 (영문)"));
+        let icon_query = cx.new(|cx| InputState::new(window, cx).placeholder("아이콘 검색..."));
         let subscriptions = vec![cx.subscribe(&icon_query, |_, _, e: &InputEvent, cx| {
             if matches!(e, InputEvent::Change) {
                 cx.notify();

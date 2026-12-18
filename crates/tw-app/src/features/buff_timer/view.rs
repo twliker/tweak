@@ -300,9 +300,7 @@ fn warn_section(view: &BuffTimerView, cx: &mut Cx) -> Div {
                     )
                     .child(
                         small_button("warn-confirm", "추가", true)
-                            .on_click(cx.listener(|v, _, window, cx| {
-                                v.add_warn(window, cx);
-                            }))
+                            .on_click(cx.listener(|v, _, window, cx| v.confirm_warn(window, cx)))
                             .test_support(),
                     )
                     .child(

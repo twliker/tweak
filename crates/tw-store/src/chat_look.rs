@@ -120,8 +120,11 @@ pub const MAIN_FONT_RANGE: (u32, u32) = (10, 28);
 pub const SUB_FONT_RANGE: (u32, u32) = (12, 28);
 pub const DEFAULT_WIDTH: u32 = 450;
 pub const DEFAULT_HEIGHT: u32 = 400;
+/// 설정 화면 숫자 칸 범위 (기존 `min="300" max="1200"`). 손잡이로는 작업 영역까지 넓힐 수 있다.
 pub const WIDTH_RANGE: (u32, u32) = (300, 1200);
 pub const HEIGHT_RANGE: (u32, u32) = (80, 1000);
+/// 창 최소 크기 (기존 `CHAT_OVERLAY_MIN_WIDTH`·`CHAT_OVERLAY_MIN_HEIGHT`)
+pub const MIN_SIZE: (u32, u32) = (300, 80);
 
 /// `#rrggbb`인지
 pub fn is_hex_color(s: &str) -> bool {
@@ -172,12 +175,15 @@ pub fn window_look(v: &Map<String, Value>, index: usize) -> WindowLook {
         .map(|o| o as f32)
         .unwrap_or(DEFAULT_OPACITY)
         .clamp(0., 1.);
+    // 기존: 0처럼 비면 기본값, 최소 크기만 지킨다 (최대는 창을 만들 때 작업 영역으로 자른다).
     let width = num(v, keys.width)
+        .filter(|w| *w > 0.)
         .unwrap_or(DEFAULT_WIDTH as f64)
-        .clamp(WIDTH_RANGE.0 as f64, WIDTH_RANGE.1 as f64);
+        .max(MIN_SIZE.0 as f64);
     let height = num(v, keys.height)
+        .filter(|h| *h > 0.)
         .unwrap_or(DEFAULT_HEIGHT as f64)
-        .clamp(HEIGHT_RANGE.0 as f64, HEIGHT_RANGE.1 as f64);
+        .max(MIN_SIZE.1 as f64);
     WindowLook {
         font_key: font.to_string(),
         font_size: size as f32,
@@ -314,7 +320,8 @@ mod tests {
             ("batang", 24.)
         );
         assert_eq!(l.windows[1].opacity, 0.5);
-        assert_eq!(l.windows[0].width, 1200.);
+        // 손잡이로 넓힌 크기는 그대로 둔다 (최대는 창을 만들 때 작업 영역으로).
+        assert_eq!(l.windows[0].width, 2000.);
         assert_eq!(l.windows[2].height, 80.);
         assert_eq!(hover_opacity(0.8), 1.);
         assert!((hover_opacity(0.5) - 0.75).abs() < 1e-6);

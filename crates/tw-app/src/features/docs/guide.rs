@@ -686,8 +686,17 @@ fn wizard_tab(view: &GuideView, cx: &mut Cx) -> Div {
                                 .border_1()
                                 .border_color(alpha(tw::WHITE, 0.08))
                                 .text_size(px(12.))
-                                .text_color(rgb(tw::SLATE_200))
-                                .child(log_dir)
+                                // 기존 칸 `placeholder="자동 감지 중..."`: 경로가 비면 흐린 안내
+                                .text_color(rgb(if log_dir.is_empty() {
+                                    tw::SLATE_500
+                                } else {
+                                    tw::SLATE_200
+                                }))
+                                .child(if log_dir.is_empty() {
+                                    "자동 감지 중...".to_string()
+                                } else {
+                                    log_dir
+                                })
                                 .test_support(),
                         )
                         .child(

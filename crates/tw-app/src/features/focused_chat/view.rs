@@ -344,12 +344,14 @@ fn settings_panel(view: &FocusedChatView, cx: &mut Cx) -> Div {
         )
 }
 
-fn channel_color(channel: Channel) -> u32 {
+/// 기존 `.channel`·`.channel-{종류}`: (글색, 테두리·바탕 색, 테두리 투명도, 바탕 투명도)
+fn channel_paint(channel: Channel) -> (u32, u32, f32, f32) {
     match channel {
-        Channel::Team => tw::BLUE_400,
-        Channel::Club => tw::GREEN_500,
-        Channel::Whisper => tw::FUCHSIA_400,
-        _ => tw::SLATE_300,
+        Channel::Team => (0x93c5fd, 0x3b82f6, 0.25, 0.12),
+        Channel::Club => (0x86efac, 0x22c55e, 0.25, 0.12),
+        Channel::Whisper => (0xf0abfc, 0xd946ef, 0.25, 0.12),
+        Channel::General => (0xd1d5db, 0x94a3b8, 0.2, 0.1),
+        _ => (0xcbd5e1, 0x94a3b8, 0.2, 0.1),
     }
 }
 
@@ -379,16 +381,21 @@ fn badges_of(
                 .rounded(px(5.))
                 .border_1()
                 .text_size(px(10.))
-                .font_weight(FontWeight::BOLD)
+                .font_weight(FontWeight::EXTRA_BOLD)
+                // 기존 `.eta-badge`: 흰 글·보라→파랑 그라데이션. 에타 색을 켜면 그 색 글·#..18 바탕·그 색 테두리.
                 .map(|d| match c {
                     Some(c) => d
                         .text_color(rgb(c))
-                        .bg(alpha(c, 0.094))
-                        .border_color(alpha(c, 0.5)),
+                        .bg(alpha(c, 0x18 as f32 / 255.))
+                        .border_color(rgb(c)),
                     None => d
-                        .text_color(rgb(tw::YELLOW_400))
-                        .bg(alpha(tw::YELLOW_400, 0.12))
-                        .border_color(alpha(tw::YELLOW_400, 0.3)),
+                        .text_color(rgb(tw::WHITE))
+                        .border_color(alpha(tw::WHITE, 0.13))
+                        .bg(linear_gradient(
+                            135.,
+                            linear_color_stop(rgb(0xa855f7), 0.),
+                            linear_color_stop(rgb(0x3b82f6), 1.),
+                        )),
                 })
                 .child(format!(
                     "에타 {}",
@@ -431,7 +438,7 @@ fn bubble(
     badges: &Badges,
     look: &ChatLook,
 ) -> impl IntoElement + use<> {
-    let color = channel_color(item.channel);
+    let paint = channel_paint(item.channel);
     let (eta, note) = badges_of(index, item, badges, look);
     let name = item.sender.clone();
     let meta = div()
@@ -460,11 +467,11 @@ fn bubble(
                 .items_center()
                 .rounded(px(5.))
                 .border_1()
-                .border_color(alpha(color, 0.25))
-                .bg(alpha(color, 0.12))
+                .border_color(alpha(paint.1, paint.2))
+                .bg(alpha(paint.1, paint.3))
                 .text_size(px(10.))
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(color))
+                .font_weight(FontWeight::EXTRA_BOLD)
+                .text_color(rgb(paint.0))
                 .child(channel_label(item.channel)),
         )
         .children(eta)

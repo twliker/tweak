@@ -6,7 +6,7 @@
 //! - 결과를 누르면(또는 Enter로 첫 결과) 그 묶음으로 옮겨 설정 묶음을 깜빡이거나, 기능 창을 연다.
 
 use super::Jump;
-use super::{pages, schema};
+use super::pages;
 use crate::feature::FeatureId;
 
 /// 결과를 눌렀을 때 갈 곳.
@@ -27,7 +27,8 @@ pub struct Entry {
     pub target: Target,
 }
 
-/// 설정 표 밖의 항목 (이름, 키워드, 갈 곳).
+/// 기존 `SETTINGS_SEARCH_INDEX` (순서·이름·키워드 그대로, 이름의 "TW-Overlay"만 "TWeak").
+/// 갈 곳은 기존 대상 요소가 있는 쪽(설정 묶음이 있으면 그 묶음)이다.
 fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
     use Target::{Feature, Page as P};
     let section = |s| Target::Jump(Jump::Section(s));
@@ -53,14 +54,44 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             Target::Jump(Jump::CustomAlert),
         ),
         (
-            "지정 단어 알림 설정",
-            &["단어", "키워드", "알림음"],
-            Target::Jump(Jump::WordAlarm),
+            "게임 설치 경로와 채팅 로그 찾기",
+            &["게임 경로", "설치 경로", "채팅 로그 폴더"],
+            P("log-connection"),
         ),
         (
-            "Discord 알림 설정",
-            &["디스코드", "웹훅", "discord"],
-            Target::Jump(Jump::DiscordAlarm),
+            "창끼리 모서리 맞춤",
+            &["창 스냅", "창 붙이기", "모서리"],
+            section("창 동작"),
+        ),
+        (
+            "모든 소리 음소거",
+            &["음소거", "전체 소리", "master mute"],
+            P("volumes"),
+        ),
+        (
+            "초기 사용 가이드 및 최근 공지",
+            &["도움말", "가이드", "공지"],
+            P("help"),
+        ),
+        (
+            "닉네임 메모 간단 표시",
+            &["메모", "닉네임"],
+            P("chat-reading"),
+        ),
+        (
+            "채팅 간단 표시",
+            &["시간", "시각", "배지", "간단", "읽기"],
+            P("chat-reading"),
+        ),
+        (
+            "선택한 설정 공유",
+            &["공유", "내보내기", "가져오기", "배치", "외관"],
+            section(super::SHARE_SECTION),
+        ),
+        (
+            "알림 마우스 드래그 위치 설정",
+            &["알림 위치", "알람 위치", "알림", "위치", "드래그", "배치"],
+            section(super::NOTIFICATION_SECTION),
         ),
         (
             "화면 고정 메모",
@@ -68,137 +99,422 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             Feature(crate::features::pinned_note::ID),
         ),
         (
-            "게임 설치 경로와 채팅 로그 찾기",
-            &["게임 경로", "설치 경로", "채팅 로그 폴더"],
-            P("log-connection"),
-        ),
-        (
-            "채팅 로그 폴더 경로 및 검증",
-            &["채팅 로그", "폴더", "경로"],
-            P("log-connection"),
-        ),
-        (
-            "과거 채팅 로그 데이터 수동 동기화",
-            &["동기화", "과거", "로그"],
-            P("log-restore"),
-        ),
-        (
-            super::LOOT_SECTION,
-            &["득템", "아이템", "모험일지", "기록", "loot", "item"],
-            section(super::LOOT_SECTION),
-        ),
-        (
-            super::SHOUT_SECTION,
-            &["외치기", "샤우트", "키워드", "shout", "keyword"],
-            section(super::SHOUT_SECTION),
-        ),
-        (
-            super::CLOUD_SECTION,
-            &[
-                "구글",
-                "동기화",
-                "로그인",
-                "드라이브",
-                "클라우드",
-                "google",
-                "sync",
-                "drive",
-            ],
-            section(super::CLOUD_SECTION),
-        ),
-        (
-            super::SHARE_SECTION,
-            &["공유", "내보내기", "가져오기", "배치", "외관"],
-            section(super::SHARE_SECTION),
-        ),
-        (
-            "오래된 채팅 로그 자동 삭제",
-            &["자동 삭제", "보관", "로그"],
-            P("log-retention"),
-        ),
-        (
-            "채팅 창 켜기",
-            &["채팅", "메인", "보조", "서브"],
-            P("chat-windows"),
+            "보급품 발판 안내",
+            &["보급품", "탈환", "발판", "색상", "암호"],
+            section(super::game_alarms::SUPPLY_SECTION),
         ),
         (
             "채팅 창별 글꼴",
             &["폰트", "글꼴", "글자 크기", "서브"],
             P("chat-fonts"),
         ),
+        ("에타 구간 색상", &["에타", "색상", "배지"], P("chat-fonts")),
         (
-            "채팅 오버레이 투명도 및 창 크기",
-            &["불투명도", "투명도", "가로", "세로", "크기"],
+            "윈도우 시작 시 자동 실행",
+            &[
+                "시작",
+                "부팅",
+                "자동실행",
+                "윈도우",
+                "startup",
+                "launch",
+                "boot",
+            ],
+            P("startup"),
+        ),
+        (
+            "자동 업데이트 확인",
+            &["업데이트", "버전", "체크", "패치", "update"],
+            P("updates"),
+        ),
+        (
+            "사용 통계 전송",
+            &[
+                "통계",
+                "분석",
+                "사용패턴",
+                "구글",
+                "GA",
+                "analytics",
+                "privacy",
+            ],
+            P("statistics"),
+        ),
+        (
+            "게임창 따라가기 (Follow)",
+            &["게임창", "따라가기", "follow", "이동", "부착", "dock"],
+            P("window-behavior"),
+        ),
+        (
+            "숙제창 상태 유지 및 자동 복원",
+            &["숙제", "복원", "체크리스트", "기억", "contents"],
+            P("startup"),
+        ),
+        (
+            "게임 종료 리마인더",
+            &["종료", "리마인더", "알림", "메시지", "exit", "reminder"],
+            P("exit-reminder"),
+        ),
+        (
+            "사이드바 & 독 배치 설정 (좌/우/상/하)",
+            &[
+                "사이드바",
+                "독",
+                "dock",
+                "배치",
+                "왼쪽",
+                "오른쪽",
+                "하단독",
+                "상단독",
+                "위치",
+            ],
+            P("launcher-layout"),
+        ),
+        (
+            "사이드바 메뉴 보이기/숨기기 관리",
+            &["사이드바", "메뉴", "숨기기", "표시", "체크박스", "menu"],
+            P("launcher-menus"),
+        ),
+        (
+            "웹 브라우저 창 (Home URL / 크기)",
+            &[
+                "브라우저",
+                "웹사이트",
+                "홈",
+                "url",
+                "너비",
+                "높이",
+                "overlay",
+                "browser",
+            ],
+            section(super::BROWSER_SECTION),
+        ),
+        (
+            "퀵슬롯 단축키 및 바로가기 관리",
+            &["퀵슬롯", "슬롯", "바로가기", "단축키", "slot", "quickslot"],
+            P("slots"),
+        ),
+        (
+            "HUD 마우스 드래그 위치 설정",
+            &["hud", "위치", "드래그", "편집", "이동", "위치조정", "move"],
+            P("hud-position"),
+        ),
+        (
+            "HUD 컴포넌트 단축키 뱃지 표시",
+            &["단축키뱃지", "뱃지", "단축키", "badge", "hud"],
+            P("hud-widgets"),
+        ),
+        (
+            "오늘 요약 HUD 설정 (표시, 투명도 및 좌표)",
+            &[
+                "오늘요약",
+                "요약",
+                "hud",
+                "today",
+                "일일요약",
+                "숙제요약",
+                "투명도",
+                "불투명도",
+                "opacity",
+            ],
+            section(super::TODAY_SECTION),
+        ),
+        (
+            "스톱워치 타이머 HUD",
+            &["스톱워치", "타이머", "시간측정", "클리어타임", "stopwatch"],
+            P("hud-widgets"),
+        ),
+        (
+            "실시간 경험치(XP) HUD",
+            &["경험치", "xp", "epm", "사냥", "레벨업", "hud"],
+            P("hud-widgets"),
+        ),
+        (
+            "어벤던로드 마정석 위젯 HUD",
+            &["어벤던", "어벤던로드", "마정석", "수익", "seed", "hud"],
+            P("hud-widgets"),
+        ),
+        (
+            "발굴지 현황 HUD 표시",
+            &["발굴지", "포탈", "미방문", "보상", "현황판", "hud"],
+            P("hud-widgets"),
+        ),
+        (
+            "지능형 버프 타이머 HUD",
+            &["버프", "도핑", "타이머", "buff", "hud"],
+            P("hud-widgets"),
+        ),
+        (
+            "경험의 정수 알림 설정 (경험치 HUD)",
+            &[
+                "경험의정수",
+                "정수",
+                "버프",
+                "100억",
+                "essence",
+                "경고",
+                "알림음",
+                "소리",
+                "볼륨",
+            ],
+            P("hud-widgets"),
+        ),
+        (
+            "몬스터 웨이브 종료 대기 알림 (경고 & 사운드)",
+            &["웨이브", "몬스터", "대기", "웨이브경고", "wave"],
+            P("game-alarms"),
+        ),
+        (
+            "공허 특별 몬스터 출현 알림 & 사운드",
+            &[
+                "공허",
+                "특별몬스터",
+                "몬스터출현",
+                "젠알림",
+                "specialmonster",
+                "알림음",
+                "소리",
+            ],
+            P("game-alarms"),
+        ),
+        (
+            "골고다 강력한 적(선봉대 부대장) 출현 알림 & 사운드",
+            &[
+                "골고다",
+                "강력한적",
+                "부대장",
+                "선봉대부대장",
+                "몬스터출현",
+                "젠알림",
+                "golgotha",
+                "알림음",
+                "소리",
+            ],
+            P("game-alarms"),
+        ),
+        (
+            "어벤던로드 10회 완료 알림 & 사운드",
+            &[
+                "어벤던",
+                "어벤던로드",
+                "10회",
+                "보석알림",
+                "abandoned",
+                "알림음",
+                "소리",
+            ],
+            P("game-alarms"),
+        ),
+        (
+            "팔색조 언덕 5회 완료 알림",
+            &["팔색조", "언덕", "5회", "완료알림", "pitta"],
+            P("game-alarms"),
+        ),
+        (
+            "이클립스 에토스 기믹 알림 & 사운드",
+            &["에토스", "기믹", "이클립스", "화살표", "ethos", "보스기믹"],
+            P("game-alarms"),
+        ),
+        (
+            "심연의 제2사도 공격 반사 알림 & 사운드",
+            &[
+                "제2사도",
+                "사도",
+                "반사",
+                "심연",
+                "공격반사",
+                "abyss",
+                "기믹",
+            ],
+            P("game-alarms"),
+        ),
+        (
+            "이클립스 로카고스 기믹 알림 & 사운드",
+            &[
+                "로카고스",
+                "기믹",
+                "이클립스",
+                "안전구역",
+                "lokagos",
+                "보스기믹",
+            ],
+            P("game-alarms"),
+        ),
+        (
+            "도전과제 완료 알림 및 채팅 가이드",
+            &["도전과제", "대장간", "골고다", "공허", "완료알림", "quest"],
+            P("game-alarms"),
+        ),
+        (
+            "도전과제 완료 알림음 설정",
+            &["도전과제", "완료", "알림음", "소리", "볼륨", "quest"],
+            P("game-alarms"),
+        ),
+        (
+            "심연의 보물창고 완료 알림",
+            &["심연", "보물창고", "완료", "퇴장", "알림", "treasure"],
+            P("game-alarms"),
+        ),
+        (
+            "심연의 보물창고 완료 알림음 설정",
+            &[
+                "심연",
+                "보물창고",
+                "완료",
+                "알림음",
+                "소리",
+                "볼륨",
+                "treasure",
+            ],
+            P("game-alarms"),
+        ),
+        (
+            "채팅 로그 폴더 경로 및 검증",
+            &["채팅로그", "로그경로", "chatlog", "폴더", "인식", "path"],
+            P("log-connection"),
+        ),
+        (
+            "과거 채팅 로그 데이터 수동 동기화",
+            &["동기화", "주간동기화", "역추적", "수동동기화", "sync"],
+            P("log-restore"),
+        ),
+        (
+            "이미 동기화한 채팅 로그 다시 분석",
+            &[
+                "완료로그",
+                "재분석",
+                "다시동기화",
+                "초기화",
+                "중복방지",
+                "메인캐릭터",
+                "rebuild",
+            ],
+            P("log-restore"),
+        ),
+        (
+            "오래된 채팅 로그 자동 삭제",
+            &["로그삭제", "자동삭제", "보관기간", "cleanup"],
+            P("log-retention"),
+        ),
+        (
+            "채팅 오버레이 글자 크기 및 투명도",
+            &[
+                "폰트",
+                "글자크기",
+                "투명도",
+                "불투명도",
+                "opacity",
+                "fontsize",
+            ],
             P("chat-windows"),
         ),
         (
             "채팅 채널별 & 닉네임 글씨 색상 설정",
-            &["색상", "닉네임", "글씨색"],
+            &[
+                "색상",
+                "글씨색",
+                "닉네임",
+                "귓속말",
+                "팀",
+                "클럽",
+                "외치기",
+                "color",
+                "picker",
+            ],
             P("chat-fonts"),
         ),
         (
-            "채팅 간단 표시",
-            &["시간", "시각", "배지", "간단", "읽기"],
-            P("chat-reading"),
-        ),
-        ("에타 구간 색상", &["에타", "색상", "배지"], P("chat-fonts")),
-        (
-            "오버레이 상단 기본 탭 표시",
-            &["탭", "통합", "사용자 탭", "커스텀 탭"],
-            P("chat-tabs"),
+            "채팅 오버레이 창 크기 (MAIN/SUB1/SUB2)",
+            &["채팅창크기", "너비", "높이", "가로", "세로", "sub", "size"],
+            P("chat-windows"),
         ),
         (
-            "채팅 오버레이 제외 필터",
-            &["차단", "필터", "정규식", "제외"],
+            "채팅 오버레이 채널 및 NPC/경험치/사칭 필터",
+            &["필터", "npc", "경험치", "엘소", "사칭", "외치기", "filter"],
             P("chat-filters"),
         ),
         (
+            "득템 알림 및 모험일지 기록 키워드",
+            &["득템", "아이템", "모험일지", "기록", "loot", "item"],
+            section(super::LOOT_SECTION),
+        ),
+        (
+            "인게임 외치기(Shout) 알림 키워드",
+            &["외치기", "샤우트", "키워드", "shout", "keyword"],
+            section(super::SHOUT_SECTION),
+        ),
+        (
+            "매직위버 거래 게시판 모니터링",
+            &[
+                "거래",
+                "거래게시판",
+                "매직위버",
+                "하이아칸",
+                "네냐플",
+                "trade",
+            ],
+            Feature(crate::features::trade::ID),
+        ),
+        (
+            "디시인사이드 갤러리 알림 키워드",
+            &["갤러리", "디시", "dc", "키워드", "알림", "gallery"],
+            Feature(crate::features::gallery::ID),
+        ),
+        (
+            "숙제 & 계산기 효과음 볼륨 믹서",
+            &[
+                "볼륨",
+                "효과음",
+                "사운드",
+                "음량",
+                "음소거",
+                "mute",
+                "volume",
+            ],
+            P("volumes"),
+        ),
+        (
             "커스텀 알림음 관리 (.mp3 / .wav)",
-            &["알림음", "소리", "사운드"],
+            &[
+                "커스텀알림음",
+                "mp3",
+                "wav",
+                "음원",
+                "사운드추가",
+                "customsound",
+            ],
             P("sound-files"),
         ),
         (
-            "웹 브라우저 창 (Home URL)",
-            &["브라우저", "홈", "url"],
-            section(super::BROWSER_SECTION),
-        ),
-        (
-            "HUD 마우스 드래그 위치 설정",
-            &["위치", "초기화", "드래그"],
-            P("hud-position"),
-        ),
-        (
-            super::NOTIFICATION_SECTION,
-            &["알림 위치", "알람 위치", "알림", "위치", "드래그", "배치"],
-            section(super::NOTIFICATION_SECTION),
-        ),
-        (
-            super::TODAY_SECTION,
-            &["오늘", "요약", "불투명도", "투명도", "접힘", "위치"],
-            section(super::TODAY_SECTION),
+            "알림 발생 이력 기록 및 필터",
+            &["알림기록", "로그", "히스토리", "내역", "log", "history"],
+            Feature(crate::features::alarm_history::ID),
         ),
         (
             "글로벌 단축키 일괄 설정",
-            &["단축키", "핫키", "키"],
-            P("shortcut-app"),
-        ),
-        (
-            "게임 종료 안내 문구",
-            &["종료", "리마인더", "메시지", "문구"],
-            section("게임 종료 리마인더"),
-        ),
-        (
-            "전체 창 숨기기·복원 단축키",
-            &["숨기기", "복원", "단축키"],
+            &[
+                "단축키",
+                "핫키",
+                "투과",
+                "열기",
+                "단축키설정",
+                "shortcut",
+                "hotkey",
+            ],
             P("shortcut-app"),
         ),
         (
             "전체 데이터 백업 및 복구",
-            &["백업", "복구", "가져오기"],
+            &["백업", "복구", "복원", "데이터", "backup", "restore"],
             P("backup"),
         ),
         (
-            "게임 네트워크 최적화 (Fast Ping)",
+            "모험 일지 데이터 자동삭제 보관 기간",
+            &["일지보관", "모험일지", "데이터보관", "보관기간", "diary"],
+            P("diary-retention"),
+        ),
+        (
+            "게임 네트워크 패스트핑 (Nagle 알고리즘 최적화)",
             &[
                 "패스트핑",
                 "핑업",
@@ -211,23 +527,16 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             P("optimize"),
         ),
         (
-            "사이드바 메뉴 보이기/숨기기 관리",
-            &["사이드바", "메뉴", "숨기기", "표시", "체크박스", "menu"],
-            P("launcher-menus"),
-        ),
-        (
-            "퀵슬롯 단축키 및 바로가기 관리",
-            &["퀵슬롯", "슬롯", "바로가기", "단축키", "slot", "quickslot"],
-            P("slots"),
-        ),
-        (
-            "초기 사용 가이드 및 최근 공지",
-            &["도움말", "가이드", "공지"],
-            P("help"),
-        ),
-        (
-            "TWeak 버전 정보",
-            &["버전", "업데이트", "정보"],
+            "TWeak 버전 정보 및 업데이트 확인",
+            &[
+                "버전",
+                "업데이트",
+                "릴리즈노트",
+                "패치노트",
+                "about",
+                "version",
+                "앱정보",
+            ],
             P("updates"),
         ),
     ]
@@ -257,18 +566,10 @@ pub fn entries() -> Vec<Entry> {
             target,
         })
         .collect();
-    list.extend(schema::FIELDS.iter().map(|f| Entry {
-        title: f.label.into(),
-        keywords: vec![f.section.into()],
-        category: match pages::with_section(f.section) {
-            Some(place) => pages::path_label(place),
-            None => "기능 창".into(),
-        },
-        target: Target::Jump(pages::jump_to(f.section)),
-    }));
+    // 기존 `getSearchItems`: 색인 뒤에 왼쪽 메뉴의 모든 쪽 (키워드 없음)
     list.extend(pages::all().map(|(g, p)| Entry {
         title: p.label.into(),
-        keywords: vec![g.label.into()],
+        keywords: Vec::new(),
         category: pages::path_label((g, p)),
         target: Target::Page(p.id),
     }));
@@ -344,11 +645,20 @@ mod search_tests {
         assert_eq!(r[0].title, "버프 타이머 상세 설정");
         assert_eq!(r[0].category, "기능 창");
         let r = search("보관");
-        assert!(r.iter().any(|e| e.title == "자동 삭제 보관 기간"));
+        assert!(
+            r.iter()
+                .any(|e| e.title == "모험 일지 데이터 자동삭제 보관 기간")
+        );
         assert!(search("없는설정이름xyz").is_empty());
-        // 모든 설정 표 항목을 찾을 수 있다.
-        for f in schema::FIELDS {
-            assert!(entries().iter().any(|e| e.title == f.label), "{}", f.label);
-        }
+        // 기존 색인 67개 + 왼쪽 메뉴 쪽. 분류는 묶음과 쪽 이름이 같으면 하나만.
+        let all = entries();
+        assert_eq!(all.len(), 67 + pages::all().count());
+        assert!(all.iter().any(|e| e.title == "게임창 따라가기 (Follow)"
+            && e.target == Target::Page("window-behavior")));
+        let r = search("패스트핑");
+        assert_eq!(r[0].title, "게임 네트워크 패스트핑 (Nagle 알고리즘 최적화)");
+        assert_eq!(r[0].category, "최적화");
+        let r = search("거래");
+        assert_eq!(r[0].target, Target::Feature(crate::features::trade::ID));
     }
 }

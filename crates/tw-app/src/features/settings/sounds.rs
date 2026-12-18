@@ -113,7 +113,7 @@ impl SettingsView {
             .map(|s| s.name)
             .unwrap_or_default();
         let input = cx.new(|cx| {
-            let mut s = InputState::new(window, cx);
+            let mut s = InputState::new(window, cx).placeholder("알림음 이름 입력");
             s.set_value(name, window, cx);
             s
         });
@@ -145,6 +145,12 @@ impl SettingsView {
     pub fn delete_custom_sound(&mut self, file: String, cx: &mut Cx) {
         if self.sound_delete.as_deref() != Some(file.as_str()) {
             self.sound_delete = Some(file);
+            // 기존 `confirm(...)` 문구를 보이고 한 번 더 누르면 지운다.
+            self.sound_message = Some((
+                "이 커스텀 알림음을 삭제하시겠습니까? 이 소리를 사용 중인 알람 설정은 기본 알림음으로 변경되거나 작동하지 않을 수 있습니다. (한 번 더 누르면 삭제)"
+                    .into(),
+                true,
+            ));
             cx.notify();
             return;
         }

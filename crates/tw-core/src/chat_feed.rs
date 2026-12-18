@@ -621,6 +621,46 @@ fn legacy_npc_sender(sender: &str) -> bool {
     NPC_SENDERS[..NPC_SENDERS.len() - 1].contains(&sender)
 }
 
+fn quoted_color(c: &str) -> String {
+    format!("color=\"{c}\"")
+}
+
+/// 줄의 색 대분류 (기존 `replayTodayLog` 1단계: 따옴표 붙은 채널 색, 아니면 첫 `#rrggbb`, 없으면 시스템 색).
+fn raw_color(raw: &str) -> String {
+    static HEX: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r#"color=["']?(#[0-9a-fA-F]{6})["']?"#).expect("고정 정규식"));
+    [
+        COLORS.club,
+        COLORS.team,
+        COLORS.whisper,
+        COLORS.shout,
+        COLORS.general,
+        COLORS.self_general,
+    ]
+    .into_iter()
+    .find(|c| raw.contains(&quoted_color(c)))
+    .map(String::from)
+    .or_else(|| HEX.captures(raw).map(|c| c[1].to_lowercase()))
+    .unwrap_or_else(|| COLORS.system.into())
+}
+
+/// 색만 보고 짐작한 탭 (기존 `replayTodayLog` 2단계 `catName`). 분류 뒤 탭과 다를 수 있다.
+fn color_tab(color: &str) -> &'static str {
+    if color == COLORS.club {
+        "Club"
+    } else if color == COLORS.team {
+        "Team"
+    } else if color == COLORS.whisper {
+        "Whisper"
+    } else if color == COLORS.shout {
+        "Shout"
+    } else if color == COLORS.general || color == COLORS.self_general {
+        "General"
+    } else {
+        "System"
+    }
+}
+
 /// 로그 한 줄을 채팅으로 읽는다 (기존 `replayTodayLog`·`getMoreHistory`·`searchChatLogs`의 줄 처리).
 /// 탭(`System`·`Shout`·`General`·`Team`·`Club`·`Whisper`)과 채팅. 시각이 없거나 빈 줄·회복 줄이면 `None`.
 pub fn parse_log_line(raw: &str) -> Option<(&'static str, ReplayChat)> {
@@ -630,25 +670,11 @@ pub fn parse_log_line(raw: &str) -> Option<(&'static str, ReplayChat)> {
     static FIRST_BRACKET: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"\[.*?\]").expect("고정 정규식"));
     static TAGS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]*>").expect("고정 정규식"));
-    static HEX: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r#"color=["']?(#[0-9a-fA-F]{6})["']?"#).expect("고정 정규식"));
     if raw.is_empty() {
         return None;
     }
     let quoted = |c: &str| format!("color=\"{c}\"");
-    let color: String = [
-        COLORS.club,
-        COLORS.team,
-        COLORS.whisper,
-        COLORS.shout,
-        COLORS.general,
-        COLORS.self_general,
-    ]
-    .into_iter()
-    .find(|c| raw.contains(&quoted(c)))
-    .map(String::from)
-    .or_else(|| HEX.captures(raw).map(|c| c[1].to_lowercase()))
-    .unwrap_or_else(|| COLORS.system.into());
+    let color = raw_color(raw);
     let timestamp = TIME.captures(raw)?[1].to_string();
     let clean = TAGS
         .replace_all(&FIRST_BRACKET.replace(raw, ""), "")
@@ -711,6 +737,14 @@ pub fn replay_today(lines: &[String]) -> Vec<(&'static str, ReplayChat)> {
     for raw in lines.iter().rev() {
         if ORDER.iter().all(|k| count(&collected, k) >= HISTORY_LIMIT) {
             break;
+        }
+        // 기존: 색으로 짐작한 탭과 전체 탭이 모두 찼으면 분류하지 않고 넘긴다
+        // (흰 글 NPC 대사처럼 분류 뒤 시스템이 되는 줄도 일반 탭이 찼으면 건너뛴다).
+        if raw.is_empty()
+            || (count(&collected, color_tab(&raw_color(raw))) >= HISTORY_LIMIT
+                && count(&collected, "Basic") >= HISTORY_LIMIT)
+        {
+            continue;
         }
         let Some((cat, item)) = parse_log_line(raw) else {
             continue;
@@ -877,6 +911,31 @@ pub fn shout_timestamp_sec(local: &dyn LocalOffset, date: &str, timestamp: &str)
         + c[2].parse::<i64>().ok()? * 60
         + c[3].parse::<i64>().ok()?;
     Some(local_midnight_utc_ms(local, y, m, d).div_euclid(1000) + sec)
+}
+
+#[cfg(test)]
+mod replay_prefilter_tests {
+    use super::*;
+
+    /// 기존: 색으로 짐작한 탭(흰 글 → 일반)과 전체 탭이 찼으면, 분류하면 시스템이 될 줄도 건너뛴다.
+    /// (실제 로그 153개 비교에서 이 차이로 시스템 탭 이력이 한 줄씩 밀렸다.)
+    #[test]
+    fn skips_lines_when_color_tab_and_basic_are_full() {
+        let row = |text: &str| {
+            format!(
+                r#"<font size="2" color="white"> [21시 40분 15초] </font> <font size="2" color="{}">{text}</font></br>"#,
+                COLORS.general
+            )
+        };
+        let mut lines = vec![row("이름 있는 사람 : 띄어 쓴 발신자는 시스템")];
+        lines.extend((0..HISTORY_LIMIT).map(|i| row(&format!("닉{i} : 안녕"))));
+        let got = replay_today(&lines);
+        assert!(got.iter().all(|(tab, _)| *tab != "System"), "{got:?}");
+        assert_eq!(
+            got.iter().filter(|(tab, _)| *tab == "General").count(),
+            HISTORY_LIMIT
+        );
+    }
 }
 
 #[cfg(test)]

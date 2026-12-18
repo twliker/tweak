@@ -29,6 +29,8 @@ pub struct ExportDialog {
     pub checked: Option<(String, String, Scope, ExportSnapshot)>,
     /// (문구, 오류)
     pub status: Option<(String, bool)>,
+    /// 문구를 적을 때의 (시작, 끝, 조회 범위). 바뀌면 문구를 버린다 (기존 `invalidate`).
+    basis: Option<(String, String, Scope)>,
     task: Option<Task<()>>,
 }
 
@@ -63,6 +65,7 @@ impl DiaryView {
             end: date_time::date_state(&today, window, cx),
             checked: None,
             status: None,
+            basis: None,
             task: None,
         });
         cx.notify();
@@ -71,6 +74,37 @@ impl DiaryView {
     pub fn close_export(&mut self, cx: &mut Context<Self>) {
         self.export = None;
         cx.notify();
+    }
+
+    /// 내보내기 창 아래 문구. 기간이나 조회 범위가 바뀌면 기존처럼 다시 확인하라고 알린다.
+    pub fn export_status(&self, cx: &App) -> (String, bool) {
+        let (start, end) = self.export_range(cx).unwrap_or_default();
+        let d = self.export.as_ref();
+        match (
+            d.and_then(|d| d.basis.as_ref()),
+            d.and_then(|d| d.status.clone()),
+        ) {
+            (Some((s, e, scope)), Some(status))
+                if *s == start && *e == end && *scope == self.scope =>
+            {
+                status
+            }
+            (Some((_, _, scope)), _) if *scope != self.scope => (
+                "조회 범위가 변경됐습니다. 기록을 다시 확인해 주세요.".into(),
+                false,
+            ),
+            _ => ("기간을 정한 뒤 기록을 확인해 주세요.".into(), false),
+        }
+    }
+
+    fn put_export_status(&mut self, status: (String, bool), cx: &App) {
+        let basis = self
+            .export_range(cx)
+            .map(|(s, e)| (s, e, self.scope.clone()));
+        if let Some(d) = self.export.as_mut() {
+            d.status = Some(status);
+            d.basis = basis;
+        }
     }
 
     fn export_range(&self, cx: &App) -> Option<(String, String)> {
@@ -105,17 +139,19 @@ impl DiaryView {
         let Some(dialog) = self.export.as_mut() else {
             return;
         };
-        match result {
+        let status = match result {
             Ok(mut snap) => {
                 snap.profile_label = label;
-                dialog.status = Some((diary_export::preview_text(&snap), false));
+                let text = diary_export::preview_text(&snap);
                 dialog.checked = Some((start, end, scope, snap));
+                (text, false)
             }
             Err(e) => {
                 dialog.checked = None;
-                dialog.status = Some((e, true));
+                (e, true)
             }
-        }
+        };
+        self.put_export_status(status, cx);
         cx.notify();
     }
 
@@ -135,9 +171,7 @@ impl DiaryView {
             let _ = this.update(cx, |this, cx| match picked {
                 Some(path) => this.save_export(&path, cx),
                 None => {
-                    if let Some(d) = this.export.as_mut() {
-                        d.status = Some(("파일 저장을 취소했습니다.".into(), false));
-                    }
+                    this.put_export_status(("파일 저장을 취소했습니다.".into(), false), cx);
                     cx.notify();
                 }
             });
@@ -150,9 +184,7 @@ impl DiaryView {
     /// 확인한 자료를 파일로 쓴다 (확장자가 없으면 `.html`).
     pub fn save_export(&mut self, path: &Path, cx: &mut Context<Self>) {
         let Some(snap) = self.export_ready(cx).cloned() else {
-            if let Some(d) = self.export.as_mut() {
-                d.status = Some(("먼저 기록을 확인해 주세요.".into(), true));
-            }
+            self.put_export_status(("먼저 기록을 확인해 주세요.".into(), true), cx);
             cx.notify();
             return;
         };
@@ -168,9 +200,7 @@ impl DiaryView {
             Ok(()) => (diary_export::saved_text(&snap), false),
             Err(e) => (format!("파일을 저장하지 못했습니다: {e}"), true),
         };
-        if let Some(d) = self.export.as_mut() {
-            d.status = Some(status);
-        }
+        self.put_export_status(status, cx);
         cx.notify();
     }
 
@@ -368,7 +398,7 @@ pub fn render_export(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<An
                 cx,
                 |this, _, cx| this.preview_export(cx),
             )))
-            .children(status_line("export-status", &d.status))
+            .children(status_line("export-status", &Some(view.export_status(cx))))
             .child(
                 div()
                     .flex()

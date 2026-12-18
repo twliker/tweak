@@ -328,99 +328,102 @@ impl Render for ChatListsEditor {
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_draft_color(id, cx)))
                     .test_support()
             }));
-        let tab_list = tabs.iter().enumerate().map(|(i, t)| {
-            let id = t.id.clone();
-            let confirming = self.delete_confirm.as_deref() == Some(t.id.as_str());
-            let color_badges = if t.channels.iter().any(|c| c == "system")
-                && !t.system_color_filters.is_empty()
-                && t.system_color_filters.len() < 6
-            {
-                t.system_color_filters.clone()
-            } else {
-                Vec::new()
-            };
-            div()
-                .id(("custom-tab", i))
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(10.))
-                .py(px(6.))
-                .rounded(px(8.))
-                .bg(crate::theme::alpha(tw::WHITE, 0.03))
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::BOLD)
-                        .child(t.name.clone()),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .flex_1()
-                        .flex_wrap()
-                        .gap(px(4.))
-                        .children(
-                            t.channels
-                                .iter()
-                                .map(|c| badge(channel_label(c), tw::INDIGO_300)),
-                        )
-                        .children(color_badges.iter().filter_map(|c| {
-                            SYSTEM_COLORS.iter().find(|(id, ..)| id == c).map(
-                                |(_, label, color, _)| {
-                                    badge(label.split(' ').next().unwrap_or(label), *color)
-                                },
-                            )
-                        })),
-                )
-                .map(|row| {
-                    let delete = cx.listener(move |this: &mut Self, _: &ClickEvent, _, cx| {
-                        this.delete_tab(id.clone(), cx)
-                    });
-                    if confirming {
-                        // 기존 `confirm("'이름' 탭을 삭제하시겠습니까?")`
-                        row.child(
-                            div()
-                                .text_size(px(11.))
-                                .text_color(rgb(tw::ROSE_400))
-                                .child(format!("'{}' 탭을 삭제하시겠습니까?", t.name)),
-                        )
-                        .child(
-                            button(("custom-tab-delete", i), "삭제", true)
-                                .on_click(delete)
-                                .test_support(),
-                        )
-                        .child(
-                            button(("custom-tab-cancel", i), "취소", false)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.delete_confirm = None;
-                                    cx.notify();
-                                }))
-                                .test_support(),
-                        )
-                    } else {
-                        // 기존 휴지통 단추 (`text-slate-400 hover:text-rose-400 hover:bg-white/5`)
-                        row.child(
-                            div()
-                                .id(("custom-tab-delete", i))
-                                .group("custom-tab-delete")
-                                .p(px(4.))
-                                .rounded(px(4.))
-                                .cursor_pointer()
-                                .hover(|s| s.bg(crate::theme::alpha(tw::WHITE, 0.05)))
-                                .child(
-                                    icon("trash-2", 14., tw::SLATE_400)
-                                        .group_hover("custom-tab-delete", |s| {
-                                            s.text_color(rgb(tw::ROSE_400))
-                                        }),
+        let tab_list =
+            tabs.iter().enumerate().map(|(i, t)| {
+                let id = t.id.clone();
+                let confirming = self.delete_confirm.as_deref() == Some(t.id.as_str());
+                let color_badges = if t.channels.iter().any(|c| c == "system")
+                    && !t.system_color_filters.is_empty()
+                    && t.system_color_filters.len() < 6
+                {
+                    t.system_color_filters.clone()
+                } else {
+                    Vec::new()
+                };
+                div()
+                    .id(("custom-tab", i))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .px(px(10.))
+                    .py(px(6.))
+                    .rounded(px(8.))
+                    .bg(crate::theme::alpha(tw::WHITE, 0.03))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(t.name.clone()),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_1()
+                            .flex_wrap()
+                            .gap(px(4.))
+                            .children(t.channels.iter().map(|c| {
+                                badge(channel_label(c), tw::INDIGO_500, tw::INDIGO_300, 10.)
+                            }))
+                            .children(color_badges.iter().enumerate().filter_map(|(k, c)| {
+                                SYS_COLOR_BADGES.iter().find(|(id, ..)| id == c).map(
+                                    |(_, label, base, fg, desc)| {
+                                        div()
+                                            .id(SharedString::from(format!("tab-{i}-color-{k}")))
+                                            .cursor(crate::window_look::HELP_CURSOR)
+                                            .child(badge(label, *base, *fg, 9.))
+                                            .tip(*desc)
+                                    },
                                 )
-                                .on_click(delete)
-                                .tip("탭 삭제")
-                                .test_support(),
-                        )
-                    }
-                })
-        });
+                            })),
+                    )
+                    .map(|row| {
+                        let delete = cx.listener(move |this: &mut Self, _: &ClickEvent, _, cx| {
+                            this.delete_tab(id.clone(), cx)
+                        });
+                        if confirming {
+                            // 기존 `confirm("'이름' 탭을 삭제하시겠습니까?")`
+                            row.child(
+                                div()
+                                    .text_size(px(11.))
+                                    .text_color(rgb(tw::ROSE_400))
+                                    .child(format!("'{}' 탭을 삭제하시겠습니까?", t.name)),
+                            )
+                            .child(
+                                button(("custom-tab-delete", i), "삭제", true)
+                                    .on_click(delete)
+                                    .test_support(),
+                            )
+                            .child(
+                                button(("custom-tab-cancel", i), "취소", false)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.delete_confirm = None;
+                                        cx.notify();
+                                    }))
+                                    .test_support(),
+                            )
+                        } else {
+                            // 기존 휴지통 단추 (`text-slate-400 hover:text-rose-400 hover:bg-white/5`)
+                            row.child(
+                                div()
+                                    .id(("custom-tab-delete", i))
+                                    .group("custom-tab-delete")
+                                    .p(px(4.))
+                                    .rounded(px(4.))
+                                    .cursor_pointer()
+                                    .hover(|s| s.bg(crate::theme::alpha(tw::WHITE, 0.05)))
+                                    .child(
+                                        icon("trash-2", 14., tw::SLATE_400)
+                                            .group_hover("custom-tab-delete", |s| {
+                                                s.text_color(rgb(tw::ROSE_400))
+                                            }),
+                                    )
+                                    .on_click(delete)
+                                    .tip("탭 삭제")
+                                    .test_support(),
+                            )
+                        }
+                    })
+            });
         let filter_list = filters.iter().enumerate().map(|(i, f)| {
             div()
                 .flex()
@@ -549,7 +552,17 @@ impl Render for ChatListsEditor {
                             }),
                     )
                     .when(tabs.is_empty(), |d| {
-                        d.child(note("등록된 커스텀 탭이 없습니다. 위에서 원하는 탭을 추가해보세요."))
+                        // 기존 `text-xs text-slate-500 p-2 text-center bg-black/20 rounded-lg`
+                        d.child(
+                            div()
+                                .p(px(8.))
+                                .rounded(px(8.))
+                                .bg(alpha(tw::BLACK, 0.2))
+                                .text_center()
+                                .text_size(px(12.))
+                                .text_color(rgb(tw::SLATE_500))
+                                .child("등록된 커스텀 탭이 없습니다. 상단에서 원하는 탭을 추가해보세요."),
+                        )
                     })
                     .children(tab_list),
             ),
@@ -591,15 +604,63 @@ impl Render for ChatListsEditor {
     }
 }
 
-fn badge(text: &str, color: u32) -> Div {
+/// 기존 배지: `bg-{색}-500/20 text-{색}-300 border-{색}-500/30 font-semibold px-1.5 py-0.5 rounded`
+fn badge(text: &str, base: u32, fg: u32, size: f32) -> Div {
     div()
         .px(px(6.))
-        .py(px(1.))
+        .py(px(2.))
         .rounded(px(4.))
         .border_1()
-        .border_color(crate::theme::alpha(color, 0.3))
-        .bg(crate::theme::alpha(color, 0.15))
-        .text_size(px(12.))
-        .text_color(rgb(color))
+        .border_color(crate::theme::alpha(base, 0.3))
+        .bg(crate::theme::alpha(base, 0.2))
+        .text_size(px(size))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(fg))
         .child(text.to_string())
 }
+
+/// 기존 `SYS_COLOR_LABELS`: 색 ID → (배지 글, 바탕색, 글자색, 풍선 설명)
+const SYS_COLOR_BADGES: [(&str, &str, u32, u32, &str); 6] = [
+    (
+        "purple",
+        "보라",
+        tw::PURPLE_500,
+        tw::PURPLE_300,
+        "보라색: 경험치 획득, 버프, 소모품, 코어 발동",
+    ),
+    (
+        "yellow",
+        "노랑",
+        0xeab308,
+        0xfde047,
+        "노란색: 아이템 획득(득템), 긴급 공지, 핫타임",
+    ),
+    (
+        "red",
+        "빨강",
+        0xf43f5e,
+        0xfda4af,
+        "붉은색: 시스템 공지, 단축키 팁, 거래소 안내",
+    ),
+    (
+        "green",
+        "초록",
+        tw::EMERALD_500,
+        0x6ee7b7,
+        "초록색: 남은 공격 횟수, 던전 진행, 상태이상, 앰플",
+    ),
+    (
+        "blue",
+        "파랑",
+        tw::SKY_500,
+        tw::SKY_300,
+        "파란색: 인게임 채팅로그 기능 알림 등",
+    ),
+    (
+        "gray",
+        "흰색/회색",
+        tw::SLATE_500,
+        tw::SLATE_300,
+        "흰색/회색: 보스 기믹 대사, NPC 일반 대사, SEED 획득",
+    ),
+];

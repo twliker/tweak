@@ -39,10 +39,32 @@ pub const MAIN_ID: FeatureId = FeatureId("chat-overlay");
 pub const SUB1_ID: FeatureId = FeatureId("chat-overlay-sub");
 pub const SUB2_ID: FeatureId = FeatureId("chat-overlay-sub2");
 
-/// 창 `I`의 크기 (이 PC 설정).
+/// 창 `I`의 크기 (이 PC 설정). 게임이 있는 모니터의 작업 영역 − 40px을 넘지 않는다
+/// (기존 `resolveManagedWindowSizing`).
 fn size_of<const I: usize>(cx: &App) -> (f32, f32) {
     let look = window_look(&DeviceSettings::values(cx), I);
-    (look.width, look.height)
+    let area = crate::game_model::GameModel::global(cx)
+        .read(cx)
+        .game
+        .and_then(|g| {
+            let work = tw_win32::work_area(g.bounds)?;
+            Some((work, tw_win32::monitor_scale(g.bounds).max(1.)))
+        });
+    match area {
+        Some((w, scale)) => fit_work_area((look.width, look.height), (w.width, w.height), scale),
+        None => (look.width, look.height),
+    }
+}
+
+/// 작업 영역(물리 픽셀) − 40px 안으로 자른 크기 (논리 픽셀). 최소 크기가 더 크면 작업 영역을 따른다.
+fn fit_work_area(size: (f32, f32), work: (i32, i32), scale: f32) -> (f32, f32) {
+    let max_w = (work.0 as f32 / scale - 40.).max(1.);
+    let max_h = (work.1 as f32 / scale - 40.).max(1.);
+    let min = tw_store::chat_look::MIN_SIZE;
+    (
+        size.0.min(max_w).max((min.0 as f32).min(max_w)),
+        size.1.min(max_h).max((min.1 as f32).min(max_h)),
+    )
 }
 
 pub fn feature_id(window: ChatWindow) -> FeatureId {
@@ -257,16 +279,44 @@ fn parse_color_hex(color: &str) -> Option<u32> {
         .and_then(|h| u32::from_str_radix(h, 16).ok())
 }
 
-fn badge_color(item: &ChatItem) -> u32 {
+/// 기존 `.badge-{채널}`: 135° 그라데이션 (시작, 끝)과 빛 (색, 투명도)
+fn badge_paint(item: &ChatItem) -> (u32, u32, u32, f32) {
     use tw_core::chat_feed::Channel::*;
     match item.channel {
-        General => 0xe2e8f0,
-        Whisper => 0x64ff64,
-        Team => 0xf7b73c,
-        Club => 0x94ddfa,
-        Shout => 0xc896c8,
-        System => 0x94a3b8,
+        General => (0x3b82f6, 0x1d4ed8, 0x3b82f6, 0.3),
+        Team => (0x10b981, 0x047857, 0x10b981, 0.3),
+        Club => (0xec4899, 0xbe185d, 0xec4899, 0.3),
+        Shout => (0xf97316, 0xd97706, 0xf97316, 0.3),
+        Whisper => (0x22c55e, 0x15803d, 0x22c55e, 0.3),
+        System => (0x4b5563, 0x1f2937, 0x4b5563, 0.2),
     }
+}
+
+/// 배지 빛 (`box-shadow: 0 0 {blur}px`)
+fn glow(color: u32, a: f32, blur: f32) -> Vec<BoxShadow> {
+    vec![BoxShadow {
+        color: rgba(color, a).into(),
+        offset: point(px(0.), px(0.)),
+        blur_radius: px(blur),
+        spread_radius: px(0.),
+        inset: false,
+    }]
+}
+
+/// 기존 `.channel-badge`·`.eta-badge`·`.suspicious-badge` 공통 모양 (글자 크기는 줄 글자 크기의 배수)
+fn row_badge(font_size: f32, scale: f32, weight: FontWeight) -> Div {
+    div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .justify_center()
+        .px(px(6.))
+        .py(px(1.))
+        .rounded(px(4.))
+        .border_1()
+        .text_size(px(font_size * scale))
+        .font_weight(weight)
+        .text_color(rgb(0xffffff))
 }
 
 /// 줄 그리기에 쓰는 창 모양.
@@ -311,25 +361,28 @@ fn chat_row(
         .map_or(color, parse_color);
     let sender = display_sender(item, npc).to_string();
     let time = format_timestamp(&item.timestamp);
-    let small = (style.font_size - 2.).max(8.);
     let compact = style.look.compact;
     // 에타 배지·메모는 사람이 보낸 채팅에만 (기존: 시스템·NPC 대사 제외)
     let person = !npc && item.channel != Channel::System && !item.sender.is_empty();
     let level = person.then(|| badges.level(&item.sender)).flatten();
     let eta_text = level.map(|l| format!("에타 {}", tw_core::tools::eta_ranking::number_text(l)));
+    // 기존 `.chat-message-row`: gap 6px, 줄 높이 1.4
     let mut row = div()
         .id(("chat-row", item.seq as usize))
         .w_full()
         .flex()
         .items_start()
-        .gap(px(4.))
+        .gap(px(6.))
+        .line_height(relative(1.4))
         .text_size(px(style.font_size))
         .when(!compact, |row| {
+            // 기존 `.chat-timestamp`: 0.8em, 흰색 .35, 위 1px
             row.child(
                 div()
                     .flex_none()
-                    .text_size(px(small))
-                    .text_color(rgb(0x64748b))
+                    .mt(px(1.))
+                    .text_size(px(style.font_size * 0.8))
+                    .text_color(rgba(0xffffff, 0.35))
                     .child(time.clone()),
             )
         })
@@ -343,52 +396,62 @@ fn chat_row(
             })
         });
     if !npc {
-        let c = badge_color(item);
+        // 기존 `.channel-badge.badge-{채널}`: 흰 글 0.85em 800, 채널 그라데이션, 오른쪽 4px
+        let (from, to, light, a) = badge_paint(item);
         row = row.child(
-            div()
-                .flex_none()
-                .px(px(4.))
-                .rounded(px(4.))
-                .text_size(px(10.))
-                .bg(rgba(c, 0.15))
-                .text_color(rgb(c))
-                .child(item.channel.badge()),
+            row_badge(style.font_size, 0.85, FontWeight::EXTRA_BOLD)
+                .id(("channel-badge", item.seq as usize))
+                .mr(px(4.))
+                .border_color(rgba(0xffffff, 0.12))
+                .bg(linear_gradient(
+                    135.,
+                    linear_color_stop(rgb(from), 0.),
+                    linear_color_stop(rgb(to), 1.),
+                ))
+                .shadow(glow(light, a, 4.))
+                .child(item.channel.badge())
+                .test_support(),
         );
     }
     if let (Some(text), Some(l), false) = (eta_text, level, compact) {
+        // 기존 `.eta-badge`: 보라→파랑 그라데이션 900. 에타 구간 색을 켜면 그 색 글·옅은 바탕·테두리.
         let c = style.look.eta_color(l as i64).and_then(parse_color_hex);
         row = row.child(
-            div()
+            row_badge(style.font_size, 0.85, FontWeight::BLACK)
                 .id(("eta-badge", item.seq as usize))
-                .flex_none()
-                .px(px(4.))
-                .rounded(px(4.))
-                .border_1()
-                .text_size(px(10.))
+                .mr(px(3.))
+                .shadow(glow(0xa855f7, 0.4, 6.))
                 .map(|d| match c {
                     Some(c) => d
                         .text_color(rgb(c))
-                        .bg(rgba(c, 0.094))
-                        .border_color(rgba(c, 0.5)),
-                    None => d
-                        .text_color(rgb(0xfde68a))
-                        .bg(rgba(0xfacc15, 0.12))
-                        .border_color(rgba(0xfacc15, 0.3)),
+                        .bg(rgba(c, 0x18 as f32 / 255.))
+                        .border_color(rgba(c, 0x80 as f32 / 255.)),
+                    None => d.border_color(rgba(0xffffff, 0.15)).bg(linear_gradient(
+                        135.,
+                        linear_color_stop(rgb(0xa855f7), 0.),
+                        linear_color_stop(rgb(0x3b82f6), 1.),
+                    )),
                 })
                 .child(text)
                 .test_support(),
         );
     }
+    let suspicious = style.highlight_scam && is_suspicious_sender(&sender);
     if !sender.is_empty() {
-        if style.highlight_scam && is_suspicious_sender(&sender) {
+        if suspicious {
+            // 기존 `.suspicious-badge`
             row = row.child(
-                div()
-                    .flex_none()
-                    .px(px(4.))
-                    .rounded(px(4.))
-                    .text_size(px(10.))
-                    .bg(rgba(0xef4444, 0.2))
-                    .text_color(rgb(0xf87171))
+                row_badge(style.font_size, 0.75, FontWeight::EXTRA_BOLD)
+                    .px(px(5.))
+                    .mr(px(4.))
+                    .gap(px(2.))
+                    .border_color(rgba(0xffffff, 0.2))
+                    .bg(linear_gradient(
+                        135.,
+                        linear_color_stop(rgb(0xef4444), 0.),
+                        linear_color_stop(rgb(0xb91c1c), 1.),
+                    ))
+                    .shadow(glow(0xef4444, 0.4, 6.))
                     .child("⚠️ 사칭주의"),
             );
         }
@@ -400,8 +463,22 @@ fn chat_row(
                     .flex_none()
                     .font_weight(FontWeight::BOLD)
                     .text_color(name_color)
+                    // 기존 `.suspicious-sender`: 붉은 점선 칸
+                    .when(suspicious, |el| {
+                        el.px(px(6.))
+                            .py(px(1.))
+                            .rounded(px(4.))
+                            .border_1()
+                            .border_dashed()
+                            .border_color(rgba(0xef4444, 0.5))
+                            .bg(rgba(0xef4444, 0.15))
+                            .text_color(rgb(0xf87171))
+                            .shadow(glow(0xef4444, 0.25, 6.))
+                    })
+                    // 기존 `.chat-sender:hover`: 흐리게 밑줄 (복사할 수 있는 이름만 손가락)
                     .when_some(copy, |el, name| {
                         el.cursor_pointer()
+                            .hover(|s| s.opacity(0.85).underline())
                             .on_click(move |_, _, cx| on_copy(name.clone(), cx))
                     })
                     .when(person, |el| {
@@ -457,6 +534,7 @@ fn chat_row(
             .child(
                 div()
                     .flex_none()
+                    .mr(px(2.))
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(0x94a3b8))
                     .child(":"),
@@ -788,10 +866,19 @@ impl Render for ChatOverlayView {
         let opacity = window_look.opacity;
         if self.grip.active() {
             win.request_animation_frame();
-            use tw_store::chat_look::{HEIGHT_RANGE, WIDTH_RANGE};
-            let min = (WIDTH_RANGE.0 as f32, HEIGHT_RANGE.0 as f32);
-            let max = (WIDTH_RANGE.1 as f32, HEIGHT_RANGE.1 as f32);
-            match self.grip.step(win.scale_factor(), min, max, cx) {
+            use tw_store::chat_look::MIN_SIZE;
+            let scale = win.scale_factor();
+            let min = (MIN_SIZE.0 as f32, MIN_SIZE.1 as f32);
+            // 기존 손잡이는 최소 크기만 지키고, 창은 작업 영역 − 40px까지 (`resolveManagedWindowSizing`).
+            let max = tw_win32::cursor_position()
+                .and_then(|(x, y)| tw_win32::work_area(tw_core::Rect::new(x, y, 1, 1)))
+                .map_or((f32::MAX, f32::MAX), |w| {
+                    (
+                        (w.width as f32 / scale - 40.).max(min.0),
+                        (w.height as f32 / scale - 40.).max(min.1),
+                    )
+                });
+            match self.grip.step(scale, min, max, cx) {
                 Step::Moved(size) => self.save_size(size, false, cx),
                 Step::Released(size) => {
                     self.save_size(size, true, cx);
@@ -820,13 +907,15 @@ impl Render for ChatOverlayView {
             .flex()
             .flex_col()
             .when_some(family, |el, f| el.font_family(f))
-            .rounded(px(10.))
-            .bg(rgba(0x0f0e1a, opacity))
-            .when(!click_through, |el| {
-                el.hover(move |s| s.bg(rgba(0x0f0e1a, hover_opacity(opacity))))
-            })
+            // 기존 `.overlay-panel.hover-active`: 마우스 통과가 꺼져 있으면 마우스 위치와 상관없이 늘
+            // 진한 배경(+0.25)·밝은 테두리. 통과로 바뀔 때는 머리줄과 함께 옅어진다.
+            .rounded(px(12.))
+            .bg(rgba(
+                0x0f0e1a,
+                opacity + (hover_opacity(opacity) - opacity) * chrome,
+            ))
             .border_1()
-            .border_color(rgba(0xffffff, 0.08))
+            .border_color(rgba(0xffffff, 0.08 + 0.07 * chrome))
             .overflow_hidden()
             .when(!crate::chat_log_status::is_ok(cx), |el| {
                 el.child(crate::chat_log_status::overlay_banner())
@@ -1035,6 +1124,28 @@ impl Render for ChatOverlayView {
                         .test_support(),
                 )
             })
+    }
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::fit_work_area;
+
+    /// 기존: 손잡이 크기는 최소만 지키고, 창은 작업 영역 − 40px까지 (1200 상한 없음).
+    #[test]
+    fn chat_size_fits_work_area() {
+        assert_eq!(
+            fit_work_area((1600., 400.), (2560, 1400), 1.),
+            (1600., 400.)
+        );
+        assert_eq!(
+            fit_work_area((3000., 2000.), (2560, 1400), 1.),
+            (2520., 1360.)
+        );
+        assert_eq!(
+            fit_work_area((3000., 400.), (3840, 2120), 1.5),
+            (2520., 400.)
+        );
     }
 }
 

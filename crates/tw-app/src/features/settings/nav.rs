@@ -237,26 +237,35 @@ fn footer(cx: &mut Cx) -> impl IntoElement + use<> {
         .flex()
         .flex_col()
         .gap(px(8.))
-        .child(
+        .child({
+            // 기존: 위치 편집 중이면 `disabled`(`opacity-50 cursor-not-allowed`)와 안내 풍선
+            let locked = SettingsView::save_locked(cx);
+            let lock_tip = if crate::hud_edit::editing(cx) {
+                "HUD 위치 저장 또는 취소 후 사용할 수 있습니다."
+            } else {
+                "위치 저장 또는 취소 후 사용할 수 있습니다."
+            };
             div()
                 .id("settings-save")
                 .py(px(12.))
                 .text_center()
                 .rounded(px(8.))
                 .bg(rgb(tw::VIOLET_600))
-                .hover(|s| s.bg(rgb(tw::VIOLET_500)))
+                .when(!locked, |d| {
+                    d.hover(|s| s.bg(rgb(tw::VIOLET_500))).cursor_pointer()
+                })
+                .when(locked, |d| d.opacity(0.5).tip(lock_tip))
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::WHITE))
-                .cursor_pointer()
-                .child(if SettingsView::save_locked(cx) {
+                .child(if locked {
                     "위치 편집 중 · 저장 잠김"
                 } else {
                     "저장 및 적용"
                 })
                 .on_click(cx.listener(|this, _, window, cx| this.save_and_close(window, cx)))
-                .test_support(),
-        )
+                .test_support()
+        })
         .child(
             div()
                 .id("close")

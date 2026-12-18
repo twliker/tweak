@@ -384,23 +384,14 @@ pub fn with_section(section: &str) -> Option<Place> {
     all().find(|(_, p)| p.blocks.iter().any(|b| b.section() == Some(section)))
 }
 
-/// 그 묶음을 고치는 곳. 기능 창 안에서 고치는 묶음은 그 창을 연다.
-pub fn jump_to(section: &'static str) -> super::Jump {
-    match section {
-        XP_SECTION => super::Jump::XpHud,
-        BUFF_SECTION => super::Jump::BuffTimer,
-        _ => super::Jump::Section(section),
-    }
-}
-
-/// 경험치 HUD 창에서 고치는 묶음
-pub const XP_SECTION: &str = "경험치 HUD";
-/// 버프 타이머 창에서 고치는 묶음
-pub const BUFF_SECTION: &str = "버프 타이머";
-
-/// 화면에 보이는 자리 이름 (`채팅 → 글꼴·색상`)
+/// 화면에 보이는 자리 이름 (`채팅 → 글꼴·색상`).
+/// 기존 분류 글: 묶음 이름과 쪽 이름이 같으면 하나만 (`최적화`)
 pub fn path_label((group, page): Place) -> String {
-    format!("{} → {}", group.label, page.label)
+    if group.label == page.label {
+        group.label.to_string()
+    } else {
+        format!("{} → {}", group.label, page.label)
+    }
 }
 
 #[cfg(test)]
@@ -423,7 +414,8 @@ mod pages_tests {
         shown.dedup();
         assert_eq!(shown.len(), count, "같은 묶음이 두 쪽에 있다");
         for f in schema::FIELDS {
-            let own_window = [XP_SECTION, BUFF_SECTION].contains(&f.section);
+            // 경험치 HUD·버프 타이머 묶음은 각 기능 창에서 고친다.
+            let own_window = ["경험치 HUD", "버프 타이머"].contains(&f.section);
             assert_eq!(
                 with_section(f.section).is_none(),
                 own_window,

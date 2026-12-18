@@ -129,7 +129,10 @@ impl Render for PinnedNoteHudView {
             .flex()
             .flex_col()
             .items_start()
-            .child(card(&text, &style, Some(HUD_HEIGHT)))
+            .child(crate::hud_edit::card(
+                HUD_ID,
+                card(&text, &style, Some(HUD_HEIGHT)),
+            ))
             .test_support()
     }
 }

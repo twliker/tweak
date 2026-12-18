@@ -29,7 +29,6 @@ const BUFFS_KEY: &str = "buffTimerBuffs";
 const WARN_KEY: &str = "buffTimerWarnSeconds";
 /// 언제나 경고하는 시점 (초)
 const FIXED_WARN: i64 = 5;
-const MAX_WARN: i64 = 1_199;
 const MAX_TEST: i64 = 3_600;
 
 pub struct BuffTimer;
@@ -173,16 +172,25 @@ impl BuffTimerView {
         cx.notify();
     }
 
-    /// 적은 경고 시점을 더한다. 잘못 적었으면 칸을 그대로 두고 알린다.
-    fn add_warn(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+    /// 적은 경고 시점 (5초보다 큰 정수만)
+    fn typed_warn(&self, cx: &App) -> Option<i64> {
         let text = self.warn_input.read(cx).value().trim().to_string();
-        let sec = text
-            .parse::<i64>()
-            .ok()
-            .filter(|s| (FIXED_WARN + 1..=MAX_WARN).contains(s));
-        let Some(sec) = sec else {
-            self.fields.message =
-                Some("경고 시점은 5초보다 크고 1199초 이하인 정수로 입력해 주세요.".into());
+        text.parse::<i64>().ok().filter(|s| *s > FIXED_WARN)
+    }
+
+    /// "추가" (기존 `confirm-add-warn`): 맞는 값이면 더하고, 아니면 말없이 칸을 닫는다.
+    pub(super) fn confirm_warn(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.typed_warn(cx).is_some() {
+            self.add_warn(window, cx);
+        } else {
+            self.set_adding(false, window, cx);
+        }
+    }
+
+    /// 적은 경고 시점을 더한다. 잘못 적었으면 칸을 그대로 두고 알린다 (기존 `saveBuffPage`).
+    fn add_warn(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Some(sec) = self.typed_warn(cx) else {
+            self.fields.message = Some("경고 시점은 5초보다 큰 정수로 입력해 주세요.".into());
             cx.notify();
             return false;
         };
