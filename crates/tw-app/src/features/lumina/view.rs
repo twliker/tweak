@@ -417,6 +417,7 @@ fn map(view: &LuminaView, cx: &mut Cx) -> Option<impl IntoElement + use<>> {
         for (c, p) in row.iter().enumerate() {
             let step = order.get(&(r, c)).copied();
             let hovered = view.hover == Some((r, c));
+            let listed = view.list_hover == Some((r, c));
             nodes.push(
                 div()
                     .id(sid("node", format!("{r}-{c}")))
@@ -432,6 +433,8 @@ fn map(view: &LuminaView, cx: &mut Cx) -> Option<impl IntoElement + use<>> {
                         d.border_2()
                             .border_color(rgb(tw::SKY_400))
                             .bg(alpha(0x0f172a, if hovered { 0.15 } else { 0.45 }))
+                            // 기존 목록 호버: fill rgba(56,189,248,.4)·stroke-width 4
+                            .when(listed, |d| d.border_4().bg(alpha(tw::SKY_400, 0.4)))
                             .text_size(px(12. * scale.max(0.8)))
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(0xf0f9ff))
@@ -1034,7 +1037,7 @@ fn tip() -> Div {
 }
 
 /// 기존 진행 순서 목록 (남은 높이를 채우고 안에서 굴린다)
-fn steps(view: &LuminaView) -> Div {
+fn steps(view: &LuminaView, cx: &mut Cx) -> Div {
     let mut list = div()
         .id("step-list")
         .flex_1()
@@ -1054,6 +1057,13 @@ fn steps(view: &LuminaView) -> Div {
                     div()
                         .id(sid("step", i))
                         .flex_none()
+                        .on_hover(cx.listener(move |this, on: &bool, _, cx| {
+                            if *on {
+                                this.set_list_hover(Some((r, c)), cx);
+                            } else if this.list_hover == Some((r, c)) {
+                                this.set_list_hover(None, cx);
+                            }
+                        }))
                         .flex()
                         .items_center()
                         .justify_between()
@@ -1250,7 +1260,7 @@ pub fn render(view: &mut LuminaView, _window: &mut Window, cx: &mut Cx) -> impl 
         .child(summary(view, cx))
         .child(reward(view))
         .child(tip())
-        .child(steps(view));
+        .child(steps(view, cx));
     let body = div()
         .id("lumina")
         .track_focus(&view.focus)

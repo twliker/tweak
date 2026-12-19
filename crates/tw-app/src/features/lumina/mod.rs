@@ -136,6 +136,8 @@ pub struct LuminaView {
     pub selected: usize,
     /// 마우스를 올린 노드 (단계, 칸)
     pub hover: Option<(usize, usize)>,
+    /// 경로 목록에서 마우스를 올린 칸 (기존: 목록 항목 호버 시 지도 원을 하늘색으로 강조)
+    pub list_hover: Option<(usize, usize)>,
     pub message: Option<String>,
     /// 그림 상자의 화면 위치 (누른 곳을 그림 좌표로 바꿀 때)
     pub map_origin: std::rc::Rc<std::cell::Cell<Option<Point<Pixels>>>>,
@@ -162,6 +164,7 @@ impl LuminaView {
             routes: Vec::new(),
             selected: 0,
             hover: None,
+            list_hover: None,
             message: None,
             map_origin: Default::default(),
             task: None,
@@ -324,6 +327,13 @@ impl LuminaView {
             .and_then(|l| vision::edge_at(&l.reading.points, x, y));
         if let Some(e) = edge {
             self.toggle_edge(e, cx);
+        }
+    }
+
+    pub fn set_list_hover(&mut self, node: Option<(usize, usize)>, cx: &mut Context<Self>) {
+        if self.list_hover != node {
+            self.list_hover = node;
+            cx.notify();
         }
     }
 

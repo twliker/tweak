@@ -218,6 +218,16 @@ fn paste_drop_and_bad_images(cx: &mut TestAppContext) {
     assert!(visible(cx, handle, "node-tooltip"));
     view.update(cx, |v, cx| v.set_hover(None, cx));
     assert!(!visible(cx, handle, "node-tooltip"));
+
+    // 경로 목록 항목에 마우스를 올리면 지도의 그 칸을 강조한다
+    let first = view.read_with(cx, |v, _| v.route().map(|r| r.path[0]));
+    assert!(first.is_some());
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.hover("step-0", cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| assert_eq!(v.list_hover, first));
 }
 
 #[gpui_kit::test]
