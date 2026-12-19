@@ -11,6 +11,8 @@ use crate::window_registry::WindowRegistry;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     ToggleClickThrough,
+    /// 단축키로 마우스 투과 전환: 켜면 게임 창에 초점을 돌려준다 (기존 단축키 `toggleClickThrough`)
+    HotkeyClickThrough,
     ToggleFeature(FeatureId),
     OpenFeature(FeatureId),
     /// 경험치 측정 시작·정지 (위젯도 함께 보이기·숨기기)
@@ -46,7 +48,7 @@ pub enum Command {
 impl From<HotkeyAction> for Command {
     fn from(action: HotkeyAction) -> Self {
         match action {
-            HotkeyAction::ToggleClickThrough => Command::ToggleClickThrough,
+            HotkeyAction::ToggleClickThrough => Command::HotkeyClickThrough,
             HotkeyAction::ToggleDock => Command::ToggleDock,
             HotkeyAction::ToggleXpSession => Command::ToggleXpSession,
             HotkeyAction::ResetXpSession => Command::ResetXpSession,
@@ -70,7 +72,9 @@ impl Command {
     /// 사용 통계 이벤트 이름 (기존 이름을 따른다)
     pub fn analytics_name(&self) -> Option<String> {
         Some(match self {
-            Command::ToggleClickThrough => "toggle_click_through".into(),
+            Command::ToggleClickThrough | Command::HotkeyClickThrough => {
+                "toggle_click_through".into()
+            }
             Command::ToggleFeature(id) | Command::OpenFeature(id) => format!("toggle_{}", id.0),
             Command::ToggleXpSession => "toggle_xp_session".into(),
             Command::ResetXpSession => "reset_xp_session".into(),
@@ -103,6 +107,14 @@ pub fn execute(command: Command, cx: &mut App) {
     let result = match command {
         Command::ToggleClickThrough => {
             toggle_click_through(cx);
+            Ok(())
+        }
+        Command::HotkeyClickThrough => {
+            toggle_click_through(cx);
+            // 투과를 켜면 바로 게임을 조작할 수 있게 게임 창에 초점을 준다 (기존 `FOCUS_DELAY_MS` 50ms 뒤).
+            if GameModel::global(cx).read(cx).click_through {
+                crate::tool_window::schedule_game_focus(std::time::Duration::from_millis(50), cx);
+            }
             Ok(())
         }
         Command::ToggleFeature(id) => WindowRegistry::toggle(id, cx),

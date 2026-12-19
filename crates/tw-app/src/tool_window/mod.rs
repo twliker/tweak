@@ -308,7 +308,7 @@ fn register(window: WindowId, tracker: Entity<Tracker>, cx: &mut App) {
             // 놓자마자 닫아도 마지막 자리를 남긴다.
             let entry = open.remove(i);
             entry.tracker.update(cx, |t, cx| t.finish(false, cx));
-            schedule_game_focus(cx);
+            schedule_game_focus(FOCUS_RESTORE_DELAY, cx);
         });
         cx.global_mut::<ToolWindows>()._closed = Some(closed);
     }
@@ -324,9 +324,9 @@ fn register(window: WindowId, tracker: Entity<Tracker>, cx: &mut App) {
 /// 종료 중·전체 창 숨김 중·게임이 없거나 최소화했으면 하지 않는다.
 const FOCUS_RESTORE_DELAY: Duration = Duration::from_millis(100);
 
-fn schedule_game_focus(cx: &mut App) {
+pub(crate) fn schedule_game_focus(delay: Duration, cx: &mut App) {
     cx.spawn(async move |cx| {
-        cx.background_executor().timer(FOCUS_RESTORE_DELAY).await;
+        cx.background_executor().timer(delay).await;
         cx.update(|cx| {
             if cx.has_global::<crate::commands::QuitRequested>() || crate::all_windows::hidden(cx) {
                 return;

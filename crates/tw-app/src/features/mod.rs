@@ -104,8 +104,11 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(profiles::Profiles);
     registry.register(import_wizard::ImportWizard);
     registry.register(diary::Diary);
-    registry.register(lab::Lab);
-    registry.register(webview::GpuiKitPage);
+    // 개발 확인용 창(스파이크)은 개발 빌드에만 둔다.
+    if cfg!(debug_assertions) {
+        registry.register(lab::Lab);
+        registry.register(webview::GpuiKitPage);
+    }
     registry.register(settings::SettingsPanel);
     registry.register(relic::RelicCalculator);
     registry.register(hunting_exp::HuntingExpCalculator);

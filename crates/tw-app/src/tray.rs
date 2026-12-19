@@ -1,8 +1,8 @@
 //! 작업 표시줄 트레이 아이콘과 메뉴 (기존 `modules/tray.ts`).
 //!
 //! 메뉴는 사이드바·Dock과 같은 메뉴 표로 만든다(`tw_core::launcher::tray_layout`): 분류별 하위 메뉴, 시스템 메뉴,
-//! 전체 창 숨기기(숨긴 동안은 "숨긴 창 복원")·환경 설정·앱 종료. 아직 옮기지 않은 메뉴는 흐리게(누를 수 없게) 보인다. 개발 확인용 화면은
-//! "TWeak 화면" 하위 메뉴에 둔다.
+//! 전체 창 숨기기(숨긴 동안은 "숨긴 창 복원")·환경 설정·앱 종료. 아직 옮기지 않은 메뉴는 흐리게(누를 수 없게) 보인다. 개발 빌드에서만
+//! 개발 확인용 화면을 "TWeak 화면" 하위 메뉴에 둔다. 숨긴 메뉴가 바뀌면 메뉴를 다시 만든다(기존 `updateTrayMenu`).
 //! 고를 때마다 [`Command`]로 바뀌어 pump가 실행한다. 트레이 아이콘은 메인(GPUI) 스레드에서 만들어야 그 스레드의
 //! 메시지 루프로 메뉴 이벤트가 온다. 데스크톱 알림도 이 아이콘의 풍선 알림으로 띄운다.
 
@@ -28,6 +28,8 @@ pub struct Tray {
     items: Vec<(MenuId, Command)>,
     /// 전체 창 숨기기·복원 (문구가 바뀐다)
     all_windows: Option<MenuItem>,
+    /// 메뉴를 만들 때 숨긴 메뉴
+    hidden: Vec<String>,
 }
 
 impl Global for Tray {}
@@ -40,48 +42,55 @@ impl DesktopNotifier for TrayBalloon {
     }
 }
 
-impl Tray {
-    pub fn init(cx: &mut App) -> Result<()> {
-        let menu = Menu::new();
-        let mut items = Vec::new();
-        let mut all_windows = None;
-        let hidden = LauncherBoard::global(cx).read(cx).settings.hidden.clone();
-        for entry in tray_layout(&hidden) {
-            match entry {
-                TrayEntry::Submenu(label, menus) => {
-                    let sub = Submenu::new(label, true);
-                    for m in menus {
-                        let item = MenuItem::new(m.label, ready(m.action), None);
-                        sub.append(&item)?;
-                        items.push((item.id().clone(), Command::Menu(m.action)));
-                    }
-                    menu.append(&sub)?;
-                }
-                TrayEntry::Item(m) => {
+/// 메뉴 표로 만든 트레이 메뉴와, 메뉴 항목 → 명령 짝
+struct BuiltMenu {
+    menu: Menu,
+    items: Vec<(MenuId, Command)>,
+    all_windows: Option<MenuItem>,
+}
+
+fn build_menu(hidden: &[String], cx: &App) -> Result<BuiltMenu> {
+    let menu = Menu::new();
+    let mut items = Vec::new();
+    let mut all_windows = None;
+    for entry in tray_layout(hidden) {
+        match entry {
+            TrayEntry::Submenu(label, menus) => {
+                let sub = Submenu::new(label, true);
+                for m in menus {
                     let item = MenuItem::new(m.label, ready(m.action), None);
-                    menu.append(&item)?;
+                    sub.append(&item)?;
                     items.push((item.id().clone(), Command::Menu(m.action)));
                 }
-                TrayEntry::Separator => menu.append(&PredefinedMenuItem::separator())?,
-                TrayEntry::ToggleAllHidden => {
-                    let label = cx
-                        .try_global::<crate::all_windows::AllWindows>()
-                        .map(|w| w.0.tray_label())
-                        .unwrap_or("전체 창 숨기기");
-                    let item = MenuItem::new(label, true, None);
-                    menu.append(&item)?;
-                    items.push((item.id().clone(), Command::ToggleAllWindows));
-                    all_windows = Some(item);
-                }
-                TrayEntry::Settings => {
-                    let item = MenuItem::new("환경 설정", true, None);
-                    menu.append(&item)?;
-                    items.push((
-                        item.id().clone(),
-                        Command::OpenFeature(features::settings::ID),
-                    ));
-                }
-                TrayEntry::Quit => {
+                menu.append(&sub)?;
+            }
+            TrayEntry::Item(m) => {
+                let item = MenuItem::new(m.label, ready(m.action), None);
+                menu.append(&item)?;
+                items.push((item.id().clone(), Command::Menu(m.action)));
+            }
+            TrayEntry::Separator => menu.append(&PredefinedMenuItem::separator())?,
+            TrayEntry::ToggleAllHidden => {
+                let label = cx
+                    .try_global::<crate::all_windows::AllWindows>()
+                    .map(|w| w.0.tray_label())
+                    .unwrap_or("전체 창 숨기기");
+                let item = MenuItem::new(label, true, None);
+                menu.append(&item)?;
+                items.push((item.id().clone(), Command::ToggleAllWindows));
+                all_windows = Some(item);
+            }
+            TrayEntry::Settings => {
+                let item = MenuItem::new("환경 설정", true, None);
+                menu.append(&item)?;
+                items.push((
+                    item.id().clone(),
+                    Command::OpenFeature(features::settings::ID),
+                ));
+            }
+            TrayEntry::Quit => {
+                // 개발 확인용 화면 목록은 개발 빌드에만 둔다(기존 트레이에는 없다).
+                if cfg!(debug_assertions) {
                     let screens = Submenu::new("TWeak 화면", true);
                     for feature in cx.global::<FeatureRegistry>().iter() {
                         if !feature.show_in_dock() {
@@ -92,13 +101,29 @@ impl Tray {
                         items.push((item.id().clone(), Command::OpenFeature(feature.id())));
                     }
                     menu.append(&screens)?;
-                    let quit = MenuItem::new("앱 종료", true, None);
-                    menu.append(&quit)?;
-                    items.push((quit.id().clone(), Command::Quit));
                 }
+                let quit = MenuItem::new("앱 종료", true, None);
+                menu.append(&quit)?;
+                items.push((quit.id().clone(), Command::Quit));
             }
         }
+    }
 
+    Ok(BuiltMenu {
+        menu,
+        items,
+        all_windows,
+    })
+}
+
+impl Tray {
+    pub fn init(cx: &mut App) -> Result<()> {
+        let hidden = LauncherBoard::global(cx).read(cx).settings.hidden.clone();
+        let BuiltMenu {
+            menu,
+            items,
+            all_windows,
+        } = build_menu(&hidden, cx)?;
         let icon = TrayIconBuilder::new()
             .with_tooltip("TWeak")
             .with_icon(load_icon()?)
@@ -112,8 +137,32 @@ impl Tray {
             _icon: icon,
             items,
             all_windows,
+            hidden,
         });
+        // 기존 `updateTrayMenu`: 숨긴 메뉴가 바뀌면 트레이 메뉴도 바로 다시 만든다.
+        let board = LauncherBoard::global(cx);
+        cx.observe(&board, |board, cx| {
+            let hidden = board.read(cx).settings.hidden.clone();
+            Tray::rebuild(hidden, cx);
+        })
+        .detach();
         Ok(())
+    }
+
+    /// 숨긴 메뉴가 바뀌었으면 메뉴를 다시 만든다.
+    fn rebuild(hidden: Vec<String>, cx: &mut App) {
+        if cx.try_global::<Tray>().is_none_or(|t| t.hidden == hidden) {
+            return;
+        }
+        match build_menu(&hidden, cx) {
+            Ok(built) => cx.update_global::<Tray, _>(|tray, _| {
+                tray._icon.set_menu(Some(Box::new(built.menu)));
+                tray.items = built.items;
+                tray.all_windows = built.all_windows;
+                tray.hidden = hidden;
+            }),
+            Err(e) => eprintln!("[트레이] 메뉴 다시 만들기 실패: {e}"),
+        }
     }
 
     /// 전체 창 숨기기 메뉴 문구를 지금 상태에 맞춘다.
