@@ -527,7 +527,11 @@ fn bubble(
                 .rounded_tr(px(13.))
                 .rounded_b(px(13.))
         })
-        .child(item.message.clone());
+        // 기존 `.bubble { user-select: text }`: 말풍선 글만 끌어 고르고 Ctrl+C로 복사한다.
+        .child(crate::widgets::selectable::text(
+            ("bubble-text", index),
+            item.message.clone(),
+        ));
     let time = div()
         .flex_none()
         .pb(px(1.))
@@ -691,7 +695,7 @@ pub fn render(
             )
         }))
         .test_support();
-    div()
+    crate::widgets::selectable::root(div())
         .id("focused-chat")
         .track_focus(&view.focus)
         .size_full()

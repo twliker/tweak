@@ -126,6 +126,7 @@ fn main() {
             window_look::init(cx);
             // 기존 브라우저처럼 Tab·Shift+Tab으로 입력 칸을 옮긴다.
             focus_keys::init(cx);
+            widgets::selectable::init(cx);
             // 다시 시작했으면 이전 프로세스가 데이터를 닫을 때까지 기다리고,
             // 준비한 백업 복구는 설정·DB를 열기 전에 적용한다.
             data_backup::wait_for_previous();

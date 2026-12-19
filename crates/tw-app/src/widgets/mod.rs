@@ -5,6 +5,7 @@ mod number;
 mod reorder;
 pub mod scrollbar;
 mod select;
+pub mod selectable;
 mod slider;
 #[cfg(test)]
 pub mod testing;
