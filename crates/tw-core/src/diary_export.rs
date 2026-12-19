@@ -88,6 +88,7 @@ pub fn preview_text(s: &ExportSnapshot) -> String {
     let label = s
         .profile_label
         .as_ref()
+        .filter(|l| !l.is_empty())
         .map(|l| format!("{l} · "))
         .unwrap_or_default();
     format!(
@@ -99,7 +100,8 @@ pub fn preview_text(s: &ExportSnapshot) -> String {
 
 /// 저장 뒤 안내
 pub fn saved_text(s: &ExportSnapshot) -> String {
-    match &s.profile_label {
+    // 기존은 이름이 있을 때만 `profileLabel`을 넣는다(빈 이름은 없음과 같다).
+    match s.profile_label.as_ref().filter(|l| !l.is_empty()) {
         Some(l) => format!("{l} 기록을 저장했습니다. 파일을 열면 브라우저에서 읽을 수 있습니다."),
         None => "저장했습니다. 파일을 열면 브라우저에서 읽을 수 있습니다.".into(),
     }
@@ -135,6 +137,7 @@ pub fn render_html(s: &ExportSnapshot) -> String {
     let profile = s
         .profile_label
         .as_ref()
+        .filter(|l| !l.is_empty())
         .map(|l| format!("<p>조회 범위: {}</p>", escape(l)))
         .unwrap_or_default();
     let rows = s
