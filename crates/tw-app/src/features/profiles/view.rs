@@ -331,8 +331,8 @@ fn profile_list(
         .child(
             button("btn-new", "+ 추가", false)
                 .when(disabled, |d| d.opacity(0.5))
-                .key_click()
                 .track_focus(&view.new_focus)
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.open_editor(None, window, cx)))
                 .test_support(),
         );
