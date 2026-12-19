@@ -1,6 +1,7 @@
 //! 에타 랭킹 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone, WithScrollbar};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -171,7 +172,7 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .child(
             div()
                 .flex_1()
-                .child(Input::new(&view.search).appearance(false).px_0()),
+                .child(Input::new(&view.search).no_menu().appearance(false).px_0()),
         )
         .child(button)
 }

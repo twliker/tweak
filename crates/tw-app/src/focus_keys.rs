@@ -41,6 +41,7 @@ pub fn init(cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
+    use crate::widgets::NoMenu as _;
     use gpui_kit::component::input::{Input, InputState, Textarea, TextareaState};
     use gpui_kit::{
         AppContext as _, Context, Entity, Focusable as _, IntoElement, ParentElement as _, Render,
@@ -56,9 +57,9 @@ mod tests {
     impl Render for Form {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div()
-                .child(Input::new(&self.a))
-                .child(Input::new(&self.b))
-                .child(Textarea::new(&self.memo))
+                .child(Input::new(&self.a).no_menu())
+                .child(Input::new(&self.b).no_menu())
+                .child(Textarea::new(&self.memo).no_menu())
         }
     }
 

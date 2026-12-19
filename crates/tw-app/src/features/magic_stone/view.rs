@@ -1,6 +1,7 @@
 //! 마정석 계산기 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{self, ScrollbarExt as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -139,6 +140,7 @@ fn position_row(view: &MagicStoneView, cx: &mut Cx) -> Div {
             .child(
                 div().w(px(76.)).child(input_height(
                     Input::new(state)
+                        .no_menu()
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .rounded(px(6.))
@@ -462,6 +464,7 @@ fn calculator(view: &MagicStoneView, cx: &mut Cx) -> Div {
                     // 원본 `.input-field`: 100px, 오른쪽 정렬, 14px 굵게
                     div().w(px(100.)).child(input_height(
                         Input::new(&view.counts[i])
+                            .no_menu()
                             .text_size(px(14.))
                             .font_weight(FontWeight::SEMIBOLD)
                             .text_right()

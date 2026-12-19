@@ -2,6 +2,7 @@
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::KeyScroll as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::color_picker::ColorPicker;
 use gpui_kit::component::input::Textarea;
@@ -113,7 +114,7 @@ fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.12))
                 .text_size(px(14.))
-                .child(Textarea::new(&view.text).appearance(false))
+                .child(Textarea::new(&view.text).no_menu().appearance(false))
                 .test_support(),
         )
         .child(

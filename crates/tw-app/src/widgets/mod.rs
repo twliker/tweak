@@ -23,6 +23,39 @@ pub use select::{Select, close_select};
 pub use slider::RangeBar;
 
 use gpui_kit::prelude::FluentBuilder as _;
+
+/// 입력 칸에 오른쪽 클릭 메뉴를 띄우지 않는다. 기존 Electron 입력 칸은 오른쪽 클릭에 아무 메뉴도 없었고
+/// (`context-menu` 처리 없음), 부품 기본 메뉴는 영어(Cut/Copy/Paste/Select All)라 같은 모양으로 비운다.
+/// 빈 메뉴는 띄우지 않는다. 잘라내기·복사·붙여넣기는 단축키로 한다([`init_edit_keys`]).
+pub trait NoMenu {
+    fn no_menu(self) -> Self;
+}
+
+impl NoMenu for gpui_kit::component::input::Input {
+    fn no_menu(self) -> Self {
+        self.context_menu(|menu, _, _| menu)
+    }
+}
+
+impl NoMenu for gpui_kit::component::input::Textarea {
+    fn no_menu(self) -> Self {
+        self.context_menu(|menu, _, _| menu)
+    }
+}
+
+/// 입력 칸 편집 단축키 중 부품에 없는 Chromium(기존 입력 칸) 단축키를 더한다:
+/// Ctrl+Shift+Z 다시 하기, Ctrl+Insert 복사, Shift+Insert 붙여넣기, Shift+Delete 잘라내기.
+pub fn init_edit_keys(cx: &mut gpui_kit::App) {
+    use gpui_kit::KeyBinding;
+    use gpui_kit::base::input::{Copy, Cut, Paste, Redo};
+    const CONTEXT: &str = "Input";
+    cx.bind_keys([
+        KeyBinding::new("ctrl-shift-z", Redo, Some(CONTEXT)),
+        KeyBinding::new("ctrl-insert", Copy, Some(CONTEXT)),
+        KeyBinding::new("shift-insert", Paste, Some(CONTEXT)),
+        KeyBinding::new("shift-delete", Cut, Some(CONTEXT)),
+    ]);
+}
 use gpui_kit::*;
 
 use crate::icons::icon_path;
@@ -216,6 +249,7 @@ pub fn tool_input(
     state: &Entity<gpui_kit::component::input::InputState>,
 ) -> gpui_kit::component::input::Input {
     gpui_kit::component::input::Input::new(state)
+        .no_menu()
         .text_size(px(13.))
         .font_weight(FontWeight::BOLD)
         .rounded(px(8.))
@@ -235,6 +269,7 @@ pub fn dark_input(
     height: f32,
 ) -> gpui_kit::component::input::Input {
     let input = gpui_kit::component::input::Input::new(state)
+        .no_menu()
         .text_size(px(12.))
         .rounded(px(12.))
         .bg(alpha(tw::BLACK, 0.4))

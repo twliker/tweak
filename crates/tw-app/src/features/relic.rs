@@ -10,6 +10,7 @@
 //! - 값은 저장하지 않는다(기존 앱과 같다).
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -405,7 +406,13 @@ impl RelicView {
             stats = stats.child(
                 labeled(
                     label,
-                    field().child(Input::new(state).appearance(false).px_0().text_center()),
+                    field().child(
+                        Input::new(state)
+                            .no_menu()
+                            .appearance(false)
+                            .px_0()
+                            .text_center(),
+                    ),
                 )
                 .id(SharedString::from(format!("stat-{id}"))),
             );

@@ -1,6 +1,7 @@
 //! 집중 대화방 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{self, Input};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -254,7 +255,9 @@ fn field_group(
                                         .border_color(alpha(tw::WHITE, 0.1))
                                         .bg(alpha(tw::BLACK, 0.4))
                                         .text_size(px(14.))
-                                        .child(Input::new(input).appearance(false).px_0()),
+                                        .child(
+                                            Input::new(input).no_menu().appearance(false).px_0(),
+                                        ),
                                     input,
                                     cx,
                                 ),

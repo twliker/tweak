@@ -1,5 +1,6 @@
 //! 스파이크 확인 창: 한글 IME 입력, 차트, WebView2 창 열기.
 
+use crate::widgets::NoMenu as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::chart::BarChart;
 use gpui_kit::component::input::{Input, InputState};
@@ -107,7 +108,7 @@ impl Render for LabView {
             .bg(theme::panel_glass())
             .text_color(theme::text_primary())
             .child(section_title("1. 한글 IME 입력"))
-            .child(Input::new(&self.input))
+            .child(Input::new(&self.input).no_menu())
             .child(
                 div()
                     .text_sm()

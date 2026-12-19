@@ -2,6 +2,7 @@
 //! 목록 규칙은 [`tw_core::loot_keywords`]. 누르는 즉시 지금 프로필에 저장한다. 통째로 바꾸는 단추는 먼저 묻는다.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -320,7 +321,7 @@ impl Render for LootKeywordsEditor {
                         .w(px(144.))
                         .flex_none()
                         .child(
-                            Input::new(&self.search)
+                            Input::new(&self.search).no_menu()
                                 .text_size(px(12.))
                                 .h(px(26.))
                                 .rounded(px(8.))

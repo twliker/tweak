@@ -4,6 +4,7 @@
 //! - 고친 내용은 "저장 및 적용"을 누를 때 저장한다. 주소가 빈 칸은 버리고 `https://`가 없으면 붙인다.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
@@ -228,7 +229,7 @@ impl QuickSlotsEditor {
         let mark: AnyElement = if row.text_mode {
             div()
                 .w(px(44.))
-                .child(Input::new(&row.text))
+                .child(Input::new(&row.text).no_menu())
                 .into_any_element()
         } else {
             div()
@@ -294,7 +295,7 @@ impl QuickSlotsEditor {
                                     .flex_1()
                                     .min_w_0()
                                     .child(caption("라벨"))
-                                    .child(no_drag(Input::new(&row.label))),
+                                    .child(no_drag(Input::new(&row.label).no_menu())),
                             )
                             .child(
                                 div()
@@ -313,7 +314,7 @@ impl QuickSlotsEditor {
                     .child(
                         div()
                             .child(caption("URL"))
-                            .child(no_drag(Input::new(&row.url))),
+                            .child(no_drag(Input::new(&row.url).no_menu())),
                     )
                     .child(
                         div()
@@ -448,7 +449,7 @@ impl QuickSlotsEditor {
                             .test_support(),
                     ),
             )
-            .child(Input::new(&self.icon_query))
+            .child(Input::new(&self.icon_query).no_menu())
             .child(note(if query.trim().is_empty() {
                 format!("전체 {count}개 아이콘")
             } else {

@@ -17,6 +17,7 @@
 //!   창을 채우지 못하면 채울 때까지 더 읽는다(기존 `loadMoreHistory`). 검색 중이거나 끝까지 읽었으면 읽지 않는다.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -855,6 +856,7 @@ impl Render for ChatOverlayView {
                     use crate::widgets::FocusLookExt as _;
                     use gpui_kit::component::Sizable as _;
                     gpui_kit::component::input::Input::new(&self.search_input)
+                        .no_menu()
                         .small()
                         // 기존 `.search-input { font-size: 11.5px }`
                         .text_size(px(11.5))

@@ -177,6 +177,7 @@ impl KeyClick for Stateful<Div> {
 
 #[cfg(test)]
 mod tests {
+    use crate::widgets::NoMenu as _;
     use std::cell::Cell;
     use std::rc::Rc;
 
@@ -216,7 +217,7 @@ mod tests {
                 .size_full()
                 .flex()
                 .gap(px(8.))
-                .child(Input::new(&self.field).w(px(120.)))
+                .child(Input::new(&self.field).no_menu().w(px(120.)))
                 .child(
                     div()
                         .id("first")

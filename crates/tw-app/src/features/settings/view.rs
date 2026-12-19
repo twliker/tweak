@@ -1,6 +1,7 @@
 //! 환경 설정 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -1194,7 +1195,7 @@ fn exit_message(view: &SettingsView) -> Div {
         .child(note(
             "메시지는 선택 사항입니다. 비워 두면 기본 안내가 표시됩니다.",
         ))
-        .child(Input::new(&view.exit_message))
+        .child(Input::new(&view.exit_message).no_menu())
 }
 
 /// 기존 "브라우저 기본 설정": 기본 웹사이트(Home URL)와 오버레이 너비·높이.
@@ -1211,7 +1212,7 @@ fn browser_home(view: &SettingsView, cx: &mut Cx) -> Div {
             tw::PURPLE_400,
             "기본 웹사이트 (Home URL)",
         ))
-        .child(Input::new(&view.home_url))
+        .child(Input::new(&view.home_url).no_menu())
         .children(fields)
 }
 
@@ -1284,7 +1285,7 @@ fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
             tw::INDIGO_400,
             "채팅 로그 폴더 경로",
         ))
-        .child(Input::new(&view.log_path))
+        .child(Input::new(&view.log_path).no_menu())
         .child(button_row)
         .child(note(
             "* 테일즈위버가 설치된 폴더 내의 ChatLog 폴더를 선택해주세요.",

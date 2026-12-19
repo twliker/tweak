@@ -1,6 +1,7 @@
 //! 활동 기록 탭: 달력과 오른쪽 상세(하루·주간 요약, 직접 기록, 타임라인).
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -800,7 +801,7 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                         .flex()
                         .gap(px(8.))
                         .child(ringed(div().flex_1(), RecordField::LootName).child(
-                            field(Input::new(&view.loot_name)).focus_accent(
+                            field(Input::new(&view.loot_name).no_menu()).focus_accent(
                                 &view.loot_name,
                                 alpha(tw::AMBER_500, 0.5),
                                 cx,
@@ -808,7 +809,7 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                         ))
                         .child(
                             div().w(px(48.)).child(
-                                field(Input::new(&view.loot_count))
+                                field(Input::new(&view.loot_count).no_menu())
                                     .px(px(6.))
                                     .text_center()
                                     .focus_bordered(false),
@@ -840,22 +841,20 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                         .child("SEED 기록 (수동)"),
                 )
                 .child(div().mb(px(6.)).child(seed_mode))
-                .child(
-                    div()
-                        .mb(px(6.))
-                        .child(field(Input::new(&view.seed_desc)).focus_accent(
-                            &view.seed_desc,
-                            alpha(tw::ORANGE_500, 0.5),
-                            cx,
-                        )),
-                )
+                .child(div().mb(px(6.)).child(
+                    field(Input::new(&view.seed_desc).no_menu()).focus_accent(
+                        &view.seed_desc,
+                        alpha(tw::ORANGE_500, 0.5),
+                        cx,
+                    ),
+                ))
                 .child(
                     div()
                         .flex()
                         .gap(px(8.))
                         .child(
                             ringed(div().flex_1(), RecordField::SeedAmount).child(
-                                field(Input::new(&view.seed_amount))
+                                field(Input::new(&view.seed_amount).no_menu())
                                     .text_right()
                                     .focus_accent(
                                         &view.seed_amount,

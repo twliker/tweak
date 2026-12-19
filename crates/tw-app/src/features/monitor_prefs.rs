@@ -5,6 +5,7 @@
 //! - 키워드 칸에서 Enter·추가로 더하고 칩을 눌러 뺀다. 저장을 누르면 남은 입력도 더해 저장하고 닫는다.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -181,6 +182,7 @@ pub fn render<V: PrefsHost>(
         .child(
             field_label("알림 키워드").child(input_height(
                 Input::new(input)
+                    .no_menu()
                     .text_size(px(14.))
                     .rounded(px(12.))
                     .bg(alpha(tw::BLACK, 0.4))

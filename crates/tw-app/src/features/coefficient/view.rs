@@ -1,6 +1,7 @@
 //! 계수 및 명중 계산기 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputState};
@@ -793,6 +794,7 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
                 .bg(alpha(tw::SLATE_900, 0.95))
                 .child(
                     Input::new(&view.search)
+                        .no_menu()
                         .small()
                         .text_size(px(12.))
                         .rounded(px(4.))
@@ -1294,7 +1296,7 @@ fn dialog(view: &CoefficientView, cx: &mut Cx) -> Option<impl IntoElement + use<
                             .text_color(rgb(tw::SLATE_400))
                             .child(message),
                     )
-                    .when(input, |d| d.child(Input::new(&view.modal_input)))
+                    .when(input, |d| d.child(Input::new(&view.modal_input).no_menu()))
                     .child(buttons),
             )
             .test_support(),

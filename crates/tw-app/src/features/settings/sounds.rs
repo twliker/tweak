@@ -6,6 +6,7 @@
 //!   삭제한 소리를 쓰던 알림은 기본 알림음으로 울린다(기존 안내와 같다).
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -238,7 +239,7 @@ pub fn custom_sounds_card(view: &SettingsView, cx: &mut Cx) -> Div {
             .child(match renaming {
                 Some(input) => name_box(div())
                     .border_color(rgb(tw::PURPLE_500))
-                    .child(Input::new(&input).appearance(false))
+                    .child(Input::new(&input).no_menu().appearance(false))
                     .into_any_element(),
                 None => name_box(div())
                     .border_color(alpha(tw::WHITE, 0.1))

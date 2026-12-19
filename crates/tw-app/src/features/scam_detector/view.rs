@@ -1,6 +1,7 @@
 //! 사기꾼 탐지 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -1240,7 +1241,7 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                         .border_1()
                         .border_color(alpha(tw::WHITE, 0.1))
                         .text_size(px(12.))
-                        .child(Input::new(&view.folder_input).appearance(false).px_0()),
+                        .child(Input::new(&view.folder_input).no_menu().appearance(false).px_0()),
                 )
                 .child(
                     button("pick-folder", "", false)

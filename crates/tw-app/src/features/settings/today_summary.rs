@@ -4,6 +4,7 @@
 //! - 자리는 -2000~2000이고 HUD를 끌어 옮기면 칸도 따라 바뀐다. "기본 위치"는 (0, 200)이다.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -166,7 +167,7 @@ impl Render for TodaySummaryEditor {
                 .gap(px(6.))
                 .text_size(px(12.))
                 .child(label)
-                .child(div().w(px(90.)).child(Input::new(input)))
+                .child(div().w(px(90.)).child(Input::new(input).no_menu()))
                 .child(div().text_color(rgb(tw::SLATE_500)).child("px"))
         };
         div()

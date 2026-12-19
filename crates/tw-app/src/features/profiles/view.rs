@@ -1,6 +1,7 @@
 //! 프로필 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -672,7 +673,7 @@ fn editor(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx
                 ),
         )
         .child(label("프로필 이름"))
-        .child(Input::new(&view.name))
+        .child(Input::new(&view.name).no_menu())
         .child(note("구분하기 편한 이름을 자유롭게 정해 주세요."))
         .child(label("서버"))
         .child(servers)

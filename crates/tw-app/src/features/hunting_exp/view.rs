@@ -1,6 +1,7 @@
 //! 사냥 도핑 & 예상 경험치 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -211,6 +212,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                 .child(
                     div().flex_1().child(
                         Input::new(&view.siokan)
+                            .no_menu()
                             .appearance(false)
                             .px_0()
                             .text_color(rgb(tw::TEAL_300)),

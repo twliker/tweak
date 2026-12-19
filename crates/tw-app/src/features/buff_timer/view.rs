@@ -1,6 +1,7 @@
 //! 버프 타이머 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::Sizable as _;
@@ -315,6 +316,7 @@ fn warn_section(view: &BuffTimerView, cx: &mut Cx) -> Div {
                             // 기존 `.add-input-row input` (+ `:focus` 주황 테두리·띠 2px)
                             .child(
                                 Input::new(&view.warn_input)
+                                    .no_menu()
                                     .small()
                                     .text_size(px(12.))
                                     .rounded(px(6.))
@@ -667,6 +669,7 @@ fn footer(view: &BuffTimerView, cx: &mut Cx) -> Div {
                 // 기존 인라인 style: surface2 바탕, 주황 .1 테두리, 둥글기 4, 11px 700 가운데, 초점 모양 없음
                 .child(
                     Input::new(&view.test_input)
+                        .no_menu()
                         .small()
                         .text_size(px(11.))
                         .font_weight(FontWeight::BOLD)

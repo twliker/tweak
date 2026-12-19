@@ -10,6 +10,7 @@
 //! - 규칙: [`tw_store::chat_settings`]의 편집 함수.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -511,7 +512,7 @@ impl Render for ChatListsEditor {
                                     .flex()
                                     .items_center()
                                     .gap(px(8.))
-                                    .child(div().flex_1().child(Input::new(&self.tab_name)))
+                                    .child(div().flex_1().child(Input::new(&self.tab_name).no_menu()))
                                     .child(
                                         div()
                                             .id("custom-tab-add")
@@ -608,7 +609,7 @@ impl Render for ChatListsEditor {
                         div()
                             .flex()
                             .gap(px(6.))
-                            .child(div().flex_1().child(Input::new(&self.filter_input)))
+                            .child(div().flex_1().child(Input::new(&self.filter_input).no_menu()))
                             .child(
                                 button("filter-add", "추가", true)
                                     .key_click().on_click(cx.listener(|this, _, window, cx| this.add_filter(window, cx)))

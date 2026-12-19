@@ -170,6 +170,7 @@ pub fn format_number(v: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::widgets::NoMenu as _;
     use gpui_kit::component::input::{Input, InputEvent};
     use gpui_kit::{
         AppContext as _, Context, IntoElement, ParentElement as _, Render, Subscription,
@@ -210,8 +211,8 @@ mod tests {
     impl Render for Form {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div()
-                .child(Input::new(&self.minute))
-                .child(Input::new(&self.text))
+                .child(Input::new(&self.minute).no_menu())
+                .child(Input::new(&self.text).no_menu())
         }
     }
 

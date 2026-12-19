@@ -1,6 +1,7 @@
 //! 사용자 지정 알림 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
@@ -92,7 +93,7 @@ fn input_box(input: &Entity<InputState>) -> Div {
         .border_1()
         .border_color(alpha(tw::WHITE, 0.1))
         .text_size(px(13.))
-        .child(Input::new(input).appearance(false).px_0())
+        .child(Input::new(input).no_menu().appearance(false).px_0())
 }
 
 /// 소리 고르기 칸

@@ -1,6 +1,7 @@
 //! 닉네임 메모 창 그리기
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -149,6 +150,7 @@ impl NicknameNotesView {
                 .test_support()
                 .into_any_element(),
             None => Input::new(&self.nickname)
+                .no_menu()
                 .text_size(px(14.))
                 .rounded(px(12.))
                 .bg(alpha(tw::BLACK, 0.4))
@@ -198,6 +200,7 @@ impl NicknameNotesView {
             .child(labeled(
                 "메모",
                 Textarea::new(&self.note)
+                    .no_menu()
                     .text_size(px(14.))
                     .text_color(rgb(tw::WHITE))
                     .rounded(px(12.))

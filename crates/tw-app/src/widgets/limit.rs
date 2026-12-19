@@ -58,6 +58,7 @@ limiter!(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::widgets::NoMenu as _;
     use gpui_kit::{
         AppContext as _, IntoElement, ParentElement as _, Render, TestAppContext,
         VisualTestContext, WindowOptions, div,
@@ -81,8 +82,8 @@ mod tests {
     impl Render for Form {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div()
-                .child(gpui_kit::component::input::Input::new(&self.line))
-                .child(gpui_kit::component::input::Textarea::new(&self.area))
+                .child(gpui_kit::component::input::Input::new(&self.line).no_menu())
+                .child(gpui_kit::component::input::Textarea::new(&self.area).no_menu())
         }
     }
 
@@ -134,5 +135,84 @@ mod tests {
         });
         assert_eq!(line, "가나다");
         assert_eq!(area, "메모입니");
+    }
+
+    /// 기존(Chromium) 입력 칸 단축키: Ctrl+Shift+Z 다시 하기, Ctrl+Insert 복사 → Shift+Insert 붙여넣기,
+    /// Shift+Delete 잘라내기.
+    #[gpui_kit::test]
+    fn chromium_edit_keys_work(cx: &mut TestAppContext) {
+        let (h, form) = cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::widgets::init_edit_keys(cx);
+            let mut made = None;
+            let h = gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+                let v = cx.new(|cx| Form {
+                    line: cx.new(|cx| InputState::new(window, cx)),
+                    area: cx.new(|cx| TextareaState::new(window, cx)),
+                    _subs: Vec::new(),
+                });
+                made = Some(v.clone());
+                v
+            })
+            .unwrap()
+            .0;
+            (h, made.unwrap())
+        });
+        let mut vcx = VisualTestContext::from_window(h, cx);
+        let value = |vcx: &mut VisualTestContext| {
+            vcx.update(|_, cx| form.read(cx).line.read(cx).value().to_string())
+        };
+        vcx.update(|window, cx| {
+            let line = form.read(cx).line.clone();
+            line.update(cx, |s, cx| s.focus(window, cx));
+        });
+        vcx.simulate_input("abc");
+        vcx.simulate_keystrokes("ctrl-z");
+        vcx.run_until_parked();
+        assert_eq!(value(&mut vcx), "");
+        vcx.simulate_keystrokes("ctrl-shift-z");
+        vcx.run_until_parked();
+        assert_eq!(value(&mut vcx), "abc");
+        vcx.simulate_keystrokes("ctrl-a ctrl-insert end shift-insert");
+        vcx.run_until_parked();
+        assert_eq!(value(&mut vcx), "abcabc");
+        vcx.simulate_keystrokes("ctrl-a shift-delete");
+        vcx.run_until_parked();
+        assert_eq!(value(&mut vcx), "");
+        vcx.simulate_keystrokes("shift-insert");
+        vcx.run_until_parked();
+        assert_eq!(value(&mut vcx), "abcabc");
+    }
+
+    /// 여러 줄 글을 한 줄 칸에 붙여 넣으면 줄바꿈이 빠진다 (기존 `input type=text`도 줄바꿈을 지운다).
+    /// 다른 점: 기존은 탭을 남기지만 부품은 탭도 지운다.
+    #[gpui_kit::test]
+    fn multiline_paste_drops_line_breaks(cx: &mut TestAppContext) {
+        let (h, form) = cx.update(|cx| {
+            gpui_kit::init(cx);
+            let mut made = None;
+            let h = gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+                let v = cx.new(|cx| Form {
+                    line: cx.new(|cx| InputState::new(window, cx)),
+                    area: cx.new(|cx| TextareaState::new(window, cx)),
+                    _subs: Vec::new(),
+                });
+                made = Some(v.clone());
+                v
+            })
+            .unwrap()
+            .0;
+            (h, made.unwrap())
+        });
+        let mut vcx = VisualTestContext::from_window(h, cx);
+        vcx.update(|window, cx| {
+            let line = form.read(cx).line.clone();
+            line.update(cx, |s, cx| s.focus(window, cx));
+            cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string("a\r\nb\nc\td".into()));
+        });
+        vcx.simulate_keystrokes("ctrl-v");
+        vcx.run_until_parked();
+        let v = vcx.update(|_, cx| form.read(cx).line.read(cx).value().to_string());
+        assert_eq!(v, "abcd");
     }
 }

@@ -6,6 +6,7 @@
 //!   채팅 인식 문구 가이드(복사 단추).
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 use tw_core::RelativePosition;
@@ -200,7 +201,7 @@ impl Render for QuestPositionEditor {
                 .gap(px(6.))
                 .text_size(px(12.))
                 .child(label)
-                .child(div().w(px(90.)).child(Input::new(input)))
+                .child(div().w(px(90.)).child(Input::new(input).no_menu()))
                 .child(div().text_color(rgb(tw::SLATE_500)).child("px"))
         };
         let phrases = QUEST_PHRASES.iter().enumerate().map(|(i, (text, goal))| {

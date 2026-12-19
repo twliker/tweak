@@ -1,6 +1,7 @@
 //! 시간 측정 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{self, ScrollbarExt as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -682,7 +683,7 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
             .border_1()
             .border_color(alpha(tw::INDIGO_500, 0.6))
             .text_size(px(12.))
-            .child(Input::new(&input).appearance(false).px_0())
+            .child(Input::new(&input).no_menu().appearance(false).px_0())
             .test_support()
             .into_any_element(),
         None => {

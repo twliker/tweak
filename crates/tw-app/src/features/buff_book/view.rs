@@ -1,6 +1,7 @@
 //! 버프 백과 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -698,7 +699,7 @@ fn left_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                         .items_center()
                         .gap(px(6.))
                         .child(icon("search", 14., tw::SLATE_500))
-                        .child(div().flex_1().child(Input::new(&view.search).focus_accent(&view.search, alpha(tw::AMBER_500, 0.5), cx))),
+                        .child(div().flex_1().child(Input::new(&view.search).no_menu().focus_accent(&view.search, alpha(tw::AMBER_500, 0.5), cx))),
                 )
                 .child(
                     div()
@@ -970,30 +971,34 @@ fn footer(view: &BuffBookView, cx: &mut Cx) -> AnyElement {
                 .test_support()
         }))
         .when(f.fields, |d| {
-            d.child(Input::new(&view.name).focus_accent(&view.name, alpha(tw::AMBER_500, 0.6), cx))
-                .child(
-                    div()
-                        .flex()
-                        .justify_end()
-                        .gap(px(7.))
-                        .child(
-                            save_button("cancel-edit", f.cancel_label.clone(), false, true)
-                                .key_click()
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.cancel_editing(window, cx)
-                                }))
-                                .test_support(),
-                        )
-                        .child(
-                            save_button("save-preset", f.save_label.clone(), true, can_save)
-                                .when(can_save, |d| {
-                                    d.key_click().on_click(
-                                        cx.listener(|this, _, window, cx| this.save(window, cx)),
-                                    )
-                                })
-                                .test_support(),
-                        ),
-                )
+            d.child(Input::new(&view.name).no_menu().focus_accent(
+                &view.name,
+                alpha(tw::AMBER_500, 0.6),
+                cx,
+            ))
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(7.))
+                    .child(
+                        save_button("cancel-edit", f.cancel_label.clone(), false, true)
+                            .key_click()
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.cancel_editing(window, cx)),
+                            )
+                            .test_support(),
+                    )
+                    .child(
+                        save_button("save-preset", f.save_label.clone(), true, can_save)
+                            .when(can_save, |d| {
+                                d.key_click().on_click(
+                                    cx.listener(|this, _, window, cx| this.save(window, cx)),
+                                )
+                            })
+                            .test_support(),
+                    ),
+            )
         })
         .test_support()
         .into_any_element()

@@ -1,6 +1,7 @@
 //! 갤러리 모니터 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -22,6 +23,7 @@ const ACCENT: u32 = tw::PURPLE_400;
 fn field(input: &Entity<InputState>, busy: bool) -> Div {
     div().flex_1().min_w_0().child(
         Input::new(input)
+            .no_menu()
             .appearance(false)
             .disabled(busy)
             .px(px(12.))

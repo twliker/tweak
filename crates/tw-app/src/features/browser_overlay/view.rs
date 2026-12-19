@@ -1,6 +1,7 @@
 //! 브라우저 오버레이 그리기: 위쪽 도구 막대(제목 30px + 주소 줄 40px)와 불러오기 막대. 아래 영역은 페이지가 덮는다.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -101,7 +102,7 @@ fn address_row(view: &BrowserView, cx: &mut Cx) -> Div {
                         .min_w_0()
                         .px(px(12.))
                         .text_size(px(11.))
-                        .child(Input::new(&view.address).appearance(false).px_0()),
+                        .child(Input::new(&view.address).no_menu().appearance(false).px_0()),
                 )
                 .child(
                     div()

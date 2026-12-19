@@ -78,6 +78,7 @@ fn on_key(event: &KeystrokeEvent, window: &mut Window, cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
+    use crate::widgets::NoMenu as _;
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{
         AppContext as _, Context, EmptyView, Entity, IntoElement, ParentElement as _, Render,
@@ -107,7 +108,7 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
             div()
                 .size_full()
-                .child(component::input::Input::new(&self.input))
+                .child(component::input::Input::new(&self.input).no_menu())
         }
     }
 

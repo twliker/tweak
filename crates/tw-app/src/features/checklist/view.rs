@@ -1,6 +1,7 @@
 //! 숙제 체크리스트 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{self, ScrollbarExt as _, Tone, WithScrollbar};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -1082,6 +1083,7 @@ fn chip(id: impl Into<ElementId>, label: String, on: bool) -> Stateful<Div> {
 fn form_input(state: &Entity<InputState>, cx: &App) -> Input {
     input_height(
         Input::new(state)
+            .no_menu()
             .text_size(px(13.))
             .font_weight(FontWeight::SEMIBOLD)
             .rounded(px(10.))

@@ -130,6 +130,7 @@ fn main() {
             focus_keys::init(cx);
             widgets::selectable::init(cx);
             widgets::number_keys::init(cx);
+            widgets::init_edit_keys(cx);
             // 다시 시작했으면 이전 프로세스가 데이터를 닫을 때까지 기다리고,
             // 준비한 백업 복구는 설정·DB를 열기 전에 적용한다.
             data_backup::wait_for_previous();

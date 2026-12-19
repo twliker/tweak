@@ -3,6 +3,7 @@
 //! 적은 값은 Enter를 누르거나 칸을 벗어날 때 범위에 맞춰 한 번 알린다.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use std::rc::Rc;
 
 use gpui_kit::component::Sizable as _;
@@ -162,7 +163,7 @@ impl RenderOnce for NumberBox {
                 div()
                     .w(px(self.width))
                     .flex_none()
-                    .child(Input::new(&input).small().disabled(self.disabled)),
+                    .child(Input::new(&input).no_menu().small().disabled(self.disabled)),
             )
             .child(
                 div()

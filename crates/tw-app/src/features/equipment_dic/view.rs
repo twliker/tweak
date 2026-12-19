@@ -1,6 +1,7 @@
 //! 장비 사전 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::ops::Range;
 
@@ -283,7 +284,7 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                 .flex_col()
                 .gap(px(4.))
                 .on_mouse_down_out(cx.listener(|this, _, _, cx| this.close_dropdown(cx)))
-                .child(Input::new(&view.sub_search).focus_accent(
+                .child(Input::new(&view.sub_search).no_menu().focus_accent(
                     &view.sub_search,
                     rgb(tw::PINK_500),
                     cx,

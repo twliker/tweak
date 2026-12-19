@@ -2,6 +2,7 @@
 //! 규칙은 [`tw_core::shout_keywords`]. 모든 프로필이 함께 쓰는 공통 설정이고 바꾸는 즉시 저장한다.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -130,7 +131,7 @@ impl Render for ShoutKeywordsEditor {
             div()
                 .flex()
                 .gap(px(6.))
-                .child(div().flex_1().child(Input::new(&self.input)))
+                .child(div().flex_1().child(Input::new(&self.input).no_menu()))
                 .child(
                     button("shout-keyword-add", "추가", true)
                         .key_click().on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))

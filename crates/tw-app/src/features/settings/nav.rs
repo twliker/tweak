@@ -1,6 +1,7 @@
 //! 환경 설정 왼쪽 메뉴: 제목, 빠른 검색, 묶음과 세부 쪽, "저장 및 적용"·"닫기".
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -148,7 +149,7 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
                         .flex_1()
                         .min_w_0()
                         .text_size(px(12.))
-                        .child(Input::new(&view.search).appearance(false).px_0()),
+                        .child(Input::new(&view.search).no_menu().appearance(false).px_0()),
                 ),
         )
         .when(open, |d| {
