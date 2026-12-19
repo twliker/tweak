@@ -539,7 +539,15 @@ fn chat_row(
                                 gpui_kit::component::tooltip::Tooltip::new(tip.clone())
                                     .build(window, cx)
                             })
-                            .on_click(move |_, _, cx| {
+                            .on_click({
+                                let name = name.clone();
+                                move |_, _, cx| {
+                                    cx.stop_propagation();
+                                    crate::features::nickname_notes::open_note(&name, cx)
+                                }
+                            })
+                            // 기존 `[data-note-nickname]` 우클릭도 정보·메모를 연다.
+                            .on_mouse_down(MouseButton::Right, move |_, _, cx| {
                                 cx.stop_propagation();
                                 crate::features::nickname_notes::open_note(&name, cx)
                             })
@@ -1781,6 +1789,25 @@ mod tests {
         });
         assert!(!found(cx, ("eta-badge", seqs[0]).into()));
         assert!(found(cx, ("note-badge", seqs[1]).into()));
+        // 메모 배지를 우클릭해도(기존 `[data-note-nickname]` contextmenu) 정보·메모 창이 열린다.
+        assert!(!is_open(cx, crate::features::nickname_notes::ID));
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            let at = window.find(("note-badge", seqs[1])).bounds().center();
+            window.dispatch_event(
+                gpui_kit::PlatformInput::MouseDown(gpui_kit::MouseDownEvent {
+                    button: gpui_kit::MouseButton::Right,
+                    position: at,
+                    modifiers: gpui_kit::Modifiers::default(),
+                    click_count: 1,
+                    first_mouse: false,
+                }),
+                cx,
+            );
+        })
+        .unwrap();
+        cx.run_until_parked();
+        assert!(is_open(cx, crate::features::nickname_notes::ID));
         // 메모 배지를 누르면 정보·메모 창이 열린다.
         cx.update_window(handle, |_, window, cx| {
             window.render_frame(cx);

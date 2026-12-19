@@ -451,7 +451,14 @@ fn badges_of(
             .tooltip(move |window, cx| {
                 gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
             })
-            .on_click(move |_, _, cx| crate::features::nickname_notes::open_note(&name, cx))
+            .on_click({
+                let name = name.clone();
+                move |_, _, cx| crate::features::nickname_notes::open_note(&name, cx)
+            })
+            // 기존 `[data-note-nickname]` 우클릭도 정보·메모를 연다.
+            .on_mouse_down(MouseButton::Right, move |_, _, cx| {
+                crate::features::nickname_notes::open_note(&name, cx)
+            })
             .test_support()
             .into_any_element()
     });
