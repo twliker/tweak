@@ -599,7 +599,7 @@ fn target_picker(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyEle
             DiaryView::profile_label(&p.id, cx),
             target.as_deref() == Some(p.id.as_str()),
             cx.listener(move |this, _, _, cx| {
-                this.target_choice = Some(id.clone());
+                this.target_pick.choose(id.clone());
                 cx.notify();
             }),
         );
@@ -699,6 +699,7 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
             expense == value,
             cx.listener(move |this, _, _, cx| {
                 this.seed_expense = value;
+                this.hold_target(cx);
                 cx.notify();
             }),
         );

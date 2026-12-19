@@ -97,7 +97,7 @@ pub struct MagicStoneView {
     pub auto_hide: i64,
     pub confirm_reset: bool,
     /// 직접 고른 일지 저장 프로필 (없으면 지금 프로필)
-    pub target_choice: Option<String>,
+    pub target_pick: crate::diary_target::Pick,
     pub save_state: SaveState,
     pub message: Option<String>,
     done_task: Option<Task<()>>,
@@ -130,8 +130,10 @@ impl MagicStoneView {
         let mut subscriptions: Vec<Subscription> = counts
             .iter()
             .map(|s| {
-                cx.subscribe(s, |_, _, e: &InputEvent, cx| {
+                cx.subscribe(s, |this, _, e: &InputEvent, cx| {
                     if matches!(e, InputEvent::Change) {
+                        // 기존 `draftScope`(#stone-list): 쓰기 시작한 때의 프로필에 고정한다
+                        this.target_pick.hold(crate::diary_target::target(None, cx));
                         cx.notify();
                     }
                 })
@@ -157,7 +159,7 @@ impl MagicStoneView {
             pos_bottom,
             auto_hide,
             confirm_reset: false,
-            target_choice: None,
+            target_pick: Default::default(),
             save_state: SaveState::Idle,
             message: None,
             done_task: None,
@@ -252,6 +254,8 @@ impl MagicStoneView {
     }
 
     pub fn fill_from_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // 기존 `holdDraft`: 입력 없이 초안을 채워도 지금 대상을 고정한다
+        self.target_pick.hold(crate::diary_target::target(None, cx));
         let values = core::fill_from_session(&self.state(cx));
         for (state, value) in self.counts[1..].iter().zip(values) {
             state.update(cx, |s, cx| s.set_value(value, window, cx));
@@ -261,11 +265,12 @@ impl MagicStoneView {
 
     /// 일지 저장 대상 (프로필 기능을 쓰지 않으면 `None`).
     pub fn target(&self, cx: &App) -> Option<String> {
-        crate::diary_target::target(self.target_choice.as_deref(), cx)
+        self.target_pick
+            .value(crate::diary_target::target(None, cx))
     }
 
     pub fn choose_target(&mut self, id: String, cx: &mut Context<Self>) {
-        self.target_choice = Some(id);
+        self.target_pick.choose(id);
         cx.notify();
     }
 
@@ -302,6 +307,7 @@ impl MagicStoneView {
         match result {
             Ok(()) => {
                 self.save_state = SaveState::Done;
+                self.target_pick.saved(false);
                 self.message = None;
                 RecordingModel::global(cx).update(cx, |m, cx| {
                     m.diary_revision += 1;

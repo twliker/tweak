@@ -570,3 +570,37 @@ fn timeline_grows_only_near_the_end() {
     assert!(!should_grow(200, 200, 1000., -1000.), "다 보임");
     assert!(!should_grow(80, 200, 0., 0.), "스크롤할 수 없음");
 }
+
+/// 직접 기록을 쓰기 시작하면 그때의 프로필에 고정한다. 쓰는 중에 다른 창에서 프로필을 바꿔도 옮겨 가지 않고,
+/// 초안을 쓰기 전에는 지금 프로필을 따른다 (기존 `diaryProfiles.target`의 `draftScope`).
+#[gpui_kit::test]
+fn draft_keeps_profile_it_started_with(cx: &mut TestAppContext) {
+    setup(cx);
+    let switch = |cx: &mut TestAppContext, id: &str| {
+        let id = id.to_string();
+        cx.update(|cx| {
+            RecordingModel::global(cx).update(cx, |m, cx| {
+                m.active = Some(id);
+                m.selection_required = false;
+                cx.notify();
+            })
+        });
+    };
+    switch(cx, "a");
+    let (handle, view) = open(cx);
+    let target = |cx: &mut TestAppContext| view.read_with(cx, |v, cx| v.target(cx));
+    switch(cx, "b");
+    assert_eq!(target(cx).as_deref(), Some("b"), "초안 전에는 지금 프로필");
+    handle
+        .update(cx, |v, window, cx| {
+            v.loot_name.update(cx, |s, cx| {
+                s.focus(window, cx);
+            });
+        })
+        .unwrap();
+    cx.update_window(handle.into(), |_, window, cx| window.input("엘소", cx))
+        .unwrap();
+    cx.run_until_parked();
+    switch(cx, "c");
+    assert_eq!(target(cx).as_deref(), Some("b"), "쓰기 시작한 프로필");
+}

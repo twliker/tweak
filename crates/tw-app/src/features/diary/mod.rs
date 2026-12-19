@@ -20,7 +20,7 @@ mod widgets;
 use std::collections::HashSet;
 use std::rc::Rc;
 
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use tw_core::diary_view::{
     ActivitySummary, CalendarCell, CalendarEntry, ContentItem, DatedAmount, DayRecords,
@@ -150,7 +150,7 @@ pub struct DiaryView {
     pub month: (i64, i64),
     pub scope: Scope,
     /// 직접 고른 저장 대상 (없으면 지금 쓰는 프로필)
-    pub target_choice: Option<String>,
+    pub target_pick: crate::diary_target::Pick,
     pub cells: Vec<CalendarCell>,
     pub summary: Option<MonthlySummary>,
     pub selection: Selection,
@@ -209,16 +209,6 @@ impl DiaryView {
 
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // 기존 `bindEscapeClose`·창의 Esc 처리
-        crate::esc_close::bind(window, cx, |v, _, cx| {
-            if v.export.is_some() {
-                v.close_export(cx);
-            } else if v.archives.is_some() {
-                v.close_archives(cx);
-            } else {
-                return false;
-            }
-            true
-        });
         Self::with_clock(window, cx, Rc::new(PcLocal), now_ms())
     }
 
@@ -229,6 +219,16 @@ impl DiaryView {
         local: Rc<dyn LocalOffset>,
         now: i64,
     ) -> Self {
+        crate::esc_close::bind(window, cx, |v, _, cx| {
+            if v.export.is_some() {
+                v.close_export(cx);
+            } else if v.archives.is_some() {
+                v.close_archives(cx);
+            } else {
+                return false;
+            }
+            true
+        });
         let today_dt = to_local(local.as_ref(), now);
         let today = today_dt.date_key();
         let model = RecordingModel::global(cx);
@@ -258,7 +258,7 @@ impl DiaryView {
             tab: Tab::Log,
             month: (today_dt.year, today_dt.month),
             scope: Scope::All,
-            target_choice: None,
+            target_pick: Default::default(),
             cells: Vec::new(),
             summary: None,
             selection: Selection::None,
@@ -291,6 +291,21 @@ impl DiaryView {
             today: today.clone(),
             _subscriptions: subscriptions,
         };
+        // 기존 `draftScope`(#add-record-area) 입력: 쓰기 시작한 때의 프로필에 고정한다
+        let drafts = [
+            view.loot_name.clone(),
+            view.loot_count.clone(),
+            view.seed_desc.clone(),
+            view.seed_amount.clone(),
+        ];
+        for input in drafts {
+            view._subscriptions
+                .push(cx.subscribe(&input, |this, _, e: &InputEvent, cx| {
+                    if matches!(e, InputEvent::Change) {
+                        this.hold_target(cx);
+                    }
+                }));
+        }
         view.load_month();
         view.select_day(today);
         // 개발용 화면 확인: `TWEAK_DIALOG=day:YYYY-MM-DD`면 그 날을 고른 채로 시작한다.
@@ -550,7 +565,20 @@ impl DiaryView {
 
     /// 지금 저장 대상 프로필 (프로필 기능이 없으면 `None`).
     pub fn target(&self, cx: &App) -> Option<String> {
-        crate::diary_target::target(self.target_choice.as_deref(), cx)
+        self.target_pick
+            .value(crate::diary_target::target(None, cx))
+    }
+
+    /// 직접 기록 초안을 쓰기 시작했다
+    pub fn hold_target(&mut self, cx: &App) {
+        self.target_pick.hold(crate::diary_target::target(None, cx));
+    }
+
+    /// 저장한 뒤 남은 초안 (기존 `isDirty`: 아이템 이름·SEED 내용·금액)
+    fn draft_left(&self, cx: &App) -> bool {
+        [&self.loot_name, &self.seed_desc, &self.seed_amount]
+            .iter()
+            .any(|i| !i.read(cx).value().trim().is_empty())
     }
 
     pub fn profile_label(id: &str, cx: &App) -> String {
@@ -643,6 +671,8 @@ impl DiaryView {
                 .update(cx, |s, cx| s.set_value("", window, cx));
             self.loot_count
                 .update(cx, |s, cx| s.set_value("1", window, cx));
+            let left = self.draft_left(cx);
+            self.target_pick.saved(left);
         }
         cx.notify();
     }
@@ -693,6 +723,8 @@ impl DiaryView {
                 .update(cx, |s, cx| s.set_value("", window, cx));
             self.seed_amount
                 .update(cx, |s, cx| s.set_value("", window, cx));
+            let left = self.draft_left(cx);
+            self.target_pick.saved(left);
             self.seed_added = true;
             self._added_task = Some(cx.spawn(async move |this, cx| {
                 cx.background_executor()
