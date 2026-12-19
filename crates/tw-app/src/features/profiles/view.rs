@@ -209,7 +209,9 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
             });
         body = body.child(columns);
         if !s.sessions.is_empty() {
-            body = body.child(pending_section(view, &s, disabled, cx));
+            // 기존 `@media (max-width:600px)`: 미배정 기록 줄의 단추를 내용 아래 한 줄로
+            let narrow = window.viewport_size().width <= px(600.);
+            body = body.child(pending_section(view, &s, disabled, narrow, cx));
         }
         body = body.child(
             div()
@@ -687,6 +689,7 @@ fn pending_section(
     view: &ProfilesView,
     s: &ProfilesSnapshot,
     disabled: bool,
+    narrow: bool,
     cx: &mut Cx,
 ) -> impl IntoElement {
     let pages = s.sessions.len().div_ceil(PAGE_SIZE).max(1);
@@ -725,7 +728,7 @@ fn pending_section(
         );
     }
     for session in s.sessions.iter().skip(start).take(PAGE_SIZE) {
-        section = section.child(pending_card(view, s, session, disabled, cx));
+        section = section.child(pending_card(view, s, session, disabled, narrow, cx));
     }
     section.test_support()
 }
@@ -741,6 +744,7 @@ fn pending_card(
     s: &ProfilesSnapshot,
     session: &PendingSession,
     disabled: bool,
+    narrow: bool,
     cx: &mut Cx,
 ) -> impl IntoElement {
     let local = recording::local();
@@ -852,7 +856,14 @@ fn pending_card(
         }
     }
 
-    let mut actions = div().flex().flex_col().gap(px(6.)).items_end().w(px(220.));
+    // 기존 `.pending-actions`: 세로로 쌓고 단추를 칸 너비에 맞춘다; 좁으면 가로로 줄바꿈하며 놓는다
+    let mut actions = div().flex().gap(px(6.)).map(|d| {
+        if narrow {
+            d.flex_wrap().items_center()
+        } else {
+            d.flex_none().flex_col().items_stretch().max_w(px(220.))
+        }
+    });
     match details {
         Some(d) if d.orphaned_count > 0 => {
             let id = sid.clone();
@@ -928,12 +939,19 @@ fn pending_card(
     div()
         .id(SharedString::from(format!("pending-{sid}")))
         .flex()
+        .map(|d| {
+            if narrow {
+                d.flex_col()
+            } else {
+                d.items_start()
+            }
+        })
         .gap(px(12.))
         .p(px(10.))
         .rounded(px(10.))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.06))
-        .child(preview)
+        .child(preview.when(!narrow, |d| d.flex_1()).min_w_0())
         .child(actions)
         .test_support()
 }
