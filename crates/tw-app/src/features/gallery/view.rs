@@ -457,8 +457,10 @@ fn posts(posts: Vec<Post>, cx: &mut Cx) -> Div {
                 .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_post(no, cx)))
                 .child(
+                    // 기존 `w-10 text-[9px](최소 12px) tracking-tighter`: 자간을 줄여 40px 안팎에 들었다.
+                    // GPUI는 자간이 없어 6자리 글번호가 40px을 넘어 제목에 붙었다 → 넘으면 칸을 늘린다.
                     div()
-                        .w(px(40.))
+                        .min_w(px(40.))
                         .flex_none()
                         .whitespace_nowrap()
                         .text_size(px(12.))
