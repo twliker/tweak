@@ -586,3 +586,28 @@ fn game_hud_follows_measurement(cx: &mut TestAppContext) {
     s.clock.set(START + 65_230 + 10_400);
     assert!(!hud_open(cx));
 }
+
+/// 기존 `profileFilter.disabled = !!activeTitleEdit`: 제목을 고치는 동안 목록 고르기 칸이 열리지 않는다.
+#[gpui_kit::test]
+fn filter_is_locked_while_editing_a_title(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    *s.memory.rows.borrow_mut() = vec![row(7, snapshot(), Some("p1"))];
+    activate(cx, Some("p1"));
+    let (h, view) = open(cx);
+    // 고치지 않을 때는 열린다
+    click(cx, h, "filter");
+    let shown = |cx: &mut TestAppContext| {
+        cx.update_window(h, |_, window, cx| {
+            window.render_frame(cx);
+            window.try_find("filter-popup").is_some()
+        })
+        .unwrap()
+    };
+    assert!(shown(cx));
+    click(cx, h, "filter");
+    assert!(!shown(cx));
+    click(cx, h, ("edit", 0usize));
+    assert!(view.read_with(cx, |v, _| v.editing.is_some()));
+    click(cx, h, "filter");
+    assert!(!shown(cx));
+}

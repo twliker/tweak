@@ -18,10 +18,12 @@ type Cx<'a> = Context<'a, GalleryView>;
 const ACCENT: u32 = tw::PURPLE_400;
 
 /// 기존 입력 줄: 검은 40% 상자(p-1.5, 둥근 12, 흰 5% 테두리) 안에 투명 입력칸과 추가 단추
-fn field(input: &Entity<InputState>) -> Div {
+/// `busy`: 기존 `input.disabled = true` (확인하는 동안 칸을 잠근다)
+fn field(input: &Entity<InputState>, busy: bool) -> Div {
     div().flex_1().min_w_0().child(
         Input::new(input)
             .appearance(false)
+            .disabled(busy)
             .px(px(12.))
             .text_size(px(12.)),
     )
@@ -413,7 +415,7 @@ fn watch_row(view: &GalleryView, cx: &mut Cx) -> Div {
         .bg(alpha(tw::BLACK, 0.4))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.05))
-        .child(field(&view.watch_input))
+        .child(field(&view.watch_input, view.adding))
         .child(
             add_button("add-watch", view.adding)
                 .key_click()

@@ -354,7 +354,10 @@ fn filter_label(f: &RecordFilter, cx: &App) -> String {
 }
 
 fn history_header(view: &StopwatchView, cx: &mut Cx) -> impl IntoElement + use<> {
-    let mut filter = Select::new("filter").color(tw::INDIGO_500);
+    // 기존 `profileFilter.disabled = !!activeTitleEdit`: 제목을 고치는 동안 목록을 바꾸지 않는다.
+    let mut filter = Select::new("filter")
+        .color(tw::INDIGO_500)
+        .disabled(view.editing.is_some());
     for (i, f) in filter_choices(cx).into_iter().enumerate() {
         filter = filter.option(
             ("filter-opt", i),
