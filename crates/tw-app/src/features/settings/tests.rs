@@ -495,9 +495,9 @@ impl crate::alert_sound::SoundOutput for Sounds {
 #[derive(Default)]
 struct FakeAutoStart(std::sync::Mutex<Vec<bool>>);
 impl crate::auto_start::AutoStart for FakeAutoStart {
-    fn set(&self, enabled: bool) -> Result<(), String> {
+    fn set(&self, enabled: bool) -> Result<Option<String>, String> {
         self.0.lock().unwrap().push(enabled);
-        Ok(())
+        Ok(None)
     }
 }
 
@@ -2195,4 +2195,40 @@ fn chat_log_start_and_status(cx: &mut TestAppContext) {
         super::log_status(&s._dir.0.join("없음").display().to_string(), true).tone,
         super::LogTone::Warn
     );
+}
+
+/// Store 시작 작업: Windows 상태가 고른 값과 다르면 그 줄 아래에 알리고, 켤 때 맞춘 것은 알리지 않는다 (기존 `setupAutoStart`).
+struct StoreStateFake(&'static str);
+impl crate::auto_start::AutoStart for StoreStateFake {
+    fn set(&self, _: bool) -> Result<Option<String>, String> {
+        Ok(Some(self.0.into()))
+    }
+}
+
+#[gpui_kit::test]
+fn store_auto_start_mismatch_is_shown(cx: &mut TestAppContext) {
+    let s = setup(cx, "store-autostart");
+    with_sound(cx, &s._dir.0);
+    cx.update(|cx| {
+        DeviceSettings::set(cx, "autoLaunch", Some(json!(true))).unwrap();
+        crate::auto_start::init_with(std::sync::Arc::new(StoreStateFake("DisabledByUser")), cx);
+    });
+    let (handle, _) = open(cx);
+    assert!(
+        !visible(cx, handle, "auto-start-notice"),
+        "켤 때는 알리지 않는다"
+    );
+    click(cx, handle, &["toggle-autoLaunch"]);
+    // 끄기를 골랐고 Windows도 꺼져 있다: 알림 없음
+    assert!(!visible(cx, handle, "auto-start-notice"));
+    click(cx, handle, &["toggle-autoLaunch"]);
+    assert!(visible(cx, handle, "auto-start-notice"));
+    assert!(visible(cx, handle, "auto-start-settings"));
+    click(cx, handle, &["auto-start-dismiss"]);
+    assert!(!visible(cx, handle, "auto-start-notice"));
+    assert_eq!(
+        crate::auto_start::store_notice("EnabledByPolicy", false).map(|n| n.message),
+        Some("Windows 정책에 의해 TWeak 자동 실행이 켜져 있습니다.")
+    );
+    assert_eq!(crate::auto_start::store_notice("Enabled", true), None);
 }

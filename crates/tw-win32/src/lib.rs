@@ -41,6 +41,8 @@ mod shell;
 #[cfg(windows)]
 mod sound;
 #[cfg(windows)]
+mod startup_task;
+#[cfg(windows)]
 mod store_update;
 #[cfg(windows)]
 mod zorder;
@@ -94,6 +96,8 @@ pub use shell::{
 };
 #[cfg(windows)]
 pub use sound::{init_com_for_tools, play_sound, probe_sound, sound_playing};
+#[cfg(windows)]
+pub use startup_task::set_startup_task;
 #[cfg(windows)]
 pub use store_update::{
     StoreCheck, StoreInstall, activate_package_app, current_app_user_model_id,

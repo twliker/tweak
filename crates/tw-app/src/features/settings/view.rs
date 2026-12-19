@@ -628,6 +628,11 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
         .when(
             f.scope == Scope::Device && view.page_has_both_scopes(),
             |d| d.child(note("이 PC에만 적용")),
+        )
+        .children(
+            (key == "autoLaunch")
+                .then(|| auto_start_notice(cx))
+                .flatten(),
         );
     div()
         .group(SharedString::from(format!("row-{key}")))
@@ -654,6 +659,52 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
         })
         .child(text)
         .child(control)
+}
+
+/// Windows 시작 앱 상태가 고른 값과 다르거나 적용하지 못했을 때 (기존 "Windows 자동 실행" 안내 창)
+fn auto_start_notice(cx: &mut Cx) -> Option<Div> {
+    let n = crate::auto_start::notice(cx)?;
+    Some(
+        div()
+            .mt(px(6.))
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .child(
+                crate::widgets::ui::notice(
+                    "auto-start-notice",
+                    format!("{} {}", n.message, n.detail),
+                    tw::AMBER_400,
+                )
+                .test_support(),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(px(6.))
+                    .when(n.open_settings, |d| {
+                        d.child(
+                            crate::widgets::ui::button(
+                                "auto-start-settings",
+                                Some("external-link"),
+                                "시작 앱 설정 열기",
+                                true,
+                                true,
+                            )
+                            .on_click(|_, _, cx| {
+                                crate::auto_start::open_startup_settings();
+                                crate::auto_start::dismiss(cx);
+                            })
+                            .test_support(),
+                        )
+                    })
+                    .child(
+                        crate::widgets::ui::button("auto-start-dismiss", None, "닫기", true, true)
+                            .on_click(|_, _, cx| crate::auto_start::dismiss(cx))
+                            .test_support(),
+                    ),
+            ),
+    )
 }
 
 /// 설명이 붙은 동그란 고르기 한 칸

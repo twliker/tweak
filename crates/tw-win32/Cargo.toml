@@ -41,6 +41,7 @@ features = [
   "Win32_System_Recovery",
   "Services_Store",
   "Foundation",
+  "ApplicationModel",
   "Media",
   "Media_Core",
   "Media_Playback",
