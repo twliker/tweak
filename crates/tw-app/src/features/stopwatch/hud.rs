@@ -28,7 +28,6 @@ const SLIDE: f32 = 20.;
 /// 게임 화면 위에서 떨어진 거리
 const TOP: f32 = 24.;
 const INDIGO: u32 = 0x818cf8;
-pub const SHORTCUT: &str = "C+S+S";
 
 /// 지금 프로필의 HUD 상태와 프로필 이름
 pub fn state(cx: &App) -> Option<(HudState, String)> {
@@ -99,6 +98,7 @@ impl StopwatchHudView {
                 cx.observe(&stopwatch, |_, _, cx| cx.notify()),
                 cx.observe(&recording, |_, _, cx| cx.notify()),
                 cx.observe_global::<crate::device_settings::DeviceSettings>(|_, cx| cx.notify()),
+                crate::widgets::watch_hotkeys(cx),
             ],
         }
     }
@@ -196,7 +196,10 @@ impl Render for StopwatchHudView {
                                     .child(HUD_TITLE),
                             )
                             .when(shortcuts, |d| {
-                                d.child(crate::widgets::hud_shortcut(SHORTCUT))
+                                d.child(crate::widgets::hud_shortcut_for(
+                                    tw_core::hotkey::HotkeyAction::ToggleStopwatch,
+                                    cx,
+                                ))
                             }),
                     )
                     .when(!name.is_empty(), |el| {

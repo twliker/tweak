@@ -60,6 +60,7 @@ pub struct TodaySummaryView {
     model: Entity<RecordingModel>,
     _observe: Subscription,
     _settings: Subscription,
+    _hotkeys: Subscription,
 }
 
 impl TodaySummaryView {
@@ -70,6 +71,7 @@ impl TodaySummaryView {
             model,
             _observe: observe,
             _settings: cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
+            _hotkeys: crate::widgets::watch_hotkeys(cx),
         }
     }
 }
@@ -177,8 +179,8 @@ fn detected_row(d: &DetectedSummary) -> impl IntoElement + use<> {
 }
 
 /// 화면 내용 (테스트에서 따로 그린다).
-/// `shortcuts`: 단축키 안내를 보일지 (`showHudShortcuts`).
-pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
+/// `shortcut`: 보일 단축키 안내 글 (`showHudShortcuts`가 꺼져 있으면 없음).
+pub fn body(s: &TodaySummary, mode: TodayMode, shortcut: Option<String>) -> Div {
     let collapsed = mode == TodayMode::Collapsed;
     let header = div()
         .flex()
@@ -204,9 +206,7 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
                         .font_weight(FontWeight::BLACK)
                         .child("오늘의 요약"),
                 )
-                .when(shortcuts, |d| {
-                    d.child(crate::widgets::hud_shortcut("C+S+Y"))
-                }),
+                .when_some(shortcut, |d, s| d.child(crate::widgets::hud_shortcut(s))),
         )
         .child(small(date_label(&s.date), 0xcbd5e1));
     let card = div()
@@ -331,7 +331,12 @@ pub fn body(s: &TodaySummary, mode: TodayMode, shortcuts: bool) -> Div {
 
 impl Render for TodaySummaryView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let shortcuts = crate::app_behavior::hud_shortcuts_visible(cx);
+        let shortcut = crate::app_behavior::hud_shortcuts_visible(cx).then(|| {
+            tw_core::hotkey::badge_label(
+                &crate::app_settings::AppSettings::hotkeys(cx),
+                tw_core::hotkey::HotkeyAction::ToggleTodaySummaryHud,
+            )
+        });
         let opacity = opacity_percent(DeviceSettings::get(cx, OPACITY_KEY).as_ref()) as f32 / 100.;
         let today = &self.model.read(cx).today;
         div().size_full().flex().flex_col().items_start().when_some(
@@ -339,7 +344,7 @@ impl Render for TodaySummaryView {
             |el, s| {
                 el.child(crate::hud_edit::card(
                     ID,
-                    body(s, today.mode, shortcuts).opacity(opacity),
+                    body(s, today.mode, shortcut.clone()).opacity(opacity),
                 ))
             },
         )
@@ -362,7 +367,7 @@ mod tests {
 
     impl Render for Probe {
         fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-            super::body(&self.0, self.1, false)
+            super::body(&self.0, self.1, None)
         }
     }
 

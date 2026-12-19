@@ -208,6 +208,33 @@ impl fmt::Display for BindingError {
     }
 }
 
+impl KeyChord {
+    /// HUD 단축키 배지 글 (기존 `formatShortcutForDisplay`): Ctrl→C, Shift→S, Alt→A, 키는 대문자. 예: "C+S+Y"
+    pub fn badge_label(&self) -> String {
+        let mut parts = Vec::with_capacity(4);
+        if self.ctrl {
+            parts.push("C".to_string());
+        }
+        if self.shift {
+            parts.push("S".to_string());
+        }
+        if self.alt {
+            parts.push("A".to_string());
+        }
+        parts.push(self.key.to_uppercase().collect());
+        parts.join("+")
+    }
+}
+
+/// 이 동작의 HUD 배지 글. 단축키를 지웠으면 기본 단축키를 보인다 (기존은 받은 값이 비면 처음 글을 그대로 뒀다).
+pub fn badge_label(bindings: &[(HotkeyAction, KeyChord)], action: HotkeyAction) -> String {
+    bindings
+        .iter()
+        .chain(default_bindings().iter())
+        .find(|(a, _)| *a == action)
+        .map_or_else(String::new, |(_, c)| c.badge_label())
+}
+
 /// 동작별 기본 단축키.
 pub fn default_bindings() -> Vec<(HotkeyAction, KeyChord)> {
     vec![
@@ -322,6 +349,27 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn badge_labels_follow_bindings() {
+        let mut b = default_bindings();
+        assert_eq!(
+            badge_label(&b, HotkeyAction::ToggleTodaySummaryHud),
+            "C+S+Y"
+        );
+        let chord = KeyChord {
+            ctrl: true,
+            shift: false,
+            alt: true,
+            key: 'q',
+        };
+        b.retain(|(a, _)| *a != HotkeyAction::ToggleBuffHud);
+        b.push((HotkeyAction::ToggleBuffHud, chord));
+        assert_eq!(badge_label(&b, HotkeyAction::ToggleBuffHud), "C+A+Q");
+        // 지운 단축키는 기본값
+        b.retain(|(a, _)| *a != HotkeyAction::ClearAllBuffs);
+        assert_eq!(badge_label(&b, HotkeyAction::ClearAllBuffs), "C+S+E");
+    }
 
     #[test]
     fn defaults_match_tw_overlay() {

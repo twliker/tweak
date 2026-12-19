@@ -66,6 +66,7 @@ impl Feature for XpWidget {
 pub struct XpWidgetView {
     model: Entity<RecordingModel>,
     _observe: Subscription,
+    _hotkeys: Subscription,
 }
 
 impl XpWidgetView {
@@ -75,6 +76,7 @@ impl XpWidgetView {
         Self {
             model,
             _observe: observe,
+            _hotkeys: widgets::watch_hotkeys(cx),
         }
     }
 }
@@ -165,8 +167,14 @@ impl Render for XpWidgetView {
                         .flex()
                         .justify_end()
                         .gap_1()
-                        .child(widgets::hud_shortcut("C+S+Z"))
-                        .child(widgets::hud_shortcut("C+S+X")),
+                        .child(widgets::hud_shortcut_for(
+                            tw_core::hotkey::HotkeyAction::ToggleXpSession,
+                            cx,
+                        ))
+                        .child(widgets::hud_shortcut_for(
+                            tw_core::hotkey::HotkeyAction::ResetXpSession,
+                            cx,
+                        )),
                 )
             })
             .child(row("총 경험치", 0x818cf8, w.total, false))

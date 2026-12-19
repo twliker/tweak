@@ -85,6 +85,7 @@ pub struct AbandonedHudView {
     model: Entity<RecordingModel>,
     _observe: Subscription,
     _settings: Subscription,
+    _hotkeys: Subscription,
     _tick: Task<()>,
 }
 
@@ -99,6 +100,7 @@ impl AbandonedHudView {
             _settings: cx
                 .observe_global::<crate::device_settings::DeviceSettings>(|_, cx| cx.notify()),
             _tick: every_second(cx),
+            _hotkeys: crate::widgets::watch_hotkeys(cx),
         }
     }
 }
@@ -162,8 +164,8 @@ fn label_row(label: &'static str, value: Div) -> Div {
 }
 
 /// 화면 내용 (테스트에서 글자를 확인하려고 따로 둔다).
-/// `shortcuts`: 단축키 안내를 보일지 (`showHudShortcuts`).
-pub fn body(state: &AbandonedState, now: i64, shortcuts: bool) -> Div {
+/// `shortcut`: 보일 단축키 안내 글 (`showHudShortcuts`가 꺼져 있으면 없음).
+pub fn body(state: &AbandonedState, now: i64, shortcut: Option<String>) -> Div {
     let age = broadcast_age(state, now);
     let (profit, positive) = profit_text(state.profit);
     let stones = net_stones(state);
@@ -207,9 +209,7 @@ pub fn body(state: &AbandonedState, now: i64, shortcuts: bool) -> Div {
                                 .child("어벤던로드"),
                         ),
                 )
-                .when(shortcuts, |d| {
-                    d.child(crate::widgets::hud_shortcut("C+S+A"))
-                }),
+                .when_some(shortcut, |d, s| d.child(crate::widgets::hud_shortcut(s))),
         )
         .child(
             div()
@@ -339,7 +339,12 @@ impl Render for AbandonedHudView {
                 body(
                     state,
                     now_ms(),
-                    crate::app_behavior::hud_shortcuts_visible(cx),
+                    crate::app_behavior::hud_shortcuts_visible(cx).then(|| {
+                        tw_core::hotkey::badge_label(
+                            &crate::app_settings::AppSettings::hotkeys(cx),
+                            tw_core::hotkey::HotkeyAction::ToggleAbandonedHud,
+                        )
+                    }),
                 ),
             ))
     }

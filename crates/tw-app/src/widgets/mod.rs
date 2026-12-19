@@ -116,7 +116,22 @@ pub fn button(
 }
 
 /// 게임 위 HUD의 단축키 안내 배지 (기존 `.hud-shortcut-badge`: 10px 굵은 글씨, 어두운 바탕, 옅은 테두리, 모서리 4).
-pub fn hud_shortcut(text: &'static str) -> Div {
+/// 이 동작에 지금 정한 단축키 배지 (기존 `updateHudShortcutsDisplay`: 설정을 바꾸면 글도 바뀐다).
+/// 그리는 창은 [`watch_hotkeys`]로 단축키 변경을 지켜봐야 한다.
+pub fn hud_shortcut_for(action: tw_core::hotkey::HotkeyAction, cx: &App) -> Div {
+    hud_shortcut(tw_core::hotkey::badge_label(
+        &crate::app_settings::AppSettings::hotkeys(cx),
+        action,
+    ))
+}
+
+/// 단축키를 바꾸면 다시 그린다.
+pub fn watch_hotkeys<V: 'static>(cx: &mut Context<V>) -> Subscription {
+    cx.observe_global::<crate::app_settings::AppSettings>(|_, cx| cx.notify())
+}
+
+pub fn hud_shortcut(text: impl Into<SharedString>) -> Div {
+    let text: SharedString = text.into();
     div()
         .flex_none()
         .px(px(4.5))
@@ -569,5 +584,79 @@ impl FocusAccent for gpui_kit::component::input::Input {
         } else {
             input
         }
+    }
+}
+
+#[cfg(test)]
+mod hud_shortcut_tests {
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{
+        AppContext as _, Context, IntoElement, ParentElement as _, Render, Subscription,
+        TestAppContext, Window, WindowOptions, div,
+    };
+    use tw_core::hotkey::{HotkeyAction, KeyChord};
+
+    use crate::app_settings::AppSettings;
+
+    /// 단축키 배지를 그리고, 그린 글을 남긴다.
+    struct Probe {
+        shown: String,
+        _hotkeys: Subscription,
+    }
+
+    impl Render for Probe {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            self.shown = tw_core::hotkey::badge_label(
+                &AppSettings::hotkeys(cx),
+                HotkeyAction::ToggleXpSession,
+            );
+            div().child(super::hud_shortcut_for(HotkeyAction::ToggleXpSession, cx))
+        }
+    }
+
+    /// 기존 `updateHudShortcutsDisplay`: 단축키를 바꾸면 HUD 배지 글도 바뀐다.
+    #[gpui_kit::test]
+    fn badge_follows_changed_hotkey(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            AppSettings::init(
+                Box::new(crate::app_settings::memory::MemorySettings::default()),
+                cx,
+            );
+        });
+        let (h, probe) = cx.update(|cx| {
+            let mut made = None;
+            let h = gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+                let v = cx.new(|cx| Probe {
+                    shown: String::new(),
+                    _hotkeys: super::watch_hotkeys(cx),
+                });
+                made = Some(v.clone());
+                v
+            })
+            .unwrap()
+            .0;
+            (h, made.unwrap())
+        });
+        cx.run_until_parked();
+        assert_eq!(probe.read_with(cx, |p, _| p.shown.clone()), "C+S+Z");
+        cx.update(|cx| {
+            AppSettings::update(cx, |s| {
+                s.hotkeys
+                    .retain(|(a, _)| *a != HotkeyAction::ToggleXpSession);
+                s.hotkeys.push((
+                    HotkeyAction::ToggleXpSession,
+                    KeyChord {
+                        ctrl: true,
+                        shift: false,
+                        alt: true,
+                        key: 'q',
+                    },
+                ));
+            })
+        });
+        cx.update_window(h, |_, window, cx| window.render_frame(cx))
+            .unwrap();
+        assert_eq!(probe.read_with(cx, |p, _| p.shown.clone()), "C+A+Q");
     }
 }

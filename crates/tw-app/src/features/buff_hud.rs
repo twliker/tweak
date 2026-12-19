@@ -75,6 +75,7 @@ pub struct BuffHudView {
     model: Entity<RecordingModel>,
     _observe: Subscription,
     _settings: Subscription,
+    _hotkeys: Subscription,
     /// 위치 편집을 켜고 끄면 임시 뱃지를 보이고 지운다.
     _edit: Subscription,
 }
@@ -91,6 +92,7 @@ impl BuffHudView {
             _observe: observe,
             _settings: cx
                 .observe_global::<crate::device_settings::DeviceSettings>(|_, cx| cx.notify()),
+            _hotkeys: crate::widgets::watch_hotkeys(cx),
         }
     }
 }
@@ -327,8 +329,8 @@ fn badge_with(
     div().relative().size(px(CELL)).flex_shrink_0().child(body)
 }
 
-fn shortcut(label: &'static str) -> Div {
-    crate::widgets::hud_shortcut(label)
+fn shortcut(action: tw_core::hotkey::HotkeyAction, cx: &App) -> Div {
+    crate::widgets::hud_shortcut_for(action, cx)
 }
 
 impl Render for BuffHudView {
@@ -400,8 +402,8 @@ impl Render for BuffHudView {
                                 .items_center()
                                 .justify_end()
                                 .gap_1()
-                                .child(shortcut("C+S+B"))
-                                .child(shortcut("C+S+E")),
+                                .child(shortcut(tw_core::hotkey::HotkeyAction::ToggleBuffHud, cx))
+                                .child(shortcut(tw_core::hotkey::HotkeyAction::ClearAllBuffs, cx)),
                         )
                     })
                     .child(
