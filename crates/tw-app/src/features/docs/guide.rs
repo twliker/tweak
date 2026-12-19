@@ -881,7 +881,7 @@ fn setup_tab() -> Div {
                 )),
         )
         .child(shortcut_button("go-chatlog", "채팅 로그 설정 바로 가기", |cx| {
-            settings::open_section(settings::LOG_FOLDER_SECTION, cx)
+            settings::open_section(settings::LOG_FOLDER_SECTION, "chatlog", cx)
         }))
         .child(screenshot(
             "guide_setup.png",
@@ -974,7 +974,7 @@ fn hud_tab(cx: &mut Cx) -> Div {
                         .px(px(12.))
                         .py(px(6.))
                         .key_click().on_click(|_, _, cx| {
-                            settings::open_section(settings::HUD_POSITION_SECTION, cx)
+                            settings::open_section(settings::HUD_POSITION_SECTION, "display:game-overlay", cx)
                         })
                         .test_support(),
                 ),
@@ -999,7 +999,7 @@ fn hud_tab(cx: &mut Cx) -> Div {
                     "2. 오늘의 요약 HUD",
                     hud_side(
                         Some(("go-today-settings", "설정", |cx| {
-                            settings::open_page("today-summary", cx)
+                            settings::open_page("today-summary", "chatlog:sub-tab-today-summary", cx)
                         })),
                         HotkeyAction::ToggleTodaySummaryHud,
                         cx,
@@ -1086,7 +1086,7 @@ fn fullscreen_tab(cx: &mut Cx) -> Div {
         .child(shortcut_button(
             "go-launcher-layout",
             "사이드바/독 배치 설정 바로 가기",
-            |cx| settings::open_page("launcher-layout", cx),
+            |cx| settings::open_page("launcher-layout", "display:sidebar", cx),
         ))
         .child(
             accent_card(tw::RED_500, tw::RED_500)
@@ -1287,7 +1287,7 @@ fn history_tab() -> Div {
                 )),
         )
         .child(shortcut_button("go-history-sync", "과거 채팅 로그 동기화 열기", |cx| {
-            settings::open_page("log-restore", cx)
+            settings::open_page("log-restore", "chatlog:history-sync", cx)
         }))
 }
 
@@ -1536,7 +1536,7 @@ fn shortcuts_tab(cx: &mut Cx) -> Div {
                         .px(px(12.))
                         .py(px(6.))
                         .key_click()
-                        .on_click(|_, _, cx| settings::open_page("shortcut-app", cx))
+                        .on_click(|_, _, cx| settings::open_page("shortcut-app", "shortcuts", cx))
                         .test_support(),
                 ),
         )

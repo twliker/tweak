@@ -225,7 +225,11 @@ pub fn render_root(
             )
             .key_click()
             .on_click(cx.listener(|_, _, _, cx| {
-                crate::features::settings::open_section(crate::features::settings::LOOT_SECTION, cx)
+                crate::features::settings::open_section(
+                    crate::features::settings::LOOT_SECTION,
+                    "chatlog:sub-tab-loot",
+                    cx,
+                )
             }))
             .tooltip_text("득템 설정".into())
             .test_support(),
@@ -240,7 +244,11 @@ pub fn render_root(
             )
             .key_click()
             .on_click(cx.listener(|_, _, _, cx| {
-                crate::features::settings::open_section("모험 일지 데이터 보관 설정", cx)
+                crate::features::settings::open_section(
+                    "모험 일지 데이터 보관 설정",
+                    "data:retention",
+                    cx,
+                )
             }))
             .tooltip_text("모험일지 보관 설정".into())
             .test_support(),

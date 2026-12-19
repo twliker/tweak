@@ -333,7 +333,7 @@ impl PinnedNoteView {
     /// HUD 위치 설정: 환경 설정의 HUD 위치 쪽을 연다 (기존 `toggleSettings('hud-position')`).
     /// 거기서 위치 설정을 시작하면 게임 화면의 메모를 끌어 옮기고 넘친 본문을 스크롤할 수 있다.
     pub fn move_hud(&mut self, cx: &mut Context<Self>) {
-        crate::features::settings::open_hud_position(cx);
+        crate::features::settings::open_hud_position("hud-position", cx);
     }
 
     /// 닫기 단추·Esc: 저장하지 않은 변경이 있으면 묻는다.

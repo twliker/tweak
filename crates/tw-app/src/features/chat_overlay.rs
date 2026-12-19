@@ -1081,7 +1081,11 @@ impl Render for ChatOverlayView {
                                         0x34d399,
                                         false,
                                         |cx| {
-                                            crate::features::settings::open_page("chat-windows", cx)
+                                            crate::features::settings::open_page(
+                                                "chat-windows",
+                                                "chatlog:sub-tab-overlay",
+                                                cx,
+                                            )
                                         },
                                     ))
                                     .child(icon_action(

@@ -68,6 +68,18 @@ impl From<HotkeyAction> for Command {
 pub struct QuitRequested;
 impl Global for QuitRequested {}
 
+/// 이름이 바뀐 창의 기존 사용 통계 이름 (기존 IPC `toggle-overlay`·`toggle-xp-hud`… 에서 온 이름)
+fn legacy_event_key(id: &str) -> &str {
+    match id {
+        "browser-overlay" => "overlay",
+        "xp-detail" => "xp_hud",
+        "hunting-path" => "hunting_path_simulator",
+        "uniformColor" => "uniform_color",
+        "swordEnhance" => "sword_enhance",
+        other => other,
+    }
+}
+
 impl Command {
     /// 사용 통계 이벤트 이름 (기존 이름을 따른다)
     pub fn analytics_name(&self) -> Option<String> {
@@ -75,7 +87,9 @@ impl Command {
             Command::ToggleClickThrough | Command::HotkeyClickThrough => {
                 "toggle_click_through".into()
             }
-            Command::ToggleFeature(id) | Command::OpenFeature(id) => format!("toggle_{}", id.0),
+            Command::ToggleFeature(id) | Command::OpenFeature(id) => {
+                format!("toggle_{}", legacy_event_key(id.0))
+            }
             Command::ToggleXpSession => "toggle_xp_session".into(),
             Command::ResetXpSession => "reset_xp_session".into(),
             Command::ToggleBuffHud => "toggle_buff_hud".into(),
@@ -87,8 +101,9 @@ impl Command {
             Command::ToggleMasterMute => "toggle_master_mute".into(),
             Command::BrowserHome => "go_home".into(),
             Command::ToggleDock => "toggle_dock".into(),
-            Command::ToggleAllWindows => "toggle_all_windows".into(),
-            Command::ShowApp => "toggle_sidebar".into(),
+            // 기존: 전체 창 숨기기(단축키·트레이)는 남기지 않고, 트레이 두 번 클릭은 사이드바를 보일 때만
+            // `toggle_sidebar`를 남긴다(아래 `execute`). 두 번째 실행도 남기지 않는다.
+            Command::ToggleAllWindows | Command::ShowApp => return None,
             Command::Menu(_) | Command::Quit => return None,
         })
     }
@@ -169,6 +184,7 @@ pub fn execute(command: Command, cx: &mut App) {
                 .game
                 .is_some()
             {
+                crate::analytics::event("toggle_sidebar", cx);
                 crate::features::sync_overlays(cx);
             }
             Ok(())

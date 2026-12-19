@@ -107,9 +107,12 @@ fn read(path: &Path) -> ReadResult {
     match fs::read(path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => ReadResult::Missing,
         Err(_) => ReadResult::Corrupt,
-        Ok(bytes) => match serde_json::from_slice::<SettingsFile>(&bytes) {
-            Ok(file) => ReadResult::Ok(file.into_settings()),
-            Err(_) => ReadResult::Corrupt,
+        // 최상위가 객체가 아니면 깨진 파일이다. 객체면 항목마다 따로 읽어 잘못된 항목만 버린다.
+        Ok(bytes) => match serde_json::from_slice::<serde_json::Value>(&bytes) {
+            Ok(serde_json::Value::Object(map)) => {
+                ReadResult::Ok(SettingsFile::lenient(&map).into_settings())
+            }
+            _ => ReadResult::Corrupt,
         },
     }
 }
@@ -187,6 +190,43 @@ struct PositionDto {
 }
 
 impl SettingsFile {
+    /// 항목마다 따로 읽는다. 형식이 틀린 위치·단축키·버전은 그 항목만 버리고 나머지는 살린다
+    /// (기존 `mergeAndValidateConfig`가 잘못된 항목만 떼어 내고 나머지 설정을 불러오는 것과 같다).
+    fn lenient(map: &serde_json::Map<String, serde_json::Value>) -> Self {
+        let positions = |key: &str| -> BTreeMap<String, PositionDto> {
+            map.get(key)
+                .and_then(serde_json::Value::as_object)
+                .map(|m| {
+                    m.iter()
+                        .filter_map(|(id, v)| {
+                            serde_json::from_value::<PositionDto>(v.clone())
+                                .ok()
+                                .map(|p| (id.clone(), p))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        Self {
+            version: map
+                .get("version")
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|v| u32::try_from(v).ok())
+                .unwrap_or_default(),
+            positions: positions("positions"),
+            fullscreen_positions: positions("fullscreen_positions"),
+            hotkeys: map
+                .get("hotkeys")
+                .and_then(serde_json::Value::as_object)
+                .map(|m| {
+                    m.iter()
+                        .filter_map(|(k, v)| v.as_str().map(|t| (k.clone(), t.to_string())))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        }
+    }
+
     fn from_settings(s: &Settings) -> Self {
         Self {
             version: FORMAT_VERSION,
@@ -378,6 +418,34 @@ mod tests {
         let loaded = store.load();
         assert_eq!(loaded.settings, sample());
         assert_eq!(loaded.source, LoadSource::Backup { kept_as: None });
+    }
+
+    /// 한 항목만 형식이 틀리면 그 항목만 버리고 나머지 위치·단축키는 그대로 읽는다 (백업·기본값으로 가지 않는다).
+    #[test]
+    fn one_bad_field_keeps_the_rest() {
+        let dir = TempDir::new("bad-field");
+        fs::write(
+            dir.file(),
+            r#"{"version":"x","positions":{"a":{"corner":"top_left","x":1,"y":2},"b":{"corner":"top_left","x":"?","y":2},"c":[1]},
+               "fullscreen_positions":7,"hotkeys":{"toggle_click_through":5}}"#,
+        )
+        .unwrap();
+        let loaded = JsonSettingsFile::new(dir.file()).load();
+        assert!(matches!(loaded.source, LoadSource::Primary));
+        assert_eq!(loaded.settings.positions.len(), 1);
+        assert_eq!(
+            loaded.settings.positions.get("a"),
+            Some(&RelativePosition::new(GameCorner::TopLeft, 1, 2))
+        );
+        assert!(loaded.settings.fullscreen_positions.is_empty());
+        // 잘못된 단축키 값은 기본값으로 채운다.
+        assert_eq!(loaded.settings.hotkeys, Settings::default().hotkeys);
+        // 최상위가 객체가 아니면 깨진 파일로 본다.
+        fs::write(dir.file(), "[1,2]").unwrap();
+        assert!(matches!(
+            JsonSettingsFile::new(dir.file()).load().source,
+            LoadSource::DefaultsAfterCorruption { .. }
+        ));
     }
 
     #[test]

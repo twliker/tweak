@@ -359,6 +359,67 @@ mod tests {
     use super::*;
     use tw_core::launcher::MENUS;
 
+    /// 메뉴를 누를 때 남기는 사용 통계 이름이 기존 앱의 이름(IPC `toggle-*`·트레이 동작에서 온 이름)과 같다.
+    #[test]
+    fn menu_analytics_names_match_old_app() {
+        // 기존 `ipcHandlers.ts`의 toggleHandlers 이름(`-` → `_`)과 직접 보내는 이름
+        const OLD: &[&str] = &[
+            "toggle_abbreviation",
+            "toggle_alarm_history",
+            "toggle_boss_settings",
+            "toggle_buff_timer",
+            "toggle_buffs",
+            "toggle_chat_overlay",
+            "toggle_click_through",
+            "toggle_coefficient_calculator",
+            "toggle_contents_checker",
+            "toggle_custom_alert",
+            "toggle_diary",
+            "toggle_discord_alarm",
+            "toggle_dock",
+            "toggle_equipment_dic",
+            "toggle_equipment_simulator",
+            "toggle_eta_ranking",
+            "toggle_evolution_calculator",
+            "toggle_focused_chat",
+            "toggle_gallery",
+            "toggle_hunting_exp_calculator",
+            "toggle_hunting_path_simulator",
+            "toggle_lumina_corridor",
+            "toggle_magic_stone_calculator",
+            "toggle_master_mute",
+            "toggle_overlay",
+            "toggle_pinned_note",
+            "toggle_profiles",
+            "toggle_qte_challenge",
+            "toggle_relic_calculator",
+            "toggle_scam_detector",
+            "toggle_shout_history",
+            "toggle_sidebar",
+            "toggle_siena_aura",
+            "toggle_stopwatch",
+            "toggle_sword_enhance",
+            "toggle_thesis_core_calculator",
+            "toggle_trade",
+            "toggle_uniform_color",
+            "toggle_update_notice",
+            "toggle_welcome_guide",
+            "toggle_word_alarm",
+            "toggle_xp_hud",
+            "go_home",
+        ];
+        for menu in MENUS {
+            let command = match menu_target(menu.action) {
+                Target::Feature(id) => Command::ToggleFeature(id),
+                Target::Command(c) => c,
+                Target::Pending => continue,
+            };
+            let name = command.analytics_name().expect("메뉴는 이름을 남긴다");
+            let name = tw_core::analytics::normalize_event_name(&name);
+            assert!(OLD.contains(&name.as_str()), "{} → {name}", menu.id);
+        }
+    }
+
     #[test]
     fn flyout_and_sidebar_state() {
         let mut b = LauncherBoard::default();

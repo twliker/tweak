@@ -426,10 +426,22 @@ fn effects(d: &Display) -> Div {
             d.stat_change.clone(),
         ))
         .child(div().w(px(1.)).h(px(16.)).bg(rgb(tw::SLATE_800)))
+        // 기존 `#effect-set-change`만 넘치면 "…"로 자른다.
         .child(
-            part("layers", "6세트 효과:", "effect-set", d.set_change.clone())
+            div()
+                .flex()
                 .flex_1()
-                .min_w_0(),
+                .min_w_0()
+                .items_center()
+                .gap(px(8.))
+                .child(icon("layers", 16., tw::CYAN_400))
+                .child(div().flex_none().child(caption("6세트 효과:")))
+                .child(div().min_w_0().truncate().child(value(
+                    "effect-set",
+                    d.set_change.clone(),
+                    tw::SLATE_100,
+                    12.,
+                ))),
         )
 }
 
@@ -615,9 +627,12 @@ fn details(d: &Display) -> Div {
                 })
                 .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_400))
+                // 기존 `.detail-row`: 고정 칸은 줄지 않고(shrink-0), 넘치는 글은 "…"로 자른다(truncate).
                 .child(
                     div()
                         .w(px(160.))
+                        .flex_none()
+                        .truncate()
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_200))
                         .child(r.label.clone()),
@@ -625,23 +640,40 @@ fn details(d: &Display) -> Div {
                 .child(
                     div()
                         .w(px(64.))
+                        .flex_none()
                         .text_right()
+                        .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::CYAN_400))
                         .child(r.rate.clone()),
                 )
                 .child(
                     div()
                         .w(px(112.))
+                        .flex_none()
+                        .truncate()
                         .text_right()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::MEDIUM)
                         .child(r.material_unit.clone()),
                 )
-                .child(div().w(px(96.)).text_right().child(r.cost_unit.clone()))
+                .child(
+                    div()
+                        .w(px(96.))
+                        .flex_none()
+                        .truncate()
+                        .text_right()
+                        .text_size(px(11.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(r.cost_unit.clone()),
+                )
                 .child(
                     div()
                         .flex_1()
+                        .min_w_0()
+                        .truncate()
                         .text_right()
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(tw::CYAN_400))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::CYAN_300))
                         .child(r.expect.clone()),
                 )
                 .test_support(),

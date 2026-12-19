@@ -471,8 +471,11 @@ fn result_card(label: &'static str, id: &'static str, value: String, color: u32)
         .border_color(alpha(tw::WHITE, 0.065))
         .child(note(label))
         .child(
+            // 기존 `.result-value`: 위 5px, 넘치면 "…"로 자른다.
             div()
                 .id(id)
+                .mt(px(5.))
+                .truncate()
                 .text_size(px(15.))
                 .font_family(MONO)
                 .font_weight(FontWeight::BLACK)

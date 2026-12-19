@@ -48,7 +48,9 @@ fn header(view: &BuffTimerView, cx: &mut Cx) -> WindowHeader {
             "게임 오버레이 위치 및 표시 설정으로 이동",
         )
         .key_click()
-        .on_click(|_, _, cx| crate::features::settings::open_hud_position(cx))
+        .on_click(|_, _, cx| {
+            crate::features::settings::open_hud_position("display:game-overlay", cx)
+        })
         .test_support(),
     )
     .action(

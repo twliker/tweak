@@ -243,19 +243,28 @@ pub struct SettingsView {
 
 /// 환경 설정을 열고 Google 동기화를 보인다 (실행 창·숙제 창의 동기화 표시, 다시 로그인 알림).
 pub fn open_cloud_sync(cx: &mut App) {
-    open_section(CLOUD_SECTION, cx);
+    open_section(CLOUD_SECTION, "data:google-sync", cx);
 }
 
 /// 환경 설정을 열고 소리 묶음을 보인다 (숙제 창의 소리 설정 단추).
 pub fn open_sounds(cx: &mut App) {
-    open_section(SOUND_SECTION, cx);
+    open_section(SOUND_SECTION, "sound", cx);
 }
 
-/// 환경 설정을 열고 그 쪽(`pages`의 ID)을 보인다.
-pub fn open_page(page: &'static str, cx: &mut App) {
+/// 다른 창에서 환경 설정의 한 탭을 열었다 (기존 `toggle-settings`에 `tabId`를 준 경우: `toggle_settings_<tabId>`).
+/// `tab`은 기존 앱의 탭 이름이다.
+fn track_tab(tab: &'static str, cx: &mut App) {
+    let mut params = serde_json::Map::new();
+    params.insert("tabId".into(), tab.into());
+    crate::analytics::track(&format!("toggle_settings_{tab}"), params, cx);
+}
+
+/// 환경 설정을 열고 그 쪽(`pages`의 ID)을 보인다. `tab`은 사용 통계에 남길 기존 탭 이름.
+pub fn open_page(page: &'static str, tab: &'static str, cx: &mut App) {
     let Some(place) = pages::find(page) else {
         return;
     };
+    track_tab(tab, cx);
     cx.defer(move |cx| {
         let result = crate::window_registry::WindowRegistry::open_with::<SettingsView>(
             ID,
@@ -270,12 +279,13 @@ pub fn open_page(page: &'static str, cx: &mut App) {
 
 /// 환경 설정의 HUD 위치 쪽을 연다. 기존 `toggleSettings('display:game-overlay')`·`('hud-position')`는
 /// 모두 이 쪽(`SETTINGS_ROUTE_ALIASES`의 `'display:game-overlay': 'hud-position'`)으로 갔다.
-pub fn open_hud_position(cx: &mut App) {
-    open_page("hud-position", cx);
+pub fn open_hud_position(tab: &'static str, cx: &mut App) {
+    open_page("hud-position", tab, cx);
 }
 
-/// 환경 설정을 열고 그 조각이 있는 쪽을 보인다.
-pub fn open_section(section: &'static str, cx: &mut App) {
+/// 환경 설정을 열고 그 조각이 있는 쪽을 보인다. `tab`은 사용 통계에 남길 기존 탭 이름.
+pub fn open_section(section: &'static str, tab: &'static str, cx: &mut App) {
+    track_tab(tab, cx);
     // 부른 화면을 그리는 중일 수 있어 지금 일이 끝난 다음에 연다.
     cx.defer(move |cx| {
         let result = crate::window_registry::WindowRegistry::open_with::<SettingsView>(

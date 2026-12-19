@@ -151,7 +151,7 @@ pub fn is_ok(cx: &App) -> bool {
 
 /// 환경 설정의 채팅 로그 탭을 연다.
 pub fn open_settings(cx: &mut App) {
-    settings::open_section(settings::LOG_FOLDER_SECTION, cx);
+    settings::open_section(settings::LOG_FOLDER_SECTION, "chatlog", cx);
 }
 
 /// 경고 띠

@@ -132,7 +132,11 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                         .child("게임 종료 중 알림은 공통 설정에서 관리")
                         .key_click()
                         .on_click(cx.listener(|_, _, _, cx| {
-                            crate::features::settings::open_section("공통 알림 정책 및 소리", cx)
+                            crate::features::settings::open_section(
+                                "공통 알림 정책 및 소리",
+                                "alarm-policy",
+                                cx,
+                            )
                         }))
                         .test_support(),
                 ),

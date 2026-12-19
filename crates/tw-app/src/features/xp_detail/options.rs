@@ -42,7 +42,7 @@ const MINIMUM: [(i64, &str); 7] = [
 ];
 
 pub fn open_overlay_settings(cx: &mut App) {
-    settings::open_hud_position(cx);
+    settings::open_hud_position("display:game-overlay", cx);
 }
 
 /// 원본 묶음 (`.settings-section`)
