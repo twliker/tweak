@@ -332,6 +332,7 @@ fn profile_list(
             button("btn-new", "+ 추가", false)
                 .when(disabled, |d| d.opacity(0.5))
                 .key_click()
+                .track_focus(&view.new_focus)
                 .on_click(cx.listener(|this, _, window, cx| this.open_editor(None, window, cx)))
                 .test_support(),
         );
@@ -637,7 +638,9 @@ fn editor(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx
             .font_weight(FontWeight::BOLD)
             .child(text)
     };
-    let mut servers = Select::new("server").placeholder("서버를 선택하세요");
+    let mut servers = Select::new("server")
+        .placeholder("서버를 선택하세요")
+        .track(&view.server_focus);
     for (code, id) in [(7, "server-7"), (16, "server-16")] {
         servers = servers.option(
             id,

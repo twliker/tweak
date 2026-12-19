@@ -34,6 +34,7 @@ pub struct Select {
     compact: bool,
     fill: Option<u32>,
     skin: Option<Skin>,
+    focus: Option<FocusHandle>,
 }
 
 /// 창마다 다른 닫힌 칸 모양 (기본 모양 위에 덧칠한다). 두 번째 값은 펼쳤는지.
@@ -61,7 +62,14 @@ impl Select {
             compact: false,
             fill: None,
             skin: None,
+            focus: None,
         }
+    }
+
+    /// 창이 초점을 직접 옮길 수 있게 바깥 초점 핸들을 쓴다 (Tab 자리가 되도록 `tab_stop(true)`로 만든다).
+    pub fn track(mut self, focus: &FocusHandle) -> Self {
+        self.focus = Some(focus.clone());
+        self
     }
 
     /// 선택지 하나. `on`이 참인 첫 선택지가 닫힌 칸에 보인다.
@@ -174,6 +182,13 @@ impl RenderOnce for Select {
                 scroll: ScrollHandle::new(),
             },
         );
+        if let Some(outer) = self.focus.clone() {
+            state.update(cx, |s, _| {
+                if s.focus != outer {
+                    s.focus = outer;
+                }
+            });
+        }
         #[cfg(test)]
         for (i, item) in self.items.iter().enumerate() {
             super::testing::register(&self.id, i, &item.id);

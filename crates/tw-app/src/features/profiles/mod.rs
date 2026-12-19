@@ -130,6 +130,10 @@ pub struct ProfilesView {
     pub reveal: Rc<std::cell::RefCell<Option<String>>>,
     /// 방향키를 받는 곳
     pub keys: FocusHandle,
+    /// 서버 고르기 칸 (기존: 서버가 없으면 이 칸에 초점)
+    pub server_focus: FocusHandle,
+    /// [+ 추가] 단추 (기존: 편집을 닫으면 `new-profile`에 초점)
+    pub new_focus: FocusHandle,
     pub page: usize,
     /// 카드마다 고른 배정 프로필
     pub targets: HashMap<String, String>,
@@ -219,6 +223,8 @@ impl ProfilesView {
             body_scroll: ScrollHandle::new(),
             reveal: Rc::default(),
             keys: cx.focus_handle(),
+            server_focus: cx.focus_handle().tab_stop(true),
+            new_focus: cx.focus_handle().tab_stop(true),
             page: 0,
             targets: HashMap::new(),
             expanded: HashSet::new(),
@@ -392,6 +398,8 @@ impl ProfilesView {
         self.editor_open = false;
         let id = self.first_id();
         self.edit(id, window, cx);
+        // 기존 `element('new-profile').focus()`
+        self.new_focus.focus(window, cx);
     }
 
     pub fn use_profile(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
@@ -409,9 +417,11 @@ impl ProfilesView {
         self.edit(Some(id.clone()), window, cx);
         if !model::usable(&p) {
             self.editor_open = true;
-            // 기존: 이름이 비었으면 이름 칸에 초점 (서버는 고르기 칸이라 둔다)
+            // 기존 `(!name ? name : server).focus()`
             if p.name.trim().is_empty() {
                 self.name.update(cx, |s, cx| s.focus(window, cx));
+            } else {
+                self.server_focus.focus(window, cx);
             }
             self.status = Some((
                 "프로필 이름과 서버를 저장한 뒤 사용해 주세요.".into(),

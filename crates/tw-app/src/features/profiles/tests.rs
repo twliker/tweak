@@ -804,3 +804,39 @@ fn editor_sits_beside_the_list_when_wide(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+/// 기존: 이름은 있고 서버가 없으면 서버 칸에, 편집을 닫으면 [+ 추가]에 초점을 둔다.
+#[gpui_kit::test]
+fn focus_moves_to_server_and_new_button(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    fake.state
+        .borrow_mut()
+        .profiles
+        .push(entry("p3", "서버없음", None));
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        view.update(cx, |v, cx| v.use_profile("p3".into(), window, cx));
+        window.render_frame(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        assert!(view.read(cx).server_focus.is_focused(window));
+        window.render_frame(cx);
+        // 서버 칸에서 Space로 고르기가 열린다 (단추 자리와 같다)
+        window.dispatch_keystroke(gpui_kit::Keystroke::parse("space").unwrap(), cx);
+        window.render_frame(cx);
+        assert!(window.try_find("server-7").is_some());
+    })
+    .unwrap();
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| v.close_editor(window, cx));
+        window.render_frame(cx);
+    })
+    .unwrap();
+    cx.update_window(handle.into(), |_, window, cx| {
+        assert!(view.read(cx).new_focus.is_focused(window));
+    })
+    .unwrap();
+}
