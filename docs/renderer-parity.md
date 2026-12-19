@@ -133,3 +133,4 @@
 | 마우스 투과 단축키 뒤 게임 초점 | — | ✅ 고침 | 기존 단축키 `toggleClickThrough`는 투과를 켜면 50ms 뒤 게임 창에 초점을 준다. 사이드바·Dock 단추는 그대로(초점 안 줌) |
 | 채팅 로그 폴더 자동 찾기 | — | ✅ 고침 | 기존 `findChatLogPath`처럼 켤 때 폴더 설정이 비어 있으면 실행 중인 게임 → 설치 정보(`HKLM\…\WOW6432Node\…\Uninstall\TalesWeaver` `InstallLocation`) → 문서 폴더(`User Shell Folders` `Personal`·홈 `Documents`·OneDrive)의 `Talesweaver\ChatLog` 순으로 찾아 저장한다(읽기만 함). 전에는 기본 설치 위치만 봤다 |
 | 설정 파일 손상 경고 | — | ✅ 고침 | 기존 `consumeLoadWarning`처럼 실행 창을 연 뒤 "일부 설정을 별도 보관했습니다" 물음 창으로 알린다(기기 설정 손상·읽기 실패, 앱 설정 백업 복구). 전에는 설정 창 안 문구로만 보였다 |
+| 등록 아이템 획득 데스크톱 알림 묶기 | — | ✅ 고침 | 기존 `lootBatches`처럼 같은 아이템을 처음 얻은 때부터 750ms 동안 더해 "이름 × 개수"(세 자리 쉼표) 알림 하나로 띄운다. 개수가 양의 정수가 아니면 받은 문구를 바로. 전에는 얻을 때마다 따로 띄웠다 (`tw_core::loot_notice`) |

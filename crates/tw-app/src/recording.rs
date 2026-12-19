@@ -218,8 +218,10 @@ struct UiQueue {
     last_event: RefCell<Option<String>>,
     /// 기록 소비자가 낸 기믹 알림 (팔색조 언덕 SS 5회차)
     alerts: RefCell<Vec<Alert>>,
-    /// 데스크톱으로 알릴 등록 아이템 획득 문구
-    loot: RefCell<Vec<String>>,
+    /// 데스크톱으로 알릴 등록 아이템 획득 (750ms 동안 같은 아이템을 묶는다)
+    loot: RefCell<tw_core::loot_notice::LootNotices>,
+    /// 묶지 않고 바로 띄울 획득 문구
+    loot_now: RefCell<Vec<String>>,
     /// 채팅 창에 넘길 파서 이벤트와 같은 원본 줄의 첫 알림인지
     chat: RefCell<Vec<(ChatEvent, bool)>>,
     /// 시작 때 채팅 이력을 채울 오늘 로그
@@ -251,8 +253,15 @@ impl HudSink for Sink {
 
 struct Notifier(Rc<UiQueue>);
 impl RecordNotifier for Notifier {
-    fn loot(&self, message: &str, _: &str, _: f64) {
-        self.0.loot.borrow_mut().push(message.to_string());
+    fn loot(&self, message: &str, item: &str, count: f64) {
+        if let Some(text) = self
+            .0
+            .loot
+            .borrow_mut()
+            .push(message, item, count, now_ms())
+        {
+            self.0.loot_now.borrow_mut().push(text);
+        }
     }
     fn pitta(&self) {
         self.0.alerts.borrow_mut().push(Alert::Pitta);
@@ -1255,11 +1264,11 @@ pub fn chat_tick(cx: &mut App) {
         let mut shouts = 0usize;
         let (word_hits, word_changed) = watch_words(engine, &events, now);
         let discord_hits = watch_discord(&engine.discord_rules, &events);
+        let mut loot = ui.loot_now.take();
+        loot.extend(ui.loot.borrow_mut().due(now));
         desktop.extend(
-            ui.loot
-                .take()
-                .into_iter()
-                .map(|message| ("아이템 획득 알림".to_string(), message)),
+            loot.into_iter()
+                .map(|message| (tw_core::loot_notice::TITLE.to_string(), message)),
         );
         desktop.extend(watch_shouts(&engine.shout_keywords, &events));
         for (event, first) in &events {

@@ -40,6 +40,7 @@ mod launcher_catalog;
 pub mod local_time;
 pub mod loot;
 pub mod loot_keywords;
+pub mod loot_notice;
 pub mod loot_record;
 pub mod mechanic_alert;
 pub mod minute_clock;
