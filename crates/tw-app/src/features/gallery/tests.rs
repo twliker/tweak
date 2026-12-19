@@ -305,11 +305,18 @@ fn watches_posts_and_counts_comments(cx: &mut TestAppContext) {
     type_into(
         cx,
         h,
-        input,
+        input.clone(),
         "https://gall.dcinside.com/mini/board/view/?id=talesweaver&no=55&page=1",
     );
     click(cx, h, "add-watch");
     assert!(has(cx, h, ("watched", 55usize)));
+    // 다 넣으면 칸을 비우고 칸으로 돌아간다 (기존 `finally { input.focus() }`)
+    cx.update_window(h, |_, window, cx| {
+        use gpui_kit::Focusable as _;
+        assert!(input.read(cx).value().is_empty());
+        assert!(input.read(cx).focus_handle(cx).is_focused(window));
+    })
+    .unwrap();
     assert_eq!(
         device(cx, WATCHED_KEY).unwrap()["55"]["commentCount"],
         json!(3)

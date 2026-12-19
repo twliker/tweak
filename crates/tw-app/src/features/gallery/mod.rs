@@ -205,8 +205,11 @@ impl GalleryView {
             job.await;
             let _ = this.update_in(cx, |this, window, cx| {
                 this.adding = false;
-                this.watch_input
-                    .update(cx, |s, cx| s.set_value("", window, cx));
+                // 기존 `finally { input.focus() }`: 이어서 다른 글을 넣을 수 있게 칸으로 돌아간다.
+                this.watch_input.update(cx, |s, cx| {
+                    s.set_value("", window, cx);
+                    s.focus(window, cx);
+                });
                 cx.notify();
             });
         })

@@ -41,7 +41,19 @@ fn add_button(id: &'static str, busy: bool) -> Stateful<Div> {
         .font_weight(FontWeight::BLACK)
         .text_color(rgb(tw::WHITE))
         .when(busy, |d| d.opacity(0.5))
-        .child(if busy { "..." } else { "추가" })
+        // 기존 `addWatch`: 추가 중에는 글 대신 도는 loader-2 (14px)
+        .map(|d| {
+            if busy {
+                d.child(crate::widgets::spin_icon(
+                    "add-watch-spin",
+                    "loader-circle",
+                    14.,
+                    tw::WHITE,
+                ))
+            } else {
+                d.child("추가")
+            }
+        })
 }
 
 fn section(name: &str, text: &'static str) -> Div {
