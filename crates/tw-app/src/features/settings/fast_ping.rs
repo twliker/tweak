@@ -3,6 +3,7 @@
 //! - 탭을 열면 상태를 읽는다. 적용·해제는 단추를 눌렀을 때만 하고, 하는 동안 단추를 막는다.
 //! - 관리자 권한이 아니면 바꿀 때 Windows가 권한을 묻는다고 알린다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::fast_ping as rules;
@@ -124,15 +125,18 @@ impl Render for FastPingCard {
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::WHITE))
                 .child("최적화 해제")
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.set(false, cx))),
             Some(_) if !self.working => button("fast-ping-action", "최적화 적용", true)
                 .px(px(24.))
                 .py(px(10.))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.set(true, cx))),
             Some(_) | None if self.working => {
                 button("fast-ping-action", "확인 중", false).opacity(0.5)
             }
             _ => button("fast-ping-action", "다시 확인", false)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
         };
         card()
@@ -222,7 +226,7 @@ impl Render for FastPingCard {
                         .text_color(rgb(tw::SLATE_500))
                         .hover(|s| s.text_color(rgb(tw::BLUE_400)))
                         .child("정보 출처: 파덕의 IT 블로그 (네이글 알고리즘 최적화)")
-                        .on_click(|_, _, cx| {
+                        .key_click().on_click(|_, _, cx| {
                             let _ = crate::links::open_link(rules::SOURCE_URL, cx);
                         })
                         .test_support(),

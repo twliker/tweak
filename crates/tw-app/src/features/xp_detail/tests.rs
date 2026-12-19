@@ -136,18 +136,20 @@ fn options_tab_saves_and_shows_the_widget(cx: &mut TestAppContext) {
         );
     }
     // 기존: 휴식 자동 감지·경험치 감소 감지를 끄면 딸린 칸은 바꿀 수 없다.
-    cx.update_window(handle.into(), |_, window, cx| {
-        for id in [
-            "toggle-xpAutoPauseEnabled",
-            "xpAutoPauseSeconds-120",
-            "toggle-xpEfficiencyAlertEnabled",
-            "xpEfficiencyDropPercent-30",
-        ] {
+    // 실제 창처럼 누를 때마다 미룬 일(초점 되돌리기)을 마친다.
+    for id in [
+        "toggle-xpAutoPauseEnabled",
+        "xpAutoPauseSeconds-120",
+        "toggle-xpEfficiencyAlertEnabled",
+        "xpEfficiencyDropPercent-30",
+    ] {
+        cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
             crate::widgets::testing::click(window, SharedString::from(id), cx);
-        }
-    })
-    .unwrap();
+        })
+        .unwrap();
+        cx.run_until_parked();
+    }
     {
         let p = s.fake.profile.borrow();
         let v = &p.as_ref().unwrap().values;

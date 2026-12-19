@@ -1,5 +1,6 @@
 //! 진화 재료 비용 계산기 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -96,6 +97,7 @@ fn selector(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
         let option = id.to_string();
         options = options.child(
             chip(sid("option", id), label, selected == id, narrow)
+                .key_click()
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.select_option(&option, window, cx)),
                 )
@@ -253,6 +255,7 @@ fn materials(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
                                     .text_color(rgb(tw::PURPLE_400))
                                     .child(check_mark(elso, 13., tw::PURPLE_500))
                                     .child("엘소 구입 (개당 23,000)")
+                                    .key_click()
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.set_elso(!elso, window, cx)
                                     }))
@@ -319,6 +322,7 @@ fn materials(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
                         .text_color(rgb(tw::SLATE_400))
                         .hover(|s| s.text_color(rgb(tw::WHITE)))
                         .child("단가 초기화")
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.ask(Confirm::ResetPrices, cx)))
                         .test_support(),
                 ),
@@ -668,6 +672,7 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
                 base == b,
                 (b == BaseType::FakeArmament).then_some("가짜 달여왕 군단의 무구"),
             )
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.set_base_type(b, cx)))
             .test_support(),
         );
@@ -691,6 +696,7 @@ fn eclipse(view: &EvolutionView, cx: &mut Cx) -> impl IntoElement + use<> {
                 view.seal_method == m,
                 Some("가짜 달여왕 군단의 인장"),
             )
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.set_seal_method(m, cx)))
             .test_support(),
         );
@@ -978,6 +984,7 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                 .when(view.editing.is_some(), |d| {
                     d.child(
                         button("cancel-edit", "수정 취소", false)
+                            .key_click()
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.cancel_editing(window, cx)),
                             )
@@ -1001,6 +1008,7 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                         } else {
                             "계산 이력 저장"
                         })
+                        .key_click()
                         .on_click(cx.listener(|this, _, window, cx| this.save_history(window, cx)))
                         .test_support(),
                 ),
@@ -1222,6 +1230,7 @@ fn history(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
                                 .gap(px(5.))
                                 .child(
                                     small_button(sid("edit", &r.id), "수정")
+                                        .key_click()
                                         .on_click(cx.listener(move |this, _, window, cx| {
                                             this.edit_history(&edit_id, window, cx)
                                         }))
@@ -1229,6 +1238,7 @@ fn history(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
                                 )
                                 .child(
                                     small_button(sid("delete", &r.id), "삭제")
+                                        .key_click()
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.ask(Confirm::DeleteHistory(delete_id.clone()), cx)
                                         }))
@@ -1297,11 +1307,13 @@ fn dialog(view: &EvolutionView, cx: &mut Cx) -> Option<impl IntoElement + use<>>
                             .gap(px(6.))
                             .child(
                                 button("dialog-cancel", "취소", false)
+                                    .key_click()
                                     .on_click(cx.listener(|this, _, _, cx| this.confirm_cancel(cx)))
                                     .test_support(),
                             )
                             .child(
                                 button("dialog-ok", "확인", true)
+                                    .key_click()
                                     .on_click(cx.listener(|this, _, window, cx| {
                                         this.confirm_ok(window, cx)
                                     }))

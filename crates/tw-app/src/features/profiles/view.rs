@@ -1,5 +1,6 @@
 //! 프로필 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -227,7 +228,7 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
                 ))
                 .child(
                     button("btn-import", "TW-Overlay 데이터 가져오기", false)
-                        .on_click(cx.listener(|_, _, _, cx| {
+                        .key_click().on_click(cx.listener(|_, _, _, cx| {
                             crate::commands::run(
                                 crate::commands::Command::OpenFeature(
                                     crate::features::import_wizard::ID,
@@ -264,6 +265,7 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
         .when(view.load_failed, |d| {
             d.child(
                 button("retry-load", "다시 불러오기", false)
+                    .key_click()
                     .on_click(cx.listener(|this, _, window, cx| this.load(window, cx)))
                     .test_support(),
             )
@@ -321,6 +323,7 @@ fn profile_list(
                     order,
                 )
                 .when(disabled, |d| d.opacity(0.5))
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_order(cx)))
                 .test_support(),
             )
@@ -328,6 +331,7 @@ fn profile_list(
         .child(
             button("btn-new", "+ 추가", false)
                 .when(disabled, |d| d.opacity(0.5))
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.open_editor(None, window, cx)))
                 .test_support(),
         );
@@ -509,7 +513,8 @@ fn profile_row(
                     "아래로 이동"
                 })
                 .when(!edge, |d| {
-                    d.on_click(cx.listener(move |this, _, _, cx| this.move_profile(&id, up, cx)))
+                    d.key_click()
+                        .on_click(cx.listener(move |this, _, _, cx| this.move_profile(&id, up, cx)))
                 })
                 .test_support(),
             );
@@ -521,6 +526,7 @@ fn profile_row(
                 button(SharedString::from(format!("use-{}", p.id)), "사용", true)
                     .when(split, |d| d.flex_1().justify_center())
                     .when(disabled, |d| d.opacity(0.5))
+                    .key_click()
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.use_profile(use_id.clone(), window, cx)
                     }))
@@ -530,6 +536,7 @@ fn profile_row(
                 button(SharedString::from(format!("edit-{}", p.id)), "수정", false)
                     .when(split, |d| d.flex_1().justify_center())
                     .when(disabled, |d| d.opacity(0.5))
+                    .key_click()
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.open_editor(Some(edit_id.clone()), window, cx)
                     }))
@@ -655,6 +662,7 @@ fn editor(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx
                 ))
                 .child(
                     button("editor-close", "편집 닫기", false)
+                        .key_click()
                         .on_click(cx.listener(|this, _, window, cx| this.close_editor(window, cx)))
                         .test_support(),
                 ),
@@ -668,6 +676,7 @@ fn editor(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx
     if new {
         let mut copies = div().flex().flex_col().gap(px(4.)).child(
             button("copy-none", "기본 설정으로 시작", view.copy_from.is_none())
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.set_copy(None, cx)))
                 .test_support(),
         );
@@ -679,6 +688,7 @@ fn editor(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx
                     model::profile_label(p),
                     view.copy_from.as_deref() == Some(p.id.as_str()),
                 )
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.set_copy(Some(id.clone()), cx)))
                 .test_support(),
             );
@@ -695,12 +705,14 @@ fn editor(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx
                 .child(
                     button("save-use", "저장하고 사용", true)
                         .when(disabled, |d| d.opacity(0.5))
+                        .key_click()
                         .on_click(cx.listener(|this, _, window, cx| this.save(true, window, cx)))
                         .test_support(),
                 )
                 .child(
                     button("save", "저장", false)
                         .when(disabled, |d| d.opacity(0.5))
+                        .key_click()
                         .on_click(cx.listener(|this, _, window, cx| this.save(false, window, cx)))
                         .test_support(),
                 ),
@@ -710,6 +722,7 @@ fn editor(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx
                 button("delete", "프로필 삭제", false)
                     .text_color(rgb(tw::RED_400))
                     .when(disabled, |d| d.opacity(0.5))
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.ask_delete(cx)))
                     .test_support(),
             )
@@ -741,6 +754,7 @@ fn pending_section(
                 .child(
                     button("page-prev", "이전", false)
                         .when(view.page == 0, |d| d.opacity(0.4))
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.change_page(-1, cx)))
                         .test_support(),
                 )
@@ -754,6 +768,7 @@ fn pending_section(
                 .child(
                     button("page-next", "다음", false)
                         .when(view.page + 1 >= pages, |d| d.opacity(0.4))
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.change_page(1, cx)))
                         .test_support(),
                 ),
@@ -906,6 +921,7 @@ fn pending_card(
                     false,
                 )
                 .when(disabled, |d| d.opacity(0.5))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.start_release(id.clone(), cx)))
                 .test_support(),
             );
@@ -924,6 +940,7 @@ fn pending_card(
                         chosen.as_deref() == Some(p.id.as_str()),
                     )
                     .text_size(px(12.))
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_target(sid2.clone(), pid.clone(), cx)
                     }))
@@ -936,7 +953,7 @@ fn pending_card(
                 button(SharedString::from(format!("assign-{sid}")), "배정", true)
                     .when(!ready, |d| d.opacity(0.5))
                     .when(ready, |d| {
-                        d.on_click(
+                        d.key_click().on_click(
                             cx.listener(move |this, _, _, cx| this.start_assign(id.clone(), cx)),
                         )
                     })
@@ -953,7 +970,8 @@ fn pending_card(
         )
         .when(disabled || details.is_none(), |d| d.opacity(0.5))
         .when(details.is_some(), |d| {
-            d.on_click(cx.listener(move |this, _, _, cx| this.start_ignore(id.clone(), cx)))
+            d.key_click()
+                .on_click(cx.listener(move |this, _, _, cx| this.start_ignore(id.clone(), cx)))
         })
         .test_support(),
     );
@@ -964,6 +982,7 @@ fn pending_card(
                 "다시 확인",
                 false,
             )
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
             .test_support(),
         );
@@ -999,6 +1018,7 @@ fn disclosure(id: String, label: String, open: bool, key: String, cx: &mut Cx) -
         .cursor_pointer()
         .child(if open { "▾" } else { "▸" })
         .child(label)
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| this.toggle_expanded(key.clone(), cx)))
         .test_support()
 }
@@ -1047,11 +1067,13 @@ fn confirm(dialog: Dialog, cx: &mut Cx) -> impl IntoElement {
                         .gap(px(8.))
                         .child(
                             button("dialog-cancel", "취소", false)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.dialog_cancel(cx)))
                                 .test_support(),
                         )
                         .child(
                             button("dialog-ok", dialog.accept, true)
+                                .key_click()
                                 .on_click(
                                     cx.listener(|this, _, window, cx| this.dialog_ok(window, cx)),
                                 )

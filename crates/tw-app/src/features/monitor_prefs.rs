@@ -4,6 +4,7 @@
 //! - 머리의 설정 단추·안내 띠의 "설정"·(거래) 서버 이름을 누르면 연다. 닫기·Esc로 닫으면 초안을 버린다.
 //! - 키워드 칸에서 Enter·추가로 더하고 칩을 눌러 뺀다. 저장을 누르면 남은 입력도 더해 저장하고 닫는다.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -142,6 +143,7 @@ pub fn render<V: PrefsHost>(
             .cursor_pointer()
             .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
             .child(format!("{k} ×"))
+            .key_click()
             .on_click(cx.listener(move |this: &mut V, _, _, cx| {
                 if let Some(d) = this.prefs().draft.as_mut() {
                     d.remove(i);
@@ -187,6 +189,7 @@ pub fn render<V: PrefsHost>(
         )
         .child(
             button("add-keyword", "추가", false)
+                .key_click()
                 .on_click(
                     cx.listener(|this: &mut V, _, window, cx| add_from_input(this, window, cx)),
                 )
@@ -211,6 +214,7 @@ pub fn render<V: PrefsHost>(
                 .gap(px(12.))
                 .child(
                     button("prefs-close", "닫기", false)
+                        .key_click()
                         .on_click(cx.listener(|this: &mut V, _, _, cx| {
                             this.prefs().close();
                             cx.notify();
@@ -219,6 +223,7 @@ pub fn render<V: PrefsHost>(
                 )
                 .child(
                     button("prefs-save", "저장", true)
+                        .key_click()
                         .on_click(
                             cx.listener(|this: &mut V, _, window, cx| this.save_prefs(window, cx)),
                         )

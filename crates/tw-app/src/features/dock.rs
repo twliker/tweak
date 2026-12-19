@@ -7,6 +7,7 @@
 //! - 열린 창·켜진 기능은 칸 아래 점으로 보인다. Ctrl+Shift+D로 숨기기·보이기.
 //! - Dock은 눌러야 하므로 클릭 투과를 따르지 않는다. `WS_EX_NOACTIVATE`라서 눌러도 게임 포커스를 뺏지 않는다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::*;
 use tw_core::HudAnchor;
 use tw_core::launcher::{LauncherItem, LauncherMode};
@@ -87,6 +88,7 @@ impl DockView {
         let item = item.clone();
         dock_button(&look)
             .on_hover(hover)
+            .key_click()
             .on_click(move |_, _, cx| activate(&item, entity.clone(), cx))
             .test_support()
             .into_any_element()

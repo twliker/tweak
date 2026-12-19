@@ -16,6 +16,7 @@
 //! - 이전 채팅: 맨 위(5px 안)까지 올리면 오늘 로그에서 150개씩 더 읽어 앞에 붙이고, 보던 줄이 그 자리에 남는다.
 //!   창을 채우지 못하면 채울 때까지 더 읽는다(기존 `loadMoreHistory`). 검색 중이거나 끝까지 읽었으면 읽지 않는다.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -495,6 +496,7 @@ fn chat_row(
                     .when_some(copy, |el, name| {
                         el.cursor_pointer()
                             .hover(|s| s.opacity(0.85).underline())
+                            .key_click()
                             .on_click(move |_, _, cx| on_copy(name.clone(), cx))
                     })
                     .when(person, |el| {
@@ -539,6 +541,7 @@ fn chat_row(
                                 gpui_kit::component::tooltip::Tooltip::new(tip.clone())
                                     .build(window, cx)
                             })
+                            .key_click()
                             .on_click({
                                 let name = name.clone();
                                 move |_, _, cx| {
@@ -597,6 +600,7 @@ fn icon_action(
                 .text_color(rgb(if active { hover } else { 0x94a3b8 }))
                 .group_hover(group, move |s| s.text_color(rgb(hover))),
         )
+        .key_click()
         .on_click(move |_, _, cx| on_click(cx))
         .tooltip(move |window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
@@ -632,6 +636,7 @@ fn sub_button(
         .cursor_pointer()
         .hover(|s| s.text_color(rgb(0x34d399)))
         .child(label)
+        .key_click()
         .on_click(move |_, _, cx| on_click(cx))
         .tooltip(move |window, cx| {
             gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
@@ -681,6 +686,7 @@ fn tab_button(
         .hover(|s| s.text_color(rgb(0xf8fafc)))
         // 기존 `.tab-item { text-transform: uppercase }` (사용자 탭 이름 영문은 대문자로 보인다)
         .child(label.into().to_uppercase())
+        .key_click()
         .on_click(move |_, _, cx| on_click(cx))
         .test_support()
 }
@@ -890,6 +896,7 @@ impl Render for ChatOverlayView {
                                 .text_color(rgb(0x94a3b8))
                                 .group_hover("search-close", |s| s.text_color(rgb(0xf8fafc))),
                         )
+                        .key_click()
                         .on_click(cx.listener(|this, _, win, cx| this.close_search(win, cx)))
                         .tooltip(|window, cx| {
                             gpui_kit::component::tooltip::Tooltip::new("검색 닫기 (Esc)")
@@ -930,6 +937,7 @@ impl Render for ChatOverlayView {
                         .text_color(rgb(0x7dd3fc))
                         .hover(|s| s.text_color(rgb(0xffffff)))
                         .child("실시간 복귀")
+                        .key_click()
                         .on_click(cx.listener(|this, _, win, cx| this.close_search(win, cx)))
                         .test_support(),
                 )

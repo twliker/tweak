@@ -1,5 +1,6 @@
 //! 가져오기 마법사 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -192,6 +193,7 @@ fn choose(view: &ImportView, cx: &mut Cx) -> Div {
                 } else {
                     "설정만 있고 가져올 데이터가 없습니다.".into()
                 }))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.choose(i, cx)))
                 .test_support(),
         );
@@ -219,7 +221,7 @@ fn choose(view: &ImportView, cx: &mut Cx) -> Div {
             footer(
                     div().flex().gap(px(8.)).child(
                         button("recheck", "다시 확인", false)
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .key_click().on_click(cx.listener(|this, _, _, cx| {
                                 this.rescan();
                                 cx.notify();
                             }))
@@ -228,7 +230,7 @@ fn choose(view: &ImportView, cx: &mut Cx) -> Div {
                     .when(view.last_result.is_some(), |d| {
                         d.child(
                             button("show-result", "지난 결과 보기", false)
-                                .on_click(cx.listener(|this, _, _, cx| this.show_last_result(cx)))
+                                .key_click().on_click(cx.listener(|this, _, _, cx| this.show_last_result(cx)))
                                 .test_support(),
                         )
                     }),
@@ -239,7 +241,7 @@ fn choose(view: &ImportView, cx: &mut Cx) -> Div {
                         false,
                         chosen_ok && !view.old_running,
                     )
-                    .on_click(cx.listener(|this, _, _, cx| this.start(cx)))
+                    .key_click().on_click(cx.listener(|this, _, _, cx| this.start(cx)))
                     .test_support(),
             ),
         )
@@ -293,12 +295,14 @@ fn tool_values(view: &ImportView, what: ZipUse, cx: &mut Cx) -> Div {
                         true,
                         !view.renderer_busy,
                     )
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_zip(what, cx)))
                     .test_support(),
                 )
                 .when(chosen.is_some(), |d| {
                     d.child(
                         ui::button("drop-zip", None, "고르지 않기", true, true)
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.drop_zip(cx)))
                             .test_support(),
                     )
@@ -395,7 +399,7 @@ fn review(view: &ImportView, p: &Prepared, cx: &mut Cx) -> Div {
                             ui::BRAND,
                         ))
                         .child("백업한 뒤 TWeak 데이터를 바꾸는 데 동의합니다.")
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_replace(cx)))
+                        .key_click().on_click(cx.listener(|this, _, _, cx| this.toggle_replace(cx)))
                         .test_support(),
                 ),
         ),
@@ -409,6 +413,7 @@ fn review(view: &ImportView, p: &Prepared, cx: &mut Cx) -> Div {
     col.when_some(view.error.clone(), |d, e| d.child(alert("error", e, true)))
         .child(footer(
             button("cancel", "처음으로", false)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
                 .test_support(),
             div().when(p.decision != Decision::AlreadyImported, |d| {
@@ -420,6 +425,7 @@ fn review(view: &ImportView, p: &Prepared, cx: &mut Cx) -> Div {
                         false,
                         can_apply,
                     )
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.apply(cx)))
                     .test_support(),
                 )
@@ -445,10 +451,10 @@ fn queued(cx: &mut Cx) -> Div {
         )
         .child(footer(
             button("cancel-queue", "가져오기 취소", false)
-                .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+                .key_click().on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
                 .test_support(),
             ui::primary_button("restart", Some("refresh-cw"), "지금 다시 시작", false, true)
-                .on_click(cx.listener(|this, _, _, cx| this.restart(cx)))
+                .key_click().on_click(cx.listener(|this, _, _, cx| this.restart(cx)))
                 .test_support(),
         ))
 }
@@ -493,6 +499,7 @@ fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
                         true,
                         true,
                     )
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.plan_cleanup(cx)))
                     .test_support(),
                 );
@@ -514,6 +521,7 @@ fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
                                     true,
                                     true,
                                 )
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.ask(CleanupAction::Uninstall, cx)
                                 }))
@@ -537,6 +545,7 @@ fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
                                     true,
                                     true,
                                 )
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.ask(CleanupAction::StoreSettings, cx)
                                 }))
@@ -556,6 +565,7 @@ fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
                             .child(note(format!("TW-Overlay 자동 실행 등록 {n}개")))
                             .child(
                                 ui::button("cleanup-autorun", None, "자동 실행 정리", true, true)
+                                    .key_click()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.ask(CleanupAction::Autorun, cx)
                                     }))
@@ -575,6 +585,7 @@ fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
     .child(footer(
         div(),
         button("back-home", "처음으로", false)
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
             .test_support(),
     ))
@@ -639,11 +650,13 @@ fn confirm(action: CleanupAction, cx: &mut Cx) -> impl IntoElement {
                         .border_color(alpha(tw::WHITE, 0.08))
                         .child(
                             button("dialog-cancel", "취소", false)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.dialog_cancel(cx)))
                                 .test_support(),
                         )
                         .child(
                             button("dialog-ok", accept, true)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.dialog_ok(cx)))
                                 .test_support(),
                         ),

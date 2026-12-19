@@ -8,6 +8,7 @@
 //! - 앱을 켤 때 채팅 로그 폴더 설정이 비어 있으면 한 번 찾아서 저장한다([`auto_find_on_start`], 기존 `findChatLogPath`).
 //!   레지스트리와 프로세스 경로는 읽기만 한다.
 
+use crate::widgets::KeyClick as _;
 use std::path::Path;
 
 use gpui_kit::*;
@@ -205,6 +206,7 @@ fn banner_with(text: &'static str, background: Rgba) -> impl IntoElement {
                 .text_color(rgb(tw::AMBER_300))
                 .font_weight(FontWeight::BOLD)
                 .cursor_pointer()
+                .key_click()
                 .on_click(|_, _, cx| open_settings(cx))
                 .child("설정으로 이동")
                 .test_support(),

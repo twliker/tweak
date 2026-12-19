@@ -7,6 +7,7 @@
 //! - 칩을 누르면 실행하고 창을 닫는다. 아직 옮기지 않은 메뉴는 흐리게 "준비 중"으로 보이고 누르지 않는다.
 //! - 분류마다 기능 ID가 따로라서, 다른 분류로 옮기면 앞 창은 닫히고 새 창이 열린다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::launcher::LauncherItem;
@@ -165,6 +166,7 @@ impl Render for FlyoutView {
                                 s.bg(rgba(chip_color, 0.18))
                                     .border_color(rgba(chip_color, 0.5))
                             })
+                            .key_click()
                             .on_click(move |_, _, cx| run_menu(action, cx))
                     })
                     .child(glyph(

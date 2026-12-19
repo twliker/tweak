@@ -1,5 +1,6 @@
 //! 외치기 히스토리 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -26,6 +27,7 @@ fn header(cx: &mut Cx) -> WindowHeader {
             header_button("refresh", "refresh-cw", 16., tw::SLATE_400),
             "새로고침",
         )
+        .key_click()
         .on_click(cx.listener(|this, _, _, cx| this.reload(cx)))
         .test_support(),
     )
@@ -90,6 +92,7 @@ fn kind_filters(view: &ShoutHistoryView, cx: &mut Cx) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(if on { tw::SKY_400 } else { tw::SLATE_500 }))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_kind(i, cx)))
                 .child(
                     div()
@@ -143,6 +146,7 @@ fn card(index: usize, row: &Shout, query: &str, cx: &mut Cx) -> impl IntoElement
             s.bg(alpha(0x38bdf8, 0.05))
                 .border_color(alpha(0x38bdf8, 0.3))
         })
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| this.copy_sender(index, cx)))
         .child(
             div()

@@ -1,6 +1,7 @@
 //! 통계 리포트 탭 (기존 `#view-stats`): 요약 카드, 히트맵, 요일 리듬, 골든 타임, 보스 Top 3,
 //! 주차별 수익, 이번 달 누적 득템·수익, 일별 수익 추이.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::chart::AreaChart;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -847,6 +848,7 @@ fn month_lists(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElemen
                                     tw::SLATE_600,
                                 )),
                         )
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if !this.open_seed_groups.remove(&key) {
                                 this.open_seed_groups.insert(key.clone());

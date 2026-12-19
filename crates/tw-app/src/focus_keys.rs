@@ -18,15 +18,21 @@ pub fn init(cx: &mut App) {
         KeyBinding::new("shift-tab", FocusPrev, Some(INPUT_CONTEXT)),
     ]);
     // 처리한 키로 남겨 입력 칸에 Tab 글자가 들어가지 않게 한다. 옮기기는 아래 관찰에서 창과 함께 한다.
+    crate::widgets::key_click::init(cx);
     cx.on_action(|_: &FocusNext, _| {});
     cx.on_action(|_: &FocusPrev, _| {});
     cx.observe_keystrokes(|event, window, cx| {
         let Some(action) = event.action.as_deref() else {
             return;
         };
-        if action.as_any().is::<FocusNext>() {
+        let next = action.as_any().is::<FocusNext>();
+        if !next && !action.as_any().is::<FocusPrev>() {
+            return;
+        }
+        crate::widgets::key_click::remember_anchor(window, cx);
+        if next {
             window.focus_next(cx);
-        } else if action.as_any().is::<FocusPrev>() {
+        } else {
             window.focus_prev(cx);
         }
     })

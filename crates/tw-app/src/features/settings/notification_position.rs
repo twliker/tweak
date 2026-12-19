@@ -1,6 +1,7 @@
 //! 환경 설정 › HUD › 알림 마우스 드래그 위치 설정 (기존 `#notification-position-settings-card`).
 //! 편집 상태와 저장은 [`crate::notification_edit`]가 맡고, 여기서는 시작·저장·취소·초기화 단추와 상태만 보인다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -41,7 +42,8 @@ pub fn contents(el: Div, cx: &mut Context<SettingsView>) -> Div {
         edit_button(id, name, label, look)
             .when(locked, |d| d.opacity(0.5))
             .when(!locked, |d| {
-                d.on_click(move |_, _, cx| board.update(cx, work))
+                d.key_click()
+                    .on_click(move |_, _, cx| board.update(cx, work))
             })
             .test_support()
     };

@@ -1,5 +1,6 @@
 //! 토스트 카드 그리기 (기존 `.boss-toast`).
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::alert_toast::{LOGIN_BUTTON, LOGIN_TEXT, Toast};
@@ -69,6 +70,7 @@ fn target_picker(t: &Toast, picker: Picker) -> impl IntoElement + use<> {
         .bg(alpha(tw::WHITE, 0.03))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.08))
+        .key_click()
         .on_click(|_, _, cx| cx.stop_propagation())
         .child(
             div()
@@ -95,6 +97,7 @@ fn target_picker(t: &Toast, picker: Picker) -> impl IntoElement + use<> {
                     true,
                     true,
                 )
+                .key_click()
                 .on_click(|_, _, cx| {
                     cx.stop_propagation();
                     let _ = crate::window_registry::WindowRegistry::open(
@@ -215,6 +218,7 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
                         icon("x", 14., 0x94a3b8)
                             .group_hover("toast-close", |s| s.text_color(rgb(0xffffff))),
                     )
+                    .key_click()
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         crate::alert_toast::close(toast, cx);
@@ -264,6 +268,7 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
                             // 기존 `cursor-custom-sword`: 칼 커서
                             .cursor(crate::window_look::SWORD_CURSOR)
                             .hover(|s| s.bg(rgb(0x10b981)).text_color(rgb(0xffffff)))
+                            .key_click()
                             .on_click(move |_, _, cx| {
                                 cx.stop_propagation();
                                 crate::alert_toast::record(toast, cx);
@@ -313,6 +318,7 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
                         .text_color(rgb(0xfda4af))
                         .cursor_pointer()
                         .child(LOGIN_BUTTON)
+                        .key_click()
                         .on_click(move |_, _, cx| {
                             cx.stop_propagation();
                             crate::alert_toast::close(toast, cx);

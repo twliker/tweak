@@ -3,6 +3,7 @@
 //! 위쪽 탭 8개와 아래 이전·다음·시작하기. 첫 탭은 시작 마법사로, 플레이 서버와 채팅 로그 폴더를 확인하고
 //! "지금 바로 시작하기"·"시작하기"로 저장한 뒤 닫는다 (기존 `finishWizardAndStart`).
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::path::PathBuf;
 
@@ -425,6 +426,7 @@ fn shortcut_button(
     div().flex().justify_center().child(
         primary_button(id, label, "external-link", 14.5)
             .py(px(8.))
+            .key_click()
             .on_click(move |_, _, cx| go(cx))
             .test_support(),
     )
@@ -532,6 +534,7 @@ fn server_card(
                         .bg(alpha(tw::PURPLE_500, 0.06))
                 })
         })
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| this.select_server(code, cx)))
         .child(
             div()
@@ -681,7 +684,7 @@ fn wizard_tab(view: &GuideView, cx: &mut Cx) -> Div {
                                     nav_button("browse-log", "경로 변경", Some("folder-search"), 11.5)
                                         .px(px(8.))
                                         .py(px(3.))
-                                        .on_click(cx.listener(|this, _, _, cx| this.browse(cx)))
+                                        .key_click().on_click(cx.listener(|this, _, _, cx| this.browse(cx)))
                                         .test_support(),
                                 ),
                         )
@@ -756,7 +759,7 @@ fn wizard_tab(view: &GuideView, cx: &mut Cx) -> Div {
                     primary_button("wizard-start", "지금 바로 시작하기", "rocket", 14.)
                         .px(px(18.))
                         .py(px(8.))
-                        .on_click(cx.listener(|this, _, window, cx| this.finish(window, cx)))
+                        .key_click().on_click(cx.listener(|this, _, window, cx| this.finish(window, cx)))
                         .test_support(),
                 ),
         )
@@ -932,6 +935,7 @@ fn hud_side(button: Option<HudLink>, action: HotkeyAction, cx: &App) -> Div {
                 nav_button(id, label, None, 11.)
                     .px(px(6.))
                     .py(px(2.))
+                    .key_click()
                     .on_click(move |_, _, cx| go(cx))
                     .test_support(),
             )
@@ -969,7 +973,7 @@ fn hud_tab(cx: &mut Cx) -> Div {
                     nav_button("go-hud-edit", "위치 편집", Some("crosshair"), 12.5)
                         .px(px(12.))
                         .py(px(6.))
-                        .on_click(|_, _, cx| {
+                        .key_click().on_click(|_, _, cx| {
                             settings::open_section(settings::HUD_POSITION_SECTION, cx)
                         })
                         .test_support(),
@@ -1531,6 +1535,7 @@ fn shortcuts_tab(cx: &mut Cx) -> Div {
                     nav_button("go-shortcuts", "단축키 변경", Some("settings"), 12.5)
                         .px(px(12.))
                         .py(px(6.))
+                        .key_click()
                         .on_click(|_, _, cx| settings::open_page("shortcut-app", cx))
                         .test_support(),
                 ),
@@ -1598,6 +1603,7 @@ fn tab_bar(view: &GuideView, cx: &mut Cx) -> Stateful<Div> {
                         .font_weight(FontWeight::SEMIBOLD)
                         .hover(|s| s.text_color(rgb(tw::SLATE_100)).bg(alpha(tw::WHITE, 0.04)))
                 })
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.go(i, cx)))
                 .child(icon(name, 16., color))
                 .child(label.to_string())
@@ -1670,6 +1676,7 @@ fn footer(view: &GuideView, cx: &mut Cx) -> Div {
                 .child(div().w(px(72.)).when(!first, |d| {
                     d.child(
                         nav_button("prev-btn", "이전", Some("chevron-left"), 13.)
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.prev(cx)))
                             .test_support(),
                     )
@@ -1685,12 +1692,14 @@ fn footer(view: &GuideView, cx: &mut Cx) -> Div {
                     d.child(
                         nav_button("next-btn", "다음", None, 13.)
                             .child(icon("chevron-right", 16., 0xe9d5ff))
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.next(cx)))
                             .test_support(),
                     )
                 })
                 .child(
                     primary_button("start-btn", "시작하기", "rocket", 14.5)
+                        .key_click()
                         .on_click(cx.listener(|this, _, window, cx| this.finish(window, cx)))
                         .test_support(),
                 ),

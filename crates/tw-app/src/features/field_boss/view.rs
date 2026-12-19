@@ -1,5 +1,6 @@
 //! 필드보스 알림 설정 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::slider::Slider;
@@ -48,6 +49,7 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(if on { tw::SLATE_200 } else { tw::SLATE_400 }))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_offset(o, cx)))
                 .child(
                     div()
@@ -89,6 +91,7 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                         can_edit,
                         tw::RED_500,
                     )
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
                     .test_support(),
                 )
@@ -102,6 +105,7 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                         .when(can_edit, |d| {
                             d.cursor_pointer()
                                 .hover(|s| s.text_color(rgb(tw::WHITE)))
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
                         })
                         .child("필드보스 알림 활성화"),
@@ -126,6 +130,7 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                         })
                         .child(icon("external-link", 14., tw::SLATE_400))
                         .child("게임 종료 중 알림은 공통 설정에서 관리")
+                        .key_click()
                         .on_click(cx.listener(|_, _, _, cx| {
                             crate::features::settings::open_section("공통 알림 정책 및 소리", cx)
                         }))
@@ -345,6 +350,7 @@ fn time_tag(
                 s.border_color(alpha(tw::RED_400, 0.5))
                     .shadow(vec![crate::theme::css_shadow(4., 8., 0., 0, 0.3)])
             })
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.record_kill(name, time, cx)))
         })
         .child(
@@ -419,6 +425,7 @@ fn boss_card(
             )
             .child(
                 colored_switch(format!("entry-{index}").into(), on, can_edit, tw::RED_400)
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_entry(name, cx)))
                     .test_support(),
             )
@@ -485,6 +492,7 @@ fn boss_card(
                         can_edit,
                         tw::RED_500,
                     )
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_boss(name, cx)))
                     .test_support(),
                 ),
@@ -518,6 +526,7 @@ fn boss_card(
                         .cursor_pointer()
                         // 기존 `hover:bg-red-600 hover:text-white`
                         .hover(|s| s.bg(rgb(0xdc2626)))
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.preview(name, cx)))
                         .child(
                             icon("play", 16., tw::RED_400)

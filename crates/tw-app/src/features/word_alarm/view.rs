@@ -1,5 +1,6 @@
 //! 지정 단어 알림 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::slider::Slider;
@@ -123,6 +124,7 @@ fn guide() -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::INDIGO_300))
+                .key_click()
                 .on_click(|_, _, cx| crate::chat_log_status::open_settings(cx))
                 .child(icon("external-link", 14., tw::INDIGO_300))
                 .child("환경설정 채팅로그 탭 바로가기")
@@ -177,6 +179,7 @@ fn toggles(view: &WordAlarmView, cx: &mut Cx) -> Div {
                 enabled,
             )
             .id("alarm-row")
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
             .test_support(),
         )
@@ -190,6 +193,7 @@ fn toggles(view: &WordAlarmView, cx: &mut Cx) -> Div {
                 enabled,
             )
             .id("history-row")
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.toggle_history(cx)))
             .test_support(),
         )
@@ -238,6 +242,7 @@ fn keywords(view: &WordAlarmView, cx: &mut Cx) -> Div {
                     div()
                         .id(("remove-keyword", i))
                         .cursor_pointer()
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.remove_keyword(i, cx)))
                         .child(icon("x", 14., tw::INDIGO_400))
                         .test_support(),
@@ -268,6 +273,7 @@ fn keywords(view: &WordAlarmView, cx: &mut Cx) -> Div {
                         .cursor_pointer()
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
+                        .key_click()
                         .on_click(cx.listener(|this, _, window, cx| this.add_keyword(window, cx)))
                         .child("추가")
                         .test_support(),
@@ -309,6 +315,7 @@ fn sound(view: &WordAlarmView, cx: &mut Cx) -> Div {
                     .cursor_pointer()
                     .group("test-play")
                     .hover(|s| s.bg(rgb(tw::INDIGO_600)))
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.test_sound(cx)))
                     .child(
                         icon("play", 16., tw::INDIGO_400)
@@ -453,6 +460,7 @@ fn history(view: &WordAlarmView, cx: &mut Cx) -> Div {
                         .gap(px(8.))
                         .p(px(12.))
                         .cursor_pointer()
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.toggle_context(id, cx)))
                         .child(
                             div()
@@ -496,6 +504,7 @@ fn history(view: &WordAlarmView, cx: &mut Cx) -> Div {
                                 .rounded(px(4.))
                                 .cursor_pointer()
                                 .hover(|s| s.bg(alpha(0xf43f5e, 0.1)))
+                                .key_click()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
                                     this.ask(Confirm::One(id), cx)
@@ -551,6 +560,7 @@ fn history(view: &WordAlarmView, cx: &mut Cx) -> Div {
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::RED_400))
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.ask(Confirm::All, cx)))
                         .child(icon("trash", 14., tw::RED_400))
                         .child("모두 비우기")
@@ -612,11 +622,13 @@ fn confirm(c: Confirm, cx: &mut Cx) -> impl IntoElement + use<> {
                         .gap(px(8.))
                         .child(
                             button("confirm-cancel", "취소", false)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.confirm_cancel(cx)))
                                 .test_support(),
                         )
                         .child(
                             button("confirm-ok", "삭제", true)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.confirm_ok(cx)))
                                 .test_support(),
                         ),

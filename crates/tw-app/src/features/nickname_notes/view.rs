@@ -1,5 +1,6 @@
 //! 닉네임 메모 창 그리기
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -96,6 +97,7 @@ impl NicknameNotesView {
                 ui::list_item(("note-item", i), false)
                     .child(ui::item_title(n.nickname))
                     .child(div().text_size(px(12.)).child(n.note))
+                    .key_click()
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.edit(Some(name.clone()), true, window, cx)
                     }))
@@ -119,7 +121,7 @@ impl NicknameNotesView {
             .child(
                 ui::button("note-add", Some("plus"), "메모 추가", false, true)
                     .w_full()
-                    .on_click(cx.listener(|this, _, window, cx| this.edit(None, true, window, cx)))
+                    .key_click().on_click(cx.listener(|this, _, window, cx| this.edit(None, true, window, cx)))
                     .test_support(),
             )
             // 기존 목록이 비면 `.ui-empty`(점선 상자)
@@ -227,16 +229,19 @@ impl NicknameNotesView {
                     .gap(px(8.))
                     .child(
                         danger
+                            .key_click()
                             .on_click(cx.listener(|this, _, window, cx| this.remove(window, cx)))
                             .test_support(),
                     )
                     .child(
                         ui_button("note-cancel", "취소")
+                            .key_click()
                             .on_click(cx.listener(|this, _, window, cx| this.cancel(window, cx)))
                             .test_support(),
                     )
                     .child(
                         primary
+                            .key_click()
                             .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
                             .test_support(),
                     ),

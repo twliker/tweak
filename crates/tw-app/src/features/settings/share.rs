@@ -6,6 +6,7 @@
 //!   비교한 뒤 묶음 선택·프로필·관련 값이 바뀌면 다시 비교해야 한다. 취소와 실패는 설정을 바꾸지 않는다.
 //! - 값 규칙은 [`tw_core::settings_share`], 저장 자리는 [`crate::settings_share`].
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::path::{Path, PathBuf};
 
@@ -263,6 +264,7 @@ impl ShareEditor {
                 g.label(),
                 c.chosen.contains(&g),
             )
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_import(g, cx)))
             .test_support()
         });
@@ -314,12 +316,12 @@ impl ShareEditor {
                     .gap(px(6.))
                     .child(
                         button("share-compare", "변경 내용 비교", c.review.is_none())
-                            .on_click(cx.listener(|this, _, _, cx| this.compare(cx)))
+                            .key_click().on_click(cx.listener(|this, _, _, cx| this.compare(cx)))
                             .test_support(),
                     )
                     .child(
                         button("share-cancel", "취소", false)
-                            .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+                            .key_click().on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
                             .test_support(),
                     ),
             )
@@ -338,7 +340,7 @@ impl ShareEditor {
                 .child(
                     div().flex().child(
                         button("share-apply", "선택한 설정 적용", true)
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .key_click().on_click(cx.listener(|this, _, _, cx| {
                                 this.apply(cx);
                             }))
                             .test_support(),
@@ -358,6 +360,7 @@ impl Render for ShareEditor {
                 g.label(),
                 self.export_groups.contains(&g),
             )
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_export(g, cx)))
             .test_support()
         });
@@ -377,12 +380,12 @@ impl Render for ShareEditor {
                     .gap(px(6.))
                     .child(
                         button("share-export", "선택한 설정 저장", true)
-                            .on_click(cx.listener(|this, _, _, cx| this.pick_target(cx)))
+                            .key_click().on_click(cx.listener(|this, _, _, cx| this.pick_target(cx)))
                             .test_support(),
                     )
                     .child(
                         button("share-open", "공유 파일 가져오기", false)
-                            .on_click(cx.listener(|this, _, _, cx| this.pick_source(cx)))
+                            .key_click().on_click(cx.listener(|this, _, _, cx| this.pick_source(cx)))
                             .test_support(),
                     ),
             )

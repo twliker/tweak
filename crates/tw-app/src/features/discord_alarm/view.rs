@@ -1,5 +1,6 @@
 //! Discord 알림 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -136,6 +137,7 @@ fn toggle(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
             .items_center()
             .justify_between()
             .cursor_pointer()
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
             .child(
                 div()
@@ -186,7 +188,8 @@ fn webhook(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
             )
             .when(testing, |d| d.opacity(0.5))
             .when(!testing, |d| {
-                d.on_click(cx.listener(|this, _, window, cx| this.test(window, cx)))
+                d.key_click()
+                    .on_click(cx.listener(|this, _, window, cx| this.test(window, cx)))
             })
             .test_support(),
         ),
@@ -202,6 +205,7 @@ fn target(index: usize, text: &'static str, on: bool, cx: &mut Cx) -> impl IntoE
         .cursor_pointer()
         .text_size(px(12.))
         .text_color(rgb(tw::SLATE_300))
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| this.toggle_target(index, cx)))
         .child(icon(
             if on { "square-check" } else { "square" },
@@ -242,6 +246,7 @@ fn form(view: &DiscordAlarmView, cx: &mut Cx) -> Div {
                 .child(
                     div().flex().gap(px(8.)).child(field(&view.keyword)).child(
                         action("add-rule", "추가", None)
+                            .key_click()
                             .on_click(cx.listener(|this, _, window, cx| this.add_rule(window, cx)))
                             .test_support(),
                     ),
@@ -306,6 +311,7 @@ fn rules(view: &DiscordAlarmView, cx: &mut Cx) -> impl IntoElement + use<> {
                                 .id(("remove-rule", i))
                                 .group("remove-rule")
                                 .cursor_pointer()
+                                .key_click()
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| this.remove_rule(i, cx)),
                                 )

@@ -1,5 +1,6 @@
 //! QTE 챌린지 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::f32::consts::PI;
@@ -222,6 +223,7 @@ fn header(view: &QteView, narrow: bool, cx: &mut Cx) -> WindowHeader {
                     .hover(|s| s.bg(alpha(tw::WHITE, 0.04)).text_color(rgb(tw::SLATE_300)))
             })
             .child(label)
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.switch_mode(m, cx)))
             .test_support()
     };
@@ -261,6 +263,7 @@ fn header(view: &QteView, narrow: bool, cx: &mut Cx) -> WindowHeader {
             16.,
             if sound_on { 0x67e8f9 } else { tw::SLATE_400 },
         ))
+        .key_click()
         .on_click(cx.listener(|this, _, _, cx| this.toggle_sound(cx)))
         .test_support();
     window_header("crosshair", tw::CYAN_500, tw::CYAN_300, "QTE 챌린지")
@@ -479,6 +482,7 @@ fn play_area(view: &QteView, narrow: bool, cx: &mut Cx) -> Div {
             .cursor_pointer()
             .child(icon("square", 13., tw::SLATE_400))
             .child("중지")
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.stop(cx)))
             .test_support()
     } else {
@@ -514,6 +518,7 @@ fn play_area(view: &QteView, narrow: bool, cx: &mut Cx) -> Div {
             .cursor_pointer()
             .child(icon("play", 16., tw::WHITE))
             .child(g.start_label())
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.start(cx)))
             .test_support()
     });

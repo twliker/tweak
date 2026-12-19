@@ -3,6 +3,7 @@
 //! - 이름, 아이콘 또는 글자 하나, 주소, 외부 브라우저로 열지를 고치고 카드를 끌어 순서를 바꾼다.
 //! - 고친 내용은 "저장 및 적용"을 누를 때 저장한다. 주소가 빈 칸은 버리고 `https://`가 없으면 붙인다.
 
+use crate::widgets::KeyClick as _;
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
@@ -218,6 +219,7 @@ impl QuickSlotsEditor {
                 })
                 .when(!on, |d| d.text_color(rgb(tw::SLATE_500)))
                 .child(label)
+                .key_click()
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.set_text_mode(i, text_mode, window, cx)
                 }))
@@ -242,6 +244,7 @@ impl QuickSlotsEditor {
                 .hover(|s| s.border_color(rgb(tw::PURPLE_500)))
                 .cursor_pointer()
                 .child(icon(&row.icon, 20., tw::PURPLE_400))
+                .key_click()
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.icon_query
                         .update(cx, |s, cx| s.set_value("", window, cx));
@@ -326,6 +329,7 @@ impl QuickSlotsEditor {
                             .hover(|s| s.text_color(rgb(tw::SLATE_300)))
                             .child(check_mark(external, 16., tw::PURPLE_600))
                             .child("외부 브라우저로 열기")
+                            .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.rows[i].external ^= true;
                                 cx.notify();
@@ -350,6 +354,7 @@ impl QuickSlotsEditor {
                             .group_hover("slot", |s| s.opacity(1.))
                             .cursor_pointer()
                             .child(icon("trash-2", 16., tw::WHITE))
+                            .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.rows.remove(i);
                                 cx.notify();
@@ -389,6 +394,7 @@ impl QuickSlotsEditor {
                                         .cursor_pointer()
                                         .hover(|s| s.bg(alpha(tw::PURPLE_500, 0.2)))
                                         .child(icon(name, 20., tw::SLATE_400))
+                                        .key_click()
                                         .on_click(move |_, _, cx| {
                                             view.update(cx, |this, cx| {
                                                 if let Some(row) = this.rows.get_mut(slot) {
@@ -434,6 +440,7 @@ impl QuickSlotsEditor {
                             .p(px(4.))
                             .cursor_pointer()
                             .child(icon("x", 18., tw::SLATE_400))
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.picking = None;
                                 cx.notify();
@@ -503,6 +510,7 @@ impl Render for QuickSlotsEditor {
                     .child(note("슬롯을 드래그하여 순서를 바꿀 수 있습니다."))
                     .child(
                         button("slot-add", "+ 슬롯 추가", false)
+                            .key_click()
                             .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))
                             .test_support(),
                     ),

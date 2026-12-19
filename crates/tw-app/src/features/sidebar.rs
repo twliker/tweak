@@ -8,6 +8,7 @@
 //! - 게임 창 높이 − 30만큼 길고 시스템 메뉴는 아래쪽에 붙는다. 분류·퀵슬롯은 가운데에서 스크롤된다
 //!   (기존 `.sidebar-scroll-area`). 게임 창이 작아도 사이드바는 게임 창 아래로 나가지 않는다.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -126,6 +127,7 @@ impl Render for SidebarView {
                     .items_center()
                     .child(
                         item_button(&toggle, if folded { 17. } else { 24. }, 20.)
+                            .key_click()
                             .on_click(move |_, _, cx| {
                                 entity.update(cx, |b, cx| {
                                     b.toggle_sidebar();
@@ -201,6 +203,7 @@ impl Render for SidebarView {
                 .child(
                     button
                         .on_hover(hover)
+                        .key_click()
                         .on_click(move |_, _, cx| activate(&item, entity.clone(), cx))
                         .test_support(),
                 );

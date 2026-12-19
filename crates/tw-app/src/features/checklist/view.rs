@@ -1,5 +1,6 @@
 //! 숙제 체크리스트 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{self, ScrollbarExt as _, Tone, WithScrollbar};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -207,6 +208,7 @@ pub fn collapsed(
                 "숙제 목록 펼치기",
                 false,
             )
+            .key_click()
             .on_click(cx.listener(|this, _, window, cx| this.expand(window, cx)))
             .test_support(),
         );
@@ -276,16 +278,19 @@ pub fn render(
         .children(crate::cloud_sync::indicator(true, cx).map(|p| {
             let look = cloud_look("checklist-cloud-sync-status", &p);
             tip(item_button(&look, 28., 16.), look.label)
+                .key_click()
                 .on_click(|_, _, cx| crate::features::settings::open_cloud_sync(cx))
                 .test_support()
         }))
         .child(
             head_button(btn_w, "btn-sound", "volume-2", "소리 설정", false)
+                .key_click()
                 .on_click(|_, _, cx| crate::features::settings::open_sounds(cx))
                 .test_support(),
         )
         .child(
             head_button(btn_w, "btn-help", "circle-help", "사용 가이드", false)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.help_open = true;
                     cx.notify();
@@ -294,6 +299,7 @@ pub fn render(
         )
         .child(
             head_button(btn_w, "btn-profiles", "users", "프로필 관리", true)
+                .key_click()
                 .on_click(cx.listener(|_, _, _, cx| {
                     crate::commands::run(
                         crate::commands::Command::ToggleFeature(crate::features::profiles::ID),
@@ -304,6 +310,7 @@ pub fn render(
         )
         .child(
             head_button(btn_w, "btn-reset", "refresh-cw", "전체 상태 동기화", false)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| {
                     if this.profile.is_some() {
                         this.confirm = Some(Confirm::Reset);
@@ -320,6 +327,7 @@ pub fn render(
                 "환경설정",
                 false,
             )
+            .key_click()
             .on_click(cx.listener(|this, _, window, cx| this.toggle_edit_mode(window, cx)))
             .test_support(),
         );
@@ -411,6 +419,7 @@ pub fn render(
                         .cursor_pointer()
                         .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
                         .child("다시 확인")
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.retry(cx)))
                         .test_support(),
                 )
@@ -608,6 +617,7 @@ fn section_rows(
                 16.,
                 color,
             ))
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.toggle_section(kind);
                 cx.notify();
@@ -680,11 +690,12 @@ fn section_rows(
             });
         }
         body = body.child(
-            row.on_click(cx.listener(move |this, _, _, cx| {
-                this.toggle_category(toggle_key.clone());
-                cx.notify();
-            }))
-            .test_support(),
+            row.key_click()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.toggle_category(toggle_key.clone());
+                    cx.notify();
+                }))
+                .test_support(),
         );
         if !cat_collapsed {
             for item in items {
@@ -821,6 +832,7 @@ fn item_row(
                     "보이기"
                 },
             )
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_visibility(&eye_id, cx)))
             .test_support(),
         );
@@ -836,6 +848,7 @@ fn item_row(
                             tw::VIOLET_400,
                             "수정",
                         )
+                        .key_click()
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.start_edit(&edit_id, window, cx)
                         }))
@@ -848,6 +861,7 @@ fn item_row(
                             tw::RED_400,
                             "삭제",
                         )
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.confirm = Some(Confirm::Remove(remove_id.clone()));
                             cx.notify();
@@ -973,6 +987,7 @@ fn check_cell(
                 .text_color(rgb(tw::SLATE_600))
                 .when(view.edit_mode, |d| d.cursor_pointer())
                 .child("-")
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle(&id, cx))),
             "참여 안함 (N/A)".into(),
         )
@@ -1011,6 +1026,7 @@ fn check_cell(
                         .when(item.count == 0, |d| d.opacity(0.6))
                         .cursor_pointer()
                         .child(format!("{}/{}", item.count, item.max))
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.step(&plus, 1, cx)))
                         .on_mouse_down(
                             MouseButton::Right,
@@ -1025,12 +1041,14 @@ fn check_cell(
                     check_box(SharedString::from(format!("done-{id}")), item.completed),
                     "즉시 완료 토글".into(),
                 )
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle(&done, cx)))
                 .test_support(),
             )
             .into_any_element();
     }
     check_box(SharedString::from(format!("check-{id}")), item.completed)
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| this.toggle(&id, cx)))
         .test_support()
         .into_any_element()
@@ -1167,7 +1185,7 @@ fn add_form(
                         .text_size(px(14.))
                         .child(check_mark(auto_collapse, 16., tw::VIOLET_500))
                         .child("조작하지 않을 때 자동 접기")
-                        .on_click(cx.listener(|this, _, _, cx| this.toggle_auto_collapse(cx)))
+                        .key_click().on_click(cx.listener(|this, _, _, cx| this.toggle_auto_collapse(cx)))
                         .test_support(),
                 )
                 .child(
@@ -1199,7 +1217,7 @@ fn add_form(
                             .text_color(rgb(tw::SLATE_500))
                             .hover(|s| s.text_color(rgb(tw::WHITE)))
                             .child("취소")
-                            .on_click(cx.listener(|this, _, window, cx| {
+                            .key_click().on_click(cx.listener(|this, _, window, cx| {
                                 this.toggle_edit_mode(window, cx)
                             }))
                             .test_support(),
@@ -1271,7 +1289,7 @@ fn add_form(
                         } else {
                             "목록에 추가하기"
                         })
-                        .on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
+                        .key_click().on_click(cx.listener(|this, _, window, cx| this.submit(window, cx)))
                         .test_support(),
                 )
                 .when(editing, |d| {
@@ -1286,7 +1304,7 @@ fn add_form(
                             .bg(rgb(tw::SLATE_800))
                             .cursor_pointer()
                             .child("취소")
-                            .on_click(cx.listener(|this, _, window, cx| {
+                            .key_click().on_click(cx.listener(|this, _, window, cx| {
                                 this.reset_form(window, cx);
                                 this.notice = None;
                                 cx.notify();
@@ -1328,14 +1346,14 @@ fn add_form(
                     .gap(px(8.))
                     .child(
                         chip("conflict-latest", "최신 값 사용".into(), false)
-                            .on_click(cx.listener(|this, _, window, cx| {
+                            .key_click().on_click(cx.listener(|this, _, window, cx| {
                                 this.resolve_conflict(true, window, cx)
                             }))
                             .test_support(),
                     )
                     .child(
                         chip("conflict-mine", "내 입력으로 저장".into(), false)
-                            .on_click(cx.listener(|this, _, window, cx| {
+                            .key_click().on_click(cx.listener(|this, _, window, cx| {
                                 this.resolve_conflict(false, window, cx)
                             }))
                             .test_support(),
@@ -1396,6 +1414,7 @@ fn confirm(c: Confirm, cx: &mut Context<ChecklistView>) -> impl IntoElement {
                         chip("confirm-cancel", "취소".into(), false)
                             .flex_1()
                             .text_center()
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.confirm = None;
                                 cx.notify();
@@ -1406,6 +1425,7 @@ fn confirm(c: Confirm, cx: &mut Context<ChecklistView>) -> impl IntoElement {
                         chip("confirm-ok", "확인".into(), true)
                             .flex_1()
                             .text_center()
+                            .key_click()
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.confirm_ok(window, cx)),
                             )
@@ -1490,7 +1510,7 @@ fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
                             .id("help-close")
                             .cursor_pointer()
                             .child(icon("x", 18., tw::SLATE_500))
-                            .on_click(cx.listener(move |this, _, _, cx| close(this, cx)))
+                            .key_click().on_click(cx.listener(move |this, _, _, cx| close(this, cx)))
                             .test_support(),
                     ),
             )
@@ -1534,7 +1554,7 @@ fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::WHITE))
                     .child("확인했습니다")
-                    .on_click(cx.listener(move |this, _, _, cx| close(this, cx)))
+                    .key_click().on_click(cx.listener(move |this, _, _, cx| close(this, cx)))
                     .test_support(),
             ),
         420.,

@@ -1,5 +1,6 @@
 //! 사냥 도핑 & 예상 경험치 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -284,6 +285,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                         .when(d.enabled, |c| {
                             c.bg(rgb(tw::TEAL_500)).child(icon("check", 12., tw::WHITE))
                         })
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.toggle(&toggle_id, cx)))
                         .test_support(),
                 )
@@ -334,6 +336,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                 .child(
                     row_action(sid("edit", &d.id), "pencil", row.clone(), false)
                         .tip("수정")
+                        .key_click()
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.open_editor(EditKind::Doping, Some(edit_id.clone()), window, cx)
                         }))
@@ -342,6 +345,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                 .child(
                     row_action(sid("delete", &d.id), "trash-2", row.clone(), true)
                         .tip("삭제")
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.ask(Confirm::DeleteDoping(delete_id.clone()), cx)
                         }))
@@ -395,6 +399,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                                 .child(
                                     soft_btn("enable-all", false)
                                         .child("전체 적용")
+                                        .key_click()
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.set_all(true, cx)),
                                         )
@@ -403,6 +408,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                                 .child(
                                     soft_btn("disable-all", false)
                                         .child("전체 해제")
+                                        .key_click()
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.set_all(false, cx)),
                                         )
@@ -418,6 +424,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                                                 }),
                                         )
                                         .tip("기본 목록 복원")
+                                        .key_click()
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.ask(Confirm::ResetDopings, cx)
                                         }))
@@ -441,6 +448,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                                 .h(px(38.))
                                 .child(icon("plus", 16., 0x5eead4))
                                 .child("도핑 추가")
+                                .key_click()
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.open_editor(EditKind::Doping, None, window, cx)
                                 }))
@@ -498,6 +506,7 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
         .child(grounds)
         .child(
             icon_btn("add-ground", "plus", "사냥터 추가", true)
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| {
                     this.open_editor(EditKind::Ground, None, window, cx)
                 }))
@@ -509,16 +518,17 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
         .child(
             icon_btn("edit-ground", "pencil", "사냥터 수정", edit.is_some())
                 .when_some(edit, |d, id| {
-                    d.on_click(cx.listener(move |this, _, window, cx| {
-                        this.open_editor(EditKind::Ground, Some(id.clone()), window, cx)
-                    }))
+                    d.key_click()
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.open_editor(EditKind::Ground, Some(id.clone()), window, cx)
+                        }))
                 })
                 .test_support(),
         )
         .child(
             icon_btn("delete-ground", "trash-2", "사냥터 삭제", delete.is_some())
                 .when_some(delete, |d, id| {
-                    d.on_click(cx.listener(move |this, _, _, cx| {
+                    d.key_click().on_click(cx.listener(move |this, _, _, cx| {
                         this.ask(Confirm::DeleteGround(id.clone()), cx)
                     }))
                 })
@@ -565,6 +575,7 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
                         .cursor_pointer()
                         .hover(|s| s.text_color(rgb(tw::SLATE_300)))
                         .child("기본 사냥터 복원")
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.ask(Confirm::ResetGrounds, cx)))
                         .test_support(),
                 ),
@@ -615,6 +626,7 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
                         )
                         .child(
                             colored_switch("happy-hour".into(), s.happy_hour, true, 0xd97706)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.toggle_happy(cx)))
                                 .test_support(),
                         ),
@@ -750,11 +762,13 @@ fn dialog(view: &HuntingView, cx: &mut Cx) -> Option<impl IntoElement> {
                     .gap(px(6.))
                     .child(
                         button("dialog-cancel", "취소", false)
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.confirm_cancel(cx)))
                             .test_support(),
                     )
                     .child(
                         button("dialog-ok", "확인", true)
+                            .key_click()
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.confirm_ok(window, cx)),
                             )
@@ -804,6 +818,7 @@ fn dialog(view: &HuntingView, cx: &mut Cx) -> Option<impl IntoElement> {
                     .child(
                         soft_btn("editor-cancel", false)
                             .child("취소")
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.close_editor(cx)))
                             .test_support(),
                     )
@@ -811,6 +826,7 @@ fn dialog(view: &HuntingView, cx: &mut Cx) -> Option<impl IntoElement> {
                         soft_btn("editor-save", true)
                             .px(px(20.))
                             .child("저장")
+                            .key_click()
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.save_editor(window, cx)),
                             )

@@ -1,5 +1,6 @@
 //! 버프 백과 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -272,6 +273,7 @@ fn buff_card(
         .px(px(4.))
         .py(px(2.))
         .cursor_pointer()
+        .key_click()
         .on_click(
             cx.listener(move |this, _, window, cx| this.inspect(inspect_id.clone(), window, cx)),
         )
@@ -386,6 +388,7 @@ fn buff_card(
         })
         .child(icon(pick_icon, icon_size, text))
         .child(state.action_label())
+        .key_click()
         .on_click(cx.listener(move |this, _, window, cx| this.toggle(id.clone(), window, cx)))
         .test_support();
     div()
@@ -636,6 +639,7 @@ fn left_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                                 .text_color(rgb(tw::AMBER_400))
                         })
                 })
+                .key_click()
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.set_category(key, window, cx)),
                 )
@@ -681,7 +685,7 @@ fn left_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                         )
                         .child(
                             text_button("official", "공식 안내", Some("external-link"), 11., tw::AMBER_400, true)
-                                .on_click(cx.listener(|this, _, _, cx| this.open_official(cx)))
+                                .key_click().on_click(cx.listener(|this, _, _, cx| this.open_official(cx)))
                                 .test_support(),
                         ),
                 )
@@ -707,7 +711,7 @@ fn left_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                                 only_color,
                                 true,
                             )
-                            .on_click(cx.listener(|this, _, window, cx| {
+                            .key_click().on_click(cx.listener(|this, _, window, cx| {
                                 this.toggle_selected_only(window, cx)
                             }))
                             .test_support(),
@@ -767,6 +771,7 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
         .flex_col()
         .gap(px(2.))
         .cursor_pointer()
+        .key_click()
         .on_click(cx.listener(move |this, _, window, cx| this.apply_card(kind.clone(), window, cx)))
         // 기존 `.preset-card-title-row`: 이름 왼쪽, 배지 오른쪽 끝
         .child(
@@ -839,14 +844,16 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
                     .child(
                         card_action(sid("edit", n), "수정", false, editable)
                             .when(editable, |d| {
-                                d.on_click(cx.listener(move |this, _, window, cx| {
-                                    this.begin_editing(edit_id.clone(), window, cx)
-                                }))
+                                d.key_click()
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.begin_editing(edit_id.clone(), window, cx)
+                                    }))
                             })
                             .test_support(),
                     )
                     .child(
                         card_action(sid("delete", n), "삭제", true, true)
+                            .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.ask_delete(delete_id.clone(), cx)
                             }))
@@ -968,6 +975,7 @@ fn footer(view: &BuffBookView, cx: &mut Cx) -> AnyElement {
                         .gap(px(7.))
                         .child(
                             save_button("cancel-edit", f.cancel_label.clone(), false, true)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.cancel_editing(window, cx)
                                 }))
@@ -976,7 +984,7 @@ fn footer(view: &BuffBookView, cx: &mut Cx) -> AnyElement {
                         .child(
                             save_button("save-preset", f.save_label.clone(), true, can_save)
                                 .when(can_save, |d| {
-                                    d.on_click(
+                                    d.key_click().on_click(
                                         cx.listener(|this, _, window, cx| this.save(window, cx)),
                                     )
                                 })
@@ -1043,7 +1051,7 @@ fn right_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                         .child(
                             text_button("clear-selection", "전체 해제", None, 10., tw::RED_400, n > 0)
                                 .when(n > 0, |d| {
-                                    d.on_click(cx.listener(|this, _, _, cx| this.ask_clear(cx)))
+                                    d.key_click().on_click(cx.listener(|this, _, _, cx| this.ask_clear(cx)))
                                 })
                                 .test_support(),
                         ),
@@ -1092,7 +1100,7 @@ fn right_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                         .child(
                             new_button("begin-empty", "file-plus-2", "빈 프리셋 만들기", empty_ok)
                                 .when(empty_ok, |d| {
-                                    d.on_click(cx.listener(|this, _, window, cx| {
+                                    d.key_click().on_click(cx.listener(|this, _, window, cx| {
                                         this.begin_creation(CreationMode::Empty, window, cx)
                                     }))
                                 })
@@ -1106,7 +1114,7 @@ fn right_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                                 selected_ok,
                             )
                             .when(selected_ok, |d| {
-                                d.on_click(cx.listener(|this, _, window, cx| {
+                                d.key_click().on_click(cx.listener(|this, _, window, cx| {
                                     this.begin_creation(CreationMode::Selected, window, cx)
                                 }))
                             })
@@ -1138,12 +1146,14 @@ fn dialog(view: &BuffBookView, cx: &mut Cx) -> Option<impl IntoElement + use<>> 
     if confirm {
         buttons = buttons.child(
             button("dialog-cancel", "취소", false)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.cancel_modal(cx)))
                 .test_support(),
         );
     }
     buttons = buttons.child(
         button("dialog-ok", "확인", true)
+            .key_click()
             .on_click(cx.listener(|this, _, window, cx| this.confirm_modal(window, cx)))
             .test_support(),
     );

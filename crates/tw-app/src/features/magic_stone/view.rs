@@ -1,5 +1,6 @@
 //! 마정석 계산기 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{self, ScrollbarExt as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -74,11 +75,13 @@ fn header(view: &MagicStoneView, cx: &mut Cx) -> WindowHeader {
                 header_button("open-settings", "layers", 16., tw::ORANGE_400),
                 "게임 오버레이 위치 및 표시 설정으로 이동",
             )
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx)))
             .test_support(),
         )
         .child(
             switch("overlay-toggle".into(), enabled, true)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_overlay(cx)))
                 .tip("어벤던로드 오버레이 표시/숨김")
                 .test_support(),
@@ -162,6 +165,7 @@ fn position_row(view: &MagicStoneView, cx: &mut Cx) -> Div {
         .child(field("Bottom", &view.pos_bottom, cx))
         .child(
             action("apply-pos", "check", "적용", tw::AMBER_300)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.apply_position(cx)))
                 .test_support(),
         )
@@ -322,6 +326,7 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                     "입력란 자동 채우기",
                     tw::AMBER_300,
                 )
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.fill_from_session(window, cx)))
                 .test_support(),
             )
@@ -399,16 +404,19 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                 .gap(px(6.))
                 .child(
                     action("force-show", "eye", "즉시 표시", tw::EMERALD_300)
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.force_visible(true, cx)))
                         .test_support(),
                 )
                 .child(
                     action("hide-now", "eye-off", "즉시 숨김", tw::SLATE_300)
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.force_visible(false, cx)))
                         .test_support(),
                 )
                 .child(
                     action("reset-session", "rotate-ccw", "현황 초기화", tw::RED_300)
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.ask_reset(cx)))
                         .test_support(),
                 ),
@@ -580,7 +588,8 @@ fn diary(view: &MagicStoneView, cx: &mut Cx) -> Div {
             )
             .when(!ok, |d| d.opacity(0.4).cursor_default())
             .when(ok, |d| {
-                d.on_click(cx.listener(move |this, _, _, cx| this.choose_target(id.clone(), cx)))
+                d.key_click()
+                    .on_click(cx.listener(move |this, _, _, cx| this.choose_target(id.clone(), cx)))
             })
             .test_support();
             chips = chips.child(chip);
@@ -641,6 +650,7 @@ fn diary(view: &MagicStoneView, cx: &mut Cx) -> Div {
                 )
             })
             .child(label)
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.save_to_diary(cx)))
             .test_support(),
     )
@@ -677,11 +687,13 @@ fn dialog(view: &MagicStoneView, cx: &mut Cx) -> Option<impl IntoElement + use<>
                             .gap(px(6.))
                             .child(
                                 button("dialog-cancel", "취소", false)
+                                    .key_click()
                                     .on_click(cx.listener(|this, _, _, cx| this.cancel_reset(cx)))
                                     .test_support(),
                             )
                             .child(
                                 button("dialog-ok", "확인", true)
+                                    .key_click()
                                     .on_click(cx.listener(|this, _, _, cx| this.reset(cx)))
                                     .test_support(),
                             ),

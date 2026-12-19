@@ -7,6 +7,7 @@
 //! - 이전 프로필 정리: 프로필 기능을 쓸 때 조회 범위 줄에 버튼이 있다. 목록에서 "무시하기" → "미배정으로 옮기기"
 //!   두 번 눌러야 옮긴다. 옮기면 조회 범위를 미배정 기록으로 바꿔 다시 읽는다.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::date_time;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
@@ -356,7 +357,8 @@ pub fn render_export(
     // 기존 `.ui-button.ui-button-primary`, 준비 전에는 `disabled`(흐리게)
     let save = ui_button("export-save", "파일로 저장", true)
         .when(ready, |b| {
-            b.on_click(cx.listener(|this, _, _, cx| this.pick_export_target(cx)))
+            b.key_click()
+                .on_click(cx.listener(|this, _, _, cx| this.pick_export_target(cx)))
         })
         .when(!ready, |b| b.opacity(0.4).cursor_default())
         .test_support();
@@ -387,7 +389,7 @@ pub fn render_export(
                 "최대 366일. 금화 주머니는 기존 수익에 이미 환산되어 있습니다.",
             ))
             .child(div().flex().child(ui_button("export-preview", "기록 확인", false)
-.on_click(cx.listener(|this, _, _, cx| this.preview_export(cx))).test_support()))
+.key_click().on_click(cx.listener(|this, _, _, cx| this.preview_export(cx))).test_support()))
             .children(status_line("export-status", &Some(view.export_status(cx))))
             .child(
                 // 기존 `.ui-actions`: 왼쪽부터, 간격 12
@@ -398,7 +400,7 @@ pub fn render_export(
                     .gap(px(12.))
                     .child(save)
                     .child(ui_button("export-close", "닫기", false)
-.on_click(cx.listener(|this, _, _, cx| this.close_export(cx))).test_support()),
+.key_click().on_click(cx.listener(|this, _, _, cx| this.close_export(cx))).test_support()),
             ),
     ))
 }
@@ -429,11 +431,13 @@ pub fn render_archives(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<
                         .gap(px(6.))
                         .child(
                             ui_button("archive-cancel", "취소", false)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.arm_archive(None, cx)))
                                 .test_support(),
                         )
                         .child(
                             ui_button("archive-move", "미배정으로 옮기기", false)
+                                .key_click()
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| this.move_archive(&id, cx)),
                                 )
@@ -442,6 +446,7 @@ pub fn render_archives(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<
                 } else {
                     div().child(
                         ui_button(("archive-ignore", i), "무시하기", false)
+                            .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.arm_archive(Some(id.clone()), cx)
                             }))
@@ -493,7 +498,7 @@ pub fn render_archives(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<
                     .justify_between()
                     .child(title("이전 프로필 기록 정리"))
                     .child(ui_button("archives-close", "닫기", false)
-.on_click(cx.listener(|this, _, _, cx| this.close_archives(cx))).test_support()),
+.key_click().on_click(cx.listener(|this, _, _, cx| this.close_archives(cx))).test_support()),
             )
             .child(note(
                 "삭제되거나 더 이상 없는 프로필의 기록입니다. 무시하면 원본을 보존한 채 미배정 기록으로 옮깁니다.",
@@ -528,6 +533,7 @@ pub fn export_button(cx: &mut Context<DiaryView>) -> impl IntoElement {
             icon("download", 18., tw::SLATE_400)
                 .group_hover("export-open", |s| s.text_color(rgb(tw::WHITE))),
         )
+        .key_click()
         .on_click(cx.listener(|this, _, window, cx| this.open_export(window, cx)))
         .tip("기간별 기록 내보내기")
         .test_support()

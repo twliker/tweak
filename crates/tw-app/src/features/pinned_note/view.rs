@@ -1,5 +1,6 @@
 //! 고정 메모 편집 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::color_picker::ColorPicker;
 use gpui_kit::component::input::Textarea;
@@ -85,6 +86,7 @@ fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                                 true,
                                 tw::SLATE_400,
                             )
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.toggle_enabled(cx)))
                             .test_support(),
                         ),
@@ -195,6 +197,7 @@ fn preview(view: &PinnedNoteView, narrow: bool, cx: &mut Cx) -> impl IntoElement
                                     // 카드 위 검정 40%를 불투명하게 (아래 숨긴 단추가 비치지 않게)
                                     .bg(rgb(0x0d0f19))
                                     .cursor_pointer()
+                                    .key_click()
                                     .on_click(move |_, _, cx| {
                                         state.update(cx, |s, cx| s.set_open(true, cx))
                                     })
@@ -226,6 +229,7 @@ fn preview(view: &PinnedNoteView, narrow: bool, cx: &mut Cx) -> impl IntoElement
                         true,
                         tw::SLATE_400,
                     )
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_background(cx)))
                     .test_support(),
                 ),
@@ -320,6 +324,7 @@ fn footer(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .text_size(px(14.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(rgb(tw::SLATE_300))
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.move_hud(cx)))
                 .child(icon("move", 16., tw::SLATE_300))
                 .child("HUD 위치 설정")
@@ -357,6 +362,7 @@ fn footer(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(tw::PURPLE_500)))
                 .text_size(px(14.))
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.save(cx)))
                 .child(icon("save", 16., tw::WHITE))
                 .child("메모 저장")
@@ -411,6 +417,7 @@ fn confirm(cx: &mut Cx) -> impl IntoElement + use<> {
                         .gap(px(8.))
                         .child(
                             button("confirm-cancel", "취소", false)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.confirm_close = false;
                                     cx.notify();
@@ -419,6 +426,7 @@ fn confirm(cx: &mut Cx) -> impl IntoElement + use<> {
                         )
                         .child(
                             button("confirm-ok", "버리고 닫기", true)
+                                .key_click()
                                 .on_click(cx.listener(|_, _, window, _| window.remove_window()))
                                 .test_support(),
                         ),

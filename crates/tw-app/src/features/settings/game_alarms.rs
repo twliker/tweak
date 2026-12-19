@@ -5,6 +5,7 @@
 //! - "도전과제 완료 알림 설정": 완료 알림 자리(게임 창 왼쪽 아래 기준 Left·Bottom)와 "위치 즉시 확인"(대장간 시험 표시),
 //!   채팅 인식 문구 가이드(복사 단추).
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::*;
 use tw_core::RelativePosition;
@@ -238,6 +239,7 @@ impl Render for QuestPositionEditor {
                         .cursor_pointer()
                         .hover(|s| s.bg(alpha(tw::WHITE, 0.1)))
                         .child(icon("copy", 14., tw::SLATE_400))
+                        .key_click()
                         .on_click(move |_, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()))
                         }),
@@ -276,7 +278,7 @@ impl Render for QuestPositionEditor {
                         },
                         true,
                     )
-                    .on_click(cx.listener(|this, _, _, cx| this.apply_and_test(cx)))
+                    .key_click().on_click(cx.listener(|this, _, _, cx| this.apply_and_test(cx)))
                     .test_support(),
                 ),
             )

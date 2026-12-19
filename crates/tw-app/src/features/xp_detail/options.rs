@@ -1,5 +1,6 @@
 //! 측정·알림 설정 탭.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::*;
 use serde_json::Value;
 
@@ -163,6 +164,7 @@ fn ignore_negative(view: &XpDetailView, cx: &mut Cx) -> impl IntoElement + use<>
         view.fields.editable(KEY),
         ACCENT,
     )
+    .key_click()
     .on_click(cx.listener(move |v, _, _, cx| {
         v.fields().set(KEY, Value::Bool(!on), cx);
         cx.notify();
@@ -242,6 +244,7 @@ pub fn sections(view: &XpDetailView, lit: bool, cx: &mut Cx) -> Vec<AnyElement> 
                 "경험치 HUD 표시",
                 "게임 화면 오버레이 여부",
                 colored_switch("toggle-show".into(), shown, true, ACCENT)
+                    .key_click()
                     .on_click(cx.listener(|v, _, _, cx| v.toggle_widget(cx)))
                     .test_support(),
             )),
@@ -250,11 +253,13 @@ pub fn sections(view: &XpDetailView, lit: bool, cx: &mut Cx) -> Vec<AnyElement> 
         .child(rows::position(xp_widget::ID, cx))
         .child(
             link("apply-pos", "위치 즉시 적용")
+                .key_click()
                 .on_click(|_, _, cx| rows::reapply_position(xp_widget::ID, cx))
                 .test_support(),
         )
         .child(
             link("open-overlay", "게임 오버레이 위치 및 표시 설정으로 이동")
+                .key_click()
                 .on_click(|_, _, cx| open_overlay_settings(cx))
                 .test_support(),
         );

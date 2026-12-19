@@ -1,5 +1,6 @@
 //! 에타 랭킹 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone, WithScrollbar};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -37,6 +38,7 @@ fn header(view: &EtaRankingView, cx: &mut Cx) -> WindowHeader {
                 "채팅의 에타 배지 데이터 갱신",
             )
             .when(view.cache_busy, |d| d.opacity(0.5))
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.refresh_cache(cx)))
             .test_support(),
         )
@@ -52,6 +54,7 @@ fn header(view: &EtaRankingView, cx: &mut Cx) -> WindowHeader {
                 "새로고침",
             )
             .when(view.board.loading, |d| d.opacity(0.5))
+            .key_click()
             .on_click(cx.listener(|this, _, window, cx| this.refresh(window, cx)))
             .test_support(),
         )
@@ -86,6 +89,7 @@ fn servers(view: &EtaRankingView, cx: &mut Cx) -> Div {
                 .items_center()
                 .gap(px(6.))
                 .cursor_pointer()
+                .key_click()
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.choose_server(code, window, cx)),
                 )
@@ -133,6 +137,7 @@ fn search_bar(view: &EtaRankingView, cx: &mut Cx) -> Div {
         .text_color(rgb(tw::WHITE))
         .cursor_pointer()
         .hover(|s| s.bg(rgb(0xeab308)))
+        .key_click()
         .on_click(cx.listener(|this, _, window, cx| this.search(window, cx)))
         // 기존 `fetchRanking`: 조회 중에는 글 대신 도는 loader-2
         .map(|d| {
@@ -219,7 +224,7 @@ fn safety(compact: bool, cx: &mut Cx) -> Div {
                         .text_color(rgb(tw::YELLOW_400))
                         .cursor_pointer()
                         .hover(|s| s.text_color(rgb(tw::PINK_300)).underline())
-                        .on_click(cx.listener(move |this, _, _, cx| this.open_link(url, cx)))
+                        .key_click().on_click(cx.listener(move |this, _, _, cx| this.open_link(url, cx)))
                         .child(icon("external-link", 12., tw::YELLOW_400))
                         .child(label)
                         .test_support()

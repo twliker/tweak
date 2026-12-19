@@ -1,5 +1,6 @@
 //! 시에나의 기운 시뮬레이터 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -232,7 +233,9 @@ fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
                 d.hover(|s| s.bg(alpha(tw::WHITE, 0.05)).text_color(rgb(tw::SLATE_400)))
             });
         if !busy {
-            c = c.on_click(cx.listener(move |this, _, _, cx| this.set_tab(t, cx)));
+            c = c
+                .key_click()
+                .on_click(cx.listener(move |this, _, _, cx| this.set_tab(t, cx)));
         }
         tabs = tabs.child(c.child(t.label()).test_support());
     }
@@ -256,7 +259,9 @@ fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
         .text_color(rgb(tw::PURPLE_200))
         .when(!busy, |d| d.hover(|s| s.bg(alpha(tw::PURPLE_500, 0.3))));
     if !busy {
-        set = set.on_click(cx.listener(|this, _, _, cx| this.instant_set(cx)));
+        set = set
+            .key_click()
+            .on_click(cx.listener(|this, _, _, cx| this.instant_set(cx)));
     }
     let mut reset = chip("reset-all".into(), false, !busy)
         .items_center()
@@ -272,7 +277,9 @@ fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
         .when(!busy, |d| d.hover(|s| s.bg(alpha(tw::RED_500, 0.2))))
         .child(icon("rotate-ccw", 12., tw::RED_400));
     if !busy {
-        reset = reset.on_click(cx.listener(|this, _, _, cx| this.reset(cx)));
+        reset = reset
+            .key_click()
+            .on_click(cx.listener(|this, _, _, cx| this.reset(cx)));
     }
     let mut equip = tray().mr(px(12.));
     for (key, e) in [("weapon", EquipType::Weapon), ("armor", EquipType::Armor)] {
@@ -280,7 +287,9 @@ fn header(v: &SienaView, cx: &mut Cx) -> WindowHeader {
             .py(px(6.))
             .text_size(px(14.));
         if !busy {
-            c = c.on_click(cx.listener(move |this, _, _, cx| this.set_equip(e, cx)));
+            c = c
+                .key_click()
+                .on_click(cx.listener(move |this, _, _, cx| this.set_equip(e, cx)));
         }
         equip = equip.child(c.child(e.label()).test_support());
     }
@@ -390,6 +399,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                     r = r
                         .cursor_pointer()
                         .hover(|d| d.bg(alpha(tw::WHITE, 0.05)))
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.toggle_lock(i, cx)));
                 }
             }
@@ -497,6 +507,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
         } else if !busy {
             r = r
                 .cursor_pointer()
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.select_extra(i, cx)));
         }
         extras = extras.child(r.test_support());
@@ -667,7 +678,9 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
         let running_this = running.is_some();
         let mut b = auto_button(id, running_this, stop, enabled);
         if running_this || enabled {
-            b = b.on_click(cx.listener(move |this, _, _, cx| this.auto(kind, cx)));
+            b = b
+                .key_click()
+                .on_click(cx.listener(move |this, _, _, cx| this.auto(kind, cx)));
         }
         b.test_support()
     };
@@ -676,7 +689,9 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
             let maxed = sim.rank >= MAX_RANK;
             let mut amp = action("btn-amplify", "증폭 시도", PURPLE, idle && !maxed);
             if idle && !maxed {
-                amp = amp.on_click(cx.listener(|this, _, _, cx| this.amplify(cx)));
+                amp = amp
+                    .key_click()
+                    .on_click(cx.listener(|this, _, _, cx| this.amplify(cx)));
             }
             bench(
                 div()
@@ -730,7 +745,9 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                 idle,
             );
             if idle {
-                reset = reset.on_click(cx.listener(|this, _, _, cx| this.reset_stats(cx)));
+                reset = reset
+                    .key_click()
+                    .on_click(cx.listener(|this, _, _, cx| this.reset_stats(cx)));
             }
             let grades = grade_select("stat-grade", sim.stat_grade, idle, cx, |this, g, cx| {
                 let name = this.sim.stat_target;
@@ -801,7 +818,9 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
                     .child(image(file, 16.))
                     .child(k.book());
                 if idle {
-                    c = c.on_click(cx.listener(move |this, _, _, cx| this.set_extra_kind(k, cx)));
+                    c = c
+                        .key_click()
+                        .on_click(cx.listener(move |this, _, _, cx| this.set_extra_kind(k, cx)));
                 }
                 kinds = kinds.child(c.test_support());
             }
@@ -823,7 +842,9 @@ fn actions(v: &SienaView, cx: &mut Cx) -> Div {
             }
             let mut reset = action("btn-reset-extra", "추옵 재설정", INDIGO, idle);
             if idle {
-                reset = reset.on_click(cx.listener(|this, _, _, cx| this.reset_extra(cx)));
+                reset = reset
+                    .key_click()
+                    .on_click(cx.listener(|this, _, _, cx| this.reset_extra(cx)));
             }
             let grades = grade_select("extra-grade", sim.extra_grade, idle, cx, |this, g, cx| {
                 let group = this.sim.extra_target;
@@ -1111,6 +1132,7 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
             if idle {
                 all_reset = all_reset
                     .cursor_pointer()
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.reset_all_cost(cx)));
             }
             let mut slots = div().flex().flex_col().gap(px(6.));
@@ -1123,6 +1145,7 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                 if idle {
                     reset = reset
                         .cursor_pointer()
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.reset_slot_cost(i, cx)));
                 }
                 slots = slots.child(
@@ -1429,7 +1452,9 @@ fn middle_panel(v: &SienaView, cx: &mut Cx) -> Div {
             };
             let mut b = filled(sid("cur", key), sim.currency == c, idle, fill);
             if idle {
-                b = b.on_click(cx.listener(move |this, _, _, cx| this.set_currency(c, cx)));
+                b = b
+                    .key_click()
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_currency(c, cx)));
             }
             currency = currency.child(b.child(c.upper()).test_support());
         }

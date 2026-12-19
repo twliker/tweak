@@ -1,5 +1,6 @@
 //! 활동 기록 탭: 달력과 오른쪽 상세(하루·주간 요약, 직접 기록, 타임라인).
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -48,6 +49,7 @@ fn calendar_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElem
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(tw::SLATE_800)))
                 .child(icon(icon_name, 18., tw::SLATE_400))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.change_month(offset);
                     cx.notify();
@@ -395,6 +397,7 @@ fn day_cell(
                     .text_color(rgb(tw::SLATE_400))
                     .hover(|s| s.text_color(rgb(tw::TEAL_300)))
                     .child(if expanded { "접기" } else { "더보기" })
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         if expanded {
@@ -409,6 +412,7 @@ fn day_cell(
                     .test_support(),
             )
         })
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| {
             this.select_day(date.clone());
             cx.notify();
@@ -481,6 +485,7 @@ fn week_cell(
                 }])
         })
         .child(label)
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| {
             this.select_week(row, dates.clone(), done, total);
             cx.notify();
@@ -713,6 +718,7 @@ pub(super) fn small_button_active(
         .hover(move |s| s.bg(rgb(hover)).text_color(rgb(tw::BLACK)))
         .when(active, |d| d.bg(rgb(hover)).text_color(rgb(tw::BLACK)))
         .child(label)
+        .key_click()
         .on_click(cx.listener(move |this, _, window, cx| run(this, window, cx)))
         .test_support()
 }
@@ -1082,6 +1088,7 @@ fn delete_button(id: i64, cx: &mut Context<DiaryView>) -> impl IntoElement {
             icon("x", 12., tw::SLATE_500)
                 .group_hover("row-delete", |s| s.text_color(rgb(tw::RED_400))),
         )
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| this.delete_row(id, cx)))
         .test_support()
 }
@@ -1223,7 +1230,7 @@ fn group_view(
         })
         .when_some(single_delete, |h, id| h.child(delete_button(id, cx)))
         .when(many, |h| {
-            h.on_click(cx.listener(move |this, _, _, cx| {
+            h.key_click().on_click(cx.listener(move |this, _, _, cx| {
                 if !this.open_groups.remove(&index) {
                     this.open_groups.insert(index);
                 }

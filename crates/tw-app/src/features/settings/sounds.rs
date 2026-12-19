@@ -5,6 +5,7 @@
 //! - 줄마다 미리듣기(음량 50), 이름 바꾸기(Enter·저장), 삭제(한 번 더 눌러 확인, 파일도 지운다).
 //!   삭제한 소리를 쓰던 알림은 기본 알림음으로 울린다(기존 안내와 같다).
 
+use crate::widgets::KeyClick as _;
 use std::path::{Path, PathBuf};
 
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -230,6 +231,7 @@ pub fn custom_sounds_card(view: &SettingsView, cx: &mut Cx) -> Div {
             .child(
                 square(("custom-sound-play", i), "play", tw::PURPLE_500, false)
                     .tip("미리듣기")
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.preview_custom_sound(&f1, cx)))
                     .test_support(),
             )
@@ -246,6 +248,7 @@ pub fn custom_sounds_card(view: &SettingsView, cx: &mut Cx) -> Div {
                     .truncate()
                     .cursor_text()
                     .child(s.name.clone())
+                    .key_click()
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.start_rename(f2.clone(), window, cx)
                     }))
@@ -264,6 +267,7 @@ pub fn custom_sounds_card(view: &SettingsView, cx: &mut Cx) -> Div {
                 } else {
                     "삭제"
                 })
+                .key_click()
                 .on_click(
                     cx.listener(move |this, _, _, cx| this.delete_custom_sound(f3.clone(), cx)),
                 )
@@ -320,7 +324,7 @@ pub fn custom_sounds_card(view: &SettingsView, cx: &mut Cx) -> Div {
                         .text_color(rgb(tw::WHITE))
                         .child(icon("plus", 14., tw::WHITE))
                         .child("파일 선택 및 추가")
-                        .on_click(cx.listener(|this, _, window, cx| this.pick_custom_sound(window, cx)))
+                        .key_click().on_click(cx.listener(|this, _, window, cx| this.pick_custom_sound(window, cx)))
                         .test_support(),
                 ),
         )

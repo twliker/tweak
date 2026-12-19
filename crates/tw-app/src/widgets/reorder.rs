@@ -1,5 +1,6 @@
 //! 손잡이를 끌어 목록 순서를 바꾸는 조각. 어디에 놓을지는 줄의 위·아래 절반으로 정한다 (원본과 같다).
 
+use crate::widgets::KeyClick as _;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -58,6 +59,7 @@ pub fn drag_handle_with(handle: Stateful<Div>, row: DragRow) -> AnyElement {
     handle
         .flex_none()
         .cursor(GRAB_CURSOR)
+        .key_click()
         .on_click(|_, _, cx| cx.stop_propagation())
         .on_drag(row, |row, _, _, cx| {
             let label = row.label.clone();

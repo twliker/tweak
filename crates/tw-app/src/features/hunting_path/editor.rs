@@ -1,5 +1,6 @@
 //! 편집 창.
 
+use crate::widgets::KeyClick as _;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -312,6 +313,7 @@ fn header(view: &EditorView, cx: &mut Cx) -> WindowHeader {
                     .text_color(rgb(tw::SLATE_500))
                     .hover(|s| s.bg(alpha(tw::WHITE, 0.05)).text_color(rgb(tw::SLATE_400)))
             })
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.switch_ground(i, cx)))
             .child(g.name.clone())
             .test_support()
@@ -438,6 +440,7 @@ fn controls(view: &EditorView, cx: &mut Cx) -> Div {
             24.,
             same_color(c, &view.sim.color),
         )
+        .key_click()
         .on_click(cx.listener(move |this, _, window, cx| this.set_color_and_picker(c, window, cx)))
         .test_support()
     });
@@ -490,12 +493,14 @@ fn controls(view: &EditorView, cx: &mut Cx) -> Div {
                 .child(divider())
                 .child(
                     check("arrows", view.sim.arrows, "move-right", "진행 방향 표시")
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_arrows(cx)))
                         .test_support(),
                 )
                 .child(divider())
                 .child(
                     check("loop", view.sim.looped, "infinity", "시작-끝 연결")
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_loop(cx)))
                         .test_support(),
                 ),
@@ -518,7 +523,8 @@ fn controls(view: &EditorView, cx: &mut Cx) -> Div {
                 .cursor_pointer()
                 .hover(|s| s.bg(alpha(tw::EMERALD_400, 0.2)))
                 .when(view.sim.ground().is_some(), |d| {
-                    d.on_click(cx.listener(|this, _, window, cx| this.enter_overlay(window, cx)))
+                    d.key_click()
+                        .on_click(cx.listener(|this, _, window, cx| this.enter_overlay(window, cx)))
                 })
                 .child(icon("app-window", 14., tw::EMERALD_400))
                 .child("오버레이 모드")
@@ -605,6 +611,7 @@ fn guide(cx: &mut Cx) -> Div {
                 .text_color(rgb(tw::RED_400))
                 .cursor_pointer()
                 .hover(|s| s.bg(alpha(tw::RED_500, 0.2)))
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.ask_clear(cx)))
                 .child(icon("trash", 14., tw::RED_400))
                 .child("동선 초기화")
@@ -700,6 +707,7 @@ fn confirm(cx: &mut Cx) -> AnyElement {
                         .gap(px(8.))
                         .child(
                             button("clear-cancel", "취소", false)
+                                .key_click()
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.answer_clear(false, cx)),
                                 )
@@ -707,6 +715,7 @@ fn confirm(cx: &mut Cx) -> AnyElement {
                         )
                         .child(
                             button("clear-ok", "확인", true)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.answer_clear(true, cx)))
                                 .test_support(),
                         ),

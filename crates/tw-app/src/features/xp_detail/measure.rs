@@ -1,5 +1,6 @@
 //! 측정 현황 탭.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::component::chart::AreaChart;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -231,7 +232,8 @@ fn session(stats: &XpStats, blocked: bool, cx: &mut Cx) -> Div {
         .child(icon(glyph, 14., color))
         .child(d.button)
         .when(!blocked, |b| {
-            b.on_click(cx.listener(|v, _, _, cx| v.run(XpCommand::Toggle, cx)))
+            b.key_click()
+                .on_click(cx.listener(|v, _, _, cx| v.run(XpCommand::Toggle, cx)))
         })
         .tip(session_title(stats, rest, blocked));
     card().child(
@@ -336,9 +338,12 @@ pub fn sections(view: &XpDetailView, cx: &mut Cx) -> Vec<AnyElement> {
         "누적 기록을 유지하고 현재 사냥 기준을 다시 측정",
     ));
     if !blocked {
-        reset = reset.on_click(cx.listener(|v, _, _, cx| v.run(XpCommand::Reset, cx)));
-        baseline =
-            baseline.on_click(cx.listener(|v, _, _, cx| v.run(XpCommand::ResetBaseline, cx)));
+        reset = reset
+            .key_click()
+            .on_click(cx.listener(|v, _, _, cx| v.run(XpCommand::Reset, cx)));
+        baseline = baseline
+            .key_click()
+            .on_click(cx.listener(|v, _, _, cx| v.run(XpCommand::ResetBaseline, cx)));
     }
     let mut out = Vec::new();
     if blocked {

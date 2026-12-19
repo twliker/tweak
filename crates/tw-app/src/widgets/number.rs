@@ -2,6 +2,7 @@
 //!
 //! 적은 값은 Enter를 누르거나 칸을 벗어날 때 범위에 맞춰 한 번 알린다.
 
+use crate::widgets::KeyClick as _;
 use std::rc::Rc;
 
 use gpui_kit::component::Sizable as _;
@@ -140,6 +141,7 @@ impl RenderOnce for NumberBox {
                 .when(!self.disabled, |d| {
                     d.cursor_pointer()
                         .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
+                        .key_click()
                         .on_click(move |_, window, cx| {
                             let next = ((value + by) * 1e6).round() / 1e6;
                             commit(next.clamp(min, max), window, cx);

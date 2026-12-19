@@ -5,6 +5,7 @@
 //!   "Google 데이터로 가져오기"(교체)는 고를 수 없다.
 //! - 수정 순서가 불확실한 값은 양쪽을 보이고 사용자가 고르게 한다.
 
+use crate::widgets::KeyClick as _;
 use std::collections::HashSet;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -290,7 +291,8 @@ fn act(
     };
     base.when(!enabled && tone.is_some(), |el| el.opacity(0.4))
         .when(enabled, |el| {
-            el.on_click(move |_, _, cx| run(action.clone(), cx))
+            el.key_click()
+                .on_click(move |_, _, cx| run(action.clone(), cx))
         })
         .test_support()
         .into_any_element()
@@ -413,7 +415,7 @@ impl CloudSyncCard {
                         .gap(px(6.))
                         .child(
                             switch("cloud-auto".into(), auto, true)
-                                .on_click(move |_, _, cx| run(Action::SetAuto(!auto), cx))
+                                .key_click().on_click(move |_, _, cx| run(Action::SetAuto(!auto), cx))
                                 .test_support(),
                         )
                         .child(
@@ -487,6 +489,7 @@ impl CloudSyncCard {
                 }),
         )
         .child(ui::item_detail(text))
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| {
             this.method = Some(choice);
             cx.notify();
@@ -621,6 +624,7 @@ impl CloudSyncCard {
                         } else {
                             "내용 자세히 보기"
                         })
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if !this.open.remove(&slot) {
                                 this.open.insert(slot.clone());

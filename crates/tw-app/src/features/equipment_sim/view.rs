@@ -1,5 +1,6 @@
 //! 장비 기댓값 계산기 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -323,6 +324,7 @@ fn tabs(view: &EquipmentSimView, cx: &mut Cx) -> Div {
                 },
             ))
             .child(t.label())
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.set_tab(t, cx)))
             .test_support()
     }))
@@ -452,6 +454,7 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                                 .text_color(rgb(tw::SLATE_400))
                                 .child("노패널티 강화권 사용"),
                         )
+                        .key_click()
                         .on_click(cx.listener(|this, _, window, cx| {
                             this.edit(window, cx, |f| f.enhance.no_penalty = !f.enhance.no_penalty)
                         }))
@@ -964,6 +967,7 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                                         .text_color(rgb(tw::SLATE_300))
                                         .child("새 장비로 계속 시도"),
                                 )
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.replace_equip = !this.replace_equip;
                                     cx.notify();

@@ -9,6 +9,7 @@
 //! - 확률이 0%인 단계가 있으면 그 안내를 보인다. 어빌리티·부가 옵션은 계산하지 않는다.
 //! - 값은 저장하지 않는다(기존 앱과 같다).
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -433,6 +434,7 @@ impl RelicView {
                         }
                     })
                     .child(label)
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.tab = which;
                         cx.notify();
@@ -489,6 +491,7 @@ impl RelicView {
                                 tw::INDIGO_600,
                                 tw::INDIGO_500,
                             )
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.simulate(cx)))
                             .test_support(),
                         ),
@@ -506,6 +509,7 @@ impl RelicView {
                         ))
                         .child(
                             action("calculate", "기댓값 계산", tw::VIOLET_600, tw::VIOLET_500)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.calculate(cx)))
                                 .test_support(),
                         ),

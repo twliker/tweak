@@ -5,6 +5,7 @@
 //! - 카드를 끌면 가장자리 12 안에서 움직이고 "모서리 맞춤"(기본 켬)이면 맞춘 선을 보인다.
 //! - 카드마다 지금 자리와 "↺ 기본 위치" 단추가 있다. Esc는 취소다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::notification_layout::{EDIT_CARD, Group, edit_card};
@@ -180,6 +181,7 @@ fn toolbar(edit: &Edit, cx: &mut Cx) -> impl IntoElement + use<> {
                         .cursor_pointer()
                         .child(check_mark(edit.snap, 13., CHECKBOX))
                         .child("모서리 맞춤")
+                        .key_click()
                         .on_click(
                             cx.listener(|this, _, _, cx| this.act(|b, cx| b.toggle_snap(cx), cx)),
                         )
@@ -187,6 +189,7 @@ fn toolbar(edit: &Edit, cx: &mut Cx) -> impl IntoElement + use<> {
                 )
                 .child(
                     button("notif-edit-reset", "기본 위치로 초기화", false)
+                        .key_click()
                         .on_click(
                             cx.listener(|this, _, _, cx| this.act(|b, cx| b.reset_edit(cx), cx)),
                         )
@@ -194,11 +197,13 @@ fn toolbar(edit: &Edit, cx: &mut Cx) -> impl IntoElement + use<> {
                 )
                 .child(
                     button("notif-edit-save", "저장", true)
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.act(|b, cx| b.save(cx), cx)))
                         .test_support(),
                 )
                 .child(
                     button("notif-edit-cancel", "취소", false)
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.act(|b, cx| b.cancel(cx), cx)))
                         .test_support(),
                 )
@@ -321,6 +326,7 @@ fn card(edit: &Edit, index: usize, view: (f32, f32), cx: &mut Cx) -> impl IntoEl
                                 })
                                 // 단추를 누를 때는 카드를 잡지 않는다.
                                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .key_click()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.act(|b, cx| b.reset_card(group, cx), cx)
                                 }))

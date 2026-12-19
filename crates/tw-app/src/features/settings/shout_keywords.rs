@@ -1,6 +1,7 @@
 //! 환경 설정 › 채팅 로그 › 외치기 키워드 알림 (기존 "인게임 외치기(Shout) 알림 키워드").
 //! 규칙은 [`tw_core::shout_keywords`]. 모든 프로필이 함께 쓰는 공통 설정이고 바꾸는 즉시 저장한다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -118,6 +119,7 @@ impl Render for ShoutKeywordsEditor {
                             .id(("shout-keyword-remove", i))
                             .cursor_pointer()
                             .child(icon("x", 12., tw::SLATE_400))
+                            .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| this.remove(i, cx)))
                             .test_support(),
                     )
@@ -131,7 +133,7 @@ impl Render for ShoutKeywordsEditor {
                 .child(div().flex_1().child(Input::new(&self.input)))
                 .child(
                     button("shout-keyword-add", "추가", true)
-                        .on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))
+                        .key_click().on_click(cx.listener(|this, _, window, cx| this.add(window, cx)))
                         .test_support(),
                 ),
         )

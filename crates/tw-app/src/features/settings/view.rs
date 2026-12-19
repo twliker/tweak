@@ -1,5 +1,6 @@
 //! 환경 설정 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -85,6 +86,7 @@ fn page_header(view: &SettingsView, cx: &mut Cx) -> Div {
                 .when(view.page_fields().next().is_some(), |d| {
                     d.child(
                         button("reset-tab", "기본값으로", false)
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.reset_page(cx)))
                             .test_support(),
                     )
@@ -207,7 +209,7 @@ fn chat_apply(cx: &mut Cx) -> impl IntoElement {
             .text_color(rgb(tw::INDIGO_300))
             .child(icon("refresh-cw", 16., tw::INDIGO_300))
             .child("채팅 오버레이 설정 즉시 적용")
-            .on_click(cx.listener(|this, _, _, cx| {
+            .key_click().on_click(cx.listener(|this, _, _, cx| {
                 // 기존: 작성 중인 탭이 있으면 적용하지 않고 알린다.
                 if this.chat_lists.read(cx).has_tab_draft(cx) {
                     this.message = Some((
@@ -371,6 +373,7 @@ fn shortcuts(cx: &mut Cx) -> Div {
                 .border_color(alpha(tw::WHITE, 0.05))
                 .cursor_pointer()
                 .hover(|st| st.border_color(alpha(tw::VIOLET_500, 0.3)))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.jump(jump, cx)))
                 .child(
                     div()
@@ -429,7 +432,9 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
                 enabled,
             );
             if enabled {
-                s = s.on_click(cx.listener(move |this, _, _, cx| this.toggle(key, cx)));
+                s = s
+                    .key_click()
+                    .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, cx)));
             }
             s.test_support().into_any_element()
         }
@@ -514,6 +519,7 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
                         });
                     if enabled {
                         b = b
+                            .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| this.toggle_mute(key, cx)));
                     }
                     d.child(b.test_support())
@@ -547,6 +553,7 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
                             detail,
                             on,
                         )
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.choose(key, value, cx)))
                         .test_support()
                     },
@@ -693,6 +700,7 @@ fn auto_start_notice(cx: &mut Cx) -> Option<Div> {
                                 true,
                                 true,
                             )
+                            .key_click()
                             .on_click(|_, _, cx| {
                                 crate::auto_start::open_startup_settings();
                                 crate::auto_start::dismiss(cx);
@@ -702,6 +710,7 @@ fn auto_start_notice(cx: &mut Cx) -> Option<Div> {
                     })
                     .child(
                         crate::widgets::ui::button("auto-start-dismiss", None, "닫기", true, true)
+                            .key_click()
                             .on_click(|_, _, cx| crate::auto_start::dismiss(cx))
                             .test_support(),
                     ),
@@ -789,7 +798,9 @@ fn sound_control(
         .text_color(rgb(tw::SLATE_300))
         .child("▶ 미리듣기");
     if enabled {
-        preview = preview.on_click(cx.listener(move |this, _, _, cx| this.preview_sound(key, cx)));
+        preview = preview
+            .key_click()
+            .on_click(cx.listener(move |this, _, _, cx| this.preview_sound(key, cx)));
     }
     let options = std::iter::once((NO_SOUND.to_string(), NONE_LABEL.to_string()))
         .chain(list.into_iter().map(|s| (s.file, s.name)));
@@ -931,6 +942,7 @@ fn hud_components(view: &SettingsView, cx: &mut Cx) -> Div {
                                 0.05,
                                 tw::SLATE_300,
                             )
+                            .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if let Some(place) = super::pages::find(shortcut_page) {
                                     this.select_page(place, cx);
@@ -948,6 +960,7 @@ fn hud_components(view: &SettingsView, cx: &mut Cx) -> Div {
                                     0.3,
                                     dtext,
                                 )
+                                .key_click()
                                 .on_click(cx.listener(move |this, _, _, cx| match more {
                                     Detail::None => {}
                                     Detail::Page(id) => {
@@ -1049,7 +1062,7 @@ fn supply_pads(view: &SettingsView, cx: &mut Cx) -> Div {
                         false,
                         true,
                     )
-                    .on_click(cx.listener(|this, _, _, cx| this.save_supply(cx)))
+                    .key_click().on_click(cx.listener(|this, _, _, cx| this.save_supply(cx)))
                     .test_support(),
                 )
                 .children(view.supply_saved.map(|ok| {
@@ -1114,6 +1127,7 @@ fn game_gimmicks(view: &SettingsView, cx: &mut Cx) -> Div {
                                     16.,
                                     tw::SLATE_400,
                                 ))
+                                .key_click()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if !this.collapsed.remove(name) {
                                         this.collapsed.insert(name);
@@ -1152,6 +1166,7 @@ fn game_gimmicks(view: &SettingsView, cx: &mut Cx) -> Div {
                                 .text_color(rgb(tw::WHITE))
                                 .child(icon("eye", 14., tw::WHITE))
                                 .child("화면 미리보기")
+                                .key_click()
                                 .on_click(cx.listener(|_, _, _, cx| {
                                     crate::mechanic_alert::preview_ethos(cx)
                                 }))
@@ -1240,21 +1255,25 @@ fn chat_log(view: &SettingsView, cx: &mut Cx) -> Div {
                 "실행 중인 게임에서 찾기",
                 false,
             )
+            .key_click()
             .on_click(cx.listener(|this, _, window, cx| this.find_running_game_log(window, cx)))
             .test_support(),
         )
         .child(
             log_button("log-pick-folder", "folder-open", "폴더 선택", false)
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.pick_log_folder(window, cx)))
                 .test_support(),
         )
         .child(
             log_button("log-start", "play", "인식 시작", true)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.start_log_watch(cx)))
                 .test_support(),
         )
         .child(
             log_button("log-path-default", "rotate-ccw", "기본 위치로", false)
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.default_log_path(window, cx)))
                 .test_support(),
         );
@@ -1371,6 +1390,7 @@ fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
                 .text_color(rgb(tw::PURPLE_300))
                 .child(icon("layers", 14., tw::PURPLE_300))
                 .child("게임 오버레이 설정으로 이동")
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| {
                     if let Some(place) = super::pages::find("launcher-layout") {
                         this.select_page(place, cx);
@@ -1521,6 +1541,7 @@ fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
                                             shown
                                         }),
                                 )
+                                .key_click()
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.start_capture(action, window, cx)
                                 }))
@@ -1547,6 +1568,7 @@ fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
                                 .invisible()
                                 .group_hover(group, |s| s.visible())
                                 .child(icon("rotate-ccw", 12., tw::SLATE_300))
+                                .key_click()
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| {
                                         this.reset_hotkey(action, cx)
@@ -1650,7 +1672,7 @@ fn import_old(cx: &mut Cx) -> Div {
                         false,
                         true,
                     )
-                    .on_click(cx.listener(|this, _, _, cx| {
+                    .key_click().on_click(cx.listener(|this, _, _, cx| {
                         this.open_feature(crate::features::import_wizard::ID, cx)
                     }))
                     .test_support(),
@@ -1678,6 +1700,7 @@ fn profiles(cx: &mut Cx) -> Div {
         .child(
             div().flex().child(
                 button("open-profiles", "프로필 관리", false)
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.open_feature(crate::features::profiles::ID, cx)
                     }))
@@ -1725,7 +1748,7 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
             "전체 데이터 백업",
             "모든 설정과 일지 데이터를 하나의 압축 파일(.zip)로 저장합니다.",
             button("backup-create", "백업하기", true)
-                .on_click(cx.listener(|this, _, _, cx| this.pick_backup_target(cx)))
+                .key_click().on_click(cx.listener(|this, _, _, cx| this.pick_backup_target(cx)))
                 .test_support()
                 .into_any_element(),
         ))
@@ -1733,7 +1756,7 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
             "데이터 불러오기 (복구)",
             "이전에 백업한 파일을 선택하여 모든 데이터를 복구합니다.",
             button("backup-restore", "불러오기", false)
-                .on_click(cx.listener(|this, _, _, cx| this.ask_restore(cx)))
+                .key_click().on_click(cx.listener(|this, _, _, cx| this.ask_restore(cx)))
                 .test_support()
                 .into_any_element(),
         ))
@@ -1805,14 +1828,14 @@ fn backup_card(view: &SettingsView, cx: &mut Cx) -> Div {
                             .gap(px(6.))
                             .child(
                                 button("restore-confirm", "확인", true)
-                                    .on_click(
+                                    .key_click().on_click(
                                         cx.listener(|this, _, _, cx| this.confirm_restore(cx)),
                                     )
                                     .test_support(),
                             )
                             .child(
                                 button("restore-cancel", "취소", false)
-                                    .on_click(cx.listener(|this, _, _, cx| {
+                                    .key_click().on_click(cx.listener(|this, _, _, cx| {
                                         this.restore_asking = false;
                                         cx.notify();
                                     }))
@@ -1994,6 +2017,7 @@ fn version_card(cx: &mut Context<SettingsView>) -> Div {
                     .aspect_square()
                     .object_fit(ObjectFit::Contain),
                 )
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| {
                     if this.logo_clicks.click(crate::recording::now_ms()) {
                         crate::effect_stage::trigger(tw_core::effects::EffectKind::JellyRain, cx);
@@ -2035,6 +2059,7 @@ fn version_card(cx: &mut Context<SettingsView>) -> Div {
                 .when(live, |d| {
                     d.cursor_pointer()
                         .hover(move |s| s.bg(rgb(hover)))
+                        .key_click()
                         .on_click(cx.listener(move |_, _, _, cx| match id {
                             "update-download" => crate::updater::download(cx),
                             "update-install" => crate::updater::install(cx),
@@ -2250,6 +2275,7 @@ fn about_links(cx: &mut Cx) -> Div {
                 .hover(|s| s.text_color(rgb(tw::PURPLE_300)))
                 .underline()
                 .child(action)
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Err(e) = crate::links::open_link(url, cx) {
                         this.message = Some((e.into(), true));
@@ -2332,16 +2358,22 @@ fn help(cx: &mut Cx) -> Div {
         .child(row(
             "초기 사용 가이드 팝업",
             "최초 기동 시 노출되었던 핵심 조작법 및 단축키 안내 창을 다시 띄웁니다.",
-            button("open-guide", "가이드 열기", true).on_click(
-                cx.listener(|this, _, _, cx| this.open_doc(crate::features::docs::GUIDE_ID, cx)),
-            ),
+            button("open-guide", "가이드 열기", true)
+                .key_click()
+                .on_click(
+                    cx.listener(|this, _, _, cx| {
+                        this.open_doc(crate::features::docs::GUIDE_ID, cx)
+                    }),
+                ),
         ))
         .child(row(
             "최근 업데이트 공지 보기",
             "현재 버전의 주요 신규 기능과 개선 사항 안내 창을 다시 띄웁니다.",
-            button("open-notice", "공지 열기", true).on_click(
-                cx.listener(|this, _, _, cx| this.open_doc(crate::features::docs::NOTICE_ID, cx)),
-            ),
+            button("open-notice", "공지 열기", true)
+                .key_click()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.open_doc(crate::features::docs::NOTICE_ID, cx)
+                })),
         ))
 }
 

@@ -1,5 +1,6 @@
 //! 모험 일지 창의 틀(머리줄·조회 범위·탭)과 공용 그리기 도구.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::diary_view::safe_asset_path;
@@ -134,6 +135,7 @@ fn scope_bar(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyElement
                     .cursor_pointer()
                     .hover(|s| s.bg(alpha(tw::SLATE_800, 0.8)))
                     .child("이전 프로필 정리")
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.open_archives(cx)))
                     .test_support(),
             )
@@ -181,6 +183,7 @@ fn tab_button(
             20.,
             if on { tw::TEAL_400 } else { tw::SLATE_500 },
         ))
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| {
             this.set_tab(tab);
             cx.notify();
@@ -220,6 +223,7 @@ pub fn render_root(
                 tw::SLATE_400,
                 rgb(tw::SLATE_800),
             )
+            .key_click()
             .on_click(cx.listener(|_, _, _, cx| {
                 crate::features::settings::open_section(crate::features::settings::LOOT_SECTION, cx)
             }))
@@ -234,6 +238,7 @@ pub fn render_root(
                 tw::SLATE_400,
                 rgb(tw::SLATE_800),
             )
+            .key_click()
             .on_click(cx.listener(|_, _, _, cx| {
                 crate::features::settings::open_section("모험 일지 데이터 보관 설정", cx)
             }))

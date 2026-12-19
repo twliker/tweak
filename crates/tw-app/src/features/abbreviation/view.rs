@@ -1,5 +1,6 @@
 //! 약어 사전 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone, WithScrollbar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -56,6 +57,7 @@ fn chips(view: &AbbreviationView, cx: &mut Cx) -> Div {
                                 .border_color(alpha(tw::BLUE_500, 0.2))
                         })
                 })
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.set_category(category, cx)))
                 .child(label)
                 .test_support()
@@ -222,6 +224,7 @@ fn footer(view: &AbbreviationView, cx: &mut Cx) -> Div {
                                 .text_color(rgb(tw::SLATE_400))
                                 .cursor_pointer()
                                 .hover(|s| s.text_color(rgb(tw::BLUE_400)))
+                                .key_click()
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| this.open_source(url, cx)),
                                 )

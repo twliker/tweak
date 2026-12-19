@@ -1,5 +1,6 @@
 //! 집중 대화방 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{self, Input};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -99,6 +100,7 @@ fn header(view: &FocusedChatView, cx: &mut Cx) -> Stateful<Div> {
                 },
             )
             .occlude()
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.toggle_panel(cx)))
             .tip(if view.collapsed {
                 "닉네임 설정 펼치기"
@@ -110,6 +112,7 @@ fn header(view: &FocusedChatView, cx: &mut Cx) -> Stateful<Div> {
         .child(
             icon_button("close", "x")
                 .occlude()
+                .key_click()
                 .on_click(cx.listener(|_, _, window, _| window.remove_window()))
                 .tip("닫기")
                 .test_support(),
@@ -284,6 +287,7 @@ fn field_group(
                         .text_size(px(13.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::WHITE))
+                        .key_click()
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.submit(field, window, cx)),
                         )
@@ -331,6 +335,7 @@ fn target_chips(view: &FocusedChatView, cx: &mut Cx) -> Div {
                 div()
                     .id(("remove-target", i))
                     .cursor_pointer()
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.remove_target(&name, cx)))
                     .tip(format!("{target} 제거"))
                     .child(icon("x", 14., 0xa7f3d0))
@@ -451,6 +456,7 @@ fn badges_of(
             .tooltip(move |window, cx| {
                 gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
             })
+            .key_click()
             .on_click({
                 let name = name.clone();
                 move |_, _, cx| crate::features::nickname_notes::open_note(&name, cx)

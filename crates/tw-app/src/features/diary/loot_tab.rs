@@ -1,5 +1,6 @@
 //! 득템 기록 탭 (기존 `#view-loot`): 주간·월간 기간, 품목별 합계, 일자별 기록.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -170,6 +171,7 @@ pub fn render(
                         .hover(|s| s.text_color(rgb(tw::SLATE_300)))
                 })
                 .child(text)
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.set_loot_period(p);
                     cx.notify();
@@ -192,6 +194,7 @@ pub fn render(
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(tw::SLATE_800)))
                 .child(icon(icon_name, 16., tw::SLATE_400))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.shift_loot_period(offset);
                     cx.notify();

@@ -1,5 +1,6 @@
 //! 시간 측정 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{self, ScrollbarExt as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -104,6 +105,7 @@ fn control(view: &StopwatchView, compact: bool, cx: &mut Cx) -> impl IntoElement
             small_button_hover("open-calc", tw::INDIGO_500, rgb(tw::INDIGO_500))
                 .group("open-calc")
                 .text_color(rgb(tw::INDIGO_300))
+                .key_click()
                 .on_click(cx.listener(|_, _, _, cx| {
                     let _ = WindowRegistry::open(crate::features::coefficient::ID, cx);
                 }))
@@ -116,6 +118,7 @@ fn control(view: &StopwatchView, compact: bool, cx: &mut Cx) -> impl IntoElement
         )
         .child(
             small_button_hover("guide-toggle", tw::SLATE_500, alpha(tw::SLATE_500, 0.2))
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_guide(cx)))
                 .tooltip(|window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new("사용 가이드 토글").build(window, cx)
@@ -142,6 +145,7 @@ fn control(view: &StopwatchView, compact: bool, cx: &mut Cx) -> impl IntoElement
         )
         .child(
             small_button_hover("select-profile", tw::SLATE_500, alpha(tw::WHITE, 0.08))
+                .key_click()
                 .on_click(cx.listener(|_, _, _, cx| {
                     let _ = WindowRegistry::open(crate::features::profiles::ID, cx);
                 }))
@@ -298,6 +302,7 @@ fn control(view: &StopwatchView, compact: bool, cx: &mut Cx) -> impl IntoElement
                 .when(!waiting, |d| {
                     d.cursor_pointer().hover(move |s| s.bg(rgb(button_hover)))
                 })
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_timer(cx)))
                 .child(icon(button_icon, 16., tw::WHITE))
                 .child(button_text)
@@ -694,6 +699,7 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(if empty { tw::SLATE_600 } else { tw::SLATE_200 }))
                         .when(empty, |d| d.italic())
+                        .key_click()
                         .on_click(cx.listener(move |this, e: &ClickEvent, window, cx| {
                             if e.click_count() >= 2 {
                                 this.begin_edit(id, window, cx);
@@ -711,6 +717,7 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                         .id(("edit", index))
                         .flex_none()
                         .cursor_pointer()
+                        .key_click()
                         .on_click(
                             cx.listener(move |this, _, window, cx| this.begin_edit(id, window, cx)),
                         )
@@ -822,6 +829,7 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                     .bg(alpha(tw::INDIGO_500, if open { 0.4 } else { 0.1 }))
                     .border_1()
                     .border_color(alpha(tw::INDIGO_500, 0.25))
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_detail(id, cx)))
                     .tooltip(|window, cx| {
                         gpui_kit::component::tooltip::Tooltip::new("상세 스탯 정보 토글")
@@ -846,6 +854,7 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
                     .cursor_pointer()
                     .group("record-delete")
                     .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.ask_delete(id, cx)))
                     .child(
                         icon("trash", 14., tw::SLATE_500)
@@ -912,11 +921,13 @@ fn confirm(cx: &mut Cx) -> impl IntoElement + use<> {
                         .gap(px(8.))
                         .child(
                             button("confirm-cancel", "취소", false)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.cancel_delete(cx)))
                                 .test_support(),
                         )
                         .child(
                             button("confirm-ok", "삭제", true)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.confirm_delete(cx)))
                                 .test_support(),
                         ),

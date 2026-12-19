@@ -1,5 +1,6 @@
 //! 브라우저 오버레이 그리기: 위쪽 도구 막대(제목 30px + 주소 줄 40px)와 불러오기 막대. 아래 영역은 페이지가 덮는다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::component::input::Input;
 use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -52,6 +53,7 @@ fn title_bar(cx: &mut Cx) -> impl IntoElement {
                 .cursor_pointer()
                 .hover(|s| s.bg(alpha(tw::RED_500, 0.1)))
                 .on_mouse_down(MouseButton::Left, stop)
+                .key_click()
                 .on_click(cx.listener(|_, _, window, _| window.remove_window()))
                 .tip("오버레이 닫기")
                 .child(
@@ -113,6 +115,7 @@ fn address_row(view: &BrowserView, cx: &mut Cx) -> Div {
                         .border_color(alpha(tw::WHITE, 0.05))
                         .cursor_pointer()
                         .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.go(cx)))
                         .child(
                             icon("arrow-right", 14., tw::SLATE_500)

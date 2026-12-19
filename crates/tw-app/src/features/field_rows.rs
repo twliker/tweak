@@ -5,6 +5,7 @@
 //! - 프로필 설정은 프로필을 고르기 전이면 바꿀 수 없고, 그 까닭을 창의 안내 줄에 알린다.
 //! - HUD 위치는 게임 창 왼쪽·아래에서 떨어진 거리(기존 `*HudPos`)로 보이고 고친다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use serde_json::Value;
@@ -130,6 +131,7 @@ pub fn toggle<V: FieldHost>(
         enabled,
         color,
     )
+    .key_click()
     .on_click(cx.listener(move |v, _, _, cx| set(v, Value::Bool(!on), cx)))
     .test_support()
 }
@@ -181,6 +183,7 @@ pub fn sound<V: FieldHost>(
                 .shadow(crate::theme::shadow(crate::theme::Shadow::Lg))
                 .cursor(crate::window_look::HOVER_CURSOR)
                 .hover(move |s| s.bg(rgb(hover)))
+                .key_click()
                 .on_click(cx.listener(move |v, _, _, cx| {
                     let file = v.fields().value(key, cx);
                     let volume = v.fields().number(volume_key, cx).clamp(0., 100.) as u8;

@@ -1,5 +1,6 @@
 //! 업데이트 안내 창.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone, WithScrollbar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -177,6 +178,7 @@ fn gallery(images: &[PathBuf], cx: &mut Cx) -> impl IntoElement + use<> {
                         .text_color(rgb(tw::SLATE_200))
                         .child(format!("{}", i + 1)),
                 )
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_image(i, cx)))
                 .test_support(),
         );
@@ -285,6 +287,7 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
                 .aspect_ratio(w / h)
                 .object_fit(ObjectFit::Contain),
         )
+        .key_click()
         .on_click(|_, _, cx| cx.stop_propagation())
         .test_support();
     let stage = div()
@@ -347,7 +350,7 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
                 }
             }),
         )
-        .on_click(cx.listener(|this, _, _, cx| this.close_image(cx)))
+        .key_click().on_click(cx.listener(|this, _, _, cx| this.close_image(cx)))
         .child(
             div()
                 .w_full()
@@ -396,7 +399,7 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
                         alpha(tw::WHITE, 0.1),
                         (alpha(tw::RED_500, 0.5), rgb(tw::RED_500)),
                     )
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .key_click().on_click(cx.listener(|this, _, _, cx| {
                             cx.stop_propagation();
                             this.close_image(cx);
                         }))
@@ -424,7 +427,7 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
                             .child(
                                 round_button("lightbox-prev", "chevron-left", 40., NAV_BG, NAV_HOVER)
                                     .tip("이전 이미지 (←)")
-                                    .on_click(cx.listener(|this, _, _, cx| {
+                                    .key_click().on_click(cx.listener(|this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.with_lightbox(cx, |l, n| l.prev(n));
                                     }))
@@ -442,7 +445,7 @@ fn lightbox(view: &NoticeView, l: Lightbox, cx: &mut Cx) -> Stateful<Div> {
                             .child(
                                 round_button("lightbox-next", "chevron-right", 40., NAV_BG, NAV_HOVER)
                                     .tip("다음 이미지 (→)")
-                                    .on_click(cx.listener(|this, _, _, cx| {
+                                    .key_click().on_click(cx.listener(|this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.with_lightbox(cx, |l, n| l.next(n));
                                     }))
@@ -772,6 +775,7 @@ impl Render for NoticeView {
                             .text_color(rgb(tw::WHITE))
                             .cursor_pointer()
                             .hover(|s| s.bg(rgb(tw::PURPLE_500)))
+                            .key_click()
                             .on_click(cx.listener(|_, _, window, _| window.remove_window()))
                             .child("확인하고 닫기")
                             .child(icon("check", 16., tw::WHITE))

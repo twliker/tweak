@@ -3,6 +3,7 @@
 //! - 표시줄 빈 곳을 끌면 창이 움직인다. 단추가 있는 곳은 끌기에서 뺀다.
 //! - 닫기 단추의 요소 이름은 어느 창이나 `close`다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -275,6 +276,7 @@ impl RenderOnce for WindowHeader {
                             }),
                             self.close_tip,
                         )
+                        .key_click()
                         .on_click(close)
                         .test_support(),
                     ),

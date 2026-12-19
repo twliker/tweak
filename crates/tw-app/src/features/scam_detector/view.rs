@@ -1,5 +1,6 @@
 //! 사기꾼 탐지 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -97,6 +98,7 @@ fn fold(
                         .text_color(alpha(tw::RED_500, 0.67))
                         .child(side),
                 )
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(id, cx)))
                 .test_support(),
         )
@@ -181,6 +183,7 @@ fn toggle_row(
                 .mt(px(2.))
                 .child(
                     colored_switch(id.into(), on, true, 0x10b981)
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| action(this, cx)))
                         .when_some(tip, |d, t| d.tip(t))
                         .test_support(),
@@ -616,6 +619,7 @@ fn session_card(
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(if can_analyze { 0x60a5fa } else { 0x334155 }))
                                 .when(can_analyze, |d| d.cursor_pointer())
+                                .key_click()
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| this.analyze_now(&p1, cx)),
                                 )
@@ -632,6 +636,7 @@ fn session_card(
                                 .line_height(relative(1.))
                                 .text_color(rgb(tw::SLATE_600))
                                 .hover(|s| s.text_color(rgb(tw::RED_400)))
+                                .key_click()
                                 .on_click(
                                     cx.listener(move |this, _, _, cx| this.close_session(&p2, cx)),
                                 )
@@ -661,6 +666,7 @@ fn session_card(
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .hover(|s| s.text_color(rgb(tw::SLATE_300)))
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.toggle_session(&p3, cx)))
                         .child(icon("message-square", 12., tw::SLATE_500))
                         .child(format!("대화 로그 보기 ({})", s.messages.len()))
@@ -840,6 +846,7 @@ fn results(cx: &mut Cx) -> Div {
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_600))
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.clear_results(cx)))
                         .child("지우기")
                         .test_support(),
@@ -932,6 +939,7 @@ fn server_row(status: ServerStatus, cx: &mut Cx) -> Div {
                     .text_color(rgb(0xfca5a5))
                     .child(icon("square", 14., 0xfca5a5))
                     .child("서버 종료")
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.stop_server(cx)))
                     .test_support(),
             )
@@ -1044,7 +1052,7 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                     .text_size(px(13.))
                     .child(icon("download", 16., tw::WHITE))
                     .child("모델 다운로드")
-                    .on_click(cx.listener(|this, _, _, cx| this.start_download(cx)))
+                    .key_click().on_click(cx.listener(|this, _, _, cx| this.start_download(cx)))
                     .test_support(),
             )
             // 기존 `text-slate-400` 12px
@@ -1137,7 +1145,7 @@ fn model(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                                     .cursor_pointer()
                                     .child(icon("refresh-cw", 14., tw::SLATE_400))
                                     .child("교체")
-                                    .on_click(cx.listener(|this, _, _, cx| this.replace_binary(cx)))
+                                    .key_click().on_click(cx.listener(|this, _, _, cx| this.replace_binary(cx)))
                                     .test_support(),
                             ),
                     )
@@ -1235,7 +1243,7 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                         .gap(px(6.))
                         .child(icon("folder-open", 14., tw::SLATE_300))
                         .child("선택")
-                        .on_click(cx.listener(|this, _, window, cx| this.pick_folder(window, cx)))
+                        .key_click().on_click(cx.listener(|this, _, window, cx| this.pick_folder(window, cx)))
                         .test_support(),
                 ),
         )
@@ -1322,7 +1330,7 @@ fn settings(view: &ScamDetectorView, cx: &mut Cx) -> Div {
                         .gap(px(6.))
                         .child(icon("play", 14., tw::SLATE_300))
                         .child("미리듣기")
-                        .on_click(cx.listener(|this, _, _, cx| this.preview_sound(cx)))
+                        .key_click().on_click(cx.listener(|this, _, _, cx| this.preview_sound(cx)))
                         .test_support(),
                 ),
         )
@@ -1406,7 +1414,7 @@ fn tests_panel(
                                     s.bg(alpha(tint, bg * 1.5))
                                         .border_color(alpha(tint, border * 1.3))
                                 })
-                                .on_click(
+                                .key_click().on_click(
                                     cx.listener(move |this, _, _, cx| this.inject_test(id, cx)),
                                 )
                         })

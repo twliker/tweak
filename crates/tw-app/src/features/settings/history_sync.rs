@@ -4,6 +4,7 @@
 //! - 도는 동안 단추와 "다시 분석" 선택을 막는다.
 //! - 프로필이 있으면 복원할 프로필(이름·서버)을 알리고, 없으면 메인 캐릭터 안내를 보인다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -128,6 +129,7 @@ impl Render for HistorySyncCard {
                 .hover(move |s| s.bg(base(true)))
                 .child(icon("sparkles", 16., tw::WHITE))
                 .child("과거 로그 동기화")
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.start(cx)))
         };
         card()
@@ -223,7 +225,7 @@ impl Render for HistorySyncCard {
                                 tw::SLATE_400,
                             ).mt(px(4.))),
                     )
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle_reanalyze(cx)))
+                    .key_click().on_click(cx.listener(|this, _, _, cx| this.toggle_reanalyze(cx)))
                     .test_support(),
             )
             .children(text.map(|text| {

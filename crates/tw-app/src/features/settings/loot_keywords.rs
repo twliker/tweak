@@ -1,6 +1,7 @@
 //! 환경 설정 › 채팅 로그 › 득템 키워드 (기존 "득템 알림 및 모험일지 기록 키워드").
 //! 목록 규칙은 [`tw_core::loot_keywords`]. 누르는 즉시 지금 프로필에 저장한다. 통째로 바꾸는 단추는 먼저 묻는다.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -136,6 +137,7 @@ impl LootKeywordsEditor {
                     .group_hover(group, |s| s.opacity(1.))
                     .child(icon(mark, 14., mark_hover)),
             )
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle(&key, cx)))
             .test_support()
             .into_any_element()
@@ -240,6 +242,7 @@ impl Render for LootKeywordsEditor {
         ]
         .map(|(id, label, mark, base, bulk)| {
             bulk_button(id, label, mark, base)
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.ask(Some(bulk), cx)))
                 .test_support()
         });
@@ -290,11 +293,13 @@ impl Render for LootKeywordsEditor {
                 ))
                 .child(
                     button("loot-confirm-yes", "확인", true)
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.apply_bulk(cx)))
                         .test_support(),
                 )
                 .child(
                     button("loot-confirm-no", "취소", false)
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.ask(None, cx)))
                         .test_support(),
                 )

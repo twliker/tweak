@@ -1,5 +1,6 @@
 //! 테시스 코어 계산기 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::InputState;
@@ -168,6 +169,7 @@ fn regions(view: &ThesisCoreView, cx: &mut Cx) -> Div {
                 .text_color(rgb(if on { tw::CYAN_400 } else { tw::SLATE_500 }))
                 .cursor_pointer()
                 .child(label)
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.select_region(region, cx)))
                 .test_support(),
         );
@@ -181,6 +183,7 @@ fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
     for (stat, label) in [(StatType::Main, "주스탯"), (StatType::Sub, "부스탯")] {
         stats = stats.child(
             chip(sid("stat", stat.key()), label, f.stat == stat)
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.select_stat(stat, cx)))
                 .test_support(),
         );
@@ -193,6 +196,7 @@ fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
                 label,
                 f.currency == currency,
             )
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.select_currency(currency, cx)))
             .test_support(),
         );
@@ -201,6 +205,7 @@ fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
     for (n, label) in [(1u8, "1조각"), (6u8, "6조각 전체")] {
         qty = qty.child(
             chip(sid("qty", n), label, f.qty == n)
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.select_qty(n, cx)))
                 .test_support(),
         );
@@ -216,11 +221,13 @@ fn options(view: &ThesisCoreView, cx: &mut Cx) -> Div {
                 tw::SLATE_300,
                 tw::CYAN_400,
             )
+            .key_click()
             .on_click(cx.listener(|this, _, window, cx| this.set_discount(20, window, cx)))
             .test_support(),
         )
         .child(
             discount_button("discount-reset", "초기화", tw::SLATE_400, tw::RED_400)
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.set_discount(0, window, cx)))
                 .test_support(),
         )

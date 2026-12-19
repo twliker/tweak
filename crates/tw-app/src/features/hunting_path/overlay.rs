@@ -1,5 +1,6 @@
 //! 오버레이 창 (투명한 맨 위 창에 지도와 경로 선만, 오른쪽 위 제어 패널만 누를 수 있다).
 
+use crate::widgets::KeyClick as _;
 use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
@@ -361,6 +362,7 @@ impl Render for OverlayView {
                             .cursor_pointer()
                             .hover(|s| s.bg(alpha(tw::RED_500, 0.2)))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                            .key_click()
                             .on_click(
                                 cx.listener(|this, _, window, cx| this.back_to_editor(window, cx)),
                             )

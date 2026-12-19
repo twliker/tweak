@@ -1,5 +1,6 @@
 //! 계수 및 명중 계산기 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputState};
@@ -153,6 +154,7 @@ fn presets_bar(view: &CoefficientView, cx: &mut Cx) -> Div {
                     _ => "삭제",
                 },
             )
+            .key_click()
             .on_click(cx.listener(move |this, _, window, cx| this.ask(modal, window, cx)))
             .test_support(),
         );
@@ -195,6 +197,7 @@ fn tabs(view: &CoefficientView, narrow: bool, cx: &mut Cx) -> Stateful<Div> {
                 .cursor_pointer()
                 .when(!on, |d| d.hover(|s| s.text_color(rgb(tw::SLATE_400))))
                 .child(t.label())
+                .key_click()
                 .on_click(cx.listener(move |this, _, window, cx| this.set_attack(t, window, cx)))
                 .test_support(),
         );
@@ -345,6 +348,7 @@ fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                     } else {
                         "툴팁 OFF"
                     })
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_buff_info(cx)))
                     .tip("도핑 상세정보 토글")
                     .test_support(),
@@ -608,6 +612,7 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                     .child(name),
             )
             .child(icon("chevron-down", 12., tw::SLATE_500))
+            .key_click()
             .on_click(cx.listener(move |this, _, window, cx| this.open_picker(p, window, cx)))
             .test_support();
         // 기존 `.custom-dropdown`: 목록은 아래 줄을 밀지 않고 단추 바로 아래에 떠서 열린다
@@ -692,6 +697,7 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
                         .child("—"),
                 )
                 .child("장착 안함")
+                .key_click()
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.pick_gear(part, None, window, cx)),
                 )
@@ -752,6 +758,7 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
                             .whitespace_nowrap()
                             .child(gear.item.name.clone()),
                     )
+                    .key_click()
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.pick_gear(part, Some(i), window, cx)
                     }))
@@ -1144,6 +1151,7 @@ fn guide(out: &Output, narrow: bool, cx: &mut Cx) -> Div {
                 .hover(|s| s.text_color(rgb(tw::INDIGO_400)))
                 .child(icon("link", 10., tw::SLATE_500))
                 .child(name)
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_source(url, cx)))
                 .test_support(),
         );
@@ -1238,12 +1246,14 @@ fn dialog(view: &CoefficientView, cx: &mut Cx) -> Option<impl IntoElement + use<
     if modal != Modal::KeepOne {
         buttons = buttons.child(
             modal_button("dialog-cancel", "취소", false)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.cancel_modal(cx)))
                 .test_support(),
         );
     }
     buttons = buttons.child(
         modal_button("dialog-ok", "확인", true)
+            .key_click()
             .on_click(cx.listener(|this, _, window, cx| this.confirm_modal(window, cx)))
             .test_support(),
     );

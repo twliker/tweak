@@ -1,5 +1,6 @@
 //! 알람 이력 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -106,6 +107,7 @@ fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
                             s.bg(alpha(tw::RED_400, 0.1))
                                 .border_color(alpha(tw::RED_400, 0.3))
                         })
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.ask_clear(cx)))
                 })
                 .child(icon("trash", 13., tw::RED_400))
@@ -220,6 +222,7 @@ fn empty(view: &AlarmHistoryView, cx: &mut Cx) -> impl IntoElement + use<> {
                     .bg(alpha(tw::WHITE, 0.08))
                     .cursor_pointer()
                     .text_size(px(12.))
+                    .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.set_filter("all", cx)))
                     .child("전체 알림 보기")
                     .test_support(),
@@ -276,11 +279,13 @@ fn confirm(cx: &mut Cx) -> impl IntoElement + use<> {
                         .gap(px(8.))
                         .child(
                             button("confirm-cancel", "취소", false)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.cancel_clear(cx)))
                                 .test_support(),
                         )
                         .child(
                             button("confirm-ok", "삭제", true)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.confirm_clear(cx)))
                                 .test_support(),
                         ),

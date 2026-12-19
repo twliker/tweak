@@ -1,5 +1,6 @@
 //! 거래 게시판 모니터 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -40,6 +41,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                 .cursor_pointer()
                 .text_color(rgb(tw::BLUE_400))
                 .hover(|s| s.underline())
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.open_prefs(window, cx)))
                 .child(server)
                 .tip("클릭하여 서버 설정 열기")
@@ -81,6 +83,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
             "알림 키워드 설정",
         )
         .w(px(26.))
+        .key_click()
         .on_click(cx.listener(|this, _, window, cx| this.open_prefs(window, cx)))
         .test_support(),
     )
@@ -108,6 +111,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
             },
         )
         .w(px(26.))
+        .key_click()
         .on_click(cx.listener(|this, _, _, cx| this.toggle_notify(cx)))
         .test_support(),
     )
@@ -117,6 +121,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
             "외치기 히스토리",
         )
         .w(px(26.))
+        .key_click()
         .on_click(cx.listener(|this, _, _, cx| this.open_shouts(cx)))
         .test_support(),
     )
@@ -126,6 +131,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
             "새로고침",
         )
         .w(px(26.))
+        .key_click()
         .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
         .test_support(),
     )
@@ -206,6 +212,7 @@ fn guide(view: &TradeView, cx: &mut Cx) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.open_prefs(window, cx)))
                 .child(button)
                 .test_support(),
@@ -247,6 +254,7 @@ fn post_list(view: &TradeView, posts: &[TradePost], cx: &mut Cx) -> impl IntoEle
                 .border_color(alpha(tw::WHITE, 0.05))
                 .cursor_pointer()
                 .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_post(&url, cx)))
                 .child(
                     div()

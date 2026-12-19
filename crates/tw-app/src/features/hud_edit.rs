@@ -5,6 +5,7 @@
 //! - 편집하는 동안 게임 창 전체를 옅게 어둡게 덮는다(마우스는 통과). HUD는 그 위에 보인다.
 //! - 게임 창 위 가운데(위에서 12)에 도구 줄: 고른 HUD 이름, "모서리 맞춤"(기본 켬), 저장, 취소.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::HudAnchor;
@@ -210,6 +211,7 @@ impl Render for HudEditBarView {
                         .cursor_pointer()
                         .child(check_mark(snap, 13., CHECKBOX))
                         .child("모서리 맞춤")
+                        .key_click()
                         .on_click(
                             cx.listener(|this, _, _, cx| this.act(|b, cx| b.toggle_snap(cx), cx)),
                         )
@@ -217,11 +219,13 @@ impl Render for HudEditBarView {
                 )
                 .child(
                     button("hud-edit-save", "저장", true)
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.act(|b, cx| b.save(cx), cx)))
                         .test_support(),
                 )
                 .child(
                     button("hud-edit-cancel", "취소", false)
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.act(|b, cx| b.cancel(cx), cx)))
                         .test_support(),
                 ),

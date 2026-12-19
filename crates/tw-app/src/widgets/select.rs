@@ -2,6 +2,7 @@
 //!
 //! 펼침 상태는 칸이 스스로 들고 있어 창은 선택지와 고른 뒤 할 일만 넘긴다.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::rc::Rc;
 
@@ -363,6 +364,8 @@ impl RenderOnce for Select {
                 d.cursor_pointer()
                     .track_focus(&focus)
                     .on_key_down(on_key)
+                    // 고르기 칸은 초점과 키를 스스로 다룬다. Tab 자리와 초점 테두리만 단추와 같게 한다.
+                    .tab_stop_with_ring()
                     .on_click(move |e, window, cx| {
                         // 키보드는 위에서 처리한다.
                         if matches!(e, ClickEvent::Keyboard(_)) {

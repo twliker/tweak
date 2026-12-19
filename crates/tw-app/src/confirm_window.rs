@@ -1,6 +1,7 @@
 //! 물음 하나를 띄우는 작은 창. 무엇을 묻고 답에 무엇을 할지는 부르는 쪽이 정한다([`crate::exit_guard`]·[`crate::profile_switch`]).
 //! Enter는 첫 단추, Esc와 창 닫기는 `cancel` 단추를 누른 것과 같다. 답은 창이 닫힌 다음에 전한다.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::rc::Rc;
 
@@ -85,7 +86,8 @@ impl Render for ConfirmView {
                 } else {
                     ui::button((self.dialog.id, i), None, *label, false, true)
                 };
-                el.on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
+                el.key_click()
+                    .on_click(cx.listener(move |this, _, window, cx| this.choose(i, window, cx)))
                     .test_support()
             })
             .collect::<Vec<_>>();

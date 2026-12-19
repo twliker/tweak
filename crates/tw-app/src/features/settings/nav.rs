@@ -1,5 +1,6 @@
 //! 환경 설정 왼쪽 메뉴: 제목, 빠른 검색, 묶음과 세부 쪽, "저장 및 적용"·"닫기".
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -111,6 +112,7 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
                         .text_color(rgb(tw::PURPLE_400))
                         .child(e.category),
                 )
+                .key_click()
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.go_search(target, window, cx)),
                 )
@@ -202,6 +204,7 @@ fn group_row(view: &SettingsView, group: &'static Group, cx: &mut Cx) -> impl In
                     .test_support(),
             )
         })
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| {
             this.select_page((group, &group.pages[0]), cx);
         }))
@@ -241,6 +244,7 @@ fn page_rows(view: &SettingsView, group: &'static Group, cx: &mut Cx) -> Div {
                         .hover(|s| s.bg(alpha(tw::WHITE, 0.05)).text_color(rgb(tw::WHITE)))
                 })
                 .child(page.label)
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.select_page((group, page), cx)))
                 .test_support()
         }))
@@ -286,6 +290,7 @@ fn footer(cx: &mut Cx) -> impl IntoElement + use<> {
                 } else {
                     "저장 및 적용"
                 })
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.save_and_close(window, cx)))
                 .test_support()
         })
@@ -300,6 +305,7 @@ fn footer(cx: &mut Cx) -> impl IntoElement + use<> {
                 .hover(|s| s.text_color(rgb(tw::WHITE)))
                 .cursor_pointer()
                 .child("닫기 (ESC)")
+                .key_click()
                 .on_click(|_, window, _| window.remove_window())
                 .test_support(),
         )

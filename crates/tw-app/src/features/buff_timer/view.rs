@@ -1,5 +1,6 @@
 //! 버프 타이머 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::Sizable as _;
@@ -46,6 +47,7 @@ fn header(view: &BuffTimerView, cx: &mut Cx) -> WindowHeader {
             header_button("overlay-settings", "layers", 16., tw::ORANGE_400),
             "게임 오버레이 위치 및 표시 설정으로 이동",
         )
+        .key_click()
         .on_click(|_, _, cx| crate::features::settings::open_hud_position(cx))
         .test_support(),
     )
@@ -157,6 +159,7 @@ fn tracked_list(view: &BuffTimerView, cx: &mut Cx) -> impl IntoElement + use<> {
                         enabled,
                         ACCENT,
                     )
+                    .key_click()
                     .on_click(cx.listener(move |v, _, _, cx| v.toggle_buff(id, cx)))
                     .test_support(),
                 )
@@ -262,6 +265,7 @@ fn warn_section(view: &BuffTimerView, cx: &mut Cx) -> Div {
                                 .opacity(0.6)
                                 .hover(|s| s.opacity(1.))
                                 .cursor(HOVER_CURSOR)
+                                .key_click()
                                 .on_click(cx.listener(move |v, _, _, cx| v.remove_warn(sec, cx)))
                                 .child(
                                     icon("x", 10., MUTED).group_hover("warn-remove", |s| {
@@ -289,6 +293,7 @@ fn warn_section(view: &BuffTimerView, cx: &mut Cx) -> Div {
                         .text_color(rgb(ACCENT))
                         .cursor(HOVER_CURSOR)
                         .hover(|s| s.bg(alpha(ACCENT, 0.15)))
+                        .key_click()
                         .on_click(cx.listener(|v, _, window, cx| v.set_adding(true, window, cx)))
                         .child(icon("plus", 11., ACCENT))
                         .child("추가")
@@ -325,11 +330,13 @@ fn warn_section(view: &BuffTimerView, cx: &mut Cx) -> Div {
                     )
                     .child(
                         small_button("warn-confirm", "추가", true)
+                            .key_click()
                             .on_click(cx.listener(|v, _, window, cx| v.confirm_warn(window, cx)))
                             .test_support(),
                     )
                     .child(
                         small_button("warn-cancel", "취소", false)
+                            .key_click()
                             .on_click(
                                 cx.listener(|v, _, window, cx| v.set_adding(false, window, cx)),
                             )
@@ -453,6 +460,7 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
                     "인게임 HUD 표시",
                     "게임 화면 내에 버프 타이머 위젯 표시",
                     colored_switch("show-hud".into(), shown, true, ACCENT)
+                        .key_click()
                         .on_click(cx.listener(move |_, _, _, cx| {
                             recording::set_buff_hud(!shown, cx);
                         }))
@@ -493,6 +501,7 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
                                 .text_color(rgb(ACCENT)),
                         )
                         .child("위치 즉시 적용")
+                        .key_click()
                         .on_click(|_, _, cx| rows::reapply_position(buff_hud::ID, cx))
                         .test_support(),
                 )
@@ -565,6 +574,7 @@ fn active_row(s: &BuffState, cx: &mut Cx) -> impl IntoElement + use<> {
                 .rounded(px(6.))
                 .cursor(HOVER_CURSOR)
                 .hover(|d| d.bg(alpha(tw::RED_500, 0.12)))
+                .key_click()
                 .on_click(
                     cx.listener(move |v, _, _, cx| v.run(BuffCommand::Deactivate(id.clone()), cx)),
                 )
@@ -603,6 +613,7 @@ fn active(view: &BuffTimerView, cx: &mut Cx) -> impl IntoElement + use<> {
                     small_button("clear-all", "전체 삭제", false)
                         .border_0()
                         .text_color(rgb(tw::WHITE))
+                        .key_click()
                         .on_click(cx.listener(|v, _, _, cx| v.run(BuffCommand::ClearAll, cx)))
                         .test_support(),
                 ),
@@ -683,11 +694,13 @@ fn footer(view: &BuffTimerView, cx: &mut Cx) -> Div {
                     )
                     .build(window, cx)
                 })
+                .key_click()
                 .on_click(cx.listener(|v, _, _, cx| v.test(cx)))
                 .test_support(),
         )
         .child(
             small_button("save", "저장", true)
+                .key_click()
                 .on_click(cx.listener(|v, _, window, cx| v.save(window, cx)))
                 .test_support(),
         )

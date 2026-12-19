@@ -7,6 +7,7 @@
 //! - 규칙: [`tw_core::game_exit`], 숙제 읽기: [`tw_store::profile_overview::incomplete_homework`].
 //! - 기존 창은 항상 위에 떴다. TWeak은 띄울 때 앞으로 가져온다.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::rc::Rc;
 
@@ -300,6 +301,7 @@ impl Render for ExitView {
                                 .child(p.tasks.len().to_string()),
                         )
                         .tip(format!("{} · {}", p.name, game_exit::summary(p)))
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.select(id.clone(), cx)))
                         .test_support(),
                 );
@@ -497,6 +499,7 @@ impl Render for ExitView {
                             .text_size(px(14.))
                             .font_weight(FontWeight::BOLD)
                             .child("확인했습니다")
+                            .key_click()
                             .on_click(|_, window, _| window.remove_window())
                             .test_support(),
                     ),

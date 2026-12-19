@@ -9,6 +9,7 @@
 //! - 제외 필터: 일반 문구는 5글자 이상, 정규식은 `/패턴/i` 또는 `regex:패턴`. 같은 문구는 다시 넣지 않는다.
 //! - 규칙: [`tw_store::chat_settings`]의 편집 함수.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -288,6 +289,7 @@ impl Render for ChatListsEditor {
                     label,
                     visible.iter().any(|t| t == tab),
                 )
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_visible_tab(tab, cx)))
                 .test_support()
             }));
@@ -302,6 +304,7 @@ impl Render for ChatListsEditor {
                     c.badge(),
                     channels.iter().any(|k| k == key),
                 )
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_channel(key, cx)))
                 .test_support()
             }));
@@ -317,6 +320,7 @@ impl Render for ChatListsEditor {
                     c.badge(),
                     self.draft_channels.iter().any(|k| k == key),
                 )
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_draft_channel(key, cx)))
                 .test_support()
             }));
@@ -345,6 +349,7 @@ impl Render for ChatListsEditor {
                     .child(div().size(px(10.)).flex_none().rounded_full().bg(rgb(rgb_)))
                     .child(div().min_w_0().child(label))
                     .tip(sample)
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle_draft_color(id, cx)))
                     .test_support()
             }));
@@ -410,11 +415,13 @@ impl Render for ChatListsEditor {
                             )
                             .child(
                                 button(("custom-tab-delete", i), "삭제", true)
+                                    .key_click()
                                     .on_click(delete)
                                     .test_support(),
                             )
                             .child(
                                 button(("custom-tab-cancel", i), "취소", false)
+                                    .key_click()
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.delete_confirm = None;
                                         cx.notify();
@@ -437,6 +444,7 @@ impl Render for ChatListsEditor {
                                                 s.text_color(rgb(tw::ROSE_400))
                                             }),
                                     )
+                                    .key_click()
                                     .on_click(delete)
                                     .tip("탭 삭제")
                                     .test_support(),
@@ -462,6 +470,7 @@ impl Render for ChatListsEditor {
                         .id(("filter-remove", i))
                         .cursor_pointer()
                         .child("×")
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| this.remove_filter(i, cx)))
                         .test_support(),
                 )
@@ -524,7 +533,7 @@ impl Render for ChatListsEditor {
                                             .text_color(rgb(tw::WHITE))
                                             .child(icon("plus", 14., tw::WHITE))
                                             .child("탭 추가")
-                                            .on_click(cx.listener(|this, _, window, cx| this.add_tab(window, cx)))
+                                            .key_click().on_click(cx.listener(|this, _, window, cx| this.add_tab(window, cx)))
                                             .test_support(),
                                     ),
                             )
@@ -602,7 +611,7 @@ impl Render for ChatListsEditor {
                             .child(div().flex_1().child(Input::new(&self.filter_input)))
                             .child(
                                 button("filter-add", "추가", true)
-                                    .on_click(cx.listener(|this, _, window, cx| this.add_filter(window, cx)))
+                                    .key_click().on_click(cx.listener(|this, _, window, cx| this.add_filter(window, cx)))
                                     .test_support(),
                             ),
                     )

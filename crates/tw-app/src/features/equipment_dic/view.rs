@@ -1,5 +1,6 @@
 //! 장비 사전 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::ops::Range;
 
@@ -195,6 +196,7 @@ fn group_chips(view: &EquipmentDicView, cx: &mut Cx) -> Div {
                                 .border_color(alpha(tw::PINK_400, 0.2))
                         })
                 })
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.set_group(g, cx)))
                 .child(g)
                 .test_support()
@@ -222,6 +224,7 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
         .font_weight(FontWeight::BOLD)
         .cursor_pointer()
         .hover(|s| s.border_color(alpha(tw::PINK_500, 0.4)))
+        .key_click()
         .on_click(cx.listener(|this, _, window, cx| this.toggle_dropdown(window, cx)))
         .child(view.dict.sub.clone())
         .child(icon("chevron-down", 14., tw::SLATE_400))
@@ -262,6 +265,7 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                         d.text_color(rgb(tw::SLATE_400))
                             .hover(|s| s.bg(alpha(tw::WHITE, 0.05)).text_color(rgb(0xe2e8f0)))
                     })
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.pick_sub(&pick, cx)))
                     .child(o)
                     .test_support()
@@ -336,6 +340,7 @@ fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
                         .border_color(alpha(tw::PINK_400, 0.2))
                 })
         })
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| this.select(index, cx)))
         .child(picture(
             &item.image,
@@ -499,6 +504,7 @@ fn compare_bar(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
             .child(div().max_w(px(80.)).truncate().child(item.name.clone()))
             .child(
                 remove_button(sid("badge-remove", n))
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.remove_compare(n, cx)))
                     .test_support(),
             )
@@ -573,6 +579,7 @@ fn compare_bar(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                             .text_color(rgb(tw::WHITE))
                             .cursor_pointer()
                             .child("비교표 보기")
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.show_compare(cx)))
                             .test_support(),
                     )
@@ -584,6 +591,7 @@ fn compare_bar(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                             .font_weight(FontWeight::BOLD)
                             .text_color(rgb(tw::SLATE_400))
                             .child("비우기")
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.clear_basket(cx)))
                             .test_support(),
                     ),
@@ -826,12 +834,14 @@ fn detail(item: &Item, cx: &mut Cx) -> impl IntoElement + use<> {
     };
     let mut buttons = div().flex().flex_col().flex_none().gap(px(8.)).child(
         detail_action("add-compare", "git-compare", "비교 추가", PINK)
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.add_to_compare(cx)))
             .test_support(),
     );
     if item.shows_evolution() {
         buttons = buttons.child(
             detail_action("calc-evolution", "trending-up", "진화 비용 계산", LIME)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.send_to_evolution(cx)))
                 .test_support(),
         );
@@ -839,6 +849,7 @@ fn detail(item: &Item, cx: &mut Cx) -> impl IntoElement + use<> {
     if item.shows_coefficient() {
         buttons = buttons.child(
             detail_action("send-coefficient", "calculator", "계수 계산기 입력", INDIGO)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.send_to_coefficient(cx)))
                 .test_support(),
         );
@@ -936,6 +947,7 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                 .child(
                     div().absolute().top(px(4.)).right(px(4.)).child(
                         remove_button(sid("head-remove", n))
+                            .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| this.remove_compare(n, cx)))
                             .test_support(),
                     ),
@@ -1043,6 +1055,7 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                         .text_color(rgb(tw::SLATE_300))
                         .child(icon("arrow-left", 16., tw::SLATE_300))
                         .child("상세 보기로 돌아가기")
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.close_compare(cx)))
                         .test_support(),
                 ),
@@ -1100,6 +1113,7 @@ fn message(text: SharedString, cx: &mut Cx) -> impl IntoElement + use<> {
         .child(div().flex_1().child(text))
         .child(
             remove_button("message-close".into())
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.dismiss_message(cx)))
                 .test_support(),
         )

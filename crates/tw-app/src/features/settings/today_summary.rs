@@ -3,6 +3,7 @@
 //! - HUD 표시·접힌 상태(Ctrl+Shift+Y와 같은 값), 불투명도 20~100%(5%씩), 게임 창 왼쪽 위 기준 자리를 바꾸는 즉시 저장한다.
 //! - 자리는 -2000~2000이고 HUD를 끌어 옮기면 칸도 따라 바뀐다. "기본 위치"는 (0, 200)이다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -180,14 +181,14 @@ impl Render for TodaySummaryEditor {
                 "HUD 표시",
                 "게임 화면에 오늘의 요약을 켭니다.",
                 switch("today-show".into(), is_on(SHOW_KEY, cx), true)
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle(SHOW_KEY, cx)))
+                    .key_click().on_click(cx.listener(|this, _, _, cx| this.toggle(SHOW_KEY, cx)))
                     .test_support(),
             ))
             .child(row(
                 "접힌 상태로 표시",
                 "제목/날짜만 남기고 접습니다.",
                 switch("today-collapsed".into(), is_on(COLLAPSED_KEY, cx), true)
-                    .on_click(cx.listener(|this, _, _, cx| this.toggle(COLLAPSED_KEY, cx)))
+                    .key_click().on_click(cx.listener(|this, _, _, cx| this.toggle(COLLAPSED_KEY, cx)))
                     .test_support(),
             ))
             .child(row(
@@ -227,12 +228,12 @@ impl Render for TodaySummaryEditor {
                     // 적는 대로 이미 옮기지만, 기존처럼 눌러서 확인하는 단추를 둔다.
                     .child(
                         button("today-position-apply", "설정 즉시 적용", true)
-                            .on_click(cx.listener(|this, _, _, cx| this.typed(cx)))
+                            .key_click().on_click(cx.listener(|this, _, _, cx| this.typed(cx)))
                             .test_support(),
                     )
                     .child(
                         button("today-position-reset", "기본 위치", false)
-                            .on_click(cx.listener(|this, _, _, cx| this.move_to(None, cx)))
+                            .key_click().on_click(cx.listener(|this, _, _, cx| this.move_to(None, cx)))
                             .test_support(),
                     ),
             )

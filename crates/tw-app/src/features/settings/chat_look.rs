@@ -10,6 +10,7 @@
 //! - 색: 채널별 글씨색, 닉네임 색(채널 색과 같게 / 따로 지정), 에타 배지 색 다섯 구간. 에타 배지는 채팅 묶음(17)에서
 //!   채팅 줄에 붙는다.
 
+use crate::widgets::KeyClick as _;
 use std::path::Path;
 
 use gpui_kit::component::color_picker::{ColorPicker, ColorPickerEvent, ColorPickerState};
@@ -307,6 +308,7 @@ fn eta_ranker_card(cx: &mut Cx) -> Div {
                 .gap(px(8.))
                 .child(
                     button("eta-ranking-open", "에타 랭킹 열기", false)
+                        .key_click()
                         .on_click(|_, _, cx| {
                             commands::run(
                                 Command::OpenFeature(crate::features::eta_ranking::ID),
@@ -317,6 +319,7 @@ fn eta_ranker_card(cx: &mut Cx) -> Div {
                 )
                 .child(
                     button("eta-server-change", "프로필에서 서버 변경", false)
+                        .key_click()
                         .on_click(|_, _, cx| {
                             commands::run(Command::OpenFeature(crate::features::profiles::ID), cx)
                         })
@@ -350,6 +353,7 @@ impl Render for ChatLookEditor {
                     }))
                     .child(
                         switch(format!("chat-window-{i}").into(), enabled[i], true)
+                            .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| this.toggle_window(w, cx)))
                             .test_support(),
                     )
@@ -550,6 +554,7 @@ impl Render for ChatLookEditor {
                     .child(div().text_size(px(13.)).child(label))
                     .child(
                         switch(id.into(), on, true)
+                            .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| this.toggle_flag(key, cx)))
                             .test_support(),
                     )
@@ -585,12 +590,12 @@ impl Render for ChatLookEditor {
                             .gap(px(6.))
                             .child(
                                 button("chat-font-add", "글꼴 파일 추가", true)
-                                    .on_click(cx.listener(|this, _, window, cx| this.pick_font_file(window, cx)))
+                                    .key_click().on_click(cx.listener(|this, _, window, cx| this.pick_font_file(window, cx)))
                                     .test_support(),
                             )
                             .child(
                                 button("chat-font-use-main", "모두 메인 글꼴로", false)
-                                    .on_click(cx.listener(|this, _, _, cx| this.use_main_font(cx)))
+                                    .key_click().on_click(cx.listener(|this, _, _, cx| this.use_main_font(cx)))
                                     .test_support(),
                             ),
                     )
@@ -617,12 +622,12 @@ impl Render for ChatLookEditor {
                             .gap(px(6.))
                             .child(
                                 button("nickname-same", "채팅 글씨색과 동일", !look.nickname_custom)
-                                    .on_click(cx.listener(|this, _, _, cx| this.set_nickname_custom(false, cx)))
+                                    .key_click().on_click(cx.listener(|this, _, _, cx| this.set_nickname_custom(false, cx)))
                                     .test_support(),
                             )
                             .child(
                                 button("nickname-custom", "직접 지정", look.nickname_custom)
-                                    .on_click(cx.listener(|this, _, _, cx| this.set_nickname_custom(true, cx)))
+                                    .key_click().on_click(cx.listener(|this, _, _, cx| this.set_nickname_custom(true, cx)))
                                     .test_support(),
                             ),
                     )

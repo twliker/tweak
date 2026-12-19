@@ -1,5 +1,6 @@
 //! 사용자 지정 알림 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
@@ -45,6 +46,7 @@ fn header(view: &CustomAlertView, cx: &mut Cx) -> WindowHeader {
             .shadow(crate::theme::shadow(crate::theme::Shadow::Md))
             .px(px(14.))
             .py(px(8.))
+            .key_click()
             .on_click(cx.listener(|this, _, window, cx| this.open_add(window, cx)))
             .child(icon("plus", 16., tw::PINK_400))
             .child("알림 추가")
@@ -174,6 +176,7 @@ fn kind_tab(
                 })
         })
         .group(id)
+        .key_click()
         .on_click(cx.listener(move |this, _, _, cx| this.set_kind(kind, cx)))
         .child(
             icon(name, 16., if on { tw::PINK_400 } else { tw::SLATE_500 }).when(!on, |i| {
@@ -206,6 +209,7 @@ fn offsets_row(offsets: [bool; 5], cx: &mut Cx) -> Div {
                 .cursor_pointer()
                 .text_size(px(12.))
                 .text_color(rgb(if on { tw::SLATE_200 } else { tw::SLATE_400 }))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle_offset(i, cx)))
                 .child(
                     div()
@@ -266,6 +270,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
         .child(
             play_button("form-preview")
                 .tip("소리 듣기")
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.preview(&preview_sound, volume, &preview_label, cx)
                 }))
@@ -311,6 +316,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_400))
                 .hover(|s| s.text_color(rgb(tw::WHITE)))
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.cancel_form(cx)))
                 .child("취소")
                 .test_support(),
@@ -318,6 +324,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
         .child(
             pink_button("form-save")
                 .px(px(16.))
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
                 .child(if edit.is_some() { "수정" } else { "저장" })
                 .test_support(),
@@ -503,6 +510,7 @@ fn card(
         .child(
             icon_button(("edit", index), "pencil", tw::PINK_500, tw::PINK_400)
                 .tip("수정")
+                .key_click()
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.open_edit(&edit_id, window, cx)),
                 )
@@ -514,12 +522,14 @@ fn card(
                 alert.enabled,
                 view.profile.is_some(),
             )
+            .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_enabled(&toggle_id, cx)))
             .test_support(),
         )
         .child(
             icon_button(("remove", index), "trash", tw::RED_500, tw::RED_400)
                 .tip("삭제")
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.ask_remove(&remove_id, cx)))
                 .test_support(),
         );
@@ -587,6 +597,7 @@ fn card(
                 .child(
                     play_button(("card-preview", index))
                         .tip("소리 테스트")
+                        .key_click()
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.preview(&preview_sound, volume, &preview_label, cx)
                         }))
@@ -675,11 +686,13 @@ fn confirm(cx: &mut Cx) -> impl IntoElement + use<> {
                         .gap(px(8.))
                         .child(
                             button("confirm-cancel", "취소", false)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.cancel_remove(cx)))
                                 .test_support(),
                         )
                         .child(
                             button("confirm-ok", "삭제", true)
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.confirm_remove(cx)))
                                 .test_support(),
                         ),
@@ -750,6 +763,7 @@ pub fn render(
                 .then_some(("저장하지 않은 변경이 있습니다.", false)),
             view.form.is_some().then(|| {
                 crate::widgets::ui_button("profile-save", "변경 내용 저장")
+                    .key_click()
                     .on_click(cx.listener(|this, _, window, cx| this.save(window, cx)))
                     .test_support()
                     .into_any_element()

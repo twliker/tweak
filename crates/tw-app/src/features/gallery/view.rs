@@ -1,5 +1,6 @@
 //! 갤러리 모니터 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -137,6 +138,7 @@ fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> W
                 header_button("keyword-settings", "settings", 16., tw::SLATE_400),
                 "알림 키워드 설정",
             )
+            .key_click()
             .on_click(cx.listener(|this, _, window, cx| this.open_prefs(window, cx)))
             .test_support(),
         )
@@ -155,6 +157,7 @@ fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> W
                     "갤러리 알림 켜기"
                 },
             )
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.toggle_notify(cx)))
             .test_support(),
         )
@@ -163,6 +166,7 @@ fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> W
                 header_button("refresh", "refresh-cw", 16., tw::SLATE_400),
                 "새로고침",
             )
+            .key_click()
             .on_click(cx.listener(|this, _, _, cx| this.refresh(cx)))
             .test_support(),
         )
@@ -242,6 +246,7 @@ fn guide(view: &GalleryView, cx: &mut Cx) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::PURPLE_300))
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.open_prefs(window, cx)))
                 .child(button)
                 .test_support(),
@@ -288,6 +293,7 @@ fn watched(rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Div {
                     s.bg(alpha(tw::PURPLE_500, 0.12))
                         .border_color(alpha(tw::PURPLE_500, 0.5))
                 })
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_post(no, cx)))
                 .child(
                     div()
@@ -350,6 +356,7 @@ fn watched(rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Div {
                                 .rounded(px(8.))
                                 .cursor_pointer()
                                 .hover(|s| s.bg(alpha(tw::RED_500, 0.1)))
+                                .key_click()
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
                                     this.remove_watch(no, cx);
@@ -409,6 +416,7 @@ fn watch_row(view: &GalleryView, cx: &mut Cx) -> Div {
         .child(field(&view.watch_input))
         .child(
             add_button("add-watch", view.adding)
+                .key_click()
                 .on_click(cx.listener(|this, _, window, cx| this.add_watch(window, cx)))
                 .test_support(),
         )
@@ -442,6 +450,7 @@ fn posts(posts: Vec<Post>, cx: &mut Cx) -> Div {
                 .rounded(px(14.))
                 .cursor_pointer()
                 .hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.open_post(no, cx)))
                 .child(
                     div()

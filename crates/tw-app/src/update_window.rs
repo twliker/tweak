@@ -4,6 +4,7 @@
 //! - 항상 위에 뜨고 포커스를 가져가지 않는다. 저장하지 않은 입력을 묻는 동안은 숨는다(기존 `whileSplashYieldsToPrompt`).
 //! - 필수 Store 업데이트를 설치하지 못하면 "다시 시도"·"Store 열기" 단추를 보인다.
 
+use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::update::{SplashStatus, splash_text};
@@ -272,6 +273,7 @@ impl Render for SplashView {
                                 .pt(px(4.))
                                 .child(
                                     store_button("update-splash-retry", "다시 시도", true)
+                                        .key_click()
                                         .on_click(|_, _, cx| {
                                             crate::updater::start_store_install(cx)
                                         })
@@ -279,6 +281,7 @@ impl Render for SplashView {
                                 )
                                 .child(
                                     store_button("update-splash-store", "Store 열기", false)
+                                        .key_click()
                                         .on_click(|_, _, cx| crate::updater::open_store(cx))
                                         .test_support(),
                                 ),

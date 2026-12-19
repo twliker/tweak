@@ -1,5 +1,6 @@
 //! 루미나의 회랑 길잡이 창 그리기.
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::collections::HashMap;
 
@@ -150,11 +151,13 @@ fn header(cx: &mut Cx) -> WindowHeader {
         )
         .action(
             head_button("sample-1", "샘플 1", None)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.load_sample(1, cx)))
                 .test_support(),
         )
         .action(
             head_button("sample-2", "샘플 2", None)
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.load_sample(2, cx)))
                 .test_support(),
         )
@@ -163,6 +166,7 @@ fn header(cx: &mut Cx) -> WindowHeader {
                 .tooltip(|window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new("새 이미지 등록").build(window, cx)
                 })
+                .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.reset(cx)))
                 .test_support(),
         )
@@ -177,6 +181,7 @@ fn header(cx: &mut Cx) -> WindowHeader {
             // 기존 `w-7 h-7 rounded-lg hover:bg-white/5 hover:text-white`
             header_button("minimize", "minus", 14., tw::SLATE_400)
                 .size(px(28.))
+                .key_click()
                 .on_click(|_, window, _| window.minimize_window())
                 .test_support(),
         )
@@ -310,6 +315,7 @@ fn drop_zone(busy: bool, cx: &mut Cx) -> impl IntoElement + use<> {
                         .cursor_pointer()
                         .child(icon("folder-open", 14., tw::SLATE_950))
                         .child("파일 선택")
+                        .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.pick_file(cx)))
                         .test_support(),
                 )
@@ -320,11 +326,13 @@ fn drop_zone(busy: bool, cx: &mut Cx) -> impl IntoElement + use<> {
                         .gap(px(6.))
                         .child(
                             sample("drop-sample-1", "샘플 1")
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.load_sample(1, cx)))
                                 .test_support(),
                         )
                         .child(
                             sample("drop-sample-2", "샘플 2")
+                                .key_click()
                                 .on_click(cx.listener(|this, _, _, cx| this.load_sample(2, cx)))
                                 .test_support(),
                         ),
@@ -559,6 +567,7 @@ fn options(view: &LuminaView, cx: &mut Cx) -> Div {
     for d in Difficulty::ALL {
         diffs = diffs.child(
             chip(sid("diff", d.key()), d.label(), view.difficulty == d)
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.set_difficulty(d, cx)))
                 .test_support(),
         );
@@ -574,6 +583,7 @@ fn options(view: &LuminaView, cx: &mut Cx) -> Div {
                     3 => "3명 (+7%)",
                     _ => "4명 (+10%)",
                 })
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.set_party(n, cx)))
                 .test_support(),
         );
@@ -619,6 +629,7 @@ fn options(view: &LuminaView, cx: &mut Cx) -> Div {
                     Mode::HighScore => "고득점 루트",
                     _ => m.label(),
                 })
+                .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.set_mode(m, cx)))
                 .test_support(),
         );
@@ -809,6 +820,7 @@ fn summary(view: &LuminaView, cx: &mut Cx) -> Div {
                         }
                     })
                     .child(label)
+                    .key_click()
                     .on_click(cx.listener(move |this, _, _, cx| this.select_route(i, cx)))
                     // 기존 title: "N순위: 점수점 / N개 노드 / 시간"
                     .tip({
