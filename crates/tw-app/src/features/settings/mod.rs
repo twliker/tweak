@@ -172,6 +172,9 @@ impl Feature for SettingsPanel {
     }
 }
 
+/// 보급품 발판 안내 켜기 항목
+const SUPPLY_KEY: &str = "supplyHelperEnabled";
+
 pub struct SettingsView {
     focus: FocusHandle,
     /// 보고 있는 묶음과 쪽
@@ -179,6 +182,8 @@ pub struct SettingsView {
     pub capturing: Option<HotkeyAction>,
     /// 상태 문구 (문구, 오류인가)
     pub message: Option<(SharedString, bool)>,
+    /// "발판 안내 저장" 옆 상태 (`Some(true)` 저장함, `Some(false)` 실패). 값을 바꾸면 지운다.
+    pub supply_saved: Option<bool>,
     source: Option<Rc<dyn SettingsSource>>,
     /// 지금 프로필 (읽지 못했으면 오류 문구)
     pub profile: Result<Option<ProfileSettings>, String>,
@@ -503,6 +508,7 @@ impl SettingsView {
             place: pages::first(),
             capturing: None,
             message: None,
+            supply_saved: None,
             source: settings_source::source(cx),
             profile: Ok(None),
             log_path,
@@ -717,7 +723,24 @@ impl SettingsView {
             return;
         };
         let next = !field.is_on(&values);
+        if key == SUPPLY_KEY {
+            self.supply_saved = None;
+        }
         self.store(field, Some(Value::Bool(next)), cx);
+    }
+
+    /// "발판 안내 저장" (기존 `data-save-companion="supplyHelperEnabled"`): 지금 값을 다시 저장하고
+    /// 단추 옆에 결과를 적는다 (켜기는 이미 바로 저장된다).
+    pub fn save_supply(&mut self, cx: &mut Context<Self>) {
+        let Some(field) = schema::field(SUPPLY_KEY) else {
+            return;
+        };
+        let on = self
+            .values_for(field.scope, cx)
+            .is_some_and(|v| field.is_on(&v));
+        self.store(field, Some(Value::Bool(on)), cx);
+        self.supply_saved = Some(self.message.as_ref().is_none_or(|(_, err)| !err));
+        cx.notify();
     }
 
     /// 막대·숫자 칸에서 정한 값을 범위에 맞춰 저장한다.

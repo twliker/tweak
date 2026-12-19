@@ -1502,6 +1502,37 @@ fn shares_settings_by_file(cx: &mut TestAppContext) {
     assert_eq!(status(cx), "지원하는 설정 공유 파일이 아닙니다.");
 }
 
+/// 기존 "발판 안내 저장"(`data-save-companion`): 눌러 저장하면 옆에 결과, 값을 바꾸면 지운다.
+#[gpui_kit::test]
+fn supply_pad_save_button(cx: &mut TestAppContext) {
+    let s = setup(cx, "supply");
+    *s.fake.profile.borrow_mut() = Some(ProfileSettings {
+        id: "p1".into(),
+        name: "사냥용".into(),
+        values: Map::new(),
+    });
+    let (handle, view) = open(cx);
+    view.update(cx, |v, cx| {
+        v.select_page(pages::find("game-alarms").unwrap(), cx)
+    });
+    assert!(!visible(cx, handle, "supply-status"));
+    click(cx, handle, &["supply-save"]);
+    assert!(visible(cx, handle, "supply-status"));
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.supply_saved, Some(true), "{:?}", v.message)
+    });
+    assert_eq!(
+        s.fake.saved.borrow().last(),
+        Some(&(
+            "p1".into(),
+            "supplyHelperEnabled".into(),
+            Some(Value::Bool(true))
+        ))
+    );
+    view.update(cx, |v, cx| v.toggle("supplyHelperEnabled", cx));
+    assert!(!visible(cx, handle, "supply-status"));
+}
+
 mod hud_cards {
     use std::time::Duration;
 

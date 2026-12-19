@@ -1032,6 +1032,37 @@ fn supply_pads(view: &SettingsView, cx: &mut Cx) -> Div {
         .child(note(
             "입장 안내 후 암호가 나오면 게임 화면에 10초간 표시합니다. 성공·실패하면 바로 사라집니다. 다른 기믹과 같은 게임 진행 알림 위치를 사용합니다.",
         ))
+        // 기존 `.ui-actions`: "발판 안내 저장"(`.ui-button-primary`)과 옆 `.ui-status`
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(px(12.))
+                .child(
+                    crate::widgets::ui::primary_button(
+                        "supply-save",
+                        Some("save"),
+                        "발판 안내 저장",
+                        false,
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.save_supply(cx)))
+                    .test_support(),
+                )
+                .children(view.supply_saved.map(|ok| {
+                    div()
+                        .id("supply-status")
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(if ok {
+                            "저장했습니다."
+                        } else {
+                            "저장하지 못했습니다."
+                        })
+                        .test_support()
+                })),
+        )
 }
 
 /// 인게임 기믹 및 시스템 알림: 묶음을 눌러 접고 펼친다 (기존 `<details>`).
