@@ -15,14 +15,15 @@ use gpui_kit::*;
 
 use crate::theme::{alpha, tw};
 
-/// 초점 테두리 (브라우저 기본 초점 테두리처럼 밝은 하늘색)
+/// 초점 테두리 (브라우저 기본 초점 테두리처럼 밝은 하늘색).
+/// 바깥 그림자는 반투명 배경 아래 전체가 칠해지므로 안쪽 그림자로 테두리만 그린다.
 fn ring() -> Vec<BoxShadow> {
     vec![BoxShadow {
         color: alpha(tw::SKY_400, 0.9).into(),
         offset: point(px(0.), px(0.)),
         blur_radius: px(0.),
         spread_radius: px(2.),
-        inset: false,
+        inset: true,
     }]
 }
 
