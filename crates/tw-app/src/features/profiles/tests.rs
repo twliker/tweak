@@ -840,3 +840,34 @@ fn focus_moves_to_server_and_new_button(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+/// 기존 `window.addEventListener('focus', queueHomeworkRefresh)`: 창으로 돌아오면 다시 읽는다.
+#[gpui_kit::test]
+fn returning_to_the_window_reloads(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    cx.run_until_parked();
+    let names = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, _| {
+            v.snapshot
+                .as_ref()
+                .map(|s| {
+                    s.profiles
+                        .iter()
+                        .map(|p| p.name.clone())
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default()
+        })
+    };
+    let mut vcx = gpui_kit::VisualTestContext::from_window(handle.into(), cx);
+    vcx.deactivate_window();
+    fake.state
+        .borrow_mut()
+        .profiles
+        .push(entry("p3", "새로 만든 프로필", Some(7)));
+    assert!(!names(&mut vcx).contains(&"새로 만든 프로필".to_string()));
+    vcx.update(|window, _| window.activate_window());
+    vcx.run_until_parked();
+    assert!(names(&mut vcx).contains(&"새로 만든 프로필".to_string()));
+}

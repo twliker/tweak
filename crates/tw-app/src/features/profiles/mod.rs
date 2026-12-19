@@ -191,6 +191,13 @@ impl ProfilesView {
                     cx.notify();
                 }
             }),
+            // 기존 `window.addEventListener('focus', queueHomeworkRefresh)`:
+            // 다른 창을 보다 돌아오면 숙제 현황·미배정 기록을 다시 읽는다.
+            cx.observe_window_activation(window, |this, window, cx| {
+                if window.is_window_active() {
+                    this.refresh(cx);
+                }
+            }),
             // 기존 `<form>` 제출: 이름 칸에서 Enter는 "저장하고 사용"이다.
             cx.subscribe_in(&name, window, |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
