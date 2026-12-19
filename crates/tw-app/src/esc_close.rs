@@ -2,7 +2,7 @@
 //!
 //! 기능 계약
 //! - [`bind`]로 등록한 창에서 Esc를 누르면 창을 닫는다. 창에 초점을 가진 칸이 없어도 된다.
-//! - 창 안에서 먼저 Esc를 쓴 곳이 있으면(입력 칸, 열린 고르기 목록) 닫지 않는다.
+//! - 창 안에서 먼저 Esc를 쓴 곳이 있으면(입력 칸·메뉴의 Esc 동작, 키를 받아 멈춘 곳, 열린 고르기 목록) 닫지 않는다.
 //! - 창 안 물음·편집 판이 떠 있으면 그것만 닫는다(`inner`가 `true`를 돌려준다). 기존 `dialog:modal`을 먼저 닫던 것과 같다.
 //! - 닫기는 [`crate::exit_guard::close`]를 거친다. 저장 안 한 입력을 지키는 창(프로필)은 먼저 묻는다.
 //! - 수정 키(Ctrl·Shift·Alt)와 함께 누른 Esc는 쓰지 않는다.
@@ -49,7 +49,8 @@ pub fn nothing<V>(_: &mut V, _: &mut Window, _: &mut Context<V>) -> bool {
 
 fn on_key(event: &KeystrokeEvent, window: &mut Window, cx: &mut App) {
     let key = &event.keystroke;
-    if key.key != "escape" || key.modifiers.modified() {
+    // 단축 동작(입력 칸·메뉴의 Esc 동작)이 처리하고 멈췄으면 그쪽이 쓴 것이다
+    if event.action.is_some() || key.key != "escape" || key.modifiers.modified() {
         return;
     }
     let here = window.window_handle().window_id();

@@ -708,11 +708,6 @@ pub fn render(
         .capture_action(cx.listener(|this, _: &input::Escape, window, cx| {
             picker_action(this, "escape", window, cx)
         }))
-        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
-            if e.keystroke.key == "escape" {
-                window.remove_window();
-            }
-        }))
         .child(header(view, cx))
         .when(!view.chat_log_ok, |d| {
             d.child(crate::chat_log_status::banner())

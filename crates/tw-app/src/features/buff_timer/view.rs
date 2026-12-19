@@ -703,14 +703,6 @@ pub fn render(
         .flex()
         .flex_col()
         .bg(crate::theme::panel_glass())
-        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, cx| {
-            if e.keystroke.key == "escape" {
-                cx.stop_propagation();
-                if !crate::widgets::close_select(window, cx) {
-                    window.remove_window();
-                }
-            }
-        }))
         .when(!view.log_ok, |d| d.child(crate::chat_log_status::banner()))
         .child(notice_bar())
         .child(

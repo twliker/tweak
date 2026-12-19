@@ -102,6 +102,8 @@ pub struct FocusedChatView {
 
 impl FocusedChatView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose` (초점이 없어도 닫는다)
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let saved = DeviceSettings::values(cx)
             .get(SELF_KEY)
             .and_then(Value::as_str)

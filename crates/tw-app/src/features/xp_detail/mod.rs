@@ -79,6 +79,8 @@ impl FieldHost for XpDetailView {
 
 impl XpDetailView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose` (초점이 없어도 닫는다)
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let model = RecordingModel::global(cx);
         let subscriptions = vec![
             cx.observe(&model, |this: &mut Self, model, cx| {
@@ -216,14 +218,6 @@ impl Render for XpDetailView {
             .flex_col()
             .bg(crate::theme::panel_glass())
             .text_color(rgb(tw::SLATE_100))
-            .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, cx| {
-                if e.keystroke.key == "escape" {
-                    cx.stop_propagation();
-                    if !crate::widgets::close_select(window, cx) {
-                        window.remove_window();
-                    }
-                }
-            }))
             .child(
                 div()
                     .flex()
