@@ -5,6 +5,8 @@
 #[cfg(windows)]
 mod child;
 #[cfg(windows)]
+mod console;
+#[cfg(windows)]
 mod cursor;
 #[cfg(windows)]
 mod dpapi;
@@ -45,6 +47,8 @@ mod zorder;
 
 #[cfg(windows)]
 pub use child::{HiddenChild, run_hidden, spawn_hidden};
+#[cfg(windows)]
+pub use console::swap_stderr;
 #[cfg(windows)]
 pub use cursor::use_cursor_images;
 #[cfg(windows)]

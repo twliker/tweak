@@ -22,6 +22,7 @@ mod cloud_sync;
 mod commands;
 mod confirm_window;
 mod data_backup;
+mod debug_log;
 mod device_settings;
 mod diary_source;
 mod diary_target;
@@ -130,6 +131,8 @@ fn main() {
                 cx.quit();
                 return;
             };
+            // 오류·진단 줄을 데이터 폴더의 debug.log에 남긴다 (기존 `logger.ts`)
+            debug_log::install(&data_dir());
             cx.set_global(platform::Instance(instance));
             let restore_notice = data_backup::startup(&data_dir(), recording::now_ms());
             if let Some((text, _)) = &restore_notice {

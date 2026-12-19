@@ -81,6 +81,11 @@ impl Analytics {
             .unwrap_or(0)
             + 1;
         write_state(&self.data_dir, &client_id, session_number);
+        // 배포판 debug.log에도 남는 시작 줄 (기존 `[Analytics] 시작됨`)
+        eprintln!(
+            "[Analytics] 시작됨 (ClientID: {}..., Session#: {session_number})",
+            client_id.split('-').next().unwrap_or_default()
+        );
         self.last_engagement = now;
         let session = Session {
             client_id,
