@@ -13,9 +13,9 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, IsWindowEnabled, VK_LBUTTON};
 use windows::Win32::UI::Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    HCURSOR, HTCLIENT, IDC_CROSS, IDC_HAND, IDC_NO, IDC_SIZENESW, IDC_SIZENS, IDC_SIZENWSE,
-    IDC_SIZEWE, IMAGE_CURSOR, LR_DEFAULTSIZE, LR_LOADFROMFILE, LR_SHARED, LoadImageW, SetCursor,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_NCDESTROY, WM_SETCURSOR, WM_USER,
+    HCURSOR, HTCAPTION, HTCLIENT, IDC_CROSS, IDC_HAND, IDC_NO, IDC_SIZENESW, IDC_SIZENS,
+    IDC_SIZENWSE, IDC_SIZEWE, IMAGE_CURSOR, LR_DEFAULTSIZE, LR_LOADFROMFILE, LR_SHARED, LoadImageW,
+    SetCursor, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_NCDESTROY, WM_SETCURSOR, WM_USER,
 };
 use windows::core::{HSTRING, PCWSTR};
 
@@ -188,8 +188,17 @@ unsafe extern "system" fn cursor_subclass(
         WM_SETCURSOR => {
             let hit = lparam.0 as u32 & 0xffff;
             let pressed = (lparam.0 as u32 >> 16) == WM_LBUTTONDOWN || left_down();
-            if hit == HTCLIENT && unsafe { IsWindowEnabled(hwnd) }.as_bool() && show(hwnd, pressed)
+            let enabled = unsafe { IsWindowEnabled(hwnd) }.as_bool();
+            if hit == HTCLIENT && enabled && show(hwnd, pressed) {
+                return LRESULT(1);
+            }
+            // 창을 끄는 곳(제목 줄)은 테일즈위버 손 모양. 기존 앱은 Electron이 끄는 곳의 커서를 못 바꿔
+            // Windows 화살표였지만, 여기서는 바꿀 수 있어 끌 수 있다는 걸 보인다.
+            if hit == HTCAPTION
+                && enabled
+                && let Some(cursor) = cursor_for(hwnd, Kind::Grab, pressed)
             {
+                unsafe { SetCursor(Some(HCURSOR(cursor as *mut _))) };
                 return LRESULT(1);
             }
         }

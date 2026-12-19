@@ -421,6 +421,10 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
                 |v, _, cx| v.select_page(place, cx),
             );
         }
+        // `TWEAK_CLOUD=1`: 동기화 표시를 누른 것처럼 환경 설정의 Google 동기화로 연다.
+        if std::env::var("TWEAK_CLOUD").is_ok() {
+            features::settings::open_cloud_sync(cx);
+        }
         // `TWEAK_DEMO=lumina-sample,equip-select`: 창을 연 뒤 그림이 나오는 상태로 바꾼다.
         if let Ok(demo) = std::env::var("TWEAK_DEMO") {
             cx.spawn(async move |cx| {
