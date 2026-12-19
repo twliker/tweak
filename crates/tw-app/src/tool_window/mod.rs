@@ -320,6 +320,18 @@ fn register(window: WindowId, tracker: Entity<Tracker>, cx: &mut App) {
     });
 }
 
+/// 손잡이로 크기를 바꿀 수 있는 도구 창이면 그 최소 크기 (논리 픽셀).
+/// 크기가 정해진 창(사냥 경로)과 도구 창이 아닌 창은 `None`.
+pub fn grip_min(window: WindowId, cx: &App) -> Option<(f32, f32)> {
+    let entry = cx
+        .try_global::<ToolWindows>()?
+        .open
+        .iter()
+        .find(|e| e.window == window)?;
+    let t = entry.tracker.read(cx);
+    (t.tool.size != SizeStore::Fixed).then_some((t.min.0 as f32, t.min.1 as f32))
+}
+
 /// 창을 닫으면 0.1초 뒤 게임에 포커스를 돌려준다 (기존 `focusController.scheduleRestore`).
 /// 종료 중·전체 창 숨김 중·게임이 없거나 최소화했으면 하지 않는다.
 const FOCUS_RESTORE_DELAY: Duration = Duration::from_millis(100);

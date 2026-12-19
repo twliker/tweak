@@ -578,6 +578,18 @@ impl RelicView {
 
 impl Render for RelicView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // 기존 `installManagedWindowResizeHandle`: 모든 도구 창의 오른쪽 아래 손잡이
+        let body = self.render_body(window, cx).into_any_element();
+        div()
+            .size_full()
+            .relative()
+            .child(body)
+            .children(crate::resize_grip::tool_grip(window, cx))
+    }
+}
+
+impl RelicView {
+    fn render_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let body = self.content(window, cx);
         framed(
             window_header("gem", tw::INDIGO_500, tw::INDIGO_400, "렐릭 강화")

@@ -10,6 +10,8 @@ use std::rc::Rc;
 use gpui_kit::*;
 use tw_core::window_resize::resized;
 
+use crate::widgets::TipExt as _;
+
 /// 화면 마우스 (물리 픽셀)
 pub trait Pointer {
     fn cursor(&self) -> Option<(i32, i32)>;
@@ -107,6 +109,68 @@ pub fn grip_element(id: impl Into<ElementId>, line_alpha: f32) -> Stateful<Div> 
         .cursor(CursorStyle::ResizeUpLeftDownRight)
         .child(line(10.))
         .child(line(5.))
+}
+
+/// 도구 창 오른쪽 아래 "창 크기 조절" 손잡이 (기존 `installManagedWindowResizeHandle`: 18px, 평소 투명도 .7,
+/// 슬레이트 빗금. 채팅 창·집중 대화방은 자기 손잡이를 쓴다). 크기를 바꿀 수 없는 창이면 없다.
+/// 뗀 크기는 [`crate::tool_window`]가 창 크기 바뀜으로 받아 저장한다.
+pub fn tool_grip(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+    let min = crate::tool_window::grip_min(window.window_handle().window_id(), cx)?;
+    let state = window.use_keyed_state("tool-resize-grip", cx, |_, _| Grip::default());
+    if state.read(cx).active() {
+        window.request_animation_frame();
+        let scale = window.scale_factor();
+        let step = state.update(cx, |g, cx| g.step(scale, min, (f32::MAX, f32::MAX), cx));
+        match step {
+            Step::Moved((w, h)) | Step::Released((w, h)) => window.resize(size(px(w), px(h))),
+            Step::Idle => {}
+        }
+    }
+    let viewport = window.viewport_size();
+    let now = (f32::from(viewport.width), f32::from(viewport.height));
+    Some(
+        div()
+            .id("tool-resize-grip")
+            .absolute()
+            .size(px(18.))
+            .right(px(3.))
+            .bottom(px(3.))
+            .cursor(CursorStyle::ResizeUpLeftDownRight)
+            .opacity(0.7)
+            .hover(|s| s.opacity(1.))
+            .child(
+                // 기존 135° 빗금 두 줄 (슬레이트 .65·.85). GPUI는 기울인 선이 없어 꺾쇠 두 개로 그린다
+                div()
+                    .absolute()
+                    .right(px(2.))
+                    .bottom(px(2.))
+                    .size(px(12.))
+                    .border_r_2()
+                    .border_b_2()
+                    .border_color(crate::theme::alpha(0x94a3b8, 0.65))
+                    .rounded_br(px(2.)),
+            )
+            .child(
+                // 안쪽 짧은 빗금 (바깥 줄과 겹치지 않게 안으로)
+                div()
+                    .absolute()
+                    .right(px(6.))
+                    .bottom(px(6.))
+                    .size(px(4.))
+                    .border_r_2()
+                    .border_b_2()
+                    .border_color(crate::theme::alpha(0x94a3b8, 0.85))
+                    .rounded_br(px(2.)),
+            )
+            .tip("창 크기 조절")
+            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+                cx.stop_propagation();
+                state.update(cx, |g, cx| g.begin(now, cx));
+                window.refresh();
+            })
+            .test_support()
+            .into_any_element(),
+    )
 }
 
 #[cfg(test)]

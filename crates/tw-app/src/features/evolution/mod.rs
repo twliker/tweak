@@ -771,6 +771,18 @@ impl EvolutionView {
 
 impl Render for EvolutionView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // 기존 `installManagedWindowResizeHandle`: 모든 도구 창의 오른쪽 아래 손잡이
+        let body = self.render_body(window, cx).into_any_element();
+        div()
+            .size_full()
+            .relative()
+            .child(body)
+            .children(crate::resize_grip::tool_grip(window, cx))
+    }
+}
+
+impl EvolutionView {
+    fn render_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_base_placeholder(window, cx);
         view::render(self, window, cx)
     }

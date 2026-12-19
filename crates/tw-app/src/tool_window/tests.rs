@@ -381,3 +381,59 @@ fn profiles_open_over_the_game_and_windows_snap(cx: &mut TestAppContext) {
     let p = b.open(cx, profiles::ID, 800., 600.);
     assert_eq!(p.at(), (810, 250));
 }
+
+struct GripView;
+
+impl Render for GripView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        use gpui_kit::Styled as _;
+        gpui_kit::div()
+            .size_full()
+            .children(crate::resize_grip::tool_grip(window, cx))
+    }
+}
+
+/// 도구 창 오른쪽 아래 손잡이로 크기를 바꾸고, 최소 크기 밑으로는 줄지 않는다 (기존 `installManagedWindowResizeHandle`).
+#[gpui_kit::test]
+fn grip_resizes_tool_windows(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    let b = bench(cx, "grip");
+    b.game(cx, GAME);
+    let pointer = Rc::new(crate::resize_grip::fake::FakePointer::default());
+    cx.update(|cx| cx.set_global(crate::resize_grip::PointerHandle(pointer.clone())));
+    let handle = cx.update(|cx| {
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(Bounds {
+                origin: point(px(10.), px(10.)),
+                size: size(px(420.), px(720.)),
+            })),
+            ..Default::default()
+        };
+        open(gallery::ID, options, cx, |_, cx| cx.new(|_| GripView))
+            .unwrap()
+            .0
+    });
+    cx.run_until_parked();
+    let drag = |cx: &mut TestAppContext, by: (i32, i32)| {
+        pointer.cursor.set((1000, 1000));
+        pointer.down.set(true);
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            crate::widgets::testing::click(window, "tool-resize-grip", cx);
+            let s = window.scale_factor();
+            pointer.cursor.set((
+                1000 + (by.0 as f32 * s) as i32,
+                1000 + (by.1 as f32 * s) as i32,
+            ));
+            pointer.down.set(false);
+            window.render_frame(cx);
+            window.render_frame(cx);
+            // 시험 창은 크기 바뀜을 알리지 않아 창 크기를 직접 읽는다
+            let v = window.bounds().size;
+            (f32::from(v.width), f32::from(v.height))
+        })
+        .unwrap()
+    };
+    assert_eq!(drag(cx, (100, 50)), (520., 770.));
+    assert_eq!(drag(cx, (-900, -900)), (400., 300.), "최소 크기");
+}
