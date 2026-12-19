@@ -118,7 +118,7 @@ impl TradeView {
         trade_board::force_check(cx).detach();
         // 개발용 화면 확인: `TWEAK_DIALOG=prefs`면 설정 대화상자를 연 채로 시작한다.
         if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("prefs") {
-            view.open_prefs(cx);
+            view.open_prefs(window, cx);
         }
         view
     }
@@ -155,7 +155,7 @@ impl TradeView {
     }
 
     /// 설정 대화상자를 연다.
-    pub fn open_prefs(&mut self, cx: &mut Context<Self>) {
+    pub fn open_prefs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.load(cx);
         self.prefs.open(
             self.settings.keywords.clone(),
@@ -164,6 +164,8 @@ impl TradeView {
         if self.profile.is_none() {
             self.prefs.status = self.message.clone();
         }
+        // 기존: 대화상자를 열면 키워드 칸에 초점 (`input.focus()`)
+        self.keyword_input.update(cx, |s, cx| s.focus(window, cx));
         cx.notify();
     }
 

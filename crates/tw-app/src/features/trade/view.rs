@@ -39,7 +39,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
                 .cursor_pointer()
                 .text_color(rgb(tw::BLUE_400))
                 .hover(|s| s.underline())
-                .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
+                .on_click(cx.listener(|this, _, window, cx| this.open_prefs(window, cx)))
                 .child(server)
                 .tip("클릭하여 서버 설정 열기")
                 .test_support(),
@@ -80,7 +80,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
             "알림 키워드 설정",
         )
         .w(px(26.))
-        .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
+        .on_click(cx.listener(|this, _, window, cx| this.open_prefs(window, cx)))
         .test_support(),
     )
     .action(
@@ -205,7 +205,7 @@ fn guide(view: &TradeView, cx: &mut Cx) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
-                .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
+                .on_click(cx.listener(|this, _, window, cx| this.open_prefs(window, cx)))
                 .child(button)
                 .test_support(),
         )

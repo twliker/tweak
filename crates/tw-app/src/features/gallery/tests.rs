@@ -367,6 +367,12 @@ fn failures_toggle_and_keywords(cx: &mut TestAppContext) {
     click(cx, h, "guide-btn");
     assert!(has(cx, h, "prefs-dialog"));
     let input = view.read_with(cx, |v, _| v.keyword_input.clone());
+    // 열면 키워드 칸에 초점 (기존 `input.focus()`)
+    cx.update_window(h, |_, window, cx| {
+        use gpui_kit::Focusable as _;
+        assert!(input.read(cx).focus_handle(cx).is_focused(window));
+    })
+    .unwrap();
     type_into(cx, h, input.clone(), " 방패 ");
     click(cx, h, "add-keyword");
     assert!(has(cx, h, ("remove-keyword", 0usize)));

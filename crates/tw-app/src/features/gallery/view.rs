@@ -124,7 +124,7 @@ fn header(view: &GalleryView, connected: bool, checking: bool, cx: &mut Cx) -> W
                 header_button("keyword-settings", "settings", 16., tw::SLATE_400),
                 "알림 키워드 설정",
             )
-            .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
+            .on_click(cx.listener(|this, _, window, cx| this.open_prefs(window, cx)))
             .test_support(),
         )
         .action(
@@ -229,7 +229,7 @@ fn guide(view: &GalleryView, cx: &mut Cx) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::PURPLE_300))
-                .on_click(cx.listener(|this, _, _, cx| this.open_prefs(cx)))
+                .on_click(cx.listener(|this, _, window, cx| this.open_prefs(window, cx)))
                 .child(button)
                 .test_support(),
         )
