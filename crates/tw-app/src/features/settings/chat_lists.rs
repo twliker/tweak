@@ -70,6 +70,8 @@ impl ChatListsEditor {
             InputState::new(window, cx).placeholder("새 탭 이름 입력 (예: 거래+귓, 사냥용)...")
         });
         let subscriptions = vec![
+            // 기존 `#custom-tab-name-input maxlength="10"`
+            crate::widgets::limit::max_length(&tab_name, 10, window, cx),
             cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
             cx.subscribe_in(
                 &filter_input,

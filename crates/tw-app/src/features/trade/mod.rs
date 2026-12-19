@@ -87,6 +87,13 @@ impl TradeView {
                 }
             },
         )];
+        // 기존 알림 키워드 칸 `maxlength="500"`
+        subscriptions.push(crate::widgets::limit::max_length(
+            &keyword_input,
+            500,
+            window,
+            cx,
+        ));
         // 검색 칸이 바뀌면 목록을 다시 거른다
         subscriptions.push(cx.observe(&query_input, |_, _, cx| cx.notify()));
         if let Some(board) = TradeBoard::try_global(cx) {

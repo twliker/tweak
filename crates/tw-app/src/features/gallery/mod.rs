@@ -82,6 +82,8 @@ impl GalleryView {
             cx.new(|cx| InputState::new(window, cx).placeholder("글 번호 또는 URL 입력..."));
         let keyword_input = cx.new(|cx| InputState::new(window, cx).placeholder("키워드 입력"));
         let mut subscriptions = vec![
+            // 기존 알림 키워드 칸 `maxlength="500"`
+            crate::widgets::limit::max_length(&keyword_input, 500, window, cx),
             cx.subscribe_in(
                 &watch_input,
                 window,

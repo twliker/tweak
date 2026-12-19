@@ -224,6 +224,9 @@ impl NicknameNotesView {
         let desk = desk(cx);
         let book = book(cx);
         let subscriptions = vec![
+            // 기존 `maxlength` 닉네임 40, 메모 200
+            crate::widgets::limit::max_length(&nickname, 40, window, cx),
+            crate::widgets::limit::max_length_area(&note, 200, window, cx),
             cx.subscribe_in(
                 &nickname,
                 window,

@@ -135,6 +135,9 @@ impl HuntingView {
                 })
             })
             .collect();
+        // 기존 `maxlength="100"` 이름·지속시간·메모
+        let editor_limits = [&inputs.name, &inputs.duration, &inputs.note]
+            .map(|field| crate::widgets::limit::max_length(field, 100, window, cx));
         let mut subscriptions = vec![
             cx.subscribe(&search, |_, _, e: &InputEvent, cx| {
                 if matches!(e, InputEvent::Change) {
@@ -175,6 +178,7 @@ impl HuntingView {
             ),
         ];
         subscriptions.extend(editor_enter);
+        subscriptions.extend(editor_limits);
         if let Some(h) = cx.try_global::<crate::recording::RecordingModelHandle>() {
             let model = h.0.clone();
             subscriptions.push(cx.observe_in(&model, window, |this, model, window, cx| {

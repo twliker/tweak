@@ -241,6 +241,16 @@ impl ChecklistView {
         }
         crate::exit_guard::watch(ID, "숙제", cx);
         profile_switch::watch(ID, "숙제", window, cx);
+        // 기존 `#new-item-name maxlength="200"`, `#new-item-category maxlength="100"`
+        subscriptions.push(crate::widgets::limit::max_length(
+            &view.name, 200, window, cx,
+        ));
+        subscriptions.push(crate::widgets::limit::max_length(
+            &view.category,
+            100,
+            window,
+            cx,
+        ));
         view._subscriptions = subscriptions;
         // 열린 상태를 저장하고, 사용자가 닫을 때 닫힌 상태로 저장한다 (앱 종료는 닫힘으로 치지 않는다).
         crate::app_behavior::remember_checklist_open(cx, true);

@@ -202,7 +202,8 @@ impl EvolutionView {
         let title = cx.new(|cx| {
             InputState::new(window, cx).placeholder("이력 제목 (비우면 진화 범위로 저장)")
         });
-        let mut subscriptions = Vec::new();
+        // 기존 `#history-title maxlength="80"`
+        let mut subscriptions = vec![crate::widgets::limit::max_length(&title, 80, window, cx)];
         for state in extras.iter().map(|(_, s)| s).chain(eclipse_inputs.values()) {
             subscriptions.push(cx.subscribe(state, |this, _, e: &InputEvent, cx| {
                 if matches!(e, InputEvent::Change) {

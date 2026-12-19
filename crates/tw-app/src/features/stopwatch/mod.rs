@@ -353,7 +353,7 @@ pub struct StopwatchView {
     pub confirm_delete: Option<i64>,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
-    _edit_subscription: Option<Subscription>,
+    _edit_subscription: Option<[Subscription; 2]>,
 }
 
 impl StopwatchView {
@@ -531,14 +531,21 @@ impl StopwatchView {
         cx: &mut Context<Self>,
     ) {
         input.update(cx, |s, cx| s.focus(window, cx));
-        self._edit_subscription = Some(cx.subscribe_in(
-            &input,
-            window,
-            |this, _, e: &InputEvent, window, cx| match e {
-                InputEvent::PressEnter { .. } | InputEvent::Blur => this.commit_edit(window, cx),
-                _ => {}
-            },
-        ));
+        // 기존 기록 제목 칸 `maxLength=300`
+        let limit = crate::widgets::limit::max_length(&input, 300, window, cx);
+        self._edit_subscription = Some([
+            cx.subscribe_in(
+                &input,
+                window,
+                |this, _, e: &InputEvent, window, cx| match e {
+                    InputEvent::PressEnter { .. } | InputEvent::Blur => {
+                        this.commit_edit(window, cx)
+                    }
+                    _ => {}
+                },
+            ),
+            limit,
+        ]);
         self.editing = Some((id, input));
         cx.notify();
     }

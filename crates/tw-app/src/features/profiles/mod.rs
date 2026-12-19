@@ -173,6 +173,8 @@ impl ProfilesView {
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("예: 사냥용, 계정 1"));
         let model = RecordingModel::global(cx);
         let subscriptions = vec![
+            // 기존 `#profile-name maxlength="100"`
+            crate::widgets::limit::max_length(&name, 100, window, cx),
             cx.observe(&model, |this: &mut Self, _, cx| {
                 let now = model_seen(cx);
                 if now != this.seen {

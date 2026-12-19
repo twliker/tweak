@@ -175,6 +175,8 @@ impl CustomAlertView {
                 .default_value(tw_core::custom_alert::DEFAULT_VOLUME as f32)
         });
         let mut subscriptions = vec![
+            // 기존 `#form-message maxlength="30"`
+            crate::widgets::limit::max_length(&message_input, 30, window, cx),
             cx.subscribe(&form_volume, |this, _, e: &SliderEvent, cx| {
                 if let SliderEvent::Change(SliderValue::Single(v)) = e
                     && let Some((_, d)) = this.form.as_mut()

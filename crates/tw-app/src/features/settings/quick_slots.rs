@@ -105,7 +105,14 @@ impl QuickSlotsEditor {
         Row {
             label: input(&slot.label, "이름"),
             url: input(&slot.url, "https://"),
-            text: input(&slot.text, "L"),
+            // 기존 글자 아이콘 칸 `maxlength="1"`
+            text: {
+                let state = input(&slot.text, "L");
+                state.update(cx, |s, cx| {
+                    s.set_validator(|t, _| t.encode_utf16().count() <= 1, cx)
+                });
+                state
+            },
             icon: slot.icon.clone(),
             text_mode: slot.text_mode,
             external: slot.external,

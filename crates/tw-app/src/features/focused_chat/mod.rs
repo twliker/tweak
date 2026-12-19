@@ -123,6 +123,9 @@ impl FocusedChatView {
         let board = ChatBoard::global(cx);
         let notes = crate::features::nickname_notes::book(cx);
         let subscriptions = vec![
+            // 기존 닉네임 칸 `maxlength="40"`
+            crate::widgets::limit::max_length(&me, 40, window, cx),
+            crate::widgets::limit::max_length(&target, 40, window, cx),
             cx.subscribe_in(&me, window, |this, _, e: &InputEvent, window, cx| {
                 this.input_event(Field::Me, e, window, cx)
             }),
