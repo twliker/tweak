@@ -773,4 +773,30 @@ mod tests {
             }
         });
     }
+
+    /// Tab은 닫기 단추 다음 고르기 칸(렐릭 종류)으로 간다 (고르기 칸을 건너뛰지 않는다).
+    #[gpui_kit::test]
+    fn tab_visits_the_selects(cx: &mut TestAppContext) {
+        let (handle, _view) = open(cx);
+        cx.update(crate::focus_keys::init);
+        cx.run_until_parked();
+        let mut stops = Vec::new();
+        for _ in 0..3 {
+            cx.update_window(handle.into(), |_, window, cx| {
+                window.render_frame(cx);
+                window.dispatch_keystroke(gpui_kit::Keystroke::parse("tab").unwrap(), cx);
+                window.render_frame(cx);
+                stops.push(
+                    window
+                        .context_stack()
+                        .last()
+                        .map(|c| format!("{c:?}"))
+                        .unwrap_or_default(),
+                );
+            })
+            .unwrap();
+        }
+        assert!(stops[0].contains("TweakKeyClick"), "{stops:?}");
+        assert!(!stops[1].contains("Input"), "{stops:?}");
+    }
 }

@@ -169,7 +169,8 @@ impl RenderOnce for Select {
                 open: false,
                 cursor: 0,
                 bounds: Bounds::default(),
-                focus: cx.focus_handle(),
+                // Tab으로 옮겨 오는 자리 (따라가는 초점 핸들은 핸들 자신이 Tab 자리를 정한다)
+                focus: cx.focus_handle().tab_stop(true),
                 scroll: ScrollHandle::new(),
             },
         );
@@ -364,8 +365,8 @@ impl RenderOnce for Select {
                 d.cursor_pointer()
                     .track_focus(&focus)
                     .on_key_down(on_key)
-                    // 고르기 칸은 초점과 키를 스스로 다룬다. Tab 자리와 초점 테두리만 단추와 같게 한다.
-                    .tab_stop_with_ring()
+                    // 고르기 칸은 초점과 키를 스스로 다룬다. 초점 테두리만 단추와 같게 한다.
+                    .focus_ring()
                     .on_click(move |e, window, cx| {
                         // 키보드는 위에서 처리한다.
                         if matches!(e, ClickEvent::Keyboard(_)) {

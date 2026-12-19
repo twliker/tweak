@@ -119,13 +119,14 @@ fn restore_if_lost(window: &mut Window, cx: &mut App) -> bool {
 pub trait KeyClick: Sized {
     /// Tab으로 옮겨 오고 Space·Enter로 누를 수 있게 한다.
     fn key_click(self) -> Self;
-    /// 초점을 스스로 다루는 조각(고르기 칸)에 Tab 자리와 초점 테두리만 준다. `track_focus` 뒤에 부른다.
-    fn tab_stop_with_ring(self) -> Self;
+    /// 초점을 스스로 다루는 조각(고르기 칸)에 초점 테두리만 준다.
+    /// Tab 자리는 그 초점 핸들에 `tab_stop(true)`로 정한다 (조각에 `tab_index`를 붙이면 Tab 묶음이 되어 건너뛴다).
+    fn focus_ring(self) -> Self;
 }
 
 impl KeyClick for Stateful<Div> {
-    fn tab_stop_with_ring(self) -> Self {
-        self.tab_index(0).focus_visible(|s| s.shadow(ring()))
+    fn focus_ring(self) -> Self {
+        self.focus_visible(|s| s.shadow(ring()))
     }
 
     fn key_click(self) -> Self {
@@ -228,6 +229,26 @@ mod tests {
                         .on_click(move |_, _, _| b.set(b.get() + 1)),
                 )
         }
+    }
+
+    /// 아무것도 초점을 받지 않은 창(입력 칸 없이 열린 창)에서도 Tab이 첫 자리로 간다.
+    #[gpui_kit::test]
+    fn tab_starts_from_an_unfocused_window(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::focus_keys::init(cx);
+        });
+        let (clicks, other) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+        let (c2, o2) = (clicks.clone(), other.clone());
+        let (_view, cx) = cx.add_window_view(|window, cx| Panel {
+            clicks: c2,
+            other: o2,
+            field: cx.new(|cx| InputState::new(window, cx)),
+        });
+        cx.run_until_parked();
+        assert!(cx.update(|window, cx| window.focused(cx).is_none()));
+        tap(cx, "tab tab space");
+        assert_eq!((clicks.get(), other.get()), (1, 0));
     }
 
     /// Tab으로 칸 → 단추 → 단추로 옮겨 가고 Space·Enter로 누른다. 입력 칸의 Space는 글자다.
