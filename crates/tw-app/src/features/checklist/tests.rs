@@ -593,3 +593,31 @@ fn shows_cloud_sync_only_when_linked(cx: &mut TestAppContext) {
     });
     assert!(shown(cx));
 }
+
+/// 기존 Esc: 확인 물음 → 도움말 → 관리 모드 끝내기 → 창 닫기 순으로 하나씩
+#[gpui_kit::test]
+fn escape_steps_back(cx: &mut TestAppContext) {
+    setup(cx);
+    let (handle, view) = open(cx);
+    let esc = |cx: &mut TestAppContext| {
+        let alive = cx
+            .update_window(handle.into(), |_, window, cx| window.press("escape", cx))
+            .is_ok();
+        cx.run_until_parked();
+        alive && cx.update_window(handle.into(), |_, _, _| ()).is_ok()
+    };
+    handle
+        .update(cx, |v, window, cx| {
+            v.toggle_edit_mode(window, cx);
+            v.help_open = true;
+            v.confirm = Some(Confirm::Reset);
+        })
+        .unwrap();
+    assert!(esc(cx));
+    view.read_with(cx, |v, _| assert!(v.confirm.is_none() && v.help_open));
+    assert!(esc(cx));
+    view.read_with(cx, |v, _| assert!(!v.help_open && v.edit_mode));
+    assert!(esc(cx));
+    view.read_with(cx, |v, _| assert!(!v.edit_mode));
+    assert!(!esc(cx), "창이 닫힌다");
+}
