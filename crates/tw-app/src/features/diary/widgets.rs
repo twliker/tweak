@@ -295,7 +295,7 @@ pub fn render_root(
         Tab::Loot => loot_tab::render(view, window, cx),
     };
     let _ = ReadPart::Month;
-    let export = dialogs::render_export(view, cx);
+    let export = dialogs::render_export(view, window.viewport_size().width <= px(950.), cx);
     let archives = dialogs::render_archives(view, cx);
     div()
         .relative()

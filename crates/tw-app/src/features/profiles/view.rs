@@ -181,23 +181,28 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
                 .child(model::selection_notice(&s))
                 .test_support(),
         );
-        let list = profile_list(view, &s, disabled, cx);
-        // 창이 좁으면 편집 칸을 목록 아래에 놓는다.
-        let wide = window.viewport_size().width >= px(800.);
+        // 기존 `@media (min-width:760px)`: 편집 칸이 열리면 목록(최소 260, 1)과 편집 칸(최소 300, 1.15)을
+        // 나란히 놓고, 목록 줄의 단추는 이름 아래 한 줄로 내린다. 좁으면 편집 칸을 목록 아래에 놓는다.
+        let split = view.editor_open && window.viewport_size().width >= px(760.);
+        let list = profile_list(view, &s, disabled, split, cx);
+        let grow = |mut d: Div, ratio: f32, min: f32| {
+            d.style().flex_grow = Some(ratio);
+            d.flex_basis(px(0.)).min_w(px(min))
+        };
         let columns = div()
             .flex()
-            .gap(px(12.))
-            .when(wide, |d| d.items_start())
-            .when(!wide, |d| d.flex_col())
-            .child(if wide {
-                list.flex_1().min_w_0()
+            .gap(px(10.))
+            .when(split, |d| d.items_start())
+            .when(!split, |d| d.flex_col())
+            .child(if split {
+                grow(list, 1., 260.)
             } else {
                 list.w_full()
             })
             .when(view.editor_open, |d| {
-                let editor = editor(view, &s, disabled, cx).flex_none();
-                d.child(if wide {
-                    editor.w(px(320.))
+                let editor = editor(view, &s, disabled, cx);
+                d.child(if split {
+                    grow(editor, 1.15, 300.)
                 } else {
                     editor.w_full()
                 })
@@ -288,7 +293,13 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
 /// 프로필끼리만 자리를 바꾼다.
 const PROFILE_ROWS: &str = "profiles";
 
-fn profile_list(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx) -> Div {
+fn profile_list(
+    view: &ProfilesView,
+    s: &ProfilesSnapshot,
+    disabled: bool,
+    split: bool,
+    cx: &mut Cx,
+) -> Div {
     let order = view.order_mode;
     let actions = div()
         .flex()
@@ -332,7 +343,7 @@ fn profile_list(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &
         .child(note("숨김·N/A를 제외한 완료 숙제 수입니다."));
     let count = s.profiles.len();
     for (i, p) in s.profiles.iter().enumerate() {
-        list = list.child(profile_row(view, s, p, i, count, disabled, cx));
+        list = list.child(profile_row(view, s, p, (i, count), disabled, split, cx));
     }
     list
 }
@@ -341,9 +352,9 @@ fn profile_row(
     view: &ProfilesView,
     s: &ProfilesSnapshot,
     p: &ProfileEntry,
-    index: usize,
-    count: usize,
+    (index, count): (usize, usize),
     disabled: bool,
+    split: bool,
     cx: &mut Cx,
 ) -> impl IntoElement {
     let editing = view.editor_open && view.editing.as_deref() == Some(p.id.as_str());
@@ -456,6 +467,7 @@ fn profile_row(
                     label,
                     false,
                 )
+                .when(split, |d| d.flex_1().justify_center())
                 .when(edge || disabled, |d| d.opacity(0.4))
                 .tip(if up {
                     "위로 이동"
@@ -473,6 +485,7 @@ fn profile_row(
         actions = actions
             .child(
                 button(SharedString::from(format!("use-{}", p.id)), "사용", true)
+                    .when(split, |d| d.flex_1().justify_center())
                     .when(disabled, |d| d.opacity(0.5))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.use_profile(use_id.clone(), window, cx)
@@ -481,6 +494,7 @@ fn profile_row(
             )
             .child(
                 button(SharedString::from(format!("edit-{}", p.id)), "수정", false)
+                    .when(split, |d| d.flex_1().justify_center())
                     .when(disabled, |d| d.opacity(0.5))
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.open_editor(Some(edit_id.clone()), window, cx)
@@ -488,6 +502,12 @@ fn profile_row(
                     .test_support(),
             );
     }
+    // 기존 `.profile-row-actions { grid-column:1/-1 }`·`.ui-button { flex:1 }`: 나란히 놓을 때는 이름 아래 한 줄을 채운다
+    let (inline, below) = if split {
+        (None, Some(actions.w_full()))
+    } else {
+        (Some(actions.flex_none()), None)
+    };
     // 기존 `.profile-row`: 위 줄은 이름과 단추, 아래 줄은 일일·주간 숙제 현황
     let row = div()
         .id(SharedString::from(format!("profile-{}", p.id)))
@@ -556,8 +576,9 @@ fn profile_row(
                     )
                 })
                 .child(identity)
-                .child(actions.flex_none()),
+                .children(inline),
         )
+        .children(below)
         .child(homework);
     let (view, target) = (cx.entity(), p.id.clone());
     drop_row(row, PROFILE_ROWS, p.id.clone(), move |d, after, _, cx| {

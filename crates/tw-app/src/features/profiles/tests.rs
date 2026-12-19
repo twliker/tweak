@@ -684,3 +684,32 @@ fn asks_about_drafts_before_changing_profiles(cx: &mut TestAppContext) {
     );
     editor.read_with(cx, |e, _| assert_eq!(e.state, DraftState::Clean));
 }
+
+/// 기존 `@media (min-width:760px)`: 편집 칸이 열리면 목록과 나란히 놓고 목록 줄 단추를 이름 아래로 내린다.
+#[gpui_kit::test]
+fn editor_sits_beside_the_list_when_wide(cx: &mut TestAppContext) {
+    setup(cx);
+    let (handle, _view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        // 닫혀 있으면 단추는 이름과 같은 줄
+        let row = window.find("profile-p2").bounds();
+        let edit = window.find("edit-p2").bounds();
+        assert!(edit.top() < row.top() + gpui_kit::px(20.));
+        window.click("edit-p2", cx);
+        window.render_frame(cx);
+        let list = window.find("profile-p2").bounds();
+        let editor = window.find("editor").bounds();
+        assert!(editor.left() >= list.right(), "{list:?} {editor:?}");
+        // 편집 칸이 목록보다 넓다 (1.15 : 1)
+        assert!(editor.size.width > list.size.width);
+        let edit = window.find("edit-p2").bounds();
+        let use_ = window.find("use-p2").bounds();
+        assert!(
+            edit.top() > list.top() + gpui_kit::px(30.),
+            "단추가 이름 아래로"
+        );
+        assert!((edit.size.width - use_.size.width).abs() < gpui_kit::px(1.));
+    })
+    .unwrap();
+}

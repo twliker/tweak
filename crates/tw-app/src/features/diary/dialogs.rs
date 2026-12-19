@@ -330,7 +330,12 @@ fn status_line(id: &'static str, status: &Option<(String, bool)>) -> Option<AnyE
     })
 }
 
-pub fn render_export(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyElement> {
+/// `narrow`: 창 너비 950px 이하면 날짜 칸을 위아래로 (기존 `@media (max-width:950px) .ui-two-column`)
+pub fn render_export(
+    view: &DiaryView,
+    narrow: bool,
+    cx: &mut Context<DiaryView>,
+) -> Option<AnyElement> {
     let d = view.export.as_ref()?;
     let scope = view
         .scope_label(cx)
@@ -372,6 +377,7 @@ pub fn render_export(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<An
             .child(
                 div()
                     .flex()
+                    .when(narrow, |d| d.flex_col())
                     .gap(px(12.))
                     .child(field("시작일", "export-start", &d.start))
                     .child(field("종료일", "export-end", &d.end)),

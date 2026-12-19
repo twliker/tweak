@@ -124,7 +124,8 @@ fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
         )
 }
 
-fn preview(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
+/// `narrow`: 창 너비 430px 이하 (기존 `@media (max-width: 430px) .memo-display-grid { grid-template-columns: 1fr }`)
+fn preview(view: &PinnedNoteView, narrow: bool, cx: &mut Cx) -> impl IntoElement + use<> {
     let text = view.text.read(cx).value().to_string();
     let font = view.style.font;
     let mut sizes = Select::new("font-size").color(tw::AMBER_500).height(30.);
@@ -149,7 +150,7 @@ fn preview(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
     };
     let appearance = div()
         .flex_none()
-        .w(px(170.))
+        .map(|d| if narrow { d.w_full() } else { d.w(px(170.)) })
         .flex()
         .flex_col()
         .gap(px(8.))
@@ -233,6 +234,7 @@ fn preview(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
         .child(
             div()
                 .flex()
+                .when(narrow, |d| d.flex_col())
                 .gap(px(12.))
                 // `.memo-preview-stage`: 호박색이 옅게 비치는 입력 칸 바탕
                 .child(
@@ -423,7 +425,12 @@ fn confirm(cx: &mut Cx) -> impl IntoElement + use<> {
         .test_support()
 }
 
-pub fn render(view: &mut PinnedNoteView, _: &mut Window, cx: &mut Cx) -> impl IntoElement + use<> {
+pub fn render(
+    view: &mut PinnedNoteView,
+    window: &mut Window,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    let narrow = window.viewport_size().width <= px(430.);
     let confirm = view.confirm_close.then(|| confirm(cx));
     div()
         .id("pinned-note")
@@ -459,7 +466,7 @@ pub fn render(view: &mut PinnedNoteView, _: &mut Window, cx: &mut Cx) -> impl In
                 .flex_col()
                 .gap(px(12.))
                 .child(editor(view, cx))
-                .child(preview(view, cx)),
+                .child(preview(view, narrow, cx)),
         )
         .child(footer(view, cx))
         .children(confirm)
