@@ -183,3 +183,85 @@ fn asks_each_window_then_switches(cx: &mut TestAppContext) {
     ask(cx, to());
     assert_eq!(done.get(), 3);
 }
+
+struct Tool {
+    busy: bool,
+}
+impl Render for Tool {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+/// 기존 계산기 창의 `setFlusher`: 버프 백과 프리셋을 편집 중이면 전환하지 않고 안내한다.
+#[gpui_kit::test]
+fn tool_drafts_block_switching(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        crate::recording::init_without_engine(cx);
+        WindowRegistry::init(cx);
+        let mut registry = FeatureRegistry::default();
+        registry.register(ProfileSwitch);
+        cx.set_global(registry);
+        crate::recording::RecordingModel::global(cx).update(cx, |m, _| {
+            m.active = Some("p1".into());
+        });
+    });
+    let tool = cx.update(|cx| {
+        gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+            cx.new(|cx| {
+                crate::tool_drafts::watch(
+                    FeatureId("test-tool"),
+                    "버프 백과",
+                    "버프 백과의 프리셋을 저장하거나 편집을 취소한 뒤 프로필을 전환해 주세요.",
+                    |v: &Tool| v.busy,
+                    cx,
+                );
+                Tool { busy: true }
+            })
+        })
+        .unwrap()
+        .1
+    });
+    let done = Rc::new(Cell::new(0));
+    let ask = |cx: &mut TestAppContext, change: Change| {
+        let done = done.clone();
+        cx.update(|cx| {
+            request(
+                change,
+                move |_| {
+                    done.set(done.get() + 1);
+                    true
+                },
+                cx,
+            )
+        });
+        cx.run_until_parked();
+    };
+    cx.update(|cx| {
+        assert!(needs_asking(&Change::To("p2".into()), cx));
+        // 지금 프로필을 다시 고르거나 다른 프로필을 지우는 일은 막지 않는다.
+        assert!(!needs_asking(&Change::To("p1".into()), cx));
+        assert!(!needs_asking(&Change::Remove("p2".into()), cx));
+    });
+    ask(cx, Change::To("p2".into()));
+    assert!(is_asking(cx));
+    assert_eq!(done.get(), 0);
+    let shown = cx.update(|cx| {
+        let s = cx.global::<super::Switch>();
+        s.asking.as_ref().map(|a| a.message.message.clone())
+    });
+    assert_eq!(
+        shown.as_deref(),
+        Some("버프 백과의 프리셋을 저장하거나 편집을 취소한 뒤 프로필을 전환해 주세요.")
+    );
+    press(cx, 0);
+    assert!(!is_asking(cx));
+    assert_eq!(done.get(), 0);
+
+    // 편집을 마치면 바로 전환한다.
+    tool.update(cx, |t, _| t.busy = false);
+    cx.update(|cx| assert!(!needs_asking(&Change::To("p2".into()), cx)));
+    ask(cx, Change::To("p2".into()));
+    assert_eq!(done.get(), 1);
+}

@@ -6,6 +6,8 @@
 //! - 물을 것이 있으면([`needs_asking`]) [`request`]로 창마다 차례로 묻고, 모두 답하면 전환한다. 취소하면 아무것도
 //!   바꾸지 않는다(먼저 저장한 창은 저장된 채로 둔다). 버리기로 한 입력은 전환에 성공한 뒤에만 지운다.
 //! - 물음이 떠 있는 동안 온 다른 요청은 그 창을 앞으로 보이기만 한다.
+//! - 버프 백과·계수 계산기([`crate::tool_drafts`])에 작성 중인 것이 있으면 전환하지 않고 그 창의 안내를 띄운다
+//!   (지금 프로필에 영향이 없는 일이면 막지 않는다).
 
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -137,6 +139,18 @@ pub fn needs_asking(change: &Change, cx: &App) -> bool {
     cx.try_global::<Switch>()
         .is_some_and(|s| s.asking.is_some())
         || !affected(change, cx).is_empty()
+        || tool_block(change, cx).is_some()
+}
+
+/// 지금 프로필의 도구 값을 작성 중인 창 (기존 계산기 창의 `setFlusher`가 돌려준 안내)
+fn tool_block(change: &Change, cx: &App) -> Option<(FeatureId, &'static str)> {
+    let active = cx
+        .try_global::<RecordingModelHandle>()
+        .and_then(|m| m.0.read(cx).active.clone());
+    if !change.touches(active.as_deref()) {
+        return None;
+    }
+    crate::tool_drafts::blocking_switch(cx)
 }
 
 /// 저장 안 한 입력을 확인한 뒤 `action`을 한다. `action`은 전환에 성공했는지 돌려준다.
@@ -195,6 +209,19 @@ fn advance(cx: &mut App) {
             asking.current = Some(entry);
         }
         show(cx);
+        return;
+    }
+    let change = cx
+        .global::<Switch>()
+        .asking
+        .as_ref()
+        .map(|a| a.change.clone());
+    if let Some((feature, message)) = change.and_then(|c| tool_block(&c, cx)) {
+        let message = Message {
+            message: message.into(),
+            detail: "입력은 그대로 유지했습니다.".into(),
+        };
+        tell(message, feature, cx);
         return;
     }
     let Some(asking) = cx.global_mut::<Switch>().asking.take() else {

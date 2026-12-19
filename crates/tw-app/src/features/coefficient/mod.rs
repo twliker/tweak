@@ -194,7 +194,13 @@ impl CoefficientView {
                 }
             },
         ));
-        crate::tool_drafts::watch(ID, "계수 계산기", |v: &Self| v.modal.is_some(), cx);
+        crate::tool_drafts::watch(
+            ID,
+            "계수 계산기",
+            "계수 계산기의 이름 입력을 완료하거나 취소한 뒤 프로필을 전환해 주세요.",
+            |v: &Self| v.modal.is_some(),
+            cx,
+        );
         let mut view = Self {
             tools: profile_tools::tools(cx),
             catalog: Rc::new(st::catalog(DICTIONARY_JSON)),

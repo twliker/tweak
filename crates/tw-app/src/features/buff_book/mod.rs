@@ -157,6 +157,7 @@ impl BuffBookView {
         crate::tool_drafts::watch(
             ID,
             "버프 백과",
+            "버프 백과의 프리셋을 저장하거나 편집을 취소한 뒤 프로필을 전환해 주세요.",
             |v: &Self| v.modal.is_some() || v.book.has_active_mode(),
             cx,
         );

@@ -158,6 +158,7 @@ fn fixture(name: &str, cx: &mut TestAppContext) -> Fixture {
                 crate::tool_drafts::watch(
                     FeatureId("t-tool"),
                     "계수 계산기",
+                    "계수 계산기의 이름 입력을 완료하거나 취소한 뒤 프로필을 전환해 주세요.",
                     |v: &Editor| v.busy,
                     cx,
                 );
