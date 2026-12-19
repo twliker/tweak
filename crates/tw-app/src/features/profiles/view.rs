@@ -224,11 +224,13 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
                 .items_center()
                 .justify_between()
                 .gap(px(8.))
-                .child(note(
+                // 글은 줄을 바꾸고 가져오기 단추는 늘 다 보이게 (좁으면 단추가 창 밖으로 밀렸다)
+                .child(div().flex_1().min_w_0().child(note(
                     "모험일지는 이 PC에 보관됩니다. 프로필·숙제·환경설정은 환경설정에서 Google 동기화를 연결할 수 있습니다.",
-                ))
+                )))
                 .child(
                     button("btn-import", "TW-Overlay 데이터 가져오기", false)
+                        .flex_none()
                         .key_click().on_click(cx.listener(|_, _, _, cx| {
                             crate::commands::run(
                                 crate::commands::Command::OpenFeature(
