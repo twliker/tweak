@@ -461,8 +461,14 @@ impl CoefficientView {
                 .unwrap_or_default(),
             _ => String::new(),
         };
-        self.modal_input
-            .update(cx, |s, cx| s.set_value(text, window, cx));
+        let typing = matches!(modal, Modal::Add | Modal::Rename);
+        self.modal_input.update(cx, |s, cx| {
+            s.set_value(text, window, cx);
+            // 기존 `showModal(.., true)`: 입력 칸이 있는 창은 열면서 칸에 초점을 준다.
+            if typing {
+                s.focus(window, cx);
+            }
+        });
         self.modal = Some(modal);
         cx.notify();
     }

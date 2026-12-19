@@ -422,3 +422,36 @@ fn opened_card_pushes_the_next_card_down(cx: &mut TestAppContext) {
     })
     .unwrap();
 }
+
+/// 기존 `beginPresetCreation`: 이미 만드는 중이면 이름 칸에 초점을 주고 적던 이름을 골라 둔다.
+#[gpui_kit::test]
+fn creating_again_selects_the_typed_name(cx: &mut TestAppContext) {
+    use tw_store::buff_book::CreationMode;
+    setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.begin_creation(CreationMode::Empty, window, cx)
+        });
+    })
+    .unwrap();
+    let name = view.read_with(cx, |v, _| v.name.clone());
+    type_into(cx, handle, &name, "적던 이름");
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.begin_creation(CreationMode::Empty, window, cx)
+        });
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.input("새 이름", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |v, cx| v.name.read(cx).value().to_string()),
+        "새 이름"
+    );
+}

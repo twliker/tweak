@@ -268,7 +268,9 @@ impl BuffBookView {
             b.begin_creation(mode, s);
             Ok(())
         });
+        // 기존 `nameInput.focus(); nameInput.select()`: 이미 만드는 중이면 적던 이름을 골라 둔다.
         self.name.update(cx, |s, cx| s.focus(window, cx));
+        window.dispatch_action(Box::new(gpui_kit::component::input::SelectAll), cx);
     }
 
     pub fn begin_editing(&mut self, id: Value, window: &mut Window, cx: &mut Context<Self>) {

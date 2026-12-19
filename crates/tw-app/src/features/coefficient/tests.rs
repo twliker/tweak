@@ -244,6 +244,13 @@ fn presets_add_rename_switch_and_delete(cx: &mut TestAppContext) {
     assert!(!visible(cx, handle, "dialog"));
 
     click(cx, handle, &["preset-add"]);
+    // 기존 `showModal(.., true)`: 열면 이름 칸에 바로 쓸 수 있다.
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        let input = gpui_kit::Focusable::focus_handle(view.read(cx).modal_input.read(cx), cx);
+        assert!(input.is_focused(window));
+    })
+    .unwrap();
     type_into(cx, handle, &view, |v| v.modal_input.clone(), "  보스용  ");
     click(cx, handle, &["dialog-ok"]);
     let new_id = view.read_with(cx, |v, _| {
