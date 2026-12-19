@@ -22,6 +22,19 @@ pub struct SlotDraft {
     pub text: String,
 }
 
+/// TW DB 주소. 예전 주소(`twhome-git.github.io/TWPage`)에서 옮겼다.
+pub const TW_DB_URL: &str = "https://talesdb.xyz/";
+const OLD_TW_DB_URL: &str = "twhome-git.github.io/TWPage";
+
+/// 저장된 주소가 옮겨 간 TW DB 예전 주소면 새 주소로 바꾼다.
+fn current_url(url: String) -> String {
+    if url.contains(OLD_TW_DB_URL) {
+        TW_DB_URL.to_string()
+    } else {
+        url
+    }
+}
+
 /// 저장된 퀵슬롯을 고칠 모양으로 읽는다.
 pub fn slot_drafts(values: &Map<String, Value>) -> Vec<SlotDraft> {
     let Some(list) = values.get(QUICK_SLOTS_KEY).and_then(Value::as_array) else {
@@ -43,7 +56,7 @@ pub fn slot_drafts(values: &Map<String, Value>) -> Vec<SlotDraft> {
             SlotDraft {
                 label: text("label"),
                 icon: text("icon"),
-                url: text("url"),
+                url: current_url(text("url")),
                 external: o.get("external").and_then(Value::as_bool).unwrap_or(false),
                 text_mode: text("iconType") == "text",
                 text: text("textChar"),
@@ -129,7 +142,7 @@ pub fn default_quick_slots() -> Vec<QuickSlot> {
         QuickSlot {
             label: "TW DB".into(),
             icon: "database".into(),
-            url: "https://twhome-git.github.io/TWPage/".into(),
+            url: TW_DB_URL.into(),
             external: true,
             text: None,
         },
@@ -167,7 +180,7 @@ fn strings(v: Option<&Value>) -> Option<Vec<String>> {
 fn slot(v: &Value) -> Option<QuickSlot> {
     let o = v.as_object()?;
     let text = |k: &str| o.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-    let url = text("url");
+    let url = current_url(text("url"));
     // 기존 Dock·사이드바는 주소가 없는 칸을 그리지 않는다.
     if url.is_empty() {
         return None;
@@ -245,6 +258,26 @@ mod tests {
         next[1].url = "주소 아님".into();
         assert!(slots_value(&next).is_err());
         assert!(slots_value(&vec![drafts[0].clone(); 101]).is_err());
+    }
+
+    #[test]
+    fn moves_old_tw_db_address() {
+        let values = map(json!({ "quickSlots": [
+            { "label": "TW DB", "icon": "database", "url": "https://twhome-git.github.io/TWPage/", "external": true },
+            { "label": "다른 곳", "icon": "link", "url": "https://a.example", "external": true },
+        ] }));
+        let urls: Vec<_> = launcher_settings(&values)
+            .quick_slots
+            .into_iter()
+            .map(|s| s.url)
+            .collect();
+        assert_eq!(
+            urls,
+            vec![TW_DB_URL.to_string(), "https://a.example".to_string()]
+        );
+        let drafts: Vec<_> = slot_drafts(&values).into_iter().map(|d| d.url).collect();
+        assert_eq!(drafts, urls);
+        assert!(default_quick_slots().iter().any(|s| s.url == TW_DB_URL));
     }
 
     #[test]
