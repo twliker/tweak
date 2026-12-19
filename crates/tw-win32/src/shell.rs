@@ -8,27 +8,13 @@ use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use windows::core::{HSTRING, w};
 
 /// `http(s)://` 주소를 기본 브라우저로 연다. 다른 형식은 열지 않는다.
+/// 여는 일은 따로 된 스레드에서 한다([`shell_open`]).
 pub fn open_url(url: &str) -> Result<(), String> {
     let lower = url.trim().to_ascii_lowercase();
     if !(lower.starts_with("https://") || lower.starts_with("http://")) {
         return Err(format!("웹 주소가 아닙니다: {url}"));
     }
-    let result = unsafe {
-        ShellExecuteW(
-            None,
-            w!("open"),
-            &HSTRING::from(url.trim()),
-            None,
-            None,
-            SW_SHOWNORMAL,
-        )
-    };
-    // ShellExecute는 32보다 큰 값이면 성공이다.
-    if result.0 as isize > 32 {
-        Ok(())
-    } else {
-        Err(format!("주소를 열지 못했습니다 ({})", result.0 as isize))
-    }
+    shell_open(url.trim().into(), None, "주소를 열지 못했습니다")
 }
 
 /// 파일을 연결된 프로그램으로 연다 (기존 `shell.openPath`).
@@ -36,21 +22,7 @@ pub fn open_file(path: &std::path::Path) -> Result<(), String> {
     if !path.is_file() {
         return Err("파일을 찾지 못했습니다".into());
     }
-    let result = unsafe {
-        ShellExecuteW(
-            None,
-            w!("open"),
-            &HSTRING::from(path.as_os_str()),
-            None,
-            None,
-            SW_SHOWNORMAL,
-        )
-    };
-    if result.0 as isize > 32 {
-        Ok(())
-    } else {
-        Err(format!("파일을 열지 못했습니다 ({})", result.0 as isize))
-    }
+    shell_open(path.as_os_str().to_owned(), None, "파일을 열지 못했습니다")
 }
 
 /// 파일이 든 폴더를 탐색기로 열고 그 파일을 고른다.
@@ -58,21 +30,50 @@ pub fn reveal_file(path: &std::path::Path) -> Result<(), String> {
     if !path.is_file() || path.to_string_lossy().contains('"') {
         return Err("파일을 찾지 못했습니다".into());
     }
-    let result = unsafe {
-        ShellExecuteW(
-            None,
-            w!("open"),
-            w!("explorer.exe"),
-            &HSTRING::from(format!("/select,\"{}\"", path.display())),
-            None,
-            SW_SHOWNORMAL,
-        )
+    shell_open(
+        "explorer.exe".into(),
+        Some(format!("/select,\"{}\"", path.display()).into()),
+        "폴더를 열지 못했습니다",
+    )
+}
+
+/// `ShellExecuteW`("open")를 따로 된 스레드에서 부른다.
+///
+/// ShellExecute는 일하는 동안 창 메시지를 돌린다. 화면 스레드에서 (누르기 처리 안에서) 부르면
+/// GPUI가 그 사이 밀린 일을 돌리다 앱을 겹쳐 빌려 앱이 꺼졌다(거래 게시판·갤러리 글 누르기).
+/// 그래서 스레드를 따로 두고, 그 스레드는 ShellExecute 권고대로 단일 스레드 COM으로 연다.
+/// 기존 `shell.openExternal`·`openPath`처럼 기다리지 않는다. 실패는 진단 로그에 남긴다.
+fn shell_open(
+    file: std::ffi::OsString,
+    params: Option<std::ffi::OsString>,
+    fail: &'static str,
+) -> Result<(), String> {
+    use windows::Win32::System::Com::{
+        COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
     };
-    if result.0 as isize > 32 {
-        Ok(())
-    } else {
-        Err(format!("폴더를 열지 못했습니다 ({})", result.0 as isize))
-    }
+    std::thread::Builder::new()
+        .name("shell-open".into())
+        .spawn(move || {
+            // SAFETY: 이 스레드에서만 COM을 열고 닫는다. 문자열은 호출 동안 살아 있다.
+            unsafe {
+                let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+                let file = HSTRING::from(file.as_os_str());
+                let params = params.map(|p| HSTRING::from(p.as_os_str()));
+                let result = match &params {
+                    Some(p) => ShellExecuteW(None, w!("open"), &file, p, None, SW_SHOWNORMAL),
+                    None => ShellExecuteW(None, w!("open"), &file, None, None, SW_SHOWNORMAL),
+                };
+                // ShellExecute는 32보다 큰 값이면 성공이다.
+                if result.0 as isize <= 32 {
+                    eprintln!("[열기] {fail} ({})", result.0 as isize);
+                }
+                if com.is_ok() {
+                    CoUninitialize();
+                }
+            }
+        })
+        .map(|_| ())
+        .map_err(|e| format!("{fail} ({e})"))
 }
 
 fn copy(dst: &mut [u16], text: &str) {
