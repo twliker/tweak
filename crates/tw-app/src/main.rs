@@ -55,6 +55,7 @@ mod mechanic_alert;
 mod notification_edit;
 mod notify;
 mod overlay;
+mod perf;
 mod platform;
 mod profile_applied;
 mod profile_switch;

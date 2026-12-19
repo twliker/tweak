@@ -1005,6 +1005,7 @@ fn refresh_model(cx: &mut App) {
         let Some(engine) = engine.as_mut() else {
             return;
         };
+        let list_span = crate::perf::span("rec.refresh_model.store.list");
         let profiles = engine
             .store
             .list(false)
@@ -1018,6 +1019,7 @@ fn refresh_model(cx: &mut App) {
                     .collect()
             })
             .unwrap_or_default();
+        drop(list_span);
         let selection = engine.rec.service.config().selection();
         let live_file = engine.live.manager.try_borrow().ok().and_then(|m| {
             m.current_file().map(|p| {
@@ -1041,14 +1043,7 @@ fn refresh_model(cx: &mut App) {
     };
     let model = RecordingModel::global(cx);
     model.update(cx, |m, cx| {
-        (
-            m.profiles,
-            m.active,
-            m.selection_required,
-            m.live_file,
-            m.last_event,
-            m.xp,
-        ) = (
+        let next = (
             snapshot.0,
             snapshot.1,
             snapshot.2,
@@ -1056,6 +1051,14 @@ fn refresh_model(cx: &mut App) {
             snapshot.4,
             Some(snapshot.5),
         );
+        (
+            m.profiles,
+            m.active,
+            m.selection_required,
+            m.live_file,
+            m.last_event,
+            m.xp,
+        ) = next;
         cx.notify();
     });
 }
@@ -1125,6 +1128,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                 s != state || p != pid || at.elapsed() >= GAME_STATE_REPEAT
             });
             if repeat {
+                let _t = crate::perf::span("rec.on_game_state");
                 engine.last_game = Some((state, pid, Instant::now()));
                 if let Err(e) = engine.rec.on_game_state(state, pid) {
                     errors.push(format!("게임 상태: {e}"));
@@ -1143,7 +1147,9 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                         errors.push(format!("채팅 로그: {e}"));
                     }
                 };
+                let s = crate::perf::span("rec.on_poll");
                 push(m.on_poll(env, ids));
+                drop(s);
                 if due(timers_seen, "normalizer", timers.normalizer) {
                     m.pipe.on_normalizer_timer(env);
                 }
@@ -1189,10 +1195,13 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                 engine.apply_profile_settings(active);
             }
             engine.recover_buff_sleep();
+            let s = crate::perf::span("rec.hud.tick");
             engine.hud.tick();
+            drop(s);
             // 간격에 막혀 미뤄 둔 진단 상태를 남긴다 (기존 `diagTransition`의 예약)
             tw_core::profile_diag::flush();
             if Instant::now() >= engine.next_reset_check {
+                let _t = crate::perf::span("rec.homework_reset_check");
                 match engine.homework_reset_check() {
                     Ok(changed) => homework_reset |= changed,
                     Err(e) => errors.push(format!("숙제 초기화: {e}")),
@@ -1322,7 +1331,9 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         });
     }
     if changed {
+        let s = crate::perf::span("rec.refresh_model(+notify)");
         refresh_model(cx);
+        drop(s);
         if let Some(e) = errors.pop() {
             RecordingModel::global(cx).update(cx, |m, cx| {
                 m.error = Some(e);

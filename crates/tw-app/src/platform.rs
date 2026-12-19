@@ -201,7 +201,10 @@ pub fn start(mut platform: Platform, cx: &mut App) {
             if poll {
                 last_poll = Instant::now();
             }
-            let quit = cx.update(|cx| tick(&mut platform, &model, poll, cx));
+            let quit = cx.update(|cx| {
+                let _t = crate::perf::span(if poll { "tick(poll)" } else { "tick" });
+                tick(&mut platform, &model, poll, cx)
+            });
             if quit {
                 let updating = cx.update(|cx| crate::updater::installing(cx));
                 crate::cloud_sync::flush(updating, cx).await;
@@ -388,22 +391,37 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
         }
     }
 
-    if crate::recording::tick(poll, cx) {
+    let rec_span = crate::perf::span("recording::tick");
+    let resync = crate::recording::tick(poll, cx);
+    drop(rec_span);
+    if resync {
         // 기존 `openProfilesWindow('game-resync')`: 프로필 창이 선택을 받는다.
         commands.push(Command::OpenFeature(crate::features::profiles::ID));
     }
+    let s = crate::perf::span("chat_tick");
     crate::recording::chat_tick(cx);
+    drop(s);
     crate::mechanic_alert::tick(cx);
     if poll {
+        let s = crate::perf::span("today_tick");
         crate::recording::today_tick(cx);
+        drop(s);
+        let s = crate::perf::span("custom_alert_tick");
         crate::recording::custom_alert_tick(cx);
+        drop(s);
+        let s = crate::perf::span("field_boss_tick");
         crate::recording::field_boss_tick(cx);
+        drop(s);
+        let s = crate::perf::span("boss_entry_tick");
         crate::recording::boss_entry_tick(cx);
+        drop(s);
     }
     crate::recording::prune_notices(cx);
     crate::alert_toast::tick(cx);
     crate::recording::publish_alarm_changes(cx);
+    let s = crate::perf::span("sync_overlays");
     crate::features::sync_overlays(cx);
+    drop(s);
     crate::alert_sound::pump(cx);
     commands.extend(Tray::drain_commands(cx));
     if cx

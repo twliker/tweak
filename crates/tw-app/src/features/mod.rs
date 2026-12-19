@@ -202,9 +202,11 @@ pub fn sync_overlays(cx: &mut App) {
     for (id, want) in wanted {
         if want != cx.global::<WindowRegistry>().is_open(id) {
             // 닫는 중인 창은 다음 프레임에 목록에서 빠진다. 그 사이 다시 닫으려는 실패는 무시한다.
+            let _t = crate::perf::span(id.0);
             let _ = WindowRegistry::toggle(id, cx);
         }
     }
+    let _t = crate::perf::span("sync_launcher");
     sync_launcher(cx);
 }
 
@@ -235,8 +237,10 @@ fn sync_launcher(cx: &mut App) {
     if reopen {
         // 닫은 다음 프레임에 다시 연다.
         if is_open(launcher, cx) {
+            let _t = crate::perf::span("launcher.reopen.close");
             let _ = WindowRegistry::toggle(launcher, cx);
         } else {
+            let _t = crate::perf::span("launcher.reopen.open");
             if let Err(e) = WindowRegistry::open(launcher, cx) {
                 eprintln!("[실행 창] {e:#}");
             }
@@ -246,6 +250,9 @@ fn sync_launcher(cx: &mut App) {
     let shown = is_open(launcher, cx);
     for (index, id) in launcher_flyout::IDS.into_iter().enumerate() {
         let want = shown && flyout == Some(tw_core::launcher::CATEGORIES[index].id);
+        let _t = (want != is_open(id, cx))
+            .then(|| crate::perf::span(id.0))
+            .flatten();
         if want != is_open(id, cx) && WindowRegistry::toggle(id, cx).is_err() && want {
             // 열 수 없는 분류(숨겨진 분류 등)는 접는다.
             board.update(cx, |b: &mut LauncherBoard, cx| {
@@ -262,6 +269,7 @@ fn sync_launcher(cx: &mut App) {
                 .is_some_and(|placed| placed.0 != row)
         });
     if want != open || moved {
+        let _t = crate::perf::span(if moved { "hint.moved" } else { "hint.toggle" });
         let _ = WindowRegistry::toggle(launcher_hint::ID, cx);
     }
 }
