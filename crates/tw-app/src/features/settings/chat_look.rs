@@ -189,19 +189,19 @@ impl ChatLookEditor {
         .detach();
     }
 
-    /// 고른 글꼴 파일을 더한다. 창별로 고르면 쓰인다.
+    /// 고른 글꼴 파일을 더하고 메인 창 글꼴로 바로 고른다 (기존 `chat-font-add`: 더한 뒤
+    /// `chat-overlay-fontfamily-input`을 새 글꼴로 바꿔 저장). 보조 창은 그대로 둔다.
     pub fn add_font(&mut self, source: &Path, cx: &mut Cx) {
-        self.message = Some(match ChatFontBook::import(source, cx) {
-            Ok(font) => (
-                format!(
-                    "'{}' 글꼴을 추가했습니다. 창별로 선택해 주세요.",
-                    font.label
-                )
-                .into(),
-                false,
-            ),
-            Err(e) => (e.into(), true),
-        });
+        match ChatFontBook::import(source, cx) {
+            Ok(font) => {
+                self.message = Some((
+                    format!("'{}' 글꼴을 추가해 메인 창에 적용했습니다.", font.label).into(),
+                    false,
+                ));
+                self.choose_font(0, &font.id, cx);
+            }
+            Err(e) => self.message = Some((e.into(), true)),
+        }
         cx.notify();
     }
 }

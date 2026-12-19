@@ -894,6 +894,25 @@ fn chat_window_switches_fonts_sizes_and_colors(cx: &mut TestAppContext) {
     editor.update(cx, |e, cx| e.add_font(&fake, cx));
     let msg = editor.read_with(cx, |e, _| e.message.clone()).unwrap();
     assert!(msg.1 && msg.0.contains("글꼴 파일이 아닙니다"));
+    // 글꼴이면 더하고 메인 창 글꼴로 바로 고른다 (기존 `chat-font-add`)
+    let real = fonts.0.join("시험.ttf");
+    std::fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../assets/fonts/TWeakInter-Regular.ttf"
+        ),
+        &real,
+    )
+    .unwrap();
+    editor.update(cx, |e, cx| e.add_font(&real, cx));
+    let msg = editor.read_with(cx, |e, _| e.message.clone()).unwrap();
+    assert!(!msg.1, "{msg:?}");
+    let main = cx.update(|cx| {
+        DeviceSettings::get(cx, WINDOW_KEYS[0].font_family)
+            .and_then(|v| v.as_str().map(str::to_string))
+    });
+    let custom = cx.update(|cx| crate::chat_fonts::ChatFontBook::custom(cx));
+    assert_eq!(main.as_deref(), custom.last().map(|(id, _)| id.as_str()));
 }
 
 #[gpui_kit::test]
