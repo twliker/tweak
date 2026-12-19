@@ -159,8 +159,11 @@ fn presets_bar(view: &CoefficientView, cx: &mut Cx) -> Div {
     bar
 }
 
-fn tabs(view: &CoefficientView, cx: &mut Cx) -> Div {
+/// 공격 방식 탭 줄. 좁으면(기존 `@media (max-width:1000px) .calculator-tab-bar { overflow-x:auto }`) 옆으로 넘긴다.
+fn tabs(view: &CoefficientView, narrow: bool, cx: &mut Cx) -> Stateful<Div> {
     let mut row = div()
+        .id("coefficient-tabs")
+        .when(narrow, |d| d.overflow_x_scroll())
         .flex()
         .flex_none()
         .items_center()
@@ -174,6 +177,7 @@ fn tabs(view: &CoefficientView, cx: &mut Cx) -> Div {
         row = row.child(
             div()
                 .id(sid("type", t.key()))
+                .flex_none()
                 .h_full()
                 .flex()
                 .items_center()
@@ -215,7 +219,8 @@ fn tabs(view: &CoefficientView, cx: &mut Cx) -> Div {
 }
 
 fn stats_bar(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
-    let mut stats = div().flex().items_center().gap(px(8.));
+    // 기존 `@media (max-width:1200px) .calculator-stat-inputs { flex-wrap: wrap }`
+    let mut stats = div().flex().flex_wrap().items_center().gap(px(8.));
     for (i, state) in view.stats.iter().enumerate() {
         let hit = i == 4;
         stats = stats.child(
@@ -1292,7 +1297,13 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
         .id("coefficient-main")
         .map(|d| {
             if narrow {
-                d.flex_none().w_full().pb(px(8.))
+                // 기존 `.calculator-table-pane { overflow-x:auto }`: 표가 넓으면 옆으로 넘긴다.
+                // 세로 휠은 페이지가 굴리게 둔다.
+                d.flex_none()
+                    .w_full()
+                    .pb(px(8.))
+                    .overflow_x_scroll()
+                    .restrict_scroll_to_axis()
             } else {
                 d.flex_1().min_w_0().h_full().overflow_y_scroll()
             }
@@ -1312,7 +1323,7 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
         .when(narrow, |d| d.overflow_y_scroll())
         .flex()
         .flex_col()
-        .child(tabs(view, cx))
+        .child(tabs(view, narrow, cx))
         .child(stats_bar(view, &out, cx))
         .when_some(view.message.clone(), |d, text| {
             d.child(
