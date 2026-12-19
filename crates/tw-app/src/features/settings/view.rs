@@ -1945,6 +1945,17 @@ fn update_view(state: &crate::updater::State, cx: &App) -> Option<UpdateView> {
                 )
             },
         },
+        // 기존 `startDownload`: 눌렀을 때부터 첫 진행률이 올 때까지는 단추가 "준비 중..."이고
+        // 안내가 서버에 파일을 요청하는 중이라고 바뀐다 (제목·변경 사항은 그대로).
+        State::Downloading {
+            offer, received: 0, ..
+        } if !offer.mandatory => UpdateView {
+            title: found(Some(&offer.release.version), false),
+            desc: Some("업데이트 서버에서 파일을 요청하고 있습니다.".into()),
+            percent: None,
+            notes: notes(offer),
+            action: ("update-download", "준비 중...", false, false),
+        },
         State::Downloading {
             received, total, ..
         } => UpdateView {
@@ -2577,4 +2588,74 @@ pub fn status_badge(
         .text_color(rgb(fg))
         .child(text)
         .test_support()
+}
+
+#[cfg(test)]
+mod update_view_tests {
+    use super::update_view;
+    use crate::updater::State;
+    use gpui_kit::TestAppContext;
+    use tw_core::update::{Offer, Release};
+
+    fn offer(mandatory: bool) -> Offer {
+        Offer {
+            release: Release {
+                version: "9.9.9".into(),
+                tag: "v9.9.9".into(),
+                name: "v9.9.9".into(),
+                notes: String::new(),
+                prerelease: false,
+                draft: false,
+                installer: None,
+            },
+            latest: "9.9.9".into(),
+            mandatory,
+            auto_download: false,
+            notes: String::new(),
+        }
+    }
+
+    /// 기존 `startDownload`: 첫 진행률이 오기 전에는 "준비 중..."과 요청 안내, 진행률이 오면 다운로드 중.
+    #[gpui_kit::test]
+    fn download_shows_preparing_until_first_progress(cx: &mut TestAppContext) {
+        let view = |state: State, cx: &mut TestAppContext| {
+            cx.update(|cx| update_view(&state, cx).map(|v| (v.desc, v.percent, v.action.1)))
+                .unwrap()
+        };
+        let waiting = view(
+            State::Downloading {
+                offer: offer(false),
+                received: 0,
+                total: 100,
+            },
+            cx,
+        );
+        assert_eq!(
+            waiting,
+            (
+                Some("업데이트 서버에서 파일을 요청하고 있습니다.".into()),
+                None,
+                "준비 중..."
+            )
+        );
+        let going = view(
+            State::Downloading {
+                offer: offer(false),
+                received: 50,
+                total: 100,
+            },
+            cx,
+        );
+        assert_eq!((going.1, going.2), (Some(50), "다운로드 중"));
+        // 필수 업데이트는 단추를 누르지 않고 받으므로 바로 다운로드 중
+        let mandatory = view(
+            State::Downloading {
+                offer: offer(true),
+                received: 0,
+                total: 100,
+            },
+            cx,
+        );
+        assert_eq!(mandatory.2, "다운로드 중");
+    }
 }
