@@ -1951,6 +1951,8 @@ mod hud_cards {
         // 기본 위치로 초기화는 HUD 자리만 지운다.
         click(cx, handle, &["hud-reset"]);
         assert_eq!(xp(cx), None);
+        // 기존 배지 "기본 위치로 초기화됨" (3초 뒤 대기 중)
+        cx.update(|cx| assert_eq!(HudBoard::global(cx).read(cx).status, hud::Status::Reset));
         assert!(
             s.hotkeys
                 .0

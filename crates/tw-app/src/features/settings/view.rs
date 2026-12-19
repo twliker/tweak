@@ -2488,3 +2488,57 @@ fn bounce_lift(t: f32) -> f32 {
         1. - (1. - q).powi(3)
     }
 }
+
+/// 위치 편집 상태 배지의 모양 (기존 `#hud-edit-status-badge`·`#notif-edit-status-badge` 클래스)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BadgeTone {
+    /// 대기 중: `bg-slate-800 text-slate-400 border-white/10`
+    Idle,
+    /// 편집 중: `bg-amber-500/20 text-amber-300 border-amber-500/40`
+    Editing,
+    /// 저장 완료: emerald
+    Saved,
+    /// 기본 위치로 초기화됨: indigo
+    Reset,
+}
+
+/// 위치 편집 상태 배지 (`px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap`)
+pub fn status_badge(
+    id: &'static str,
+    text: &'static str,
+    tone: BadgeTone,
+) -> impl IntoElement + use<> {
+    let (bg, fg, border) = match tone {
+        BadgeTone::Idle => (rgb(tw::SLATE_800), tw::SLATE_400, alpha(tw::WHITE, 0.1)),
+        BadgeTone::Editing => (
+            alpha(tw::AMBER_500, 0.2),
+            tw::AMBER_300,
+            alpha(tw::AMBER_500, 0.4),
+        ),
+        BadgeTone::Saved => (
+            alpha(tw::EMERALD_500, 0.2),
+            tw::EMERALD_300,
+            alpha(tw::EMERALD_500, 0.4),
+        ),
+        BadgeTone::Reset => (
+            alpha(tw::INDIGO_500, 0.2),
+            tw::INDIGO_300,
+            alpha(tw::INDIGO_500, 0.4),
+        ),
+    };
+    div()
+        .id(id)
+        .flex_none()
+        .px(px(10.))
+        .py(px(4.))
+        .rounded_full()
+        .border_1()
+        .border_color(border)
+        .bg(bg)
+        .text_size(px(11.))
+        .font_weight(FontWeight::BOLD)
+        .whitespace_nowrap()
+        .text_color(rgb(fg))
+        .child(text)
+        .test_support()
+}

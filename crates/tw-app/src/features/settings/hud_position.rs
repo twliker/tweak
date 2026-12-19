@@ -5,27 +5,28 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 use super::SettingsView;
-use super::view::{EditLook, edit_button};
+use super::view::{BadgeTone, EditLook, edit_button, status_badge};
 use crate::hud_edit::{HudBoard as EditBoard, Status};
 use crate::theme::{alpha, tw};
 use crate::widgets::{heading, note};
 
-fn badge(board: &EditBoard) -> (&'static str, u32) {
+fn badge(board: &EditBoard) -> (&'static str, BadgeTone) {
     if board.edit.is_some() {
         return (
             "편집 중 · HUD 도구에서도 저장·취소할 수 있습니다",
-            tw::AMBER_400,
+            BadgeTone::Editing,
         );
     }
     match board.status {
-        Status::Idle => ("대기 중", tw::SLATE_400),
-        Status::Saved => ("✓ 위치 저장 완료", tw::EMERALD_400),
+        Status::Idle => ("대기 중", BadgeTone::Idle),
+        Status::Saved => ("✓ 위치 저장 완료", BadgeTone::Saved),
+        Status::Reset => ("기본 위치로 초기화됨", BadgeTone::Reset),
     }
 }
 
 pub fn contents(el: Div, cx: &mut Context<SettingsView>) -> Div {
     let board = EditBoard::global(cx);
-    let (text, color) = badge(board.read(cx));
+    let (text, tone) = badge(board.read(cx));
     let editing = board.read(cx).edit.is_some();
     let error = board.read(cx).error.clone();
     // 기존 `updatePositionEditControls`: 다른 쪽 위치 편집 중이면 시작·초기화 단추를 끈다
@@ -51,18 +52,7 @@ pub fn contents(el: Div, cx: &mut Context<SettingsView>) -> Div {
             .justify_between()
             .gap(px(8.))
             .child(heading(super::HUD_POSITION_SECTION))
-            .child(
-                div()
-                    .id("hud-status")
-                    .px(px(8.))
-                    .py(px(2.))
-                    .rounded_full()
-                    .bg(alpha(tw::WHITE, 0.06))
-                    .text_size(px(12.))
-                    .text_color(rgb(color))
-                    .child(text)
-                    .test_support(),
-            ),
+            .child(status_badge("hud-status", text, tone)),
     )
     .child(note(
         "위치 설정을 시작하면 게임 화면의 모든 HUD가 활성화되어 마우스로 원하는 위치로 자유롭게 드래그할 수 있습니다.",

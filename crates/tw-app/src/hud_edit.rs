@@ -87,6 +87,8 @@ pub enum Status {
     #[default]
     Idle,
     Saved,
+    /// 기본 위치로 초기화됨 (기존 배지, 3초)
+    Reset,
 }
 
 /// 편집 시작 때 자리 (취소하면 되돌린다)
@@ -235,7 +237,7 @@ impl HudBoard {
     fn show(&mut self, status: Status, cx: &mut Cx) {
         self.status = status;
         self.error = None;
-        self.status_timer = (status == Status::Saved).then(|| {
+        self.status_timer = (status != Status::Idle).then(|| {
             cx.spawn(async move |this, cx| {
                 cx.background_executor()
                     .timer(Duration::from_millis(3_000))
@@ -315,7 +317,7 @@ impl HudBoard {
                 s.fullscreen_positions.remove(quest);
             });
         }
-        self.show(Status::Idle, cx);
+        self.show(Status::Reset, cx);
     }
 }
 
