@@ -744,6 +744,73 @@ pub fn valid(kind: Kind, v: &Value) -> bool {
     }
 }
 
+/// 기존 앱이 주고받는 값의 모양 (기존 `validPortableValue`). 기존 앱은 이 모양이 아닌 값을 내보내지 않고,
+/// 이런 값이 든 파일은 통째로 거절한다. 그래서 TWeak도 이 모양이 아닌 값은 내보내지 않는다
+/// (예: `xpEfficiencyMinAmount` 2,000,000은 100,000을 넘고, 에토스 색 `magenta`는 `#` 색이 아니다).
+pub fn portable(key: &str, v: &Value) -> bool {
+    let small = |n: Option<&Value>| {
+        n.and_then(Value::as_f64)
+            .is_some_and(|n| n.is_finite() && n.abs() <= 100_000.)
+    };
+    if key.ends_with("FontFamily") {
+        return v.as_str().is_some_and(|s| FONTS.contains(&s));
+    }
+    if key.contains("Color") && key != "chatEtaColorsEnabled" {
+        return match v.as_array() {
+            Some(a) => a.iter().all(hex_color),
+            None => hex_color(v),
+        };
+    }
+    let place = match key {
+        "positions" | "windowedFullscreenPositions" => Some(["offsetX", "offsetY"]),
+        "fixedWindowPositions" => Some(["x", "y"]),
+        "managedWindowSizes" => Some(["width", "height"]),
+        _ => None,
+    };
+    if let Some(axes) = place {
+        return v.as_object().is_some_and(|o| {
+            o.iter().all(|(name, entry)| {
+                lookup(&WINDOWS, name).is_some()
+                    && entry.as_object().is_some_and(|e| {
+                        e.len() == 2
+                            && axes.iter().all(|a| {
+                                small(e.get(*a))
+                                    && (key != "managedWindowSizes"
+                                        || e[*a]
+                                            .as_f64()
+                                            .is_some_and(|n| (100. ..=16_384.).contains(&n)))
+                            })
+                    })
+            })
+        });
+    }
+    if key.ends_with("Width") || key.ends_with("Height") {
+        return integer_in(v, 100., 16_384.);
+    }
+    if key.ends_with("Pos") {
+        let axis = if key == "todaySummaryHudPos" || key == "pinnedNotePos" {
+            "top"
+        } else {
+            "bottom"
+        };
+        return v.as_object().is_some_and(|o| {
+            o.len() == 2
+                && o.get("left").is_some_and(Value::is_number)
+                && o.get(axis).is_some_and(Value::is_number)
+                && o.values().all(|n| small(Some(n)))
+        });
+    }
+    if key == "notificationPositions" {
+        return v
+            .as_object()
+            .is_some_and(|o| o.keys().all(|k| lookup(&ANCHOR_SLOTS, k).is_some()));
+    }
+    if let Some(a) = v.as_array() {
+        return a.len() <= 100 && a.iter().all(|n| integer_in(n, 0., 86_400.));
+    }
+    v.is_boolean() || small(Some(v))
+}
+
 fn selected(groups: &[ShareGroup]) -> impl Iterator<Item = &'static ShareField> + '_ {
     FIELDS.iter().filter(|f| groups.contains(&f.group))
 }
@@ -760,7 +827,10 @@ pub fn export(current: &Map<String, Value>, groups: &[ShareGroup]) -> Result<Str
     require(groups)?;
     let mut settings = Map::new();
     for f in selected(groups) {
-        if let Some(v) = current.get(f.key).filter(|v| valid(f.kind, v)) {
+        if let Some(v) = current
+            .get(f.key)
+            .filter(|v| valid(f.kind, v) && portable(f.key, v))
+        {
             settings.insert(f.key.into(), v.clone());
         }
     }
@@ -808,9 +878,20 @@ pub fn parse(bytes: &[u8]) -> Result<Share, String> {
         }
     }
     require(&groups)?;
-    let ok = |k: &str, v: &Value| selected(&groups).any(|f| f.key == k && valid(f.kind, v));
-    if settings.is_empty() || !settings.iter().all(|(k, v)| ok(k, v)) {
+    // 기존 순서: 범위·모양을 먼저 보고(`validPortableValue`), 그다음 값마다 허용 범위를 본다(`sanitizeExternalConfigPatch`).
+    let field = |k: &str| selected(&groups).find(|f| f.key == k);
+    if settings.is_empty()
+        || !settings
+            .iter()
+            .all(|(k, v)| field(k).is_some() && portable(k, v))
+    {
         return Err("공유 범위를 벗어나거나 올바르지 않은 설정이 있습니다.".into());
+    }
+    if !settings
+        .iter()
+        .all(|(k, v)| field(k).is_some_and(|f| valid(f.kind, v)))
+    {
+        return Err("설정 값을 확인할 수 없습니다.".into());
     }
     Ok(Share {
         settings: settings.clone(),
@@ -937,6 +1018,40 @@ fn describe(v: Option<&Value>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 기존 앱이 받지 않는 값은 내보내지 않는다 (기존 `captureSharedSettings`).
+    /// 기존 앱은 이런 값이 하나라도 든 파일을 통째로 거절한다.
+    #[test]
+    fn export_leaves_out_values_the_old_app_rejects() {
+        let current = map(json!({
+            "xpEfficiencyMinAmount": 2_000_000, "xpEfficiencyDropPercent": 20,
+            "ethosAlertColor": "magenta", "ethosAlertEnabled": true,
+        }));
+        let file: Value =
+            serde_json::from_str(&export(&current, &[ShareGroup::Alerts]).unwrap()).unwrap();
+        let settings = file["settings"].as_object().unwrap();
+        assert!(!settings.contains_key("xpEfficiencyMinAmount"));
+        assert!(!settings.contains_key("ethosAlertColor"));
+        assert_eq!(settings["xpEfficiencyDropPercent"], json!(20));
+        assert!(parse(serde_json::to_string(&file).unwrap().as_bytes()).is_ok());
+    }
+
+    /// 모양은 맞지만 허용 범위를 벗어나면 기존 문구 (`sanitizeExternalConfigPatch` 실패)
+    #[test]
+    fn out_of_range_value_uses_old_message() {
+        let file = json!({"format": FORMAT, "version": 1, "groups": ["appearance"],
+            "settings": {"chatOverlayOpacity": 99999}});
+        assert_eq!(
+            parse(file.to_string().as_bytes()).unwrap_err(),
+            "설정 값을 확인할 수 없습니다."
+        );
+        let file = json!({"format": FORMAT, "version": 1, "groups": ["appearance"],
+            "settings": {"chatOverlayOpacity": 100_001}});
+        assert_eq!(
+            parse(file.to_string().as_bytes()).unwrap_err(),
+            "공유 범위를 벗어나거나 올바르지 않은 설정이 있습니다."
+        );
+    }
 
     fn map(v: Value) -> Map<String, Value> {
         v.as_object().unwrap().clone()
