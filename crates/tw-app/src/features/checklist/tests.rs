@@ -753,3 +753,45 @@ fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
         assert_eq!(crate::widgets::number_keys::range_of(&v.name, cx), None);
     });
 }
+
+/// 기존 auto-collapse 활동처럼 휠로 넘기거나 누르기만 해도 접기 시간을 다시 센다.
+#[gpui_kit::test]
+fn wheel_and_press_count_as_activity(cx: &mut TestAppContext) {
+    use gpui_kit::{
+        Modifiers, MouseButton, MouseDownEvent, PlatformInput, ScrollDelta, ScrollEvent, point,
+    };
+    use tw_core::app_behavior::AutoCollapse;
+    setup(cx);
+    let (handle, view) = open(cx);
+    let stale = AutoCollapse::new(crate::recording::now_ms() - 20_000);
+    for wheel in [true, false] {
+        view.update(cx, |v, _| v.collapse = stale);
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            let at = window.find("section-Weekly").bounds().center();
+            if wheel {
+                window.dispatch_event(
+                    PlatformInput::Scroll(ScrollEvent {
+                        position: at,
+                        delta: ScrollDelta::Lines(point(0., 1.)),
+                        ..Default::default()
+                    }),
+                    cx,
+                );
+            } else {
+                window.dispatch_event(
+                    PlatformInput::MouseDown(MouseDownEvent {
+                        button: MouseButton::Right,
+                        position: at,
+                        modifiers: Modifiers::default(),
+                        click_count: 1,
+                        first_mouse: false,
+                    }),
+                    cx,
+                );
+            }
+        })
+        .unwrap();
+        view.read_with(cx, |v, _| assert_ne!(v.collapse, stale, "wheel {wheel}"));
+    }
+}

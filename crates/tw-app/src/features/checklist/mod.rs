@@ -853,7 +853,10 @@ impl ChecklistView {
         }
         div()
             .size_full()
+            // 기존 auto-collapse 활동: pointerdown·pointermove·keydown·input·wheel·focusin
             .on_mouse_move(cx.listener(|this, _, _, _| this.activity()))
+            .capture_any_mouse_down(cx.listener(|this, _, _, _| this.activity()))
+            .on_scroll(cx.listener(|this, _, _, _| this.activity()))
             .on_key_down(cx.listener(|this, _, _, _| this.activity()))
             .child(view::render(self, window, cx))
             .into_any_element()
