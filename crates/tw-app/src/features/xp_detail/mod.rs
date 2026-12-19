@@ -68,6 +68,8 @@ pub struct XpDetailView {
     tab: Tab,
     scroll: ScrollHandle,
     flash: Flash,
+    /// 탭 줄 초점 (기존 탭의 `tabIndex`: 누른 탭에서 ←/→/Home/End로 옮긴다)
+    tabs_focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -101,6 +103,7 @@ impl XpDetailView {
             tab: Tab::Measure,
             scroll: ScrollHandle::new(),
             flash: Flash::default(),
+            tabs_focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         }
     }
@@ -160,10 +163,26 @@ impl XpDetailView {
             .text_color(rgb(color))
             .cursor(HOVER_CURSOR)
             .hover(|s| s.border_color(rgb(ACCENT)))
-            .on_click(cx.listener(move |v, _, _, cx| v.select(tab, cx)))
+            .on_click(cx.listener(move |v, _, window, cx| {
+                window.focus(&v.tabs_focus, cx);
+                v.select(tab, cx);
+            }))
             .child(icon(name, 14., color))
             .child(label)
             .test_support()
+    }
+}
+
+/// 탭에서 누른 키로 옮길 탭 (기존: ←/→는 다른 탭, Home은 측정, End는 설정)
+fn tab_key(now: Tab, key: &str) -> Option<Tab> {
+    match key {
+        "home" => Some(Tab::Measure),
+        "end" => Some(Tab::Options),
+        "left" | "right" => Some(match now {
+            Tab::Measure => Tab::Options,
+            Tab::Options => Tab::Measure,
+        }),
+        _ => None,
     }
 }
 
@@ -237,6 +256,17 @@ impl XpDetailView {
                     .gap(px(8.))
                     .px(px(16.))
                     .pt(px(12.))
+                    .track_focus(&self.tabs_focus)
+                    .on_key_down(cx.listener(|v, e: &KeyDownEvent, _, cx| {
+                        let k = &e.keystroke;
+                        if k.modifiers.modified() {
+                            return;
+                        }
+                        if let Some(tab) = tab_key(v.tab, &k.key) {
+                            cx.stop_propagation();
+                            v.select(tab, cx);
+                        }
+                    }))
                     .child(self.tab_button(Tab::Measure, cx))
                     .child(self.tab_button(Tab::Options, cx)),
             )

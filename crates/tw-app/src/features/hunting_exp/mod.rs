@@ -141,19 +141,27 @@ impl HuntingView {
                 }
                 cx.notify();
             }),
-            cx.subscribe(&siokan, |this, state, e: &InputEvent, cx| {
-                let v = finite_number(
-                    Some(&Value::String(state.read(cx).value().to_string())),
-                    0.0,
-                );
-                if let Some(d) = this.doping_mut(EDITABLE_PERCENT_ID) {
-                    d.percent = v.min(MAX_PERCENT);
-                }
-                if matches!(e, InputEvent::Blur | InputEvent::PressEnter { .. }) {
-                    this.persist(cx);
-                }
-                cx.notify();
-            }),
+            cx.subscribe_in(
+                &siokan,
+                window,
+                |this, state, e: &InputEvent, window, cx| {
+                    let v = finite_number(
+                        Some(&Value::String(state.read(cx).value().to_string())),
+                        0.0,
+                    );
+                    if let Some(d) = this.doping_mut(EDITABLE_PERCENT_ID) {
+                        d.percent = v.min(MAX_PERCENT);
+                    }
+                    if matches!(e, InputEvent::Blur | InputEvent::PressEnter { .. }) {
+                        this.persist(cx);
+                    }
+                    // 기존 `.percent-input`: Enter는 입력을 마친다(포커스를 놓는다)
+                    if matches!(e, InputEvent::PressEnter { .. }) {
+                        window.blur(cx);
+                    }
+                    cx.notify();
+                },
+            ),
         ];
         if let Some(h) = cx.try_global::<crate::recording::RecordingModelHandle>() {
             let model = h.0.clone();

@@ -144,3 +144,14 @@ fn options_tab_saves_and_shows_the_widget(cx: &mut TestAppContext) {
     cx.update(|cx| assert_eq!(xp_widget::set_shown(false, cx), Ok(())));
     assert!(!shown(cx), "HUD를 닫는다");
 }
+
+/// 누른 탭에서 ←/→는 다른 탭으로, Home은 측정, End는 설정으로 (기존 `[data-xp-view]` keydown)
+#[test]
+fn tab_keys() {
+    use super::{Tab, tab_key};
+    assert_eq!(tab_key(Tab::Measure, "right"), Some(Tab::Options));
+    assert_eq!(tab_key(Tab::Options, "left"), Some(Tab::Measure));
+    assert_eq!(tab_key(Tab::Options, "home"), Some(Tab::Measure));
+    assert_eq!(tab_key(Tab::Measure, "end"), Some(Tab::Options));
+    assert_eq!(tab_key(Tab::Measure, "up"), None);
+}
