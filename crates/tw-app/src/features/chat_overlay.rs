@@ -1485,6 +1485,12 @@ mod tests {
         cx.update(recording::toggle_chat_overlay);
         sync(cx);
         assert!(is_open(cx, chat_overlay::MAIN_ID) && is_open(cx, chat_overlay::SUB2_ID));
+        // 전체 창을 숨긴 동안 누르면 끄지 않고 숨김만 푼다 (기존 `reopenUserHiddenWindow`)
+        assert!(cx.update(crate::all_windows::toggle));
+        cx.update(recording::toggle_chat_overlay);
+        sync(cx);
+        assert!(!cx.update(|cx| crate::all_windows::hidden(cx)));
+        assert!(cx.update(|cx| ChatBoard::global(cx).read(cx).enabled()[0]));
 
         // 오늘 요약: 요약이 생기면 열고, Ctrl+Shift+Y 두 번(펼침 → 숨김)이면 닫는다.
         cx.update(|cx| {

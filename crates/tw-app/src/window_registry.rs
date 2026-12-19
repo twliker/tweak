@@ -142,6 +142,11 @@ impl WindowRegistry {
 
     /// 열려 있으면 닫고, 닫혀 있으면 연다. 저장 안 한 입력을 지키는 창은 닫지 않고 앞으로 가져와 묻는다.
     pub fn toggle(feature: FeatureId, cx: &mut App) -> Result<()> {
+        // 전체 창을 숨긴 동안 누르면 닫지 않고 숨김을 풀어 그 창을 보인다
+        // (기존 `createToggleableWindow` → `reopenUserHiddenWindow`).
+        if crate::all_windows::hidden(cx) {
+            return Self::open(feature, cx);
+        }
         match Self::handle_of(feature, cx) {
             Some(handle) => {
                 handle.update(cx, |_, window, cx| {

@@ -1757,6 +1757,11 @@ pub fn watch_today_mode(cx: &mut App) {
 
 /// 채팅 메인 창 보이기·숨기기 (Ctrl+Shift+H). 끄면 보조 창도 닫고, 켜면 켜 두었던 보조 창도 연다.
 pub fn toggle_chat_overlay(cx: &mut App) {
+    // 전체 창을 숨긴 동안 누르면 켜고 끄지 않고 숨김만 푼다 (기존 `reopenUserHiddenWindow(chatOverlay)`).
+    if crate::all_windows::hidden(cx) {
+        crate::all_windows::reveal(cx);
+        return;
+    }
     ChatBoard::global(cx).update(cx, |b, cx| {
         b.toggle_main();
         cx.notify();

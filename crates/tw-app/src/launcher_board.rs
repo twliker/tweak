@@ -340,6 +340,11 @@ pub fn toggle_dock(cx: &mut App) {
     if !board.read(cx).mode().is_dock() {
         return;
     }
+    // 전체 창을 숨긴 동안은 숨김만 푼다 (기존 `toggleDockWindow`: `restoreUserHiddenWindows(); return`).
+    if crate::all_windows::hidden(cx) {
+        crate::all_windows::reveal(cx);
+        return;
+    }
     board.update(cx, |b, cx| {
         b.close_flyout();
         cx.notify();

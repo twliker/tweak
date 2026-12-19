@@ -359,6 +359,16 @@ fn menu_toggles_guide(cx: &mut TestAppContext) {
         .unwrap();
     cx.run_until_parked();
     assert!(!is_open(cx, GUIDE_ID));
+    // 전체 창을 숨긴 동안 누르면 닫지 않고 숨김을 푼다 (기존 `reopenUserHiddenWindow`)
+    cx.update(|cx| WindowRegistry::toggle(GUIDE_ID, cx))
+        .unwrap();
+    cx.run_until_parked();
+    assert!(cx.update(crate::all_windows::toggle));
+    cx.update(|cx| WindowRegistry::toggle(GUIDE_ID, cx))
+        .unwrap();
+    cx.run_until_parked();
+    assert!(is_open(cx, GUIDE_ID));
+    assert!(!cx.update(|cx| crate::all_windows::hidden(cx)));
 }
 
 // ---------- 공지 ----------

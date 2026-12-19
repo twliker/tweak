@@ -158,3 +158,4 @@
 | 설정 보급품 발판 안내 저장 단추 | — | ✅ 고침 | 기존 카드 아래 `.ui-actions`에 "발판 안내 저장"(`data-save-companion`, 보라 단추)과 옆 상태("저장했습니다."/"저장하지 못했습니다.", 값을 바꾸면 지움)가 있었다. TWeak는 바로 저장만 하고 단추가 없었다. 즉시 저장은 그대로 두고 단추·상태를 되살림 |
 | 설정 채팅 글꼴 파일 추가 | — | ✅ 고침 | 기존 `chat-font-add`: 더한 글꼴을 읽으면 메인 창 글꼴 칸(`chat-overlay-fontfamily-input`)을 새 글꼴로 바꿔 저장했다. TWeak는 "창별로 선택해 주세요"만 띄우고 고르지 않았다. 더하면 메인 창 글꼴로 바로 고름(보조 창은 그대로) |
 | 전체 창 숨김 중 자동 동작 | — | ✅ 고침 | 기존 `check-window-visibility`: 숨긴 동안 새 1:1 대화의 사기꾼 탐지 자동 열기는 숨김을 풀지 않고(`openScamDetectorWindow` false), 알람 토스트는 만들지 않으며(소리·기록은 그대로), 알림 위치 편집도 시작하지 않는다. TWeak는 자동 열기가 모든 창을 되살리고, 토스트가 쌓였다가 복원 때 떴으며, 알림 위치 편집이 시작됐다. 셋 다 막음(Google 로그인 안내는 예외) |
+| 전체 창 숨김 중 창 토글 | — | ✅ 고침 | 기존 `createToggleableWindow`·`toggleChatOverlayWindow`·`toggleContentsCheckerWindow`는 숨긴 동안 누르면 `reopenUserHiddenWindow`로 숨김을 풀고 그 창을 보였고, `toggleDockWindow`는 숨김만 풀었다. TWeak는 숨긴 창을 닫거나(기능 창·독) 채팅 창을 꺼 버렸다. 숨긴 동안 누르면 숨김을 풀고 그 창을 보이게(채팅·독은 숨김만 풀게) 함 |
