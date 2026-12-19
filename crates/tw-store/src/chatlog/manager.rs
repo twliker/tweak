@@ -187,6 +187,11 @@ fn is_transient_file_error(e: &io::Error) -> bool {
     }
 }
 
+/// 진단 줄에 쓰는 파일 이름
+fn file_name(path: &Path) -> Option<String> {
+    path.file_name().map(|n| n.to_string_lossy().into_owned())
+}
+
 fn is_daily_log(name: &str) -> bool {
     log_file_date(Path::new(name)).is_some()
 }
@@ -391,6 +396,11 @@ impl ChatLogManager {
         }
         if !env.can_read_live_log() {
             self.pipe.deferred_live_read = true;
+            tw_core::profile_diag::transition(
+                "log-read",
+                "deferred:game-process-not-current",
+                None,
+            );
             return;
         }
         let options = WatchReadOptions {
@@ -435,6 +445,11 @@ impl ChatLogManager {
         }
         if !env.can_read_live_log() {
             self.pipe.deferred_live_read = true;
+            tw_core::profile_diag::transition(
+                "log-read",
+                "deferred:game-process-not-current",
+                None,
+            );
             return Ok(());
         }
         if let Some(previous) = &self.last_stat
@@ -652,6 +667,7 @@ impl ChatLogManager {
         let parent = path.parent().map(Path::to_path_buf);
         self.watch_directory(env, parent.as_deref());
         if !path.exists() {
+            tw_core::profile_diag::transition("log-tail", "waiting-daily-file", None);
             self.current_file = Some(path);
             self.waiting_for_daily = true;
             self.daily_timer = true;
@@ -723,6 +739,7 @@ impl ChatLogManager {
                 initial,
             )?;
             self.set_tail(watch, outcome.is_some_and(|o| o.yielded), env);
+            tw_core::profile_diag::transition("log-tail", "watching", file_name(&path));
             self.current_file = Some(path.clone());
             self.reconnect = None;
             Ok(())
@@ -752,6 +769,15 @@ impl ChatLogManager {
             boundary,
             offset,
         };
+        // 빠른 재시도를 다 쓰면 실시간 기록이 멈추므로 진단에 남긴다.
+        if self.tail.is_none() && self.tail_retry.is_none() {
+            let state = if self.pipe.tail_retry_attempts >= MAX_TAIL_RETRY_ATTEMPTS {
+                "retry-exhausted"
+            } else {
+                "reconnecting"
+            };
+            tw_core::profile_diag::transition("log-tail", state, file_name(&target.file_path));
+        }
         self.reconnect = Some(target.clone());
         if self.tail_retry.is_some()
             || self.tail.is_some()

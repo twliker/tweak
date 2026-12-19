@@ -123,6 +123,8 @@ impl<'s> HudRuntime<'s> {
 
     /// 선택한 프로필이 없는 상태로 비운다.
     pub fn suspend(&self) {
+        // 선택된 상태인데 이 상태가 이어지면 경험치·버프 HUD가 기록을 받지 않는다 (다음 전환의 restore가 다시 켠다).
+        tw_core::profile_diag::transition_every("hud-runtime", "suspended", None, 0);
         *self.hud.active.borrow_mut() = None;
         *self.session.borrow_mut() = None;
         self.hud
@@ -132,6 +134,15 @@ impl<'s> HudRuntime<'s> {
 
     /// 이 프로필의 진행을 반영하지 못했다.
     pub fn progress_failed(&self, id: &str) {
+        tw_core::profile_diag::transition_every(
+            "hud-runtime",
+            &format!(
+                "progress-failed:{}",
+                tw_core::profile_diag::short_id(Some(id))
+            ),
+            None,
+            0,
+        );
         self.hud.failed.borrow_mut().insert(id.to_string());
     }
 
@@ -175,6 +186,7 @@ impl<'s> HudRuntime<'s> {
         let segments = self.store.runtime_ranges(&id)?;
         if events.is_empty() && segments.is_empty() {
             self.hud.failed.borrow_mut().remove(&id);
+            note_active(&id, session);
             return Ok(());
         }
         self.hud.failed.borrow_mut().insert(id.clone());
@@ -196,6 +208,7 @@ impl<'s> HudRuntime<'s> {
         self.check_failure()?;
         self.hud.update(|t, env| ((), vec![t.settle_buffs(env)]));
         self.hud.failed.borrow_mut().remove(&id);
+        note_active(&id, session);
         self.checkpoint()
     }
 
@@ -280,4 +293,15 @@ pub fn recover_live_progress(
         }
     }
     Ok(replayed)
+}
+
+/// 진단: 이 프로필로 HUD가 기록을 받기 시작했다
+fn note_active(id: &str, session: Option<&str>) {
+    let short = tw_core::profile_diag::short_id;
+    tw_core::profile_diag::transition_every(
+        "hud-runtime",
+        &format!("active:{}", short(Some(id))),
+        Some(format!("session={}", short(session))),
+        0,
+    );
 }

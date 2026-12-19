@@ -332,6 +332,19 @@ impl XpSession {
             essences: s.essences,
             ..Self::new(active, now)
         };
+        let state_name = if self.active {
+            "active"
+        } else if self.auto_paused {
+            "auto-paused"
+        } else {
+            "stopped"
+        };
+        crate::profile_diag::transition_every(
+            "xp-session",
+            state_name,
+            Some(format!("reason=profile-restore selected={selected}")),
+            0,
+        );
         let mut effects = vec![XpEffect::QuestCancelled];
         if let Some(q) = s.quest.filter(|_| selected) {
             let deadline = q.start_time + QUEST_DURATION_MS;
@@ -400,6 +413,12 @@ impl XpSession {
         self.accumulated_time += (last - self.start_time).max(0);
         self.active = false;
         self.auto_paused = true;
+        crate::profile_diag::transition_every(
+            "xp-session",
+            "auto-paused",
+            Some(format!("idle={}s", ((now - last) as f64 / 1000.).round())),
+            0,
+        );
         if let Some(h) = self.history_before_idle.take() {
             self.minute_history = h.minutes;
             self.last_minute = h.minute;
@@ -415,6 +434,7 @@ impl XpSession {
         }
         self.auto_paused = false;
         self.active = true;
+        crate::profile_diag::transition_every("xp-session", "active", None, 0);
         self.start_time = now;
         self.last_activity_at = Some(now);
         self.history_before_idle = None;
@@ -428,6 +448,7 @@ impl XpSession {
             self.check_minute_rollover(now);
         }
         self.auto_paused = false;
+        crate::profile_diag::transition_every("xp-session", "stopped", None, 0);
         self.last_activity_at = None;
         self.history_before_idle = None;
         self.efficiency.reset();
@@ -506,6 +527,16 @@ impl XpSession {
         let timely = input.transient && !input.replaying;
         if input.amount > 0 && self.auto_paused && timely {
             self.start_session(now);
+        } else if input.amount > 0 && self.auto_paused {
+            // 진단: 자동 휴식 중 늦게 읽힌 경험치는 측정을 다시 시작하지 않는다.
+            crate::profile_diag::transition(
+                "xp-session",
+                "auto-paused:late-xp-not-resumed",
+                Some(format!(
+                    "age={}s",
+                    ((now - input.occurred_at) as f64 / 1000.).round()
+                )),
+            );
         }
         if !self.active && !self.auto_paused {
             self.last_gain = 0;

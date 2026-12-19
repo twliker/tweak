@@ -368,9 +368,42 @@ impl<'a> ProfileService<'a> {
     }
 
     /// 원격 교체와 함께 선택 대기가 확정된 뒤 다음 자동 기록의 귀속을 해제한다.
+    /// 진단: 선택 대기로 넘어간 까닭 (기존 `diagEvent('selection', 'pending reason=..')`)
+    fn diag_selection(&self, reason: &str) {
+        tw_core::profile_diag::event(
+            "selection",
+            &format!(
+                "pending reason={reason} session={}",
+                tw_core::profile_diag::short_id(self.session_id.as_deref())
+            ),
+        );
+    }
+
+    /// 진단: 기록을 바로 반영하지 못하고 대기로 보내는 이유 (기존 `queueReason`)
+    fn queue_reason(&self, session: Option<&str>, owner: Option<&str>) -> &'static str {
+        if session.is_none() {
+            "queued:no-game-session"
+        } else if owner.is_none() {
+            if self.selection_pending {
+                "queued:selection-pending"
+            } else {
+                "queued:no-profile"
+            }
+        } else if self.storage_maintenance {
+            "queued:storage-maintenance"
+        } else if self.historical_restore.is_some() {
+            "queued:history-restore"
+        } else if self.selecting_replay_session.as_deref() == session {
+            "queued:selecting"
+        } else {
+            "queued:other"
+        }
+    }
+
     pub fn accept_sync_selection(&mut self) -> Result<()> {
         self.sync_selection_revision += 1;
         self.selection_pending = true;
+        self.diag_selection("cloud-sync");
         self.store
             .set_record_context(None, self.session_id.as_deref())?;
         self.hooks.commit_input_boundary();
@@ -613,6 +646,7 @@ impl<'a> ProfileService<'a> {
             .store
             .set_record_context(None, self.session_id.as_deref()))?;
         self.unassigned_batch_id = self.store.options.ids.new_uuid();
+        self.diag_selection("game-session");
         self.notify();
         Ok(())
     }
@@ -636,6 +670,7 @@ impl<'a> ProfileService<'a> {
         if !self.config.save_selection(&patch) {
             return Err("게임 종료 기록을 저장하지 못했습니다.".into());
         }
+        self.diag_selection("game-end");
         self.session_key = None;
         self.pending_session_key = None;
         self.session_id = None;
@@ -657,6 +692,7 @@ impl<'a> ProfileService<'a> {
     ) -> Result<()> {
         // 미배정 기록은 배정해도 HUD·알림을 재생하지 않으므로 일지·숙제에 남지 않는 것은 넣지 않는다.
         if (unassigned || self.session_id.is_none()) && !apply.records_now(payload) {
+            note_route("dispatch-route", "skipped:unassigned-no-record", None, None);
             return Ok(());
         }
         let session = match (&self.session_id, unassigned) {
@@ -678,12 +714,24 @@ impl<'a> ProfileService<'a> {
             } else {
                 None
             };
+            let route = if unassigned {
+                "queued:unassigned-source"
+            } else {
+                self.queue_reason(Some(&session), owner.as_deref())
+            };
+            note_route("dispatch-route", route, Some(&session), owner.as_deref());
             self.store
                 .enqueue(&session, payload, occurred_at, event_id, owner.as_deref())?;
             self.notify();
             return Ok(());
         };
         let ready = self.config.flush_pending();
+        let route = if ready {
+            "direct"
+        } else {
+            "queued:settings-not-saved"
+        };
+        note_route("dispatch-route", route, Some(&session), Some(&owner));
         let mut error: Option<ProfileError> = None;
         let mut committed = Vec::new();
         let store = self.store;
@@ -749,6 +797,18 @@ impl<'a> ProfileService<'a> {
                 .has_owned_live_pending(session.as_deref().unwrap(), owner.as_deref().unwrap())?;
         let mut direct = ready && span.is_some() && !owned_pending;
         let started_direct = direct;
+        let route = if direct {
+            "direct"
+        } else if !can_apply {
+            self.queue_reason(session.as_deref(), owner.as_deref())
+        } else if !ready {
+            "queued:settings-not-saved"
+        } else if span.is_none() {
+            "queued:no-span"
+        } else {
+            "queued:owned-pending-first"
+        };
+        note_route("live-route", route, session.as_deref(), owner.as_deref());
         let hud_only_batch = started_direct
             && lines
                 .iter()
@@ -1308,6 +1368,7 @@ impl<'a> ProfileService<'a> {
         }
         self.busy = true;
         self.notify();
+        let previous_selected = self.selected_profile_id();
         let mut ctx = SelectContext {
             was_pending: self.selection_pending,
             session_revision: self.session_revision,
@@ -1360,6 +1421,21 @@ impl<'a> ProfileService<'a> {
         self.drain_pending(apply, &mut ctx);
         self.busy = false;
         self.notify();
+        let short = tw_core::profile_diag::short_id;
+        let detail = match &ctx.failure {
+            Some(f) => format!("select-failed profile={} error={f}", short(Some(id))),
+            None => format!(
+                "selected profile={} again={} session={}{}",
+                short(Some(id)),
+                previous_selected.as_deref() == Some(id),
+                short(self.session_id.as_deref()),
+                ctx.warning
+                    .as_deref()
+                    .map(|w| format!(" warning={w}"))
+                    .unwrap_or_default()
+            ),
+        };
+        tw_core::profile_diag::event("selection", &detail);
         if let Some(e) = thrown {
             return Err(e);
         }
@@ -1824,4 +1900,18 @@ fn iso_date(y: i64, m: i64, d: i64) -> String {
             y.abs()
         )
     }
+}
+
+/// 진단: 기록이 간 길 (기존 `noteRoute`)
+fn note_route(key: &str, route: &str, session: Option<&str>, owner: Option<&str>) {
+    let short = tw_core::profile_diag::short_id;
+    tw_core::profile_diag::transition(
+        key,
+        route,
+        Some(format!(
+            "session={} profile={}",
+            short(session),
+            short(owner)
+        )),
+    );
 }

@@ -341,8 +341,8 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
             launcher_board::LauncherBoard::global(cx).update(cx, |b, _| b.open_flyout(c.id));
         }
         let open = move |cx: &mut gpui_kit::App| {
-            for id in ids.split(',') {
-                let id: &'static str = Box::leak(id.trim().to_string().into_boxed_str());
+            for id in ids.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                let id: &'static str = Box::leak(id.to_string().into_boxed_str());
                 commands::run(Command::OpenFeature(feature::FeatureId(id)), cx);
             }
         };

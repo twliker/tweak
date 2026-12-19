@@ -322,10 +322,15 @@ impl LiveEnv for RecordingEnv<'_, '_, '_> {
         to_local(self.chat.local, self.store().options.clock.now_ms()).date_key()
     }
     fn can_read_live_log(&self) -> bool {
-        self.chat
-            .process
-            .get()
-            .is_none_or(|pid| self.chat.host.is_game_process_current(pid) != Some(false))
+        let id = self.chat.process.get();
+        let current =
+            id.is_none_or(|pid| self.chat.host.is_game_process_current(pid) != Some(false));
+        tw_core::profile_diag::transition(
+            "game-process",
+            if current { "current" } else { "not-current" },
+            Some(format!("pid={}", id.map_or("-".into(), |p| p.to_string()))),
+        );
+        current
     }
 }
 

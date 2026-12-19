@@ -908,6 +908,7 @@ impl LiveLineSink for PipelineSink<'_> {
     fn finish(&mut self, file: &mut File, point: &ReadPoint) -> io::Result<()> {
         self.pipe.unassigned_read_pending = false;
         self.pipe.deferred_live_read = false;
+        tw_core::profile_diag::transition("log-read", "reading", None);
         self.pipe.tail_retry_attempts = 0;
         if !point.yielded
             && self.pipe.normalizer.has_pending()
@@ -1014,7 +1015,13 @@ impl ChatLogWatch {
             return Ok(false);
         }
         if !env.can_read_live_log() {
+            // 미루는 동안 HUD·일지가 멈추므로 진단에 남긴다 (기존 `deferLiveRead`)
             pipe.deferred_live_read = true;
+            tw_core::profile_diag::transition(
+                "log-read",
+                "deferred:game-process-not-current",
+                None,
+            );
             return Ok(false);
         }
         let options = WatchReadOptions {

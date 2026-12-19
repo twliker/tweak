@@ -19,6 +19,14 @@ pub enum GameState {
 }
 
 impl GameState {
+    pub fn name(self) -> &'static str {
+        match self {
+            GameState::Running => "running",
+            GameState::Minimized => "minimized",
+            GameState::NotRunning => "not-running",
+        }
+    }
+
     pub fn parse(s: &str) -> Option<Self> {
         match s {
             "running" => Some(GameState::Running),
@@ -37,11 +45,35 @@ pub struct ProfileGameLifecycle {
     process_id: Option<u32>,
     auto_select_revision: Option<u64>,
     pending_end: Option<InputBoundary>,
+    /// 진단: 마지막으로 남긴 게임 상태와 그때 시각
+    diag: Option<(GameState, std::time::Instant)>,
 }
 
 impl ProfileGameLifecycle {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// 진단: 게임 상태가 바뀔 때만 남긴다. 최소화에서 돌아오면 최소화로 있던 시간도 남긴다.
+    fn note_state(&mut self, state: GameState, process_id: Option<u32>) {
+        let now = std::time::Instant::now();
+        let (previous, since) = self.diag.unwrap_or((GameState::NotRunning, now));
+        if state == previous {
+            self.diag.get_or_insert((previous, since));
+            return;
+        }
+        tw_core::profile_diag::transition_every(
+            "game",
+            state.name(),
+            Some(format!(
+                "pid={} previous={} for={}s",
+                process_id.map_or("-".into(), |p| p.to_string()),
+                previous.name(),
+                now.duration_since(since).as_secs_f64().round()
+            )),
+            0,
+        );
+        self.diag = Some((state, now));
     }
 
     pub fn current_process_id(&self) -> Option<u32> {
@@ -58,6 +90,7 @@ impl ProfileGameLifecycle {
         open_selection: &mut dyn FnMut(),
         auto_select: &mut dyn FnMut(&mut ProfileService) -> Option<bool>,
     ) -> std::result::Result<(), String> {
+        self.note_state(state, process_id);
         let replaced =
             process_id.is_some() && self.process_id.is_some() && process_id != self.process_id;
         if self.session_key.is_some() && (replaced || state == GameState::NotRunning) {

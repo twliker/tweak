@@ -435,7 +435,8 @@ impl<'s> ProfileRecording<'s> {
         let selection = self.service.config().selection();
         let session = self.service.current_session_id().map(String::from);
         let restored = self.hud.restore(&selection, session.as_deref());
-        if restored.is_err() {
+        if let Err(e) = &restored {
+            tw_core::profile_diag::event("hud-runtime", &format!("resume-failed error={e}"));
             self.hud.suspend();
         }
         let states = std::mem::take(&mut self.deferred);

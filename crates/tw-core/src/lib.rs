@@ -52,6 +52,7 @@ pub mod notification_layout;
 pub mod pinned_note;
 pub mod placement;
 pub mod position;
+pub mod profile_diag;
 pub mod profile_switch;
 pub mod running_game_path;
 pub mod scam;

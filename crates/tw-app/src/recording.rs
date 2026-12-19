@@ -1112,6 +1112,8 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                 engine.apply_profile_settings(active);
             }
             engine.hud.tick();
+            // 간격에 막혀 미뤄 둔 진단 상태를 남긴다 (기존 `diagTransition`의 예약)
+            tw_core::profile_diag::flush();
             if Instant::now() >= engine.next_checkpoint {
                 engine.next_checkpoint = Instant::now() + CHECKPOINT;
                 if let Err(e) = engine.rec.checkpoint() {

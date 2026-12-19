@@ -489,6 +489,16 @@ impl ParsedEventReplay<'_> {
                 && let Some((state, profile)) = store.range_at(fp, start as i64)?
                 && (state != "applied" || profile != owner)
             {
+                let short = tw_core::profile_diag::short_id;
+                tw_core::profile_diag::transition(
+                    "record-range",
+                    &format!("skipped:{state}"),
+                    Some(format!(
+                        "range-profile={} profile={}",
+                        short(profile.as_deref()),
+                        short(owner.as_deref())
+                    )),
+                );
                 return Ok(if pending_assignment {
                     Replayed::Skipped(RANGE_TAKEN.into())
                 } else {
@@ -727,6 +737,17 @@ pub fn route_event(
         return Ok(());
     }
     // 대기 행 없이 바로 반영한 줄은 프로필별 읽은 범위로 거른다.
+    // 진단: 거름·미배정은 오류 없이 HUD·일지에서 빠진다. 선택된 상태에서 새 줄이 계속 여기로 빠지면 멈춘 것처럼 보인다.
+    let note = |state: &str| {
+        tw_core::profile_diag::transition(
+            "live-source",
+            state,
+            Some(format!(
+                "event={event} profile={}",
+                tw_core::profile_diag::short_id(service.selected_profile_id().as_deref())
+            )),
+        );
+    };
     let source = origin.source.as_ref();
     if let Some(src) = source {
         let fp = src
@@ -740,15 +761,22 @@ pub fn route_event(
         if let (Some(fp), Some(start)) = (fp, start)
             && store.applied_range_covers(&fp, start as i64)?
         {
+            note("skipped:range-already-applied");
             return Ok(());
         }
         // 처리 구간이 지워진 줄(파일 교체 뒤 처음부터 다시 읽음)도 일지·숙제에 남는 줄이면 줄 귀속으로 거른다.
         if let Some(k) = src.get("lineKey").filter(|k| js::truthy(k)).map(js_string)
             && store.line_applied_live(&k)?
         {
+            note("skipped:line-already-applied");
             return Ok(());
         }
     }
+    note(if unassigned {
+        "unassigned-source"
+    } else {
+        "owned"
+    });
     let hud_only =
         event == "XP_CHANGED" && event_durable(consumers, event, Some(data)) == Some(false);
     // 소유자를 확정할 수 없는 줄의 경험치는 배정해도 HUD에 재생하지 않으므로 남기지 않는다.
