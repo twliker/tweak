@@ -347,4 +347,59 @@ mod tests {
         assert!(cx.update(|window, _| root.is_focused(window)));
         assert_eq!(view.read_with(cx, |v, _| v.escapes), 1);
     }
+
+    /// 누름 처리를 단 곳은 모두 키보드로도 누를 수 있어야 한다 (소스를 훑는다).
+    /// 예외: 고르기 칸(스스로 키를 다룬다), gpui-kit 단추(자체 초점), 개발 확인 화면.
+    #[test]
+    fn every_click_target_is_keyboard_reachable() {
+        const ALLOWED: &[(&str, usize)] = &[("widgets/select.rs", 2), ("features/lab.rs", 1)];
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut stack = vec![root.clone()];
+        let mut missing = Vec::new();
+        let mut seen = 0;
+        while let Some(dir) = stack.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    stack.push(path);
+                    continue;
+                }
+                let rel = path
+                    .strip_prefix(&root)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                if !rel.ends_with(".rs")
+                    || rel.ends_with("tests.rs")
+                    || rel.contains("/tests/")
+                    || rel == "widgets/testing.rs"
+                    || rel == "widgets/key_click.rs"
+                {
+                    continue;
+                }
+                let text = std::fs::read_to_string(&path)
+                    .unwrap()
+                    .replace("\r\n", "\n");
+                let code = text.split("#[cfg(test)]\nmod tests").next().unwrap_or("");
+                let mut bare = 0;
+                for (at, _) in code.match_indices(".on_click(") {
+                    seen += 1;
+                    if !code[..at].trim_end().ends_with(".key_click()") {
+                        bare += 1;
+                    }
+                }
+                let allowed = ALLOWED
+                    .iter()
+                    .find(|(f, _)| *f == rel)
+                    .map_or(0, |(_, n)| *n);
+                if bare != allowed {
+                    missing.push(format!(
+                        "{rel}: 키보드로 누를 수 없는 곳 {bare}개 (허용 {allowed})"
+                    ));
+                }
+            }
+        }
+        assert!(seen > 400, "훑은 누름 처리 {seen}개");
+        assert!(missing.is_empty(), "{}", missing.join("\n"));
+    }
 }
