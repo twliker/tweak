@@ -523,6 +523,20 @@ fn title_saves_on_blur_and_limits(cx: &mut TestAppContext) {
     });
     assert_eq!(still.as_deref(), Some("새 제목"));
     assert_eq!(error.as_deref(), Some(super::TITLE_FAILED));
+    // 남은 입력이 있으면 다시 고치기를 눌러도 새로 시작하지 않고 그 칸으로 돌아간다
+    // (기존 `activeTitleEdit.input.focus()`)
+    let first = view
+        .read_with(cx, |v, _| v.editing.as_ref().map(|(id, _)| *id))
+        .unwrap();
+    cx.update_window(h, |_, window, cx| {
+        view.update(cx, |v, cx| v.begin_edit(first, window, cx));
+    })
+    .unwrap();
+    let text = cx.update(|cx| {
+        let (_, i) = view.read(cx).editing.clone().unwrap();
+        i.read(cx).value().to_string()
+    });
+    assert_eq!(text, "새 제목");
     // 저장 실패·없는 기록은 안내한다
     let result = cx.update(|cx| mutate(7, Mutation::Title("x".into()), cx));
     assert_eq!(result, Err(MUTATE_FAILED.to_string()));

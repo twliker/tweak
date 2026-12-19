@@ -513,6 +513,12 @@ impl StopwatchView {
 
     /// 제목 고치기 시작 (더블 클릭·연필)
     pub fn begin_edit(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+        // 기존 `if (activeTitleEdit) { activeTitleEdit.input.focus(); return; }`:
+        // 고치던 제목이 있으면 (저장 실패로 남은 입력 포함) 그 칸으로 돌아간다.
+        if let Some((_, input)) = &self.editing {
+            input.update(cx, |s, cx| s.focus(window, cx));
+            return;
+        }
         let Some(record) = self.records.iter().find(|r| r.id == id) else {
             return;
         };
