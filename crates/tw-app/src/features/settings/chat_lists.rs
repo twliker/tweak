@@ -138,6 +138,9 @@ impl ChatListsEditor {
                 if e.contains("이미") {
                     self.filter_input
                         .update(cx, |s, cx| s.set_value("", window, cx));
+                } else {
+                    // 기존: 잘못된 문구·정규식이면 입력 칸에 다시 초점
+                    self.filter_input.update(cx, |s, cx| s.focus(window, cx));
                 }
                 self.message = Some((e.into(), true));
             }
@@ -186,7 +189,13 @@ impl ChatListsEditor {
                     ));
                 }
             }
-            Err(e) => self.message = Some((e.into(), true)),
+            Err(e) => {
+                // 기존: 이름이 비었으면 이름 칸에 초점
+                if name.trim().is_empty() {
+                    self.tab_name.update(cx, |s, cx| s.focus(window, cx));
+                }
+                self.message = Some((e.into(), true));
+            }
         }
         cx.notify();
     }

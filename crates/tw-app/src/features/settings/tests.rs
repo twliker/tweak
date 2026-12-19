@@ -764,6 +764,13 @@ fn chat_tabs_channels_custom_tabs_and_filters(cx: &mut TestAppContext) {
     click(cx, handle, &["filter-add"]);
     assert!(message(cx).unwrap().1);
     assert!(device(cx).get(BLACKLIST_KEY).is_none());
+    // 거절되면 입력 칸에 초점이 돌아온다 (기존 `input.focus()`)
+    let filter = editor.read_with(cx, |e, _| e.filter_input.clone());
+    cx.update_window(handle.into(), |_, window, cx| {
+        use gpui_kit::Focusable as _;
+        assert!(filter.read(cx).focus_handle(cx).is_focused(window));
+    })
+    .unwrap();
     type_in(cx, |e| e.filter_input.clone(), "/남은 공격 횟수/");
     click(cx, handle, &["filter-add"]);
     assert_eq!(device(cx)[BLACKLIST_KEY], json!(["/남은 공격 횟수/"]));
