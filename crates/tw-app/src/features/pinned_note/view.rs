@@ -1,6 +1,7 @@
 //! 고정 메모 편집 창 그리기.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::KeyScroll as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::color_picker::ColorPicker;
 use gpui_kit::component::input::Textarea;
@@ -256,7 +257,12 @@ fn preview(view: &PinnedNoteView, narrow: bool, cx: &mut Cx) -> impl IntoElement
                             linear_color_stop(alpha(tw::AMBER_400, 0.07), 0.),
                             linear_color_stop(alpha(tw::BLACK, 0.4), 0.65),
                         ))
-                        .child(preview_card(&text, &view.style))
+                        .child(preview_card(
+                            &text,
+                            &view.style,
+                            &view.preview_focus,
+                            &view.preview_scroll,
+                        ))
                         .test_support(),
                 )
                 .child(appearance),
@@ -265,7 +271,12 @@ fn preview(view: &PinnedNoteView, narrow: bool, cx: &mut Cx) -> impl IntoElement
 
 /// 편집 창 미리보기 (기존 `#pinned-note-preview.ui-hud-card.ui-note-preview`): 제목 줄 없이 글만,
 /// 배경을 끄면 바탕·테두리 없이 글자 그림자만 (`.note-text-only`).
-fn preview_card(text: &str, style: &super::Style) -> impl IntoElement + use<> {
+fn preview_card(
+    text: &str,
+    style: &super::Style,
+    focus: &FocusHandle,
+    scroll: &ScrollHandle,
+) -> impl IntoElement + use<> {
     let shown = if text.trim().is_empty() {
         tw_core::pinned_note::EMPTY_PREVIEW.to_string()
     } else {
@@ -279,6 +290,7 @@ fn preview_card(text: &str, style: &super::Style) -> impl IntoElement + use<> {
         })
         .w_full()
         .max_h(px(160.))
+        .key_scroll(focus, scroll)
         .overflow_y_scroll()
         .scrollbar_y(Tone::PANEL)
         .px(px(10.))

@@ -18,8 +18,13 @@ use crate::theme::{alpha, tw};
 /// 초점 테두리 (브라우저 기본 초점 테두리처럼 밝은 하늘색).
 /// 바깥 그림자는 반투명 배경 아래 전체가 칠해지므로 안쪽 그림자로 테두리만 그린다.
 fn ring() -> Vec<BoxShadow> {
+    ring_of(alpha(tw::SKY_400, 0.9))
+}
+
+/// 색을 정한 안쪽 초점 테두리 (기존 `focus-visible:ring-2 ring-<색>`)
+pub fn ring_of(color: impl Into<gpui_kit::Hsla>) -> Vec<BoxShadow> {
     vec![BoxShadow {
-        color: alpha(tw::SKY_400, 0.9).into(),
+        color: color.into(),
         offset: point(px(0.), px(0.)),
         blur_radius: px(0.),
         spread_radius: px(2.),

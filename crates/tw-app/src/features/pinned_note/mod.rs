@@ -124,6 +124,9 @@ pub struct PinnedNoteView {
     pub confirm_close: bool,
     pub color_picker: Entity<ColorPickerState>,
     focus: FocusHandle,
+    /// 미리보기 (기존 `#pinned-note-preview` `tabindex="0"`: Tab으로 와서 키로 넘긴다)
+    pub preview_focus: FocusHandle,
+    pub preview_scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -210,6 +213,8 @@ impl PinnedNoteView {
             confirm_close: false,
             color_picker,
             focus,
+            preview_focus: cx.focus_handle().tab_stop(true),
+            preview_scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
         view.load(window, cx);

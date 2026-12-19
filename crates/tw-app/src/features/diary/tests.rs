@@ -608,6 +608,23 @@ fn loot_summary_height_drags_and_saves(cx: &mut TestAppContext) {
     view.read_with(cx, |v, _| {
         assert_eq!(v.loot_split.height, loot_split::MIN_SUMMARY)
     });
+    // 기존 `tabindex="0"`: 마우스 없이 Tab으로 구분선에 온다.
+    cx.update(crate::focus_keys::init);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.blur(cx);
+        window.render_frame(cx);
+        let mut reached = false;
+        for _ in 0..200 {
+            window.press("tab", cx);
+            window.render_frame(cx);
+            if view.read(cx).loot_split.focus.is_focused(window) {
+                reached = true;
+                break;
+            }
+        }
+        assert!(reached, "Tab으로 구분선에 오지 못했다");
+    })
+    .unwrap();
     assert_eq!(
         tools
             .values

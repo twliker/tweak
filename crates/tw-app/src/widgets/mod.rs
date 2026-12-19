@@ -2,6 +2,7 @@
 
 pub mod date_time;
 pub mod key_click;
+pub mod key_scroll;
 pub mod limit;
 mod number;
 pub mod number_keys;
@@ -15,6 +16,7 @@ pub mod testing;
 pub mod ui;
 
 pub use key_click::KeyClick;
+pub use key_scroll::KeyScroll;
 pub use number::NumberBox;
 pub use reorder::{DragRow, drag_handle_styled, drag_handle_with, drop_row};
 pub use select::{Select, close_select};

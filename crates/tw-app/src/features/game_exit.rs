@@ -8,6 +8,7 @@
 //! - 기존 창은 항상 위에 떴다. TWeak은 띄울 때 앞으로 가져온다.
 
 use crate::widgets::KeyClick as _;
+use crate::widgets::KeyScroll as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::rc::Rc;
 
@@ -143,6 +144,8 @@ pub struct ExitView {
     /// 보고 있는 프로필
     pub selected: Option<String>,
     scroll: ScrollHandle,
+    /// 숙제 목록 (기존 `#profile-tasks` `tabindex="0"`: Tab으로 와서 키로 넘긴다)
+    tasks_focus: FocusHandle,
     /// 탭 줄 (프로필이 많으면 옆으로 넘긴다, 기존 `.profile-tabs` overflow-x)
     tabs_scroll: ScrollHandle,
     /// 프로필별로 보던 숙제 목록 위치 (기존 `positions`)
@@ -157,6 +160,7 @@ impl ExitView {
             message: String::new(),
             selected: None,
             scroll: ScrollHandle::new(),
+            tasks_focus: cx.focus_handle().tab_stop(true),
             tabs_scroll: ScrollHandle::new(),
             positions: Default::default(),
             focus: cx.focus_handle(),
@@ -444,7 +448,7 @@ impl Render for ExitView {
                             .child(
                                 div()
                                     .id("exit-tasks")
-                                    .track_scroll(&self.scroll)
+                                    .key_scroll(&self.tasks_focus, &self.scroll)
                                     .scrollbar_for(&self.scroll, Tone::PANEL)
                                     .flex_1()
                                     .min_h_0()

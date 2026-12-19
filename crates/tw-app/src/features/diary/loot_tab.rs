@@ -36,7 +36,8 @@ impl LootSplit {
             height: loot_split::parse(saved.as_deref()),
             container: Rc::new(Cell::new(0.)),
             drag: None,
-            focus: cx.focus_handle(),
+            // 기존 `tabindex="0"`: Tab으로 옮겨 와 방향키로 높이를 바꾼다.
+            focus: cx.focus_handle().tab_stop(true),
         }
     }
 }
@@ -510,6 +511,13 @@ pub fn render(
         .rounded(px(8.))
         .cursor_row_resize()
         .track_focus(&view.loot_split.focus)
+        // 기존 `focus-visible:ring-2 focus-visible:ring-amber-400/60`
+        .focus_visible(|s| {
+            s.shadow(crate::widgets::key_click::ring_of(alpha(
+                tw::AMBER_400,
+                0.6,
+            )))
+        })
         // 기존: 가운데 가는 줄 위에 손잡이 알약
         .child(
             div()
