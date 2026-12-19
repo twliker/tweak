@@ -257,7 +257,12 @@ pub fn open_session(path: &str, is_test: bool, now: i64, cx: &mut App) {
     }
 }
 
+/// 새 대화를 알아채면 창을 연다. 전체 창을 숨긴 동안은 열지 않는다 (기존 `openScamDetectorWindow`:
+/// `areAllWindowsHidden()`이면 false — 자동 열기가 숨김을 풀면 안 된다).
 fn open_window(cx: &mut App) {
+    if crate::all_windows::hidden(cx) {
+        return;
+    }
     let id = crate::features::scam_detector::ID;
     let open = cx
         .try_global::<crate::window_registry::WindowRegistry>()

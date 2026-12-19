@@ -185,7 +185,8 @@ fn is_open(cx: &mut TestAppContext, id: FeatureId) -> bool {
 }
 
 fn show(cx: &mut TestAppContext, request: Request) -> usize {
-    cx.update(|cx| alert_toast::show(request, cx)) as usize
+    cx.update(|cx| alert_toast::show(request, cx))
+        .expect("토스트") as usize
 }
 
 /// 열린 토스트 창 (사이드바 쪽·게임 화면 쪽 중 열린 것 하나)

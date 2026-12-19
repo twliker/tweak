@@ -123,7 +123,8 @@ impl EditBoard {
             .try_global::<GameModelHandle>()
             .is_some_and(|h| h.0.read(cx).game.is_some());
         self.show(Status::Idle, cx);
-        if !running {
+        // 기존 `set-notification-edit-mode`: 전체 창을 숨긴 동안은 시작하지 않는다.
+        if !running || crate::all_windows::hidden(cx) {
             self.error = Some(NOT_RUNNING.into());
             return;
         }

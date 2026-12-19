@@ -70,13 +70,18 @@ pub fn any(cx: &App) -> bool {
 }
 
 /// 토스트를 띄운다. 같은 알림이 떠 있으면 횟수만 는다.
-pub fn show(request: Request, cx: &mut App) -> u64 {
-    ToastBoard::global(cx).update(cx, |b, cx| {
+/// 전체 창을 숨긴 동안은 알림 토스트를 만들지 않는다 (기존 `shouldShowToast… = !areAllWindowsHidden()`,
+/// 소리·기록은 그대로). Google 로그인 안내는 따로 띄우던 것이라 막지 않는다. 띄우지 않았으면 `None`.
+pub fn show(request: Request, cx: &mut App) -> Option<u64> {
+    if crate::all_windows::hidden(cx) && !request.login {
+        return None;
+    }
+    Some(ToastBoard::global(cx).update(cx, |b, cx| {
         let now = b.now();
         let id = b.toasts.push(request, now);
         cx.notify();
         id
-    })
+    }))
 }
 
 /// 미리듣기 (기존 `window.playPreview` → `preview-boss-sound`): 소리를 울리고 이름표 카드를 띄운다.

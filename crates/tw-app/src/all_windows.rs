@@ -162,4 +162,24 @@ mod tests {
             assert!(!super::toggle(cx));
         });
     }
+
+    /// 기존 `check-window-visibility`: 숨긴 동안 알림 토스트·사기꾼 탐지 자동 열기가 숨김을 풀거나 창을 띄우지 않는다.
+    #[gpui_kit::test]
+    fn hidden_blocks_toasts_and_auto_open(cx: &mut TestAppContext) {
+        use tw_core::alert_toast::Request;
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::alert_toast::ToastBoard::init(cx);
+            crate::scam_board::init(false, cx);
+            assert!(super::toggle(cx));
+            assert_eq!(crate::alert_toast::show(Request::message("알림"), cx), None);
+            assert!(!crate::alert_toast::any(cx));
+            // Google 로그인 안내는 따로 띄운다
+            assert!(crate::alert_toast::show(Request::google_login(), cx).is_some());
+            crate::scam_board::open_session("C:/x/1on1.txt", true, 0, cx);
+            assert!(super::hidden(cx), "자동 열기가 전체 숨김을 풀면 안 된다");
+            assert!(!super::toggle(cx));
+            assert!(crate::alert_toast::show(Request::message("알림"), cx).is_some());
+        });
+    }
 }
