@@ -35,6 +35,17 @@ pub enum AlertKind {
     Efficiency,
 }
 
+impl AlertKind {
+    /// 같은 자리에 겹칠 때 먼저 보일 차례 (기존 `notification-priority.ts`): 행동 기믹 3 → 시간 안내 2 → 완료·획득 1
+    pub fn center_priority(self) -> u8 {
+        match self {
+            AlertKind::AbyssApostle | AlertKind::Lokagos | AlertKind::Ethos => 3,
+            AlertKind::Wave => 2,
+            _ => 1,
+        }
+    }
+}
+
 /// 알림음 설정 키와 기본값.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SoundKeys {
@@ -435,7 +446,7 @@ pub struct Shown {
 
 impl Shown {
     /// 다 사라져 지워도 되는 시각
-    fn gone_at(&self) -> i64 {
+    pub fn gone_at(&self) -> i64 {
         self.until + if self.alert.lingers() { FADE_MS } else { 0 }
     }
 

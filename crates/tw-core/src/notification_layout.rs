@@ -278,6 +278,17 @@ pub fn drag(to: (i32, i32), peers: &[(i32, i32)], view: (f32, f32), align: bool)
     }
 }
 
+/// 같은 자리에 겹친 게임 진행 알림 중 보일 하나 (기존 `notification-priority.ts`).
+/// `(열쇠, 차례, 나타난 시각)` 중 차례가 높은 것, 같으면 나중에 나타난 것. 가려진 알림은 숨기기만 하고
+/// 시간·소리·기록은 그대로 진행한다(대기열에 쌓거나 나중에 다시 보이지 않는다).
+pub fn center_winner<K: Copy>(candidates: &[(K, u8, i64)]) -> Option<K> {
+    candidates
+        .iter()
+        .enumerate()
+        .max_by_key(|(i, (_, priority, since))| (*priority, *since, *i))
+        .map(|(_, (key, _, _))| *key)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,5 +388,16 @@ mod tests {
         assert_eq!(drag((505, 240), &[(500, 170)], VIEW, false).left, 505);
         // 게임 창이 카드보다 작아도 멈추지 않는다.
         assert_eq!(drag((500, 500), &[], (100., 50.), true).left, 12);
+    }
+
+    #[test]
+    fn center_winner_prefers_priority_then_newest() {
+        assert_eq!(center_winner::<u8>(&[]), None);
+        assert_eq!(
+            center_winner(&[(1, 1, 500), (2, 3, 100), (3, 2, 900)]),
+            Some(2)
+        );
+        assert_eq!(center_winner(&[(1, 3, 100), (2, 3, 200)]), Some(2));
+        assert_eq!(center_winner(&[(1, 1, 100), (2, 1, 100)]), Some(2));
     }
 }

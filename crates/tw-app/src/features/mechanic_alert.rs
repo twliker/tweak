@@ -25,6 +25,7 @@ use super::alert_card::{self as card, Shell};
 use crate::assets::asset_file;
 use crate::device_settings::DeviceSettings;
 use crate::feature::{Feature, FeatureId};
+use crate::field_board::CenterAlert;
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::recording::{RecordingModel, now_ms};
 
@@ -618,6 +619,12 @@ impl Render for MechanicAlertView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let board = self.model.read(cx).mechanic.clone();
         let now = now_ms();
+        // 같은 자리에 겹치면 차례가 높고 나중 것 하나만 보인다 (필드 가운데 알림과 함께 고른다).
+        let winner = {
+            let m = self.model.read(cx);
+            crate::field_board::center_winner(&m.mechanic, &m.field, now, std::time::Instant::now())
+        };
+        let shows = |kind: AlertKind| winner == Some(CenterAlert::Mechanic(kind));
         if !board.shown.is_empty() {
             // 나타나고 사라지는 동안·남은 초·맥박을 매 프레임 다시 그린다.
             window.request_animation_frame();
@@ -657,12 +664,19 @@ impl Render for MechanicAlertView {
                 }])
                 .test_support()
         });
-        let cards = board.shown.iter().filter_map(|s| card(s, now));
-        let arrow = board.get(AlertKind::Ethos).and_then(|s| match &s.alert {
-            Alert::Ethos { password } => ethos(password, style, center, view.0, now, s.at)
-                .map(|layer| layer.opacity(s.banner(now).0)),
-            _ => None,
-        });
+        let cards = board
+            .shown
+            .iter()
+            .filter(|s| shows(s.alert.kind()))
+            .filter_map(|s| card(s, now));
+        let arrow = board
+            .get(AlertKind::Ethos)
+            .filter(|_| shows(AlertKind::Ethos))
+            .and_then(|s| match &s.alert {
+                Alert::Ethos { password } => ethos(password, style, center, view.0, now, s.at)
+                    .map(|layer| layer.opacity(s.banner(now).0)),
+                _ => None,
+            });
         div()
             .size_full()
             .relative()
@@ -852,9 +866,14 @@ mod tests {
         set(cx, "waveMonsterWarningVolume", json!(70));
         cx.update(|cx| fire::fire(Alert::Wave, Some(now_ms()), "몬스터가 남아", cx));
         assert_eq!(played(cx, &sounds), [("orb.mp3".into(), 70)]);
-        assert!(has(cx, h, "mech-wave"));
+        // 같은 자리에 겹치면 행동 기믹(로카고스·에토스)이 시간 안내(웨이브)보다 먼저 보인다.
+        assert!(!has(cx, h, "mech-wave") && has(cx, h, "mech-ethos"));
 
         // 제2사도: 반사가 끝나면 종료 알림음 (반사를 7초 전에 감지한 것으로 둔다)
+        // 앞 알림(더 나중에 나타난 에토스)이 가리지 않게 먼저 지운다.
+        cx.update(|cx| {
+            RecordingModel::global(cx).update(cx, |m, _| m.mechanic.shown.clear());
+        });
         let t = now_ms();
         cx.update(|cx| {
             RecordingModel::global(cx).update(cx, |m, _| {
@@ -876,6 +895,14 @@ mod tests {
 
         // 기록 추적기 알림: 정수·도전과제·팔색조 카드, 효율 하락은 소리만
         // 같은 파일을 잇달아 울리지 않는 규칙이 있어 알림마다 다른 소리를 고른다.
+        cx.update(|cx| {
+            RecordingModel::global(cx).update(cx, |m, _| {
+                for s in &mut m.mechanic.shown {
+                    s.until = now_ms() - 1_000;
+                }
+            });
+            recording::prune_notices(cx);
+        });
         set(cx, "essenceAlertSound", json!("m3.mp3"));
         set(cx, "questCompleteAlertSound", json!("item_get.wav"));
         set(cx, "xpEfficiencyAlertSound", json!("voice_wow.wav"));
@@ -895,9 +922,17 @@ mod tests {
             "팔색조는 카드만"
         );
         assert!(toasts(cx).contains(&"경험치 30% 감소 · 버프·도핑 확인".to_string()));
-        for id in ["mech-essence", "mech-quest", "mech-pitta"] {
-            assert!(has(cx, h, id), "{id}");
-        }
+        // 같은 차례끼리 겹치면 나중 것 하나만 보인다 (가려진 것은 시간만 흐른다).
+        assert!(has(cx, h, "mech-pitta"));
+        assert!(!has(cx, h, "mech-essence") && !has(cx, h, "mech-quest"));
+        cx.update(|cx| {
+            RecordingModel::global(cx).update(cx, |m, _| {
+                m.mechanic
+                    .shown
+                    .retain(|s| s.alert.kind() != AlertKind::Pitta);
+            });
+        });
+        assert!(has(cx, h, "mech-quest"), "팔색조가 사라지면 그다음 나중 것");
 
         // 다 보이면 지우고 창을 닫는다.
         cx.update(|cx| {

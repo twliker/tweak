@@ -17,7 +17,7 @@ use tw_core::notification_layout::{Align, Group};
 
 use crate::assets::asset_file;
 use crate::feature::{Feature, FeatureId};
-use crate::field_board::TenAlert;
+use crate::field_board::{CenterAlert, TenAlert};
 use crate::overlay::{self, ClickMode, OverlayPlacement, OverlaySpec};
 use crate::recording::{RecordingModel, now_ms};
 
@@ -164,8 +164,11 @@ impl Render for FieldAlertView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let aligned = crate::notification_edit::aligned(Group::Center, cx)
             .unwrap_or((Align::Center, Align::Start));
-        let field = &self.model.read(cx).field;
+        let model = self.model.read(cx);
+        let field = &model.field;
         let now = Instant::now();
+        // 같은 자리에 겹치면 차례가 높고 나중 것 하나만 보인다 (기믹 알림과 함께 고른다).
+        let winner = crate::field_board::center_winner(&model.mechanic, field, now_ms(), now);
         if field.ten_alert.is_some() {
             // 커졌다 사라지는 동안 매 프레임 다시 그린다.
             window.request_animation_frame();
@@ -177,8 +180,16 @@ impl Render for FieldAlertView {
             .flex_col()
             .map(|el| crate::notification_edit::align(el, aligned))
             .gap_3()
-            .when(!colors.is_empty(), |el| el.child(supply_card(&colors)))
-            .when_some(field.ten_alert.as_ref(), |el, a| el.child(ten_card(a, now)))
+            .when(winner == Some(CenterAlert::Supply), |el| {
+                el.child(supply_card(&colors))
+            })
+            .when_some(
+                field
+                    .ten_alert
+                    .as_ref()
+                    .filter(|_| winner == Some(CenterAlert::Ten)),
+                |el, a| el.child(ten_card(a, now)),
+            )
     }
 }
 

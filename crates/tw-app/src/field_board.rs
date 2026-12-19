@@ -195,3 +195,100 @@ mod tests {
         assert!(s.digsite && !s.supply && s.abandoned_alert);
     }
 }
+
+/// 게임 가운데 같은 자리의 알림 (기믹 알림 창과 필드 가운데 알림 창이 나눠 그린다)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CenterAlert {
+    Mechanic(tw_core::mechanic_alert::AlertKind),
+    /// 보급품 발판 순서
+    Supply,
+    /// 어벤던로드 10회
+    Ten,
+}
+
+/// 지금 가운데에 보일 알림 하나 (기존 `notification-priority.ts`: 겹치면 차례가 높고 나중 것만 보인다).
+pub fn center_winner(
+    mechanic: &tw_core::mechanic_alert::MechanicBoard,
+    field: &FieldBoard,
+    now_ms: i64,
+    now: Instant,
+) -> Option<CenterAlert> {
+    let mut candidates: Vec<(CenterAlert, u8, i64)> = mechanic
+        .shown
+        .iter()
+        .filter(|s| s.gone_at() > now_ms)
+        .map(|s| {
+            let kind = s.alert.kind();
+            (CenterAlert::Mechanic(kind), kind.center_priority(), s.at)
+        })
+        .collect();
+    if !field.supply_order(now_ms).is_empty() {
+        let since = field.supply.order_expires_at - tw_core::trackers::supply::ORDER_MS;
+        candidates.push((CenterAlert::Supply, 3, since));
+    }
+    if let Some(ten) = &field.ten_alert {
+        let since = now_ms - now.saturating_duration_since(ten.at).as_millis() as i64;
+        candidates.push((CenterAlert::Ten, 1, since));
+    }
+    tw_core::notification_layout::center_winner(&candidates)
+}
+
+#[cfg(test)]
+mod center_tests {
+    use std::time::{Duration, Instant};
+
+    use tw_core::mechanic_alert::{Alert, AlertKind, MechanicBoard};
+    use tw_core::trackers::supply::SupplyRun;
+
+    use super::*;
+
+    #[test]
+    fn supply_and_ten_compete_with_mechanic_alerts() {
+        let now = 1_000_000;
+        let at = Instant::now();
+        let mut field = FieldBoard::default();
+        field.settings.supply = true;
+        let mut mech = MechanicBoard::default();
+        assert_eq!(center_winner(&mech, &field, now, at), None);
+
+        // 보급품(행동 기믹 3)은 나중에 뜬 도전과제(1)에 가리지 않는다.
+        field.supply = SupplyRun {
+            expires_at: now + 600_000,
+            order_expires_at: now + 8_000,
+            colors: vec!["파랑".into()],
+        };
+        mech.show(Alert::Pitta, now);
+        assert_eq!(
+            center_winner(&mech, &field, now, at),
+            Some(CenterAlert::Supply)
+        );
+
+        // 같은 차례면 나중 것: 보급품보다 나중에 뜬 로카고스
+        mech.show(
+            Alert::Lokagos {
+                exclude: false,
+                zone: tw_core::mechanic_alert::Zone::Delta,
+            },
+            now + 1,
+        );
+        assert_eq!(
+            center_winner(&mech, &field, now + 1, at),
+            Some(CenterAlert::Mechanic(AlertKind::Lokagos))
+        );
+
+        // 10회 알림(1)은 같은 차례의 나중 것과만 겨룬다.
+        let field = FieldBoard {
+            ten_alert: Some(TenAlert {
+                region: "카디프".into(),
+                at,
+            }),
+            ..Default::default()
+        };
+        let mut mech = MechanicBoard::default();
+        mech.show(Alert::Pitta, now - 5_000);
+        assert_eq!(
+            center_winner(&mech, &field, now, at + Duration::from_millis(10)),
+            Some(CenterAlert::Ten)
+        );
+    }
+}
