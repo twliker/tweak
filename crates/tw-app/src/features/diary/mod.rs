@@ -208,6 +208,17 @@ impl DiaryView {
     }
 
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, |v, _, cx| {
+            if v.export.is_some() {
+                v.close_export(cx);
+            } else if v.archives.is_some() {
+                v.close_archives(cx);
+            } else {
+                return false;
+            }
+            true
+        });
         Self::with_clock(window, cx, Rc::new(PcLocal), now_ms())
     }
 

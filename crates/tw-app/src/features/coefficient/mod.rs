@@ -143,6 +143,10 @@ impl CoefficientView {
     }
 
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, |v, _, cx| {
+            v.modal.is_some().then(|| v.cancel_modal(cx)).is_some()
+        });
         let mut subscriptions = Vec::new();
         let mut input = |slot: Slot, window: &mut Window, cx: &mut Context<Self>| {
             let state = cx.new(|cx| InputState::new(window, cx));

@@ -4,7 +4,7 @@
 //! - 입력 초안을 가질 수 있는 창은 만들 때 [`watch`]로 등록한다(환경 설정·숙제·사용자 지정 알림·사냥 경험치·고정 메모·프로필).
 //! - 종료·다시 시작·업데이트 설치는 모두 [`request`]를 거친다. 저장 안 한 입력이 없으면 바로 하고, 있으면 [`ID`] 창으로 묻는다.
 //!   "계속 사용"이면 하지 않고 입력이 있는 창을 앞으로 보인다. 물음이 떠 있는 동안 온 다른 요청은 그 창을 앞으로 보이기만 한다.
-//! - [`guard_close`]로 등록한 창(고정 메모·프로필)은 제목 줄 닫기와 메뉴·단축키로 닫을 때도 묻는다.
+//! - [`guard_close`]로 등록한 창(고정 메모·프로필)은 제목 줄·머리 닫기 단추([`close`])·Esc와 메뉴·단축키로 닫을 때도 묻는다.
 
 use std::rc::Rc;
 
@@ -38,6 +38,8 @@ struct Entry {
     /// 창이 없어졌으면 `None`
     state: ReadState,
     may_close: Option<MayClose>,
+    /// [`guard_close`]로 등록한 창
+    window: Option<WindowId>,
 }
 
 struct Asking {
@@ -61,6 +63,7 @@ fn register<V: DraftHolder>(
     feature: FeatureId,
     label: &'static str,
     may_close: Option<MayClose>,
+    window: Option<WindowId>,
     cx: &mut Context<V>,
 ) {
     let view = cx.weak_entity();
@@ -72,12 +75,13 @@ fn register<V: DraftHolder>(
         label,
         state,
         may_close,
+        window,
     });
 }
 
 /// 종료 전에 이 화면의 입력을 확인한다.
 pub fn watch<V: DraftHolder>(feature: FeatureId, label: &'static str, cx: &mut Context<V>) {
-    register(feature, label, None, cx);
+    register(feature, label, None, None, cx);
 }
 
 /// 종료 전과 창을 닫기 전에 이 화면의 입력을 확인한다.
@@ -100,7 +104,23 @@ pub fn guard_close<V: CloseGuard>(
     });
     let on_title_bar = may_close.clone();
     window.on_window_should_close(cx, move |window, cx| on_title_bar(window, cx));
-    register(feature, label, Some(may_close), cx);
+    let here = window.window_handle().window_id();
+    register(feature, label, Some(may_close), Some(here), cx);
+}
+
+/// 창을 닫는다. [`guard_close`]로 등록한 창이면 저장 안 한 입력을 먼저 확인한다
+/// (제목 줄 닫기 단추·Esc가 부른다. 기존 창의 `requestClose`).
+pub fn close(window: &mut Window, cx: &mut App) {
+    let here = window.window_handle().window_id();
+    let check = cx.try_global::<Guard>().and_then(|g| {
+        g.entries
+            .iter()
+            .find(|e| e.window == Some(here))
+            .and_then(|e| e.may_close.clone())
+    });
+    if check.is_none_or(|check| check(window, cx)) {
+        window.remove_window();
+    }
 }
 
 /// 이 기능 창에 저장 안 한 입력이 없는지 (묻지 않는다)

@@ -108,6 +108,10 @@ pub struct MagicStoneView {
 
 impl MagicStoneView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, |v, _, cx| {
+            v.confirm_reset.then(|| v.cancel_reset(cx)).is_some()
+        });
         Self::with_local(window, cx, Rc::new(PcLocal))
     }
 

@@ -144,6 +144,8 @@ pub struct LuminaView {
 
 impl LuminaView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         // 개발용 화면 확인: `TWEAK_DIALOG=sample1`이면 샘플 1을 읽은 채로 시작한다.

@@ -99,6 +99,8 @@ pub struct EquipmentSimView {
 
 impl EquipmentSimView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let forms = Forms::default();
         let mut subscriptions = Vec::new();
         let inputs: Vec<(Field, Entity<InputState>)> = Field::ALL

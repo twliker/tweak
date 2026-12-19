@@ -94,7 +94,9 @@ pub struct QteView {
 }
 
 impl QteView {
-    pub fn new(_window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let store = tool_store::store(cx);
         let records = tw_store::qte_storage::load(store.get(STORAGE_KEY).as_deref());
         Self {

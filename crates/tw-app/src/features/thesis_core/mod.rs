@@ -71,6 +71,8 @@ pub struct ThesisCoreView {
 
 impl ThesisCoreView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let store = tool_store::store(cx);
         let saved: Vec<(&'static str, Option<String>)> =
             core::KEYS.iter().map(|k| (*k, store.get(k))).collect();

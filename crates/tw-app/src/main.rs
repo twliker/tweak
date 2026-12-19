@@ -27,6 +27,7 @@ mod diary_source;
 mod diary_target;
 mod discord;
 mod effect_stage;
+mod esc_close;
 mod eta_levels;
 mod exit_guard;
 mod fast_ping;

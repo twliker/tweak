@@ -161,6 +161,10 @@ fn model_seen(cx: &App) -> Seen {
 
 impl ProfilesView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, |v, _, cx| {
+            v.dialog.is_some().then(|| v.dialog_cancel(cx)).is_some()
+        });
         crate::exit_guard::guard_close(ID, "프로필 관리", window, cx);
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("예: 사냥용, 계정 1"));
         let model = RecordingModel::global(cx);

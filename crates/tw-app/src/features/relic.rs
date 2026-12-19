@@ -88,6 +88,8 @@ fn time_random() -> Box<dyn FnMut() -> f64> {
 
 impl RelicView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let mut view = Self {
             side: Side::Right,
             current: 0,

@@ -75,6 +75,8 @@ pub struct SienaView {
 
 impl SienaView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         // 개발용 화면 확인: `TWEAK_DIALOG=stats|extra|summary`면 그 탭으로 시작한다.
         if cfg!(debug_assertions) {
             let tab = match std::env::var("TWEAK_DIALOG").as_deref() {

@@ -426,6 +426,53 @@ fn asks_before_closing_window(cx: &mut TestAppContext) {
     );
 }
 
+/// 머리 닫기 단추와 Esc도 저장하지 않은 입력을 먼저 묻는다 (기존 `close-profiles`·Esc → `requestClose`).
+#[gpui_kit::test]
+fn header_close_and_escape_ask_first(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    setup(cx);
+    let (handle, view) = open(cx);
+    let act = |cx: &mut TestAppContext, f: &dyn Fn(&mut gpui_kit::Window, &mut gpui_kit::App)| {
+        let alive = cx
+            .update_window(handle.into(), |_, window, cx| {
+                window.render_frame(cx);
+                f(window, cx);
+            })
+            .is_ok();
+        cx.run_until_parked();
+        alive && cx.update_window(handle.into(), |_, _, _| ()).is_ok()
+    };
+    let draft = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, cx| {
+            crate::exit_guard::DraftHolder::draft_state(v, cx)
+        })
+    };
+    assert!(act(cx, &|w, cx| {
+        crate::widgets::testing::click(w, "edit-p2", cx);
+    }));
+    assert!(act(cx, &|w, cx| {
+        crate::widgets::testing::click(w, "server-7", cx);
+    }));
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Dirty);
+    assert!(act(cx, &|w, cx| crate::widgets::testing::click(
+        w, "close", cx
+    )));
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Busy, "묻는다");
+    // 물음이 떠 있으면 Esc는 물음만 닫는다
+    assert!(act(cx, &|w, cx| w.press("escape", cx)));
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Dirty);
+    assert!(act(cx, &|w, cx| w.press("escape", cx)));
+    assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Busy);
+    assert!(
+        !act(cx, &|w, cx| crate::widgets::testing::click(
+            w,
+            "dialog-ok",
+            cx
+        )),
+        "버리면 닫힌다"
+    );
+}
+
 #[gpui_kit::test]
 fn unusable_profile_opens_editor(cx: &mut TestAppContext) {
     let fake = setup(cx);

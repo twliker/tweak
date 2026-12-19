@@ -106,6 +106,10 @@ pub struct HuntingView {
 
 impl HuntingView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, |v, _, cx| {
+            v.editing.is_some().then(|| v.close_editor(cx)).is_some()
+        });
         crate::exit_guard::watch(ID, "사냥 경험치 계산기", cx);
         profile_switch::watch(ID, "사냥 경험치 항목", window, cx);
         let input = |placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>| {

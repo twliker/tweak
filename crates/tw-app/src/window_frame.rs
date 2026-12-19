@@ -187,7 +187,7 @@ impl RenderOnce for WindowHeader {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let close = self
             .close
-            .unwrap_or_else(|| Box::new(|_, window, _| window.remove_window()));
+            .unwrap_or_else(|| Box::new(|_, window, cx| crate::exit_guard::close(window, cx)));
         let mark = match self.bare_icon {
             Some(size) => icon(self.icon, size, self.icon_color).into_any_element(),
             None if self.squeeze >= 2 => div().into_any_element(),

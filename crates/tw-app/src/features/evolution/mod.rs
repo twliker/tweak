@@ -168,6 +168,10 @@ fn input_text(value: f64) -> String {
 
 impl EvolutionView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`·창의 Esc 처리
+        crate::esc_close::bind(window, cx, |v, _, cx| {
+            v.confirm.is_some().then(|| v.confirm_cancel(cx)).is_some()
+        });
         let store = tool_store::store(cx);
         let number_input =
             |placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>| {
