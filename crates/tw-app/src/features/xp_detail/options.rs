@@ -41,7 +41,7 @@ const MINIMUM: [(i64, &str); 7] = [
 ];
 
 pub fn open_overlay_settings(cx: &mut App) {
-    settings::open_section(settings::HUD_SECTION, cx);
+    settings::open_hud_position(cx);
 }
 
 /// 원본 묶음 (`.settings-section`)

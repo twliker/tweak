@@ -338,7 +338,7 @@ impl MagicStoneView {
     }
 
     pub fn open_settings(&self, cx: &mut Context<Self>) {
-        crate::features::settings::open_section(crate::features::settings::HUD_SECTION, cx);
+        crate::features::settings::open_hud_position(cx);
     }
 }
 

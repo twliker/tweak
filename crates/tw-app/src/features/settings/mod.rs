@@ -70,7 +70,6 @@ use tw_core::exit_guard::DraftState;
 pub const ID: FeatureId = FeatureId("settings");
 /// 설정 표 밖의 카드 중 바로 찾아갈 수 있는 것의 제목
 /// 게임 오버레이 표시 묶음
-pub const HUD_SECTION: &str = "HUD 표시";
 pub const LOG_FOLDER_SECTION: &str = "채팅 로그 폴더";
 pub const LOOT_SECTION: &str = "득템 알림 및 모험일지 기록 키워드";
 pub const SHOUT_SECTION: &str = "인게임 외치기(Shout) 알림 키워드";
@@ -267,6 +266,12 @@ pub fn open_page(page: &'static str, cx: &mut App) {
             eprintln!("[설정] 환경 설정을 열지 못했습니다: {e:#}");
         }
     });
+}
+
+/// 환경 설정의 HUD 위치 쪽을 연다. 기존 `toggleSettings('display:game-overlay')`·`('hud-position')`는
+/// 모두 이 쪽(`SETTINGS_ROUTE_ALIASES`의 `'display:game-overlay': 'hud-position'`)으로 갔다.
+pub fn open_hud_position(cx: &mut App) {
+    open_page("hud-position", cx);
 }
 
 /// 환경 설정을 열고 그 조각이 있는 쪽을 보인다.

@@ -228,3 +228,47 @@ fn settings_are_saved_where_the_original_keeps_them(cx: &mut TestAppContext) {
         assert!(RecordingModel::global(cx).read(cx).buffs.hidden);
     });
 }
+
+/// 머리의 겹친 그림 단추는 환경 설정의 HUD 위치 쪽을 연다 (기존 `toggleSettings('display:game-overlay')`).
+#[gpui_kit::test]
+fn overlay_button_opens_hud_position(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    let dir = std::env::temp_dir().join(format!("tweak-buff-timer-hud-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let data = dir.clone();
+    let handle = cx.update(|cx| {
+        gpui_kit::init(cx);
+        recording::init_without_engine(cx);
+        GameModel::init(cx);
+        WindowRegistry::init(cx);
+        crate::device_settings::DeviceSettings::init(&data, cx);
+        let mut registry = FeatureRegistry::default();
+        features::register_all(&mut registry);
+        cx.set_global(registry);
+        gpui_kit::open_window(Default::default(), cx, |window, cx| {
+            cx.new(|cx| BuffTimerView::new(window, cx))
+        })
+        .expect("버프 타이머 창")
+        .0
+    });
+    cx.run_until_parked();
+    cx.update_window(handle, |_, window, cx| {
+        window.render_frame(cx);
+        window.click("overlay-settings", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    let page = std::rc::Rc::new(std::cell::Cell::new(""));
+    let seen = page.clone();
+    cx.update(|cx| {
+        WindowRegistry::open_with::<crate::features::settings::SettingsView>(
+            crate::features::settings::ID,
+            cx,
+            move |v, _, _| seen.set(v.place.1.id),
+        )
+    })
+    .unwrap();
+    assert_eq!(page.get(), "hud-position");
+    let _ = std::fs::remove_dir_all(&dir);
+}

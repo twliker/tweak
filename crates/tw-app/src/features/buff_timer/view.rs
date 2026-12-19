@@ -45,9 +45,8 @@ fn header(view: &BuffTimerView, cx: &mut Cx) -> WindowHeader {
             header_button("overlay-settings", "layers", 16., tw::ORANGE_400),
             "게임 오버레이 위치 및 표시 설정으로 이동",
         )
-        .on_click(|_, _, cx| {
-            crate::features::settings::open_section(crate::features::settings::HUD_SECTION, cx)
-        }),
+        .on_click(|_, _, cx| crate::features::settings::open_hud_position(cx))
+        .test_support(),
     )
     .action(
         div()
