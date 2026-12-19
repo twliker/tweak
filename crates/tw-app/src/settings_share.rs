@@ -374,7 +374,8 @@ pub fn write_file(path: &Path, text: &str) -> Result<(), String> {
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".{}.tmp", std::process::id()));
     let temp = path.with_file_name(name);
-    let result = std::fs::write(&temp, text).and_then(|()| std::fs::rename(&temp, path));
+    let result = std::fs::write(&temp, text)
+        .and_then(|()| tw_store::atomic_rename::rename_with_retry(&temp, path));
     if result.is_err() {
         let _ = std::fs::remove_file(&temp);
     }

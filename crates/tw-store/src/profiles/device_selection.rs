@@ -47,7 +47,7 @@ pub fn device_id(dir: &std::path::Path) -> std::io::Result<String> {
         f.write_all(json!({"version": 1, "deviceId": id}).to_string().as_bytes())?;
         f.sync_all()?;
     }
-    fs::rename(&tmp, &path)?;
+    crate::atomic_rename::rename_with_retry(&tmp, &path)?;
     Ok(id)
 }
 

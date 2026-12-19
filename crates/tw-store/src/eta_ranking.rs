@@ -85,7 +85,7 @@ impl CacheFile {
                 file.write_all(text.as_bytes())?;
                 file.sync_all()?;
             }
-            fs::rename(&temp, &self.path)
+            crate::atomic_rename::rename_with_retry(&temp, &self.path)
         };
         write().map_err(|e| format!("랭킹 자료를 저장하지 못했습니다: {e}"))
     }

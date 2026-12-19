@@ -407,7 +407,7 @@ fn write_journal(path: &std::path::Path, value: &Value) -> std::io::Result<()> {
         f.write_all(value.to_string().as_bytes())?;
         f.sync_all()?;
     }
-    fs::rename(temp, path)
+    crate::atomic_rename::rename_with_retry(&temp, path)
 }
 
 #[cfg(test)]

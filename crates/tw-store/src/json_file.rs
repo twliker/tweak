@@ -19,7 +19,7 @@ pub(crate) fn write_atomic(path: &Path, value: &Value) -> std::io::Result<()> {
         file.write_all(&json)?;
         file.sync_all()?;
     }
-    fs::rename(&temp, path)
+    crate::atomic_rename::rename_with_retry(&temp, path)
 }
 
 /// JSON 객체 파일을 읽는다 (없거나 객체가 아니면 `None`).

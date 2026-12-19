@@ -10,6 +10,7 @@
 //! - 회귀: 이 파일의 테스트.
 
 pub mod abbreviations;
+pub mod atomic_rename;
 pub mod buff_book;
 pub mod chat_fonts;
 pub mod chat_look;
@@ -158,7 +159,8 @@ impl SettingsRepository for JsonSettingsFile {
             let _ = fs::copy(&self.path, self.backup_path());
         }
         // Windows에서 std::fs::rename은 MOVEFILE_REPLACE_EXISTING으로 원본을 바꾼다.
-        fs::rename(&temp, &self.path).map_err(|e| err("원본을 바꾸지 못함", e))?;
+        atomic_rename::rename_with_retry(&temp, &self.path)
+            .map_err(|e| err("원본을 바꾸지 못함", e))?;
         Ok(())
     }
 }
