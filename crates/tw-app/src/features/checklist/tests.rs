@@ -430,8 +430,22 @@ fn adds_edits_and_removes_custom_items(cx: &mut TestAppContext) {
         window.click("add-submit", cx);
         window.render_frame(cx);
         assert!(window.try_find("conflict-latest").is_some());
+        // 초점이 다른 곳에 있어도 수정을 마치면 이름 칸으로 돌아온다 (기존 `profile.ts`)
+        window.blur(cx);
         window.click("conflict-mine", cx);
         window.render_frame(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    cx.update_window(handle.into(), |_, window, cx| {
+        use gpui_kit::Focusable as _;
+        assert!(
+            view.read(cx)
+                .name
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+        );
     })
     .unwrap();
     assert_eq!(fake.items.borrow()[3]["name"], "새 이름");

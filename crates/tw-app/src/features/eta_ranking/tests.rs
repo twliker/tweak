@@ -375,10 +375,22 @@ fn server_switch_and_refresh_clear_search(cx: &mut TestAppContext) {
     // 받는 동안에도 있던 자료를 보이고, 새로고침은 막는다
     view.read_with(cx, |v, _| assert!(v.board.loading));
     assert_eq!(rows(cx, &view), ranked(&[(1, "할리퀸")]));
+    // 받는 동안 다른 곳에 초점이 가 있어도
+    cx.update_window(handle.into(), |_, window, cx| {
+        let other = view.read(cx).focus.clone();
+        window.focus(&other, cx);
+    })
+    .unwrap();
     click(cx, handle, "refresh");
     cx.run_until_parked();
     assert_eq!(calls(&s.fake), 1);
     view.read_with(cx, |v, _| assert!(!v.board.loading && !v.board.stale));
+    // 기존 `finally { input.focus() }`: 조회가 끝나면 검색 칸으로 돌아간다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        let search = gpui_kit::Focusable::focus_handle(view.read(cx).search.read(cx), cx);
+        assert!(search.is_focused(window));
+    })
+    .unwrap();
 }
 
 #[gpui_kit::test]

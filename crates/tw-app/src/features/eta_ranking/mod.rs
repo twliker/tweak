@@ -280,8 +280,10 @@ impl EtaRankingView {
         let job = cx.background_spawn(async move { load(data.as_ref(), force) });
         cx.spawn_in(window, async move |this, cx| {
             let loaded = job.await;
-            let _ = this.update(cx, |this, cx| {
+            let _ = this.update_in(cx, |this, window, cx| {
                 this.board.finish_load(loaded);
+                // 기존 `finally { input.focus() }`: 조회가 끝나면 검색 칸으로 돌아간다.
+                this.search.update(cx, |s, cx| s.focus(window, cx));
                 cx.notify();
             });
         })
