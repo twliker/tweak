@@ -67,6 +67,18 @@ pub(crate) const DEFAULT_CHAT_LOG_DIR: &str = r"C:\Nexon\TalesWeaver\ChatLog";
 const CHECKPOINT: Duration = Duration::from_secs(60);
 const GAME_STATE_REPEAT: Duration = Duration::from_secs(5);
 const LIVE_RETRY: Duration = Duration::from_secs(1);
+/// 기존 `RESET_TIMER_MIN_DELAY_MS`·`RESET_TIMER_MAX_DELAY_MS`
+const RESET_CHECK_MIN_MS: f64 = 250.;
+const RESET_CHECK_MAX_MS: f64 = 60_000.;
+
+/// 다음 숙제 초기화 확인까지 기다릴 시간 (기존 `scheduleNextResetCheck`의 `delay`).
+/// `next`: 가장 가까운 초기화 시각, 없으면 최대 간격으로 다시 본다(숙제가 바뀌어도 늦지 않게).
+fn reset_check_wait(next: Option<f64>, now: f64) -> Duration {
+    let ms = next.map_or(RESET_CHECK_MAX_MS, |at| {
+        (at - now + 50.).clamp(RESET_CHECK_MIN_MS, RESET_CHECK_MAX_MS)
+    });
+    Duration::from_millis(ms as u64)
+}
 
 static LOCAL: tw_win32::SystemLocalOffset = tw_win32::SystemLocalOffset;
 
@@ -484,6 +496,8 @@ pub struct Engine {
     timers_seen: HashMap<&'static str, Instant>,
     retry_since: Option<Instant>,
     next_checkpoint: Instant,
+    /// 다음 숙제 초기화 확인 (기존 `scheduleNextResetCheck`의 예약)
+    next_reset_check: Instant,
 }
 
 impl Engine {
@@ -510,6 +524,40 @@ impl Engine {
         selection
             .active_profile_id
             .filter(|_| selection.selection_required != Some(true))
+    }
+
+    /// 기존 `checkReset` 예약: 앱을 켜 둔 채 일일·주간 초기화 시각을 지나면 지난 주기 숙제를 비운다.
+    /// 숙제가 바뀌었으면 true. 다음 확인은 가장 가까운 초기화 시각 + 50ms (0.25초~60초 사이).
+    fn homework_reset_check(&mut self) -> Result<bool, String> {
+        let mut wait = reset_check_wait(None, 0.);
+        let result = match self.active_profile() {
+            None => Ok(false),
+            Some(id) => {
+                let checklist = self.checklist.clone();
+                let done = self.store.transaction(|| {
+                    checklist.edit(&id, |c, env| {
+                        let changed = c.check_reset(env)?;
+                        let now = env.clock.now();
+                        let next =
+                            tw_store::checklist::get_next_homework_reset_at(&c.state.items, now);
+                        Ok((changed, reset_check_wait(next, now)))
+                    })
+                });
+                match done {
+                    Ok(((changed, next_wait), effects)) => {
+                        tw_store::profiles::service::run_effects(effects);
+                        wait = next_wait;
+                        Ok(changed)
+                    }
+                    Err(e) => {
+                        checklist.refresh();
+                        Err(e.to_string())
+                    }
+                }
+            }
+        };
+        self.next_reset_check = Instant::now() + wait;
+        result
     }
 
     /// 프로필의 추적기·알림 설정을 읽어 바로 쓴다 (프로필이 바뀌었거나 설정 창에서 값을 바꿨을 때).
@@ -746,6 +794,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
         timers_seen: HashMap::new(),
         retry_since: None,
         next_checkpoint: Instant::now() + CHECKPOINT,
+        next_reset_check: Instant::now(),
     };
     let Engine { rec, live, .. } = &mut engine;
     if let Err(e) = live.with_env(&mut rec.service, |m, env, ids| m.start(env, ids, true)) {
@@ -1027,6 +1076,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let pinned_note;
     let notes;
     let mut errors: Vec<String> = Vec::new();
+    let mut homework_reset = false;
     let changed = {
         let handle = cx.global::<EngineHandle>();
         let Ok(mut guard) = handle.0.try_borrow_mut() else {
@@ -1109,11 +1159,19 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
             let active = engine.active_profile();
             *engine.active.borrow_mut() = active.clone();
             if engine.settings_for != active {
+                // 새 프로필의 숙제 초기화 시각으로 다시 잡는다
+                engine.next_reset_check = Instant::now();
                 engine.apply_profile_settings(active);
             }
             engine.hud.tick();
             // 간격에 막혀 미뤄 둔 진단 상태를 남긴다 (기존 `diagTransition`의 예약)
             tw_core::profile_diag::flush();
+            if Instant::now() >= engine.next_reset_check {
+                match engine.homework_reset_check() {
+                    Ok(changed) => homework_reset |= changed,
+                    Err(e) => errors.push(format!("숙제 초기화: {e}")),
+                }
+            }
             if Instant::now() >= engine.next_checkpoint {
                 engine.next_checkpoint = Instant::now() + CHECKPOINT;
                 if let Err(e) = engine.rec.checkpoint() {
@@ -1216,6 +1274,10 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         });
     }
     crate::features::nickname_notes::sync(notes.1, notes.0, cx);
+    if homework_reset {
+        // 숙제창·오늘 요약·일지가 다시 읽는다 (기존 `refreshUI`)
+        crate::checklist_source::notify_changed(cx);
+    }
     if model.read(cx).field.settings != field_settings {
         model.update(cx, |m, cx| {
             m.field.settings = field_settings;
@@ -1958,6 +2020,19 @@ mod notify_tests {
             date: "2026-12-12".into(),
         };
         (event, first)
+    }
+
+    #[test]
+    fn reset_check_waits_like_the_original_timer() {
+        use super::reset_check_wait;
+        let ms = |d: std::time::Duration| d.as_millis();
+        // 초기화 시각 + 50ms
+        assert_eq!(ms(reset_check_wait(Some(10_000.), 0.)), 10_050);
+        // 0.25초보다 짧게, 60초보다 길게 기다리지 않는다
+        assert_eq!(ms(reset_check_wait(Some(0.), 100.)), 250);
+        assert_eq!(ms(reset_check_wait(Some(3_600_000.), 0.)), 60_000);
+        // 초기화 규칙이 없어도 60초마다 다시 본다
+        assert_eq!(ms(reset_check_wait(None, 0.)), 60_000);
     }
 
     #[test]
