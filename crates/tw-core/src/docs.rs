@@ -168,6 +168,20 @@ pub fn center_scroll(left: f32, width: f32, view: f32, max: f32) -> f32 {
     (left + width / 2. - view / 2.).clamp(0., max.max(0.))
 }
 
+/// 항목이 보이도록 하는 최소 세로 스크롤 (기존 `scrollIntoView({ block: 'nearest' })`).
+/// `offset`은 GPUI 스크롤 오프셋(0 이하), `top`은 보이는 영역 위에서 잰 항목 위, `max`는 최대 스크롤 거리.
+/// 이미 보이면 그대로, 위로 넘치면 위를 맞추고, 아래로 넘치면 아래를 맞춘다 (항목이 더 크면 위 우선).
+pub fn nearest_scroll(offset: f32, top: f32, height: f32, view: f32, max: f32) -> f32 {
+    let shift = if top < 0. {
+        -top
+    } else if top + height > view {
+        -(top + height - view).min(top)
+    } else {
+        0.
+    };
+    (offset + shift).clamp(-max.max(0.), 0.)
+}
+
 /// 업데이트 공지
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Notice {
@@ -604,6 +618,20 @@ mod tests {
         assert_eq!(l.index, 2);
         l.next(1);
         assert_eq!(l.index, 2);
+    }
+
+    #[test]
+    fn nearest_scroll_moves_only_as_far_as_needed() {
+        // 보이면 그대로
+        assert_eq!(nearest_scroll(-50., 100., 40., 300., 500.), -50.);
+        // 아래로 넘치면 아래를 맞춘다
+        assert_eq!(nearest_scroll(-50., 280., 40., 300., 500.), -70.);
+        // 위로 넘치면 위를 맞춘다
+        assert_eq!(nearest_scroll(-50., -30., 40., 300., 500.), -20.);
+        // 범위를 넘지 않는다
+        assert_eq!(nearest_scroll(-490., 320., 40., 300., 500.), -500.);
+        // 항목이 영역보다 크면 위를 맞춘다
+        assert_eq!(nearest_scroll(0., 100., 400., 300., 500.), -100.);
     }
 
     #[test]

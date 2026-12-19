@@ -86,6 +86,9 @@ pub struct FocusedChatView {
     pub target: Entity<InputState>,
     pub me_picker: Picker,
     pub target_picker: Picker,
+    /// 자동 완성 목록 스크롤 (방향키로 고른 줄을 보이게 한다)
+    pub me_list: ScrollHandle,
+    pub target_list: ScrollHandle,
     /// 설정 칸을 접었는가
     pub collapsed: bool,
     /// 채팅 로그 폴더를 읽을 수 있는가 (아니면 경고 띠)
@@ -135,6 +138,8 @@ impl FocusedChatView {
             target,
             me_picker: Picker::default(),
             target_picker: Picker::default(),
+            me_list: ScrollHandle::new(),
+            target_list: ScrollHandle::new(),
             collapsed: false,
             chat_log_ok: crate::chat_log_status::is_ok(cx),
             board,
@@ -244,6 +249,14 @@ impl FocusedChatView {
         let handled = match key {
             "up" | "down" => {
                 self.picker(field).step(key == "down", len);
+                // 기존 `active.scrollIntoView({ block: 'nearest' })`
+                if let Some(i) = self.picker(field).chosen(len) {
+                    match field {
+                        Field::Me => &self.me_list,
+                        Field::Target => &self.target_list,
+                    }
+                    .scroll_to_item(i);
+                }
                 true
             }
             "escape" if self.picker(field).visible(len) => {

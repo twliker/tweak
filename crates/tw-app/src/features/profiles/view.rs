@@ -143,6 +143,7 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
 
     let mut body = div()
         .id("profiles-body")
+        .track_scroll(&view.body_scroll)
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
@@ -344,8 +345,37 @@ fn profile_list(
         })
         .child(note("숨김·N/A를 제외한 완료 숙제 수입니다."));
     let count = s.profiles.len();
+    // 줄 앞 칸: 제목 줄·(순서 바꾸기 안내)·완료 수 안내
+    let first_row = 2 + usize::from(order);
+    let reveal = view.reveal.borrow().as_ref().and_then(|id| {
+        s.profiles
+            .iter()
+            .position(|p| &p.id == id)
+            .map(|i| first_row + i)
+    });
     for (i, p) in s.profiles.iter().enumerate() {
         list = list.child(profile_row(view, s, p, (i, count), disabled, split, cx));
+    }
+    if let Some(at) = reveal {
+        let handle = view.body_scroll.clone();
+        let pending = view.reveal.clone();
+        list = list.on_children_prepainted(move |rows, window, _| {
+            let Some(row) = rows.get(at) else { return };
+            pending.borrow_mut().take();
+            let area = handle.bounds();
+            let offset = handle.offset();
+            let y = tw_core::docs::nearest_scroll(
+                f32::from(offset.y),
+                f32::from(row.top() - area.top()),
+                f32::from(row.size.height),
+                f32::from(area.size.height),
+                f32::from(handle.max_offset().y),
+            );
+            if y != f32::from(offset.y) {
+                handle.set_offset(point(offset.x, px(y)));
+                window.refresh();
+            }
+        });
     }
     list
 }

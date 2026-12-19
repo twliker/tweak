@@ -286,6 +286,48 @@ fn order_handle_moves_with_arrow_keys(cx: &mut TestAppContext) {
     });
 }
 
+/// 옮긴 줄이 화면 밖으로 나가면 화면이 따라간다 (기존 `reorder` → `scrollIntoView({block:'nearest'})`).
+#[gpui_kit::test]
+fn moved_row_stays_in_view(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    {
+        let mut s = fake.state.borrow_mut();
+        for i in 3..=60 {
+            s.profiles
+                .push(entry(&format!("p{i}"), &format!("캐릭{i}"), Some(7)));
+        }
+    }
+    let (handle, _view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("btn-order", cx);
+        window.render_frame(cx);
+        window.click("handle-p1", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    for _ in 0..55 {
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.dispatch_keystroke(gpui_kit::Keystroke::parse("down").unwrap(), cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+    }
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.render_frame(cx);
+        let body = window.find("profiles-body").bounds();
+        let row = window.find("handle-p1").bounds();
+        assert!(
+            row.top() >= body.top() && row.bottom() <= body.bottom(),
+            "{body:?} {row:?}"
+        );
+    })
+    .unwrap();
+    assert_eq!(fake.state.borrow().profiles[55].id, "p1");
+}
+
 #[gpui_kit::test]
 fn creates_profile_and_uses_it(cx: &mut TestAppContext) {
     let fake = setup(cx);

@@ -284,6 +284,32 @@ fn autocomplete_picks_with_keys_and_click(cx: &mut TestAppContext) {
     assert!(!cx.update(|cx| cx.global::<WindowRegistry>().is_open(ID)));
 }
 
+/// 방향키로 고른 줄이 목록 밖으로 나가면 목록이 따라 내려간다
+/// (기존 `active.scrollIntoView({ block: 'nearest' })`).
+#[gpui_kit::test]
+fn autocomplete_keeps_the_chosen_row_in_view(cx: &mut TestAppContext) {
+    let _dir = setup(cx);
+    let (h, view) = open(cx);
+    for i in 0..15 {
+        chat(cx, &format!("가{i:02}"), "a", COLORS.general);
+    }
+    type_in(cx, h, &view, Field::Target, "가");
+    for _ in 0..13 {
+        press(cx, h, "down");
+    }
+    cx.update_window(h, |_, window, cx| {
+        window.render_frame(cx);
+        window.render_frame(cx);
+        let list = window.find("target-suggestions").bounds();
+        let row = window.find(("target-suggestions", 12usize)).bounds();
+        assert!(
+            row.top() >= list.top() && row.bottom() <= list.bottom(),
+            "{list:?} {row:?}"
+        );
+    })
+    .unwrap();
+}
+
 #[gpui_kit::test]
 fn warns_until_chat_log_folder_has_logs(cx: &mut TestAppContext) {
     let dir = setup(cx);

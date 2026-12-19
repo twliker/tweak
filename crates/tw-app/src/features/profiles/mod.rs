@@ -124,6 +124,10 @@ pub struct ProfilesView {
     pub order_mode: bool,
     /// 순서 바꾸기에서 손잡이를 누른 프로필 (↑·↓ 방향키로 옮긴다, 기존 손잡이 `keydown`)
     pub order_focus: Option<String>,
+    /// 화면 스크롤 (옮긴 줄을 보이게 한다)
+    pub body_scroll: ScrollHandle,
+    /// 순서를 바꾼 뒤 다음 그리기에서 보이게 할 프로필 (기존 `reorder` → `scrollIntoView({block:'nearest'})`)
+    pub reveal: Rc<std::cell::RefCell<Option<String>>>,
     /// 방향키를 받는 곳
     pub keys: FocusHandle,
     pub page: usize,
@@ -204,6 +208,8 @@ impl ProfilesView {
             resync: None,
             order_mode: false,
             order_focus: None,
+            body_scroll: ScrollHandle::new(),
+            reveal: Rc::default(),
             keys: cx.focus_handle(),
             page: 0,
             targets: HashMap::new(),
@@ -616,6 +622,7 @@ impl ProfilesView {
             return;
         };
         ids.swap(i, j);
+        *self.reveal.borrow_mut() = Some(id.to_string());
         self.perform(
             ProfileAction::Reorder(ids),
             "프로필 순서를 저장했습니다.",
@@ -635,6 +642,7 @@ impl ProfilesView {
         };
         ids.insert(at + usize::from(after), id.to_string());
         if ids.len() == before.len() && ids != before {
+            *self.reveal.borrow_mut() = Some(id.to_string());
             self.perform(
                 ProfileAction::Reorder(ids),
                 "프로필 순서를 저장했습니다.",

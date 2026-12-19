@@ -134,9 +134,14 @@ fn suggestions(
         Field::Me => "me-suggestions",
         Field::Target => "target-suggestions",
     };
+    let scroll = match field {
+        Field::Me => &view.me_list,
+        Field::Target => &view.target_list,
+    };
     Some(
         div()
             .id(name)
+            .track_scroll(scroll)
             .occlude()
             .absolute()
             .top(px(46.))
