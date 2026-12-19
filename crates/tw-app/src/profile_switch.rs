@@ -6,7 +6,7 @@
 //! - 물을 것이 있으면([`needs_asking`]) [`request`]로 창마다 차례로 묻고, 모두 답하면 전환한다. 취소하면 아무것도
 //!   바꾸지 않는다(먼저 저장한 창은 저장된 채로 둔다). 버리기로 한 입력은 전환에 성공한 뒤에만 지운다.
 //! - 물음이 떠 있는 동안 온 다른 요청은 그 창을 앞으로 보이기만 한다.
-//! - 버프 백과·계수 계산기([`crate::tool_drafts`])에 작성 중인 것이 있으면 전환하지 않고 그 창의 안내를 띄운다
+//! - HUD·알림 위치를 옮기는 중이거나 버프 백과·계수 계산기([`crate::tool_drafts`])에 작성 중인 것이 있으면 전환하지 않고 그 창의 안내를 띄운다
 //!   (지금 프로필에 영향이 없는 일이면 막지 않는다).
 
 use std::collections::VecDeque;
@@ -149,6 +149,13 @@ fn tool_block(change: &Change, cx: &App) -> Option<(FeatureId, &'static str)> {
         .and_then(|m| m.0.read(cx).active.clone());
     if !change.touches(active.as_deref()) {
         return None;
+    }
+    // 기존 `profileSettingsTransition.ts`: 환경 설정에서 위치를 옮기는 중이면 전환하지 않는다.
+    if crate::hud_edit::editing(cx) || crate::notification_edit::wanted(cx) {
+        return Some((
+            crate::features::settings::ID,
+            "위치 편집을 저장하거나 취소한 뒤 프로필을 전환해 주세요.",
+        ));
     }
     crate::tool_drafts::blocking_switch(cx)
 }

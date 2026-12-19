@@ -1748,9 +1748,31 @@ mod hud_cards {
             assert!(e.dragging.is_none());
         });
         assert_eq!(saved(cx), Positions::default());
+        // 기존: 위치를 옮기는 중에는 다른 프로필로 전환하지 않는다.
+        cx.update(|cx| {
+            crate::recording::RecordingModel::global(cx).update(cx, |m, _| {
+                m.active = Some("p1".into());
+            });
+            use tw_core::profile_switch::Change;
+            assert!(crate::profile_switch::needs_asking(
+                &Change::To("p2".into()),
+                cx
+            ));
+            assert!(!crate::profile_switch::needs_asking(
+                &Change::To("p1".into()),
+                cx
+            ));
+        });
         // 취소하면 버린다.
         press(cx, h, "notif-edit-cancel");
         assert!(!editing(cx));
+        cx.update(|cx| {
+            use tw_core::profile_switch::Change;
+            assert!(!crate::profile_switch::needs_asking(
+                &Change::To("p2".into()),
+                cx
+            ));
+        });
         assert_eq!(saved(cx), Positions::default());
 
         // 다시 시작해 옮기고 설정 창에서 저장한다.
