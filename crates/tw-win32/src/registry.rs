@@ -195,3 +195,19 @@ pub fn uninstall_keys() -> Vec<UninstallKey> {
     }
     out
 }
+
+/// 테일즈위버 설치 폴더 (`HKLM\…\WOW6432Node\…\Uninstall\TalesWeaver`의 `InstallLocation`). 읽기만 한다.
+pub fn talesweaver_install_location() -> Option<String> {
+    let key = open(HKEY_LOCAL_MACHINE, UNINSTALL_WOW, false)?;
+    string(&key, Some("TalesWeaver"), "InstallLocation").filter(|s| !s.trim().is_empty())
+}
+
+/// 지금 사용자의 문서 폴더 (`User Shell Folders`의 `Personal`, 환경 변수는 풀어서). 읽기만 한다.
+pub fn documents_folder() -> Option<String> {
+    let key = open(
+        HKEY_CURRENT_USER,
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
+        false,
+    )?;
+    string(&key, None, "Personal").filter(|s| !s.trim().is_empty())
+}

@@ -173,6 +173,7 @@ fn main() {
             WindowRegistry::init(cx);
             GameModel::init(cx);
             device_settings::DeviceSettings::init(&data_dir(), cx);
+            chat_log_status::auto_find_on_start(cx);
             settings_share::adopt_legacy_positions(cx);
             chat_fonts::ChatFontBook::init(&data_dir(), cx);
             commands::restore_click_through(cx);
@@ -226,6 +227,38 @@ fn main() {
         });
 }
 
+/// 설정 파일을 그대로 읽지 못했으면 실행 창을 연 뒤 한 번 알린다 (기존 `config.consumeLoadWarning` 물음 창).
+fn show_config_warning(cx: &mut gpui_kit::App) {
+    use tw_store::device_config::ConfigSource;
+    let device = match device_settings::DeviceSettings::source(cx) {
+        Some(ConfigSource::Recovered {
+            kept_as: Some(kept),
+        }) => Some(format!(
+            "이 PC 설정 파일이 손상되어 기본 설정으로 시작했습니다. 손상된 원본은 별도 파일({kept})로 보존했습니다."
+        )),
+        Some(ConfigSource::Recovered { kept_as: None }) => {
+            Some("이 PC 설정 파일을 읽지 못해 기본 설정으로 시작했습니다.".to_string())
+        }
+        _ => None,
+    };
+    let app = app_settings::AppSettings::load_notice(cx).map(|t| format!("{t}."));
+    let lines: Vec<String> = device.into_iter().chain(app).collect();
+    if lines.is_empty() {
+        return;
+    }
+    let dialog = confirm_window::Dialog {
+        id: "config-warning-button",
+        title: "일부 설정을 별도 보관했습니다",
+        message: "일부 설정을 별도 보관했습니다".into(),
+        detail: format!("{}\n앱은 계속 사용하셔도 됩니다.", lines.join("\n")),
+        buttons: vec!["확인"],
+        cancel: 0,
+    };
+    if let Err(e) = confirm_window::open(dialog, |_, _| {}, cx) {
+        eprintln!("[설정] 경고 창을 열지 못했습니다: {e}");
+    }
+}
+
 /// 앱에 들어갈 때 쓸 값
 struct Launch {
     data: std::path::PathBuf,
@@ -268,6 +301,7 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
         .read(cx)
         .launcher_id();
     commands::execute(Command::OpenFeature(launcher), cx);
+    show_config_warning(cx);
     // 화면 대조용: `TWEAK_OPEN=기능,기능`으로 창을 바로 열고 `TWEAK_PROFILE=이름`으로 프로필을, `TWEAK_PAGE=쪽`으로 설정 쪽을 고른다 (개발 빌드만).
     #[cfg(debug_assertions)]
     if let Ok(ids) = std::env::var("TWEAK_OPEN") {

@@ -5,6 +5,8 @@
 //!   그 안에 `TWChatLog_*.html`이 하나도 없을 때. 기존은 설정 값이 비면 경고했지만 TWeak은 비면 기본 위치를 읽으므로
 //!   실제로 읽는 폴더로 판단한다.
 //! - "설정으로 이동"은 환경 설정 창의 채팅 로그 탭을 연다.
+//! - 앱을 켤 때 채팅 로그 폴더 설정이 비어 있으면 한 번 찾아서 저장한다([`auto_find_on_start`], 기존 `findChatLogPath`).
+//!   레지스트리와 프로세스 경로는 읽기만 한다.
 
 use std::path::Path;
 
@@ -14,6 +16,50 @@ use crate::features::settings;
 use crate::recording::RecordingModelHandle;
 use crate::theme::{alpha, tw};
 use crate::widgets::icon;
+
+/// 채팅 로그 폴더 설정이 비어 있으면 실행 중인 게임 → 설치 정보 → 문서 폴더 순으로 찾아 저장한다.
+pub fn auto_find_on_start(cx: &mut App) {
+    use tw_core::GameWindowLocator;
+    let saved = crate::device_settings::DeviceSettings::get(cx, "chatLogPath");
+    if saved
+        .as_ref()
+        .and_then(|v| v.as_str())
+        .is_some_and(|p| !p.trim().is_empty())
+    {
+        return;
+    }
+    let running = tw_win32::Win32GameLocator
+        .find()
+        .and_then(|g| tw_win32::process_path(g.pid));
+    let documents = tw_win32::documents_folder().map(std::path::PathBuf::from);
+    let home = std::env::var_os("USERPROFILE").map(std::path::PathBuf::from);
+    let onedrive: Vec<String> = ["OneDrive", "OneDriveCommercial", "OneDriveConsumer"]
+        .iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .collect();
+    let candidates = tw_core::running_game_path::chat_log_candidates(
+        documents.as_deref(),
+        home.as_deref(),
+        &onedrive,
+    );
+    let install = tw_win32::talesweaver_install_location();
+    let Some(found) = tw_core::running_game_path::auto_find(
+        running.as_deref(),
+        install.as_deref(),
+        &candidates,
+        |p| p.is_dir(),
+    ) else {
+        return;
+    };
+    let text = found.display().to_string();
+    if let Err(e) = crate::device_settings::DeviceSettings::set(
+        cx,
+        "chatLogPath",
+        Some(serde_json::Value::String(text)),
+    ) {
+        eprintln!("[채팅 로그] 찾은 폴더를 저장하지 못했습니다: {e}");
+    }
+}
 
 /// 폴더에 채팅 로그 파일이 있는가
 pub fn folder_ok(dir: &Path) -> bool {

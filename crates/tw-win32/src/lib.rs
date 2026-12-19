@@ -72,7 +72,10 @@ pub use overlay::OverlayWindow;
 #[cfg(windows)]
 pub use process::{is_packaged, running_process_names, wait_for_exit};
 #[cfg(windows)]
-pub use registry::{UninstallKey, delete_run_entry, run_entries, set_run_entry, uninstall_keys};
+pub use registry::{
+    UninstallKey, delete_run_entry, documents_folder, run_entries, set_run_entry,
+    talesweaver_install_location, uninstall_keys,
+};
 #[cfg(windows)]
 pub use screen::{
     cursor_position, display_signature, has_caption, left_button_down, monitor_bounds,

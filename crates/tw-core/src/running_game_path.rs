@@ -3,6 +3,8 @@
 //! 기능 계약
 //! - 실행 중인 `InphaseNXD.exe`의 경로에서 설치 폴더와 그 안의 `ChatLog`를 읽기만 한다. 저장·폴더 생성은 하지 않는다.
 //! - 찾은 폴더는 설정 칸에만 넣고, 사용자가 "인식 시작"이나 "저장 및 적용"으로 확정한다.
+//! - 자동 찾기([`auto_find`], 기존 `findChatLogPath`): 채팅 로그 폴더가 비어 있을 때만 앱을 켤 때 한 번
+//!   실행 중인 게임 → 설치 정보(`InstallLocation`) → 문서 폴더 아래 `Talesweaver\ChatLog` 순서로 찾는다.
 
 use std::path::{Path, PathBuf};
 
@@ -44,6 +46,55 @@ pub fn locate(executable: Option<&str>, is_dir: impl Fn(&Path) -> bool) -> Runni
     }
 }
 
+/// 문서 폴더 후보 아래 `Talesweaver\ChatLog` (기존 `buildChatLogPathCandidates`).
+/// 순서: Windows 문서 폴더, 홈의 `Documents`, OneDrive 루트들의 `Documents`. 대소문자만 다른 것은 하나로.
+pub fn chat_log_candidates(
+    documents: Option<&Path>,
+    home: Option<&Path>,
+    onedrive_roots: &[String],
+) -> Vec<PathBuf> {
+    let roots = documents
+        .map(Path::to_path_buf)
+        .into_iter()
+        .chain(home.map(|h| h.join("Documents")))
+        .chain(
+            onedrive_roots
+                .iter()
+                .filter(|r| !r.trim().is_empty())
+                .map(|r| Path::new(r).join("Documents")),
+        )
+        .filter(|p| !p.as_os_str().is_empty());
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for root in roots {
+        let candidate = root.join("Talesweaver").join("ChatLog");
+        if seen.insert(candidate.to_string_lossy().to_lowercase()) {
+            out.push(candidate);
+        }
+    }
+    out
+}
+
+/// 채팅 로그 폴더 자동 찾기 (기존 `findChatLogPath`). 못 찾으면 `None`.
+pub fn auto_find(
+    running_executable: Option<&str>,
+    install_location: Option<&str>,
+    candidates: &[PathBuf],
+    is_dir: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    if let Some(found) = locate(running_executable, &is_dir).chat_log_path {
+        return Some(found);
+    }
+    let installed = install_location
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .map(|p| Path::new(p).join("ChatLog"));
+    installed
+        .into_iter()
+        .chain(candidates.iter().cloned())
+        .find(|p| is_dir(p))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,5 +121,43 @@ mod tests {
             assert_eq!(r.install_path, None);
             assert!(r.message.starts_with("실행 중인 테일즈위버의 경로를"));
         }
+    }
+
+    #[test]
+    fn candidates_follow_documents_home_and_onedrive_without_duplicates() {
+        let c = chat_log_candidates(
+            Some(Path::new(r"D:\Docs")),
+            Some(Path::new(r"C:\Users\a")),
+            &[r"C:\Users\a".into(), r"E:\OneDrive".into(), " ".into()],
+        );
+        let tail = |p: &str| Path::new(p).join("Talesweaver").join("ChatLog");
+        assert_eq!(
+            c,
+            vec![
+                tail(r"D:\Docs"),
+                tail(r"C:\Users\a\Documents"),
+                tail(r"E:\OneDrive\Documents"),
+            ]
+        );
+    }
+
+    #[test]
+    fn auto_find_prefers_running_game_then_install_then_documents() {
+        let docs = vec![PathBuf::from(r"D:\Docs\Talesweaver\ChatLog")];
+        let all = |_: &Path| true;
+        assert_eq!(
+            auto_find(Some(r"G:\TW\InphaseNXD.exe"), Some(r"C:\Nexon"), &docs, all),
+            Some(PathBuf::from(r"G:\TW").join("ChatLog"))
+        );
+        assert_eq!(
+            auto_find(None, Some(r"C:\Nexon"), &docs, all),
+            Some(PathBuf::from(r"C:\Nexon").join("ChatLog"))
+        );
+        let only_docs = |p: &Path| p.starts_with(r"D:\Docs");
+        assert_eq!(
+            auto_find(None, Some(r"C:\Nexon"), &docs, only_docs),
+            Some(docs[0].clone())
+        );
+        assert_eq!(auto_find(None, None, &docs, |_| false), None);
     }
 }

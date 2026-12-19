@@ -131,3 +131,5 @@
 | 물음 창(저장 안 한 입력 종료 확인·프로필 전환·시작 실패) | — | ✅ 고침 | 기존은 Windows 기본 물음 창이라 TWeak 창 톤에 맞춤: 유리 바탕·테두리 white .12, 보라 물음 아이콘 + 16px 굵은 흰 제목, `.ui-description` 설명(길면 스크롤), 위 구분선이 있는 단추 줄. 첫 단추(Enter 기본 답)는 `.ui-button-primary`, 나머지는 `.ui-button`. 단추 순서와 Enter·Esc 동작은 그대로. 개발 빌드 `TWEAK_DEMO=exit-confirm`으로 모양을 볼 수 있다 |
 | 트레이 메뉴 다시 만들기·개발 메뉴 | — | ✅ 고침 | 기존 `updateTrayMenu`처럼 숨긴 메뉴가 바뀌면 트레이 메뉴를 바로 다시 만든다(전에는 켤 때 한 번만). 기존 트레이에 없는 "TWeak 화면" 하위 메뉴와 개발 확인 창(스파이크·gpui-kit 페이지)은 개발 빌드에만 둔다 |
 | 마우스 투과 단축키 뒤 게임 초점 | — | ✅ 고침 | 기존 단축키 `toggleClickThrough`는 투과를 켜면 50ms 뒤 게임 창에 초점을 준다. 사이드바·Dock 단추는 그대로(초점 안 줌) |
+| 채팅 로그 폴더 자동 찾기 | — | ✅ 고침 | 기존 `findChatLogPath`처럼 켤 때 폴더 설정이 비어 있으면 실행 중인 게임 → 설치 정보(`HKLM\…\WOW6432Node\…\Uninstall\TalesWeaver` `InstallLocation`) → 문서 폴더(`User Shell Folders` `Personal`·홈 `Documents`·OneDrive)의 `Talesweaver\ChatLog` 순으로 찾아 저장한다(읽기만 함). 전에는 기본 설치 위치만 봤다 |
+| 설정 파일 손상 경고 | — | ✅ 고침 | 기존 `consumeLoadWarning`처럼 실행 창을 연 뒤 "일부 설정을 별도 보관했습니다" 물음 창으로 알린다(기기 설정 손상·읽기 실패, 앱 설정 백업 복구). 전에는 설정 창 안 문구로만 보였다 |
