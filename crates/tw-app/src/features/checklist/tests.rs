@@ -431,8 +431,9 @@ fn adds_edits_and_removes_custom_items(cx: &mut TestAppContext) {
         window.render_frame(cx);
         assert!(window.try_find("conflict-latest").is_some());
         // 초점이 다른 곳에 있어도 수정을 마치면 이름 칸으로 돌아온다 (기존 `profile.ts`)
-        window.blur(cx);
-        window.click("conflict-mine", cx);
+        let category = view.read(cx).category.clone();
+        category.update(cx, |s, cx| s.focus(window, cx));
+        view.update(cx, |v, cx| v.resolve_conflict(false, window, cx));
         window.render_frame(cx);
     })
     .unwrap();
