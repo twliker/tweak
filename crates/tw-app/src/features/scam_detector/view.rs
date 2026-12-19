@@ -793,7 +793,11 @@ fn result_row(i: usize, r: &AnalysisRecord) -> AnyElement {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .child(format!("{} {}", a.verdict.icon(), a.verdict.label()))
-                .child(div().text_color(rgb(tw::SLATE_500)).child(t.time_text())),
+                .child(
+                    div()
+                        .text_color(rgb(tw::SLATE_500))
+                        .child(t.ko_time_padded()),
+                ),
         )
         .child(
             div()

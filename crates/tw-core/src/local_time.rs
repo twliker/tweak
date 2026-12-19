@@ -46,6 +46,18 @@ impl LocalDateTime {
     pub fn time_text(&self) -> String {
         format!("{:02}:{:02}:{:02}", self.hour, self.minute, self.second)
     }
+
+    /// `오후 09:10:59` (기존 `toLocaleTimeString('ko-KR', {hour: '2-digit', minute: '2-digit', second: '2-digit'})`).
+    /// 자정은 `오전 12`, 정오는 `오후 12`.
+    pub fn ko_time_padded(&self) -> String {
+        let (half, hour) = match self.hour {
+            0 => ("오전", 12),
+            h @ 1..=11 => ("오전", h),
+            12 => ("오후", 12),
+            h => ("오후", h - 12),
+        };
+        format!("{half} {hour:02}:{:02}:{:02}", self.minute, self.second)
+    }
 }
 
 const DAY_MS: i64 = 86_400_000;
@@ -112,6 +124,24 @@ pub fn local_midnight_utc_ms(offset: &dyn LocalOffset, y: i64, m: i64, d: i64) -
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ko_time_padded_matches_js_locale() {
+        // Node: new Date(2026,11,19,h,m,s).toLocaleTimeString('ko-KR', {hour:'2-digit',minute:'2-digit',second:'2-digit'})
+        let at = |hour, minute, second| super::LocalDateTime {
+            year: 2026,
+            month: 12,
+            day: 19,
+            hour,
+            minute,
+            second,
+            weekday_from_monday: 5,
+        };
+        assert_eq!(at(0, 0, 5).ko_time_padded(), "오전 12:00:05");
+        assert_eq!(at(9, 7, 5).ko_time_padded(), "오전 09:07:05");
+        assert_eq!(at(12, 0, 0).ko_time_padded(), "오후 12:00:00");
+        assert_eq!(at(21, 10, 59).ko_time_padded(), "오후 09:10:59");
+    }
+
     use super::*;
 
     #[test]
