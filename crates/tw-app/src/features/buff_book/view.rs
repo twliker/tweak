@@ -885,41 +885,23 @@ fn preset_card(n: usize, c: &PresetCard, cx: &mut Cx) -> AnyElement {
         } else {
             alpha(0x020617, 0.48)
         })
-        // 기존: 수정·생성 중 `0 0 18px` 호박 .1, 사용 중 `0 0 0 1px` 호박 .08
+        // 기존: 수정·생성 중 `inset 3px 0 0 #fbbf24, 0 0 18px` 호박 .1,
+        // 사용 중 `inset 3px 0 0 #f59e0b, 0 0 0 1px` 호박 .08.
+        // 왼쪽 띠는 안쪽 그림자로 그린다: 따로 둔 막대는 둥근 모서리를 따라 잘리지 않아 모서리 밖으로 각지게 튀어나왔다.
         .map(|d| {
             if strong {
-                d.shadow(vec![crate::theme::css_shadow(
-                    0.,
-                    18.,
-                    0.,
-                    tw::AMBER_500,
-                    0.1,
-                )])
+                d.shadow(vec![
+                    crate::theme::css_inset(3., 0., 0., 0., tw::AMBER_400, 1.),
+                    crate::theme::css_shadow(0., 18., 0., tw::AMBER_500, 0.1),
+                ])
             } else if c.active {
-                d.shadow(vec![crate::theme::css_shadow(
-                    0.,
-                    0.,
-                    1.,
-                    tw::AMBER_500,
-                    0.08,
-                )])
+                d.shadow(vec![
+                    crate::theme::css_inset(3., 0., 0., 0., tw::AMBER_500, 1.),
+                    crate::theme::css_shadow(0., 0., 1., tw::AMBER_500, 0.08),
+                ])
             } else {
                 d
             }
-        })
-        // 사용 중 카드 왼쪽 3px 호박색 띠 (기존 inset box-shadow)
-        .relative()
-        .overflow_hidden()
-        .when(c.active || strong, |d| {
-            d.child(
-                div()
-                    .absolute()
-                    .left_0()
-                    .top_0()
-                    .bottom_0()
-                    .w(px(3.))
-                    .bg(rgb(if strong { tw::AMBER_400 } else { tw::AMBER_500 })),
-            )
         })
         .flex()
         .child(main.pl(px(12.)).pr(px(10.)).py(px(9.)))
