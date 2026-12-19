@@ -184,7 +184,8 @@ impl FocusedChat {
             .filter(|(k, _)| query.is_empty() || k.contains(&query))
             .map(|(_, v)| v)
             .collect();
-        list.sort_by(|a, b| a.to_lowercase().cmp(&b.to_lowercase()).then(a.cmp(b)));
+        // 기존 `left.localeCompare(right, 'ko')`: 한글이 영문보다 앞, 대소문자 무시
+        list.sort_by(|a, b| crate::diary_view::locale_compare(a, b));
         list
     }
 
@@ -302,7 +303,8 @@ mod tests {
         }
         assert_eq!(room.known, ["다라", "가나", "Bob"]);
         room.add_target("마바");
-        assert_eq!(room.suggestions(""), ["Bob", "가나", "나", "다라", "마바"]);
+        // 기존 `localeCompare(…, 'ko')`: 한글이 영문보다 앞
+        assert_eq!(room.suggestions(""), ["가나", "나", "다라", "마바", "Bob"]);
         assert_eq!(room.suggestions(" 나"), ["가나", "나"]);
         assert_eq!(room.suggestions("BO"), ["Bob"]);
         for i in 0..MAX_KNOWN + 5 {

@@ -137,7 +137,8 @@ pub fn for_server(notes: &[NicknameNote], server: u32) -> Vec<NicknameNote> {
         .filter(|n| n.server == server)
         .cloned()
         .collect();
-    list.sort_by(|a, b| a.nickname.cmp(&b.nickname));
+    // 기존 `a.nickname.localeCompare(b.nickname, 'ko')`: 한글이 영문보다 앞, 대소문자 무시
+    list.sort_by(|a, b| crate::diary_view::locale_compare(&a.nickname, &b.nickname));
     list
 }
 
@@ -273,6 +274,76 @@ mod tests {
             info_lines(" ", None, None, false)
                 .0
                 .starts_with("닉네임을 입력하면")
+        );
+    }
+}
+
+#[cfg(test)]
+mod ko_order_tests {
+    /// 기존 `localeCompare(…, 'ko')` 순서: 숫자 < 한글 < 영문(대소문자 무시)
+    #[test]
+    fn korean_names_come_before_latin() {
+        let mut v = vec!["bob", "Alice", "가나", "1번", "다라"];
+        v.sort_by(|a, b| crate::diary_view::locale_compare(a, b));
+        assert_eq!(v, ["1번", "가나", "다라", "Alice", "bob"]);
+    }
+
+    /// Node `sort((a, b) => a.localeCompare(b, 'ko'))` 결과와 같다.
+    #[test]
+    fn matches_node_ko_order() {
+        let mut v = vec![
+            "Bob",
+            "bob",
+            "가나",
+            "각",
+            "갂",
+            "나",
+            "ㄱ",
+            "1번",
+            "10번",
+            "2번",
+            "alice",
+            "Alice",
+            "_x",
+            "-y",
+            " z",
+            "Zed",
+            "中",
+            "마바",
+            "a1",
+            "A2",
+            "!q",
+            "가 나",
+            "가나다",
+        ];
+        v.sort_by(|a, b| crate::diary_view::locale_compare(a, b));
+        assert_eq!(
+            v,
+            [
+                " z",
+                "_x",
+                "-y",
+                "!q",
+                "10번",
+                "1번",
+                "2번",
+                "ㄱ",
+                "가 나",
+                "가나",
+                "가나다",
+                "각",
+                "갂",
+                "나",
+                "마바",
+                "中",
+                "a1",
+                "A2",
+                "alice",
+                "Alice",
+                "bob",
+                "Bob",
+                "Zed",
+            ]
         );
     }
 }

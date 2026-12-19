@@ -21,29 +21,9 @@ use unicode_normalization::UnicodeNormalization;
 use crate::checklist::DetectedSummary;
 use crate::diary::ActivityLog;
 
-/// JS `localeCompare(…, 'ko')` 근사: 공백·문장부호·숫자·한글·라틴(대소문자 무시, 같으면 소문자 먼저)·그 밖 순서.
+/// JS `localeCompare(…, 'ko')` 근사 (모든 목록이 같은 순서를 쓰게 [`tw_core::diary_view::locale_compare`]에 맡긴다).
 pub fn ko_cmp(a: &str, b: &str) -> std::cmp::Ordering {
-    let primary = |c: char| -> (u8, u32) {
-        let class = if c.is_whitespace() {
-            0
-        } else if c.is_ascii_punctuation() {
-            1
-        } else if c.is_ascii_digit() {
-            2
-        } else if ('\u{AC00}'..='\u{D7A3}').contains(&c) || ('\u{3131}'..='\u{318E}').contains(&c) {
-            3
-        } else if c.is_ascii_alphabetic() {
-            4
-        } else {
-            5
-        };
-        (class, c.to_lowercase().next().unwrap_or(c) as u32)
-    };
-    let tertiary = |c: char| u8::from(c.is_uppercase());
-    a.chars()
-        .map(primary)
-        .cmp(b.chars().map(primary))
-        .then_with(|| a.chars().map(tertiary).cmp(b.chars().map(tertiary)))
+    tw_core::diary_view::locale_compare(a, b)
 }
 
 const MAX_REMAINING_HOMEWORK_ITEMS: usize = 5;
