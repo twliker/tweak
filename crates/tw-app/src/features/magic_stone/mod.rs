@@ -121,12 +121,26 @@ impl MagicStoneView {
         cx: &mut Context<Self>,
         local: Rc<dyn LocalOffset>,
     ) -> Self {
-        let counts =
-            std::array::from_fn(|_| cx.new(|cx| InputState::new(window, cx).placeholder("0")));
+        // 기존 주머니·마정석 개수 `min=0`, HUD 위치 `min=-3000 max=3000`
+        let counts = std::array::from_fn(|_| {
+            crate::widgets::number_keys::numeric(
+                cx.new(|cx| InputState::new(window, cx).placeholder("0")),
+                crate::widgets::number_keys::Range::at_least(0.),
+                cx,
+            )
+        });
         let (left, bottom) =
             crate::settings_share::hud_position(crate::features::abandoned_hud::ID, cx);
-        let pos_left = cx.new(|cx| InputState::new(window, cx).default_value(left.to_string()));
-        let pos_bottom = cx.new(|cx| InputState::new(window, cx).default_value(bottom.to_string()));
+        let pos_left = crate::widgets::number_keys::numeric(
+            cx.new(|cx| InputState::new(window, cx).default_value(left.to_string())),
+            crate::widgets::number_keys::Range::between(-3000., 3000.),
+            cx,
+        );
+        let pos_bottom = crate::widgets::number_keys::numeric(
+            cx.new(|cx| InputState::new(window, cx).default_value(bottom.to_string())),
+            crate::widgets::number_keys::Range::between(-3000., 3000.),
+            cx,
+        );
         let mut subscriptions: Vec<Subscription> = counts
             .iter()
             .map(|s| {

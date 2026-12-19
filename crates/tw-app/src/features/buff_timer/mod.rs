@@ -101,8 +101,17 @@ impl BuffTimerView {
             model,
             fields: FeatureFields::new(cx),
             adding: false,
-            warn_input: cx.new(|cx| InputState::new(window, cx).placeholder("초")),
-            test_input: cx.new(|cx| InputState::new(window, cx).default_value("1200")),
+            // 기존 `min=1 max=1199`·`min=1 max=3600` 숫자 칸
+            warn_input: crate::widgets::number_keys::numeric(
+                cx.new(|cx| InputState::new(window, cx).placeholder("초")),
+                crate::widgets::number_keys::Range::between(1., 1199.),
+                cx,
+            ),
+            test_input: crate::widgets::number_keys::numeric(
+                cx.new(|cx| InputState::new(window, cx).default_value("1200")),
+                crate::widgets::number_keys::Range::between(1., 3600.),
+                cx,
+            ),
             notice: None,
             flash: Flash::default(),
             scroll: ScrollHandle::new(),

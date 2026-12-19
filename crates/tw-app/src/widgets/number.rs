@@ -101,6 +101,14 @@ impl RenderOnce for NumberBox {
                         }
                     },
                 );
+                // 기존 `input type=number`처럼 ↑↓도 화살표 단추와 같이 바로 반영한다.
+                let on_step = commit.clone();
+                super::number_keys::register_with(
+                    &input,
+                    super::number_keys::Range::new(Some(range.0), Some(range.1), range.2),
+                    move |v, window, cx| on_step(v, window, cx),
+                    cx,
+                );
                 NumberState {
                     input,
                     shown: value,

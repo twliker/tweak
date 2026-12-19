@@ -136,6 +136,15 @@ impl RelicView {
                 }));
             self.stats.push((id, state));
         }
+        self.register_stat_keys(cx);
+    }
+
+    /// 기존 능력치 칸 `min=0 max=${cap}`: ↑↓는 지금 단계 MAX 안에서 바뀐다.
+    fn register_stat_keys(&self, cx: &mut App) {
+        let range = crate::widgets::number_keys::Range::between(0., self.cap() as f64);
+        for (_, state) in &self.stats {
+            crate::widgets::number_keys::register(state, range, cx);
+        }
     }
 
     pub fn cap(&self) -> i64 {
@@ -176,6 +185,7 @@ impl RelicView {
 
     pub fn set_current(&mut self, stage: usize, cx: &mut Context<Self>) {
         self.current = stage.min(STAGE_COUNT - 1);
+        self.register_stat_keys(cx);
         self.target = self.target.max(self.current);
         cx.notify();
     }

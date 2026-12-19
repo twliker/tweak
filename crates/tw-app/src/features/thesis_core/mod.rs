@@ -89,9 +89,22 @@ impl ThesisCoreView {
                 s
             })
         };
-        let discount = field(tw_core::tools::js_number_string(form.discount), window, cx);
-        let box_qty = field(form.box_qty.clone(), window, cx);
-        let box_price = field(form.box_price.clone(), window, cx);
+        // 기존 `#discount-input min=0 max=100`, `#box-qty`·`#box-price min=0`
+        let discount = crate::widgets::number_keys::numeric(
+            field(tw_core::tools::js_number_string(form.discount), window, cx),
+            crate::widgets::number_keys::Range::between(0., 100.),
+            cx,
+        );
+        let box_qty = crate::widgets::number_keys::numeric(
+            field(form.box_qty.clone(), window, cx),
+            crate::widgets::number_keys::Range::at_least(0.),
+            cx,
+        );
+        let box_price = crate::widgets::number_keys::numeric(
+            field(form.box_price.clone(), window, cx),
+            crate::widgets::number_keys::Range::at_least(0.),
+            cx,
+        );
         let mut subscriptions = Vec::new();
         for (state, which) in [
             (&discount, Field::Discount),

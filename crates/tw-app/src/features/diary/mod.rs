@@ -275,9 +275,18 @@ impl DiaryView {
             loot: None,
             read_errors: HashSet::new(),
             loot_name: input("아이템 이름", "", window, cx),
-            loot_count: input("수량", "1", window, cx),
+            // 기존 `#loot-count min=1`, `#manual-seed-amount min=1`
+            loot_count: crate::widgets::number_keys::numeric(
+                input("수량", "1", window, cx),
+                crate::widgets::number_keys::Range::at_least(1.),
+                cx,
+            ),
             seed_desc: input("내용 (예: 장사 수익, 아이템 구매)", "", window, cx),
-            seed_amount: input("금액", "", window, cx),
+            seed_amount: crate::widgets::number_keys::numeric(
+                input("금액", "", window, cx),
+                crate::widgets::number_keys::Range::at_least(1.),
+                cx,
+            ),
             seed_expense: false,
             ring: None,
             seed_added: false,

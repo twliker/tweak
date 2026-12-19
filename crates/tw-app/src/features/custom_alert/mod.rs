@@ -164,7 +164,12 @@ impl CustomAlertView {
         crate::exit_guard::watch(ID, "사용자 지정 알림", cx);
         profile_switch::watch(ID, "사용자 지정 알림", window, cx);
         let time = crate::widgets::date_time::time_state(window, cx);
-        let minute = cx.new(|cx| InputState::new(window, cx).placeholder("0"));
+        // 기존 `#form-minute min=0 max=59`
+        let minute = crate::widgets::number_keys::numeric(
+            cx.new(|cx| InputState::new(window, cx).placeholder("0")),
+            crate::widgets::number_keys::Range::between(0., 59.),
+            cx,
+        );
         let message_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("예: 일일퀘스트 시작!"));
         let form_volume = cx.new(|_| {

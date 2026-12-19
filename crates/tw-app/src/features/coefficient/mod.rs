@@ -150,6 +150,14 @@ impl CoefficientView {
         let mut subscriptions = Vec::new();
         let mut input = |slot: Slot, window: &mut Window, cx: &mut Context<Self>| {
             let state = cx.new(|cx| InputState::new(window, cx));
+            // 기존 스탯·보너스·장비 칸은 모두 `type=number`(범위 없음)
+            if !matches!(slot, Slot::Search) {
+                crate::widgets::number_keys::register(
+                    &state,
+                    crate::widgets::number_keys::Range::ANY,
+                    cx,
+                );
+            }
             subscriptions.push(cx.subscribe_in(
                 &state,
                 window,

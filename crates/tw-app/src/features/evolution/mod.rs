@@ -175,7 +175,12 @@ impl EvolutionView {
         let store = tool_store::store(cx);
         let number_input =
             |placeholder: &'static str, window: &mut Window, cx: &mut Context<Self>| {
-                cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
+                // 기존 `.number-input min=0`
+                crate::widgets::number_keys::numeric(
+                    cx.new(|cx| InputState::new(window, cx).placeholder(placeholder)),
+                    crate::widgets::number_keys::Range::at_least(0.),
+                    cx,
+                )
             };
         let extras: Vec<(&'static str, Entity<InputState>)> = ExtraCosts::default()
             .fields()
@@ -365,6 +370,12 @@ impl EvolutionView {
                     s.set_value(value, window, cx);
                     s
                 });
+                // 기존 `.material-price-input min=0`
+                crate::widgets::number_keys::register(
+                    &state,
+                    crate::widgets::number_keys::Range::at_least(0.),
+                    cx,
+                );
                 (m.name.clone(), state)
             })
             .collect();

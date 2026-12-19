@@ -116,11 +116,25 @@ impl HuntingView {
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
         };
         let search = input("도핑 이름 또는 메모 검색", window, cx);
-        let kills = input("시간당 처치 수", window, cx);
-        let siokan = input("0", window, cx);
+        // 기존 `#kills-per-hour min=0 max=10000000 step=100`, `#editor-value min=0`
+        let kills = crate::widgets::number_keys::numeric(
+            input("시간당 처치 수", window, cx),
+            crate::widgets::number_keys::Range::new(Some(0.), Some(10_000_000.), 100.),
+            cx,
+        );
+        // 기존 시오칸 `.percent-input min=0 max=100000 step=1`
+        let siokan = crate::widgets::number_keys::numeric(
+            input("0", window, cx),
+            crate::widgets::number_keys::Range::between(0., 100_000.),
+            cx,
+        );
         let inputs = EditorInputs {
             name: input("항목 이름", window, cx),
-            value: input("0", window, cx),
+            value: crate::widgets::number_keys::numeric(
+                input("0", window, cx),
+                crate::widgets::number_keys::Range::between(0., 9_007_199_254_740_991.),
+                cx,
+            ),
             duration: input("예: 30분, 무제한", window, cx),
             note: input("획득처, 제한사항 등", window, cx),
         };

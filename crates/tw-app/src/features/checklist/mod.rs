@@ -211,7 +211,12 @@ impl ChecklistView {
             failed: None,
             name: input("숙제 이름", "", window, cx),
             category: input("카테고리", "", window, cx),
-            max_count: input("횟수", "1", window, cx),
+            // 기존 `#new-item-max-count min=1 max=10000`
+            max_count: crate::widgets::number_keys::numeric(
+                input("횟수", "1", window, cx),
+                crate::widgets::number_keys::Range::between(1., 10000.),
+                cx,
+            ),
             weekly: false,
             hour: 0,
             day: 1,

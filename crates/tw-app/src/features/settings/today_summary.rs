@@ -38,12 +38,18 @@ fn position(cx: &App) -> [i32; 2] {
 impl TodaySummaryEditor {
     pub fn new(window: &mut Window, cx: &mut Cx) -> Self {
         let now = position(cx);
+        // 기존 `#today-summary-pos-left·top min=-2000 max=2000 step=5`
         let inputs = now.map(|v| {
-            cx.new(|cx| {
+            let state = cx.new(|cx| {
                 let mut s = InputState::new(window, cx);
                 s.set_value(v.to_string(), window, cx);
                 s
-            })
+            });
+            crate::widgets::number_keys::numeric(
+                state,
+                crate::widgets::number_keys::Range::new(Some(-2000.), Some(2000.), 5.),
+                cx,
+            )
         });
         let mut subscriptions = vec![cx.observe_global::<DeviceSettings>(|_, cx| cx.notify())];
         if cx.has_global::<AppSettings>() {

@@ -97,6 +97,23 @@ pub struct EquipmentSimView {
     _subscriptions: Vec<Subscription>,
 }
 
+/// 기존 숫자 칸의 `min`·`max`·`step` (칸 id로)
+fn field_range(key: &str) -> crate::widgets::number_keys::Range {
+    use crate::widgets::number_keys::Range;
+    match key {
+        "enhance-price-fee" | "enchant-price-fee" | "incrypt-price-fee" => {
+            Range::new(Some(0.), None, 10_000.)
+        }
+        "incrypt-price-equip" => Range::new(Some(0.), None, 1_000_000.),
+        "enchant-initial-blessing" => Range::between(0., 100.),
+        "enchant-target-success" => Range::between(1., 100.),
+        "incrypt-current-count" => Range::between(0., 19.),
+        "incrypt-target-success" => Range::between(1., 20.),
+        "incrypt-protect-count" => Range::between(0., 60.),
+        _ => Range::new(Some(0.), None, 100_000.),
+    }
+}
+
 impl EquipmentSimView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // 기존 `bindEscapeClose`·창의 Esc 처리
@@ -112,6 +129,7 @@ impl EquipmentSimView {
                     s.set_value(value, window, cx);
                     s
                 });
+                crate::widgets::number_keys::register(&state, field_range(f.key()), cx);
                 subscriptions.push(cx.subscribe_in(
                     &state,
                     window,
@@ -130,6 +148,12 @@ impl EquipmentSimView {
         let stage_inputs: Vec<Entity<InputState>> = (0..20)
             .map(|stage| {
                 let state = cx.new(|cx| InputState::new(window, cx).placeholder("0"));
+                // 기존 단계별 수수료 칸 `min=0 step=10000`
+                crate::widgets::number_keys::register(
+                    &state,
+                    crate::widgets::number_keys::Range::new(Some(0.), None, 10_000.),
+                    cx,
+                );
                 subscriptions.push(cx.subscribe_in(
                     &state,
                     window,

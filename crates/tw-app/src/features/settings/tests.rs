@@ -77,6 +77,7 @@ pub(in crate::features) fn setup(cx: &mut TestAppContext, name: &str) -> Setup {
     let (source, repo, data) = (fake.clone(), hotkeys.clone(), dir.0.clone());
     cx.update(|cx| {
         gpui_kit::init(cx);
+        crate::widgets::number_keys::init(cx);
         AppSettings::init(Box::new(repo), cx);
         DeviceSettings::init(&data, cx);
         recording::init_without_engine(cx);
@@ -1212,6 +1213,34 @@ fn backup_restore_and_chat_log_retention(cx: &mut TestAppContext) {
     cx.update(|cx| DeviceSettings::set(cx, "chatLogAutoDeleteDays", Some(json!(45))).unwrap());
     click(cx, handle, &["group-logs", "inc-chatLogAutoDeleteDays"]);
     assert_eq!(device(cx)["chatLogAutoDeleteDays"], json!(46));
+    // 기존 `input type=number`처럼 칸에서 ↑↓도 곧바로 바꾼다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let arrow = window.find("inc-chatLogAutoDeleteDays").bounds();
+        let at = gpui_kit::point(arrow.origin.x - px(30.), arrow.center().y);
+        for event in [
+            gpui_kit::PlatformInput::MouseDown(gpui_kit::MouseDownEvent {
+                button: gpui_kit::MouseButton::Left,
+                position: at,
+                modifiers: gpui_kit::Modifiers::default(),
+                click_count: 1,
+                first_mouse: false,
+            }),
+            gpui_kit::PlatformInput::MouseUp(gpui_kit::MouseUpEvent {
+                button: gpui_kit::MouseButton::Left,
+                position: at,
+                modifiers: gpui_kit::Modifiers::default(),
+                click_count: 1,
+            }),
+        ] {
+            window.dispatch_event(event, cx);
+        }
+        window.render_frame(cx);
+    })
+    .unwrap();
+    cx.simulate_keystrokes(handle.into(), "up up down");
+    cx.run_until_parked();
+    assert_eq!(device(cx)["chatLogAutoDeleteDays"], json!(47));
 }
 
 #[gpui_kit::test]
