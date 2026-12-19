@@ -1999,6 +1999,52 @@ mod tests {
         }
     }
 
+    /// 기존 `checkCalculatorDom`: 목표 횟수 칸에 넣은 값이 어떻게 바뀌어 보이는가
+    #[test]
+    fn incrypt_target_field_bounds() {
+        let mut f = IncryptForm::default();
+        f.set_kind(IncryptType::Vianu);
+        for (typed, shown) in [("1e20", "20"), ("-5", "1"), ("1.9", "1"), ("", "")] {
+            f.set_target(typed);
+            assert_eq!(f.target, shown, "{typed}");
+        }
+        let first_number = |f: &IncryptForm| -> f64 {
+            let m = &f.view().metrics[0].1[0];
+            m.chars()
+                .filter(|c| c.is_ascii_digit() || *c == '.')
+                .collect::<String>()
+                .parse()
+                .unwrap()
+        };
+        f.set_target("2");
+        assert_eq!(first_number(&f), 2967.0);
+        f.set_current("2");
+        f.set_target("4");
+        assert_eq!(first_number(&f), 3484.8);
+        let v = f.view();
+        assert!(v.summary.contains("2인크 → 4인크"), "{}", v.summary);
+        let steps = v.step_texts().join(" ");
+        assert!(
+            steps.contains("2회 → 3회") && steps.contains("3회 → 4회"),
+            "{steps}"
+        );
+        f.set_target("20");
+        let text = format!("{:?}", f.view());
+        assert!(!text.contains("NaN") && !text.contains("inf"), "{text}");
+    }
+
+    /// 기존 `checkCalculatorDom`: 초기 축복치 100%면 1회, 두 번째 성공은 축복치 0부터라 2.0회가 아니다
+    #[test]
+    fn enchant_initial_blessing_view() {
+        let mut f = EnchantForm::default();
+        f.set_blessing("100");
+        f.set_target("1");
+        assert_eq!(f.view().metrics[0].1[0], "1.0회");
+        f.set_target("2");
+        let all = f.view().metric_texts().join(" ");
+        assert!(!all.contains("2회 성공 시: 약 2.0회"), "{all}");
+    }
+
     /// 기존 `check-audit-regressions.ts` 계산기 경계 사례
     #[test]
     fn audit_boundary_cases() {
