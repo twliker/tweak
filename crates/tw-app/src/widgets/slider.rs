@@ -3,6 +3,7 @@
 //! 끄는 동안의 값은 막대가 들고 있다가 손을 놓으면 한 번만 알린다. 저장이 끄는 내내 일어나지
 //! 않는다.
 
+use crate::widgets::KeyClick as _;
 use std::rc::Rc;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -86,7 +87,8 @@ impl RenderOnce for RangeBar {
             |_, cx| RangeState {
                 draft: None,
                 bounds: Bounds::default(),
-                focus: cx.focus_handle(),
+                // 기존 `<input type=range>`처럼 Tab으로 옮겨 와 방향키로 움직인다
+                focus: cx.focus_handle().tab_stop(true),
             },
         );
         let (min, max, step) = (self.min, self.max, self.step);
@@ -119,6 +121,7 @@ impl RenderOnce for RangeBar {
             .when(!self.disabled, |d| {
                 d.cursor_pointer()
                     .track_focus(&focus)
+                    .focus_ring()
                     .on_mouse_down(MouseButton::Left, move |e, _, cx| {
                         down.update(cx, |s, cx| {
                             s.draft = Some(at(e.position.x, s.bounds));
@@ -286,5 +289,34 @@ mod tests {
         .unwrap();
         cx.run_until_parked();
         view.read_with(cx, |v, _| assert_eq!((v.0, v.1), (100., 1)));
+    }
+
+    /// 기존 `<input type=range>`처럼 Tab으로 옮겨 와 방향키로 한 칸씩 움직인다.
+    #[gpui_kit::test]
+    fn tab_reaches_the_bar_and_arrows_move_it(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::focus_keys::init(cx);
+        });
+        let (h, view) = cx.update(|cx| {
+            let mut view = None;
+            let (h, _) = gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
+                let v = cx.new(|_| Sample(20., 0));
+                view = Some(v.clone());
+                v
+            })
+            .unwrap();
+            (h, view.unwrap())
+        });
+        cx.update_window(h, |_, window, cx| {
+            window.render_frame(cx);
+            for key in ["tab", "right", "right"] {
+                window.dispatch_keystroke(gpui_kit::Keystroke::parse(key).unwrap(), cx);
+                window.render_frame(cx);
+            }
+        })
+        .unwrap();
+        cx.run_until_parked();
+        view.read_with(cx, |v, _| assert_eq!(v.0, 30.));
     }
 }

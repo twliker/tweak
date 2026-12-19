@@ -14,6 +14,7 @@ mod options;
 #[cfg(test)]
 mod tests;
 
+use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -104,7 +105,8 @@ impl XpDetailView {
             tab: Tab::Measure,
             scroll: ScrollHandle::new(),
             flash: Flash::default(),
-            tabs_focus: cx.focus_handle(),
+            // 기존 선택된 탭의 `tabIndex = 0`: Tab으로 탭 줄에 오고 ←/→로 옮긴다
+            tabs_focus: cx.focus_handle().tab_stop(true),
             _subscriptions: subscriptions,
         }
     }
@@ -252,12 +254,14 @@ impl XpDetailView {
             .text_color(rgb(tw::SLATE_100))
             .child(
                 div()
+                    .id("xp-tabs")
                     .flex()
                     .flex_none()
                     .gap(px(8.))
                     .px(px(16.))
                     .pt(px(12.))
                     .track_focus(&self.tabs_focus)
+                    .focus_ring()
                     .on_key_down(cx.listener(|v, e: &KeyDownEvent, _, cx| {
                         let k = &e.keystroke;
                         if k.modifiers.modified() {
@@ -304,6 +308,7 @@ impl XpDetailView {
                     header_button("overlay-settings", "layers", 16., tw::BLUE_400),
                     "게임 오버레이 위치 및 표시 설정으로 이동",
                 )
+                .key_click()
                 .on_click(|_, _, cx| options::open_overlay_settings(cx)),
             )
             .action(
@@ -316,6 +321,7 @@ impl XpDetailView {
                         "게임 화면에 HUD 표시"
                     },
                 )
+                .key_click()
                 .on_click(cx.listener(|v, _, _, cx| v.toggle_widget(cx)))
                 .test_support(),
             );

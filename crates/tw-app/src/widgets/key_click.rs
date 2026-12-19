@@ -374,7 +374,12 @@ mod tests {
     /// 예외: 고르기 칸(스스로 키를 다룬다), gpui-kit 단추(자체 초점), 개발 확인 화면.
     #[test]
     fn every_click_target_is_keyboard_reachable() {
-        const ALLOWED: &[(&str, usize)] = &[("widgets/select.rs", 2), ("features/lab.rs", 1)];
+        // 경험치 HUD 탭 단추는 기존처럼 탭 줄 하나가 Tab 자리이고 ←/→로 옮긴다.
+        const ALLOWED: &[(&str, usize)] = &[
+            ("widgets/select.rs", 2),
+            ("features/lab.rs", 1),
+            ("features/xp_detail/mod.rs", 1),
+        ];
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut stack = vec![root.clone()];
         let mut missing = Vec::new();
@@ -402,7 +407,7 @@ mod tests {
                 let text = std::fs::read_to_string(&path)
                     .unwrap()
                     .replace("\r\n", "\n");
-                let code = text.split("#[cfg(test)]\nmod tests").next().unwrap_or("");
+                let code = text.split("#[cfg(test)]\nmod tests {").next().unwrap_or("");
                 let mut bare = 0;
                 for (at, _) in code.match_indices(".on_click(") {
                     seen += 1;

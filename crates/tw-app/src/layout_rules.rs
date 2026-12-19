@@ -28,7 +28,7 @@ fn sources() -> Vec<(String, String)> {
                 .unwrap()
                 .replace("\r\n", "\n");
             let code = text
-                .split("#[cfg(test)]\nmod tests")
+                .split("#[cfg(test)]\nmod tests {")
                 .next()
                 .unwrap_or("")
                 .to_string();
