@@ -41,6 +41,7 @@ const FIXED: Table = &[
     ("FINAL_BATTLE_CLEAR", "weekly-final-battle"),
     ("JOY_CLEAR", "daily-joy"),
     ("SORROW_CLEAR", "daily-sorrow"),
+    ("JOY_AFTERIMAGE_CLEAR", "daily-joy-afterimage"),
 ];
 const COUNTED: Table = &[
     ("RELIC_SANCTUARY_CLEAR", "weekly-ancient-relic"),

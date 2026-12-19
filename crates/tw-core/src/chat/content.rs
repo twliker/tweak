@@ -338,6 +338,12 @@ pub fn content_rules(ctx: &LineContext<'_>, emit: &mut dyn FnMut(ContentEvent)) 
         ev("COLORLESS_LAND_CLEAR", vec![]);
     }
     let system_line = !is_player_chat_line(ctx.raw);
+    // 환희의 잔상: 보상 상자를 얻은 줄. 아이템 획득 줄은 내 대화 색으로 찍히기도 해서 색 대신
+    // 줄이 상자 이름으로 시작하는지로 본다 (다른 사람이 채팅으로 적으면 "이름 : "이 앞에 붙는다).
+    if msg.starts_with("[환희의 레이티아 보상 상자] 아이템을") && msg.contains("획득")
+    {
+        ev("JOY_AFTERIMAGE_CLEAR", vec![]);
+    }
     if system_line && msg == "숨겨진 구역으로 이동할 수 있는 포탈이 맵 중앙에 생성되었습니다."
     {
         ev("ARCHITECT_MINE_CLEAR", vec![]);

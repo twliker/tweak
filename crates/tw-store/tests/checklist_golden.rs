@@ -157,6 +157,9 @@ fn opt_f(v: &Value) -> Option<f64> {
     v.as_f64()
 }
 
+/// TWeak에서 더한 기본 숙제 ID
+const TWEAK_ONLY: [&str; 1] = ["daily-joy-afterimage"];
+
 #[test]
 fn checklist_matches_typescript() {
     let golden: Value =
@@ -165,7 +168,11 @@ fn checklist_matches_typescript() {
         env!("CARGO_MANIFEST_DIR"),
         "/../../assets/data"
     )))
-    .unwrap();
+    .unwrap()
+    .into_iter()
+    // 기존 앱에 없고 TWeak에서 더한 항목은 기존 결과와 비교할 수 없어 뺀다.
+    .filter(|d| !TWEAK_ONLY.contains(&d["id"].as_str().unwrap_or("")))
+    .collect::<Vec<_>>();
     let legacy = &golden["legacy"];
     let mut checklist = Checklist::new(ChecklistState {
         items: legacy["contentsCheckerItems"].as_array().unwrap().clone(),

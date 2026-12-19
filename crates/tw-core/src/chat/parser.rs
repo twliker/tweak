@@ -397,6 +397,37 @@ mod tests {
         assert_eq!(e[0].date, "2026-04-22");
     }
 
+    fn content_names(events: &[ChatEvent]) -> Vec<&'static str> {
+        events
+            .iter()
+            .filter_map(|e| match &e.kind {
+                ChatEventKind::Content(c) => Some(c.name),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn joy_afterimage_box_counts_only_when_line_starts_with_box() {
+        let mut p = ChatParser::new("2026-11-29");
+        let box_line = "[환희의 레이티아 보상 상자] 아이템을 1개 획득하였습니다.";
+        for color in ["#ff64ff", "#c8ffc8"] {
+            let e = p.parse_line(&line(color, box_line));
+            assert_eq!(content_names(&e), vec!["JOY_AFTERIMAGE_CLEAR"], "{color}");
+        }
+        let e = p.parse_line(&line("#ffffff", &format!("누구 : {box_line}")));
+        assert!(content_names(&e).is_empty());
+        // 추종하는 환희 보상 줄은 따로 센다.
+        let e = p.parse_line(&line(
+            "#ff64ff",
+            "레이티아 퇴치 보상으로 레이티아 보상 상자를 획득했습니다.",
+        ));
+        assert!(!content_names(&e).contains(&"JOY_AFTERIMAGE_CLEAR"));
+        assert!(crate::homework_events::is_homework_event(
+            "JOY_AFTERIMAGE_CLEAR"
+        ));
+    }
+
     #[test]
     fn item_line_emits_reward_then_items_and_stops() {
         let mut p = ChatParser::new("2026-11-29");

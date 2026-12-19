@@ -706,5 +706,15 @@
     "resetRule": { "type": "daily", "hour": 0 },
     "maxCount": 1,
     "auto": true
+  },
+  {
+    "id": "daily-joy-afterimage",
+    "name": "환희의 잔상",
+    "category": "보스",
+    "isVisible": true,
+    "isCustom": false,
+    "resetRule": { "type": "daily", "hour": 0 },
+    "maxCount": 1,
+    "auto": true
   }
 ]
