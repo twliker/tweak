@@ -168,8 +168,13 @@ impl ExitView {
         let saved = DeviceSettings::get(cx, MESSAGE_KEY);
         self.message = game_exit::message(saved.as_ref().and_then(|v| v.as_str()));
         self.contents = contents(cx);
-        self.selected = game_exit::pick(&self.contents, self.selected.as_deref())
-            .map(|i| self.contents.profiles[i].id.clone());
+        let pick = game_exit::pick(&self.contents, self.selected.as_deref());
+        self.selected = pick.map(|i| self.contents.profiles[i].id.clone());
+        // 고른 탭이 탭 줄 안에 보이게 한다 (기존 `selectProfile` → `scrollIntoView({inline:'nearest'})`:
+        // 마지막에 쓴 탭이 뒤쪽이어도 처음부터 보인다).
+        if let Some(i) = pick {
+            self.tabs_scroll.scroll_to_item(i);
+        }
         cx.notify();
     }
 
@@ -593,6 +598,63 @@ mod tests {
                 unavailable: false,
             }
         }
+    }
+
+    /// 프로필이 많아도 마지막에 쓴 탭이 처음부터 보인다 (기존 `check-game-exit-reminder`
+    /// "마지막 사용 탭이 처음부터 보임": `scrollIntoView`).
+    struct Many;
+    impl ExitSource for Many {
+        fn contents(&self, _: &mut App) -> ExitContents {
+            ExitContents {
+                profiles: (0..20)
+                    .map(|i| ExitProfile {
+                        id: format!("p{i}"),
+                        name: format!("{}{i}", "이름이 아주 긴 프로필 ".repeat(3)),
+                        server: Some(7),
+                        tasks: Vec::new(),
+                    })
+                    .collect(),
+                active: Some("p19".into()),
+                unavailable: false,
+            }
+        }
+    }
+
+    #[gpui_kit::test]
+    fn last_used_tab_is_scrolled_into_view(cx: &mut TestAppContext) {
+        let dir = std::env::temp_dir().join(format!("tw-game-exit-many-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::recording::init_without_engine(cx);
+            DeviceSettings::init(&dir, cx);
+            WindowRegistry::init(cx);
+            let mut registry = crate::feature::FeatureRegistry::default();
+            registry.register(super::GameExitReminder);
+            cx.set_global(registry);
+            cx.set_global(ExitSourceHandle(Rc::new(Many)));
+            DeviceSettings::set(cx, super::ENABLED_KEY, Some(json!(true))).unwrap();
+            super::show(cx);
+        });
+        let handle = cx.update(|cx| cx.windows().into_iter().last()).unwrap();
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            window.render_frame(cx);
+            let width = window.viewport_size().width;
+            let first = window.find(("exit-tab", 0usize)).bounds();
+            let tab = window.find(("exit-tab", 19usize)).bounds();
+            assert!(
+                first.left() < gpui_kit::px(0.),
+                "앞 탭이 밀려나야 한다: {first:?}"
+            );
+            assert!(
+                tab.left() >= gpui_kit::px(0.) && tab.right() <= width,
+                "{width:?} {tab:?}"
+            );
+        })
+        .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[gpui_kit::test]
