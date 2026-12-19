@@ -1971,6 +1971,79 @@ pub fn needs_write_back(shown: &str, value: &str) -> bool {
 mod tests {
     use super::*;
 
+    fn enchant(initial: f64, gain: Option<f64>) -> EnchantOptions {
+        EnchantOptions {
+            stat: EnchantStat::Stab,
+            fixed_gain: None,
+            base_rate: 0.1,
+            blessing_gain: gain,
+            scrolls: 0.0,
+            initial_blessing: initial,
+            currency: Currency::Seed,
+            fee: 0.0,
+            scroll_price: 0.0,
+            enhance_price: 0.0,
+        }
+    }
+
+    fn incrypt(kind: IncryptType, current: f64, scroll_price: f64) -> IncryptOptions {
+        IncryptOptions {
+            kind,
+            current,
+            protect: 0.0,
+            currency: Currency::Seed,
+            fee: 0.0,
+            scroll_price,
+            protect_price: 0.0,
+            equip_price: 0.0,
+        }
+    }
+
+    /// 기존 `check-audit-regressions.ts` 계산기 경계 사례
+    #[test]
+    fn audit_boundary_cases() {
+        let full = enchant(1.0, None);
+        assert_eq!(enchant_expectation(&full, 1.0).attempts_per_success, 1.0);
+        let fresh = enchant_expectation(&enchant(0.0, None), 1.0).attempts_per_success;
+        let two = enchant_expectation(&full, 2.0).attempts_per_success;
+        assert!((two * 2.0 - (1.0 + fresh)).abs() < 1e-10);
+        assert_eq!(
+            enchant_expectation(&enchant(1.0, Some(0.0)), 1.0).attempts_per_success,
+            1.0
+        );
+
+        let vianu = incrypt_expectation(&incrypt(IncryptType::Vianu, 0.0, 10.0), 2.0);
+        let expected = 1.0 / 0.0007 + 1.0 / 0.00065;
+        assert!((vianu.scroll_count - expected).abs() < 1e-8);
+        assert!((vianu.item - expected * 10.0).abs() < 1e-7);
+        let later = incrypt_expectation(&incrypt(IncryptType::Vianu, 12.0, 0.0), 2.0);
+        assert_eq!(later.scroll_count, 20_000.0);
+
+        let o = incrypt(IncryptType::Vianu, 0.0, 0.0);
+        assert_eq!(
+            incrypt_expectation(&o, 1e20).scroll_count,
+            incrypt_expectation(&o, 20.0).scroll_count
+        );
+        for (input, target) in [
+            (0.0, 1.0),
+            (-5.0, 1.0),
+            (1.9, 1.0),
+            (20.0, 20.0),
+            (21.0, 20.0),
+            (1e20, 20.0),
+            (f64::NAN, 1.0),
+            (f64::INFINITY, 1.0),
+            (f64::NEG_INFINITY, 1.0),
+        ] {
+            assert_eq!(normalize_incrypt_target(input), target, "{input}");
+            let eta = incrypt(IncryptType::Eta, 0.0, 0.0);
+            assert_eq!(
+                incrypt_expectation(&eta, input),
+                incrypt_expectation(&eta, target)
+            );
+        }
+    }
+
     #[test]
     fn write_back_rules() {
         assert!(!needs_write_back("1.", ""));
