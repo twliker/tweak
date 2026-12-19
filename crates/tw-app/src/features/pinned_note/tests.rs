@@ -332,6 +332,76 @@ fn game_hud_follows_settings(cx: &mut TestAppContext) {
     assert!(!is_open(cx, HUD_ID));
 }
 
+/// 편집 때 내려 둔 본문 자리는 편집을 마쳐도 남고, 글이 바뀌면 맨 위로 돌아간다
+/// (기존 `overflow:hidden`은 scrollTop을 남기고, 새 글은 `text.scrollTop = 0`).
+#[gpui_kit::test]
+fn hud_keeps_scroll_until_text_changes(cx: &mut TestAppContext) {
+    use gpui_kit::{ParentElement as _, Render, Styled as _, px};
+    struct Note {
+        text: String,
+        scroll: super::hud::NoteScroll,
+    }
+    impl Render for Note {
+        fn render(
+            &mut self,
+            _: &mut gpui_kit::Window,
+            _: &mut gpui_kit::Context<Self>,
+        ) -> impl gpui_kit::IntoElement {
+            self.scroll.follow(&self.text);
+            let style = super::Style {
+                enabled: true,
+                font: 14,
+                color: "#ffffff".into(),
+                background: true,
+            };
+            gpui_kit::div().size_full().child(super::hud::card(
+                &self.text,
+                &style,
+                Some(200.),
+                false,
+                &self.scroll.handle,
+            ))
+        }
+    }
+    cx.update(gpui_kit::init);
+    let long: String = (0..40).map(|i| format!("줄 {i}\n")).collect();
+    let note = long.clone();
+    let h = cx.update(|cx| {
+        cx.open_window(Default::default(), |_, cx| {
+            cx.new(|_| Note {
+                text: note,
+                scroll: Default::default(),
+            })
+        })
+        .unwrap()
+    });
+    let gap = |cx: &mut TestAppContext| {
+        cx.update_window(h.into(), |_, window, cx| {
+            window.render_frame(cx);
+            // 본문 칸은 제목 줄 아래 8px에서 시작한다
+            let heading = window.find("note-heading").bounds();
+            let text = window.find("note-text").bounds();
+            f32::from(heading.bottom() + px(8.) - text.top())
+        })
+        .unwrap()
+    };
+    assert_eq!(gap(cx), 0.);
+    h.update(cx, |v, _, _| {
+        v.scroll
+            .handle
+            .set_offset(gpui_kit::point(px(0.), px(-60.)))
+    })
+    .unwrap();
+    // 편집 중이 아니어도(넘침 숨김) 내려 둔 자리를 그린다
+    assert_eq!(gap(cx), 60.);
+    h.update(cx, |v, _, cx| {
+        v.text = format!("{long}새 줄");
+        cx.notify();
+    })
+    .unwrap();
+    assert_eq!(gap(cx), 0.);
+}
+
 /// 프로필 선택을 기다리는 동안 적던 메모를 지키고, 다른 프로필로 바꿀 때 먼저 저장한다.
 #[gpui_kit::test]
 fn keeps_draft_until_the_profile_is_switched(cx: &mut TestAppContext) {

@@ -50,7 +50,26 @@ impl Feature for PinnedNoteHud {
 }
 
 pub struct PinnedNoteHudView {
+    scroll: NoteScroll,
     _observe: Vec<Subscription>,
+}
+
+/// 본문 스크롤. 편집을 마쳐도 내려 둔 자리를 지키고(기존 CSS `overflow:hidden`은 scrollTop을 남긴다),
+/// 글이 바뀌면 맨 위로 돌린다 (기존 `text.scrollTop = 0`).
+#[derive(Default)]
+pub struct NoteScroll {
+    pub handle: ScrollHandle,
+    shown: String,
+}
+
+impl NoteScroll {
+    /// 그릴 글을 알린다. 바뀌었으면 맨 위로 돌린다.
+    pub fn follow(&mut self, text: &str) {
+        if text.trim() != self.shown {
+            self.shown = text.trim().to_string();
+            self.handle.set_offset(point(px(0.), px(0.)));
+        }
+    }
 }
 
 impl PinnedNoteHudView {
@@ -58,6 +77,7 @@ impl PinnedNoteHudView {
         let model = RecordingModel::global(cx);
         let board = crate::hud_edit::HudBoard::global(cx);
         Self {
+            scroll: NoteScroll::default(),
             _observe: vec![
                 cx.observe(&model, |_, _, cx| cx.notify()),
                 cx.observe(&board, |_, _, cx| cx.notify()),
@@ -68,7 +88,13 @@ impl PinnedNoteHudView {
 }
 
 /// 메모 판 (편집 창 미리보기도 같은 모양을 쓴다)
-pub fn card(text: &str, style: &Style, max_height: Option<f32>, editing: bool) -> Stateful<Div> {
+pub fn card(
+    text: &str,
+    style: &Style,
+    max_height: Option<f32>,
+    editing: bool,
+    scroll: &ScrollHandle,
+) -> Stateful<Div> {
     let body = div()
         .id("note-text")
         .min_h_0()
@@ -129,6 +155,7 @@ pub fn card(text: &str, style: &Style, max_height: Option<f32>, editing: bool) -
         .child(
             div()
                 .id("note-body")
+                .track_scroll(scroll)
                 .flex_1()
                 .min_h_0()
                 .map(|d| {
@@ -146,6 +173,7 @@ pub fn card(text: &str, style: &Style, max_height: Option<f32>, editing: bool) -
 impl Render for PinnedNoteHudView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let text = RecordingModel::global(cx).read(cx).pinned_note.clone();
+        self.scroll.follow(&text);
         let style = Style::read(cx);
         div()
             .id("pinned-note-hud")
@@ -160,6 +188,7 @@ impl Render for PinnedNoteHudView {
                     &style,
                     Some(HUD_HEIGHT),
                     crate::hud_edit::editing(cx),
+                    &self.scroll.handle,
                 ),
             ))
             .test_support()

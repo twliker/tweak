@@ -503,6 +503,7 @@ impl SettingsView {
                 }
             }));
         }
+        let scroll = ScrollHandle::new();
         let mut view = Self {
             focus: cx.focus_handle(),
             place: pages::first(),
@@ -520,7 +521,7 @@ impl SettingsView {
             file_task: None,
             data_dir: crate::import_host::host(cx).map(|h| h.data_dir()),
             logo_clicks: Default::default(),
-            scroll: ScrollHandle::new(),
+            scroll: scroll.clone(),
             flash: Default::default(),
             flash_section: None,
             pending_scroll: None,
@@ -539,7 +540,7 @@ impl SettingsView {
             today,
             quest_position,
             collapsed: Default::default(),
-            slots: cx.new(|cx| quick_slots::QuickSlotsEditor::new(window, cx)),
+            slots: cx.new(|cx| quick_slots::QuickSlotsEditor::new(scroll, window, cx)),
             search,
             search_cursor: None,
             search_scroll: ScrollHandle::new(),

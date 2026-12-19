@@ -32,6 +32,8 @@ pub struct QuickSlotsEditor {
     /// 아이콘을 고르는 중인 칸
     picking: Option<usize>,
     pub(super) icon_query: Entity<InputState>,
+    /// 설정 본문 스크롤 (슬롯을 더하면 맨 아래로, 기존 `addNewSlot`의 `scrollTo(scrollHeight)`)
+    page: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -73,7 +75,7 @@ fn icon_names(query: &str) -> Vec<String> {
 }
 
 impl QuickSlotsEditor {
-    pub fn new(window: &mut Window, cx: &mut Cx) -> Self {
+    pub fn new(page: ScrollHandle, window: &mut Window, cx: &mut Cx) -> Self {
         let icon_query = cx.new(|cx| InputState::new(window, cx).placeholder("아이콘 검색..."));
         let subscriptions = vec![cx.subscribe(&icon_query, |_, _, e: &InputEvent, cx| {
             if matches!(e, InputEvent::Change) {
@@ -86,6 +88,7 @@ impl QuickSlotsEditor {
             saved,
             picking: None,
             icon_query,
+            page,
             _subscriptions: subscriptions,
         }
     }
@@ -145,6 +148,7 @@ impl QuickSlotsEditor {
             ..Default::default()
         };
         self.rows.push(Self::row(&slot, window, cx));
+        self.page.scroll_to_bottom();
         cx.notify();
     }
 
@@ -166,6 +170,11 @@ impl QuickSlotsEditor {
             self.rows.insert(to, row);
             cx.notify();
         }
+    }
+
+    #[cfg(test)]
+    pub fn len(&self) -> usize {
+        self.rows.len()
     }
 
     #[cfg(test)]

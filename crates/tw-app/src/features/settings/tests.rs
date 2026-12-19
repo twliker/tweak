@@ -2038,6 +2038,38 @@ fn menus_hide_from_the_launcher(cx: &mut TestAppContext) {
     assert_eq!(device(cx)["hiddenMenuIds"], json!([]));
 }
 
+/// 슬롯을 더하면 새 칸이 보이게 맨 아래로 내린다 (기존 `addNewSlot`).
+#[gpui_kit::test]
+fn adding_a_slot_scrolls_to_it(cx: &mut TestAppContext) {
+    let _s = setup(cx, "slot-scroll");
+    let (handle, view) = open(cx);
+    click(cx, handle, &["group-windows", "page-slots"]);
+    for _ in 0..12 {
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            window.click("slot-add", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            // 다음 누르기를 위해 위로 돌려 둔다 (단추는 맨 위에 있다)
+            let area = view.read(cx).scroll.bounds();
+            let n = view.read(cx).slots.read(cx).len();
+            let last = window.find(("slot-card", n - 1)).bounds();
+            assert!(
+                last.top() >= area.top() && last.bottom() <= area.bottom() + px(1.),
+                "{area:?} {last:?}"
+            );
+            view.read(cx)
+                .scroll
+                .set_offset(gpui_kit::point(px(0.), px(0.)));
+            window.render_frame(cx);
+        })
+        .unwrap();
+    }
+}
+
 /// 퀵슬롯을 더하고 옮기고 지운 것은 "저장 및 적용"을 눌러야 저장한다.
 #[gpui_kit::test]
 fn quick_slots_are_edited_and_saved_together(cx: &mut TestAppContext) {

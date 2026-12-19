@@ -444,6 +444,102 @@ fn adds_edits_and_removes_custom_items(cx: &mut TestAppContext) {
     .unwrap();
 }
 
+/// 새로 넣은 숙제로 표를 옮겨 가운데에 보이고 잠깐 빛낸다 (기존 `revealProfileChecklistItem`).
+#[gpui_kit::test]
+fn added_item_is_scrolled_into_the_middle(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    for i in 0..60 {
+        fake.items
+            .borrow_mut()
+            .push(daily(&format!("x{i}"), &format!("숙제{i}"), "던전"));
+    }
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("btn-edit", cx);
+        window.render_frame(cx);
+        view.update(cx, |v, cx| {
+            v.name
+                .update(cx, |s, cx| s.set_value("맨 끝 숙제", window, cx));
+        });
+        pick(window, "type-weekly", cx);
+        window.render_frame(cx);
+        window.click("add-submit", cx);
+        window.render_frame(cx);
+        window.render_frame(cx);
+        let id = fake.items.borrow().last().unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let area = window.find("matrix").bounds();
+        let row = window
+            .find(gpui_kit::SharedString::from(format!("row-{id}")))
+            .bounds();
+        assert!(
+            row.top() >= area.top() && row.bottom() <= area.bottom(),
+            "{area:?} {row:?}"
+        );
+        // 가운데 근처 (위아래 남는 높이가 거의 같다). 맨 끝 줄이면 끝까지 내린 데서 멈춘다.
+        let above = f32::from(row.top() - area.top());
+        let below = f32::from(area.bottom() - row.bottom());
+        let scroll = view.read(cx).matrix_scroll.clone();
+        let at_end = scroll.offset().y <= -scroll.max_offset().y + gpui_kit::px(1.);
+        assert!(at_end || (above - below).abs() < 60., "{above} {below}");
+        assert!(scroll.offset().y < gpui_kit::px(0.));
+        assert_eq!(
+            view.read(cx).flash.as_ref().map(|(i, _)| i.as_str()),
+            Some(id.as_str())
+        );
+        assert!(view.read(cx).reveal_row.borrow().is_none());
+    })
+    .unwrap();
+}
+
+/// 목록 가운데 숙제는 표 가운데로 온다.
+#[gpui_kit::test]
+fn added_middle_item_is_centred(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    for i in 0..60 {
+        fake.items
+            .borrow_mut()
+            .push(daily(&format!("x{i}"), &format!("숙제{i}"), "던전"));
+        fake.items
+            .borrow_mut()
+            .push(json!({"id": format!("y{i}"), "name": format!("주간{i}"),
+            "category": "보스", "resetRule": {"type": "weekly", "hour": 6, "dayOfWeek": 1}}));
+    }
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("btn-edit", cx);
+        window.render_frame(cx);
+        view.update(cx, |v, cx| {
+            v.name
+                .update(cx, |s, cx| s.set_value("가운데 숙제", window, cx));
+            v.category
+                .update(cx, |s, cx| s.set_value("던전", window, cx));
+        });
+        window.click("add-submit", cx);
+        window.render_frame(cx);
+        window.render_frame(cx);
+        let id = fake.items.borrow().last().unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let area = window.find("matrix").bounds();
+        let row = window
+            .find(gpui_kit::SharedString::from(format!("row-{id}")))
+            .bounds();
+        let above = f32::from(row.top() - area.top());
+        let below = f32::from(area.bottom() - row.bottom());
+        assert!(
+            above > 0. && below > 0. && (above - below).abs() < 2.,
+            "{above} {below}"
+        );
+    })
+    .unwrap();
+}
+
 #[gpui_kit::test]
 fn reloads_on_new_records_and_without_profile(cx: &mut TestAppContext) {
     let fake = setup(cx);

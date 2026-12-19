@@ -435,6 +435,7 @@ pub fn render(
 
     let mut body = div()
         .id("matrix")
+        .track_scroll(&view.matrix_scroll)
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
@@ -693,6 +694,34 @@ fn section_rows(
     body
 }
 
+/// 줄 크기를 재서 표 가운데로 옮긴다 (기존 `revealProfileChecklistItem`: 위 맞춤 뒤 남는 높이의 절반만큼 내림).
+fn reveal_marker(
+    handle: ScrollHandle,
+    pending: std::rc::Rc<std::cell::RefCell<Option<String>>>,
+) -> impl IntoElement {
+    canvas(
+        move |row, window, _| {
+            if pending.borrow_mut().take().is_none() {
+                return;
+            }
+            let area = handle.bounds();
+            let offset = handle.offset();
+            let content_top = f32::from(row.top() - area.top() - offset.y);
+            let scroll = tw_core::docs::center_scroll(
+                content_top,
+                f32::from(row.size.height),
+                f32::from(area.size.height),
+                f32::from(handle.max_offset().y),
+            );
+            handle.set_offset(point(offset.x, px(-scroll)));
+            window.refresh();
+        },
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+}
+
 fn item_row(
     view: &ChecklistView,
     item: &ItemView,
@@ -821,8 +850,15 @@ fn item_row(
                     );
         }
     }
+    let reveal = view.reveal_row.borrow().as_deref() == Some(item.id.as_str());
+    let flash = view
+        .flash
+        .as_ref()
+        .filter(|(id, _)| *id == item.id)
+        .map(|(_, turn)| *turn);
     let row = div()
         .id(SharedString::from(format!("row-{}", item.id)))
+        .relative()
         .flex()
         .flex_none()
         .min_h(px(51.))
@@ -851,7 +887,21 @@ fn item_row(
                 .items_center()
                 .justify_center()
                 .child(check_cell(view, item, cx)),
-        );
+        )
+        .when_some(flash, |d, turn| {
+            // 기존 `row.animate`: 보라(167,139,250) .45 → 0, 2초
+            d.child(div().absolute().inset_0().with_animation(
+                (SharedString::from(format!("flash-{}", item.id)), turn),
+                Animation::new(std::time::Duration::from_millis(2000)),
+                |el, t| el.bg(alpha(tw::VIOLET_400, 0.45 * (1. - t))),
+            ))
+        })
+        .when(reveal, |d| {
+            d.child(reveal_marker(
+                view.matrix_scroll.clone(),
+                view.reveal_row.clone(),
+            ))
+        });
     match group {
         Some(group) => {
             let (view, target) = (cx.entity(), item.id.clone());

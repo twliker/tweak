@@ -162,3 +162,6 @@
 | 게임 종료 안내 탭 줄 처음 위치 | — | ✅ 고침 | 기존 `selectProfile`은 고른 탭을 `scrollIntoView`해서 프로필이 많아도 마지막에 쓴 탭이 처음부터 보였다(`check-game-exit-reminder` "마지막 사용 탭이 처음부터 보임"). TWeak는 눌러 고를 때만 탭 줄을 옮겨 처음 열 때 뒤쪽 탭이 가려졌다. 열거나 새로 읽을 때도 고른 탭이 보이게 함 |
 | 집중 대화 자동 완성 방향키 | — | ✅ 고침 | 기존 `focusedChatRenderer`는 방향키로 고른 줄을 `scrollIntoView({block:'nearest'})`로 보였다. TWeak 목록(최대 180px, 개수 제한 없음)은 고른 줄이 아래로 넘어가도 따라가지 않았다. 목록 스크롤을 추적해 고른 줄로 옮김 |
 | 프로필 순서 바꾼 줄 보이기 | — | ✅ 고침 | 기존 `reorder` 성공 뒤 옮긴 줄을 `scrollIntoView({block:'nearest'})`. TWeak는 ↓를 계속 누르면 줄이 화면 밖으로 나갔다. 방향키·끌어 놓기로 옮긴 뒤 화면을 필요한 만큼만 움직임 (`tw_core::docs::nearest_scroll`) |
+| 숙제 추가 뒤 줄로 이동·빛내기 | — | ✅ 고침 | 기존 `revealProfileChecklistItem`은 묶음을 편 뒤 표를 새 줄이 가운데 오게 옮기고 보라(167,139,250) .45→0 2초 빛냈다. TWeak는 묶음만 폈다. 줄을 재서 가운데로(끝이면 끝까지) 옮기고 같은 빛내기를 더함 |
+| 퀵슬롯 추가 뒤 맨 아래로 | — | ✅ 고침 | 기존 `addNewSlot`은 설정 본문을 `scrollHeight`로 내렸다. TWeak는 단추(맨 위)만 보인 채 새 칸이 화면 밖에 생겼다. 본문 스크롤을 맨 아래로 |
+| 고정 메모 HUD 스크롤 자리 | — | ✅ 고침 | 기존은 HUD 위치 설정에서 내려 둔 본문 자리가 편집을 마쳐도 남고(`overflow:hidden`도 scrollTop 유지, 안내 "HUD 위치 설정에서 스크롤") 글이 바뀌면 맨 위로 돌렸다. TWeak는 편집을 마치면 GPUI가 넘침 숨김에서 스크롤을 버려 맨 위로 돌아갔다. 스크롤 손잡이로 자리를 지키고 글이 바뀔 때만 맨 위로 (`NoteScroll`) |

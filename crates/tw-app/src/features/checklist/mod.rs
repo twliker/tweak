@@ -107,6 +107,12 @@ pub struct ChecklistView {
     pub query: Entity<InputState>,
     pub collapsed_sections: HashSet<SectionKind>,
     pub collapsed_categories: HashSet<String>,
+    /// 숙제 표 스크롤
+    pub matrix_scroll: ScrollHandle,
+    /// 다음 그리기에서 표 가운데로 옮길 숙제 (기존 `revealProfileChecklistItem`의 `scrollTo`)
+    pub reveal_row: Rc<std::cell::RefCell<Option<String>>>,
+    /// 잠깐 보라로 빛낼 숙제와 그 차례 (기존 `row.animate` 2초)
+    pub flash: Option<(String, usize)>,
     /// 프로필 줄 저장 상태 (문구, 성공)
     pub status: Option<(String, bool)>,
     /// 실패해서 다시 확인할 수 있는 변경
@@ -198,6 +204,9 @@ impl ChecklistView {
             query,
             collapsed_sections: HashSet::new(),
             collapsed_categories: HashSet::new(),
+            matrix_scroll: ScrollHandle::new(),
+            reveal_row: Rc::default(),
+            flash: None,
             status: None,
             failed: None,
             name: input("숙제 이름", "", window, cx),
@@ -739,6 +748,9 @@ impl ChecklistView {
         };
         self.collapsed_categories
             .remove(&format!("{}-{category}", kind.title()));
+        *self.reveal_row.borrow_mut() = Some(item.id.clone());
+        let turn = self.flash.as_ref().map_or(0, |(_, n)| n + 1);
+        self.flash = Some((item.id, turn));
     }
 
     pub fn toggle_section(&mut self, kind: SectionKind) {
