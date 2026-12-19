@@ -970,6 +970,71 @@ fn app_behavior_options_and_quick_search(cx: &mut TestAppContext) {
     }));
 }
 
+/// 검색 칸의 ↑·↓는 결과를 돌아가며 고르고 Enter는 고른 결과로, Esc는 검색만 지운다 (창은 그대로).
+#[gpui_kit::test]
+fn quick_search_keys(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    let _s = setup(cx, "search-keys");
+    let (handle, view) = open(cx);
+    let query = "알림";
+    let count = super::search::search(query).len();
+    assert!(count >= 3, "결과가 여럿이어야 한다");
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.search.update(cx, |s, cx| {
+                s.set_value(query, window, cx);
+                s.focus(window, cx);
+            });
+        });
+        window.render_frame(cx);
+    })
+    .unwrap();
+    let press = |cx: &mut TestAppContext, key: &str| {
+        cx.update_window(handle.into(), |_, window, cx| window.press(key, cx))
+            .unwrap();
+        cx.run_until_parked();
+    };
+    let cursor = |cx: &mut TestAppContext| view.read_with(cx, |v, _| v.search_cursor);
+    press(cx, "down");
+    assert_eq!(cursor(cx), Some(0));
+    press(cx, "down");
+    assert_eq!(cursor(cx), Some(1));
+    press(cx, "up");
+    press(cx, "up");
+    assert_eq!(cursor(cx), Some(count - 1), "처음에서 위로 가면 끝");
+    press(cx, "down");
+    assert_eq!(cursor(cx), Some(0), "끝에서 아래로 가면 처음");
+    press(cx, "down");
+    press(cx, "enter");
+    view.read_with(cx, |v, cx| {
+        assert_eq!(v.search.read(cx).value().to_string(), "");
+        assert_eq!(v.search_cursor, None);
+    });
+    // Esc는 검색을 지우고 창은 닫지 않는다
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.search.update(cx, |s, cx| {
+                s.set_value(query, window, cx);
+                s.focus(window, cx);
+            });
+        });
+    })
+    .unwrap();
+    press(cx, "escape");
+    assert!(
+        cx.update_window(handle.into(), |_, _, _| ()).is_ok(),
+        "창은 그대로"
+    );
+    view.read_with(cx, |v, cx| {
+        assert_eq!(v.search.read(cx).value().to_string(), "")
+    });
+    // 검색 칸 밖의 Esc는 창을 닫는다 (초점이 없어도)
+    cx.update_window(handle.into(), |_, window, cx| window.blur(cx))
+        .unwrap();
+    press(cx, "escape");
+    assert!(cx.update_window(handle.into(), |_, _, _| ()).is_err());
+}
+
 #[gpui_kit::test]
 fn unbinds_hotkeys_and_sets_exit_reminder(cx: &mut TestAppContext) {
     let s = setup(cx, "unbind");

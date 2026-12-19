@@ -47,8 +47,10 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
     let results = super::search::search(&query);
     let open = !query.trim().is_empty();
     let empty = results.is_empty();
+    let cursor = view.search_cursor;
     let list = div()
         .id("search-results")
+        .track_scroll(&view.search_scroll)
         .occlude()
         .flex()
         .flex_col()
@@ -84,6 +86,11 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.05))
                 .bg(alpha(tw::WHITE, 0.02))
+                // 기존 `.search-result-item.selected`
+                .when(cursor == Some(i), |d| {
+                    d.bg(alpha(tw::PURPLE_500, 0.15))
+                        .border_color(alpha(tw::PURPLE_500, 0.4))
+                })
                 .cursor_pointer()
                 .hover(|s| {
                     s.bg(alpha(tw::PURPLE_500, 0.15))

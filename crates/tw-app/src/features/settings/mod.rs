@@ -231,6 +231,9 @@ pub struct SettingsView {
     slots: Entity<quick_slots::QuickSlotsEditor>,
     /// 빠른 검색 칸
     pub search: Entity<InputState>,
+    /// ↑·↓로 고른 검색 결과 (기존 `_selectedSearchIndex`)
+    pub search_cursor: Option<usize>,
+    pub search_scroll: ScrollHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -382,6 +385,8 @@ impl SettingsView {
     }
 
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         crate::exit_guard::watch(ID, "환경 설정", cx);
         let current = DeviceSettings::values(cx)
             .get("chatLogPath")
@@ -428,11 +433,19 @@ impl SettingsView {
                 |this, _, e: &gpui_kit::component::input::InputEvent, window, cx| match e {
                     gpui_kit::component::input::InputEvent::PressEnter { .. } => {
                         let query = this.search.read(cx).value().to_string();
-                        if let Some(first) = search::search(&query).into_iter().next() {
-                            this.go_search(first.target, window, cx);
+                        let results = search::search(&query);
+                        let at = this
+                            .search_cursor
+                            .filter(|i| *i < results.len())
+                            .unwrap_or(0);
+                        if let Some(pick) = results.into_iter().nth(at) {
+                            this.go_search(pick.target, window, cx);
                         }
                     }
-                    gpui_kit::component::input::InputEvent::Change => cx.notify(),
+                    gpui_kit::component::input::InputEvent::Change => {
+                        this.search_cursor = None;
+                        cx.notify();
+                    }
                     _ => {}
                 },
             ),
@@ -446,6 +459,26 @@ impl SettingsView {
             cx.observe_global::<AppSettings>(|_, cx| cx.notify()),
             cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()),
         ];
+        {
+            // 검색 칸의 ↑·↓·Esc는 입력 칸이 먼저 쓰기 전에 가로챈다.
+            let view = cx.weak_entity();
+            let here = window.window_handle().window_id();
+            subscriptions.push(App::intercept_keystrokes(cx, move |e, window, cx| {
+                let key = &e.keystroke;
+                if window.window_handle().window_id() != here
+                    || key.modifiers.modified()
+                    || !matches!(key.key.as_str(), "up" | "down" | "escape")
+                {
+                    return;
+                }
+                let _ = view.update(cx, |this, cx| {
+                    let focused = this.search.read(cx).focus_handle(cx).is_focused(window);
+                    if focused && this.search_key(&key.key, window, cx) {
+                        cx.stop_propagation();
+                    }
+                });
+            }));
+        }
         if let Some(updater) = crate::updater::Updater::try_global(cx) {
             subscriptions.push(cx.observe(&updater, |_, _, cx| cx.notify()));
         }
@@ -502,6 +535,8 @@ impl SettingsView {
             collapsed: Default::default(),
             slots: cx.new(|cx| quick_slots::QuickSlotsEditor::new(window, cx)),
             search,
+            search_cursor: None,
+            search_scroll: ScrollHandle::new(),
             _subscriptions: subscriptions,
         };
         view.reload_profile(cx);
@@ -589,7 +624,35 @@ impl SettingsView {
             }
         }
         self.search.update(cx, |s, cx| s.set_value("", window, cx));
+        self.search_cursor = None;
         cx.notify();
+    }
+
+    /// 검색 칸에 초점이 있을 때 ↑·↓는 결과를 고르고(끝에서 반대 끝으로), Esc는 검색을 지우고 초점을 뺀다.
+    /// 창은 닫지 않는다 (기존 `settings-quick-search` keydown).
+    fn search_key(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if key == "escape" {
+            self.search.update(cx, |s, cx| s.set_value("", window, cx));
+            self.search_cursor = None;
+            // 입력 칸 초점만 빼고 창은 계속 키를 받는다 (다음 Esc는 창을 닫는다)
+            window.focus(&self.focus, cx);
+            cx.notify();
+            return true;
+        }
+        let query = self.search.read(cx).value().to_string();
+        let count = search::search(&query).len();
+        if count > 0 {
+            let at = match (self.search_cursor, key == "down") {
+                (None, true) => 0,
+                (Some(i), true) => (i + 1) % count,
+                (None | Some(0), false) => count - 1,
+                (Some(i), false) => (i - 1).min(count - 1),
+            };
+            self.search_cursor = Some(at);
+            self.search_scroll.scroll_to_item(at);
+            cx.notify();
+        }
+        true
     }
 
     pub fn select_page(&mut self, place: Place, cx: &mut Context<Self>) {
@@ -907,17 +970,15 @@ impl SettingsView {
         let keystroke = &event.keystroke;
         let key = keystroke.key.as_str();
         let Some(action) = self.capturing else {
-            // 단축키를 받는 중이 아니면 Esc는 창 닫기, Ctrl+F는 설정 검색이다.
-            match key {
-                "escape" => window.remove_window(),
-                "f" if keystroke.modifiers.control => {
-                    self.search.update(cx, |s, cx| s.focus(window, cx))
-                }
-                _ => {}
+            // 단축키를 받는 중이 아니면 Ctrl+F는 설정 검색이다. Esc 창 닫기는 [`crate::esc_close`]가 한다.
+            if key == "f" && keystroke.modifiers.control {
+                self.search.update(cx, |s, cx| s.focus(window, cx));
             }
             return;
         };
         if key == "escape" {
+            // 받기만 멈추고 창은 닫지 않는다
+            cx.stop_propagation();
             self.stop_capture(cx);
             self.message = None;
             cx.notify();
