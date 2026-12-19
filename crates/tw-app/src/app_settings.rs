@@ -61,6 +61,15 @@ impl AppSettings {
             .unwrap_or_else(tw_core::hotkey::default_bindings)
     }
 
+    /// 이 동작에 지금 정한 단축키 글 ("Ctrl+Shift+T"). 지웠으면 기본 단축키.
+    pub fn chord_text(cx: &App, action: tw_core::hotkey::HotkeyAction) -> String {
+        Self::hotkeys(cx)
+            .into_iter()
+            .chain(tw_core::hotkey::default_bindings())
+            .find(|(a, _)| *a == action)
+            .map_or_else(String::new, |(_, c)| c.to_string())
+    }
+
     pub fn load_notice(cx: &App) -> Option<&str> {
         cx.global::<AppSettings>().load_notice.as_deref()
     }

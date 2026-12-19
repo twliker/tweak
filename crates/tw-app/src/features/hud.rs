@@ -81,9 +81,15 @@ impl Render for HudView {
             None => "게임 창을 찾는 중".into(),
         };
         let mode = if m.click_through {
-            "클릭 투과 켜짐 · Ctrl+Shift+T로 끄기"
+            format!(
+                "클릭 투과 켜짐 · {}로 끄기",
+                crate::app_settings::AppSettings::chord_text(
+                    cx,
+                    tw_core::hotkey::HotkeyAction::ToggleClickThrough
+                )
+            )
         } else {
-            "클릭 투과 꺼짐 · 끌어서 옮길 수 있음"
+            "클릭 투과 꺼짐 · 끌어서 옮길 수 있음".to_string()
         };
         let hotkey_error = (!m.unavailable_hotkeys.is_empty()).then(|| {
             let keys: Vec<_> = m

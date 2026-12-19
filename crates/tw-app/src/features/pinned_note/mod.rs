@@ -41,8 +41,6 @@ pub const NEED_PROFILE: &str = "메모를 저장할 프로필을 먼저 선택�
 pub const SAVED: &str = "저장했습니다.";
 pub const SAVE_FAILED: &str = "저장하지 못했습니다.";
 pub const RELOADED: &str = "프로필이 바뀌어 메모를 다시 불러왔습니다.";
-pub const MOVE_HINT: &str =
-    "클릭 투과를 껐습니다. 게임 화면의 메모를 끌어 옮긴 뒤 Ctrl+Shift+T로 다시 켜 주세요.";
 
 /// 게임 화면 메모의 모양 (기기 설정)
 #[derive(Clone, Debug, PartialEq)]
@@ -327,13 +325,10 @@ impl PinnedNoteView {
         cx.notify();
     }
 
-    /// HUD 위치 설정: 클릭 투과를 꺼서 메모를 끌어 옮길 수 있게 한다.
+    /// HUD 위치 설정: 환경 설정의 HUD 위치 쪽을 연다 (기존 `toggleSettings('hud-position')`).
+    /// 거기서 위치 설정을 시작하면 게임 화면의 메모를 끌어 옮기고 넘친 본문을 스크롤할 수 있다.
     pub fn move_hud(&mut self, cx: &mut Context<Self>) {
-        if GameModel::global(cx).read(cx).click_through {
-            crate::commands::run(crate::commands::Command::ToggleClickThrough, cx);
-        }
-        self.status = Some(MOVE_HINT.into());
-        cx.notify();
+        crate::features::settings::open_page("hud-position", cx);
     }
 
     /// 닫기 단추·Esc: 저장하지 않은 변경이 있으면 묻는다.

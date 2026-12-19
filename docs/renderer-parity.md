@@ -174,3 +174,4 @@
 | 갤러리 감시 글 추가 | — | ✅ 고침 | 기존 `addWatch`는 추가 중 단추에 도는 loader-2(14px)를 보이고 끝나면 칸으로 초점을 돌렸다(`finally { input.focus() }`). TWeak는 "..."를 보였고 초점을 돌리지 않았다 |
 | 검색 칸 초점 (채팅·설정·집중 대화방) | — | ✅ 고침 | 기존 채팅 오버레이는 검색 단추로 열어도 칸에 초점을 주고(`openSearchBar(true)`) Ctrl+F는 칸으로 가 검색어를 골랐다(`select()`); 창 어디서든 Ctrl+F·Esc를 받았다. TWeak는 단추로 열면 초점이 없었고, 패널에 초점이 없어 칸 밖에서는 Ctrl+F·Esc가 닿지 않았다 → 패널 초점과 열릴 때 칸 초점, Ctrl+F 전체 고르기. 설정 Ctrl+F도 검색어를 고른다. 집중 대화방은 내 닉네임 저장 뒤 칸에서 빠지고(`blur`) 상대를 더하면 칸에 남는다(`focus`) |
 | HUD 단축키 배지 | — | ✅ 고침 | 기존 `updateHudShortcutsDisplay`는 설정한 단축키로 배지 글을 바꿨다(`formatShortcutForDisplay`: Ctrl→C, Shift→S, Alt→A). TWeak는 "C+S+Z" 등을 고정 글로 써서 단축키를 바꿔도 그대로였다 → `badge_label`로 지금 단축키(지웠으면 기본값)를 보이고 바꾸면 다시 그린다. 경험치·버프·어벤던로드·오늘 요약·스톱워치 HUD |
+| 고정 메모 "HUD 위치 설정" 단추 | — | ✅ 고침 | 기존은 환경 설정의 HUD 위치 쪽을 열었다(`toggleSettings('hud-position')`). TWeak는 클릭 투과를 끄고 "Ctrl+Shift+T로 다시 켜 주세요"를 띄웠다(바꾼 단축키와도 어긋남) → 설정의 HUD 위치 쪽을 연다. 진단 HUD의 클릭 투과 안내도 지금 정한 단축키를 보인다 |

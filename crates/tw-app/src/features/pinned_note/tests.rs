@@ -12,9 +12,7 @@ use serde_json::{Map, Value, json};
 use tw_core::launcher::MenuAction;
 use tw_core::pinned_note::{BACKGROUND_KEY, COLOR_KEY, ENABLED_KEY, FONT_KEY, TEXT_KEY};
 
-use super::{
-    HUD_ID, ID, MOVE_HINT, NEED_PROFILE, PinnedNoteView, RELOADED, SAVED, Style, hud_wanted,
-};
+use super::{HUD_ID, ID, NEED_PROFILE, PinnedNoteView, RELOADED, SAVED, Style, hud_wanted};
 use crate::device_settings::DeviceSettings;
 use crate::feature::{FeatureId, FeatureRegistry};
 use crate::features;
@@ -233,11 +231,23 @@ fn edits_and_saves(cx: &mut TestAppContext) {
     assert_eq!(value(cx, &view).chars().count(), 1000);
     assert_eq!(status(cx, &view), None);
 
-    // HUD 위치 설정: 클릭 투과를 끈다
-    assert!(cx.update(|cx| GameModel::global(cx).read(cx).click_through));
+    // HUD 위치 설정: 환경 설정의 HUD 위치 쪽을 연다 (기존 `toggleSettings('hud-position')`)
     click(cx, h, "hud-position");
-    assert!(!cx.update(|cx| GameModel::global(cx).read(cx).click_through));
-    assert_eq!(status(cx, &view).as_deref(), Some(MOVE_HINT));
+    assert!(cx.update(|cx| {
+        cx.global::<WindowRegistry>()
+            .is_open(crate::features::settings::ID)
+    }));
+    let place = std::rc::Rc::new(std::cell::Cell::new(""));
+    let seen = place.clone();
+    cx.update(|cx| {
+        WindowRegistry::open_with::<crate::features::settings::SettingsView>(
+            crate::features::settings::ID,
+            cx,
+            move |v, _, _| seen.set(v.place.1.id),
+        )
+    })
+    .unwrap();
+    assert_eq!(place.get(), "hud-position");
 }
 
 #[gpui_kit::test]
