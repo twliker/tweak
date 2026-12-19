@@ -6,7 +6,107 @@ use tw_core::alert_toast::{LOGIN_BUTTON, LOGIN_TEXT, Toast};
 use tw_core::notification_layout::{Align, Group};
 
 use crate::alert_toast::ToastBoard;
-use crate::widgets::icon;
+use crate::theme::{alpha, tw};
+use crate::widgets::{Select, icon, ui};
+
+/// 보스 토스트 안의 "새 수동 기록을 저장할 프로필" (프로필 기능을 쓸 때만)
+#[derive(Clone, Debug, Default)]
+pub struct Picker {
+    /// 기록할 수 있는 프로필 (번호, "이름 · 서버")
+    pub options: Vec<(String, String)>,
+    /// 고르지 않았을 때 대상 (지금 프로필)
+    pub current: Option<String>,
+}
+
+impl Picker {
+    pub fn read(cx: &App) -> Option<Self> {
+        let enabled = crate::diary_source::source(cx).is_some_and(|s| s.profiles_enabled());
+        enabled.then(|| {
+            let m = crate::recording::RecordingModel::global(cx).read(cx);
+            let options = m
+                .profiles
+                .iter()
+                .filter(|p| crate::diary_target::can_record(p))
+                .map(|p| (p.id.clone(), crate::diary_target::profile_label(&p.id, cx)))
+                .collect();
+            Self {
+                options,
+                current: crate::diary_target::target(None, cx),
+            }
+        })
+    }
+}
+
+/// 기존 `.diary-profile-target.diary-profile-compact`: 이름·고르기 칸·상태, 기록할 프로필이 없으면 "프로필 관리"
+fn target_picker(t: &Toast, picker: Picker) -> impl IntoElement + use<> {
+    let id = t.id;
+    let shown = t.target.clone().or(picker.current);
+    let unusable = shown
+        .as_ref()
+        .is_some_and(|s| !picker.options.iter().any(|(o, _)| o == s));
+    let none = picker.options.is_empty();
+    let mut select = Select::new(("toast-target", id as usize))
+        .color(tw::TEAL_500)
+        .placeholder("프로필 선택")
+        .height(30.);
+    for (i, (pid, label)) in picker.options.into_iter().enumerate() {
+        let selected = shown.as_deref() == Some(pid.as_str());
+        select = select.option(
+            ("toast-target-option", i),
+            label,
+            selected,
+            move |_, _, cx| crate::alert_toast::choose_target(id, pid.clone(), cx),
+        );
+    }
+    div()
+        .id(("toast-target-card", id as usize))
+        .mt_3()
+        .flex()
+        .flex_col()
+        .gap(px(4.))
+        .p(px(8.))
+        .rounded(px(12.))
+        .bg(alpha(tw::WHITE, 0.03))
+        .border_1()
+        .border_color(alpha(tw::WHITE, 0.08))
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .text_size(px(12.))
+                .text_color(rgb(ui::SECONDARY))
+                .child("새 수동 기록을 저장할 프로필")
+                .child(select),
+        )
+        .when(unusable, |d| {
+            d.child(
+                ui::status("대상 프로필을 사용할 수 없습니다. 다른 프로필을 선택해 주세요.")
+                    .text_color(rgb(tw::AMBER_400)),
+            )
+        })
+        .when(none, |d| {
+            d.child(
+                ui::button(
+                    ("toast-profiles", id as usize),
+                    None,
+                    "프로필 관리",
+                    true,
+                    true,
+                )
+                .on_click(|_, _, cx| {
+                    cx.stop_propagation();
+                    let _ = crate::window_registry::WindowRegistry::open(
+                        crate::features::profiles::ID,
+                        cx,
+                    );
+                })
+                .test_support(),
+            )
+        })
+        .test_support()
+}
 
 const BOSS_COLOR: u32 = 0xa855f7;
 const BELL_COLOR: u32 = 0xfbbf24;
@@ -44,7 +144,7 @@ impl ToastView {
 }
 
 /// 토스트 하나. `interactive`면 닫기와 일지 기록 단추가 있다.
-pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
+pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoElement + use<> {
     let id = t.id as usize;
     let boss = t.request.is_real_boss();
     // 사기 판정 카드: 위험 `text-red-400`, 의심 `text-yellow-400`
@@ -287,6 +387,9 @@ pub fn card(t: &Toast, interactive: bool) -> impl IntoElement + use<> {
         .child(heading)
         .children(scam_body)
         .children(login)
+        .when_some(picker.filter(|_| interactive && boss), |el, p| {
+            el.child(target_picker(t, p))
+        })
         .when_some(record, |el, r| el.child(r))
         .when_some(t.repeat_text(), |el, text| {
             el.child(
@@ -325,6 +428,7 @@ impl Render for ToastView {
         if items.iter().any(|t| t.leaving.is_some()) {
             window.request_animation_frame();
         }
+        let picker = self.interactive.then(|| Picker::read(cx)).flatten();
         // 왼쪽 사이드바 옆에서는 오른쪽으로, 나머지는 왼쪽으로 10 밀리며 사라진다.
         let away = if self.interactive && !self.align_end {
             10.
@@ -344,7 +448,11 @@ impl Render for ToastView {
                     .opacity(1. - left)
                     .relative()
                     .left(px(away * left))
-                    .child(card(t, self.interactive && t.leaving.is_none()))
+                    .child(card(
+                        t,
+                        self.interactive && t.leaving.is_none(),
+                        picker.clone(),
+                    ))
             }))
             .test_support()
     }

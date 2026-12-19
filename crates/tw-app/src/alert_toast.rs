@@ -4,7 +4,8 @@
 //! - 알림을 울리는 곳(기록 엔진의 필드보스·사용자 지정·지정 단어·버프 경고·어벤던로드 10회, 설정 창의 들어 보기)이
 //!   [`show`]로 토스트를 띄운다. 소리 음소거·게임 상태와 관계없이 띄운다(기존과 같다).
 //! - [`tick`]이 시간이 다 된 토스트를 닫는다. 닫힌 토스트는 0.3초 동안 사라진 뒤 지운다. 매 프레임 부른다.
-//! - 보스 토스트의 "일지 기록"([`record`])은 일지 기록 대상(고른 프로필이 없으면 지금 프로필)에 처치를 남긴다.
+//! - 보스 토스트의 "일지 기록"([`record`])은 토스트에서 고른 프로필([`choose_target`]), 없으면 지금 프로필에 처치를 남긴다.
+//!   고른 프로필을 쓸 수 없게 됐으면 다른 프로필로 넘기지 않고 실패로 둔다.
 //!   새로 남기면 기록 효과음을 울리고 모험 일지를 다시 읽게 한다. 이미 있으면 "이미 기록됨!"이다.
 
 use std::rc::Rc;
@@ -105,6 +106,14 @@ pub fn tick(cx: &mut App) {
     });
 }
 
+/// 보스 토스트에서 기록할 프로필을 고른다.
+pub fn choose_target(id: u64, profile: String, cx: &mut App) {
+    ToastBoard::global(cx).update(cx, |b, cx| {
+        b.toasts.choose_target(id, profile);
+        cx.notify();
+    });
+}
+
 pub fn close(id: u64, cx: &mut App) {
     if let Some(board) = ToastBoard::try_global(cx) {
         board.update(cx, |b, cx| {
@@ -119,16 +128,32 @@ pub fn close(id: u64, cx: &mut App) {
 /// 보스 토스트의 "일지 기록" (기존 `bindBossDiaryToast`)
 pub fn record(id: u64, cx: &mut App) {
     let board = ToastBoard::global(cx);
-    let Some((request, now, local)) = board.update(cx, |b, cx| {
+    let Some((request, chosen, now, local)) = board.update(cx, |b, cx| {
         let request = b.toasts.begin_record(id)?;
+        let chosen = b.toasts.get(id).and_then(|t| t.target.clone());
         cx.notify();
-        Some((request, b.now(), to_local(b.local.as_ref(), b.now())))
+        Some((
+            request,
+            chosen,
+            b.now(),
+            to_local(b.local.as_ref(), b.now()),
+        ))
     }) else {
         return;
     };
     let (time, content) = request.diary_entry(&local.time_text());
     let date = local.date_key();
-    let target = crate::diary_target::target(None, cx);
+    // 토스트에서 고른 프로필, 없으면 지금 프로필 (기존 토스트 안의 "새 수동 기록을 저장할 프로필")
+    // 고른 프로필을 쓸 수 없게 됐으면(삭제·서버 미설정) 다른 프로필로 넘기지 않고 실패로 둔다.
+    let target = match chosen {
+        Some(id) => RecordingModel::global(cx)
+            .read(cx)
+            .profiles
+            .iter()
+            .any(|p| p.id == id && crate::diary_target::can_record(p))
+            .then_some(id),
+        None => crate::diary_target::target(None, cx),
+    };
     let result = (|| -> Result<(bool, Option<String>), String> {
         let source = crate::diary_source::source(cx).ok_or("일지 저장소가 준비되지 않았습니다.")?;
         let profile = if source.profiles_enabled() {

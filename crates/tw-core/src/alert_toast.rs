@@ -233,6 +233,8 @@ pub struct Toast {
     pub record: Record,
     /// 기록한 프로필 안내나 실패 안내
     pub note: Option<String>,
+    /// 이 토스트에서 직접 고른 기록 프로필. 없으면 일지 기록 대상(지금 프로필)
+    pub target: Option<String>,
     /// 닫기 시작한 시각. [`LEAVE_MS`] 동안 사라진 뒤 지운다.
     pub leaving: Option<i64>,
 }
@@ -300,6 +302,7 @@ impl Toasts {
             count: 1,
             record,
             note: None,
+            target: None,
             leaving: None,
         });
         if self.items.len() > MAX_TOASTS {
@@ -346,6 +349,19 @@ impl Toasts {
             .iter()
             .map(|t| t.leaving.map_or(t.expires_at, |at| at + LEAVE_MS))
             .min()
+    }
+
+    /// 기록할 프로필을 고른다. 기록 중이 아니면 "일지 기록"을 다시 누를 수 있게 한다
+    /// (기존 `bindBossDiaryToast`의 `onChange: reset`).
+    pub fn choose_target(&mut self, id: u64, profile: String) {
+        let Some(t) = self.get_mut(id) else {
+            return;
+        };
+        t.target = Some(profile);
+        if t.record != Record::Saving {
+            t.record = Record::Ready;
+            t.note = None;
+        }
     }
 
     /// 기록 시작. 누를 수 있는 보스 토스트일 때만 요청을 돌려준다.
@@ -397,6 +413,20 @@ impl Toasts {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 프로필을 고르면 이미 기록됨·실패였어도 다시 누를 수 있다. 기록 중에는 그대로.
+    #[test]
+    fn choosing_target_resets_record() {
+        let mut toasts = Toasts::default();
+        let id = toasts.push(Request::boss("골론", "12:00", 0, true), 0);
+        assert_eq!(toasts.get(id).unwrap().record, Record::Duplicate);
+        toasts.choose_target(id, "b".into());
+        let t = toasts.get(id).unwrap();
+        assert_eq!((t.record, t.target.as_deref()), (Record::Ready, Some("b")));
+        toasts.begin_record(id).unwrap();
+        toasts.choose_target(id, "c".into());
+        assert_eq!(toasts.get(id).unwrap().record, Record::Saving);
+    }
 
     #[test]
     fn presentation_and_timing() {

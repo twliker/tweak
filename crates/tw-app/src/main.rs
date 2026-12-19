@@ -466,6 +466,14 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
                                     None => continue,
                                 }
                             }
+                            // 보스 토스트를 띄운다 (기록 프로필 고르기 모양 확인용).
+                            "boss-toast" => {
+                                alert_toast::show(
+                                    tw_core::alert_toast::Request::boss("아칸", "14:30", 0, false),
+                                    cx,
+                                );
+                                Ok(())
+                            }
                             "path-overlay" => W::open_with::<features::hunting_path::EditorView>(
                                 features::hunting_path::ID,
                                 cx,

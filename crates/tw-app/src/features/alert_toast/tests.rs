@@ -402,6 +402,44 @@ fn boss_toast_records_to_profile(cx: &mut TestAppContext) {
     );
 }
 
+/// 토스트 안에서 기록할 프로필을 고르면 그 프로필에 남긴다. 기록할 프로필이 없으면 "프로필 관리"를 보인다.
+#[gpui_kit::test]
+fn boss_toast_picks_profile(cx: &mut TestAppContext) {
+    let s = setup(cx, true);
+    let boss = show(cx, Request::boss("아칸", "14:30", 0, false));
+    sync(cx);
+    let h = window(cx);
+    assert!(has(cx, h, ("toast-target-card", boss)));
+    assert!(has(cx, h, ("toast-profiles", boss)), "기록할 프로필이 없다");
+    cx.update(|cx| {
+        RecordingModel::global(cx).update(cx, |m, cx| {
+            m.profiles = vec![
+                ProfileRow {
+                    id: "p1".into(),
+                    name: "본캐".into(),
+                    server: Some(7),
+                },
+                ProfileRow {
+                    id: "p2".into(),
+                    name: "부캐".into(),
+                    server: Some(16),
+                },
+            ];
+            m.active = Some("p1".into());
+            m.selection_required = false;
+            cx.notify();
+        })
+    });
+    assert!(!has(cx, h, ("toast-profiles", boss)));
+    click(cx, h, ("toast-target", boss));
+    click(cx, h, ("toast-target-option", 1usize));
+    click(cx, h, ("toast-record", boss));
+    assert_eq!(s.diary.added.borrow()[0].4.as_deref(), Some("p2"));
+    let (state, note, _) = record_state(cx, boss).unwrap();
+    assert_eq!(state, Record::Saved);
+    assert!(note.unwrap().starts_with("부캐 · 네냐플"));
+}
+
 #[gpui_kit::test]
 fn login_toast_opens_the_cloud_settings(cx: &mut TestAppContext) {
     let _s = setup(cx, false);
