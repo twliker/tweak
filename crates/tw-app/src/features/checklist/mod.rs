@@ -139,9 +139,7 @@ impl ChecklistView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         // 기존 Esc: 확인 물음 → 도움말 → 관리 모드 끝내기 → 창 닫기 순
         crate::esc_close::bind(window, cx, |v: &mut Self, window, cx| {
-            if v.confirm.take().is_some() {
-                cx.notify();
-            } else if std::mem::take(&mut v.help_open) {
+            if v.confirm.take().is_some() || std::mem::take(&mut v.help_open) {
                 cx.notify();
             } else if v.edit_mode {
                 v.toggle_edit_mode(window, cx);
