@@ -646,6 +646,7 @@ fn tab_button(
     let (pad, size) = tab_metrics(width);
     div()
         .id(("tab", index))
+        .flex_none()
         .px(px(pad))
         .pt(px(8.))
         .pb(px(6.))
@@ -1114,9 +1115,11 @@ impl Render for ChatOverlayView {
                             ),
                     )
                     .child(
+                        // 기존 `.tabs-bar { overflow-x: auto }`: 넘치는 탭은 휠로 가로로 넘긴다(스크롤 막대 없음)
                         div()
+                            .id("chat-tabs")
                             .flex()
-                            .overflow_hidden()
+                            .overflow_x_scroll()
                             .bg(rgba(0x000000, 0.15))
                             .border_b_1()
                             .border_color(rgba(0xffffff, 0.08))
@@ -1125,7 +1128,8 @@ impl Render for ChatOverlayView {
                                 tab_button(i, label, selected, win_width, move |cx| {
                                     crate::chat_board::select_tab(window, &id, cx)
                                 })
-                            })),
+                            }))
+                            .test_support(),
                     ),
                 )
             })
@@ -1322,6 +1326,65 @@ mod tests {
             window.render_frame(cx);
             assert!(window.try_find(("chat-row", seq as usize)).is_some());
             assert!(window.try_find(("sender", seq as usize)).is_some());
+        })
+        .unwrap();
+    }
+
+    /// 넘치는 탭은 휠로 가로로 넘긴다 (기존 `.tabs-bar` overflow-x와 wheel → scrollLeft)
+    #[gpui_kit::test]
+    fn tabs_scroll_sideways_with_the_wheel(cx: &mut TestAppContext) {
+        use gpui_kit::test::TestWindowExt as _;
+        setup(cx);
+        cx.update(|cx| {
+            GameModel::global(cx).update(cx, |g, cx| {
+                g.click_through = false;
+                cx.notify();
+            })
+        });
+        // 사용자 탭을 여럿 더해 넘치게 한다
+        let last = cx.update(|cx| {
+            ChatBoard::global(cx).update(cx, |b, _| {
+                for i in 0..8 {
+                    b.filter.custom_tabs.push(tw_core::chat_feed::CustomTab {
+                        id: format!("c{i}"),
+                        name: format!("사용자탭{i}"),
+                        channels: vec!["Normal".into()],
+                        system_color_filters: Vec::new(),
+                    });
+                }
+                b.tab_list().len() - 1
+            })
+        });
+        let handle = cx.update(|cx| {
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Point::default(),
+                    size: size(px(450.), px(400.)),
+                })),
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, |win, cx| {
+                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, win, cx))
+            })
+            .expect("open window")
+            .0
+        });
+        cx.run_until_parked();
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            let before = window.find(("tab", last)).bounds().right();
+            assert!(before > px(450.), "탭이 창 밖으로 넘친다: {before:?}");
+            window.scroll(
+                "chat-tabs",
+                gpui_kit::ScrollDelta::Pixels(gpui_kit::point(px(0.), px(-1000.))),
+                cx,
+            );
+            window.render_frame(cx);
+            let after = window.find(("tab", last)).bounds().right();
+            assert!(
+                after < before && after <= px(450.),
+                "{before:?} → {after:?}"
+            );
         })
         .unwrap();
     }
