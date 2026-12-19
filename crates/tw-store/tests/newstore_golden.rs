@@ -14,6 +14,8 @@ use tw_store::profiles::{
     create_new_store, parse_profile_defaults,
 };
 
+/// TWeak에서 더한 기본 숙제 ID
+const TWEAK_ONLY: [&str; 1] = ["daily-joy-afterimage"];
 const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/data");
 
 struct Clock(i64);
@@ -46,7 +48,12 @@ fn new_store_matches_typescript() {
         &std::fs::read_to_string(format!("{ASSETS}/profile-defaults.json")).unwrap(),
     )
     .unwrap();
-    let homework = load_default_items(std::path::Path::new(ASSETS)).unwrap();
+    let homework = load_default_items(std::path::Path::new(ASSETS))
+        .unwrap()
+        .into_iter()
+        // 기존 앱에 없고 TWeak에서 더한 항목은 기존 결과와 비교할 수 없어 뺀다.
+        .filter(|d| !TWEAK_ONLY.contains(&d["id"].as_str().unwrap_or("")))
+        .collect();
     let defaults = ProfileDefaults { values, homework };
     let dir = std::env::temp_dir().join(format!(
         "tw-newstore-{}-{}",
