@@ -876,6 +876,7 @@ fn add_record_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEl
                 .child(
                     div()
                         .id("seed-preview")
+                        .flex_shrink_0()
                         .min_h(px(14.))
                         .text_right()
                         .text_size(px(12.))
@@ -1356,6 +1357,7 @@ fn timeline(view: &DiaryView, weekly: bool, cx: &mut Context<DiaryView>) -> impl
         .flex()
         .flex_col()
         .p(px(16.))
+        .flex_shrink_0()
         .min_h(px(220.))
         .child(
             div()

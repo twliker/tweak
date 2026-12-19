@@ -546,6 +546,7 @@ fn ui_button(
     primary: bool,
 ) -> Stateful<Div> {
     crate::widgets::button(id, label, primary)
+        .flex_shrink_0()
         .min_h(px(38.))
         .px(px(14.))
         .py(px(8.))

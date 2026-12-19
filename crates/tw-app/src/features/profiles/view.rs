@@ -585,6 +585,7 @@ fn profile_row(
                                 div()
                                     .id(SharedString::from(format!("drag-{}", p.id)))
                                     .w(px(28.))
+                                    .flex_shrink_0()
                                     .min_h(px(32.))
                                     .flex()
                                     .items_center()

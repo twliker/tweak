@@ -63,6 +63,7 @@ pub fn add_from_input<V: PrefsHost>(view: &mut V, window: &mut Window, cx: &mut 
 fn button(id: &'static str, label: &'static str, primary: bool) -> Stateful<Div> {
     div()
         .id(id)
+        .flex_shrink_0()
         .min_h(px(38.))
         .px(px(14.))
         .py(px(8.))

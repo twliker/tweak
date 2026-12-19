@@ -47,6 +47,8 @@ mod import_flow;
 mod import_host;
 mod internet_time;
 mod launcher_board;
+#[cfg(test)]
+mod layout_rules;
 mod links;
 mod loot_items;
 mod mechanic_alert;

@@ -227,6 +227,7 @@ fn page_rows(view: &SettingsView, group: &'static Group, cx: &mut Cx) -> Div {
             let on = std::ptr::eq(view.place.1, page);
             div()
                 .id(SharedString::from(format!("page-{}", page.id)))
+                .flex_shrink_0()
                 .min_h(px(32.))
                 .flex()
                 .items_center()

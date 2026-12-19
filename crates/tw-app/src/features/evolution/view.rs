@@ -1050,6 +1050,7 @@ fn history(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
         list = list.child(
             // 기존 `.empty-state`: 가운데, 최소 높이 150, 12px 800, slate-500
             div()
+                .flex_shrink_0()
                 .min_h(px(150.))
                 .p(px(24.))
                 .flex()

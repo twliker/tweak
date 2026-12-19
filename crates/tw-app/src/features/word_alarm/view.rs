@@ -202,6 +202,7 @@ fn toggles(view: &WordAlarmView, cx: &mut Cx) -> Div {
 fn keywords(view: &WordAlarmView, cx: &mut Cx) -> Div {
     let list = div()
         .id("keyword-list")
+        .flex_shrink_0()
         .min_h(px(80.))
         .p(px(12.))
         .flex()

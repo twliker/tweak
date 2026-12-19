@@ -656,6 +656,7 @@ fn play_area(view: &QteView, narrow: bool, cx: &mut Cx) -> Div {
                 .flex()
                 .flex_col()
                 .items_center()
+                .flex_shrink_0()
                 .min_h(px(38.))
                 .mt(px(-6.))
                 .child(

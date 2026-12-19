@@ -153,6 +153,7 @@ fn save_button(
         .flex()
         .items_center()
         .px(px(12.))
+        .flex_shrink_0()
         .min_h(px(34.))
         .rounded(px(10.))
         .text_size(px(11.))

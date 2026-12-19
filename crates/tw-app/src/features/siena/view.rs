@@ -346,6 +346,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
         let s = sim.stats.get(i).filter(|_| i < sim.rank);
         let mut r = div()
             .id(sid("stat", i))
+            .flex_shrink_0()
             .min_h(px(34.))
             .px(px(10.))
             .rounded(px(10.))
@@ -423,6 +424,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
         let color = grade_color(o.grade);
         let mut r = div()
             .id(sid("extra", i))
+            .flex_shrink_0()
             .min_h(px(38.))
             .px(px(12.))
             .py(px(4.))

@@ -120,6 +120,7 @@ impl DiaryView {
 fn notice(text: &str, error: bool) -> Div {
     div()
         .w_full()
+        .flex_shrink_0()
         .min_h(px(54.))
         .flex()
         .items_center()
@@ -320,6 +321,7 @@ pub fn render(
                 // 기존: 테두리 없이 `min-h-[180px] text-sm font-bold text-red-400/80`
                 div()
                     .w_full()
+                    .flex_shrink_0()
                     .min_h(px(180.))
                     .flex()
                     .items_center()
