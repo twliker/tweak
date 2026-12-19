@@ -13,7 +13,7 @@ use tw_core::chat::{BuffTrigger, BuffTriggers, TriggerPattern};
 use tw_core::local_time::{LocalOffset, days_from_civil};
 use tw_core::trackers::abandoned::{AbandonedEffect, AbandonedRoad, AbandonedTime};
 use tw_core::trackers::buff_timer::{
-    ActiveBuff, BuffDef, BuffSettings, BuffState, BuffTimer, BuffWarning,
+    ActiveBuff, BuffDef, BuffSettings, BuffState, BuffTimer, BuffWarning, MissedWarning,
 };
 use tw_core::trackers::digsite::{DigsiteBoard, DigsiteEvent, DigsiteTracker};
 use tw_core::trackers::supply::{SupplyInstruction, SupplyRun};
@@ -121,6 +121,9 @@ pub fn load_buffs(path: &Path) -> std::io::Result<(Vec<BuffDef>, BuffTriggers)> 
 }
 
 /// 추적기 상태.
+/// 틱이 이만큼(ms) 비었으면 절전했던 것으로 본다 (앱의 깨어남 확인과 같은 15초)
+pub const SLEEP_GAP_MS: i64 = 15_000;
+
 pub struct HudTrackers {
     pub xp: XpSession,
     pub buffs: BuffTimer,
@@ -410,6 +413,23 @@ impl HudTrackers {
         Ok(effects.into_iter().map(HudEvent::Abandoned).collect())
     }
 
+    /// 절전에서 돌아왔으면(틱이 [`SLEEP_GAP_MS`] 넘게 비었으면) 그 사이 지난 버프 경고를 소리 없이
+    /// "절전 중 놓친 알람"으로 남긴다 (기존 `powerMonitor` `resume` → `_recordMissedSleepWarnings`).
+    /// 틱보다 먼저 불러서, 지난 경고가 복귀 뒤 한꺼번에 울리지 않게 한다. `record`는 이력을 남겼는지 돌려준다.
+    pub fn recover_sleep(
+        &mut self,
+        now: i64,
+        record: &mut dyn FnMut(&MissedWarning) -> bool,
+    ) -> usize {
+        if now - self.buffs.last_tick_at() < SLEEP_GAP_MS {
+            return 0;
+        }
+        let missed = self.buffs.resume(now, &self.warn_seconds);
+        let recorded: Vec<bool> = missed.iter().map(record).collect();
+        self.buffs.confirm_missed(&missed, &recorded, now);
+        missed.len()
+    }
+
     /// 1초 틱: 자동 휴식, 도전과제 마감, 버프 만료·경고, 자동 숨김, 주간 초기화.
     pub fn tick(&mut self, env: &dyn HudEnv) -> Events {
         let now = env.now();
@@ -654,4 +674,53 @@ pub(super) fn runtime_value(
     m.extend(parts);
     m.insert("detected".into(), detected);
     Value::Object(m)
+}
+
+#[cfg(test)]
+mod sleep_tests {
+    use tw_core::trackers::buff_timer::{BuffDef, BuffSettings, BuffTimer};
+
+    /// 절전 뒤 복귀: 그 사이 지난 경고는 "놓친 알람"으로 남기고, 이어지는 틱은 그 경고를 다시 울리지 않는다.
+    #[test]
+    fn sleep_gap_records_missed_warnings_instead_of_sounding() {
+        let def = BuffDef {
+            id: "b".into(),
+            name: "버프".into(),
+            duration_ms: 30 * 60_000,
+            group: None,
+            image: String::new(),
+        };
+        let settings = BuffSettings {
+            enabled: true,
+            ..Default::default()
+        };
+        let warn = [60];
+        let mut t = BuffTimer::new([def], 0);
+        assert!(t.activate("b", "self", None, Some(0), 0, &settings));
+        let _ = t.tick(1_000, &warn);
+        // 29분 동안 틱이 없었다(절전). 1분 경고 시각(29:00)은 지났고 5초 경고는 아직이다.
+        let now = 29 * 60_000 + 10_000;
+        assert!(now - t.last_tick_at() >= super::SLEEP_GAP_MS);
+        let missed = t.resume(now, &warn);
+        assert_eq!(missed.len(), 1);
+        assert_eq!(missed[0].log_message(), "[버프] 1분 남음");
+        t.confirm_missed(&missed, &[true], now);
+        let (warnings, _) = t.tick(now, &warn);
+        assert!(warnings.is_empty(), "놓친 경고를 소리로 몰아 내지 않는다");
+        // 기록에 실패하면 다음 복귀 때 다시 남길 수 있게 둔다.
+        let mut t2 = BuffTimer::new(
+            [BuffDef {
+                id: "b".into(),
+                name: "버프".into(),
+                duration_ms: 30 * 60_000,
+                group: None,
+                image: String::new(),
+            }],
+            0,
+        );
+        t2.activate("b", "self", None, Some(0), 0, &settings);
+        let missed = t2.resume(now, &warn);
+        t2.confirm_missed(&missed, &[false], now);
+        assert_eq!(t2.resume(now, &warn).len(), 1);
+    }
 }

@@ -604,6 +604,31 @@ fn pinned_note_from(values: &serde_json::Map<String, Value>) -> String {
 }
 
 impl Engine {
+    /// 절전에서 돌아왔으면 그 사이 지난 버프 경고를 "절전 중 놓친 알람"으로만 남긴다 (틱보다 먼저).
+    fn recover_buff_sleep(&self) {
+        use tw_core::trackers::buff_timer::MISSED_TITLE;
+        self.hud.update(|t, env| {
+            let now = env.now();
+            let mut record = |w: &tw_core::trackers::buff_timer::MissedWarning| {
+                let meta = AlarmMeta {
+                    scheduled_at: Some(w.scheduled_at),
+                    recorded_at: Some(now),
+                    delivery_status: Some(tw_core::alarm_history::MISSED_STATUS.into()),
+                    dedupe_key: Some(w.dedupe_key.clone()),
+                };
+                let ok = self
+                    .db
+                    .add_alarm_log("buff", MISSED_TITLE, &w.log_message(), &meta, now);
+                if ok {
+                    self.alarm_added.set(true);
+                }
+                ok
+            };
+            t.recover_sleep(now, &mut record);
+            ((), Vec::new())
+        });
+    }
+
     /// 알람 이력 한 건 (`addAlarmLog`). 남기면 알람 이력 창이 다시 읽도록 표시한다.
     fn add_alarm(&self, kind: &str, title: &str, message: &str, meta: &AlarmMeta, now: i64) {
         if self.db.add_alarm_log(kind, title, message, meta, now) {
@@ -1163,6 +1188,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                 engine.next_reset_check = Instant::now();
                 engine.apply_profile_settings(active);
             }
+            engine.recover_buff_sleep();
             engine.hud.tick();
             // 간격에 막혀 미뤄 둔 진단 상태를 남긴다 (기존 `diagTransition`의 예약)
             tw_core::profile_diag::flush();

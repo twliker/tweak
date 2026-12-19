@@ -108,6 +108,21 @@ pub struct MissedWarning {
     pub dedupe_key: String,
 }
 
+/// 절전 중 놓친 버프 경고의 이력 제목
+pub const MISSED_TITLE: &str = "절전 중 놓친 알람";
+
+impl MissedWarning {
+    /// 이력 문구: `[이름] 1분 남음`·`[이름] 30초 남음` (기존 `_recordMissedSleepWarnings`)
+    pub fn log_message(&self) -> String {
+        let label = if self.warn_sec >= 60 {
+            format!("{}분", self.warn_sec / 60)
+        } else {
+            format!("{}초", self.warn_sec)
+        };
+        format!("[{}] {label} 남음", self.name)
+    }
+}
+
 /// 경고 임계값 목록: 사용자 값 + 5초, 중복 없이 큰 순.
 fn thresholds(warn_seconds: &[i64]) -> Vec<i64> {
     let mut all: Vec<i64> = warn_seconds
@@ -384,6 +399,11 @@ impl BuffTimer {
             .collect();
         states.sort_by_key(|s| s.remaining_ms);
         states
+    }
+
+    /// 마지막 틱 시각 (ms)
+    pub fn last_tick_at(&self) -> i64 {
+        self.last_tick_at
     }
 
     /// 절전 시작: 지금 상태를 기억한다.

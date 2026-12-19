@@ -23,6 +23,10 @@ pub trait AutoStart: Send + Sync {
     fn slow(&self) -> bool {
         false
     }
+    /// 한 번도 정하지 않았어도 켤 때 맞출지 (기존 Store 분기: 정하지 않았으면 끈다)
+    fn applies_unset(&self) -> bool {
+        false
+    }
 }
 
 /// Store 패키지 시작 작업 id (패키지 선언의 `desktop:StartupTask TaskId`)
@@ -35,6 +39,9 @@ impl AutoStart for StoreTask {
     #[cfg(windows)]
     fn set(&self, enabled: bool) -> Result<Option<String>, String> {
         tw_win32::set_startup_task(STARTUP_TASK_ID, enabled).map(Some)
+    }
+    fn applies_unset(&self) -> bool {
+        true
     }
     #[cfg(not(windows))]
     fn set(&self, _: bool) -> Result<Option<String>, String> {
@@ -168,10 +175,12 @@ pub fn init_with(port: Arc<dyn AutoStart>, cx: &mut App) {
 }
 
 fn apply(cx: &mut App) {
-    let Some(want) = sound_settings::auto_launch(&DeviceSettings::values(cx)) else {
+    let state = cx.global::<State>();
+    // 기존 `process.windowsStore || autoLaunch !== undefined`: Store는 정하지 않은 값을 끔으로 맞춘다.
+    let unset = (state.applied.is_none() && state.port.applies_unset()).then_some(false);
+    let Some(want) = sound_settings::auto_launch(&DeviceSettings::values(cx)).or(unset) else {
         return;
     };
-    let state = cx.global::<State>();
     if state.applied == Some(want) {
         return;
     }

@@ -2398,3 +2398,45 @@ fn store_auto_start_mismatch_is_shown(cx: &mut TestAppContext) {
     );
     assert_eq!(crate::auto_start::store_notice("Enabled", true), None);
 }
+
+/// 한 번도 정하지 않은 자동 실행: Store는 켤 때 끔으로 맞추고, 일반 설치본은 건드리지 않는다
+/// (기존 `process.windowsStore || autoLaunch !== undefined`).
+struct UnsetFake {
+    store: bool,
+    calls: std::sync::Mutex<Vec<bool>>,
+}
+impl crate::auto_start::AutoStart for UnsetFake {
+    fn set(&self, enabled: bool) -> Result<Option<String>, String> {
+        self.calls.lock().unwrap().push(enabled);
+        Ok(None)
+    }
+    fn applies_unset(&self) -> bool {
+        self.store
+    }
+}
+
+#[gpui_kit::test]
+fn unset_auto_start_is_turned_off_only_for_store(cx: &mut TestAppContext) {
+    for store in [true, false] {
+        let s = setup(
+            cx,
+            if store {
+                "unset-autostart-store"
+            } else {
+                "unset-autostart-run"
+            },
+        );
+        with_sound(cx, &s._dir.0);
+        let port = std::sync::Arc::new(UnsetFake {
+            store,
+            calls: Default::default(),
+        });
+        cx.update(|cx| crate::auto_start::init_with(port.clone(), cx));
+        let expected: Vec<bool> = if store { vec![false] } else { vec![] };
+        assert_eq!(*port.calls.lock().unwrap(), expected);
+        // 그 뒤 사용자가 켜면 켠다.
+        cx.update(|cx| DeviceSettings::set(cx, "autoLaunch", Some(json!(true))).unwrap());
+        cx.run_until_parked();
+        assert_eq!(port.calls.lock().unwrap().last(), Some(&true));
+    }
+}
