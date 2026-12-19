@@ -297,3 +297,16 @@ fn auto_can_be_stopped_and_blocks_other_actions(cx: &mut TestAppContext) {
     click(cx, handle, &["tab-stats"]);
     view.read_with(cx, |v, _| assert_eq!(v.sim.tab, Tab::Stats));
 }
+
+/// 기존 `.animate-success`·`.animate-fail`: 성공하면 단계 상자가 빛나고, 실패하면 흔들린다. 어느 쪽이든 상자는 그대로 보인다.
+#[gpui_kit::test]
+fn rank_box_animates_on_success_and_failure(cx: &mut TestAppContext) {
+    let (handle, view) = open(cx, 1);
+    for result in [Some(true), Some(false), None] {
+        view.update(cx, |v, cx| {
+            v.last_amplify = result;
+            cx.notify();
+        });
+        assert!(visible(cx, handle, "rank-box"), "{result:?}");
+    }
+}

@@ -516,6 +516,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
     }
     let attempts = sim.totals.cnt_amplify as u64;
     let failed = v.last_amplify == Some(false);
+    let succeeded = v.last_amplify == Some(true);
     div()
         .w(px(350.))
         .flex_none()
@@ -573,6 +574,38 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                         .child(h.rank.clone())
                         .test_support()
                         .map(|d| {
+                            if succeeded {
+                                // 기존 `.animate-success`(`success-pulse` 0.4초): 가운데에서 2% 커지며 밝아지고
+                                // 보라 빛이 번졌다 돌아온다. 자리를 밀지 않게 커진 만큼 바깥 여백을 줄인다.
+                                return d
+                                    .with_animation(
+                                        ("rank-pulse", attempts),
+                                        Animation::new(std::time::Duration::from_millis(400)),
+                                        |d, t| {
+                                            let e = 1. - (1. - t).powi(2);
+                                            let k = 1. - (2. * e - 1.).abs();
+                                            d.relative()
+                                                .size(px(80. + 1.6 * k))
+                                                .m(px(-0.8 * k))
+                                                .child(
+                                                    div()
+                                                        .absolute()
+                                                        .inset_0()
+                                                        .rounded(px(24.))
+                                                        .bg(alpha(tw::WHITE, 0.12 * k))
+                                                        .shadow(vec![BoxShadow {
+                                                            color: alpha(tw::PURPLE_500, 0.4 * k)
+                                                                .into(),
+                                                            offset: point(px(0.), px(0.)),
+                                                            blur_radius: px(10.),
+                                                            spread_radius: px(0.),
+                                                            inset: false,
+                                                        }]),
+                                                )
+                                        },
+                                    )
+                                    .into_any_element();
+                            }
                             if !failed {
                                 return d.into_any_element();
                             }
