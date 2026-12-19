@@ -112,6 +112,14 @@ pub struct BuffBookView {
 
 impl BuffBookView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`: 열린 목록·창 안 물음을 먼저 닫고, 없으면 창을 닫는다
+        crate::esc_close::bind(window, cx, |v: &mut Self, _, cx| {
+            if v.modal.is_none() {
+                return false;
+            }
+            v.cancel_modal(cx);
+            true
+        });
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("이름이나 효과로 검색"));
         let name = cx.new(|cx| InputState::new(window, cx).placeholder("새 프리셋 이름"));
         let subscriptions = vec![

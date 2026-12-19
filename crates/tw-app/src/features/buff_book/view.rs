@@ -1188,16 +1188,6 @@ pub fn render(
         .flex_col()
         .bg(rgb(tw::SLATE_950))
         .text_color(rgb(tw::SLATE_200))
-        .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
-            if e.keystroke.key == "escape" {
-                // 확인 글이 떠 있으면 글만 닫는다 (기존 확인 창의 Esc)
-                if this.modal.is_some() {
-                    this.cancel_modal(cx);
-                } else {
-                    window.remove_window();
-                }
-            }
-        }))
         .when(!crate::chat_log_status::is_ok(cx), |d| {
             d.child(crate::chat_log_status::banner())
         })

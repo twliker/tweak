@@ -66,6 +66,15 @@ pub struct TradeView {
 
 impl TradeView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`: 열린 목록·창 안 물음을 먼저 닫고, 없으면 창을 닫는다
+        crate::esc_close::bind(window, cx, |v: &mut Self, _, cx| {
+            if !v.prefs.is_open() {
+                return false;
+            }
+            v.prefs.close();
+            cx.notify();
+            true
+        });
         let keyword_input = cx.new(|cx| InputState::new(window, cx).placeholder("키워드 입력"));
         let query_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("아이템명 또는 작성자 검색..."));

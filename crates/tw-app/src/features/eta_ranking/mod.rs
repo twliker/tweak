@@ -186,6 +186,8 @@ pub struct EtaRankingView {
 
 impl EtaRankingView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`: 열린 목록·창 안 물음을 먼저 닫고, 없으면 창을 닫는다
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder("캐릭터명 검색..."));
         let subscriptions = vec![cx.subscribe_in(
             &search,

@@ -69,6 +69,15 @@ pub struct GalleryView {
 
 impl GalleryView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`: 열린 목록·창 안 물음을 먼저 닫고, 없으면 창을 닫는다
+        crate::esc_close::bind(window, cx, |v: &mut Self, _, cx| {
+            if !v.prefs.is_open() {
+                return false;
+            }
+            v.prefs.close();
+            cx.notify();
+            true
+        });
         let watch_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("글 번호 또는 URL 입력..."));
         let keyword_input = cx.new(|cx| InputState::new(window, cx).placeholder("키워드 입력"));

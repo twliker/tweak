@@ -1138,11 +1138,6 @@ pub fn render(
         .flex_col()
         .bg(crate::theme::panel_glass())
         .text_color(rgb(tw::SLATE_200))
-        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
-            if e.keystroke.key == "escape" {
-                window.remove_window();
-            }
-        }))
         .child(header())
         .child(div().flex_1().min_h_0().flex().child(left).child(right))
 }

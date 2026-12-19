@@ -123,6 +123,8 @@ pub struct EquipmentDicView {
 
 impl EquipmentDicView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`: 열린 목록·창 안 물음을 먼저 닫고, 없으면 창을 닫는다
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let (items, raw): (Vec<_>, Vec<_>) = tw_store::equipment_dic::load(DICTIONARY_JSON)
             .into_iter()
             .unzip();

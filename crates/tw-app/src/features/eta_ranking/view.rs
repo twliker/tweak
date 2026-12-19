@@ -372,11 +372,6 @@ pub fn render(view: &EtaRankingView, compact: bool, cx: &mut Cx) -> impl IntoEle
         .flex_col()
         .bg(rgb(BACKGROUND))
         .text_color(rgb(tw::SLATE_200))
-        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
-            if e.keystroke.key == "escape" {
-                window.remove_window();
-            }
-        }))
         .child(header(view, cx))
         .child(
             div()

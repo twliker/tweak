@@ -280,11 +280,6 @@ pub fn render(view: &mut AbbreviationView, focused: bool, cx: &mut Cx) -> impl I
         .flex_col()
         .bg(crate::theme::panel_glass())
         .text_color(rgb(tw::SLATE_200))
-        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
-            if e.keystroke.key == "escape" {
-                window.remove_window();
-            }
-        }))
         .child(header())
         .child(body)
 }

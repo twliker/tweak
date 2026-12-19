@@ -69,6 +69,8 @@ pub struct AbbreviationView {
 
 impl AbbreviationView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`: 열린 목록·창 안 물음을 먼저 닫고, 없으면 창을 닫는다
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let search = cx.new(|cx| {
             InputState::new(window, cx).placeholder("궁금한 용어나 약어를 검색해보세요...")
         });

@@ -378,11 +378,6 @@ pub fn render(
         .flex_col()
         .bg(crate::theme::panel_glass())
         .text_color(rgb(tw::SLATE_200))
-        .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
-            if e.keystroke.key == "escape" {
-                window.remove_window();
-            }
-        }))
         .when(!crate::chat_log_status::is_ok(cx), |d| {
             d.child(crate::chat_log_status::banner())
         })

@@ -404,4 +404,15 @@ fn failures_toggle_and_keywords(cx: &mut TestAppContext) {
         s.profiles.profile.borrow().as_ref().unwrap().values[KEYWORDS_KEY],
         json!(["투구"])
     );
+    // Esc: 모니터 설정 창만 먼저 닫고, 한 번 더 누르면 창을 닫는다 (기존 dialog keydown → bindEscapeClose)
+    click(cx, h, "guide-btn");
+    let esc = |cx: &mut TestAppContext| {
+        use gpui_kit::test::TestWindowExt as _;
+        let _ = cx.update_window(h, |_, window, cx| window.press("escape", cx));
+        cx.run_until_parked();
+        cx.update_window(h, |_, _, _| ()).is_ok()
+    };
+    assert!(esc(cx));
+    assert!(!has(cx, h, "prefs-dialog"));
+    assert!(!esc(cx), "창이 닫힌다");
 }

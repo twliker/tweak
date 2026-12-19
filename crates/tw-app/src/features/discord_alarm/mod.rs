@@ -70,6 +70,8 @@ pub struct DiscordAlarmView {
 
 impl DiscordAlarmView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`: 열린 목록·창 안 물음을 먼저 닫고, 없으면 창을 닫는다
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let device = DeviceSettings::values(cx);
         let saved_url = device
             .get(URL_KEY)

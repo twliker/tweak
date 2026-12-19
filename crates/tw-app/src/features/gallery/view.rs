@@ -554,17 +554,6 @@ pub fn render(view: &mut GalleryView, _: &mut Window, cx: &mut Cx) -> impl IntoE
         .flex_col()
         .bg(crate::theme::panel_glass())
         .text_color(rgb(tw::SLATE_200))
-        .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
-            if e.keystroke.key == "escape" {
-                if this.prefs.is_open() {
-                    this.prefs.close();
-                    cx.stop_propagation();
-                    cx.notify();
-                } else {
-                    window.remove_window();
-                }
-            }
-        }))
         .child(header)
         .child(body)
         .children(dialog)

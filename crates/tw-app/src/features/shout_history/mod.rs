@@ -103,6 +103,8 @@ pub struct ShoutHistoryView {
 
 impl ShoutHistoryView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // 기존 `bindEscapeClose`: 열린 목록·창 안 물음을 먼저 닫고, 없으면 창을 닫는다
+        crate::esc_close::bind(window, cx, crate::esc_close::nothing);
         let search =
             cx.new(|cx| InputState::new(window, cx).placeholder("아이템명 또는 유저명 검색..."));
         let mut subscriptions =
