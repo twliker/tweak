@@ -220,6 +220,62 @@ fn adds_and_deletes_manual_records(cx: &mut TestAppContext) {
     view.read_with(cx, |v, _| assert_eq!(v.timeline.len(), 2));
 }
 
+/// 한 날짜의 "더보기"는 같은 주(날짜·주간 칸)를 함께 펼쳐 높이를 맞추고, 다른 주는 그대로 둔다
+/// (기존 `calendar-cell-expansion`, `check-diary-calendar-behavior`).
+#[gpui_kit::test]
+fn more_expands_the_whole_week_row(cx: &mut TestAppContext) {
+    let db = setup(cx);
+    for name in [
+        "붉은 보석",
+        "푸른 보석",
+        "노란 보석",
+        "초록 보석",
+        "검은 보석",
+    ] {
+        db.add_manual_activity_log(
+            "2026-12-02",
+            "10:00",
+            ActivityKind::Loot,
+            &format!("[득템] {name} 1개"),
+            1,
+        )
+        .unwrap();
+    }
+    let (handle, view) = open_sized(cx, 2400.);
+    let height = |window: &gpui_kit::Window, id: gpui_kit::ElementId| {
+        f32::from(window.find(id).bounds().size.height)
+    };
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert_eq!(height(window, "day-2026-12-02".into()), 120.);
+        window.click("more-2026-12-02", cx);
+        window.render_frame(cx);
+        let open = height(window, "day-2026-12-02".into());
+        assert!(open > 120., "{open}");
+        // 같은 주의 다른 날짜와 주간 칸도 같은 높이
+        assert_eq!(height(window, "day-2026-12-04".into()), open);
+        let week = view
+            .read(cx)
+            .cells
+            .iter()
+            .find_map(|c| match c {
+                CalendarCell::Week(w) if w.dates.iter().any(|d| d == "2026-12-02") => Some(w.row),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(height(window, ("week", week).into()), open);
+        // 다른 주는 그대로
+        assert_eq!(height(window, "day-2026-12-16".into()), 120.);
+        // 접으면 그 주 전체가 접힌다
+        window.click("more-2026-12-02", cx);
+        window.render_frame(cx);
+        assert_eq!(height(window, "day-2026-12-02".into()), 120.);
+        assert_eq!(height(window, "day-2026-12-04".into()), 120.);
+        assert!(view.read(cx).open_cells.is_empty());
+    })
+    .unwrap();
+}
+
 #[gpui_kit::test]
 fn stats_and_loot_tabs(cx: &mut TestAppContext) {
     let db = setup(cx);

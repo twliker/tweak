@@ -185,13 +185,30 @@ fn calendar_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElem
         .flex_col()
         .gap(px(8.))
         .children(rows.into_iter().map(|row| {
+            // 기존 `calendar-cell-expansion`: 한 날짜를 펼치면 같은 주(날짜·주간 칸)가 함께 펼쳐져 높이가 같다.
+            let dates: Vec<String> = row
+                .iter()
+                .filter_map(|c| match c {
+                    CalendarCell::Day(d) => Some(d.date.clone()),
+                    CalendarCell::Week(_) => None,
+                })
+                .collect();
+            let open = dates.iter().any(|d| view.open_cells.contains(d));
             div()
                 .flex()
                 .gap(px(8.))
-                .items_start()
+                .map(|r| {
+                    if open {
+                        r.items_stretch()
+                    } else {
+                        r.items_start()
+                    }
+                })
                 .children(row.into_iter().map(|cell| match cell {
-                    CalendarCell::Day(d) => day_cell(view, d, cx).into_any_element(),
-                    CalendarCell::Week(w) => week_cell(view, w, cx).into_any_element(),
+                    CalendarCell::Day(d) => {
+                        day_cell(view, d, (open, &dates), cx).into_any_element()
+                    }
+                    CalendarCell::Week(w) => week_cell(view, w, open, cx).into_any_element(),
                 }))
         }));
     div()
@@ -224,10 +241,15 @@ fn badge_colors(tone: BadgeTone) -> (u32, f32, f32, u32) {
     }
 }
 
-fn day_cell(view: &DiaryView, d: &CalendarDay, cx: &mut Context<DiaryView>) -> impl IntoElement {
+fn day_cell(
+    view: &DiaryView,
+    d: &CalendarDay,
+    (expanded, row_dates): (bool, &[String]),
+    cx: &mut Context<DiaryView>,
+) -> impl IntoElement {
     let active = view.selection == Selection::Day(d.date.clone());
     let today = d.date == view.today;
-    let expanded = view.open_cells.contains(&d.date);
+    let row_dates = row_dates.to_vec();
     let loots = view
         .summary
         .as_ref()
@@ -373,7 +395,11 @@ fn day_cell(view: &DiaryView, d: &CalendarDay, cx: &mut Context<DiaryView>) -> i
                     .child(if expanded { "접기" } else { "더보기" })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
-                        if !this.open_cells.remove(&toggle_date) {
+                        if expanded {
+                            for d in &row_dates {
+                                this.open_cells.remove(d);
+                            }
+                        } else {
                             this.open_cells.insert(toggle_date.clone());
                         }
                         cx.notify();
@@ -388,7 +414,12 @@ fn day_cell(view: &DiaryView, d: &CalendarDay, cx: &mut Context<DiaryView>) -> i
         .test_support()
 }
 
-fn week_cell(view: &DiaryView, w: &CalendarWeek, cx: &mut Context<DiaryView>) -> impl IntoElement {
+fn week_cell(
+    view: &DiaryView,
+    w: &CalendarWeek,
+    open: bool,
+    cx: &mut Context<DiaryView>,
+) -> impl IntoElement {
     let active = matches!(&view.selection, Selection::Week { dates, .. } if *dates == w.dates);
     let p = &w.progress;
     let (row, dates, done, total) = (w.row, w.dates.clone(), p.done, p.total);
@@ -417,7 +448,13 @@ fn week_cell(view: &DiaryView, w: &CalendarWeek, cx: &mut Context<DiaryView>) ->
         .id(("week", w.row))
         .flex_1()
         .min_w_0()
-        .h(px(120.))
+        .map(|c| {
+            if open {
+                c.min_h(px(120.))
+            } else {
+                c.h(px(120.))
+            }
+        })
         .flex()
         .items_center()
         .justify_center()
