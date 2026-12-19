@@ -45,16 +45,30 @@ impl RelativePosition {
         }
     }
 
-    /// 화면 좌표 (창 왼쪽 위).
+    /// 화면 좌표 (창 왼쪽 위). 거리는 그대로 픽셀로 쓴다 (배율 1).
     pub fn to_screen(&self, game: Rect) -> (i32, i32) {
-        let (ox, oy) = Self::origin(self.corner, game);
-        (ox + self.offset_x, oy + self.offset_y)
+        self.to_screen_scaled(game, 1.)
     }
 
-    /// 화면 좌표를 같은 모서리 기준 상대 위치로 바꾼다.
+    /// 화면 좌표를 같은 모서리 기준 상대 위치로 바꾼다 (배율 1).
     pub fn from_screen(corner: GameCorner, game: Rect, x: i32, y: i32) -> Self {
+        Self::from_screen_scaled(corner, game, x, y, 1.)
+    }
+
+    /// 화면 좌표 (창 왼쪽 위). 거리는 논리 픽셀(기존 앱의 DIP)이라 게임 창이 있는 모니터의 배율을 곱한다
+    /// (기존 `screenToDipRect`로 게임 창을 DIP로 바꾼 뒤 거리를 더하는 것과 같다).
+    pub fn to_screen_scaled(&self, game: Rect, scale: f32) -> (i32, i32) {
+        let (ox, oy) = Self::origin(self.corner, game);
+        let px = |v: i32| (v as f32 * scale).round() as i32;
+        (ox + px(self.offset_x), oy + px(self.offset_y))
+    }
+
+    /// 화면 좌표를 같은 모서리 기준 상대 위치(논리 픽셀)로 바꾼다.
+    pub fn from_screen_scaled(corner: GameCorner, game: Rect, x: i32, y: i32, scale: f32) -> Self {
         let (ox, oy) = Self::origin(corner, game);
-        Self::new(corner, x - ox, y - oy)
+        let scale = if scale > 0. { scale } else { 1. };
+        let dip = |v: i32| (v as f32 / scale).round() as i32;
+        Self::new(corner, dip(x - ox), dip(y - oy))
     }
 }
 
@@ -63,6 +77,17 @@ mod tests {
     use super::*;
 
     const GAME: Rect = Rect::new(100, 50, 1280, 720);
+
+    #[test]
+    fn offsets_are_logical_pixels_scaled_by_monitor() {
+        // 125%: 기존 앱은 게임 창을 DIP로 바꾼 뒤 left 200, bottom 0을 더한다 → 물리 250
+        let p = RelativePosition::new(GameCorner::BottomLeft, 200, -63);
+        assert_eq!(p.to_screen_scaled(GAME, 1.25), (100 + 250, 50 + 720 - 79));
+        let back =
+            RelativePosition::from_screen_scaled(GameCorner::BottomLeft, GAME, 350, 691, 1.25);
+        assert_eq!(back, p);
+        assert_eq!(p.to_screen_scaled(GAME, 1.), p.to_screen(GAME));
+    }
 
     #[test]
     fn top_right_offset_follows_game_right_edge() {

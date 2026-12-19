@@ -414,13 +414,15 @@ fn resolve(
     let fixed = (!overlay::follows_game(cx))
         .then(|| overlay::fixed_position(cx, key))
         .flatten();
+    // 게임 기준 거리는 논리 픽셀(기존 DIP)이라 배율을 곱한다.
     let rect = at(fixed.unwrap_or_else(|| {
         overlay::saved_position(cx, key)
-            .unwrap_or_else(|| {
-                let px = |v: i32| (v as f32 * scale).round() as i32;
-                RelativePosition::new(GameCorner::TopRight, px(tool.offset_x), px(OFFSET_Y))
-            })
-            .to_screen(game)
+            .unwrap_or(RelativePosition::new(
+                GameCorner::TopRight,
+                tool.offset_x,
+                OFFSET_Y,
+            ))
+            .to_screen_scaled(game, scale)
     }));
     if host.on_screen(rect) {
         (rect, false)
@@ -598,7 +600,8 @@ impl Tracker {
         let (key, Some(game)) = (self.tool.feature.0, game_rect(cx)) else {
             return;
         };
-        cx.defer(move |cx| overlay::save_position(cx, key, GameCorner::TopRight, game, at));
+        let scale = self.scale;
+        cx.defer(move |cx| overlay::save_position(cx, key, GameCorner::TopRight, game, at, scale));
     }
 
     /// 다른 곳(설정 공유)에서 저장한 크기가 바뀌었으면 창에 반영한다.
@@ -707,7 +710,10 @@ impl Tracker {
         self.moved = true;
         self.place(rect, cx);
         let key = self.tool.feature.0;
-        cx.defer(move |cx| overlay::save_position(cx, key, GameCorner::TopRight, game, rect));
+        let scale = self.scale;
+        cx.defer(move |cx| {
+            overlay::save_position(cx, key, GameCorner::TopRight, game, rect, scale)
+        });
     }
 
     /// 모서리를 맞출 다른 창들

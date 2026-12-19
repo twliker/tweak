@@ -173,22 +173,23 @@ impl ModeController {
 }
 
 /// 전체화면에 들어갈 때, 전체화면 위치가 아직 없는 창은 이전 모드에서 보던 화면 자리를 새 게임 창 기준으로 옮겨 적는다.
-/// 바뀐 것이 있으면 `true`.
+/// 거리는 논리 픽셀이고 `scale`은 게임 창 모니터의 배율이다. 바뀐 것이 있으면 `true`.
 pub fn carry_positions(
     from: &BTreeMap<String, RelativePosition>,
     to: &mut BTreeMap<String, RelativePosition>,
     from_game: Rect,
     to_game: Rect,
+    scale: f32,
 ) -> bool {
     let mut changed = false;
     for (key, position) in from {
         if to.contains_key(key) {
             continue;
         }
-        let (x, y) = position.to_screen(from_game);
+        let (x, y) = position.to_screen_scaled(from_game, scale);
         to.insert(
             key.clone(),
-            RelativePosition::from_screen(position.corner, to_game, x, y),
+            RelativePosition::from_screen_scaled(position.corner, to_game, x, y, scale),
         );
         changed = true;
     }
@@ -279,9 +280,9 @@ mod tests {
         );
         let windowed = Rect::new(100, 100, 1280, 720);
         let full = Rect::new(0, 0, 1920, 1080);
-        assert!(carry_positions(&from, &mut to, windowed, full));
+        assert!(carry_positions(&from, &mut to, windowed, full, 1.));
         let (x, y) = to["diary"].to_screen(full);
         assert_eq!((x, y), from["diary"].to_screen(windowed));
-        assert!(!carry_positions(&from, &mut to, windowed, full));
+        assert!(!carry_positions(&from, &mut to, windowed, full, 1.));
     }
 }

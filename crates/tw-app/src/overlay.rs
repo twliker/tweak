@@ -96,7 +96,7 @@ fn target_rect(spec: &OverlaySpec, size: Size, game: Rect, scale: f32, cx: &App)
                 return Rect::new(x, y, size.width, size.height);
             }
             let position = saved_position(cx, spec.feature.0).unwrap_or(default);
-            let (x, y) = position.to_screen(game);
+            let (x, y) = position.to_screen_scaled(game, scale);
             Rect::new(x, y, size.width, size.height)
         }
     }
@@ -187,19 +187,20 @@ pub fn forget_fixed_position(cx: &mut App, feature: &str) {
     }
 }
 
-/// 놓인 자리를 게임 기준 상대 위치로 저장하고, 따라가기를 끈 동안이면 화면 위치도 저장한다
-/// (다시 켤 때 같은 자리가 된다).
+/// 놓인 자리를 게임 기준 상대 위치(논리 픽셀, `scale`은 게임 창 모니터 배율)로 저장하고,
+/// 따라가기를 끈 동안이면 화면 위치도 저장한다 (다시 켤 때 같은 자리가 된다).
 pub fn save_position(
     cx: &mut App,
     feature: &'static str,
     corner: tw_core::GameCorner,
     game: Rect,
     rect: Rect,
+    scale: f32,
 ) {
     if !follows_game(cx) {
         save_fixed_position(cx, feature, rect.x, rect.y);
     }
-    let position = RelativePosition::from_screen(corner, game, rect.x, rect.y);
+    let position = RelativePosition::from_screen_scaled(corner, game, rect.x, rect.y, scale);
     if saved_position(cx, feature) != Some(position) && AppSettings::try_get(cx).is_some() {
         let mode = position_mode(cx, feature);
         AppSettings::update(cx, |s| {
@@ -448,7 +449,8 @@ impl<V: Render> OverlayFrame<V> {
             target = Rect::new(x, y, target.width, target.height);
             let feature = self.spec.feature.0;
             let bounds = game.bounds;
-            cx.defer(move |cx| save_position(cx, feature, default.corner, bounds, target));
+            let scale = self.scale;
+            cx.defer(move |cx| save_position(cx, feature, default.corner, bounds, target, scale));
         }
         if self.placed != Some(target) {
             overlay.set_bounds(target);
@@ -465,7 +467,8 @@ impl<V: Render> OverlayFrame<V> {
         {
             let feature = self.spec.feature.0;
             let bounds = game.bounds;
-            cx.defer(move |cx| save_position(cx, feature, default.corner, bounds, target));
+            let scale = self.scale;
+            cx.defer(move |cx| save_position(cx, feature, default.corner, bounds, target, scale));
         }
         if !self.visible {
             overlay.set_visible(true);
@@ -610,7 +613,14 @@ impl<V: Render> OverlayFrame<V> {
         self.placed = Some(rect);
 
         if let OverlayPlacement::Movable(default) = self.spec.placement {
-            save_position(cx, self.spec.feature.0, default.corner, game.bounds, rect);
+            save_position(
+                cx,
+                self.spec.feature.0,
+                default.corner,
+                game.bounds,
+                rect,
+                self.scale,
+            );
         }
     }
 }
@@ -798,6 +808,7 @@ mod tests {
                 GameCorner::TopRight,
                 game,
                 Rect::new(1500, 40, 10, 10),
+                1.,
             );
             assert!(
                 AppSettings::get(cx)
@@ -806,6 +817,31 @@ mod tests {
             );
             assert!(!AppSettings::get(cx).positions.contains_key("diary"));
         });
+    }
+
+    /// 움직이는 창의 기본 자리도 기존 DIP처럼 배율을 곱한다 (경험치 HUD: 왼쪽 200, 아래 0, 높이 63).
+    #[gpui_kit::test]
+    fn movable_default_scales_like_old_dip(cx: &mut TestAppContext) {
+        let dir = std::env::temp_dir().join(format!("tweak-overlay-dip-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        cx.update(|cx| DeviceSettings::init(&dir, cx));
+        let game = Rect::new(100, 50, 1600, 900);
+        let spec = OverlaySpec {
+            feature: FeatureId("시험-dip"),
+            width: 300.,
+            height: 63.,
+            placement: OverlayPlacement::Movable(tw_core::RelativePosition::new(
+                tw_core::GameCorner::BottomLeft,
+                200,
+                -63,
+            )),
+            click: ClickMode::Always,
+        };
+        let r = cx.update(|cx| target_rect(&spec, Size::new(375, 79), game, 1.25, cx));
+        // 왼쪽 200 DIP = 250px, 창 아래가 게임 창 아래에 붙는다.
+        assert_eq!((r.x, r.y + r.height), (100 + 250, 50 + 900));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[gpui_kit::test]

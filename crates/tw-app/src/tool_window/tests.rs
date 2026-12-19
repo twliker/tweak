@@ -70,6 +70,7 @@ impl WindowHost for FakeHost {
         let s = physical(SCREEN);
         r.x < s.right() && r.right() > 0 && r.y < s.bottom() && r.bottom() > 0
     }
+    // 저장하는 거리는 논리 픽셀이라 물리 거리를 배율(2)로 나눈 값이다.
     fn scale(&self, _: Rect) -> f32 {
         SCALE as f32
     }
@@ -236,7 +237,7 @@ fn opens_beside_the_game_and_follows_it(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         position(cx, gallery::ID),
-        Some(RelativePosition::new(GameCorner::TopRight, -1400, 100))
+        Some(RelativePosition::new(GameCorner::TopRight, -700, 50))
     );
     // 다시 열면 그 자리, 게임이 움직이면 함께
     w.close(cx);
@@ -288,7 +289,7 @@ fn stays_put_while_not_following(cx: &mut TestAppContext) {
     );
     assert_eq!(
         position(cx, trade::ID),
-        Some(RelativePosition::new(GameCorner::TopRight, -50, 140))
+        Some(RelativePosition::new(GameCorner::TopRight, -25, 70))
     );
     // 켜면 그 자리에서부터 따라가고, 지난 화면 위치는 남기지 않는다.
     set(cx, FOLLOW_GAME_KEY, json!(true));
@@ -356,7 +357,7 @@ fn centers_without_a_game_and_recovers_off_screen(cx: &mut TestAppContext) {
     assert_eq!(w.at(), (1080, 350));
     assert_eq!(
         position(cx, gallery::ID),
-        Some(RelativePosition::new(GameCorner::TopRight, -920, 250))
+        Some(RelativePosition::new(GameCorner::TopRight, -460, 125))
     );
 }
 

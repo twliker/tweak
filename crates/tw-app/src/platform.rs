@@ -96,6 +96,7 @@ fn observe_mode(platform: &mut Platform, game: tw_core::GameWindow, cx: &mut App
         scale: tw_win32::monitor_scale(game.bounds),
     };
     let now = platform.epoch.elapsed().as_millis() as u64;
+    let scale = observation.scale;
     let result = platform.mode.observe(observation, now);
     if !result.transitioning && platform.active_mode != Some(result.mode) {
         if result.mode == WindowMode::Fullscreen && cx.has_global::<AppSettings>() {
@@ -112,7 +113,7 @@ fn observe_mode(platform: &mut Platform, game: tw_core::GameWindow, cx: &mut App
                 .map(|(k, v)| (k.clone(), *v))
                 .collect();
             let mut full = settings.fullscreen_positions.clone();
-            if carry_positions(&windows, &mut full, from, game.bounds) {
+            if carry_positions(&windows, &mut full, from, game.bounds, scale) {
                 AppSettings::update(cx, |s| s.fullscreen_positions = full);
             }
         }
