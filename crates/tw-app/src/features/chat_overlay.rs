@@ -138,6 +138,10 @@ pub struct ChatOverlayView {
     grip_saved: Option<((f32, f32), std::time::Instant)>,
     /// 제목줄·탭·손잡이가 보이는 정도
     chrome: Presence,
+    /// 창 자체의 초점 (검색 칸 밖에서도 Ctrl+F·Esc를 받는다)
+    focus: FocusHandle,
+    /// 지난번 그릴 때 검색 줄이 보였는지 (새로 열리면 칸에 초점)
+    search_shown: bool,
     _observe: Vec<Subscription>,
 }
 
@@ -180,6 +184,8 @@ impl ChatOverlayView {
             grip: Grip::default(),
             grip_saved: None,
             chrome,
+            focus: cx.focus_handle(),
+            search_shown: false,
             _observe: observe,
         }
     }
@@ -212,6 +218,8 @@ impl ChatOverlayView {
             cx.notify();
         });
         self.search_input.update(cx, |s, cx| s.focus(win, cx));
+        // 기존 `searchInput.select()`: 열려 있던 검색어를 골라 바로 덮어 쓰게 한다.
+        win.dispatch_action(Box::new(gpui_kit::component::input::SelectAll), cx);
     }
 
     pub fn close_search(&mut self, win: &mut Window, cx: &mut Context<Self>) {
@@ -701,6 +709,14 @@ impl Render for ChatOverlayView {
         if self.chrome.moving(now) {
             win.request_animation_frame();
         }
+        // 기존 `openSearchBar(true)`: 검색 단추로 열어도 칸에 초점을 준다.
+        let shown = self.board.read(cx).views[window.index()].search_open && !click_through;
+        if shown && !self.search_shown {
+            self.search_input.update(cx, |s, cx| s.focus(win, cx));
+        } else if !shown && self.search_shown {
+            win.focus(&self.focus, cx);
+        }
+        self.search_shown = shown;
         let badges = Badges::gather(cx);
         let win_width = f32::from(win.viewport_size().width);
         let board = self.board.read(cx);
@@ -934,6 +950,7 @@ impl Render for ChatOverlayView {
         div()
             .id("chat-overlay-panel")
             .key_context("ChatOverlay")
+            .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, e: &KeyDownEvent, win, cx| {
                 let k = &e.keystroke;
                 if k.key == "f" && (k.modifiers.control || k.modifiers.platform) {
@@ -1618,6 +1635,14 @@ mod tests {
         assert_eq!(r[0], "말0");
         // 검색: 닉2의 말 중 "말39"가 든 것
         click(cx, "search-open");
+        // 단추로 열어도 칸에 초점 (기존 `openSearchBar(true)`)
+        cx.update_window(handle, |_, window, cx| {
+            use gpui_kit::Focusable as _;
+            window.render_frame(cx);
+            let input = chat_view.read(cx).search_input.clone();
+            assert!(input.read(cx).focus_handle(cx).is_focused(window));
+        })
+        .unwrap();
         cx.update(|cx| crate::chat_board::search(ChatWindow::Main, "말39", cx));
         let r = rows(cx);
         assert_eq!(r.len(), 11); // 말39, 말390~399
@@ -1626,6 +1651,28 @@ mod tests {
             assert!(window.try_find("search-status").is_some());
         })
         .unwrap();
+        // 열린 채로 Ctrl+F를 다시 누르면 검색어를 골라 덮어 쓴다 (기존 `focus(); select()`)
+        cx.update_window(handle, |_, window, cx| {
+            chat_view.update(cx, |v, cx| {
+                v.search_input
+                    .update(cx, |s, cx| s.set_value("말39", window, cx));
+            });
+            window.render_frame(cx);
+            window.press("ctrl-f", cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            window.input("말1", cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        assert_eq!(
+            chat_view.read_with(cx, |v, cx| v.search_input.read(cx).value().to_string()),
+            "말1"
+        );
+        cx.update(|cx| crate::chat_board::search(ChatWindow::Main, "말39", cx));
         // 탭을 바꿔도 같은 검색어로 다시 찾는다 (팀 탭엔 없다)
         cx.update(|cx| crate::chat_board::select_tab(ChatWindow::Main, "Team", cx));
         assert!(rows(cx).is_empty());
@@ -1636,6 +1683,20 @@ mod tests {
         // 실시간 2줄로 돌아간 뒤 창을 채우려고 다시 150개를 읽는다 (기존 `loadMoreHistory(true)`)
         assert_eq!(rows(cx).len(), 152);
         assert!(cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search.is_none()));
+        // 검색 칸이 없어도 창에서 Ctrl+F로 다시 연다
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            window.press("ctrl-f", cx);
+            window.render_frame(cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        assert!(cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search_open));
+        // Esc로 닫는다
+        cx.update_window(handle, |_, window, cx| window.press("escape", cx))
+            .unwrap();
+        cx.run_until_parked();
+        assert!(!cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search_open));
     }
 
     #[gpui_kit::test]

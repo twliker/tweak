@@ -1054,6 +1054,30 @@ fn quick_search_keys(cx: &mut TestAppContext) {
     view.read_with(cx, |v, cx| {
         assert_eq!(v.search.read(cx).value().to_string(), "")
     });
+    // Ctrl+F는 검색 칸으로 가서 쓴 글을 고른다 (기존 `input.focus(); input.select()`)
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.search.update(cx, |s, cx| s.set_value(query, window, cx));
+        });
+        window.render_frame(cx);
+    })
+    .unwrap();
+    press(cx, "ctrl-f");
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.input("버프", cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    view.read_with(cx, |v, cx| {
+        assert_eq!(v.search.read(cx).value().to_string(), "버프")
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.search.update(cx, |s, cx| s.set_value("", window, cx));
+        });
+    })
+    .unwrap();
     // 검색 칸 밖의 Esc는 창을 닫는다 (초점이 없어도)
     cx.update_window(handle.into(), |_, window, cx| window.blur(cx))
         .unwrap();

@@ -127,6 +127,23 @@ fn type_in(
     cx.run_until_parked();
 }
 
+fn focused(
+    cx: &mut TestAppContext,
+    h: AnyWindowHandle,
+    view: &Entity<FocusedChatView>,
+    field: Field,
+) -> bool {
+    cx.update_window(h, |_, window, cx| {
+        use gpui_kit::Focusable as _;
+        let input = match field {
+            Field::Me => view.read(cx).me.clone(),
+            Field::Target => view.read(cx).target.clone(),
+        };
+        input.read(cx).focus_handle(cx).is_focused(window)
+    })
+    .unwrap()
+}
+
 fn press(cx: &mut TestAppContext, h: AnyWindowHandle, key: &str) {
     cx.update_window(h, |_, window, cx| {
         window.render_frame(cx);
@@ -220,9 +237,13 @@ fn self_nickname_is_saved_and_targets_reset(cx: &mut TestAppContext) {
         Some(Value::String("나의캐릭".into()))
     );
     assert_eq!(bubbles(cx, &view), ["내가 쓴 말"]);
+    // 저장하면 칸에서 빠진다 (기존 `blur()`)
+    assert!(!focused(cx, h, &view, Field::Me));
     type_in(cx, h, &view, Field::Target, "친구");
     click(cx, h, "add-target");
     assert_eq!(status(cx, &view), "나의캐릭 기준 · 상대 1명");
+    // 더하면 칸에 남는다 (기존 `nicknameInput.focus()`)
+    assert!(focused(cx, h, &view, Field::Target));
 
     // 닫았다 열면 내 닉네임은 남고 대화 상대는 비운다
     click(cx, h, "close");

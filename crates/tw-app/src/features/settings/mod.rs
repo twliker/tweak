@@ -996,7 +996,9 @@ impl SettingsView {
         let Some(action) = self.capturing else {
             // 단축키를 받는 중이 아니면 Ctrl+F는 설정 검색이다. Esc 창 닫기는 [`crate::esc_close`]가 한다.
             if key == "f" && keystroke.modifiers.control {
+                // 기존 `input.focus(); input.select()`: 앞서 쓴 검색어를 골라 바로 덮어 쓰게 한다.
                 self.search.update(cx, |s, cx| s.focus(window, cx));
+                window.dispatch_action(Box::new(gpui_kit::component::input::SelectAll), cx);
             }
             return;
         };

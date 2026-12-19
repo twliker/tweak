@@ -307,12 +307,18 @@ impl FocusedChatView {
                 {
                     eprintln!("[집중 대화방] 내 닉네임 저장 실패: {e}");
                 }
+                // 기존 `selfNicknameInput.blur()`: 저장하면 칸에서 빠진다 (창의 키는 그대로 받는다).
+                window.focus(&self.focus, cx);
             }
             Field::Target => {
                 if !self.room.add_target(&text) {
                     return;
                 }
-                self.target.update(cx, |s, cx| s.set_value("", window, cx));
+                // 기존 `nicknameInput.focus()`: 이어서 다른 상대를 넣을 수 있게 칸에 남는다.
+                self.target.update(cx, |s, cx| {
+                    s.set_value("", window, cx);
+                    s.focus(window, cx);
+                });
             }
         }
         self.picker(field).close();
