@@ -1,5 +1,6 @@
 //! 사냥 도핑 & 예상 경험치 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -156,6 +157,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::HUNTING)
         .flex()
         .flex_col()
         .gap(px(6.))
@@ -848,6 +850,7 @@ pub fn render(view: &mut HuntingView, window: &mut Window, cx: &mut Cx) -> impl 
                 d.flex_1().min_w_0().overflow_y_scroll()
             }
         })
+        .scrollbar_y(Tone::HUNTING)
         .flex()
         .flex_col()
         .gap(px(12.))
@@ -893,6 +896,7 @@ pub fn render(view: &mut HuntingView, window: &mut Window, cx: &mut Cx) -> impl 
                 .size_full()
                 .flex()
                 .when(narrow, |d| d.flex_col().overflow_y_scroll())
+                .scrollbar_y(Tone::HUNTING)
                 .child(left)
                 .child(right),
         )

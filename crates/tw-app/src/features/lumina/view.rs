@@ -1,5 +1,6 @@
 //! 루미나의 회랑 길잡이 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::collections::HashMap;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -1027,6 +1028,7 @@ fn steps(view: &LuminaView) -> Div {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::WHITE_5)
         .flex()
         .flex_col()
         .gap(px(6.))

@@ -1,5 +1,6 @@
 //! Discord 알림 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::discord::{GUIDE, GUIDE_TITLE, NO_RULES};
@@ -343,6 +344,7 @@ pub fn render(
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::PANEL)
         .flex()
         .flex_col()
         .gap(px(20.))

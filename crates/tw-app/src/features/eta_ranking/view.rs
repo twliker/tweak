@@ -1,5 +1,6 @@
 //! 에타 랭킹 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone, WithScrollbar};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -301,7 +302,7 @@ fn row(i: usize, e: &Entry) -> Stateful<Div> {
         )
 }
 
-fn results(view: &EtaRankingView) -> Stateful<Div> {
+fn results(view: &EtaRankingView) -> WithScrollbar<Stateful<Div>> {
     let search = view.board.title == core::TITLE_SEARCH;
     let body: AnyElement = match (&view.board.list, view.board.list.message()) {
         (List::Rows(entries), _) => div()
@@ -341,6 +342,7 @@ fn results(view: &EtaRankingView) -> Stateful<Div> {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::PANEL)
         .pr(px(4.))
         .child(
             div()

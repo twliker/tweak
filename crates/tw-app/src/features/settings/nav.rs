@@ -1,5 +1,6 @@
 //! 환경 설정 왼쪽 메뉴: 제목, 빠른 검색, 묶음과 세부 쪽, "저장 및 적용"·"닫기".
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -58,6 +59,7 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
         .p(px(6.))
         .max_h(px(320.))
         .overflow_y_scroll()
+        .scrollbar_for(&view.search_scroll, Tone::PANEL)
         .rounded(px(12.))
         .border_1()
         .border_color(alpha(tw::PURPLE_500, 0.4))
@@ -309,6 +311,7 @@ pub fn sidebar(view: &SettingsView, window: &Window, cx: &mut Cx) -> impl IntoEl
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::PANEL)
         .py(px(10.));
     for group in GROUPS {
         list = list.child(group_row(view, group, cx));

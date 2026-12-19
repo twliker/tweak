@@ -1,5 +1,6 @@
 //! 득템 기록 탭 (기존 `#view-loot`): 주간·월간 기간, 품목별 합계, 일자별 기록.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::diary_view::{LootHistory, LootPeriod, locale_number, shift_anchor};
@@ -627,7 +628,8 @@ pub fn render(
                                 .h(px(height))
                                 .overflow_y_scroll()
                                 .child(summary)
-                                .test_support(),
+                                .test_support()
+                                .scrollbar_y(Tone::DIARY),
                         ),
                 )
                 .child(resizer)
@@ -663,7 +665,8 @@ pub fn render(
                                 .border_color(alpha(tw::SLATE_800, 0.7))
                                 .bg(alpha(tw::SLATE_900, 0.25))
                                 .child(daily)
-                                .test_support(),
+                                .test_support()
+                                .scrollbar_y(Tone::DIARY),
                         )
                         .child(
                             div()

@@ -1,6 +1,7 @@
 //! 지정 단어 알림 그리기.
 
 use crate::widgets::TipExt as _;
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -347,6 +348,7 @@ fn context_list(
         .track_scroll(scroll)
         .max_h(px(240.))
         .overflow_y_scroll()
+        .scrollbar_for(scroll, Tone::PANEL)
         .py(px(8.))
         .border_t_1()
         .border_color(alpha(tw::WHITE, 0.05));
@@ -633,6 +635,7 @@ pub fn render(
     let body = div()
         .id("main-scroll")
         .track_scroll(&view.scroll)
+        .scrollbar_for(&view.scroll, Tone::PANEL)
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()

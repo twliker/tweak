@@ -2,6 +2,7 @@
 //!
 //! 펼침 상태는 칸이 스스로 들고 있어 창은 선택지와 고른 뒤 할 일만 넘긴다.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::rc::Rc;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -193,6 +194,7 @@ impl RenderOnce for Select {
                 .id(popup_id(&self.id))
                 .occlude()
                 .track_scroll(&scroll)
+                .scrollbar_for(&scroll, Tone::PANEL)
                 .min_w(bounds.size.width.max(px(80.)))
                 .max_w(px(420.))
                 .max_h(px(240.))

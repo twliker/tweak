@@ -1,5 +1,6 @@
 //! 계수 및 명중 계산기 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -674,6 +675,7 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
         .id("picker-list")
         .max_h(px(210.))
         .overflow_y_scroll()
+        .scrollbar_y(Tone::FAINT_4)
         .flex()
         .flex_col();
     if query.trim().is_empty() || "장착 안함".contains(query.trim()) {
@@ -1151,6 +1153,7 @@ fn guide(out: &Output, narrow: bool, cx: &mut Cx) -> Div {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::FAINT_4)
         .flex()
         .flex_col()
         .gap(px(10.))
@@ -1308,6 +1311,8 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
                 d.flex_1().min_w_0().h_full().overflow_y_scroll()
             }
         })
+        // 세로로 넘칠 때만 보인다 (좁은 창은 옆으로만 넘긴다).
+        .scrollbar_y(Tone::FAINT_4)
         .flex()
         .flex_col()
         .px(px(12.))
@@ -1321,6 +1326,7 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
         .flex_1()
         .min_h_0()
         .when(narrow, |d| d.overflow_y_scroll())
+        .scrollbar_y(Tone::FAINT_4)
         .flex()
         .flex_col()
         .child(tabs(view, narrow, cx))

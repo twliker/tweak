@@ -9,6 +9,7 @@
 //! - 확률이 0%인 단계가 있으면 그 안내를 보인다. 어빌리티·부가 옵션은 계산하지 않는다.
 //! - 값은 저장하지 않는다(기존 앱과 같다).
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -506,6 +507,7 @@ impl RelicView {
             .id("relic")
             .size_full()
             .overflow_y_scroll()
+            .scrollbar_y(Tone::PANEL)
             .flex()
             .flex_col()
             .p(px(20.))

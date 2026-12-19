@@ -1,5 +1,6 @@
 //! 테시스 코어 계산기 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -576,6 +577,7 @@ fn details(d: &Display) -> Div {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::FAINT_4)
         .flex()
         .flex_col()
         .gap(px(6.))

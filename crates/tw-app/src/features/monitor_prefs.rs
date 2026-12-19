@@ -4,6 +4,7 @@
 //! - 머리의 설정 단추·안내 띠의 "설정"·(거래) 서버 이름을 누르면 연다. 닫기·Esc로 닫으면 초안을 버린다.
 //! - 키워드 칸에서 Enter·추가로 더하고 칩을 눌러 뺀다. 저장을 누르면 남은 입력도 더해 저장하고 닫는다.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -155,6 +156,7 @@ pub fn render<V: PrefsHost>(
         .max_w(relative(1.))
         .max_h(relative(1.))
         .overflow_y_scroll()
+        .scrollbar_y(Tone::PANEL)
         .flex()
         .flex_col()
         .gap(px(16.))

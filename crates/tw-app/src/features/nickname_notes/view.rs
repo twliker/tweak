@@ -1,5 +1,6 @@
 //! 닉네임 메모 창 그리기
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, Textarea};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -34,6 +35,7 @@ impl NicknameNotesView {
             .flex()
             .flex_col()
             .overflow_y_scroll()
+            .scrollbar_y(Tone::PANEL)
             .child(body)
             .into_any_element()
     }

@@ -1,6 +1,7 @@
 //! 버프 타이머 창 그리기.
 
 use crate::widgets::TipExt as _;
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -109,6 +110,7 @@ fn tracked_list(view: &BuffTimerView, cx: &mut Cx) -> impl IntoElement + use<> {
         .min_w_0()
         .h_full()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::PANEL)
         .p(px(14.))
         .border_r_1()
         .border_color(alpha(ACCENT, 0.1))
@@ -403,6 +405,7 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
     div()
         .id("buff-settings")
         .track_scroll(&view.scroll)
+        .scrollbar_for(&view.scroll, Tone::PANEL)
         .flex_grow(1.1)
         .flex_basis(relative(0.))
         .min_w_0()
@@ -584,6 +587,7 @@ fn active(view: &BuffTimerView, cx: &mut Cx) -> impl IntoElement + use<> {
         .min_w_0()
         .h_full()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::PANEL)
         .p(px(14.))
         .flex()
         .flex_col()

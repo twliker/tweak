@@ -1,5 +1,6 @@
 //! 시간 측정 창 그리기.
 
+use crate::widgets::scrollbar::{self, ScrollbarExt as _};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -942,6 +943,7 @@ pub fn render(
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(scrollbar::Tone::WHITE_6)
         .rounded(px(12.))
         .border_1()
         .border_color(alpha(tw::WHITE, 0.04))

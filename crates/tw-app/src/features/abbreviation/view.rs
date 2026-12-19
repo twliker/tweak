@@ -1,5 +1,6 @@
 //! 약어 사전 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone, WithScrollbar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::abbreviation::{CHIPS, Term};
@@ -150,13 +151,14 @@ fn card(index: usize, term: &Term) -> impl IntoElement + use<> {
         .test_support()
 }
 
-fn results(view: &AbbreviationView) -> Stateful<Div> {
+fn results(view: &AbbreviationView) -> WithScrollbar<Stateful<Div>> {
     let visible = view.visible();
     let list = div()
         .id("result-list")
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::WHITE_5)
         .flex()
         .flex_col()
         .gap(px(12.))

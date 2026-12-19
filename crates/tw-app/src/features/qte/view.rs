@@ -1,6 +1,7 @@
 //! QTE 챌린지 창 그리기.
 
 use crate::widgets::TipExt as _;
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::f32::consts::PI;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -909,6 +910,7 @@ pub fn render(view: &mut QteView, window: &mut Window, cx: &mut Cx) -> impl Into
                 .id("qte-body")
                 .flex_1()
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::PANEL)
                 .p(px(14.))
                 .flex()
                 .when(narrow, |d| d.flex_col())

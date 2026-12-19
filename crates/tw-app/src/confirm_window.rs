@@ -1,6 +1,7 @@
 //! 물음 하나를 띄우는 작은 창. 무엇을 묻고 답에 무엇을 할지는 부르는 쪽이 정한다([`crate::exit_guard`]·[`crate::profile_switch`]).
 //! Enter는 첫 단추, Esc와 창 닫기는 `cancel` 단추를 누른 것과 같다. 답은 창이 닫힌 다음에 전한다.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::rc::Rc;
 
 use gpui_kit::*;
@@ -133,6 +134,7 @@ impl Render for ConfirmView {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
+                    .scrollbar_y(Tone::PANEL)
                     .child(ui::description(self.dialog.detail.clone())),
             )
             .child(

@@ -1,5 +1,6 @@
 //! 사기꾼 탐지 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -455,6 +456,7 @@ fn stream_box(i: usize, text: &str, analyzing: bool, scroll: ScrollHandle) -> Op
             .max_h(px(120.))
             .overflow_y_scroll()
             .track_scroll(&scroll)
+            .scrollbar_for(&scroll, Tone::STREAM)
             .p(px(8.))
             .rounded(px(8.))
             .border_1()
@@ -674,6 +676,7 @@ fn session_card(
                             .flex_col()
                             .max_h(px(160.))
                             .overflow_y_scroll()
+                            .scrollbar_y(Tone::WHITE_4)
                             .when(s.messages.is_empty(), |d| {
                                 d.child(
                                     div()
@@ -1498,6 +1501,7 @@ pub fn render(
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::WHITE_4)
                 .flex()
                 .flex_col()
                 .gap(px(12.))

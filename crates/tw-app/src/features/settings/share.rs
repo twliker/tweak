@@ -6,6 +6,7 @@
 //!   비교한 뒤 묶음 선택·프로필·관련 값이 바뀌면 다시 비교해야 한다. 취소와 실패는 설정을 바꾸지 않는다.
 //! - 값 규칙은 [`tw_core::settings_share`], 저장 자리는 [`crate::settings_share`].
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::path::{Path, PathBuf};
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -328,6 +329,7 @@ impl ShareEditor {
                         .id("share-changes")
                         .max_h(px(260.))
                         .overflow_y_scroll()
+                        .scrollbar_y(Tone::PANEL)
                         .flex()
                         .flex_col()
                         .gap(px(6.))

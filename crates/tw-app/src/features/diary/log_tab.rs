@@ -1,5 +1,6 @@
 //! 활동 기록 탭: 달력과 오른쪽 상세(하루·주간 요약, 직접 기록, 타임라인).
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -180,6 +181,7 @@ fn calendar_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElem
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::DIARY)
         .p(px(20.))
         .flex()
         .flex_col()
@@ -992,6 +994,7 @@ fn detail_panel(
         .id("detail")
         .overflow_y_scroll()
         .track_scroll(&view.detail_scroll)
+        .scrollbar_for(&view.detail_scroll, Tone::DIARY)
         .on_scroll(cx.listener(|this, _, _, cx| this.grow_timeline_near_end(cx)))
         .child(head)
         .child(summary)

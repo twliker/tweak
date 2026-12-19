@@ -1,5 +1,6 @@
 //! 장비 기댓값 계산기 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::equipment_sim::{
@@ -1162,6 +1163,7 @@ pub fn render(
                 .id("body")
                 .flex_1()
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::EQUIP_SIM)
                 // 기존 `.body { padding:16px 20px 24px }`
                 .pt(px(16.))
                 .px(px(20.))

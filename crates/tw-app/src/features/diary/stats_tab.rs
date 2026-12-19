@@ -1,6 +1,7 @@
 //! 통계 리포트 탭 (기존 `#view-stats`): 요약 카드, 히트맵, 요일 리듬, 골든 타임, 보스 Top 3,
 //! 주차별 수익, 이번 달 누적 득템·수익, 일별 수익 추이.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::chart::AreaChart;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -176,6 +177,7 @@ pub fn render(
         .id("stats")
         .size_full()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::DIARY)
         .p(px(24.))
         .bg(rgb(tw::SLATE_900))
         .child(title);
@@ -672,6 +674,7 @@ fn month_lists(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElemen
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::DIARY)
         .flex()
         .flex_col()
         .when(loots.is_empty(), |d| {
@@ -733,7 +736,8 @@ fn month_lists(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElemen
         .overflow_y_scroll()
         .flex()
         .flex_col()
-        .test_support();
+        .test_support()
+        .scrollbar_y(Tone::DIARY);
     if manual.is_empty() && auto.is_empty() {
         seed_rows = seed_rows.child(empty("기록 없음").text_center());
     }

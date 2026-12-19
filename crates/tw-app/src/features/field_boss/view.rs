@@ -1,6 +1,7 @@
 //! 필드보스 알림 설정 그리기.
 
 use crate::widgets::TipExt as _;
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -571,6 +572,7 @@ pub fn render(
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::PANEL)
                 .p(px(24.))
                 .flex()
                 .flex_col()

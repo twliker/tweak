@@ -14,6 +14,7 @@ mod options;
 #[cfg(test)]
 mod tests;
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -274,6 +275,7 @@ impl XpDetailView {
                 div()
                     .id("xp-scroll")
                     .track_scroll(&self.scroll)
+                    .scrollbar_for(&self.scroll, Tone::WHITE_4)
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()

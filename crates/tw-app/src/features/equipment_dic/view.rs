@@ -1,5 +1,6 @@
 //! 장비 사전 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::ops::Range;
 
 use gpui_kit::component::input::Input;
@@ -288,6 +289,7 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                         .id("sub-options")
                         .max_h(px(220.))
                         .overflow_y_scroll()
+                        .scrollbar_y(Tone::WHITE_5)
                         .flex()
                         .flex_col()
                         .children(options),
@@ -1124,6 +1126,7 @@ pub fn render(
         .flex_1()
         .min_w_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::WHITE_5)
         .p(px(32.))
         .flex()
         .flex_col()

@@ -1,5 +1,6 @@
 //! 업데이트 안내 창.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone, WithScrollbar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::path::PathBuf;
@@ -645,7 +646,7 @@ fn section(i: usize, s: &NoticeSection) -> Stateful<Div> {
         })
 }
 
-fn body(notice: &Notice, images: &[PathBuf], cx: &mut Cx) -> Stateful<Div> {
+fn body(notice: &Notice, images: &[PathBuf], cx: &mut Cx) -> WithScrollbar<Stateful<Div>> {
     div()
         .id("notice-body")
         .flex_1()
@@ -656,6 +657,7 @@ fn body(notice: &Notice, images: &[PathBuf], cx: &mut Cx) -> Stateful<Div> {
         .px(px(24.))
         .py(px(18.))
         .overflow_y_scroll()
+        .scrollbar_y(Tone::NOTICE)
         .child(hero(notice))
         .when(!images.is_empty(), |d| d.child(gallery(images, cx)))
         .child(
@@ -698,8 +700,8 @@ impl Render for NoticeView {
     fn render(&mut self, _: &mut Window, cx: &mut Cx) -> impl IntoElement {
         let version = self.notice.as_ref().ok().map(|n| n.version.clone());
         let main = match &self.notice {
-            Ok(n) => body(n, &self.images, cx),
-            Err(e) => error(e),
+            Ok(n) => body(n, &self.images, cx).test_support().into_any_element(),
+            Err(e) => error(e).test_support().into_any_element(),
         };
         div()
             .id("notice")
@@ -724,7 +726,7 @@ impl Render for NoticeView {
                 }
             }))
             .child(header(version.as_deref()))
-            .child(main.test_support())
+            .child(main)
             .child(
                 div()
                     .h(px(64.))

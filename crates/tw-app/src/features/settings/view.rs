@@ -1,5 +1,6 @@
 //! 환경 설정 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -260,6 +261,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
     let body = div()
         .id("settings-body")
         .track_scroll(&view.scroll)
+        .scrollbar_for(&view.scroll, Tone::PANEL)
         .flex_1()
         .min_w_0()
         .h_full()
@@ -2163,6 +2165,7 @@ fn version_card(cx: &mut Context<SettingsView>) -> Div {
                     .whitespace_normal()
                     .child(n)
                     .test_support()
+                    .scrollbar_y(Tone::PANEL)
             }))
     });
     div()

@@ -1,6 +1,7 @@
 //! 환경 설정 › 채팅 로그 › 득템 키워드 (기존 "득템 알림 및 모험일지 기록 키워드").
 //! 목록 규칙은 [`tw_core::loot_keywords`]. 누르는 즉시 지금 프로필에 저장한다. 통째로 바꾸는 단추는 먼저 묻는다.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -170,6 +171,7 @@ fn column(title: String, id: &'static str, side: AnyElement, rows: Vec<AnyElemen
                 .id(id)
                 .h(px(320.))
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::PANEL)
                 .p(px(8.))
                 .rounded(px(16.))
                 .bg(alpha(tw::BLACK, 0.2))

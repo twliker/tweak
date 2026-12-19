@@ -1,5 +1,6 @@
 //! 외치기 히스토리 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::shout_history::{COPIED, KINDS, NOTICE, Shout, empty_text, highlights, time_text};
@@ -217,6 +218,7 @@ pub fn render(view: &mut ShoutHistoryView, cx: &mut Cx) -> impl IntoElement + us
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::PANEL)
         .flex()
         .flex_col()
         .gap(px(14.))

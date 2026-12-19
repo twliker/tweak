@@ -5,6 +5,7 @@
 //! - 배경을 끄면 제목 줄과 판 없이 글자만 보인다(HUD 위치 편집 중에는 제목 줄을 보인다).
 //! - 본문이 창보다 길면 아래에 안내를 붙인다. HUD 위치 편집 중에는 본문을 스크롤해 끝까지 읽는다.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::pinned_note::{
@@ -165,6 +166,9 @@ pub fn card(
                         d.overflow_hidden()
                     }
                 })
+                // 기존 편집 모드의 `overflow-y:auto`만 막대를 보인다.
+                .scrollbar_for(scroll, Tone::PANEL)
+                .scrollbar_shown(editing)
                 .child(body),
         )
         .children(hint)

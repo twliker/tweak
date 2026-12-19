@@ -1,5 +1,6 @@
 //! 갤러리 모니터 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -549,6 +550,7 @@ pub fn render(view: &mut GalleryView, _: &mut Window, cx: &mut Cx) -> impl IntoE
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::PANEL)
                 .pr(px(4.))
                 .flex()
                 .flex_col()

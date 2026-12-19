@@ -1,5 +1,6 @@
 //! 가져오기 마법사 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::local_time::to_local;
@@ -147,6 +148,7 @@ pub fn render(view: &mut ImportView, _window: &mut Window, cx: &mut Cx) -> AnyEl
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::PANEL)
                 .p(px(24.))
                 .child(body),
         );

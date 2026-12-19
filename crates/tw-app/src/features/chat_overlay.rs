@@ -16,6 +16,7 @@
 //! - 이전 채팅: 맨 위(5px 안)까지 올리면 오늘 로그에서 150개씩 더 읽어 앞에 붙이고, 보던 줄이 그 자리에 남는다.
 //!   창을 채우지 못하면 채울 때까지 더 읽는다(기존 `loadMoreHistory`). 검색 중이거나 끝까지 읽었으면 읽지 않는다.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::chat_feed::{
@@ -785,6 +786,9 @@ impl Render for ChatOverlayView {
             .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
+            // 기존 `.chat-scroll-area` 막대: 마우스 투과 중에는 조작할 수 없으므로 숨긴다.
+            .scrollbar_for(&self.scroll, Tone::CHAT)
+            .scrollbar_shown(!click_through)
             .on_scroll(cx.listener(|this, _, _, cx| {
                 if this.at_top() {
                     this.load_older(cx);

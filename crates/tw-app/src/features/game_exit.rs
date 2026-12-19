@@ -7,6 +7,7 @@
 //! - 규칙: [`tw_core::game_exit`], 숙제 읽기: [`tw_store::profile_overview::incomplete_homework`].
 //! - 기존 창은 항상 위에 떴다. TWeak은 띄울 때 앞으로 가져온다.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::rc::Rc;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -401,7 +402,8 @@ impl Render for ExitView {
                             .text_color(rgb(tw::SLATE_300))
                             .whitespace_normal()
                             .child(self.message.clone())
-                            .test_support(),
+                            .test_support()
+                            .scrollbar_y(Tone::PANEL),
                     )
                     .child(
                         div()
@@ -441,6 +443,7 @@ impl Render for ExitView {
                                 div()
                                     .id("exit-tasks")
                                     .track_scroll(&self.scroll)
+                                    .scrollbar_for(&self.scroll, Tone::PANEL)
                                     .flex_1()
                                     .min_h_0()
                                     .overflow_y_scroll()

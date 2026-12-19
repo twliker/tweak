@@ -1,5 +1,6 @@
 //! 고정 메모 편집 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::color_picker::ColorPicker;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -275,6 +276,7 @@ fn preview_card(text: &str, style: &super::Style) -> impl IntoElement + use<> {
         .w_full()
         .max_h(px(160.))
         .overflow_y_scroll()
+        .scrollbar_y(Tone::PANEL)
         .px(px(10.))
         .py(px(7.))
         .rounded(px(12.))
@@ -460,6 +462,7 @@ pub fn render(
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::PANEL)
                 .px(px(18.))
                 .py(px(16.))
                 .flex()

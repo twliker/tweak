@@ -3,6 +3,7 @@
 pub mod date_time;
 mod number;
 mod reorder;
+pub mod scrollbar;
 mod select;
 mod slider;
 #[cfg(test)]

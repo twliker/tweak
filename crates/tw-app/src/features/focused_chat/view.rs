@@ -1,5 +1,6 @@
 //! 집중 대화방 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{self, Input};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -149,6 +150,7 @@ fn suggestions(
             .right_0()
             .max_h(px(180.))
             .overflow_y_scroll()
+            .scrollbar_for(scroll, Tone::FOCUSED_CHAT)
             .p(px(5.))
             .rounded(px(12.))
             .border_1()
@@ -672,6 +674,7 @@ pub fn render(
         .min_h_0()
         .overflow_y_scroll()
         .track_scroll(&view.scroll)
+        .scrollbar_for(&view.scroll, Tone::FOCUSED_CHAT)
         .px(px(12.))
         .pt(px(6.))
         .pb(px(20.))

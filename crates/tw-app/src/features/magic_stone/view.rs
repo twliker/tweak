@@ -1,5 +1,6 @@
 //! 마정석 계산기 창 그리기.
 
+use crate::widgets::scrollbar::{self, ScrollbarExt as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -695,6 +696,7 @@ pub fn render(view: &mut MagicStoneView, _window: &mut Window, cx: &mut Cx) -> i
         .id("magic-stone-main")
         .size_full()
         .overflow_y_scroll()
+        .scrollbar_y(scrollbar::Tone::PANEL)
         .flex()
         .flex_col()
         .gap(px(12.))

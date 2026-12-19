@@ -9,6 +9,7 @@
 
 use crate::widgets::TipExt as _;
 use crate::widgets::date_time;
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::date_picker::DatePickerState;
 use std::path::Path;
 
@@ -504,6 +505,7 @@ pub fn render_archives(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<
                     .flex_col()
                     .gap(px(6.))
                     .overflow_y_scroll()
+                    .scrollbar_y(Tone::DIARY)
                     .children(rows),
             )
             .children(status_line("archives-status", &status)),

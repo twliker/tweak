@@ -1,5 +1,6 @@
 //! 프로필 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -144,6 +145,7 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
     let mut body = div()
         .id("profiles-body")
         .track_scroll(&view.body_scroll)
+        .scrollbar_for(&view.body_scroll, Tone::PANEL)
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()

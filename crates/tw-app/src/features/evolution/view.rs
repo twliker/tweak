@@ -1,5 +1,6 @@
 //! 진화 재료 비용 계산기 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -1032,6 +1033,7 @@ fn history(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
+        .scrollbar_y(Tone::EVOLUTION)
         .flex()
         .flex_col()
         .gap(px(7.));
@@ -1320,6 +1322,7 @@ pub fn render(view: &mut EvolutionView, window: &mut Window, cx: &mut Cx) -> imp
         .min_h_0()
         .overflow_y_scroll()
         .track_scroll(&view.main_scroll)
+        .scrollbar_for(&view.main_scroll, Tone::EVOLUTION)
         .flex()
         .flex_col()
         .gap(px(12.))

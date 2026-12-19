@@ -1,5 +1,6 @@
 //! 숙제 체크리스트 창 그리기.
 
+use crate::widgets::scrollbar::{self, ScrollbarExt as _, Tone, WithScrollbar};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -431,11 +432,16 @@ pub fn render(
         .profile
         .as_ref()
         .filter(|_| view.load_error.is_none())
-        .map(|id| column_header(profile_name(id, cx), pct));
+        .map(|id| {
+            // 표 머리를 막대 자리만큼 좁혀 칸과 맞춘다 (기존은 머리줄이 스크롤 칸 안에 있었다).
+            let gutter = scrollbar::gutter(&view.matrix_scroll, Tone::CHECKLIST);
+            column_header(profile_name(id, cx), pct).pr(gutter)
+        });
 
     let mut body = div()
         .id("matrix")
         .track_scroll(&view.matrix_scroll)
+        .scrollbar_for(&view.matrix_scroll, Tone::CHECKLIST)
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
@@ -513,7 +519,7 @@ fn profile_name(id: &str, cx: &App) -> String {
 }
 
 /// 표 머리: 왼쪽 격자 아이콘, 오른쪽 캐릭터 이름과 진행률
-fn column_header(name: String, pct: i64) -> impl IntoElement {
+fn column_header(name: String, pct: i64) -> Div {
     div()
         .flex()
         .flex_none()
@@ -560,12 +566,12 @@ fn column_header(name: String, pct: i64) -> impl IntoElement {
 }
 
 fn section_rows(
-    mut body: Stateful<Div>,
+    mut body: WithScrollbar<Stateful<Div>>,
     view: &ChecklistView,
     section: &model::Section,
     no_search: bool,
     cx: &mut Context<ChecklistView>,
-) -> Stateful<Div> {
+) -> WithScrollbar<Stateful<Div>> {
     let kind = section.kind;
     let collapsed = view.collapsed_sections.contains(&kind);
     let (color, edge) = match kind {

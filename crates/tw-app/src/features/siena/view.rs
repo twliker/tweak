@@ -1,5 +1,6 @@
 //! 시에나의 기운 시뮬레이터 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::siena::{
@@ -1490,6 +1491,7 @@ fn middle_panel(v: &SienaView, cx: &mut Cx) -> Div {
                         .border_t_1()
                         .border_color(alpha(tw::WHITE, 0.05))
                         .overflow_y_scroll()
+                        .scrollbar_y(Tone::SIENA)
                         .child(dashboard(v, cx)),
                 ),
         )
@@ -1769,6 +1771,7 @@ fn right_panel(v: &SienaView) -> Div {
                 .min_h_0()
                 .p(px(16.))
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::SIENA)
                 .child(log),
         )
         .child(

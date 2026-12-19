@@ -1,6 +1,7 @@
 //! 사용자 지정 알림 그리기.
 
 use crate::widgets::TipExt as _;
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -705,7 +706,8 @@ pub fn render(
         .gap(px(16.))
         .when(alerts.is_empty(), |d| d.child(empty()))
         .children(alerts.iter().enumerate().map(|(i, a)| card(i, a, view, cx)))
-        .test_support();
+        .test_support()
+        .scrollbar_y(Tone::PANEL);
     let message = view.message.clone();
     let form = form(view, cx);
     let confirm = view.confirm_remove.is_some().then(|| confirm(cx));

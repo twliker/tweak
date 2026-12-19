@@ -3,6 +3,7 @@
 //! 위쪽 탭 8개와 아래 이전·다음·시작하기. 첫 탭은 시작 마법사로, 플레이 서버와 채팅 로그 폴더를 확인하고
 //! "지금 바로 시작하기"·"시작하기"로 저장한 뒤 닫는다 (기존 `finishWizardAndStart`).
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use std::path::PathBuf;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -1622,6 +1623,7 @@ fn content(view: &GuideView, cx: &mut Cx) -> impl IntoElement + use<> {
         .px(px(24.))
         .py(px(18.))
         .overflow_y_scroll()
+        .scrollbar_y(Tone::GUIDE)
         // 탭을 바꾸면 0.2초 동안 3px 아래에서 서서히 나타난다 (기존 `.content-panel` fadeIn).
         .child(panel.relative().with_animation(
             ("guide-panel-fade", view.nav.page),

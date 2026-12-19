@@ -1,5 +1,6 @@
 //! 버프 백과 창 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -733,6 +734,7 @@ fn left_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::WHITE_6)
                 .px(px(14.))
                 .pb(px(14.))
                 .flex()
@@ -1061,6 +1063,7 @@ fn right_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scroll()
+                .scrollbar_y(Tone::WHITE_6)
                 .p(px(14.))
                 .flex()
                 .flex_col()

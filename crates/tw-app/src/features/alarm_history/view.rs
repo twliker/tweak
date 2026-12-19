@@ -1,5 +1,6 @@
 //! 알람 이력 그리기.
 
+use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::alarm_history::{FILTERS, count_text, empty_state, kind_of, ko_datetime, missed_line};
@@ -306,7 +307,8 @@ pub fn render(
         .gap(px(8.))
         .when(items.is_empty(), |d| d.child(empty(view, cx)))
         .children(items.iter().enumerate().map(|(i, it)| entry(i, it)))
-        .test_support();
+        .test_support()
+        .scrollbar_y(Tone::PANEL);
     let status = view.status.clone();
     let confirm = view.confirm.then(|| confirm(cx));
     div()
