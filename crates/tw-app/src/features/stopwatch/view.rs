@@ -768,9 +768,9 @@ fn row(view: &StopwatchView, index: usize, r: &TimerRecord, cx: &mut Cx) -> AnyE
         .id(("row", index))
         .group("record-row")
         .flex()
-        // 기존 `<td class="py-3">`: 글자 크기를 정하지 않아 기본 16px
+        // 기존 `<td class="py-3">`: 줄을 담는 `<tbody id="record-tbody" class="text-xs">`를 따라 12px
         .py(px(12.))
-        .text_size(px(16.))
+        .text_size(px(12.))
         .hover(|s| s.bg(alpha(tw::WHITE, 0.02)))
         .child(
             cell(0)
@@ -970,8 +970,8 @@ pub fn render(
                     .id("empty")
                     .py(px(40.))
                     .text_center()
-                    // 기존 `py-10 text-slate-500 font-medium` (기본 16px)
-                    .text_size(px(16.))
+                    // 기존 `py-10 text-slate-500 font-medium` (`record-tbody`의 `text-xs`를 따라 12px)
+                    .text_size(px(12.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(tw::SLATE_500))
                     .child("시간 측정 기록이 존재하지 않습니다.")
