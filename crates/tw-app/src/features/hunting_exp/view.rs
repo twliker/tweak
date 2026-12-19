@@ -476,7 +476,10 @@ fn result_card(label: &'static str, id: &'static str, value: String, color: u32)
 fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
     let s = &view.state;
     let selected = s.ground();
-    let mut grounds = Select::new("ground").color(tw::TEAL_400); // 원본 `.field:focus` 청록
+    // 원본 `.field:focus` 청록. 사냥터가 없으면 고를 수 없다 (기존 `select.disabled`).
+    let mut grounds = Select::new("ground")
+        .color(tw::TEAL_400)
+        .disabled(s.grounds.is_empty());
     for g in &s.grounds {
         let id = g.id.clone();
         grounds = grounds.option(

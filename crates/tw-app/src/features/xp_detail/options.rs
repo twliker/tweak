@@ -58,6 +58,15 @@ fn line() -> Div {
         .border_color(crate::theme::border_subtle())
 }
 
+/// 이 칸을 쓸 수 있게 하는 켜기 칸
+fn parent_toggle(key: &str) -> Option<&'static str> {
+    match key {
+        "xpAutoPauseSeconds" => Some("xpAutoPauseEnabled"),
+        "xpEfficiencyDropPercent" | "xpEfficiencyMinAmount" => Some("xpEfficiencyAlertEnabled"),
+        _ => None,
+    }
+}
+
 /// 정해진 값 중 하나. 목록에 없는 값이 저장돼 있으면 그 값을 그대로 보인다.
 fn choice(
     view: &XpDetailView,
@@ -68,10 +77,14 @@ fn choice(
     cx: &mut Cx,
 ) -> Select {
     let current = view.fields.number(key, cx) as i64;
+    // 기존: 휴식 자동 감지·경험치 감소 감지를 끄면 딸린 칸도 쓸 수 없다
+    // (`xp-idle-seconds`, `xp-efficiency-percent`·`xp-efficiency-min-amount`의 `disabled`).
+    let parent_off = parent_toggle(key)
+        .is_some_and(|parent| view.fields.value(parent, cx) == Value::Bool(false));
     let mut select = Select::new(SharedString::from(format!("select-{key}")))
         .width(width)
         .color(ACCENT)
-        .disabled(!view.fields.editable(key))
+        .disabled(!view.fields.editable(key) || parent_off)
         .placeholder(format!(
             "{}{unit}",
             tw_core::xp_display::js_locale_number(current as f64)
