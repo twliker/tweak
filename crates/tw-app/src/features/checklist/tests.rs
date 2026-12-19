@@ -556,14 +556,14 @@ fn auto_collapse_size_and_open_state(cx: &mut TestAppContext) {
     // 크기 저장과 다음에 열 때 쓰기
     cx.update(|cx| super::save_size(cx, 500.4, 100.));
     assert_eq!(get(cx, CHECKLIST_WIDTH_KEY), Some(json!(500)));
-    assert_eq!(get(cx, CHECKLIST_HEIGHT_KEY), Some(json!(240)));
+    assert_eq!(get(cx, CHECKLIST_HEIGHT_KEY), Some(json!(200)));
     let reopened = cx.update(|cx| super::ContentsChecker.open(cx)).unwrap();
     let bounds = cx
         .update_window(reopened, |_, window, _| window.bounds().size)
         .unwrap();
     assert_eq!(
         (f32::from(bounds.width), f32::from(bounds.height)),
-        (500., 240.)
+        (500., 200.)
     );
     let _ = std::fs::remove_dir_all(&dir);
 }

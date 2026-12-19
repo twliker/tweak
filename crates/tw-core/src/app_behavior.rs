@@ -25,10 +25,10 @@ pub const FIXED_POSITIONS_KEY: &str = "overlayFixedPositions";
 
 pub const DIARY_KEEP_DEFAULT: i64 = 180;
 pub const DIARY_KEEP_MAX: i64 = 3_650;
-/// 숙제창 기본 크기와 범위 (논리 픽셀)
-pub const CHECKLIST_DEFAULT_SIZE: (f64, f64) = (420., 900.);
-pub const CHECKLIST_MIN_SIZE: (f64, f64) = (320., 240.);
-pub const CHECKLIST_MAX_SIZE: (f64, f64) = (2_000., 2_000.);
+/// 숙제창 기본 크기와 최소 크기 (논리 픽셀, 기존 `managedWindowRegistry` 400×1200·크기 칸 창의 최소 200×200).
+/// 위쪽 한도는 따로 없고 창을 열 때 작업 영역(여백 40)에 맞춘다.
+pub const CHECKLIST_DEFAULT_SIZE: (f64, f64) = (400., 1_200.);
+pub const CHECKLIST_MIN_SIZE: (f64, f64) = (200., 200.);
 /// 접었을 때 숙제창 높이 (기존 `.win-header` 56px)
 pub const COLLAPSED_HEIGHT: f64 = 56.;
 /// 자동 접기까지 기다리는 시간
@@ -36,25 +36,15 @@ pub const AUTO_COLLAPSE_MS: i64 = 15_000;
 
 /// 저장된 숙제창 크기 (없거나 이상하면 기본값, 범위 안으로).
 pub fn checklist_size(width: Option<f64>, height: Option<f64>) -> (f64, f64) {
-    let fit = |v: Option<f64>, d: f64, min: f64, max: f64| {
+    let fit = |v: Option<f64>, d: f64, min: f64| {
         v.filter(|v| v.is_finite() && *v > 0.)
             .unwrap_or(d)
-            .clamp(min, max)
+            .max(min)
             .round()
     };
     (
-        fit(
-            width,
-            CHECKLIST_DEFAULT_SIZE.0,
-            CHECKLIST_MIN_SIZE.0,
-            CHECKLIST_MAX_SIZE.0,
-        ),
-        fit(
-            height,
-            CHECKLIST_DEFAULT_SIZE.1,
-            CHECKLIST_MIN_SIZE.1,
-            CHECKLIST_MAX_SIZE.1,
-        ),
+        fit(width, CHECKLIST_DEFAULT_SIZE.0, CHECKLIST_MIN_SIZE.0),
+        fit(height, CHECKLIST_DEFAULT_SIZE.1, CHECKLIST_MIN_SIZE.1),
     )
 }
 
@@ -121,9 +111,9 @@ mod tests {
 
     #[test]
     fn sizes_and_retention() {
-        assert_eq!(checklist_size(None, None), (420., 900.));
-        assert_eq!(checklist_size(Some(100.), Some(5000.)), (320., 2000.));
-        assert_eq!(checklist_size(Some(f64::NAN), Some(500.4)), (420., 500.));
+        assert_eq!(checklist_size(None, None), (400., 1200.));
+        assert_eq!(checklist_size(Some(100.), Some(5000.)), (200., 5000.));
+        assert_eq!(checklist_size(Some(f64::NAN), Some(500.4)), (400., 500.));
         assert_eq!(diary_keep_days(None), 180);
         assert_eq!(diary_keep_days(Some(-3)), 0);
         assert_eq!(diary_keep_days(Some(9_999)), 3_650);
