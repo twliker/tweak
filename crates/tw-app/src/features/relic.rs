@@ -736,4 +736,37 @@ mod tests {
         click(cx, handle, &["side-right"]);
         view.read_with(cx, |v, cx| assert_eq!(v.total(cx), 0.0));
     }
+
+    /// 기존 능력치 칸 `min=0 max=${cap}`: 단계를 바꾸면 ↑↓ 최댓값도 바뀐다.
+    #[gpui_kit::test]
+    fn stat_fields_step_within_the_stage_cap(cx: &mut TestAppContext) {
+        let (handle, view) = open(cx);
+        let cap = view.read_with(cx, |v, cx| {
+            for (_, s) in &v.stats {
+                assert_eq!(
+                    crate::widgets::number_keys::range_of(s, cx),
+                    Some(crate::widgets::number_keys::Range::new(
+                        Some(0.),
+                        Some(v.cap() as f64),
+                        1.0
+                    ))
+                );
+            }
+            v.cap()
+        });
+        handle.update(cx, |v, _, cx| v.set_current(5, cx)).unwrap();
+        view.read_with(cx, |v, cx| {
+            assert_ne!(v.cap(), cap);
+            for (_, s) in &v.stats {
+                assert_eq!(
+                    crate::widgets::number_keys::range_of(s, cx),
+                    Some(crate::widgets::number_keys::Range::new(
+                        Some(0.),
+                        Some(v.cap() as f64),
+                        1.0
+                    ))
+                );
+            }
+        });
+    }
 }

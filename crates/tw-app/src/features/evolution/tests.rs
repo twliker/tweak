@@ -334,3 +334,27 @@ fn auto_select_and_save_failure(cx: &mut TestAppContext) {
     type_into(cx, handle, &view, price_input("시트린"), "4");
     assert!(visible(cx, handle, "message"));
 }
+
+/// 기존 `.number-input min=0`: 추가 비용·이클립스·재료 단가 칸 모두
+#[gpui_kit::test]
+fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
+    setup(cx, &[]);
+    let (_, view) = open(cx);
+    view.read_with(cx, |v, cx| {
+        let all: Vec<_> = v
+            .extras
+            .iter()
+            .map(|(_, s)| s)
+            .chain(v.eclipse_inputs.values())
+            .chain(v.prices.iter().map(|(_, s)| s))
+            .collect();
+        assert!(all.len() > 12);
+        for s in all {
+            assert_eq!(
+                crate::widgets::number_keys::range_of(s, cx),
+                Some(crate::widgets::number_keys::Range::new(Some(0.), None, 1.0))
+            );
+        }
+        assert_eq!(crate::widgets::number_keys::range_of(&v.title, cx), None);
+    });
+}

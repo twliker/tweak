@@ -423,3 +423,22 @@ fn profile_change_reloads_that_profiles_presets(cx: &mut TestAppContext) {
         assert_eq!(st::capture(&v.form)["stats"]["stab"], "1111");
     });
 }
+
+/// 기존 스탯·보너스·장비 칸은 범위 없는 `type=number`, 검색 칸은 글 칸
+#[gpui_kit::test]
+fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
+    setup(cx, &[]);
+    let (_, view) = open(cx);
+    view.read_with(cx, |v, cx| {
+        let any = Some(crate::widgets::number_keys::Range::ANY);
+        for s in v
+            .stats
+            .iter()
+            .chain(&v.bonuses)
+            .chain(v.rows.iter().flatten())
+        {
+            assert_eq!(crate::widgets::number_keys::range_of(s, cx), any);
+        }
+        assert_eq!(crate::widgets::number_keys::range_of(&v.search, cx), None);
+    });
+}

@@ -116,6 +116,16 @@ pub fn init(cx: &mut App) {
     .detach();
 }
 
+/// 적어 둔 범위 (테스트에서 칸마다 원본 `min`·`max`·`step`과 맞는지 본다).
+#[cfg(test)]
+pub fn range_of(state: &Entity<InputState>, cx: &App) -> Option<Range> {
+    cx.try_global::<Registry>()?
+        .0
+        .iter()
+        .find(|(weak, ..)| weak == &state.downgrade())
+        .map(|(_, range, _)| *range)
+}
+
 /// 브라우저 `stepUp`·`stepDown` 한 번.
 pub fn step(text: &str, range: Range, up: bool) -> f64 {
     let step = if range.step.is_finite() && range.step > 0. {

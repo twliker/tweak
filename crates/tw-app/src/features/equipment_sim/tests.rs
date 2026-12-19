@@ -272,3 +272,90 @@ fn incrypt_counts_push_each_other(cx: &mut TestAppContext) {
         );
     });
 }
+
+/// 기존 숫자 칸 ↑↓ 범위 (칸 id별 `min`·`max`·`step`)
+#[gpui_kit::test]
+fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
+    let (_, view) = open(cx);
+    view.read_with(cx, |v, cx| {
+        let of = |key: &str| {
+            let (_, s) = v.inputs.iter().find(|(f, _)| f.key() == key).unwrap();
+            crate::widgets::number_keys::range_of(s, cx)
+        };
+        assert_eq!(
+            of("enhance-price-fee"),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                None,
+                10_000.
+            ))
+        );
+        assert_eq!(
+            of("enhance-price-stone"),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                None,
+                100_000.
+            ))
+        );
+        assert_eq!(
+            of("incrypt-price-equip"),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                None,
+                1_000_000.
+            ))
+        );
+        assert_eq!(
+            of("enchant-initial-blessing"),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                Some(100.),
+                1.0
+            ))
+        );
+        assert_eq!(
+            of("enchant-target-success"),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(1.),
+                Some(100.),
+                1.0
+            ))
+        );
+        assert_eq!(
+            of("incrypt-current-count"),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                Some(19.),
+                1.0
+            ))
+        );
+        assert_eq!(
+            of("incrypt-target-success"),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(1.),
+                Some(20.),
+                1.0
+            ))
+        );
+        assert_eq!(
+            of("incrypt-protect-count"),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                Some(60.),
+                1.0
+            ))
+        );
+        assert_eq!(v.inputs.len(), 16);
+        for s in &v.stage_inputs {
+            assert_eq!(
+                crate::widgets::number_keys::range_of(s, cx),
+                Some(crate::widgets::number_keys::Range::new(
+                    Some(0.),
+                    None,
+                    10_000.
+                ))
+            );
+        }
+    });
+}

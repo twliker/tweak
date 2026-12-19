@@ -209,3 +209,28 @@ fn restores_saved_values_and_reports_save_failure(cx: &mut TestAppContext) {
     assert!(visible(cx, handle, "message"));
     assert_eq!(get(&store, "tc_stat_type").as_deref(), Some("unknown"));
 }
+
+/// 기존 숫자 칸 ↑↓ 범위 (`#discount-input min=0 max=100`, 상자 `min=0`)
+#[gpui_kit::test]
+fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
+    setup(cx, &[]);
+    let (_, view) = open(cx);
+    view.read_with(cx, |v, cx| {
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.discount, cx),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                Some(100.),
+                1.0
+            ))
+        );
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.box_qty, cx),
+            Some(crate::widgets::number_keys::Range::new(Some(0.), None, 1.0))
+        );
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.box_price, cx),
+            Some(crate::widgets::number_keys::Range::new(Some(0.), None, 1.0))
+        );
+    });
+}

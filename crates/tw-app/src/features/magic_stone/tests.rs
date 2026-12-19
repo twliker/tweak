@@ -401,3 +401,34 @@ fn position_reads_like_parse_int() {
     assert_eq!(leading_int("abc"), 0);
     assert_eq!(leading_int(""), 0);
 }
+
+/// 기존 숫자 칸 ↑↓ 범위 (개수 `min=0`, HUD 위치 `min=-3000 max=3000`)
+#[gpui_kit::test]
+fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
+    let _f = setup(cx, None, false);
+    let (_, view) = open(cx);
+    view.read_with(cx, |v, cx| {
+        for s in &v.counts {
+            assert_eq!(
+                crate::widgets::number_keys::range_of(s, cx),
+                Some(crate::widgets::number_keys::Range::new(Some(0.), None, 1.0))
+            );
+        }
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.pos_left, cx),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(-3000.),
+                Some(3000.),
+                1.0
+            ))
+        );
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.pos_bottom, cx),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(-3000.),
+                Some(3000.),
+                1.0
+            ))
+        );
+    });
+}

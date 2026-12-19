@@ -419,3 +419,20 @@ fn follows_the_active_profile(cx: &mut TestAppContext) {
         assert_eq!(v.profile.as_deref(), Some("p2"));
     });
 }
+
+/// 기존 숫자 칸 ↑↓ 범위 (`#form-minute min=0 max=59`)
+#[gpui_kit::test]
+fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
+    let _s = setup(cx, None);
+    let (_, view) = open(cx);
+    view.read_with(cx, |v, cx| {
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.minute, cx),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                Some(59.),
+                1.0
+            ))
+        );
+    });
+}

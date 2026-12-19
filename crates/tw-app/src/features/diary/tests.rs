@@ -660,3 +660,20 @@ fn draft_keeps_profile_it_started_with(cx: &mut TestAppContext) {
     switch(cx, "c");
     assert_eq!(target(cx).as_deref(), Some("b"), "쓰기 시작한 프로필");
 }
+
+/// 기존 숫자 칸 ↑↓ 범위 (`#loot-count`·`#manual-seed-amount min=1`)
+#[gpui_kit::test]
+fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
+    setup(cx);
+    let (_, view) = open(cx);
+    view.read_with(cx, |v, cx| {
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.loot_count, cx),
+            Some(crate::widgets::number_keys::Range::new(Some(1.), None, 1.0))
+        );
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.seed_amount, cx),
+            Some(crate::widgets::number_keys::Range::new(Some(1.), None, 1.0))
+        );
+    });
+}

@@ -272,3 +272,43 @@ fn overlay_button_opens_hud_position(cx: &mut TestAppContext) {
     assert_eq!(page.get(), "hud-position");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// 기존 숫자 칸 ↑↓ 범위 (`#add-warn-input min=1 max=1199`, `#test-seconds-input min=1 max=3600`)
+#[gpui_kit::test]
+fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
+    let view = cx.update(|cx| {
+        gpui_kit::init(cx);
+        recording::init_without_engine(cx);
+        GameModel::init(cx);
+        WindowRegistry::init(cx);
+        let mut registry = FeatureRegistry::default();
+        features::register_all(&mut registry);
+        cx.set_global(registry);
+        let mut made = None;
+        gpui_kit::open_window(Default::default(), cx, |window, cx| {
+            let v = cx.new(|cx| BuffTimerView::new(window, cx));
+            made = Some(v.clone());
+            v
+        })
+        .expect("버프 타이머 창");
+        made.unwrap()
+    });
+    view.read_with(cx, |v, cx| {
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.warn_input, cx),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(1.),
+                Some(1199.),
+                1.0
+            ))
+        );
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.test_input, cx),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(1.),
+                Some(3600.),
+                1.0
+            ))
+        );
+    });
+}

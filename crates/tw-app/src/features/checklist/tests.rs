@@ -735,3 +735,21 @@ fn escape_steps_back(cx: &mut TestAppContext) {
     view.read_with(cx, |v, _| assert!(!v.edit_mode));
     assert!(!esc(cx), "창이 닫힌다");
 }
+
+/// 기존 숫자 칸 ↑↓ 범위 (`#new-item-max-count min=1 max=10000 step=1`)
+#[gpui_kit::test]
+fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
+    setup(cx);
+    let (_, view) = open(cx);
+    view.read_with(cx, |v, cx| {
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.max_count, cx),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(1.),
+                Some(10000.),
+                1.0
+            ))
+        );
+        assert_eq!(crate::widgets::number_keys::range_of(&v.name, cx), None);
+    });
+}

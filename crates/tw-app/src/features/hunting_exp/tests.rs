@@ -379,3 +379,40 @@ fn reads_saved_profile_values(cx: &mut TestAppContext) {
         assert_eq!(v.kills.read(cx).value().to_string(), "1000");
     });
 }
+
+/// 기존 숫자 칸 ↑↓ 범위 (`#kills-per-hour step=100`, 시오칸 %, `#editor-value`)
+#[gpui_kit::test]
+fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
+    setup(cx, Some(Map::new()));
+    let (_, view) = open(cx);
+    view.read_with(cx, |v, cx| {
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.kills, cx),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                Some(10_000_000.),
+                100.
+            ))
+        );
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.siokan, cx),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                Some(100_000.),
+                1.0
+            ))
+        );
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.inputs.value, cx),
+            Some(crate::widgets::number_keys::Range::new(
+                Some(0.),
+                Some(9_007_199_254_740_991.),
+                1.0
+            ))
+        );
+        assert_eq!(
+            crate::widgets::number_keys::range_of(&v.inputs.name, cx),
+            None
+        );
+    });
+}
