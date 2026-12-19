@@ -374,6 +374,15 @@ fn adds_edits_and_removes_custom_items(cx: &mut TestAppContext) {
         window.render_frame(cx);
         assert!(window.try_find("item-custom-3").is_some());
         assert_eq!(draft(cx), tw_core::exit_guard::DraftState::Clean);
+        // 이어서 적을 수 있게 이름 칸에 초점이 돌아온다
+        use gpui_kit::Focusable as _;
+        assert!(
+            view.read(cx)
+                .name
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+        );
     })
     .unwrap();
     {

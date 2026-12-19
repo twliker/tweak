@@ -668,6 +668,10 @@ impl ChecklistView {
                 });
                 self.status = Some((format!("✓ {verb} 완료"), true));
                 self.reset_form(window, cx);
+                // 기존: 추가한 뒤 이름 칸을 비우고 다시 초점을 둔다 (이어서 다음 숙제를 적게).
+                if editing.is_none() {
+                    self.name.update(cx, |s, cx| s.focus(window, cx));
+                }
                 if let Some(id) = added.or(editing.map(|(id, _)| id)) {
                     self.reveal(&id, cx);
                 }
