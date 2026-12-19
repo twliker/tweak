@@ -33,6 +33,29 @@ unsafe extern "system" {
     fn DispatchMessageW(msg: *const [u64; 8]) -> isize;
     fn IsWindow(h: Hwnd) -> i32;
     fn SetProcessDpiAwarenessContext(value: isize) -> i32;
+    fn RegisterClassW(class: *const WndClass) -> u16;
+    fn DefWindowProcW(h: Hwnd, msg: u32, w: usize, l: isize) -> isize;
+    fn LoadCursorW(instance: Hwnd, name: *const u16) -> Hwnd;
+}
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetModuleHandleW(name: *const u16) -> Hwnd;
+}
+
+/// `WNDCLASSW`
+#[repr(C)]
+struct WndClass {
+    style: u32,
+    proc_: unsafe extern "system" fn(Hwnd, u32, usize, isize) -> isize,
+    cls_extra: i32,
+    wnd_extra: i32,
+    instance: Hwnd,
+    icon: Hwnd,
+    cursor: Hwnd,
+    background: Hwnd,
+    menu_name: *const u16,
+    class_name: *const u16,
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -49,7 +72,24 @@ fn main() {
     unsafe {
         // 모니터별 DPI 인식 (v2)
         SetProcessDpiAwarenessContext(-4);
-        let class = wide("STATIC");
+        // 기본 창 처리(DefWindowProcW)만 쓰는 창 종류. STATIC 창은 마우스 판정을 통과시키거나
+        // 제목줄까지 안쪽으로 쳐서 끌어 옮기기·눌러 고르기가 안 됐다.
+        let class = wide("TweakFakeGame");
+        let instance = GetModuleHandleW(std::ptr::null());
+        let wc = WndClass {
+            style: 0,
+            proc_: DefWindowProcW,
+            cls_extra: 0,
+            wnd_extra: 0,
+            instance,
+            icon: std::ptr::null_mut(),
+            cursor: LoadCursorW(std::ptr::null_mut(), 32512 as *const u16),
+            // COLOR_WINDOW + 1
+            background: 6 as Hwnd,
+            menu_name: std::ptr::null(),
+            class_name: class.as_ptr(),
+        };
+        RegisterClassW(&wc);
         let title = wide("Talesweaver Z-Order Fixture");
         let null = std::ptr::null_mut();
         let h = CreateWindowExW(
@@ -63,7 +103,7 @@ fn main() {
             height,
             null,
             null,
-            null,
+            instance,
             null,
         );
         if h.is_null() {
@@ -71,7 +111,7 @@ fn main() {
         }
         ShowWindow(h, 5);
         let mut msg = [0u64; 8];
-        // 창이 닫히면(STATIC 창은 닫기를 누르면 없어진다) 끝난다.
+        // 창이 닫히면(기본 처리가 닫기를 누르면 창을 없앤다) 끝난다.
         while IsWindow(h) != 0 && GetMessageW(&mut msg, null, 0, 0) > 0 {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
