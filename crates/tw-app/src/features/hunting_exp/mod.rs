@@ -124,6 +124,17 @@ impl HuntingView {
             duration: input("예: 30분, 무제한", window, cx),
             note: input("획득처, 제한사항 등", window, cx),
         };
+        // 기존 `#editor-form` 제출: 편집 칸 어디서든 Enter는 "저장"이다.
+        let editor_enter: Vec<_> = [&inputs.name, &inputs.value, &inputs.duration, &inputs.note]
+            .into_iter()
+            .map(|field| {
+                cx.subscribe_in(field, window, |this, _, e: &InputEvent, window, cx| {
+                    if matches!(e, InputEvent::PressEnter { .. }) && this.editing.is_some() {
+                        this.save_editor(window, cx);
+                    }
+                })
+            })
+            .collect();
         let mut subscriptions = vec![
             cx.subscribe(&search, |_, _, e: &InputEvent, cx| {
                 if matches!(e, InputEvent::Change) {
@@ -163,6 +174,7 @@ impl HuntingView {
                 },
             ),
         ];
+        subscriptions.extend(editor_enter);
         if let Some(h) = cx.try_global::<crate::recording::RecordingModelHandle>() {
             let model = h.0.clone();
             subscriptions.push(cx.observe_in(&model, window, |this, model, window, cx| {

@@ -185,6 +185,12 @@ impl ProfilesView {
                     cx.notify();
                 }
             }),
+            // 기존 `<form>` 제출: 이름 칸에서 Enter는 "저장하고 사용"이다.
+            cx.subscribe_in(&name, window, |this, _, event: &InputEvent, window, cx| {
+                if matches!(event, InputEvent::PressEnter { .. }) {
+                    this.save(true, window, cx);
+                }
+            }),
         ];
         let refresh = cx.spawn(async move |this, cx| {
             loop {

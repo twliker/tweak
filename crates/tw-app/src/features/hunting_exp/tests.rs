@@ -280,12 +280,24 @@ fn doping_editor_adds_edits_and_validates(cx: &mut TestAppContext) {
     let saved_dopings = saved(&fake, "huntingExpDopings").unwrap();
     assert_eq!(saved_dopings.as_array().unwrap().len(), 29);
 
-    // 수정은 기존 값을 채워 열고 덮어쓴다.
+    // 수정은 기존 값을 채워 열고 덮어쓴다. 기존 `<form>`처럼 칸에서 Enter도 저장이다.
     click(cx, handle, &[&format!("edit-{}", new.id)]);
     let name = view.read_with(cx, |v, cx| v.inputs.name.read(cx).value().to_string());
     assert_eq!(name, "새 도핑");
     type_into(cx, handle, |v| v.inputs.name.clone(), &view, "고친 도핑");
-    click(cx, handle, &["editor-save"]);
+    let note = view.read_with(cx, |v, _| v.inputs.note.clone());
+    cx.update_window(handle.into(), |_, _, cx| {
+        note.update(cx, |_, cx| {
+            cx.emit(gpui_kit::component::input::InputEvent::PressEnter {
+                secondary: false,
+                shift: false,
+            })
+        })
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert!(v.editing.is_none(), "Enter로 저장하고 닫는다")
+    });
     view.read_with(cx, |v, _| {
         assert_eq!(v.state.dopings.len(), 29);
         assert_eq!(v.state.dopings.last().unwrap().name, "고친 도핑");

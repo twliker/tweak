@@ -393,6 +393,44 @@ fn creates_profile_and_uses_it(cx: &mut TestAppContext) {
     });
 }
 
+/// 기존 `<form>`처럼 이름 칸에서 Enter를 누르면 "저장하고 사용"과 같다.
+#[gpui_kit::test]
+fn enter_in_name_saves_and_uses(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("btn-new", cx);
+        window.render_frame(cx);
+        view.update(cx, |v, cx| {
+            v.name.update(cx, |s, cx| s.set_value("계정 3", window, cx));
+        });
+        crate::widgets::testing::click(window, "server-16", cx);
+        window.render_frame(cx);
+        let name = view.read(cx).name.clone();
+        name.update(cx, |_, cx| {
+            cx.emit(gpui_kit::component::input::InputEvent::PressEnter {
+                secondary: false,
+                shift: false,
+            })
+        });
+        window.render_frame(cx);
+    })
+    .unwrap();
+    cx.run_until_parked();
+    let actions = fake.actions.borrow().clone();
+    assert!(
+        matches!(&actions[0], ProfileAction::Create { name, server: 16, .. } if name == "계정 3"),
+        "{actions:?}"
+    );
+    assert!(
+        actions
+            .iter()
+            .any(|a| matches!(a, ProfileAction::Select(id) if id == "p3")),
+        "저장한 프로필로 바꾼다: {actions:?}"
+    );
+}
+
 #[gpui_kit::test]
 fn asks_before_discarding_and_deletes(cx: &mut TestAppContext) {
     let fake = setup(cx);
