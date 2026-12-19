@@ -244,6 +244,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
         list = list.child(
             div()
                 .id(sid("doping", &d.id))
+                .flex_shrink_0()
                 .group(row.clone())
                 .flex()
                 .items_center()

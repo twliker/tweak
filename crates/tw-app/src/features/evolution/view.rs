@@ -217,6 +217,7 @@ fn materials(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
         list = list.child(
             div()
                 .id(sid("material", i))
+                .flex_shrink_0()
                 .flex()
                 .items_center()
                 .gap(px(9.))

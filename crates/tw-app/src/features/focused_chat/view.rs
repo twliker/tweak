@@ -300,6 +300,7 @@ fn field_group(
 fn target_chips(view: &FocusedChatView, cx: &mut Cx) -> Div {
     let row = div()
         .mt(px(10.))
+        .flex_shrink_0()
         .min_h(px(30.))
         .flex()
         .flex_wrap()

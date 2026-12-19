@@ -32,11 +32,15 @@ fn setup(cx: &mut TestAppContext) -> Rc<MemoryToolStore> {
 }
 
 fn open(cx: &mut TestAppContext) -> (Handle, Entity<BuffBookView>) {
+    open_sized(cx, 1300., 6000.)
+}
+
+fn open_sized(cx: &mut TestAppContext, w: f32, h: f32) -> (Handle, Entity<BuffBookView>) {
     let handle = cx.update(|cx| {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: Point::default(),
-                size: size(px(1300.), px(6000.)),
+                size: size(px(w), px(h)),
             })),
             ..Default::default()
         };
@@ -394,4 +398,27 @@ fn profile_switch_reloads_selection(cx: &mut TestAppContext) {
     });
     click(cx, handle, &["dialog-ok", "cancel-edit"]);
     view.read_with(cx, |v, _| assert_eq!(v.book.selected, vec!["util_snowman"]));
+}
+
+/// 펼친 카드는 다음 카드를 덮지 않는다 (실제 창 높이에서 목록이 스크롤될 때 카드가 줄어들지 않는다).
+#[gpui_kit::test]
+fn opened_card_pushes_the_next_card_down(cx: &mut TestAppContext) {
+    let _store = setup(cx);
+    let (handle, view) = open_sized(cx, 1096., 748.);
+    let (i, next) = view.read_with(cx, |v, _| {
+        let shown = v.book.visible();
+        (shown[0], shown[1])
+    });
+    click(cx, handle, &[&format!("buff-{i}")]);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let detail = window
+            .find(SharedString::from(format!("detail-{i}")))
+            .bounds();
+        let below = window
+            .find(SharedString::from(format!("buff-{next}")))
+            .bounds();
+        assert!(detail.bottom() <= below.top(), "{detail:?} / {below:?}");
+    })
+    .unwrap();
 }

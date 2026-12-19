@@ -393,6 +393,8 @@ fn buff_card(
         .test_support();
     div()
         .id(sid("card", i))
+        // 스크롤 목록 안에서 줄어들면 펼친 설명이 다음 카드를 덮는다.
+        .flex_shrink_0()
         .p(px(8.))
         .min_h(px(70.))
         .rounded(px(14.))

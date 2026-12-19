@@ -645,6 +645,7 @@ fn field_row(view: &SettingsView, f: &'static Field, cx: &mut Cx) -> Div {
         );
     div()
         .group(SharedString::from(format!("row-{key}")))
+        .flex_shrink_0()
         .flex()
         .items_center()
         .gap(px(12.))
