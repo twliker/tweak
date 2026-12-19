@@ -177,3 +177,4 @@
 | 고정 메모 "HUD 위치 설정" 단추 | — | ✅ 고침 | 기존은 환경 설정의 HUD 위치 쪽을 열었다(`toggleSettings('hud-position')`). TWeak는 클릭 투과를 끄고 "Ctrl+Shift+T로 다시 켜 주세요"를 띄웠다(바꾼 단축키와도 어긋남) → 설정의 HUD 위치 쪽을 연다. 진단 HUD의 클릭 투과 안내도 지금 정한 단축키를 보인다 |
 | "게임 오버레이 위치 및 표시 설정으로 이동" 단추 | — | ✅ 고침 | 기존 버프 타이머·마정석 계산기·경험치 창의 단추는 `toggleSettings('display:game-overlay')`로, 별칭표(`SETTINGS_ROUTE_ALIASES`)에 따라 **HUD 위치** 쪽을 열었다. TWeak는 "HUD 표시"(위젯 표시) 쪽을 열었다 → 공통 `open_hud_position`으로 맞춤. 다른 설정 바로가기(소리·득템·일지 보관·알림 정책·채팅 로그·동기화·사이드바·단축키·오늘 요약·기록 복구)는 별칭표와 같은 쪽을 연다 |
 | 설정 파일 교체 rename 다시 시도 | — | ✅ 고침 | 기존 v3.4.0(`atomicRename.renameSyncWithRetry`)은 백신·색인이 임시 파일을 잠깐 잡아 rename이 EPERM·EACCES·EBUSY로 실패하면 0·25·75·150·300ms 기다려 다시 시도했다. TWeak는 한 번만 시도했다 → `tw_store::atomic_rename`(접근 거부·공유 위반·잠금 위반만 재시도)을 설정·기기 설정·프로필 선택·일지 대기열·ETA 캐시·설정 내보내기에 씀 |
+| 커스텀 알림음 추가 실패 문구 | — | ✅ 고침 | 기존 안내는 "알림음을 추가하지 못했습니다."였다. TWeak는 폴더 만들기·복사 실패 때 운영체제 영어 문구(예: "Access is denied. (os error 5)")를 그대로 보였다 → 원본 문구로 알리고 원인은 기록에 남김 |

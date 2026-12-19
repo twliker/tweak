@@ -57,6 +57,11 @@ impl SettingsView {
 
     /// 고른 파일을 복사해 목록에 더한다.
     pub fn add_custom_sound(&mut self, source: &Path, cx: &mut Cx) {
+        // 기존 `'알림음을 추가하지 못했습니다.'`: 파일 오류는 운영체제 영어 문구 대신 이 글로 알린다.
+        fn add_failed(e: std::io::Error) -> String {
+            eprintln!("[설정] 커스텀 알림음 등록 실패: {e}");
+            "알림음을 추가하지 못했습니다.".to_string()
+        }
         let result = (|| {
             let ext = source
                 .extension()
@@ -74,14 +79,14 @@ impl SettingsView {
                 .unwrap_or_default();
             let id = format!("{:x}", crate::recording::now_ms());
             let sound = sound_settings::new_custom_sound(&stem, &ext, &id);
-            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            std::fs::create_dir_all(&dir).map_err(add_failed)?;
             let dest = dir.join(&sound.file);
             if dest.exists() {
                 return Err(
                     "같은 이름의 알림음이 있습니다. 잠시 뒤 다시 추가해 주세요.".to_string()
                 );
             }
-            std::fs::copy(source, &dest).map_err(|e| e.to_string())?;
+            std::fs::copy(source, &dest).map_err(add_failed)?;
             Ok((sound, dest))
         })();
         match result {
