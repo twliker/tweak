@@ -368,6 +368,8 @@ impl ProfilesView {
         self.order_mode = false;
         self.editor_open = true;
         self.edit(id, window, cx);
+        // 기존 `changeEditor`: 편집 칸을 열면 이름 칸에 초점
+        self.name.update(cx, |s, cx| s.focus(window, cx));
     }
 
     pub fn close_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -399,6 +401,10 @@ impl ProfilesView {
         self.edit(Some(id.clone()), window, cx);
         if !model::usable(&p) {
             self.editor_open = true;
+            // 기존: 이름이 비었으면 이름 칸에 초점 (서버는 고르기 칸이라 둔다)
+            if p.name.trim().is_empty() {
+                self.name.update(cx, |s, cx| s.focus(window, cx));
+            }
             self.status = Some((
                 "프로필 이름과 서버를 저장한 뒤 사용해 주세요.".into(),
                 false,

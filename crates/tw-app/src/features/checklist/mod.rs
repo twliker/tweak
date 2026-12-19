@@ -587,6 +587,8 @@ impl ChecklistView {
         self.notice = None;
         self.conflict = None;
         self.edit_mode = true;
+        // 기존 `editItem`: 수정 칸의 이름 칸에 초점
+        self.name.update(cx, |s, cx| s.focus(window, cx));
         cx.notify();
     }
 

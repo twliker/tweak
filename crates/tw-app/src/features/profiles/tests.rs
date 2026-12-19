@@ -337,6 +337,17 @@ fn creates_profile_and_uses_it(cx: &mut TestAppContext) {
         window.click("btn-new", cx);
         window.render_frame(cx);
         assert!(window.try_find("editor").is_some());
+        {
+            use gpui_kit::Focusable as _;
+            // 편집 칸을 열면 이름 칸에 초점 (기존 `changeEditor`)
+            assert!(
+                view.read(cx)
+                    .name
+                    .read(cx)
+                    .focus_handle(cx)
+                    .is_focused(window)
+            );
+        }
         assert!(window.try_find("copy-none").is_some());
         assert!(window.try_find("delete").is_none());
         // 이름이 없으면 저장하지 않는다.

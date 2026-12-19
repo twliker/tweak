@@ -410,6 +410,15 @@ fn adds_edits_and_removes_custom_items(cx: &mut TestAppContext) {
     cx.update_window(handle.into(), |_, window, cx| {
         window.click("edit-custom-3", cx);
         window.render_frame(cx);
+        use gpui_kit::Focusable as _;
+        // 수정을 누르면 이름 칸에 초점 (기존 `editItem`)
+        assert!(
+            view.read(cx)
+                .name
+                .read(cx)
+                .focus_handle(cx)
+                .is_focused(window)
+        );
     })
     .unwrap();
     fake.items.borrow_mut()[3]["name"] = json!("다른 PC 이름");
