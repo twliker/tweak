@@ -19,7 +19,7 @@ use std::rc::Rc;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use serde_json::Value;
-use tw_core::gallery::{self, BAD_INPUT, KEYWORDS_KEY, NOTIFY_KEY};
+use tw_core::gallery::{self, KEYWORDS_KEY, NOTIFY_KEY};
 
 use crate::feature::{Feature, FeatureId};
 use crate::gallery_board::{self, GalleryBoard};
@@ -194,10 +194,13 @@ impl GalleryView {
             return;
         }
         let text = self.watch_input.read(cx).value().to_string();
-        let Some(no) = gallery::post_no_from_input(&text) else {
-            self.message = Some(BAD_INPUT.into());
-            cx.notify();
-            return;
+        let no = match gallery::watch_target(&text) {
+            Ok(no) => no,
+            Err(message) => {
+                self.message = Some(message.into());
+                cx.notify();
+                return;
+            }
         };
         self.adding = true;
         self.message = None;

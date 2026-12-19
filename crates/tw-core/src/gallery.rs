@@ -34,6 +34,10 @@ pub const NEW_COMMENT_TITLE: &str = "💬 새 댓글";
 pub const NO_WATCHED: &str = "감시 중인 글이 없습니다.";
 pub const NO_POSTS: &str = "게시글이 없습니다.";
 pub const BAD_INPUT: &str = "올바른 게시글 번호 또는 URL을 입력해주세요.";
+/// 0이나 너무 큰 번호 (기존 IPC `isPositiveInteger(postNo, 1_000_000_000)`이 막으면 띄운 글)
+pub const NOT_FOUND: &str = "존재하지 않는 게시글이거나 정보를 불러올 수 없습니다.";
+/// 감시에 넣을 수 있는 가장 큰 번호
+const MAX_POST_NO: i64 = 1_000_000_000;
 
 const AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const LANGUAGE: &str = "ko-KR,ko;q=0.9,en;q=0.8";
@@ -180,6 +184,23 @@ pub fn parse_comment_count(json: &str) -> Result<i64, String> {
         Some(Value::String(s)) => s.trim().parse().unwrap_or(0),
         _ => 0,
     })
+}
+
+/// 감시에 넣을 글 번호. 숫자가 없으면 [`BAD_INPUT`], 0이거나 10억을 넘으면 [`NOT_FOUND`].
+pub fn watch_target(input: &str) -> Result<i64, &'static str> {
+    if let Some(n) = post_no_from_input(input) {
+        return if n <= MAX_POST_NO {
+            Ok(n)
+        } else {
+            Err(NOT_FOUND)
+        };
+    }
+    if input.chars().any(|c| c.is_ascii_digit()) {
+        // 0이나 i64에 담기지 않는 긴 숫자
+        Err(NOT_FOUND)
+    } else {
+        Err(BAD_INPUT)
+    }
 }
 
 /// 글 번호 또는 주소에서 번호 (기존 `addWatch`: 처음 나오는 숫자, 단 주소면 `no=` 값)
@@ -494,6 +515,12 @@ mod tests {
         assert_eq!(post_no_from_input("글 #88"), Some(88));
         assert_eq!(post_no_from_input("없음"), None);
         assert_eq!(post_no_from_input("0"), None);
+        assert_eq!(watch_target("글 #88"), Ok(88));
+        assert_eq!(watch_target("없음"), Err(BAD_INPUT));
+        assert_eq!(watch_target("0"), Err(NOT_FOUND));
+        assert_eq!(watch_target("1000000000"), Ok(1_000_000_000));
+        assert_eq!(watch_target("1000000001"), Err(NOT_FOUND));
+        assert_eq!(watch_target("99999999999999999999999"), Err(NOT_FOUND));
     }
 
     #[test]

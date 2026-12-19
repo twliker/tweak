@@ -295,6 +295,24 @@ fn watches_posts_and_counts_comments(cx: &mut TestAppContext) {
         view.read_with(cx, |v, _| v.message.clone().map(|m| m.to_string())),
         Some(BAD_INPUT.into())
     );
+    // 0이나 10억을 넘는 번호는 기존처럼 "존재하지 않는 게시글…" (요청하지 않는다)
+    for bad in ["0", "1000000001"] {
+        cx.update_window(h, |_, window, cx| {
+            input.update(cx, |s, cx| s.set_value("", window, cx))
+        })
+        .unwrap();
+        type_into(cx, h, input.clone(), bad);
+        click(cx, h, "add-watch");
+        assert_eq!(
+            view.read_with(cx, |v, _| v.message.clone().map(|m| m.to_string())),
+            Some(tw_core::gallery::NOT_FOUND.into())
+        );
+        view.read_with(cx, |v, _| assert!(!v.adding));
+    }
+    cx.update_window(h, |_, window, cx| {
+        input.update(cx, |s, cx| s.set_value("", window, cx))
+    })
+    .unwrap();
 
     s.web.reply(
         "view/?id=talesweaver&no=55",
