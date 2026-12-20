@@ -490,6 +490,43 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             &["알림기록", "로그", "히스토리", "내역", "log", "history"],
             Feature(crate::features::alarm_history::ID),
         ),
+        // TWeak 추가: 던전 클리어 시간 알림과 기록 창
+        (
+            "던전 클리어 시간 알림",
+            &[
+                "던전",
+                "클리어",
+                "클리어타임",
+                "시간",
+                "타이머",
+                "구간",
+                "최고기록",
+                "아페티리아",
+                "어비스",
+                "신조",
+                "최후의결전",
+                "환희",
+                "슬픔",
+                "이클립스",
+                "dungeon",
+            ],
+            P("game-alarms"),
+        ),
+        (
+            "던전 클리어 기록",
+            &[
+                "던전",
+                "클리어",
+                "클리어타임",
+                "기록",
+                "최고기록",
+                "평균",
+                "구간",
+                "dungeon",
+                "records",
+            ],
+            Feature(crate::features::dungeon_records::ID),
+        ),
         (
             "글로벌 단축키 일괄 설정",
             &[
@@ -650,9 +687,9 @@ mod search_tests {
                 .any(|e| e.title == "모험 일지 데이터 자동삭제 보관 기간")
         );
         assert!(search("없는설정이름xyz").is_empty());
-        // 기존 색인 67개 + 왼쪽 메뉴 쪽. 분류는 묶음과 쪽 이름이 같으면 하나만.
+        // 기존 색인 67개 + TWeak 추가 2개 + 왼쪽 메뉴 쪽. 분류는 묶음과 쪽 이름이 같으면 하나만.
         let all = entries();
-        assert_eq!(all.len(), 67 + pages::all().count());
+        assert_eq!(all.len(), 67 + 2 + pages::all().count());
         assert!(all.iter().any(|e| e.title == "게임창 따라가기 (Follow)"
             && e.target == Target::Page("window-behavior")));
         let r = search("패스트핑");
@@ -660,5 +697,17 @@ mod search_tests {
         assert_eq!(r[0].category, "최적화");
         let r = search("거래");
         assert_eq!(r[0].target, Target::Feature(crate::features::trade::ID));
+        // TWeak 추가: 던전 클리어 알림(설정 쪽)과 기록 창(기능 창)
+        let r = search("던전");
+        assert_eq!(r[0].title, "던전 클리어 시간 알림");
+        assert_eq!(r[0].target, Target::Page("game-alarms"));
+        let r = search("던전 클리어 기록");
+        assert_eq!(r[0].title, "던전 클리어 기록");
+        assert_eq!(r[0].category, "기능 창");
+        assert_eq!(
+            r[0].target,
+            Target::Feature(crate::features::dungeon_records::ID)
+        );
+        assert!(search("클리어타임").len() >= 2);
     }
 }
