@@ -167,6 +167,8 @@ pub trait OverlayPlatform {
     /// 창 영역 (물리 픽셀: x, y, 너비, 높이)
     fn bounds(&self, hwnd: Option<isize>) -> Option<(i32, i32, i32, i32)>;
     fn move_to(&self, hwnd: Option<isize>, x: i32, y: i32);
+    /// 위치와 크기를 한 번에 (물리 픽셀)
+    fn place(&self, hwnd: Option<isize>, x: i32, y: i32, w: i32, h: i32);
     /// 커서 화면 위치 (물리 픽셀)
     fn cursor(&self) -> Option<(i32, i32)>;
     fn left_down(&self) -> bool;
@@ -213,6 +215,11 @@ impl OverlayPlatform for Win32Overlay {
             }
         }
     }
+    fn place(&self, hwnd: Option<isize>, x: i32, y: i32, w: i32, h: i32) {
+        if let Some(h_) = hwnd {
+            tw_win32::OverlayWindow::from_raw(h_).set_bounds(tw_core::Rect::new(x, y, w, h));
+        }
+    }
     fn cursor(&self) -> Option<(i32, i32)> {
         tw_win32::cursor_position()
     }
@@ -229,6 +236,7 @@ impl OverlayPlatform for Win32Overlay {
         None
     }
     fn move_to(&self, _: Option<isize>, _: i32, _: i32) {}
+    fn place(&self, _: Option<isize>, _: i32, _: i32, _: i32, _: i32) {}
     fn cursor(&self) -> Option<(i32, i32)> {
         None
     }

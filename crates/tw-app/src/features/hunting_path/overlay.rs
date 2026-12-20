@@ -1,4 +1,9 @@
-//! 오버레이 창 (투명한 맨 위 창에 지도와 경로 선만, 오른쪽 위 제어 패널만 누를 수 있다).
+//! 오버레이 창 (투명한 맨 위 창에 지도와 경로 선만, 맵 오른쪽 밖의 제어 패널만 누를 수 있다).
+//!
+//! - 기존은 창 = 맵 크기, 패널은 창 오른쪽 위에 맵과 겹쳐 떴다. TWeak은 사용자 요청으로 패널을 맵 오른쪽 밖에 둔다.
+//! - 맵 크기를 바꾸면 창 오른쪽 끝(패널 자리)을 그대로 두고 맵이 왼쪽으로 늘고 준다. 슬라이더가 커서 밑에서
+//!   밀리지 않는다.
+//! - 패널 머리를 끄는 동안은 창 전체의 마우스 이동·놓기를 받아 창을 옮긴다(커서가 패널을 벗어나도).
 
 use crate::widgets::KeyClick as _;
 use std::cell::Cell;
@@ -7,7 +12,7 @@ use std::time::Duration;
 
 use gpui_kit::component::slider::{Slider, SliderEvent, SliderState, SliderValue};
 use gpui_kit::*;
-use tw_core::tools::hunting_path::{Simulator, percent_text, window_size};
+use tw_core::tools::hunting_path::{MAP_HEIGHT, MAP_WIDTH, Simulator, percent_text};
 
 use super::map::{MapBounds, map_layer};
 use super::{OverlayPlatform, editor, platform, run_effects, swap_window};
@@ -20,15 +25,25 @@ type Cx<'a> = Context<'a, OverlayView>;
 /// 커서 확인 간격 (패널 위면 마우스를 받고, 아니면 게임으로 보낸다)
 pub const POLL: Duration = Duration::from_millis(40);
 const PANEL_WIDTH: f32 = 180.;
-const PANEL_MARGIN: f32 = 12.;
+/// 맵과 패널 사이
+const PANEL_GAP: f32 = 8.;
+/// 창 높이를 잡을 때 쓰는 패널 높이 (오류 글이 없을 때 실제 175.5보다 조금 크게)
+pub const PANEL_HEIGHT: f32 = 184.;
+
+/// 오버레이 창 크기 (논리 픽셀): 맵 + 사이 + 패널, 높이는 맵과 패널 중 큰 쪽.
+pub fn overlay_window_size(scale: f64) -> (f32, f32) {
+    let map_w = (MAP_WIDTH * scale).round().max(1.) as f32;
+    let map_h = (MAP_HEIGHT * scale).round().max(1.) as f32;
+    (map_w + PANEL_GAP + PANEL_WIDTH, map_h.max(PANEL_HEIGHT))
+}
 
 /// 오버레이 창을 `origin`(편집 창이 있던 자리)에 연다.
 pub fn open(sim: Simulator, origin: Point<Pixels>, cx: &mut App) -> Result<AnyWindowHandle> {
-    let (w, h) = window_size(true, sim.scale);
+    let (w, h) = overlay_window_size(sim.scale);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds {
             origin,
-            size: size(px(w as f32), px(h as f32)),
+            size: size(px(w), px(h)),
         })),
         titlebar: None,
         focus: false,
@@ -158,8 +173,16 @@ impl OverlayView {
         self.sim.set_scale(scale);
         match run_effects(&mut self.sim, cx) {
             Ok(Some(_)) => {
-                let (w, h) = window_size(true, self.sim.scale);
-                window.resize(size(px(w as f32), px(h as f32)));
+                let (w, h) = overlay_window_size(self.sim.scale);
+                // 오른쪽 끝(패널 자리)을 그대로 두고 크기를 바꾼다
+                match self.platform.bounds(self.hwnd) {
+                    Some((x, y, old_w, _)) => {
+                        let s = window.scale_factor();
+                        let (pw, ph) = ((w * s).round() as i32, (h * s).round() as i32);
+                        self.platform.place(self.hwnd, x + old_w - pw, y, pw, ph);
+                    }
+                    None => window.resize(size(px(w), px(h))),
+                }
             }
             Ok(None) => {}
             Err(e) => self.message = Some(e.into()),
@@ -324,9 +347,7 @@ impl Render for OverlayView {
         let panel_cell = self.panel_bounds.clone();
         let panel = div()
             .id("overlay-panel")
-            .absolute()
-            .top(px(PANEL_MARGIN))
-            .right(px(PANEL_MARGIN))
+            .flex_none()
             .w(px(PANEL_WIDTH))
             .flex()
             .flex_col()
@@ -338,7 +359,6 @@ impl Render for OverlayView {
             .border_color(alpha(tw::EMERALD_500, 0.25))
             .shadow_2xl()
             .occlude()
-            .on_mouse_move(cx.listener(|this, _: &MouseMoveEvent, _, _| this.follow_cursor()))
             .capture_any_mouse_down(cx.listener(|this, e: &MouseDownEvent, _, _| {
                 if e.button == MouseButton::Left {
                     this.pressing = true;
@@ -426,24 +446,43 @@ impl Render for OverlayView {
                     })),
             )
             .test_support();
+        // 끄는 중·누른 중에는 커서가 어디 있든 (창이 마우스를 잡고 있다) 창 전체의 이동·놓기를 받는다.
+        // 요소의 `on_mouse_move`는 그 요소 위에서만 와서, 커서가 패널을 벗어나면 끌기가 끊겼다.
+        let this = cx.entity().downgrade();
+        let events = canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                let moved = this.clone();
+                window.on_mouse_event(move |_: &MouseMoveEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Bubble {
+                        let _ = moved.update(cx, |v, _| v.follow_cursor());
+                    }
+                });
+                let released = this.clone();
+                window.on_mouse_event(move |e: &MouseUpEvent, phase, _, cx| {
+                    if phase == DispatchPhase::Bubble && e.button == MouseButton::Left {
+                        let _ = released.update(cx, |v, _| v.release());
+                    }
+                });
+            },
+        )
+        .absolute()
+        .size_full();
         div()
             .id("overlay")
             .relative()
             .size_full()
-            // 누른 창이 마우스를 잡고 있어 창 밖에서 움직이고 놓아도 이벤트가 온다 (패널 위는 패널이 받는다)
-            .on_mouse_move(cx.listener(|this, _: &MouseMoveEvent, _, _| this.follow_cursor()))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, _: &MouseUpEvent, _, _| this.release()),
-            )
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|this, _: &MouseUpEvent, _, _| this.release()),
-            )
             .flex()
-            .items_center()
-            .justify_center()
-            .child(map_layer(&self.sim, None, false, self.map_bounds.clone()))
+            .flex_row()
+            .items_start()
+            .gap(px(PANEL_GAP))
+            .child(events)
+            .child(div().flex_none().child(map_layer(
+                &self.sim,
+                None,
+                false,
+                self.map_bounds.clone(),
+            )))
             .child(panel)
     }
 }
