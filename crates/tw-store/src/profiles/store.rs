@@ -54,9 +54,13 @@ fn json_text(v: &Value) -> String {
     js::stringify(v)
 }
 
-/// `{completedState, ...definition}`
+/// `{completedState, ...definition}`. 배포 기본 숙제에 든 `undefined` 자리([`crate::checklist::materialize`])는
+/// 저장하기 전에 뺀다(기존 앱의 `JSON.stringify`처럼). 빼지 않으면 그 표시가 DB와 동기화 값에 글자로 남는다.
 fn split_definition(item: &Value) -> (Map<String, Value>, Option<Value>) {
-    let mut definition = item.as_object().cloned().unwrap_or_default();
+    let mut definition = crate::checklist::materialize(item)
+        .as_object()
+        .cloned()
+        .unwrap_or_default();
     let state = definition.shift_remove("completedState");
     (definition, state)
 }

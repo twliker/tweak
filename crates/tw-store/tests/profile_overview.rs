@@ -55,12 +55,26 @@ impl Drop for Fixture {
 }
 
 fn open() -> (Fixture, &'static DiaryDb, &'static ProfileOptions) {
+    open_created_without(None)
+}
+
+/// `missing`가 있으면 그 기본 숙제가 없던 때 만든 저장소를 연다 (새 버전이 빠진 기본 숙제를 채우는 경우).
+fn open_created_without(
+    missing: Option<&str>,
+) -> (Fixture, &'static DiaryDb, &'static ProfileOptions) {
     let values = parse_profile_defaults(
         &std::fs::read_to_string(format!("{ASSETS}/profile-defaults.json")).unwrap(),
     )
     .unwrap();
     let homework = load_default_items(std::path::Path::new(ASSETS)).unwrap();
     let defaults = ProfileDefaults { values, homework };
+    let mut created = ProfileDefaults {
+        values: defaults.values.clone(),
+        homework: defaults.homework.clone(),
+    };
+    created
+        .homework
+        .retain(|item| missing.is_none_or(|id| item["id"] != id));
     // 같은 프로세스에서 나란히 도는 테스트가 같은 폴더를 쓰지 않게 차례 번호를 붙인다.
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
@@ -73,7 +87,7 @@ fn open() -> (Fixture, &'static DiaryDb, &'static ProfileOptions) {
             .as_nanos()
     ));
     std::fs::create_dir_all(&dir).unwrap();
-    let db = create_new_store(&dir.join("app-data.db"), &defaults, NOW).unwrap();
+    let db = create_new_store(&dir.join("app-data.db"), &created, NOW).unwrap();
     let options = ProfileOptions {
         device_id: "test-device".into(),
         defaults,
@@ -291,4 +305,59 @@ fn reads_incomplete_homework_for_exit_reminder() {
     if let Some(i) = first_other {
         assert!(out[0].tasks[i..].iter().all(|t| t.period != "daily"));
     }
+}
+
+/// 빠진 기본 숙제를 채울 때 배포 목록의 `undefined` 자리 표시가 DB·변경 기록·동기화 값에 남지 않는다.
+#[test]
+fn filled_default_homework_has_no_undefined_marker() {
+    let (fixture, db, options) = open_created_without(Some("daily-joy-afterimage"));
+    let raw = rusqlite::Connection::open(fixture.dir.join("app-data.db")).unwrap();
+    let before: i64 = raw
+        .query_row(
+            "SELECT count(*) FROM profile_homework WHERE item_id='daily-joy-afterimage'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(before, 0);
+    // 열 때 채우고, 다시 불러도 같다.
+    let store = ProfileStore::open(db, options).unwrap();
+    store.ensure_default_homework().unwrap();
+    let tables: Vec<String> = raw
+        .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    for table in tables {
+        let columns: Vec<String> = raw
+            .prepare(&format!("PRAGMA table_info(\"{table}\")"))
+            .unwrap()
+            .query_map([], |r| r.get(1))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        for column in columns {
+            let n: i64 = raw
+                .query_row(
+                    &format!(
+                        "SELECT count(*) FROM \"{table}\" WHERE instr(CAST(\"{column}\" AS TEXT), '__undefined__') > 0"
+                    ),
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert_eq!(n, 0, "{table}.{column}");
+        }
+    }
+    let filled: String = raw
+        .query_row(
+            "SELECT definition FROM profile_homework WHERE item_id='daily-joy-afterimage' LIMIT 1",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(filled.contains("\"name\":\"환희의 잔상\""));
+    assert!(!filled.contains("autoType"));
 }
