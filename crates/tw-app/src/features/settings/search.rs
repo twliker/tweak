@@ -527,6 +527,67 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             ],
             Feature(crate::features::dungeon_records::ID),
         ),
+        // TWeak 추가: 새로 만든 설정 (설정 묶음으로 옮겨 깜빡인다)
+        (
+            "1:1 대화 상대 닮은 아이디 경고",
+            &[
+                "닮은아이디",
+                "비슷한아이디",
+                "아이디",
+                "사칭",
+                "메신저",
+                "대화",
+                "1:1",
+                "사기",
+                "lookalike",
+            ],
+            section("공통 알림 정책 및 소리"),
+        ),
+        (
+            "고대 렐릭의 성소 숫자 맞추기 도우미",
+            &[
+                "숫자맞추기",
+                "업다운",
+                "updown",
+                "up&down",
+                "렐릭",
+                "성소",
+                "고대렐릭",
+                "미션",
+            ],
+            section(super::game_alarms::GIMMICK_SECTION),
+        ),
+        (
+            "설계자 레이저 패턴 알림",
+            &["설계자", "레이저", "보스패턴", "패턴", "음성", "기믹"],
+            section(super::game_alarms::GIMMICK_SECTION),
+        ),
+        (
+            "설계자 자리 이동 패턴 알림",
+            &[
+                "설계자",
+                "자리이동",
+                "이동",
+                "보스패턴",
+                "패턴",
+                "음성",
+                "기믹",
+            ],
+            section(super::game_alarms::GIMMICK_SECTION),
+        ),
+        (
+            "아페티리아 고이티아 화염 패턴 알림",
+            &[
+                "고이티아",
+                "아페티리아",
+                "화염",
+                "보스패턴",
+                "패턴",
+                "음성",
+                "기믹",
+            ],
+            section(super::game_alarms::GIMMICK_SECTION),
+        ),
         (
             "글로벌 단축키 일괄 설정",
             &[
@@ -687,9 +748,9 @@ mod search_tests {
                 .any(|e| e.title == "모험 일지 데이터 자동삭제 보관 기간")
         );
         assert!(search("없는설정이름xyz").is_empty());
-        // 기존 색인 67개 + TWeak 추가 2개 + 왼쪽 메뉴 쪽. 분류는 묶음과 쪽 이름이 같으면 하나만.
+        // 기존 색인 67개 + TWeak 추가 7개 + 왼쪽 메뉴 쪽. 분류는 묶음과 쪽 이름이 같으면 하나만.
         let all = entries();
-        assert_eq!(all.len(), 67 + 2 + pages::all().count());
+        assert_eq!(all.len(), 67 + 7 + pages::all().count());
         assert!(all.iter().any(|e| e.title == "게임창 따라가기 (Follow)"
             && e.target == Target::Page("window-behavior")));
         let r = search("패스트핑");
@@ -709,5 +770,26 @@ mod search_tests {
             Target::Feature(crate::features::dungeon_records::ID)
         );
         assert!(search("클리어타임").len() >= 2);
+        // TWeak 추가 설정은 그 설정 묶음으로 간다
+        let gimmick = Target::Jump(Jump::Section(super::super::game_alarms::GIMMICK_SECTION));
+        let r = search("닮은아이디");
+        assert_eq!(r[0].title, "1:1 대화 상대 닮은 아이디 경고");
+        assert_eq!(
+            r[0].target,
+            Target::Jump(Jump::Section("공통 알림 정책 및 소리"))
+        );
+        assert!(!r[0].category.is_empty());
+        let r = search("업다운");
+        assert_eq!(r[0].title, "고대 렐릭의 성소 숫자 맞추기 도우미");
+        assert_eq!(r[0].target, gimmick);
+        let r = search("설계자");
+        assert!(
+            r.iter()
+                .take(2)
+                .all(|e| e.title.starts_with("설계자") && e.target == gimmick)
+        );
+        let r = search("고이티아");
+        assert_eq!(r[0].title, "아페티리아 고이티아 화염 패턴 알림");
+        assert_eq!(search("보스패턴").len(), 3);
     }
 }
