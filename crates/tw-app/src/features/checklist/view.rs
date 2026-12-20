@@ -590,7 +590,6 @@ fn section_rows(
         SectionKind::Daily => (tw::BLUE_400, tw::BLUE_500),
         SectionKind::Weekly => (tw::PURPLE_400, tw::PURPLE_500),
         SectionKind::Completed => (tw::EMERALD_500, tw::EMERALD_500),
-        SectionKind::Excluded => (tw::SLATE_400, tw::SLATE_500),
     };
     body = body.child(
         div()
@@ -913,7 +912,7 @@ fn item_row(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(check_cell(view, item, cx)),
+                .child(check_cell(item, cx)),
         )
         .when_some(flash, |d, turn| {
             // 기존 `row.animate`: 보라(167,139,250) .45 → 0, 2초
@@ -970,37 +969,8 @@ fn check_box(id: SharedString, checked: bool) -> Stateful<Div> {
         .when(checked, |d| d.child(icon("check", 16., tw::WHITE)))
 }
 
-fn check_cell(
-    view: &ChecklistView,
-    item: &ItemView,
-    cx: &mut Context<ChecklistView>,
-) -> AnyElement {
+fn check_cell(item: &ItemView, cx: &mut Context<ChecklistView>) -> AnyElement {
     let id = item.id.clone();
-    if item.excluded {
-        return tip(
-            div()
-                .id(SharedString::from(format!("check-{id}")))
-                .size(px(26.))
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .rounded(px(8.))
-                .border_2()
-                .border_color(alpha(tw::WHITE, 0.1))
-                .bg(alpha(tw::WHITE, 0.05))
-                .text_size(px(16.))
-                .font_weight(FontWeight::BLACK)
-                .text_color(rgb(tw::SLATE_600))
-                .when(view.edit_mode, |d| d.cursor_pointer())
-                .child("-")
-                .key_click()
-                .on_click(cx.listener(move |this, _, _, cx| this.toggle(&id, cx))),
-            "참여 안함 (N/A)".into(),
-        )
-        .test_support()
-        .into_any_element();
-    }
     if item.max > 1 {
         let color = if item.count == item.max {
             tw::EMERALD_400
@@ -1533,12 +1503,6 @@ fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
                 "프로필 관리",
                 "상단 보라색 버튼에서 프로필을 추가하거나 선택할 수 있습니다. 프로필 이름은 자유롭게 정합니다.",
                 tw::PURPLE_400,
-            ))
-            .child(card(
-                "circle-minus",
-                "숙제 제외 (N/A 설정)",
-                "관리 모드에서 클릭하면 현재 프로필을 해당 숙제에서 제외합니다. 제외한 숙제는 목록 맨 아래에 표시됩니다.",
-                tw::AMBER_400,
             ))
             .child(card(
                 "circle-check",

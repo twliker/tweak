@@ -270,7 +270,6 @@ fn applies_rejects_and_ignores_repeats() {
         json!(2)
     );
     for (n, action) in [
-        ChecklistAction::ToggleExclude { id: custom.clone() },
         ChecklistAction::ToggleVisibility { id: custom.clone() },
         ChecklistAction::ReorderItem {
             id: custom.clone(),
@@ -292,8 +291,28 @@ fn applies_rejects_and_ignores_repeats() {
     }
     let now = items(&session, &profile);
     let c = item(&now, &custom).unwrap();
-    assert_eq!(c["completedState"][&profile]["isExcluded"], json!(true));
     assert_eq!(c["isVisible"], json!(false));
+
+    // 기존 앱·다른 PC에서 온 참여 제외(N/A)는 숨김으로 바꾼다 (TWeak은 N/A를 쓰지 않는다).
+    session
+        .edit(&profile, |c, env| {
+            c.toggle_visibility(env, &custom)?;
+            c.toggle_exclude_item(env, &custom, &profile)
+        })
+        .unwrap();
+    let c = item(&items(&session, &profile), &custom).unwrap().clone();
+    assert_eq!(c["completedState"][&profile]["isExcluded"], json!(true));
+    assert_eq!(c["isVisible"], json!(true));
+    mutate_checklist(
+        store,
+        &session,
+        &ctx,
+        &request("req-8-hide-na", &profile, ChecklistAction::HideExcluded),
+    )
+    .unwrap();
+    let c = item(&items(&session, &profile), &custom).unwrap().clone();
+    assert_eq!(c["isVisible"], json!(false));
+    assert!(c["completedState"][&profile].get("isExcluded").is_none());
 
     mutate_checklist(
         store,

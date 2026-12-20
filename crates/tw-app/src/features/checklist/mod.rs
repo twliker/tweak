@@ -1,10 +1,12 @@
 //! 숙제 체크리스트 창 (기존 `contents-checker.html`, 프로필 화면).
 //!
 //! 기능 계약
-//! - 지금 프로필의 숙제를 일일·주간·완료됨·참여 안함으로 묶어 보이고(표시 규칙은 [`model`]), 검색·접기를 한다.
+//! - 지금 프로필의 숙제를 일일·주간·완료됨으로 묶어 보이고(표시 규칙은 [`model`]), 검색·접기를 한다.
+//! - 참여 제외(N/A)는 쓰지 않는다(프로필로 나뉜 뒤로는 숨김으로 충분하다). 기존 앱·다른 PC에서 가져온 N/A는
+//!   읽을 때 숨김으로 바꿔 저장한다.
 //! - 체크(횟수 숙제는 좌클릭 +1, 우클릭 -1, 완료 칸은 바로 완료 토글)를 하면 바로 저장하고,
 //!   같은 주기의 마지막 숙제를 끝내면 완료음, 아니면 획득음을 낸다(저장에 성공한 뒤).
-//! - 관리 모드: 체크 칸을 누르면 제외(N/A) 토글, 숨기기, 순서 올리기·내리기(숙제·카테고리, 검색 중 아님),
+//! - 관리 모드: 체크 칸은 누르지 않는다. 숨기기, 순서 올리기·내리기(숙제·카테고리, 검색 중 아님),
 //!   사용자 숙제 추가·수정(편집 충돌이면 "최신 값 사용"·"내 입력으로 저장")·삭제(확인).
 //! - 새로 고침 단추는 확인 뒤 지금 프로필의 초기화 시간을 다시 확인한다.
 //! - 다른 곳(게임 자동 감지·다른 창)에서 숙제가 바뀌거나 프로필이 바뀌면 다시 읽는다.
@@ -352,7 +354,17 @@ impl ChecklistView {
         let Some(source) = self.source.clone() else {
             return;
         };
-        match source.snapshot(cx) {
+        let mut snapshot = source.snapshot(cx);
+        // 남은 N/A는 숨김으로 한 번 바꾸고 다시 읽는다 (실패하면 화면에서만 숨김으로 본다).
+        if let Ok(Some(s)) = &snapshot
+            && model::has_excluded(&s.items, &s.profile_id)
+            && source
+                .mutate(&s.profile_id, ChecklistAction::HideExcluded, cx)
+                .is_ok()
+        {
+            snapshot = source.snapshot(cx);
+        }
+        match snapshot {
             Ok(Some(s)) => {
                 self.items = s
                     .items
@@ -431,32 +443,24 @@ impl ChecklistView {
         }
     }
 
-    /// 체크 칸 (관리 모드면 제외 토글).
+    /// 체크 칸 (관리 모드에서는 하지 않는다).
     pub fn toggle(&mut self, id: &str, cx: &mut Context<Self>) {
         let Some(item) = self.item(id).cloned() else {
             return;
         };
         if self.edit_mode {
-            let _ = self.run(ChecklistAction::ToggleExclude { id: item.id }, None, cx);
-            return;
-        }
-        if item.excluded {
             return;
         }
         let feedback = model::toggle_feedback(&self.items, &item);
         let _ = self.run(ChecklistAction::ToggleItem { id: item.id }, feedback, cx);
     }
 
-    /// 횟수 칸 (+1 / -1, 관리 모드면 제외 토글).
+    /// 횟수 칸 (+1 / -1, 관리 모드에서는 하지 않는다).
     pub fn step(&mut self, id: &str, delta: i64, cx: &mut Context<Self>) {
         let Some(item) = self.item(id).cloned() else {
             return;
         };
         if self.edit_mode {
-            let _ = self.run(ChecklistAction::ToggleExclude { id: item.id }, None, cx);
-            return;
-        }
-        if item.excluded {
             return;
         }
         let (count, feedback) = model::count_step(&item, delta);

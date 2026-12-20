@@ -353,7 +353,7 @@ fn profile_list(
                 "손잡이를 드래그하거나 ↑·↓로 이동하세요. 변경 즉시 이 PC에 저장됩니다.",
             ))
         })
-        .child(note("숨김·N/A를 제외한 완료 숙제 수입니다."));
+        .child(note("숨긴 숙제를 제외한 완료 숙제 수입니다."));
     let count = s.profiles.len();
     // 줄 앞 칸: 제목 줄·(순서 바꾸기 안내)·완료 수 안내
     let first_row = 2 + usize::from(order);
@@ -710,7 +710,7 @@ fn editor(view: &ProfilesView, s: &ProfilesSnapshot, disabled: bool, cx: &mut Cx
             );
         }
         form = form.child(label("설정 가져오기")).child(copies).child(note(
-            "환경설정·계산기 입력·숙제 항목과 표시·정렬·N/A 설정을 가져옵니다. 숙제 완료 횟수와 기록은 새로 시작합니다.",
+            "환경설정·계산기 입력·숙제 항목과 표시·정렬 설정을 가져옵니다. 숙제 완료 횟수와 기록은 새로 시작합니다.",
         ));
     }
     let form = form

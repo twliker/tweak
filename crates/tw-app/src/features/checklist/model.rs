@@ -24,12 +24,22 @@ pub struct ItemView {
     /// (배지 AUTO·SEMI, 설명)
     pub auto: Option<(&'static str, String)>,
     pub completed: bool,
-    pub excluded: bool,
     pub count: i64,
 }
 
 fn num(v: &Value) -> Option<f64> {
     v.as_f64()
+}
+
+/// 이 프로필에 참여 제외(N/A)로 남은 숙제가 있는지 (기존 앱·다른 PC에서 가져온 값).
+pub fn has_excluded(items: &[Value], profile: &str) -> bool {
+    items.iter().any(|i| {
+        i.get("completedState")
+            .and_then(|s| s.get(profile))
+            .and_then(|s| s.get("isExcluded"))
+            .and_then(Value::as_bool)
+            == Some(true)
+    })
 }
 
 impl ItemView {
@@ -86,7 +96,9 @@ impl ItemView {
                 .and_then(num)
                 .filter(|m| *m >= 1.0)
                 .unwrap_or(1.0) as i64,
-            visible: item.get("isVisible").and_then(Value::as_bool) != Some(false),
+            // 남아 있는 참여 제외(N/A)는 숨김으로 본다 (TWeak은 N/A 대신 숨김, [`has_excluded`]).
+            visible: item.get("isVisible").and_then(Value::as_bool) != Some(false)
+                && !flag("isExcluded"),
             custom: item.get("isCustom").and_then(Value::as_bool) == Some(true)
                 || id.starts_with("custom-"),
             auto: if auto {
@@ -95,7 +107,6 @@ impl ItemView {
                 None
             },
             completed: flag("isCompleted"),
-            excluded: flag("isExcluded"),
             count: state
                 .and_then(|s| s.get("currentCount"))
                 .and_then(num)
@@ -130,7 +141,6 @@ pub enum SectionKind {
     Daily,
     Weekly,
     Completed,
-    Excluded,
 }
 
 impl SectionKind {
@@ -139,7 +149,6 @@ impl SectionKind {
             SectionKind::Daily => "일일 숙제",
             SectionKind::Weekly => "주간 숙제",
             SectionKind::Completed => "완료됨",
-            SectionKind::Excluded => "참여 안함 (N/A)",
         }
     }
     pub fn icon(self) -> &'static str {
@@ -147,7 +156,6 @@ impl SectionKind {
             SectionKind::Daily => "sun",
             SectionKind::Weekly => "calendar",
             SectionKind::Completed => "circle-check",
-            SectionKind::Excluded => "circle-minus",
         }
     }
     /// 카테고리 순서를 바꿀 때 쓰는 주기 이름
@@ -180,7 +188,6 @@ pub fn sections(items: &[ItemView], query: &str, edit_mode: bool) -> Vec<Section
         SectionKind::Daily,
         SectionKind::Weekly,
         SectionKind::Completed,
-        SectionKind::Excluded,
     ]
     .into_iter()
     .map(|kind| Section {
@@ -189,10 +196,8 @@ pub fn sections(items: &[ItemView], query: &str, edit_mode: bool) -> Vec<Section
     })
     .collect();
     for item in items.iter().filter(|i| matches(i, query)) {
-        let (index, category) = if !edit_mode && !item.excluded && item.completed {
+        let (index, category) = if !edit_mode && item.completed {
             (2, "전체".to_string())
-        } else if !edit_mode && item.excluded {
-            (3, "전체".to_string())
         } else {
             let cat = if item.category.is_empty() {
                 "기타".to_string()
@@ -221,7 +226,7 @@ pub fn sections(items: &[ItemView], query: &str, edit_mode: bool) -> Vec<Section
 
 /// (완료, 전체, %)
 pub fn progress(items: &[ItemView]) -> (i64, i64, i64) {
-    let active: Vec<_> = items.iter().filter(|i| i.visible && !i.excluded).collect();
+    let active: Vec<_> = items.iter().filter(|i| i.visible).collect();
     let done = active.iter().filter(|i| i.completed).count() as i64;
     let total = active.len() as i64;
     let pct = if total > 0 {
@@ -257,7 +262,7 @@ pub fn toggle_feedback(items: &[ItemView], item: &ItemView) -> Option<Feedback> 
     }
     let same: Vec<_> = items
         .iter()
-        .filter(|i| i.visible && i.weekly == item.weekly && !i.excluded)
+        .filter(|i| i.visible && i.weekly == item.weekly)
         .collect();
     let done = same.iter().filter(|i| i.completed).count();
     Some(if done + 1 == same.len() {
@@ -320,7 +325,7 @@ mod tests {
     }
 
     #[test]
-    fn groups_completed_and_excluded_outside_edit_mode() {
+    fn groups_completed_and_hides_leftover_na_outside_edit_mode() {
         let items = vec![
             item("a", "던전", false, json!({})),
             item("b", "던전", false, json!({"isCompleted": true})),
@@ -335,9 +340,14 @@ mod tests {
                 SectionKind::Daily,
                 SectionKind::Weekly,
                 SectionKind::Completed,
-                SectionKind::Excluded
             ]
         );
+        // 남은 N/A 숙제(c)는 숨김처럼 안 보인다
+        assert!(s.iter().all(|s| {
+            s.categories
+                .iter()
+                .all(|(_, l)| l.iter().all(|i| i.id != "c"))
+        }));
         assert_eq!(s[2].categories[0].0, "전체");
         // 관리 모드는 원래 자리를 지키고 빈 카테고리는 기타
         let e = sections(&items, "", true);

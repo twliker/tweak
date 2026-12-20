@@ -28,9 +28,8 @@ pub enum ChecklistAction {
         id: String,
         count: f64,
     },
-    ToggleExclude {
-        id: String,
-    },
+    /// 참여 제외(N/A)한 숙제를 모두 숨김으로 (TWeak은 N/A를 쓰지 않는다)
+    HideExcluded,
     ToggleVisibility {
         id: String,
     },
@@ -113,7 +112,7 @@ impl ChecklistAction {
         match self {
             ToggleItem { id } => ("toggleItem", json!([id, profile])),
             UpdateCount { id, count } => ("updateItemCount", json!([id, profile, count])),
-            ToggleExclude { id } => ("toggleExcludeItem", json!([id, profile])),
+            HideExcluded => ("hideExcludedItems", json!([profile])),
             ToggleVisibility { id } => ("toggleVisibility", json!([id])),
             AddCustom { values } => (
                 "addCustomItem",
@@ -146,7 +145,6 @@ impl ChecklistAction {
         match self {
             ToggleItem { id }
             | UpdateCount { id, .. }
-            | ToggleExclude { id }
             | ToggleVisibility { id }
             | Edit { id, .. } => vec![id],
             ReorderItem { id, target, .. } => vec![id, target],
@@ -250,9 +248,7 @@ fn apply(
                             UpdateCount { id, count } => c
                                 .update_item_count(env, id, profile, *count, None)
                                 .map(|_| None),
-                            ToggleExclude { id } => {
-                                c.toggle_exclude_item(env, id, profile).map(|_| None)
-                            }
+                            HideExcluded => c.hide_excluded_items(env, profile).map(|_| None),
                             ToggleVisibility { id } => c.toggle_visibility(env, id).map(|_| None),
                             AddCustom { values } => c
                                 .add_custom_item(

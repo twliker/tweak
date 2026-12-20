@@ -86,9 +86,12 @@ impl ChecklistSource for Fake {
                 s.insert("currentCount".into(), json!(count));
                 s.insert("isCompleted".into(), json!(count >= max));
             }
-            ChecklistAction::ToggleExclude { id } => {
-                let i = find(&mut items, &id);
-                flip(state(&mut items[i]), "isExcluded");
+            ChecklistAction::HideExcluded => {
+                for item in items.iter_mut() {
+                    if state(item).remove("isExcluded") == Some(json!(true)) {
+                        item["isVisible"] = json!(false);
+                    }
+                }
             }
             ChecklistAction::ToggleVisibility { id } => {
                 let i = find(&mut items, &id);
@@ -293,7 +296,7 @@ fn collapse_search_and_errors(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn edit_mode_excludes_hides_moves_and_resets(cx: &mut TestAppContext) {
+fn edit_mode_hides_moves_and_resets(cx: &mut TestAppContext) {
     let fake = setup(cx);
     let (handle, view) = open(cx);
     cx.update_window(handle.into(), |_, window, cx| {
@@ -302,6 +305,7 @@ fn edit_mode_excludes_hides_moves_and_resets(cx: &mut TestAppContext) {
         window.render_frame(cx);
         assert!(window.try_find("mode-badge").is_some());
         assert!(window.try_find("add-form").is_some());
+        // 관리 모드에서 체크 칸을 눌러도 아무것도 하지 않는다 (N/A 없음)
         window.click("check-d1", cx);
         window.render_frame(cx);
         window.click("eye-d2", cx);
@@ -319,17 +323,15 @@ fn edit_mode_excludes_hides_moves_and_resets(cx: &mut TestAppContext) {
         window.render_frame(cx);
         window.click("confirm-ok", cx);
         window.render_frame(cx);
-        // 관리 모드를 끄면 제외한 숙제는 맨 아래, 숨긴 숙제는 안 보인다.
+        // 관리 모드를 끄면 숨긴 숙제는 안 보인다.
         window.click("btn-edit", cx);
         window.render_frame(cx);
-        assert!(window.try_find("section-Excluded").is_some());
         assert!(window.try_find("item-d2").is_none());
     })
     .unwrap();
     assert_eq!(
         *fake.actions.borrow(),
         vec![
-            ChecklistAction::ToggleExclude { id: "d1".into() },
             ChecklistAction::ToggleVisibility { id: "d2".into() },
             ChecklistAction::ReorderItem {
                 id: "d2".into(),
@@ -809,4 +811,38 @@ fn wheel_and_press_count_as_activity(cx: &mut TestAppContext) {
         .unwrap();
         view.read_with(cx, |v, _| assert_ne!(v.collapse, stale, "wheel {wheel}"));
     }
+}
+
+/// 기존 앱·다른 PC에서 온 참여 제외(N/A)는 열 때 숨김으로 바꾸고, 다시 보이게 할 수 있다.
+#[gpui_kit::test]
+fn leftover_na_becomes_hidden_on_open(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    state(&mut fake.items.borrow_mut()[0]).insert("isExcluded".into(), json!(true));
+    let (handle, view) = open(cx);
+    assert_eq!(*fake.actions.borrow(), vec![ChecklistAction::HideExcluded]);
+    assert_eq!(fake.items.borrow()[0]["isVisible"], json!(false));
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        assert!(window.try_find("item-d1").is_none());
+        assert!(window.try_find("section-Excluded").is_none());
+        // 관리 모드에서 눈을 눌러 다시 보이게 한다
+        window.click("btn-edit", cx);
+        window.render_frame(cx);
+        window.click("eye-d1", cx);
+        window.render_frame(cx);
+        window.click("btn-edit", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("item-d1").is_some());
+    })
+    .unwrap();
+    // 다시 읽어도 더 바꾸지 않는다
+    view.update(cx, |v, cx| v.reload(cx));
+    assert_eq!(
+        fake.actions
+            .borrow()
+            .iter()
+            .filter(|a| **a == ChecklistAction::HideExcluded)
+            .count(),
+        1
+    );
 }

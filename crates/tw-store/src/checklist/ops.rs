@@ -353,6 +353,41 @@ impl Checklist {
         })
     }
 
+    /// 참여 제외(N/A)한 숙제를 숨김으로 바꾼다 (TWeak: 프로필로 나뉜 뒤 N/A 대신 숨김을 쓴다).
+    /// 제외한 숙제는 이미 완료·횟수가 0이라 일지는 바꾸지 않는다. 바꾼 숙제 수를 돌려준다.
+    pub fn hide_excluded_items(
+        &mut self,
+        env: &mut ChecklistEnv,
+        character: &str,
+    ) -> Result<usize> {
+        self.transact(env, |s, env, _| {
+            let mut changed = 0;
+            for item in &mut s.state.items {
+                let excluded = item
+                    .get("completedState")
+                    .and_then(|c| c.get(character))
+                    .is_some_and(|st| truthy(get(st, "isExcluded")));
+                if !excluded {
+                    continue;
+                }
+                let o = item.as_object_mut().unwrap();
+                obj_set(o, "isVisible", Value::Bool(false));
+                if let Some(Value::Object(st)) = o
+                    .get_mut("completedState")
+                    .and_then(|c| c.get_mut(character))
+                {
+                    st.shift_remove("isExcluded");
+                }
+                changed += 1;
+            }
+            if changed > 0 {
+                let items = s.state.items.clone();
+                s.sync_diary_stats(env, &items)?;
+            }
+            Ok(changed)
+        })
+    }
+
     /// 캐릭터 추가 (바로 선택한다).
     pub fn add_character(&mut self, env: &mut ChecklistEnv, name: &str) -> Result<()> {
         self.transact(env, |s, env, _| {
