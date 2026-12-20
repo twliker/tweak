@@ -2170,7 +2170,7 @@ mod idle_refresh_tests {
     use std::cell::Cell;
     use std::rc::Rc;
 
-    use gpui_kit::{AppContext as _, TestAppContext};
+    use gpui_kit::TestAppContext;
     use serde_json::json;
 
     use crate::app_settings::AppSettings;
