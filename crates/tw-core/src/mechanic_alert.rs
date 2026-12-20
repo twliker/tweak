@@ -14,6 +14,9 @@
 //! - 보스 패턴(TWeak 추가): 설계자 레이저·자리 이동, 고이티아 화염. 보스 대사 줄로 알고, 3초 안에 다시 찍힌 같은 패턴은
 //!   한 번만 알린다(대사가 1초 간격으로 겹쳐 찍힌다). 카드 3초. 알림음 기본값은 패턴별 음성 파일이고, 파일이 없으면
 //!   기본 알림음이 울린다. 켜기·끄기는 이 PC 설정이다(기존 프로필 자료 모양을 바꾸지 않는다).
+//! - 숫자 맞추기 도우미(TWeak 추가): 고대 렐릭의 성소 UP&DOWN 미션에서 남은 범위와 다음에 넣을 숫자(가운데)를
+//!   보인다. 힌트 줄은 누가 넣었든 모두 반영한다. 정답이면 4초 보이고 닫고, 다른 미션·클리어 줄이나 마지막 줄 뒤 3분이면
+//!   닫는다. 가운데 알림과 겨루지 않는 따로 된 카드다. 소리 없음, 켜기·끄기는 이 PC 설정.
 //! - 회귀: 아래 단위 테스트, `tw-app` `mechanic_alert` GPUI 테스트.
 
 use serde_json::{Map, Value};
@@ -42,6 +45,8 @@ pub enum AlertKind {
     ArchitectMove,
     /// 고이티아 화염 (TWeak 추가)
     Goetia,
+    /// 숫자 맞추기 도우미 (TWeak 추가)
+    NumberGuess,
 }
 
 /// 같은 보스 패턴 대사를 다시 알리지 않는 시간
@@ -96,7 +101,7 @@ pub const APOSTLE_REFLECT_MS: i64 = 6_500;
 pub const APOSTLE_SAFE_MS: i64 = 2_000;
 
 impl AlertKind {
-    pub const ALL: [AlertKind; 14] = [
+    pub const ALL: [AlertKind; 15] = [
         AlertKind::SpecialMonster,
         AlertKind::Golgotha,
         AlertKind::AbyssTreasure,
@@ -111,11 +116,12 @@ impl AlertKind {
         AlertKind::ArchitectLaser,
         AlertKind::ArchitectMove,
         AlertKind::Goetia,
+        AlertKind::NumberGuess,
     ];
 
     /// 켜기·끄기가 이 PC 설정인지 (보스 패턴은 TWeak 추가라 프로필 설정에 두지 않는다)
     pub fn device_toggle(self) -> bool {
-        self.boss_pattern()
+        self.boss_pattern() || self == AlertKind::NumberGuess
     }
 
     /// 보스 패턴 알림인지
@@ -143,6 +149,7 @@ impl AlertKind {
             AlertKind::ArchitectLaser => "architectLaserAlertEnabled",
             AlertKind::ArchitectMove => "architectMoveAlertEnabled",
             AlertKind::Goetia => "goetiaAlertEnabled",
+            AlertKind::NumberGuess => "numberGuessHelperEnabled",
         }
     }
 
@@ -180,7 +187,7 @@ impl AlertKind {
                 "lokagosAlertVolume",
                 "로카고스_기믹_알림.mp3",
             ),
-            AlertKind::Pitta => return None,
+            AlertKind::Pitta | AlertKind::NumberGuess => return None,
             AlertKind::Quest => keys(
                 "questCompleteAlertSound",
                 "questCompleteAlertVolume",
@@ -424,6 +431,48 @@ pub enum Alert {
     ArchitectLaser,
     ArchitectMove,
     Goetia,
+    /// 숫자 맞추기 줄 하나 (화면은 [`MechanicBoard::guess`])
+    NumberGuess(GuessStep),
+}
+
+/// 숫자 맞추기 미션 줄.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuessStep {
+    Start {
+        low: i64,
+        high: i64,
+    },
+    /// 정답이 이 수보다 크다
+    Up(i64),
+    /// 정답이 이 수보다 작다
+    Down(i64),
+    Correct(i64),
+    /// 다른 미션이 시작됐거나 성소가 끝났다
+    End,
+}
+
+/// 숫자 맞추기 카드가 마지막 줄 뒤 보이는 최대 시간
+pub const GUESS_IDLE_MS: i64 = 180_000;
+/// 정답을 맞힌 뒤 보이는 시간
+pub const GUESS_SOLVED_MS: i64 = 4_000;
+
+/// 숫자 맞추기 진행.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Guess {
+    pub low: i64,
+    pub high: i64,
+    /// 맞힌 수
+    pub solved: Option<i64>,
+    /// 넣어 본 횟수
+    pub tries: u32,
+    pub until: i64,
+}
+
+impl Guess {
+    /// 다음에 넣을 수 (남은 범위의 가운데)
+    pub fn next(&self) -> i64 {
+        (self.low + self.high) / 2
+    }
 }
 
 impl Alert {
@@ -442,6 +491,7 @@ impl Alert {
             Alert::ArchitectLaser => AlertKind::ArchitectLaser,
             Alert::ArchitectMove => AlertKind::ArchitectMove,
             Alert::Goetia => AlertKind::Goetia,
+            Alert::NumberGuess(_) => AlertKind::NumberGuess,
         }
     }
 
@@ -459,6 +509,16 @@ impl Alert {
             "ARCHITECT_LASER_PATTERN" => Alert::ArchitectLaser,
             "ARCHITECT_MOVE_PATTERN" => Alert::ArchitectMove,
             "GOETIA_PATTERN" => Alert::Goetia,
+            "NUMBER_GUESS" => Alert::NumberGuess(match e.text("step")? {
+                "start" => GuessStep::Start {
+                    low: e.int("low")?,
+                    high: e.int("high")?,
+                },
+                "up" => GuessStep::Up(e.int("n")?),
+                "down" => GuessStep::Down(e.int("n")?),
+                "correct" => GuessStep::Correct(e.int("n")?),
+                _ => GuessStep::End,
+            }),
             "LOKAGOS_PATTERN" => Alert::Lokagos {
                 exclude: e.text("type")? == "EXCLUDE",
                 zone: Zone::from_name(e.text("zone")?)?,
@@ -637,6 +697,7 @@ pub fn notice(alert: &Alert, message: &str) -> Notice {
             "고이티아 화염 패턴",
             Some("[고이티아] 화염 패턴 감지".into()),
         ),
+        Alert::NumberGuess(_) => custom("숫자 맞추기", None),
     }
 }
 
@@ -664,6 +725,8 @@ pub struct MechanicBoard {
     apostle_end: Option<(i64, i64)>,
     /// 보스 패턴별 마지막으로 알린 로그 시각
     last_pattern_log: Vec<(AlertKind, i64)>,
+    /// 숫자 맞추기 진행 (가운데 알림과 따로 보인다)
+    pub guess: Option<Guess>,
 }
 
 impl MechanicBoard {
@@ -671,6 +734,13 @@ impl MechanicBoard {
     /// 알려야 하면 true (소리를 울린다). 켜기·끄기는 호출하는 쪽이 확인한다.
     pub fn fire(&mut self, mut alert: Alert, log_ms: Option<i64>, now: i64) -> bool {
         let kind = alert.kind();
+        if let Alert::NumberGuess(step) = alert {
+            if log_ms.is_some_and(|log| !kind.is_fresh(log, now)) {
+                return false;
+            }
+            self.guess_step(step, now);
+            return false;
+        }
         if let Some(log) = log_ms {
             if !kind.is_fresh(log, now) {
                 return false;
@@ -708,6 +778,41 @@ impl MechanicBoard {
         true
     }
 
+    /// 숫자 맞추기 줄을 반영한다. 시작 전 힌트는 버린다.
+    pub fn guess_step(&mut self, step: GuessStep, now: i64) {
+        let until = now + GUESS_IDLE_MS;
+        match (step, self.guess.as_mut()) {
+            (GuessStep::Start { low, high }, _) if low <= high => {
+                self.guess = Some(Guess {
+                    low,
+                    high,
+                    solved: None,
+                    tries: 0,
+                    until,
+                });
+            }
+            (GuessStep::End, _) => self.guess = None,
+            (_, Some(g)) if g.solved.is_none() => {
+                g.tries += 1;
+                g.until = until;
+                match step {
+                    GuessStep::Up(n) => g.low = g.low.max(n + 1),
+                    GuessStep::Down(n) => g.high = g.high.min(n - 1),
+                    GuessStep::Correct(n) => {
+                        (g.low, g.high, g.solved) = (n, n, Some(n));
+                        g.until = now + GUESS_SOLVED_MS;
+                    }
+                    _ => {}
+                }
+                // 힌트가 서로 어긋나면 범위가 뒤집힌다: 그 판은 버린다.
+                if g.low > g.high {
+                    self.guess = None;
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// 확인 없이 보인다 (설정 창 미리보기).
     pub fn show(&mut self, alert: Alert, now: i64) {
         let kind = alert.kind();
@@ -735,14 +840,18 @@ impl MechanicBoard {
     }
 
     pub fn wants(&self, now: i64) -> bool {
-        self.shown.iter().any(|s| s.gone_at() > now)
+        self.shown.iter().any(|s| s.gone_at() > now) || self.guess.is_some_and(|g| g.until > now)
     }
 
     /// 끝난 알림을 지운다. 지웠으면 true.
     pub fn prune(&mut self, now: i64) -> bool {
         let before = self.shown.len();
         self.shown.retain(|s| s.gone_at() > now);
-        before != self.shown.len()
+        let guess_done = self.guess.is_some_and(|g| g.until <= now);
+        if guess_done {
+            self.guess = None;
+        }
+        before != self.shown.len() || guess_done
     }
 
     pub fn get(&self, kind: AlertKind) -> Option<&Shown> {
@@ -986,5 +1095,48 @@ mod tests {
         assert!(b.fire(Alert::ArchitectLaser, Some(now + 1_000), now));
         assert_eq!(b.get(AlertKind::ArchitectLaser).unwrap().until, now + 3_000);
         assert_eq!(notice(&Alert::Goetia, "").log, "[고이티아] 화염 패턴 감지");
+    }
+
+    #[test]
+    fn number_guess_narrows_and_closes() {
+        let ev = |step: &'static str, f: Vec<(&'static str, Field)>| {
+            let mut fields = vec![("step", Field::Text(step.into()))];
+            fields.extend(f);
+            Alert::from_content(&content("NUMBER_GUESS", fields)).unwrap()
+        };
+        let now = 5_000_000;
+        let mut b = MechanicBoard::default();
+        // 시작 전 힌트는 버린다.
+        b.fire(ev("up", vec![("n", Field::Int(3))]), Some(now), now);
+        assert!(b.guess.is_none());
+        let start = ev(
+            "start",
+            vec![("low", Field::Int(1)), ("high", Field::Int(50))],
+        );
+        assert!(!b.fire(start, Some(now), now), "소리를 내지 않는다");
+        assert_eq!(b.guess.unwrap().next(), 25);
+        assert!(b.shown.is_empty() && b.wants(now));
+        b.fire(ev("down", vec![("n", Field::Int(25))]), Some(now), now);
+        b.fire(ev("up", vec![("n", Field::Int(10))]), Some(now), now);
+        let g = b.guess.unwrap();
+        assert_eq!((g.low, g.high, g.next(), g.tries), (11, 24, 17, 2));
+        b.fire(ev("correct", vec![("n", Field::Int(17))]), Some(now), now);
+        assert_eq!(b.guess.unwrap().solved, Some(17));
+        assert!(!b.prune(now + 3_999));
+        assert!(b.prune(now + GUESS_SOLVED_MS) && b.guess.is_none());
+        // 다른 미션 줄이면 닫고, 아무 줄도 없으면 3분 뒤 닫는다.
+        let start = ev(
+            "start",
+            vec![("low", Field::Int(1)), ("high", Field::Int(9))],
+        );
+        b.fire(start, Some(now), now);
+        b.fire(ev("end", vec![]), Some(now), now);
+        assert!(b.guess.is_none());
+        let start = ev(
+            "start",
+            vec![("low", Field::Int(1)), ("high", Field::Int(9))],
+        );
+        b.fire(start, Some(now), now);
+        assert!(b.prune(now + GUESS_IDLE_MS) && !b.wants(now + GUESS_IDLE_MS));
     }
 }

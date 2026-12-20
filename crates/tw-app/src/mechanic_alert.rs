@@ -32,8 +32,10 @@ pub fn fire(alert: Alert, log_ms: Option<i64>, message: &str, cx: &mut App) {
     }
     let n = notice(&alert, message);
     let fired = RecordingModel::global(cx).update(cx, |m, cx| {
+        let guess = m.mechanic.guess;
         let fired = m.mechanic.fire(alert, log_ms, now_ms());
-        if fired {
+        // 숫자 맞추기는 소리 없이 진행만 바뀐다.
+        if fired || m.mechanic.guess != guess {
             cx.notify();
         }
         fired

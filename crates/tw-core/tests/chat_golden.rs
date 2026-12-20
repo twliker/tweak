@@ -17,7 +17,7 @@ fn rust_parser_matches_typescript_parser() {
         fixture["startDate"].as_str().unwrap(),
         golden::buff_triggers(),
     )
-    .with_original_tesis_rule();
+    .with_original_rules();
 
     let cases = fixture["cases"].as_array().unwrap();
     let mut failures = Vec::new();

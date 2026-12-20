@@ -612,6 +612,14 @@ pub const FIELDS: &[Field] = &[
         "팔색조 언덕 5회 완료",
         "SS 등급 5회차에 들어가면 게임 화면 가운데에 카드를 보입니다.",
     ),
+    toggle(
+        super::game_alarms::GIMMICK_SECTION,
+        "numberGuessHelperEnabled",
+        Device,
+        true,
+        "고대 렐릭의 성소 숫자 맞추기 도우미",
+        "UP&DOWN 미션이 시작되면 남은 범위와 다음에 넣을 숫자를 게임 화면 위쪽에 보입니다.",
+    ),
     // 알림 — 보스 기믹
     toggle(
         super::game_alarms::GIMMICK_SECTION,

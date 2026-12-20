@@ -136,6 +136,10 @@ re! {
     ETHOS = r"암호는\s+(.*)";
     LOKAGOS_EXCLUDE = r"(알파|브라보|찰리|델타)를 제외한 구역";
     LOKAGOS_TARGET = r"(알파|브라보|찰리|델타) 구역에";
+    GUESS_START = r"^★\s*미션\s*목표\s*:\s*임의로\s*정해지는\s*(\d+)\s*~\s*(\d+)\s*사이의\s*미션\s*숫자를\s*맞추세요";
+    GUESS_HINT = r"^입력한\s*숫자\s*\[\s*(\d+)\s*\]\s*(보다\s*큽니다|보다\s*(?:적|작)습니다|:\s*정답입니다)";
+    GUESS_OTHER_MISSION = r"^★\s*미션\s*목표\s*:";
+    GUESS_CLEAR = r"렐릭의\s*성소.*클리어\s*횟수";
     ARCHITECT_LASER = r"^\s*설계자(?:의\s*잔재)?\s*:\s*그대들의\s*영혼까지\s*절단시켜주마";
     ARCHITECT_MOVE = r"^\s*설계자(?:의\s*잔재)?\s*:\s*공간의\s*저편에\s*너의\s*죽음이\s*기다리고\s*있다";
     GOETIA_FIRE = r"^\s*지팡이의\s*사제\s*,\s*고이티아\s*:\s*불경한\s*것들\s*,?\s*한\s*줌의\s*재로\s*만들어주마";
@@ -189,6 +193,31 @@ pub fn early_rules(ctx: &LineContext<'_>, emit: &mut dyn FnMut(ContentEvent)) {
     } else {
         None
     };
+    // 고대 렐릭의 성소 숫자 맞추기 (TWeak 추가): 시스템 줄의 미션 시작·힌트·다른 미션·클리어
+    if !super::line::is_player_chat_line(ctx.raw) {
+        if let Some(c) = GUESS_START.captures(t) {
+            ev(
+                "NUMBER_GUESS",
+                vec![
+                    ("step", text("start")),
+                    ("low", int(num(&c[1]))),
+                    ("high", int(num(&c[2]))),
+                ],
+            );
+        } else if let Some(c) = GUESS_HINT.captures(t) {
+            let step = match c.get(2).map_or("", |m| m.as_str()) {
+                s if s.contains("큽니다") => "up",
+                s if s.contains("정답") => "correct",
+                _ => "down",
+            };
+            ev(
+                "NUMBER_GUESS",
+                vec![("step", text(step)), ("n", int(num(&c[1])))],
+            );
+        } else if GUESS_OTHER_MISSION.is_match(t) || GUESS_CLEAR.is_match(t) {
+            ev("NUMBER_GUESS", vec![("step", text("end"))]);
+        }
+    }
     if let Some((phase, colors)) = supply {
         let mut fields = vec![("phase", text(phase))];
         if let Some(colors) = colors {

@@ -151,9 +151,17 @@ pub struct ChatParser {
     buffs: BuffTriggers,
     /// 테시스 코어 던전 보스 안내를 본 뒤 아직 클리어 줄을 만나지 않았는지 (TWeak 추가 판정)
     tesis_boss_seen: bool,
-    /// 기존 앱처럼 보스 안내 없이도 클리어를 센다 (기존 앱 결과와 비교하는 시험용)
-    original_tesis_rule: bool,
+    /// 기존 앱 판정만 쓴다: TWeak 추가 이벤트를 내지 않고 테시스 클리어를 보스 안내 없이도 센다 (기존 앱 결과와 비교하는 시험용)
+    original_rules: bool,
 }
+
+/// TWeak에서 더한 이벤트 (기존 앱 판정으로 비교할 때 뺀다)
+pub const TWEAK_ONLY_EVENTS: [&str; 4] = [
+    "ARCHITECT_LASER_PATTERN",
+    "ARCHITECT_MOVE_PATTERN",
+    "GOETIA_PATTERN",
+    "NUMBER_GUESS",
+];
 
 impl ChatParser {
     /// `today`는 헤더를 만나기 전까지 쓸 날짜 (`YYYY-MM-DD`).
@@ -167,13 +175,14 @@ impl ChatParser {
             current_date: today.into(),
             buffs,
             tesis_boss_seen: false,
-            original_tesis_rule: false,
+            original_rules: false,
         }
     }
 
-    /// 기존 앱 판정: 테시스 코어 던전 클리어를 보스 안내 없이도 센다 (기존 앱 결과와 비교하는 시험용).
-    pub fn with_original_tesis_rule(mut self) -> Self {
-        self.original_tesis_rule = true;
+    /// 기존 앱 판정만 쓴다 (기존 앱 결과와 비교하는 시험용): TWeak 추가 이벤트([`TWEAK_ONLY_EVENTS`])를 내지 않고,
+    /// 테시스 코어 던전 클리어를 보스 안내 없이도 센다.
+    pub fn with_original_rules(mut self) -> Self {
+        self.original_rules = true;
         self
     }
 
@@ -201,7 +210,14 @@ impl ChatParser {
         if msg.trim().is_empty() {
             return out;
         }
-        let mut emit = |kind| {
+        let original = self.original_rules;
+        let mut emit = |kind: ChatEventKind| {
+            if original
+                && let ChatEventKind::Content(e) = &kind
+                && TWEAK_ONLY_EVENTS.contains(&e.name)
+            {
+                return;
+            }
             out.push(ChatEvent {
                 date: self.current_date.clone(),
                 timestamp: ts.clone(),
@@ -241,7 +257,7 @@ impl ChatParser {
         }
         let flow = content_rules(&ctx, &mut |e| {
             if e.name == "TESIS_CORE_CLEAR" {
-                if !boss_seen && !self.original_tesis_rule {
+                if !boss_seen && !self.original_rules {
                     return;
                 }
                 boss_seen = false;
@@ -500,6 +516,44 @@ mod tests {
         );
         // 다른 사람이 대사를 옮겨 적은 줄은 알리지 않는다.
         assert!(names("#ffffff", "누구 : 설계자 : 그대들의 영혼까지 절단시켜주마!").is_empty());
+    }
+
+    #[test]
+    fn number_guess_lines_come_from_system_only() {
+        let mut p = ChatParser::new("2026-11-29");
+        let mut steps = |color: &str, text: &str| -> Vec<String> {
+            p.parse_line(&line(color, text))
+                .iter()
+                .filter_map(|e| match &e.kind {
+                    ChatEventKind::Content(c) if c.name == "NUMBER_GUESS" => {
+                        Some(c.text("step").unwrap_or("").to_string())
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(
+            steps(
+                "#ffff00",
+                "★ 미션 목표 : 임의로 정해지는 1 ~ 50 사이의 미션 숫자를 맞추세요!"
+            ),
+            ["start"]
+        );
+        assert_eq!(steps("#ffff00", "입력한 숫자 [30] 보다 큽니다."), ["up"]);
+        assert_eq!(
+            steps("#ffff00", "입력한 숫자 [35] 보다 적습니다."),
+            ["down"]
+        );
+        assert_eq!(
+            steps("#ffff00", "입력한 숫자 [33] : 정답입니다."),
+            ["correct"]
+        );
+        assert_eq!(
+            steps("#ffff00", "★ 미션 목표 : 몬스터를 모두 처치하세요."),
+            ["end"]
+        );
+        // 플레이어가 채팅으로 친 줄은 보지 않는다.
+        assert!(steps("#ffffff", "누구 : 입력한 숫자 [30] 보다 큽니다.").is_empty());
     }
 
     #[test]

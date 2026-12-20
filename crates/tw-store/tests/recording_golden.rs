@@ -191,7 +191,7 @@ fn golden() -> Value {
 #[test]
 fn event_json_matches_typescript() {
     let g = golden();
-    let mut parser = ChatParser::new(g["eventStart"].as_str().unwrap()).with_original_tesis_rule();
+    let mut parser = ChatParser::new(g["eventStart"].as_str().unwrap()).with_original_rules();
     for case in g["events"].as_array().unwrap() {
         let events: Vec<Value> = parser
             .parse_line(case[0].as_str().unwrap())
@@ -347,7 +347,7 @@ fn recording_matches_typescript() {
     );
     let consumers = Consumers(recorder, log.clone());
     let mut cursor = ProfileLogCursor::new();
-    let mut parser = ChatParser::new("2026-11-20").with_original_tesis_rule();
+    let mut parser = ChatParser::new("2026-11-20").with_original_rules();
     let conn = h.db.connection();
     let sqls = g["digestSql"].as_object().unwrap();
     let mut expected = g["startDigests"].as_object().unwrap().clone();

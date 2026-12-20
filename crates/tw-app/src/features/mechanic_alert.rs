@@ -15,7 +15,7 @@
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::mechanic_alert::{
-    Alert, AlertKind, ApostlePhase, EthosStyle, Shown, Zone, apostle_phase, ethos_direction,
+    Alert, AlertKind, ApostlePhase, EthosStyle, Guess, Shown, Zone, apostle_phase, ethos_direction,
 };
 use tw_core::notification_layout::Group;
 use tw_core::trackers::xp_session::QuestType;
@@ -302,6 +302,62 @@ fn banner(
     .opacity(opacity)
 }
 
+/// 숫자 맞추기 도우미 카드 (TWeak 추가): 남은 범위와 다음에 넣을 숫자, 맞히면 정답
+fn guess_card(g: &Guess) -> impl IntoElement {
+    let (color, label, value) = match g.solved {
+        Some(n) => (0x34d399, "정답", n),
+        None => (0xfbbf24, "다음 숫자", g.next()),
+    };
+    let range = if g.solved.is_some() {
+        format!("숫자 맞추기 · {}번 만에", g.tries)
+    } else {
+        format!("숫자 맞추기 · {} ~ {}", g.low, g.high)
+    };
+    div()
+        .id("mech-number-guess")
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(px(2.))
+        .px(px(22.))
+        .py(px(10.))
+        .rounded(px(16.))
+        .bg(rgba(0x0b1220, 0.92))
+        .border_2()
+        .border_color(rgba(color, 0.55))
+        .shadow(vec![card::drop(12., 32., 0.6)])
+        .child(
+            div()
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgba(0xe2e8f0, 0.85))
+                .child(range),
+        )
+        .child(
+            div()
+                .flex()
+                .items_baseline()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(color))
+                        .child(label),
+                )
+                .child(
+                    div()
+                        .id("mech-number-guess-value")
+                        .text_size(px(30.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(color))
+                        .child(value.to_string())
+                        .test_support(),
+                ),
+        )
+        .test_support()
+}
+
 /// 보스 패턴 배너 (TWeak 추가): 어두운 바탕에 패턴 색 테두리와 큰 제목
 fn pattern_banner(
     id: &'static str,
@@ -349,6 +405,8 @@ fn card(shown: &Shown, now: i64) -> Option<AnyElement> {
 
 fn card_body(shown: &Shown, now: i64) -> Option<Stateful<Div>> {
     Some(match &shown.alert {
+        // 숫자 맞추기는 가운데 알림이 아니다 ([`guess_card`])
+        Alert::NumberGuess(_) => return None,
         Alert::SpecialMonster => monster_card(
             "mech-special",
             "✦ 공허의 영역 ✦",
@@ -741,6 +799,18 @@ impl Render for MechanicAlertView {
                     .children(cards),
             )
             .when_some(arrow, |d, a| d.child(a))
+            .when_some(board.guess.filter(|g| g.until > now), |d, g| {
+                d.child(
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top(relative(0.1))
+                        .flex()
+                        .justify_center()
+                        .child(guess_card(&g)),
+                )
+            })
     }
 }
 
@@ -891,6 +961,32 @@ mod tests {
         cx.update(|cx| fire::fire(Alert::Goetia, Some(now_ms()), "", cx));
         assert!(played(cx, &sounds).is_empty());
         assert!(!has(cx, h, "mech-goetia"));
+    }
+
+    #[gpui_kit::test]
+    fn number_guess_card_follows_hints(cx: &mut TestAppContext) {
+        use tw_core::mechanic_alert::GuessStep;
+        let (sounds, _dir) = setup(cx);
+        let h = view(cx);
+        let step = |cx: &mut TestAppContext, s: GuessStep| {
+            cx.update(|cx| fire::fire(Alert::NumberGuess(s), Some(now_ms()), "", cx));
+        };
+        step(cx, GuessStep::Start { low: 1, high: 50 });
+        assert!(sync(cx), "카드가 보이게 창을 연다");
+        assert!(has(cx, h, "mech-number-guess"));
+        step(cx, GuessStep::Down(25));
+        let g = cx.update(|cx| RecordingModel::global(cx).read(cx).mechanic.guess.unwrap());
+        assert_eq!((g.low, g.high, g.next()), (1, 24, 12));
+        assert!(
+            played(cx, &sounds).is_empty() && toasts(cx).is_empty(),
+            "소리·토스트 없음"
+        );
+
+        // 이 PC 설정에서 끄면 새 미션을 따라가지 않는다.
+        step(cx, GuessStep::End);
+        set(cx, "numberGuessHelperEnabled", json!(false));
+        step(cx, GuessStep::Start { low: 1, high: 50 });
+        assert!(cx.update(|cx| RecordingModel::global(cx).read(cx).mechanic.guess.is_none()));
     }
 
     #[gpui_kit::test]

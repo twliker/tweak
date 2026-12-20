@@ -81,7 +81,7 @@ pub const GROUPS: [(&str, &str, &[&str]); 3] = [
     (
         "기타 게임 진행 알림",
         "별도 알림음 없이 게임 화면에 표시되는 진행·완료 카드를 관리합니다.",
-        &["pittaHillAlertEnabled"],
+        &["pittaHillAlertEnabled", "numberGuessHelperEnabled"],
     ),
 ];
 
