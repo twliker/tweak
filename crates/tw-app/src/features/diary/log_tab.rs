@@ -153,7 +153,8 @@ fn detail_resizer(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoEle
         .flex_none()
         .relative()
         .group("detail-resizer")
-        .cursor_col_resize()
+        // 좌우 크기 커서(`IDC_SIZEWE`)는 칼 그림이라 끄는 곳의 손 모양을 쓴다.
+        .cursor(crate::window_look::GRAB_CURSOR)
         .track_focus(&view.detail_split.focus)
         .focus_visible(|s| {
             s.shadow(crate::widgets::key_click::ring_of(alpha(
@@ -1275,11 +1276,21 @@ fn log_icon(log: &TimelineLog, items: &[tw_core::diary_view::ContentItem]) -> An
     icon(name, 12., color).into_any_element()
 }
 
+/// 시각 칸. 기존: 주간 `w-24 text-xs`, 하루 `w-10 text-[13px]`, 자동 수익 묶음(시작~끝)은 하루도 `w-20 text-xs`.
 fn time_text(text: String, weekly: bool) -> Div {
+    time_text_sized(text, weekly, false)
+}
+
+fn time_text_sized(text: String, weekly: bool, range: bool) -> Div {
+    let (width, size) = match (weekly, range) {
+        (true, _) => (96., 12.),
+        (false, true) => (80., 12.),
+        (false, false) => (40., 13.),
+    };
     div()
-        .w(px(if weekly { 96. } else { 40. }))
+        .w(px(width))
         .flex_none()
-        .text_size(px(if weekly { 12. } else { 13. }))
+        .text_size(px(size))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
         .child(text)
@@ -1364,7 +1375,13 @@ fn group_view(
         .when(many, |h| {
             h.cursor_pointer().hover(|s| s.bg(alpha(tw::WHITE, 0.05)))
         })
-        .child(time_text(time, weekly))
+        .child(
+            div()
+                .id(("timeline-group-time", index))
+                .flex_none()
+                .child(time_text_sized(time, weekly, !stone))
+                .test_support(),
+        )
         .child(
             div()
                 .text_size(px(12.))

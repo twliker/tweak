@@ -86,3 +86,39 @@ pub fn init(cx: &mut App) {
         cursor_ready: false,
     });
 }
+
+#[cfg(test)]
+mod cursor_tests {
+    /// 좌우 크기 커서는 칼 그림으로 바뀐다. 필드보스 처치 기록 칸(`SWORD_CURSOR`) 말고는 쓰지 않는다.
+    #[test]
+    fn sword_cursor_is_only_used_through_its_name() {
+        fn walk(dir: &std::path::Path, found: &mut Vec<String>) {
+            for entry in std::fs::read_dir(dir).unwrap().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    walk(&path, found);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    for (i, line) in text.lines().enumerate() {
+                        let code = line.split("//").next().unwrap_or("");
+                        if code.contains(".cursor_col_resize()")
+                            || code.contains(".cursor_ew_resize()")
+                            || (code.contains("CursorStyle::ResizeColumn")
+                                && !code.contains("SWORD_CURSOR"))
+                            || code.contains("CursorStyle::ResizeLeftRight")
+                        {
+                            found.push(format!("{}:{}", path.display(), i + 1));
+                        }
+                    }
+                }
+            }
+        }
+        let mut found = Vec::new();
+        walk(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut found,
+        );
+        found.retain(|f| !f.contains("window_look.rs"));
+        assert!(found.is_empty(), "칼 커서가 나오는 곳: {found:?}");
+    }
+}

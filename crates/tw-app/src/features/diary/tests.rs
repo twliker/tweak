@@ -700,6 +700,27 @@ fn detail_width_drags_and_saves(cx: &mut TestAppContext) {
     assert_eq!(saved(&tools).as_deref(), Some("400"));
 }
 
+/// 기존 `w-20 text-xs`: 자동 수익 묶음의 "시작~끝" 시각이 한 줄에 들어간다 (40px 칸에서 세 줄로 접혔다).
+#[gpui_kit::test]
+fn auto_group_time_range_stays_on_one_line(cx: &mut TestAppContext) {
+    setup(cx);
+    let (handle, _view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("day-2026-12-03", cx);
+        window.render_frame(cx);
+        window.render_frame(cx);
+        let time = window.find(("timeline-group-time", 0usize)).bounds();
+        assert_eq!(f32::from(time.size.width), 80.);
+        assert!(
+            f32::from(time.size.height) < 20.,
+            "시각이 여러 줄로 접혔다: {}",
+            f32::from(time.size.height)
+        );
+    })
+    .unwrap();
+}
+
 #[test]
 fn timeline_grows_only_near_the_end() {
     use super::should_grow;
