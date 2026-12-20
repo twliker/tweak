@@ -1,0 +1,42 @@
+# 설치 파일
+
+`tools/installer/build.ps1`이 릴리스 빌드를 하고 NSIS(`tools/installer/tweak.nsi`)로 `dist/TWeak-Setup-<버전>.exe`를 만든다.
+
+## 만들기
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo owner/repo
+```
+
+| 선택 | 뜻 |
+|---|---|
+| `-UpdateRepo owner/repo` | 자동 업데이트가 볼 GitHub 저장소(`TWEAK_UPDATE_REPO`). 빼면 업데이트 확인을 하지 않는 빌드가 된다 |
+| `-SkipBuild` | 이미 만든 `target/release/TWeak.exe`로 설치 파일만 다시 만든다 |
+
+- 버전은 작업 공간 `Cargo.toml`의 `version`이다. 릴리스 태그는 `v<버전>`, 올릴 파일은 `TWeak-Setup-<버전>.exe`(업데이트가 이름에 `setup`이 있는 `.exe`를 고른다).
+- 구글 드라이브 동기화(`TWEAK_GOOGLE_CLIENT_ID`·`TWEAK_GOOGLE_CLIENT_SECRET`)와 사용 통계(`TWEAK_GA_MEASUREMENT_ID`·`TWEAK_GA_API_SECRET`)는
+  빌드하는 창의 환경 변수에 있으면 들어간다. 스크립트는 값을 출력하지 않고 들어갔는지만 보인다.
+- `makensis`는 `MAKENSIS` 환경 변수, PATH, Program Files의 NSIS, electron-builder 캐시(`%LOCALAPPDATA%\electron-builder\Cache\nsis`) 순서로 찾는다.
+- 실행 파일 아이콘·버전 정보는 `crates/tw-app/build.rs`가 넣는다. 아이콘을 바꾸면 `python tools/installer/make_icon.py`로 `icon.ico`를 다시 만든다.
+
+## 설치 동작 (기존 TW-Overlay 설치와 같은 방식)
+
+- 묻지 않고 현재 사용자 폴더 `%LOCALAPPDATA%\Programs\TWeak`에 설치한다. 관리자 권한이 필요 없다
+  (기존 앱은 실행에 관리자 권한이 필요했지만 TWeak은 패스트핑을 바꿀 때만 따로 묻는다).
+- 설치 폴더: `TWeak.exe`, `assets\`(소리·그림·글꼴·자료), `Uninstall TWeak.exe`. `assets`는 설치할 때마다 통째로 바꾼다.
+- 바탕 화면·시작 메뉴 바로가기와 "앱 및 기능" 제거 항목(현재 사용자)을 만든다. 설치가 끝나면 TWeak을 켠다.
+- TWeak이 켜져 있으면 끄고 다시 시도하라고 묻는다.
+- 자동 업데이트는 받은 설치 파일을 `/S --updated`로 조용히 실행한다. 설치 파일은 꺼지는 TWeak을 30초까지 기다리고(넘으면 끈다),
+  설치한 뒤 TWeak을 다시 켠다. 사용자가 지운 바탕 화면 바로가기는 다시 만들지 않는다.
+- `/S`만 주면 조용히 설치하고 켜지 않는다.
+
+## 제거
+
+- 실행 파일·`assets`·바로가기·제거 항목과 Windows 시작 때 실행 등록(현재 사용자 Run의 `TWeak`)을 지운다.
+- 사용자 데이터(`%APPDATA%\TWeak`: 설정, 기록, 백업, AI 모델)는 남긴다. 기존 앱도 남겼다.
+- `Uninstall TWeak.exe /S`로 조용히 지울 수 있다.
+
+## 아직 없는 것
+
+- 코드 서명: 서명하지 않은 설치 파일이라 처음 받으면 Windows SmartScreen이 경고할 수 있다(기존 앱도 서명하지 않았다).
+- Microsoft Store 패키지(MSIX)는 이 설치 파일과 따로 만든다.

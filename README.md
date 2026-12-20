@@ -49,6 +49,14 @@ cargo run -p tw-app
 
 창을 모두 닫아도 트레이에 남습니다. 종료는 트레이 메뉴의 "TWeak 종료"로 합니다.
 
+## 설치 파일 만들기
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo owner/repo
+```
+
+릴리스 빌드 뒤 `dist\TWeak-Setup-<버전>.exe`를 만듭니다. 자세한 내용은 [docs/installer.md](docs/installer.md).
+
 ## 현재 상태
 
 - 0단계 기술 검증 스파이크: [docs/spike-0.md](docs/spike-0.md)

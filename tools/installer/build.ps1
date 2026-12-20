@@ -1,0 +1,88 @@
+﻿# TWeak 설치 파일 만들기: 릴리스 빌드 → NSIS → dist\TWeak-Setup-<버전>.exe
+#
+# 쓰는 법 (tweak 폴더에서):
+#   powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 [-UpdateRepo owner/repo] [-SkipBuild]
+#
+# - 버전은 작업 공간 Cargo.toml의 version이다. 설치 파일 이름은 자동 업데이트가 찾는 `TWeak-Setup-<버전>.exe`.
+# - -UpdateRepo를 주면 그 GitHub 저장소의 릴리스로 자동 업데이트한다(TWEAK_UPDATE_REPO). 없으면 업데이트 확인을 하지 않는다.
+# - 구글 드라이브 동기화(TWEAK_GOOGLE_CLIENT_ID·SECRET)와 통계(TWEAK_GA_*)는 이 창의 환경 변수에 있으면 그대로 넣는다.
+#   값은 출력하지 않고 들어갔는지만 보인다.
+# - makensis는 MAKENSIS 환경 변수, PATH, Program Files의 NSIS, electron-builder 캐시 순서로 찾는다.
+
+param(
+    [string]$UpdateRepo = '',
+    [switch]$SkipBuild
+)
+
+$ErrorActionPreference = 'Stop'
+$Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+Set-Location $Root
+
+# 버전 (작업 공간 [workspace.package] version)
+$cargo = Get-Content (Join-Path $Root 'Cargo.toml') -Raw -Encoding UTF8
+if ($cargo -notmatch '(?m)^\s*version\s*=\s*"([^"]+)"') { throw 'Cargo.toml에서 version을 찾지 못했습니다.' }
+$Version = $Matches[1]
+if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)') { throw "버전 형식이 아닙니다: $Version" }
+$ViVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
+
+function Find-MakeNsis {
+    if ($env:MAKENSIS -and (Test-Path $env:MAKENSIS)) { return $env:MAKENSIS }
+    $cmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    $candidates = @(
+        "${env:ProgramFiles(x86)}\NSIS\makensis.exe",
+        "$env:ProgramFiles\NSIS\makensis.exe"
+    )
+    $cache = Join-Path $env:LOCALAPPDATA 'electron-builder\Cache\nsis'
+    if (Test-Path $cache) {
+        $candidates += Get-ChildItem $cache -Directory |
+            Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName 'Bin\makensis.exe' }
+    }
+    foreach ($c in $candidates) { if ($c -and (Test-Path $c)) { return $c } }
+    throw 'makensis.exe를 찾지 못했습니다. NSIS 3을 설치하거나 MAKENSIS 환경 변수로 위치를 알려 주세요.'
+}
+$MakeNsis = Find-MakeNsis
+
+if ($UpdateRepo) {
+    if ($UpdateRepo -notmatch '^[\w.-]+/[\w.-]+$') { throw "-UpdateRepo는 owner/repo 형식이어야 합니다: $UpdateRepo" }
+    $env:TWEAK_UPDATE_REPO = $UpdateRepo
+}
+
+function Show-Setting([string]$Label, [string[]]$Names) {
+    $set = @($Names | Where-Object { [Environment]::GetEnvironmentVariable($_) }).Count -eq $Names.Count
+    $state = if ($set) { '넣음' } else { '없음' }
+    Write-Host ("  {0,-22} {1}" -f $Label, $state)
+}
+Write-Host "TWeak $Version 설치 파일을 만듭니다."
+Show-Setting '자동 업데이트 저장소' @('TWEAK_UPDATE_REPO')
+Show-Setting '구글 드라이브 동기화' @('TWEAK_GOOGLE_CLIENT_ID', 'TWEAK_GOOGLE_CLIENT_SECRET')
+Show-Setting '사용 통계' @('TWEAK_GA_MEASUREMENT_ID', 'TWEAK_GA_API_SECRET')
+Write-Host "  makensis               $MakeNsis"
+
+if (-not $SkipBuild) {
+    & cargo build --release --locked -p tw-app
+    if ($LASTEXITCODE -ne 0) { throw "릴리스 빌드 실패 ($LASTEXITCODE)" }
+}
+
+$Exe = Join-Path $Root 'target\release\TWeak.exe'
+$Assets = Join-Path $Root 'assets'
+$Icon = Join-Path $Root 'crates\tw-app\assets\icon.ico'
+foreach ($p in @($Exe, $Assets, $Icon)) { if (-not (Test-Path $p)) { throw "없습니다: $p" } }
+
+$Dist = Join-Path $Root 'dist'
+New-Item -ItemType Directory -Force $Dist | Out-Null
+$Out = Join-Path $Dist "TWeak-Setup-$Version.exe"
+
+& $MakeNsis /V2 /INPUTCHARSET UTF8 `
+    "/DVERSION=$Version" "/DVI_VERSION=$ViVersion" `
+    "/DSRC_EXE=$Exe" "/DSRC_ASSETS=$Assets" "/DICON=$Icon" "/DOUT_FILE=$Out" `
+    (Join-Path $PSScriptRoot 'tweak.nsi')
+if ($LASTEXITCODE -ne 0) { throw "makensis 실패 ($LASTEXITCODE)" }
+
+$item = Get-Item $Out
+$hash = (Get-FileHash $Out -Algorithm SHA256).Hash.ToLowerInvariant()
+Write-Host ''
+Write-Host "만들었습니다: $Out"
+Write-Host ("  크기    {0:N1} MB ({1} bytes)" -f ($item.Length / 1MB), $item.Length)
+Write-Host "  SHA-256 $hash"
