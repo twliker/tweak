@@ -991,6 +991,11 @@ pub fn with_engine<T>(cx: &mut App, f: impl FnOnce(&mut Engine) -> T) -> Option<
 }
 
 /// 지금 읽는 채팅 로그 폴더. 엔진이 없거나 폴더를 정하지 않았으면 `None`.
+/// 지금 프로필의 내 서버 (`userServer`)
+pub fn user_server(cx: &App) -> Option<u32> {
+    read_engine(cx, |e| e.user_server)
+}
+
 pub fn current_log_dir(cx: &App) -> Option<PathBuf> {
     read_engine(cx, |e| e.log_dir.1.borrow().clone()).flatten()
 }

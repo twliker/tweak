@@ -174,6 +174,28 @@ impl Index {
         self.list(server).iter().take(TOP_COUNT).cloned().collect()
     }
 
+    /// `nickname`과 닮은 랭킹 아이디 (TWeak 추가, [`crate::lookalike`]): 헷갈리는 글자 차이가 먼저, 그다음 등수 순
+    pub fn lookalikes(
+        &self,
+        server: u32,
+        nickname: &str,
+    ) -> Vec<(Entry, crate::lookalike::Likeness)> {
+        let mut out: Vec<(Entry, crate::lookalike::Likeness)> = self
+            .list(server)
+            .iter()
+            .filter_map(|e| {
+                Some((
+                    e.clone(),
+                    crate::lookalike::likeness(nickname, &e.nickname)?,
+                ))
+            })
+            .collect();
+        out.sort_by_key(|(e, k)| (*k, e.rank));
+        out.dedup_by(|a, b| a.0.nickname == b.0.nickname);
+        out.truncate(crate::lookalike::MAX_LOOKALIKES);
+        out
+    }
+
     /// 닉네임 검색 (똑같은 닉네임이 맨 위, 나머지는 등수 순)
     pub fn search(&self, server: u32, keyword: &str) -> Vec<Entry> {
         let list = self.list(server);
@@ -461,6 +483,32 @@ mod tests {
         assert_eq!(top[0].character, "예프넨");
         assert_eq!(top[2].character, "");
         assert_eq!(top[3].character, "루시안");
+    }
+
+    #[test]
+    fn lookalikes_put_confusable_first_then_rank() {
+        let ix = Index::new(Snapshot {
+            collect_date: None,
+            records: vec![
+                rec(7, 0, "YulLin1", 100.0, 9.0),
+                rec(7, 0, "YulLin", 90.0, 1.0),
+                rec(7, 0, "Other", 99.0, 1.0),
+                rec(16, 0, "YulLin", 100.0, 1.0),
+            ],
+        });
+        let found: Vec<(String, crate::lookalike::Likeness)> = ix
+            .lookalikes(7, "YuILin")
+            .into_iter()
+            .map(|(e, k)| (e.nickname, k))
+            .collect();
+        assert_eq!(
+            found,
+            [("YulLin".to_string(), crate::lookalike::Likeness::Confusable)],
+            "다른 서버 아이디는 보지 않는다"
+        );
+        let found = ix.lookalikes(7, "YulLin");
+        assert_eq!(found.len(), 1, "자기 아이디는 빼고 한 글자 차이만");
+        assert_eq!(found[0].0.nickname, "YulLin1");
     }
 
     #[test]

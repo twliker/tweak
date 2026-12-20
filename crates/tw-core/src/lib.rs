@@ -39,6 +39,7 @@ pub mod hotkey;
 pub mod launcher;
 mod launcher_catalog;
 pub mod local_time;
+pub mod lookalike;
 pub mod loot;
 pub mod loot_keywords;
 pub mod loot_notice;

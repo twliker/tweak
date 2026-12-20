@@ -52,6 +52,7 @@ mod layout_rules;
 mod links;
 mod loot_items;
 mod mechanic_alert;
+mod messenger_watch;
 mod missed_logs;
 mod notification_edit;
 mod notify;
@@ -317,6 +318,7 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
     commands::execute(Command::OpenFeature(launcher), cx);
     show_config_warning(cx);
     missed_logs::schedule(cx);
+    messenger_watch::start(cx);
     // 화면 대조용: `TWEAK_OPEN=기능,기능`으로 창을 바로 열고 `TWEAK_PROFILE=이름`으로 프로필을, `TWEAK_PAGE=쪽`으로 설정 쪽을 고른다 (개발 빌드만).
     #[cfg(debug_assertions)]
     if let Ok(ids) = std::env::var("TWEAK_OPEN") {

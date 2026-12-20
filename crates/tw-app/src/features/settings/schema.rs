@@ -228,6 +228,14 @@ pub const FIELDS: &[Field] = &[
         "게임이 실행 중이지 않을 때에도 필드보스 및 커스텀 알림(소리 및 윈도우 알림)을 정상 수신합니다.",
     ),
     toggle(
+        "공통 알림 정책 및 소리",
+        crate::messenger_watch::ENABLED_KEY,
+        Device,
+        true,
+        "1:1 대화 상대 닮은 아이디 경고",
+        "1:1 메신저 상대 아이디가 에타 랭킹의 다른 아이디와 헷갈리게 닮았으면 알려 줍니다.",
+    ),
+    toggle(
         "게임 종료 리마인더",
         "gameExitReminderEnabled",
         Device,
