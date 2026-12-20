@@ -27,6 +27,7 @@ mod device_settings;
 mod diary_source;
 mod diary_target;
 mod discord;
+mod dungeon_timer;
 mod effect_stage;
 mod esc_close;
 mod eta_levels;

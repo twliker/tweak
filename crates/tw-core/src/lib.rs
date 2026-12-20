@@ -18,6 +18,7 @@ pub mod diary_export;
 pub mod diary_view;
 pub mod discord;
 pub mod docs;
+pub mod dungeon_timer;
 pub mod effects;
 pub mod exit_guard;
 pub mod fast_ping;

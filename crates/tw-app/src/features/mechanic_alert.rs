@@ -964,6 +964,27 @@ mod tests {
     }
 
     #[gpui_kit::test]
+    fn dungeon_timer_toasts_on_clear_and_follows_the_pc_switch(cx: &mut TestAppContext) {
+        let (_sounds, _dir) = setup(cx);
+        let marks = |ids: &[&str]| ids.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        cx.update(|cx| {
+            crate::dungeon_timer::feed(&marks(&["apetiria.start"]), 0, cx);
+            crate::dungeon_timer::feed(&marks(&["apetiria.end"]), 754_000, cx);
+        });
+        assert_eq!(
+            toasts(cx),
+            ["아페티리아 클리어 12:34\n최고 12:34 · 최근 7일 평균 12:34 (1판)"]
+        );
+
+        set(cx, crate::dungeon_timer::ENABLED_KEY, json!(false));
+        cx.update(|cx| {
+            crate::dungeon_timer::feed(&marks(&["lokagos.start"]), 1_000_000, cx);
+            crate::dungeon_timer::feed(&marks(&["eclipse.end"]), 1_100_000, cx);
+        });
+        assert_eq!(toasts(cx).len(), 1, "끄면 재지 않는다");
+    }
+
+    #[gpui_kit::test]
     fn number_guess_card_follows_hints(cx: &mut TestAppContext) {
         use tw_core::mechanic_alert::GuessStep;
         let (sounds, _dir) = setup(cx);

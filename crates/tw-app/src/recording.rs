@@ -1357,6 +1357,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
 /// 매 프레임: 채팅 창에 줄을 넘기고 외치기를 기록한다 (기존 `TRADE_SHOUT`의 `addShoutLog`, 시작 때 `replayTodayLog`).
 pub fn chat_tick(cx: &mut App) {
     let mut mechanic: Vec<(Alert, i64, String)> = Vec::new();
+    let mut dungeon_marks: Vec<(Vec<String>, i64)> = Vec::new();
     let mut desktop: Vec<(String, String)> = Vec::new();
     let (events, replay, cleared, dirty, shouts, word_hits, word_changed, discord_hits) = {
         let handle = cx.global::<EngineHandle>();
@@ -1391,6 +1392,15 @@ pub fn chat_tick(cx: &mut App) {
                 && let Some(sec) = shout_timestamp_sec(&LOCAL, &event.date, &event.timestamp)
             {
                 mechanic.push((alert, sec * 1000, e.message.clone()));
+            }
+            // 던전 클리어 시간 (TWeak 추가): 새 줄의 시작·구간·끝 표시
+            if *first
+                && let ChatEventKind::Content(e) = &event.kind
+                && e.name == "DUNGEON_TIMER"
+                && let Some(tw_core::chat::content::Field::TextList(marks)) = e.field("marks")
+                && let Some(sec) = shout_timestamp_sec(&LOCAL, &event.date, &event.timestamp)
+            {
+                dungeon_marks.push((marks.clone(), sec * 1000));
             }
             // 파멸의 기원 참여 로그: 이번 회차 입장 안내를 숨긴다 (기존 `dismissOriginOfDoomEntry`).
             if let ChatEventKind::Content(e) = &event.kind
@@ -1448,6 +1458,9 @@ pub fn chat_tick(cx: &mut App) {
     };
     for (alert, log_ms, message) in mechanic {
         crate::mechanic_alert::fire(alert, Some(log_ms), &message, cx);
+    }
+    for (marks, at_ms) in &dungeon_marks {
+        crate::dungeon_timer::feed(marks, *at_ms, cx);
     }
     for (title, body) in &desktop {
         crate::notify::show(title, body, cx);

@@ -628,6 +628,14 @@ pub const FIELDS: &[Field] = &[
         "고대 렐릭의 성소 숫자 맞추기 도우미",
         "UP&DOWN 미션이 시작되면 남은 범위와 다음에 넣을 숫자를 게임 화면 위쪽에 보입니다.",
     ),
+    toggle(
+        super::game_alarms::GIMMICK_SECTION,
+        crate::dungeon_timer::ENABLED_KEY,
+        Device,
+        true,
+        "던전 클리어 시간 알림",
+        "아페티리아·어비스 심층·신조의 둥지·최후의 결전·환희·슬픔·이클립스 보스의 시작부터 클리어까지 시간을 재어 지난 판·최고 기록·최근 7일 평균과 함께 알려 줍니다.",
+    ),
     // 알림 — 보스 기믹
     toggle(
         super::game_alarms::GIMMICK_SECTION,

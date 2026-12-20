@@ -156,11 +156,12 @@ pub struct ChatParser {
 }
 
 /// TWeak에서 더한 이벤트 (기존 앱 판정으로 비교할 때 뺀다)
-pub const TWEAK_ONLY_EVENTS: [&str; 4] = [
+pub const TWEAK_ONLY_EVENTS: [&str; 5] = [
     "ARCHITECT_LASER_PATTERN",
     "ARCHITECT_MOVE_PATTERN",
     "GOETIA_PATTERN",
     "NUMBER_GUESS",
+    "DUNGEON_TIMER",
 ];
 
 impl ChatParser {
@@ -459,7 +460,12 @@ mod tests {
         let box_line = "[환희의 레이티아 보상 상자] 아이템을 1개 획득하였습니다.";
         for color in ["#ff64ff", "#c8ffc8"] {
             let e = p.parse_line(&line(color, box_line));
-            assert_eq!(content_names(&e), vec!["JOY_AFTERIMAGE_CLEAR"], "{color}");
+            // 던전 시간 끝 표시(TWeak 추가)도 함께 나온다.
+            assert_eq!(
+                content_names(&e),
+                vec!["DUNGEON_TIMER", "JOY_AFTERIMAGE_CLEAR"],
+                "{color}"
+            );
         }
         let e = p.parse_line(&line("#ffffff", &format!("누구 : {box_line}")));
         assert!(content_names(&e).is_empty());
@@ -516,6 +522,53 @@ mod tests {
         );
         // 다른 사람이 대사를 옮겨 적은 줄은 알리지 않는다.
         assert!(names("#ffffff", "누구 : 설계자 : 그대들의 영혼까지 절단시켜주마!").is_empty());
+    }
+
+    #[test]
+    fn dungeon_timer_marks_reach_npc_system_and_item_lines() {
+        let mut p = ChatParser::new("2026-11-29");
+        let mut marks = |color: &str, text: &str| -> Vec<String> {
+            p.parse_line(&line(color, text))
+                .iter()
+                .filter_map(|e| match &e.kind {
+                    ChatEventKind::Content(c) if c.name == "DUNGEON_TIMER" => {
+                        match c.field("marks") {
+                            Some(super::super::content::Field::TextList(l)) => Some(l.join(",")),
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(
+            marks("#ffffff", "검의 사제, 셀리니아코스 : 집행을 시작하겠소."),
+            ["apetiria.start"]
+        );
+        assert_eq!(
+            marks(
+                "#ffff00",
+                "[환희의 레이티아 보상 상자] 아이템을 1개 획득하였습니다."
+            ),
+            ["afterimage.end"]
+        );
+        assert_eq!(
+            marks("#ffff00", "아페티리아 클리어 횟수: [2/2]"),
+            ["apetiria.end"]
+        );
+        assert!(marks("#ffffff", "누구 : 이번 주 신조 보상을 받았다").is_empty());
+        let mut original = ChatParser::new("2026-11-29").with_original_rules();
+        assert!(
+            original
+                .parse_line(&line(
+                    "#ffffff",
+                    "검의 사제, 셀리니아코스 : 집행을 시작하겠소."
+                ))
+                .iter()
+                .all(
+                    |e| !matches!(&e.kind, ChatEventKind::Content(c) if c.name == "DUNGEON_TIMER")
+                )
+        );
     }
 
     #[test]

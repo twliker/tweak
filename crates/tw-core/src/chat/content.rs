@@ -218,6 +218,17 @@ pub fn early_rules(ctx: &LineContext<'_>, emit: &mut dyn FnMut(ContentEvent)) {
             ev("NUMBER_GUESS", vec![("step", text("end"))]);
         }
     }
+    // 던전 클리어 시간 (TWeak 추가): 시작·구간·끝 줄 표시. NPC 대사도 흰 글씨라 색으로 거르지 않는다.
+    let marks = crate::dungeon_timer::marks(msg.trim());
+    if !marks.is_empty() {
+        ev(
+            "DUNGEON_TIMER",
+            vec![(
+                "marks",
+                Field::TextList(marks.iter().map(|m| m.to_string()).collect()),
+            )],
+        );
+    }
     if let Some((phase, colors)) = supply {
         let mut fields = vec![("phase", text(phase))];
         if let Some(colors) = colors {
