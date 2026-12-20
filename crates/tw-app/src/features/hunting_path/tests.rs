@@ -731,3 +731,58 @@ fn menu_toggles_current_window(cx: &mut TestAppContext) {
     assert!(!is_open(cx));
     assert!(cx.update(|cx| cx.windows().is_empty()));
 }
+
+/// 게임이 앞에 있어 단추 상태를 못 읽어도(늘 "안 눌림") 머리를 끌면 창이 따라오고, 놓으면 멈춘다.
+#[gpui_kit::test]
+fn overlay_drag_works_when_button_state_is_unreadable(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    let (oh, ov) = enter_overlay(cx);
+    s.platform.bounds.set(Some((100, 200, 580, 347)));
+    s.platform.cursor.set(Some((600, 220)));
+    s.platform.left.set(false);
+    let grip = at(cx, oh, "panel-grip", 4., 4.);
+    down(cx, oh, grip, MouseButton::Left, false);
+    s.platform.cursor.set(Some((640, 250)));
+    cx.executor().advance_clock(POLL * 2);
+    cx.run_until_parked();
+    ov.read_with(cx, |v, _| assert!(v.dragging()));
+    assert_eq!(s.platform.moves.borrow().last(), Some(&(140, 230)));
+    // 놓기 이벤트로 끝난다
+    up(cx, oh, grip);
+    ov.read_with(cx, |v, _| assert!(!v.dragging()));
+    let moves = s.platform.moves.borrow().len();
+    s.platform.cursor.set(Some((700, 300)));
+    cx.executor().advance_clock(POLL * 2);
+    cx.run_until_parked();
+    assert_eq!(s.platform.moves.borrow().len(), moves);
+}
+
+/// 패널 안에서 누른 채(슬라이더 끌기) 커서가 패널 밖으로 나가도 놓을 때까지 마우스 통과를 켜지 않는다
+/// (맵 크기를 바꾸면 창이 줄어 패널이 커서 밑에서 빠져 통과가 계속 켜졌다 꺼지며 깜박였다).
+#[gpui_kit::test]
+fn overlay_keeps_input_while_pressing_in_panel(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    let (oh, ov) = enter_overlay(cx);
+    s.platform.bounds.set(Some((100, 200, 580, 347)));
+    let scale = cx
+        .update_window(oh, |_, window, _| window.scale_factor())
+        .unwrap();
+    let p = at(cx, oh, "scale-text", 2., 2.);
+    s.platform.cursor.set(Some((
+        100 + (f32::from(p.x) * scale) as i32,
+        200 + (f32::from(p.y) * scale) as i32,
+    )));
+    cx.executor().advance_clock(POLL * 2);
+    cx.run_until_parked();
+    ov.read_with(cx, |v, _| assert!(!v.click_through));
+    down(cx, oh, p, MouseButton::Left, false);
+    // 패널 밖으로
+    s.platform.cursor.set(Some((110, 500)));
+    cx.executor().advance_clock(POLL * 2);
+    cx.run_until_parked();
+    ov.read_with(cx, |v, _| assert!(!v.click_through));
+    up(cx, oh, point(px(10.), px(300.)));
+    cx.executor().advance_clock(POLL * 2);
+    cx.run_until_parked();
+    ov.read_with(cx, |v, _| assert!(v.click_through));
+}

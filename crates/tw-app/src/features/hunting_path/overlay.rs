@@ -55,6 +55,9 @@ pub fn open(sim: Simulator, origin: Point<Pixels>, cx: &mut App) -> Result<AnyWi
 struct Drag {
     cursor: (i32, i32),
     window: (i32, i32),
+    /// 끄는 동안 왼쪽 단추 눌림을 한 번이라도 읽었는지. 게임이 앞에 있으면 다른 프로그램의 단추 상태를
+    /// 못 읽기도 해서(늘 "안 눌림"), 읽힌 적이 있을 때만 단추 상태로 끌기를 끝낸다. 보통은 놓기 이벤트로 끝낸다.
+    seen_down: bool,
 }
 
 /// 소수 자리 맞추기 (슬라이더 값의 부동소수 찌꺼기를 없앤다)
@@ -75,6 +78,8 @@ pub struct OverlayView {
     map_bounds: MapBounds,
     panel_bounds: MapBounds,
     drag: Option<Drag>,
+    /// 패널 안에서 누른 채 (슬라이더를 끄는 중 등). 놓을 때까지 마우스 통과를 켜지 않는다.
+    pressing: bool,
     _poll: Task<()>,
     _subscriptions: Vec<Subscription>,
 }
@@ -140,6 +145,7 @@ impl OverlayView {
             map_bounds: Rc::new(Cell::new(None)),
             panel_bounds: Rc::new(Cell::new(None)),
             drag: None,
+            pressing: false,
             _poll: poll,
             _subscriptions: subscriptions,
         }
@@ -197,7 +203,28 @@ impl OverlayView {
         self.drag = Some(Drag {
             cursor,
             window: (x, y),
+            seen_down: false,
         });
+        self.pressing = true;
+    }
+
+    /// 끄는 중 커서를 따라 창을 옮긴다 (마우스 이동 이벤트와 주기 확인에서).
+    fn follow_cursor(&mut self) {
+        let (Some(drag), Some((x, y))) = (self.drag, self.platform.cursor()) else {
+            return;
+        };
+        self.platform.move_to(
+            self.hwnd,
+            drag.window.0 + x - drag.cursor.0,
+            drag.window.1 + y - drag.cursor.1,
+        );
+        crate::zorder_windows::note_user_drag();
+    }
+
+    /// 왼쪽 단추를 놓음: 끌기·누름을 끝낸다 (기존 `mouseup`으로 `stopPanelDrag`).
+    pub fn release(&mut self) {
+        self.drag = None;
+        self.pressing = false;
     }
 
     #[cfg(test)]
@@ -208,18 +235,15 @@ impl OverlayView {
     /// 주기 확인: 끌기 중이면 창을 옮기고, 커서가 패널 위인지에 따라 마우스 통과를 바꾼다.
     pub fn tick(&mut self, window: &mut Window) {
         let cursor = self.platform.cursor();
-        if let Some(drag) = self.drag {
-            match cursor {
-                Some((x, y)) if self.platform.left_down() => {
-                    self.platform.move_to(
-                        self.hwnd,
-                        drag.window.0 + x - drag.cursor.0,
-                        drag.window.1 + y - drag.cursor.1,
-                    );
-                    crate::zorder_windows::note_user_drag();
-                }
-                _ => self.drag = None,
-            }
+        let down = self.platform.left_down();
+        match &mut self.drag {
+            Some(drag) if down => drag.seen_down = true,
+            // 놓기 이벤트를 놓쳐도 끝낸다 (단추 상태를 읽을 수 있을 때만)
+            Some(drag) if drag.seen_down => self.release(),
+            _ => {}
+        }
+        if self.drag.is_some() {
+            self.follow_cursor();
         }
         let over_panel = match (
             cursor,
@@ -236,7 +260,7 @@ impl OverlayView {
             }
             _ => false,
         };
-        let through = !(over_panel || self.drag.is_some());
+        let through = !(over_panel || self.drag.is_some() || self.pressing);
         if through != self.click_through {
             self.click_through = through;
             self.platform.set_click_through(self.hwnd, through);
@@ -314,6 +338,12 @@ impl Render for OverlayView {
             .border_color(alpha(tw::EMERALD_500, 0.25))
             .shadow_2xl()
             .occlude()
+            .on_mouse_move(cx.listener(|this, _: &MouseMoveEvent, _, _| this.follow_cursor()))
+            .capture_any_mouse_down(cx.listener(|this, e: &MouseDownEvent, _, _| {
+                if e.button == MouseButton::Left {
+                    this.pressing = true;
+                }
+            }))
             .child(
                 canvas(move |b, _, _| panel_cell.set(Some(b)), |_, _, _, _| {})
                     .absolute()
@@ -400,6 +430,16 @@ impl Render for OverlayView {
             .id("overlay")
             .relative()
             .size_full()
+            // 누른 창이 마우스를 잡고 있어 창 밖에서 움직이고 놓아도 이벤트가 온다 (패널 위는 패널이 받는다)
+            .on_mouse_move(cx.listener(|this, _: &MouseMoveEvent, _, _| this.follow_cursor()))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, _| this.release()),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseUpEvent, _, _| this.release()),
+            )
             .flex()
             .items_center()
             .justify_center()
