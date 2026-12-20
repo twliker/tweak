@@ -973,7 +973,7 @@ mod tests {
         });
         assert_eq!(
             toasts(cx),
-            ["아페티리아 클리어 12:34\n최고 12:34 · 최근 7일 평균 12:34 (1판)"]
+            ["아페티리아 클리어 12:34\n최고 12:34\n최근 7일 평균 12:34 (1판)"]
         );
 
         set(cx, crate::dungeon_timer::ENABLED_KEY, json!(false));

@@ -68,11 +68,16 @@ struct Mark {
     re: Regex,
 }
 
+/// 대사 앞의 직함 ("선봉대장, 로카고스 :"의 "선봉대장, "). 실제 로그는 이클립스 보스 대사에 직함이 붙는다.
+/// 쌍점이 없어야 하므로 "누구 : 로카고스 : …"처럼 남이 옮긴 말에는 걸리지 않는다.
+const TITLE: &str = r"(?:[^:,]{1,20},\s*)?";
+
+/// `{TITLE}` 자리에 [`TITLE`]을 넣는다.
 fn mark(id: &'static str, role: Role, pattern: &str) -> Mark {
     Mark {
         id,
         role,
-        re: Regex::new(pattern).unwrap(),
+        re: Regex::new(&pattern.replace("{TITLE}", TITLE)).unwrap(),
     }
 }
 
@@ -184,13 +189,13 @@ static MARKS: LazyLock<Vec<Mark>> = LazyLock::new(|| {
         mark(
             "joy.start",
             Start("joy"),
-            r"^\s*레이티아\s*:\s*아름다운\s*꽃은",
+            r"^\s*{TITLE}레이티아\s*:\s*아름다운\s*꽃은",
         ),
         mark("joy.end", End(&["joy"]), r"^\s*레이티아\s*퇴치\s*보상으로"),
         mark(
             "sorrow.start",
             Start("sorrow"),
-            r"^\s*설계자\s*:\s*광란의\s*불꽃\s*안에서",
+            r"^\s*{TITLE}설계자\s*:\s*광란의\s*불꽃\s*안에서",
         ),
         mark(
             "sorrow.end",
@@ -201,27 +206,27 @@ static MARKS: LazyLock<Vec<Mark>> = LazyLock::new(|| {
         mark(
             "lokagos.start",
             Start("lokagos"),
-            r"^\s*로카고스\s*:\s*그대들은\s*누구요",
+            r"^\s*{TITLE}로카고스\s*:\s*그대들은\s*누구요",
         ),
         mark(
             "ethos.start",
             Start("ethos"),
-            r"^\s*에토스\s*:\s*너희들이\s*그\s*첩보",
+            r"^\s*{TITLE}에토스\s*:\s*너희들이\s*그\s*첩보",
         ),
         mark(
             "cheria.start",
             Start("cheria"),
-            r"^\s*체리아\s*:\s*너희들은\s*뭐야",
+            r"^\s*{TITLE}체리아\s*:\s*너희들은\s*뭐야",
         ),
         mark(
             "matia.start",
             Start("matia"),
-            r"^\s*마티아\s*:\s*또\s*다른\s*제물",
+            r"^\s*{TITLE}마티아\s*:\s*또\s*다른\s*제물",
         ),
         mark(
             "tyroros.start",
             Start("tyroros"),
-            r"^\s*티로로스\s*:\s*이런,?\s*이런",
+            r"^\s*{TITLE}티로로스\s*:\s*이런,?\s*이런",
         ),
         mark(
             "lycos.start",
@@ -573,17 +578,18 @@ pub fn notice(finished: &Finished, summary: &Summary) -> (String, String) {
     } else {
         format!("{name} 클리어 {}", duration_text(summary.this_ms))
     };
-    let mut parts = Vec::new();
+    // 알림 카드는 폭이 좁아 한 줄에 짧게 나눈다: 지난 판·최고 / 최근 평균 / 구간.
+    let mut first = Vec::new();
     if let Some(p) = summary.previous_ms {
-        parts.push(format!("지난 판 {}", duration_text(p)));
+        first.push(format!("지난 판 {}", duration_text(p)));
     }
-    parts.push(format!("최고 {}", duration_text(summary.best_ms)));
-    parts.push(format!(
-        "최근 {RECENT_DAYS}일 평균 {} ({}판)",
+    first.push(format!("최고 {}", duration_text(summary.best_ms)));
+    let mut body = format!(
+        "{}\n최근 {RECENT_DAYS}일 평균 {} ({}판)",
+        first.join(" · "),
         duration_text(summary.recent_avg_ms),
         summary.recent_count
-    ));
-    let mut body = parts.join(" · ");
+    );
     if !finished.splits.is_empty() {
         let splits = finished
             .splits
@@ -736,6 +742,49 @@ mod tests {
     }
 
     #[test]
+    fn eclipse_boss_lines_with_titles_start_runs() {
+        // 실제 로그의 대사는 보스 이름 앞에 직함이 붙는다.
+        let cases = [
+            (
+                "선봉대장, 로카고스 : 그대들은 누구요? 아무래도 상관없소.",
+                "lokagos",
+                "이클립스 보스전(로카고스) 클리어 횟수: [1회/7회]",
+            ),
+            (
+                "수색대장, 에토스 : 너희들이 그 첩보 대상들이구나?",
+                "ethos",
+                "이클립스 보스전(에토스) 클리어 횟수: [2회/7회]",
+            ),
+            (
+                "소매의 사제, 체리아 : 너희들은 뭐야? 내 물건에 손대지 마!!!",
+                "cheria",
+                "이클립스 보스전(체리아) 클리어 횟수: [1회/7회]",
+            ),
+            (
+                "서클릿의 사제, 마티아 : 또 다른 제물들이군요?",
+                "matia",
+                "이클립스 보스전(마티아) 클리어 횟수: [1회/7회]",
+            ),
+            (
+                "메달의 사제, 티로로스 : 이런, 이런…… 귀한 곳에 누추한 분들이 오셨군요.",
+                "tyroros",
+                "이클립스 보스전(티로로스) 클리어 횟수: [1회/7회]",
+            ),
+        ];
+        for (start, key, end) in cases {
+            let mut t = Tracker::default();
+            feed(&mut t, start, 0);
+            assert_eq!(t.running(), Some((key, 0)), "{start}");
+            let done = feed(&mut t, end, MIN).unwrap();
+            assert_eq!((done.dungeon, done.duration_ms), (key, MIN));
+        }
+        // 직함 없이도, 남이 옮긴 말은 아니게
+        assert_eq!(marks("로카고스 : 그대들은 누구요?"), ["lokagos.start"]);
+        assert!(marks("누구 : 선봉대장, 로카고스 : 그대들은 누구요?").is_empty());
+        assert!(marks("누구, 누구 : 로카고스 : 그대들은 누구요?").is_empty());
+    }
+
+    #[test]
     fn stray_ends_idle_runs_and_other_starts_are_handled() {
         let mut t = Tracker::default();
         assert!(feed(&mut t, "이클립스 보스 토벌전 클리어 횟수: [3/21]", 0).is_none());
@@ -805,7 +854,7 @@ mod tests {
         assert_eq!(title, "아페티리아 클리어 9:00 · 최고 기록!");
         assert_eq!(
             body,
-            "지난 판 12:00 · 최고 9:00 · 최근 7일 평균 11:40 (3판)\n구간: 1보스 3:00"
+            "지난 판 12:00 · 최고 9:00\n최근 7일 평균 11:40 (3판)\n구간: 1보스 3:00"
         );
         assert_eq!(duration_text(3_725_000), "1:02:05");
         assert_eq!(records_from_json(&records_to_json(&records)), records);

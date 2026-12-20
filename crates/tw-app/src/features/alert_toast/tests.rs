@@ -476,3 +476,29 @@ fn missed_logs_toast_opens_the_log_restore_page(cx: &mut TestAppContext) {
     .unwrap();
     assert_eq!(page.get(), "log-restore");
 }
+
+/// 긴 문구도 카드(300) 안에서 줄을 바꿔 오른쪽으로 넘치지 않는다.
+#[gpui_kit::test]
+fn long_message_wraps_inside_card(cx: &mut TestAppContext) {
+    let _s = setup(cx, false);
+    let a = show(
+        cx,
+        Request::message(
+            "어비스 심층Ⅱ 클리어 0:20\n지난 판 0:17 · 최고 0:15 · 최근 7일 평균 0:17 (3판) · 아주 긴 덧붙임 문구",
+        ),
+    );
+    sync(cx);
+    let h = window(cx);
+    let (card, text) = cx
+        .update_window(h, |_, window, cx| {
+            window.render_frame(cx);
+            (
+                window.find(("toast", a)).bounds(),
+                window.find(("toast-name", a)).bounds(),
+            )
+        })
+        .unwrap();
+    assert!(text.right() <= card.right(), "{text:?} / {card:?}");
+    // 넘치지 않고 여러 줄이 된다.
+    assert!(text.size.height > gpui_kit::px(40.), "{text:?}");
+}

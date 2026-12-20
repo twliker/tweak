@@ -211,7 +211,10 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
         .w_full()
         .gap_3()
         .child(
+            // 카드 폭(300) 안에서 줄을 바꾼다: 넘는 글이 오른쪽에서 잘리지 않게 글 칸의 최소 폭을 0으로 둔다.
             div()
+                .flex_1()
+                .min_w_0()
                 .flex()
                 .items_start()
                 .gap(px(10.))
@@ -221,6 +224,7 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
                     div()
                         .id(("toast-name", id))
                         .flex_1()
+                        .min_w_0()
                         .flex()
                         .flex_wrap()
                         .items_center()
