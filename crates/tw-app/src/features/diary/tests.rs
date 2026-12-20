@@ -635,6 +635,71 @@ fn loot_summary_height_drags_and_saves(cx: &mut TestAppContext) {
     );
 }
 
+/// TWeak에서 더함: 달력과 상세 칸 경계를 끌어 상세 칸 너비를 바꾸고 이 PC에 기억한다.
+#[gpui_kit::test]
+fn detail_width_drags_and_saves(cx: &mut TestAppContext) {
+    use crate::tool_store::{MemoryToolStore, ToolStoreHandle};
+    use tw_core::diary_view::detail_split;
+    setup(cx);
+    let tools = Rc::new(MemoryToolStore::default());
+    tools
+        .values
+        .borrow_mut()
+        .insert(detail_split::KEY.into(), "420".into());
+    cx.update(|cx| cx.set_global(ToolStoreHandle(tools.clone())));
+    let (handle, view) = open(cx);
+    view.read_with(cx, |v, _| assert_eq!(v.detail_split.width, 420.));
+    let saved = |tools: &Rc<MemoryToolStore>| tools.values.borrow().get(detail_split::KEY).cloned();
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.render_frame(cx);
+        let before = window.find("diary-detail-resizer").bounds();
+        // 왼쪽으로 60 끌면 상세 칸이 60 넓어지고 경계도 따라온다.
+        let from = before.center();
+        window.drag(from, gpui_kit::point(from.x - px(60.), from.y), cx);
+        window.render_frame(cx);
+        let after = window.find("diary-detail-resizer").bounds();
+        assert_eq!(f32::from(before.origin.x - after.origin.x), 60.);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| assert_eq!(v.detail_split.width, 480.));
+    assert_eq!(saved(&tools).as_deref(), Some("480"));
+    // 달력 최소 너비를 넘겨 끌 수 없다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        let from = window.find("diary-detail-resizer").bounds().center();
+        window.drag(from, gpui_kit::point(from.x - px(3000.), from.y), cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        let container = v.detail_split.container.get();
+        assert!(container > 0.);
+        assert_eq!(
+            v.detail_split.width,
+            detail_split::MIN_DETAIL.max((container - 8. - detail_split::MIN_CALENDAR).floor())
+        );
+    });
+    // 초점을 두고 Home은 최소, 두 번 누르면 원래 너비.
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("diary-detail-resizer", cx);
+        window.press("home", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.detail_split.width, detail_split::MIN_DETAIL)
+    });
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.double_click("diary-detail-resizer", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.detail_split.width, detail_split::DEFAULT)
+    });
+    assert_eq!(saved(&tools).as_deref(), Some("400"));
+}
+
 #[test]
 fn timeline_grows_only_near_the_end() {
     use super::should_grow;

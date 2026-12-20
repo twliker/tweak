@@ -6,6 +6,9 @@ use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::cell::Cell;
+use std::rc::Rc;
+use tw_core::diary_view::detail_split;
 use tw_core::diary_view::{
     ActivitySummary, BadgeTone, CalendarCell, CalendarDay, CalendarWeek, ContentExtra,
     ContentPiece, TimelineEntry, TimelineGroup, TimelineLog, auto_message, badge_tone,
@@ -20,22 +23,180 @@ use crate::recording::RecordingModel;
 use crate::theme::{alpha, tw};
 use crate::widgets::FocusAccent as _;
 use crate::widgets::Select;
+use crate::widgets::TipExt as _;
 
 /// 달력 칸에 접어 두고 보이는 득템 수 (기존 높이 58px ≈ 3줄)
 const CELL_LOOTS: usize = 3;
+
+/// 달력과 상세 칸 사이 경계 두께 (끌기 쉬운 폭, 보이는 줄은 1px)
+const RESIZER: f32 = 8.;
+
+/// 상세 칸 너비 (TWeak에서 더함: 달력과의 경계를 끌어 바꾸고 이 PC에 기억한다)
+pub struct DetailSplit {
+    pub width: f32,
+    /// 마지막으로 잰 일지 본문 너비 (모르면 0)
+    pub container: Rc<Cell<f32>>,
+    /// 끌기 시작 (마우스 x, 그때 너비)
+    drag: Option<(f32, f32)>,
+    pub focus: FocusHandle,
+}
+
+impl DetailSplit {
+    pub fn load(cx: &mut Context<DiaryView>) -> Self {
+        let saved = crate::tool_store::store(cx).get(detail_split::KEY);
+        Self {
+            width: detail_split::parse(saved.as_deref()),
+            container: Rc::new(Cell::new(0.)),
+            drag: None,
+            focus: cx.focus_handle().tab_stop(true),
+        }
+    }
+}
+
+/// 끌기 중인 값의 표지
+pub struct DetailSplitDrag;
+
+impl DiaryView {
+    /// 상세 칸 너비를 본문에 맞춰 바꾼다. `persist`면 이 PC에 저장한다.
+    pub fn set_detail_width(&mut self, requested: f32, persist: bool, cx: &mut Context<Self>) {
+        let split = &mut self.detail_split;
+        split.width = detail_split::clamp(requested, split.container.get(), RESIZER);
+        if persist {
+            let value = format!("{}", split.width.round() as i64);
+            if let Err(e) =
+                crate::tool_store::store(cx).apply(&[(detail_split::KEY.to_string(), Some(value))])
+            {
+                // 저장하지 못해도 지금 창의 끌기는 그대로 쓴다.
+                eprintln!("[모험 일지] 상세 칸 너비를 저장하지 못했습니다: {e}");
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn begin_detail_drag(&mut self, x: f32) {
+        self.detail_split.drag = Some((x, self.detail_split.width));
+    }
+
+    pub fn drag_detail(&mut self, x: f32, container: f32, cx: &mut Context<Self>) {
+        let Some((start_x, start_w)) = self.detail_split.drag else {
+            return;
+        };
+        if container > 0. {
+            self.detail_split.container.set(container);
+        }
+        self.set_detail_width(detail_split::dragged(start_w, x - start_x), false, cx);
+    }
+
+    pub fn end_detail_drag(&mut self, cx: &mut Context<Self>) {
+        if self.detail_split.drag.take().is_some() {
+            let w = self.detail_split.width;
+            self.set_detail_width(w, true, cx);
+        }
+    }
+
+    pub fn detail_split_key(&mut self, key: &str, cx: &mut Context<Self>) -> bool {
+        match detail_split::key_target(key, self.detail_split.width) {
+            Some(w) => {
+                self.set_detail_width(w, true, cx);
+                true
+            }
+            None => false,
+        }
+    }
+}
 
 pub fn render(
     view: &mut DiaryView,
     window: &mut Window,
     cx: &mut Context<DiaryView>,
 ) -> AnyElement {
+    let container = view.detail_split.container.clone();
     div()
+        .id("diary-log-body")
         .size_full()
+        .relative()
         .flex()
         .overflow_hidden()
+        .on_drag_move::<DetailSplitDrag>(cx.listener(
+            |this, e: &DragMoveEvent<DetailSplitDrag>, _, cx| {
+                this.drag_detail(
+                    f32::from(e.event.position.x),
+                    f32::from(e.bounds.size.width),
+                    cx,
+                )
+            },
+        ))
+        .on_drop::<DetailSplitDrag>(cx.listener(|this, _, _, cx| this.end_detail_drag(cx)))
+        .child(
+            canvas(
+                move |bounds, _, _| container.set(f32::from(bounds.size.width)),
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full(),
+        )
         .child(calendar_area(view, cx))
+        .child(detail_resizer(view, cx))
         .child(detail_panel(view, window, cx))
         .into_any_element()
+}
+
+/// 달력과 상세 칸 사이 경계: 좌우로 끌거나, 초점을 두고 ←→·Home·End로 너비를 바꾼다. 두 번 누르면 기본 너비로.
+fn detail_resizer(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElement {
+    div()
+        .id("diary-detail-resizer")
+        .tip("좌우로 드래그하여 영역 너비 조절 (두 번 누르면 원래대로)")
+        .w(px(RESIZER))
+        .h_full()
+        .flex_none()
+        .relative()
+        .group("detail-resizer")
+        .cursor_col_resize()
+        .track_focus(&view.detail_split.focus)
+        .focus_visible(|s| {
+            s.shadow(crate::widgets::key_click::ring_of(alpha(
+                tw::AMBER_400,
+                0.6,
+            )))
+        })
+        // 기존 상세 칸 왼쪽 테두리(`border-l border-slate-800`) 자리의 줄
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .right_0()
+                .w(px(1.))
+                .bg(rgb(tw::SLATE_800))
+                .group_hover("detail-resizer", |s| s.bg(alpha(tw::AMBER_500, 0.5))),
+        )
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this, e: &MouseDownEvent, window, cx| {
+                window.focus(&this.detail_split.focus, cx);
+                if e.click_count >= 2 {
+                    this.detail_split.drag = None;
+                    this.set_detail_width(detail_split::DEFAULT, true, cx);
+                } else {
+                    this.begin_detail_drag(f32::from(e.position.x));
+                }
+            }),
+        )
+        .on_mouse_up(
+            MouseButton::Left,
+            cx.listener(|this, _, _, cx| this.end_detail_drag(cx)),
+        )
+        .on_drag(DetailSplitDrag, |_, _, _, cx| {
+            cx.new(|_| super::loot_tab::NoPreview)
+        })
+        .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
+            if this.detail_split_key(e.keystroke.key.as_str(), cx) {
+                cx.stop_propagation();
+            }
+        }))
+        .test_support()
 }
 
 fn calendar_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElement {
@@ -892,15 +1053,19 @@ fn detail_panel(
     _window: &mut Window,
     cx: &mut Context<DiaryView>,
 ) -> AnyElement {
+    // 왼쪽 테두리는 경계(`detail_resizer`)가 그린다.
+    let width = detail_split::clamp(
+        view.detail_split.width,
+        view.detail_split.container.get(),
+        RESIZER,
+    );
     let panel = div()
-        .w(px(400.))
+        .w(px(width))
         .flex_none()
         .h_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::DIARY_PANEL))
-        .border_l_1()
-        .border_color(rgb(tw::SLATE_800));
+        .bg(rgb(tw::DIARY_PANEL));
     let Some(detail) = view.detail.clone() else {
         return panel
             .items_center()

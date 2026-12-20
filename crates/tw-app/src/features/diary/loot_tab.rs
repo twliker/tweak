@@ -45,7 +45,8 @@ impl LootSplit {
 /// 끌기 중인 값의 표지
 pub struct LootSplitDrag;
 
-struct NoPreview;
+/// 끌 때 커서 옆에 아무것도 그리지 않는다 (나눔 경계 끌기에 같이 쓴다).
+pub(super) struct NoPreview;
 impl Render for NoPreview {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()

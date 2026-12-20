@@ -1323,10 +1323,81 @@ pub mod loot_split {
     }
 }
 
+/// 모험 일지 달력 오른쪽 상세 칸 너비 (TWeak에서 더함: 달력과의 경계를 끌어 바꾼다)
+pub mod detail_split {
+    pub const KEY: &str = "tweak:diary-detail-width:v1";
+    /// 기존 앱의 고정 너비 (`w-[400px]`)
+    pub const DEFAULT: f32 = 400.;
+    pub const MIN_DETAIL: f32 = 320.;
+    pub const MIN_CALENDAR: f32 = 480.;
+    pub const STEP: f32 = 16.;
+
+    /// 요청 너비를 칸 너비(`container`, 모르면 0)에 맞춘다. 달력이 `MIN_CALENDAR`보다 좁아지지 않게 한다.
+    pub fn clamp(requested: f32, container: f32, resizer: f32) -> f32 {
+        let wanted = if requested.is_finite() {
+            requested.round()
+        } else {
+            DEFAULT
+        };
+        if !container.is_finite() || container <= 0. {
+            return wanted.max(MIN_DETAIL);
+        }
+        let max = MIN_DETAIL.max((container - resizer.max(0.) - MIN_CALENDAR).floor());
+        wanted.max(MIN_DETAIL).min(max)
+    }
+
+    /// 저장 값 읽기 (없거나 숫자가 아니면 기본값)
+    pub fn parse(saved: Option<&str>) -> f32 {
+        saved
+            .and_then(|s| s.trim().parse::<f32>().ok())
+            .filter(|v| v.is_finite())
+            .unwrap_or(DEFAULT)
+    }
+
+    /// 끌기: 경계를 왼쪽으로 옮기면(`dx` < 0) 상세 칸이 넓어진다.
+    pub fn dragged(start_width: f32, dx: f32) -> f32 {
+        start_width - dx
+    }
+
+    /// 경계에 초점이 있을 때 키 (←→ 한 칸, Home 최소, End 최대). 왼쪽이 넓히기다.
+    pub fn key_target(key: &str, current: f32) -> Option<f32> {
+        Some(match key {
+            "left" => current + STEP,
+            "right" => current - STEP,
+            "home" => MIN_DETAIL,
+            "end" => f32::MAX,
+            _ => return None,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::local_time::FixedOffset;
+
+    #[test]
+    fn detail_split_keeps_both_sides_usable() {
+        use detail_split::*;
+        // 칸 너비를 모를 때는 최소만 지킨다
+        assert_eq!(clamp(100., 0., 8.), MIN_DETAIL);
+        assert_eq!(clamp(700., 0., 8.), 700.);
+        // 1200 칸: 달력 480 + 경계 8을 남긴 712까지
+        assert_eq!(clamp(900., 1200., 8.), 712.);
+        assert_eq!(clamp(500.4, 1200., 8.), 500.);
+        // 아주 좁은 창이면 상세 칸 최소가 먼저다
+        assert_eq!(clamp(500., 700., 8.), MIN_DETAIL);
+        assert_eq!(clamp(f32::NAN, 1200., 8.), DEFAULT);
+        assert_eq!(parse(Some(" 520 ")), 520.);
+        assert_eq!(parse(Some("넓게")), DEFAULT);
+        assert_eq!(parse(None), DEFAULT);
+        // 왼쪽으로 끌면 넓어진다
+        assert_eq!(dragged(400., -50.), 450.);
+        assert_eq!(key_target("left", 400.), Some(416.));
+        assert_eq!(key_target("right", 400.), Some(384.));
+        assert_eq!(key_target("home", 600.), Some(MIN_DETAIL));
+        assert_eq!(key_target("a", 400.), None);
+    }
 
     #[test]
     fn small_rules() {
