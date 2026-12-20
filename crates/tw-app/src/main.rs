@@ -211,7 +211,6 @@ fn main() {
             auto_start::init(cx);
             fast_ping::init(cx);
             app_behavior::init(cx);
-            app_behavior::restore_checklist(cx);
 
             features::game_exit::init(cx);
             game_away::init(cx);

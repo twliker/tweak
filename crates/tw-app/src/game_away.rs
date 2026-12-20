@@ -4,6 +4,8 @@
 //! - 게임을 따라가는 오버레이(HUD·채팅·Dock·사이드바)는 [`crate::overlay`]가 스스로 숨긴다. 여기서는 도구 창만 다룬다.
 //! - 저장 안 한 입력이 있는 창은 닫지 않는다(묻지도 않는다).
 //! - 숨긴 창을 사용자가 다시 열면 바로 보인다([`unhide`]).
+//! - 게임 창이 보이게 되면 숙제창 자동 복원을 한다([`crate::app_behavior::restore_checklist`]).
+//!   앱을 게임 없이 켜도 숙제창은 게임이 보일 때까지 뜨지 않는다(기존과 같음).
 
 use gpui_kit::*;
 use tw_core::GameEvent;
@@ -27,7 +29,12 @@ pub fn init(cx: &mut App) {
         cx.defer(move |cx| match event {
             GameEvent::Minimized(_) => away(Away::Minimized, cx),
             GameEvent::Lost => away(Away::Exited, cx),
-            GameEvent::Found(_) | GameEvent::Restored(_) => back(cx),
+            GameEvent::Found(game) | GameEvent::Restored(game) => {
+                back(cx);
+                if !game.minimized {
+                    crate::app_behavior::restore_checklist(cx);
+                }
+            }
             GameEvent::Moved(_) => {}
         });
     })
@@ -220,6 +227,54 @@ mod tests {
         let dir = setup(cx, true);
         emit(cx, GameEvent::Lost);
         assert_eq!(open(cx), vec!["profiles", "contents-checker"]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 앱을 게임 없이(또는 최소화된 채) 켜면 숙제창을 자동 복원하지 않고, 게임 창이 보일 때 연다.
+    #[gpui_kit::test]
+    fn checklist_restores_only_when_game_is_visible(cx: &mut TestAppContext) {
+        let dir = std::env::temp_dir().join(format!(
+            "tweak-game-away-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let data = dir.clone();
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            GameModel::init(cx);
+            WindowRegistry::init(cx);
+            DeviceSettings::init(&data, cx);
+            for key in [
+                tw_core::app_behavior::AUTO_OPEN_CHECKLIST_KEY,
+                tw_core::app_behavior::CHECKLIST_OPEN_KEY,
+            ] {
+                DeviceSettings::set(cx, key, Some(json!(true))).unwrap();
+            }
+            let mut registry = FeatureRegistry::default();
+            for f in FEATURES {
+                registry.register(Fake(f));
+            }
+            cx.set_global(registry);
+            init(cx);
+        });
+        cx.run_until_parked();
+        // 게임이 없으면 열지 않는다.
+        assert!(open(cx).is_empty());
+        // 최소화된 게임을 찾아도 아직 열지 않는다.
+        emit(cx, GameEvent::Found(game()));
+        assert!(open(cx).is_empty());
+        // 게임 창이 보이면 연다.
+        let visible = GameWindow {
+            minimized: false,
+            ..game()
+        };
+        emit(cx, GameEvent::Restored(visible));
+        assert_eq!(open(cx), vec!["contents-checker"]);
+        // 다시 보여도 하나만 둔다.
+        emit(cx, GameEvent::Found(visible));
+        assert_eq!(open(cx), vec!["contents-checker"]);
         let _ = std::fs::remove_dir_all(dir);
     }
 

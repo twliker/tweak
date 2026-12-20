@@ -1,7 +1,8 @@
 //! 앱 동작 설정을 적용한다 ([`tw_core::app_behavior`]).
 //!
 //! - 일지 보관 기간: 앱 시작 때, 24시간마다, 설정을 바꿀 때 보관 기간이 지난 일지를 지운다(0이면 영구 보관).
-//! - 숙제창 상태 유지·자동 복원: 켜 두었고 지난번에 숙제창을 연 채 끝냈으면 앱 시작 때 다시 연다.
+//! - 숙제창 상태 유지·자동 복원: 켜 두었고 숙제창을 연 채였으면 게임 창이 보일 때 다시 연다
+//!   (기존 `syncOverlay`의 숙제 체크리스트 자동 띄우기). 게임이 없거나 최소화된 동안은 열지 않는다.
 //! - 게임창 따라가기·모서리 맞춤은 [`crate::overlay`], 숙제창 크기·자동 접기는 숙제 창, HUD 단축키 표시는 HUD들이 읽는다.
 
 use std::time::Duration;
@@ -99,10 +100,16 @@ pub fn remember_checklist_open(cx: &mut App, open: bool) {
     }
 }
 
-/// 앱 시작 때: 숙제창 자동 복원.
+/// 게임 창이 보일 때: 숙제창 자동 복원 ([`crate::game_away`]가 부른다).
+/// 이미 열려 있거나 사용자가 전체 창을 숨겨 두었으면 그대로 둔다.
 pub fn restore_checklist(cx: &mut App) {
-    if should_restore_checklist(cx) {
-        let _ = crate::window_registry::WindowRegistry::open(crate::features::checklist::ID, cx);
+    use crate::window_registry::WindowRegistry;
+    let id = crate::features::checklist::ID;
+    if should_restore_checklist(cx)
+        && !crate::all_windows::hidden(cx)
+        && !cx.global::<WindowRegistry>().is_open(id)
+    {
+        let _ = WindowRegistry::open(id, cx);
     }
 }
 
