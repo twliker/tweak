@@ -261,6 +261,8 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
             )
         })
         .collect();
+    // TWeak 추가: 오른쪽 위 여백 띠로도 창을 끈다. 스크롤 영역 밖이라 내용·단추를 덮지 않고, 위 여백(40/좁으면 24)은 띠 + 남은 여백으로 같다.
+    let strip = if narrow { 16. } else { 24. };
     let body = div()
         .id("settings-body")
         .track_scroll(&view.scroll)
@@ -273,6 +275,7 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
         .flex_col()
         .gap(px(20.))
         .p(px(if narrow { 24. } else { 40. }))
+        .pt(px(if narrow { 24. } else { 40. } - strip))
         .bg(alpha(0x0f121e, 0.98))
         .child(page_header(view, cx))
         .children(blocks)
@@ -289,7 +292,23 @@ pub fn render(view: &mut SettingsView, window: &mut Window, cx: &mut Cx) -> impl
         .bg(rgb(crate::theme::PANEL))
         .text_color(crate::theme::text_primary())
         .child(super::nav::sidebar(view, window, cx))
-        .child(body)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .h_full()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .id("content-drag")
+                        .window_control_area(WindowControlArea::Drag)
+                        .flex_none()
+                        .h(px(strip))
+                        .bg(alpha(0x0f121e, 0.98)),
+                )
+                .child(body.h_auto().flex_1().min_h_0()),
+        )
 }
 
 /// 프로필 설정 묶음이면 어느 프로필에 저장하는지.

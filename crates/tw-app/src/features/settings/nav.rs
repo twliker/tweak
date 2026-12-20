@@ -120,6 +120,9 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .test_support()
         }));
     div()
+        // TWeak 추가: 검색 칸 둘레 빈 곳도 창을 끈다 (칸 자체는 `occlude`로 끌기에서 뺀다).
+        .id("search-drag")
+        .window_control_area(WindowControlArea::Drag)
         .flex_none()
         .relative()
         .px(px(16.))
@@ -127,6 +130,7 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
         .child(
             div()
                 .id("settings-quick-search")
+                .occlude()
                 .tip("설정 검색 (Ctrl+F)")
                 .flex()
                 .items_center()
@@ -254,6 +258,9 @@ fn page_rows(view: &SettingsView, group: &'static Group, cx: &mut Cx) -> Div {
 
 fn footer(cx: &mut Cx) -> impl IntoElement + use<> {
     div()
+        // TWeak 추가: 단추 둘레 빈 곳도 창을 끈다 (단추는 `occlude`로 끌기에서 뺀다).
+        .id("footer-drag")
+        .window_control_area(WindowControlArea::Drag)
         .flex_none()
         .p(px(16.))
         .mb(px(8.))
@@ -270,6 +277,7 @@ fn footer(cx: &mut Cx) -> impl IntoElement + use<> {
             };
             div()
                 .id("settings-save")
+                .occlude()
                 .py(px(12.))
                 .text_center()
                 .rounded(px(8.))
@@ -299,6 +307,7 @@ fn footer(cx: &mut Cx) -> impl IntoElement + use<> {
         .child(
             div()
                 .id("close")
+                .occlude()
                 .py(px(8.))
                 .text_center()
                 .text_size(px(12.))
@@ -314,19 +323,32 @@ fn footer(cx: &mut Cx) -> impl IntoElement + use<> {
 }
 
 pub fn sidebar(view: &SettingsView, window: &Window, cx: &mut Cx) -> impl IntoElement + use<> {
-    let mut list = div()
+    let mut items = div().flex_none().flex().flex_col();
+    for group in GROUPS {
+        items = items.child(group_row(view, group, cx));
+        if std::ptr::eq(view.place.0, group) && group.pages.len() > 1 {
+            items = items.child(page_rows(view, group, cx));
+        }
+    }
+    let list = div()
         .id("settings-nav")
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
         .scrollbar_y(Tone::PANEL)
-        .py(px(10.));
-    for group in GROUPS {
-        list = list.child(group_row(view, group, cx));
-        if std::ptr::eq(view.place.0, group) && group.pages.len() > 1 {
-            list = list.child(page_rows(view, group, cx));
-        }
-    }
+        .py(px(10.))
+        .flex()
+        .flex_col()
+        .child(items)
+        // TWeak 추가: 메뉴 아래 빈 곳도 창을 끈다 (메뉴 줄과 겹치지 않는 남은 높이).
+        .child(
+            div()
+                .id("nav-drag")
+                .window_control_area(WindowControlArea::Drag)
+                .flex_1()
+                .min_h(px(12.))
+                .flex_shrink_0(),
+        );
     let width = if f32::from(window.viewport_size().width) <= NARROW {
         184.
     } else {
