@@ -29,16 +29,18 @@ fn section_title(icon_name: &str, text: &str, color: u32) -> Div {
         .items_center()
         .gap(px(8.))
         .text_size(px(16.))
+        .line_height(px(24.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .child(icon(icon_name, 16., color))
         .child(text.to_string())
 }
 
-/// 기존 수수료 묶음의 작은 소제목 (`mt-4 pt-3 border-t`, `text-xs text-slate-300`, 아이콘만 창 색)
+/// 기존 수수료 묶음의 작은 소제목 (`mt-4 pt-3 border-t`, `text-xs text-slate-300`, 아이콘만 창 색).
+/// 카드 간격 16이 위 `mt-4`가 되고, 아래 칸과는 기존 `mb-2`(8)만 띄운다.
 fn sub_title(text: &str, icon_color: u32) -> Div {
     div()
-        .mt(px(6.))
+        .mb(px(-8.))
         .pt(px(12.))
         .border_t_1()
         .border_color(alpha(tw::WHITE, 0.1))
@@ -46,15 +48,18 @@ fn sub_title(text: &str, icon_color: u32) -> Div {
         .items_center()
         .gap(px(6.))
         .text_size(px(12.))
+        .line_height(px(16.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_300))
         .child(icon("coins", 14., icon_color))
         .child(text.to_string())
 }
 
+/// 기존 `text-xs` 이름표 (글 12, 줄 16)
 fn label_text(text: impl Into<SharedString>) -> Div {
     div()
         .text_size(px(12.))
+        .line_height(px(16.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_400))
         .child(text.into())
@@ -514,11 +519,14 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             .border_1()
             .border_color(alpha(tw::WHITE, 0.1))
             .text_size(px(12.))
+            // 기존 `table.text-xs`의 줄 높이 16, 칸 `p-2`
+            .line_height(px(16.))
             .child(
                 div()
                     .flex()
                     .gap(px(6.))
-                    .p(px(6.))
+                    .px(px(6.))
+                    .py(px(8.))
                     .bg(alpha(tw::WHITE, 0.05))
                     .text_color(rgb(tw::SLATE_400))
                     .children(
@@ -546,7 +554,7 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                     .items_center()
                     .gap(px(6.))
                     .px(px(6.))
-                    .py(px(4.))
+                    .py(px(8.))
                     .border_t_1()
                     .border_color(alpha(tw::WHITE, 0.05))
                     .child(

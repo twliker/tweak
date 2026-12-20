@@ -13,7 +13,7 @@ use tw_core::custom_alert::{CustomAlert, Kind, OFFSETS, offset_label};
 use super::{CustomAlertView, SoundTarget};
 use crate::features::word_alarm::sound_select;
 use crate::theme::{alpha, tw};
-use crate::widgets::{icon, switch};
+use crate::widgets::{colored_switch, icon};
 use crate::window_frame::{WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, CustomAlertView>;
@@ -422,6 +422,30 @@ fn icon_button(id: impl Into<ElementId>, name: &str, hover: u32, hover_text: u32
         )
 }
 
+/// 기존 카드 시각: 매시면 흰 "매시 " 뒤에 분홍 굵은 "MM분", 매일이면 분홍 굵은 시각 (`text-base font-black leading-none`)
+fn time_display(alert: &CustomAlert) -> Div {
+    let text = alert.time_text();
+    let (lead, accent) = match text.strip_prefix("매시 ") {
+        Some(rest) if alert.kind == Kind::Hourly => (Some("매시"), rest.to_string()),
+        _ => (None, text),
+    };
+    div()
+        .flex()
+        .items_center()
+        .gap(px(4.))
+        .text_size(px(16.))
+        .line_height(px(16.))
+        .font_weight(FontWeight::BLACK)
+        .text_color(rgb(tw::WHITE))
+        .children(lead)
+        .child(
+            div()
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::PINK_400))
+                .child(accent),
+        )
+}
+
 fn card_title(alert: &CustomAlert) -> Div {
     let (kind_icon, kind_color, badge) = if alert.kind == Kind::Hourly {
         ("repeat", tw::PURPLE_400, "매시반복") // 원본 그대로 붙여 씀
@@ -448,13 +472,7 @@ fn card_title(alert: &CustomAlert) -> Div {
                 .items_center()
                 .gap(px(10.))
                 .child(icon(kind_icon, 16., kind_color))
-                .child(
-                    div()
-                        .text_size(px(16.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(tw::PINK_400))
-                        .child(alert.time_text()),
-                )
+                .child(time_display(alert))
                 .child(
                     div()
                         .px(px(8.))
@@ -518,10 +536,12 @@ fn card(
                 .test_support(),
         )
         .child(
-            switch(
+            // 기존 `peer-checked:bg-pink-500`
+            colored_switch(
                 format!("toggle-{index}").into(),
                 alert.enabled,
                 view.profile.is_some(),
+                tw::PINK_500,
             )
             .key_click()
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_enabled(&toggle_id, cx)))

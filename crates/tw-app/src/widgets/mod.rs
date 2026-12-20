@@ -393,11 +393,13 @@ pub fn profile_context_with(
 ) -> Option<AnyElement> {
     let (name, server) = active_profile_label(cx)?;
     let title = format!("설정 프로필: {name} · {server}");
+    // 기존 `p.ui-description`: 12px, `--ui-secondary`(slate-300), 줄 1.65
     let description = |text: String, error: bool| {
         div()
             .mt(px(4.))
-            .text_size(px(13.))
-            .text_color(rgb(if error { tw::ROSE_300 } else { tw::SLATE_400 }))
+            .text_size(px(12.))
+            .line_height(relative(1.65))
+            .text_color(rgb(if error { tw::ROSE_300 } else { tw::SLATE_300 }))
             .child(text)
     };
     Some(

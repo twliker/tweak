@@ -45,7 +45,7 @@ fn symbol(glyph: &str, color: u32) -> Div {
 }
 
 fn header() -> WindowHeader {
-    window_header("history", ACCENT, ACCENT, "알림 기록").sub("최근 200건까지 표시")
+    window_header("history", ACCENT, ACCENT, "알림 기록").tool_sub("최근 200건까지 표시")
 }
 
 fn toolbar(view: &AlarmHistoryView, cx: &mut Cx) -> Div {
@@ -163,14 +163,15 @@ fn entry(index: usize, item: &AlarmItem) -> impl IntoElement + use<> {
                         )
                         .child(
                             div()
+                                // 기존 `time.ui-description` (slate-300)
                                 .text_size(px(12.))
-                                .text_color(rgb(tw::SLATE_500))
+                                .text_color(rgb(tw::SLATE_300))
                                 .child(ko_datetime(&to_local(local, item.recorded_at))),
                         ),
                 )
                 .child(
                     div()
-                        .mt(px(1.))
+                        .mt(px(4.))
                         .text_size(px(14.))
                         .text_color(rgb(tw::WHITE))
                         .whitespace_normal()
@@ -180,8 +181,9 @@ fn entry(index: usize, item: &AlarmItem) -> impl IntoElement + use<> {
                     d.child(
                         div()
                             .id(("missed", index))
+                            .mt(px(4.))
                             .text_size(px(12.))
-                            .text_color(rgb(tw::SLATE_500))
+                            .text_color(rgb(tw::SLATE_300))
                             .child(missed_line(&to_local(local, item.scheduled_at)))
                             .test_support(),
                     )

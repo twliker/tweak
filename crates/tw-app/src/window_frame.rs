@@ -105,9 +105,23 @@ pub fn sub_text(text: impl Into<SharedString>) -> Div {
         .child(SharedString::from(text.into().to_uppercase()))
 }
 
+/// 도구 창(기존 `.tool-shell`: 고정 메모·알림 기록·프로필)의 부제목: 12px, 대문자로 바꾸지 않고 위로 2px 띄운다.
+pub fn tool_sub_text(text: impl Into<SharedString>) -> Div {
+    div()
+        .mt(px(2.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(tw::SLATE_400))
+        .child(text.into())
+}
+
 impl WindowHeader {
     pub fn sub(self, text: impl Into<SharedString>) -> Self {
         self.sub_element(sub_text(text))
+    }
+    /// 도구 창 부제목 ([`tool_sub_text`])
+    pub fn tool_sub(self, text: impl Into<SharedString>) -> Self {
+        self.sub_element(tool_sub_text(text))
     }
     pub fn sub_element(mut self, sub: impl IntoElement) -> Self {
         self.sub = Some(sub.into_any_element());

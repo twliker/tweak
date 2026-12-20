@@ -55,7 +55,7 @@ fn card_box() -> Div {
 
 fn header(cx: &mut Cx) -> WindowHeader {
     window_header("sticky-note", tw::AMBER_400, tw::AMBER_400, "고정 메모")
-        .sub("게임 화면에 표시할 메모")
+        .tool_sub("게임 화면에 표시할 메모")
         .on_close(cx.listener(|this, _, window, cx| this.request_close(window, cx)))
 }
 
@@ -107,8 +107,8 @@ fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
             div()
                 .id("note-input")
                 .h(px(68.))
-                .px(px(12.))
-                .py(px(8.))
+                // 입력 칸 안쪽 여백(12)이 기존 `.ui-input`의 `padding: 10px 12px`를 맡는다.
+                .py(px(2.))
                 .rounded(px(12.))
                 .bg(alpha(tw::BLACK, 0.4))
                 .border_1()

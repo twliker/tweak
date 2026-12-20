@@ -214,11 +214,11 @@ impl RelicView {
     }
 }
 
-/// 기존 `.field` (어두운 칸, 둥근 10, 흰 글)
+/// 기존 `.field` (어두운 칸, 둥근 10, 흰 글). 높이는 글 줄 16 + 위아래 여백 10 + 테두리 1 = 38
 fn field() -> Div {
     div()
         .w_full()
-        .h(px(40.))
+        .h(px(38.))
         .flex()
         .items_center()
         .px(px(12.))
@@ -240,7 +240,7 @@ fn labeled(title: &'static str, body: impl IntoElement) -> Div {
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_400))
-        .child(title)
+        .child(div().line_height(px(16.)).child(title))
         .child(body)
 }
 
@@ -359,7 +359,7 @@ impl RelicView {
         let input = self.input(cx);
         let (guide, probability) = relic::guide(&input);
 
-        let select = |id: &'static str| Select::new(id).color(tw::INDIGO_500).height(40.);
+        let select = |id: &'static str| Select::new(id).color(tw::INDIGO_500).height(38.);
         let mut sides = select("side");
         for (side, label) in [
             (Side::Right, "펜던트 (렐릭 오른쪽)"),

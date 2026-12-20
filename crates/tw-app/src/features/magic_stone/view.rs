@@ -11,12 +11,11 @@ use tw_core::tools::magic_stone as core;
 
 use super::{AUTO_HIDE_CHOICES, MagicStoneView, SaveState};
 use crate::assets::asset_file;
-use crate::features::field_rows as rows;
 use crate::recording::{RecordingModel, now_ms};
 use crate::theme::{alpha, tw};
 use crate::widgets::TipExt as _;
 use crate::widgets::{FocusAccent as _, FocusLookExt as _};
-use crate::widgets::{Select, button, card, icon, input_height, note, switch};
+use crate::widgets::{Select, button, card, icon, input_height, note};
 use crate::window_frame::{WindowHeader, framed, header_button, window_header};
 
 type Cx<'a> = Context<'a, MagicStoneView>;
@@ -81,7 +80,7 @@ fn header(view: &MagicStoneView, cx: &mut Cx) -> WindowHeader {
             .test_support(),
         )
         .child(
-            switch("overlay-toggle".into(), enabled, true)
+            overlay_switch(enabled)
                 .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_overlay(cx)))
                 .tip("어벤던로드 오버레이 표시/숨김")
@@ -100,6 +99,28 @@ fn header(view: &MagicStoneView, cx: &mut Cx) -> WindowHeader {
     window_header("gem", tw::ORANGE_500, tw::ORANGE_500, "마정석 계산기")
         .sub("Magic Stone Calc")
         .action(overlay)
+}
+
+/// 머리의 오버레이 켜기·끄기 (기존 `#overlay-toggle-track`: 32×16, 켜면 emerald-500, 끄면 slate-600, 흰 12px 손잡이)
+fn overlay_switch(on: bool) -> Stateful<Div> {
+    div()
+        .id("overlay-toggle")
+        .flex_none()
+        .cursor_pointer()
+        .relative()
+        .w(px(32.))
+        .h(px(16.))
+        .rounded(px(8.))
+        .bg(rgb(if on { tw::EMERALD_500 } else { tw::SLATE_600 }))
+        .child(
+            div()
+                .absolute()
+                .top(px(2.))
+                .left(px(if on { 18. } else { 2. }))
+                .size(px(12.))
+                .rounded(px(6.))
+                .bg(rgb(tw::WHITE)),
+        )
 }
 
 /// 그림이 붙은 작은 색 단추
@@ -206,9 +227,6 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
     let state = view.state(cx);
     let s = core::session(&state);
     let mut regions = div().id("session-regions").flex().flex_col().gap(px(4.));
-    if s.regions.is_empty() {
-        regions = regions.child(note("세션 데이터 없음"));
-    }
     for (i, r) in s.regions.iter().enumerate() {
         let mut stones = div().flex().flex_wrap().gap(px(8.)).ml(px(4.));
         for (grade, n) in &r.stones {
@@ -335,9 +353,11 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
             .test_support()
     });
     let age = broadcast_age(&state, now_ms());
+    // 기존 `text-[11px] rounded px-2 py-0.5` 작은 칸
     let mut auto_hide = Select::new("autohide")
-        .width(90.)
-        .height(28.)
+        .compact()
+        .width(64.)
+        .height(24.)
         .color(tw::AMBER_500); // 원본 입력 칸 focus 호박색
     for m in AUTO_HIDE_CHOICES {
         auto_hide = auto_hide.option(
@@ -347,46 +367,72 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
             cx.listener(move |this, _, _, cx| this.set_auto_hide(m, cx)),
         );
     }
-    card()
+    // 기존 `#session-section.p-3.rounded-xl.text-xs.leading-relaxed`: 칸마다 원본의 mt·mb를 그대로 둔다.
+    let small =
+        |t: &'static str, color: u32| div().text_size(px(11.)).text_color(rgb(color)).child(t);
+    if s.regions.is_empty() {
+        regions = div()
+            .id("session-regions")
+            .child(small("세션 데이터 없음", tw::SLATE_500));
+    }
+    div()
+        .p(px(12.))
+        .rounded(px(12.))
         .bg(alpha(tw::AMBER_500, 0.05))
+        .border_1()
         .border_color(alpha(tw::AMBER_500, 0.15))
+        .flex()
+        .flex_col()
+        .text_size(px(12.))
+        .line_height(relative(1.625))
         .child(
             div()
                 .flex()
                 .items_center()
                 .gap(px(6.))
+                .mb(px(8.))
                 .text_size(px(12.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::AMBER_400))
                 .child(icon("swords", 16., tw::AMBER_400))
                 .child("어벤던로드 세션"),
         )
-        .child(regions.test_support())
+        .child(regions.mb(px(4.)).test_support())
         .children(totals)
         .child(
-            rows::section_label("move", "오버레이 위치", tw::AMBER_400)
-                .mt(px(6.))
-                .text_color(rgb(tw::SLATE_300)),
+            div()
+                .mt(px(12.))
+                .mb(px(8.))
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .text_size(px(11.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_300))
+                .child(icon("move", 14., tw::AMBER_400).text_color(alpha(tw::AMBER_400, 0.7)))
+                .child("오버레이 위치"),
         )
         .child(position_row(view, cx))
         .child(
             div()
+                .mt(px(8.))
                 .flex()
                 .items_center()
                 .gap(px(8.))
-                .child(note("자동 숨김"))
+                .child(small("자동 숨김", tw::SLATE_400))
                 .child(auto_hide),
         )
         .child(
             // 기존 `mt-2 pt-2 border-t border-slate-700/50`
             div()
+                .mt(px(8.))
                 .flex()
                 .items_center()
                 .justify_between()
                 .pt(px(8.))
                 .border_t_1()
                 .border_color(alpha(tw::SLATE_700, 0.5))
-                .child(note("누 전체 알림"))
+                .child(small("누 전체 알림", tw::SLATE_400).font_weight(FontWeight::BOLD))
                 .child(
                     // 기존 title: "마지막 공지: … (N분 전)" / "수신된 누 전체 공지 없음"
                     div()
@@ -402,8 +448,10 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
         )
         .child(
             div()
+                .mt(px(8.))
                 .flex()
-                .gap(px(6.))
+                .flex_wrap()
+                .gap(px(8.))
                 .child(
                     action("force-show", "eye", "즉시 표시", tw::EMERALD_300)
                         .key_click()

@@ -142,7 +142,7 @@ fn line(b: Option<PendingBadge>, text: String) -> Div {
 pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyElement {
     let disabled = view.disabled();
     let header = window_header("users-round", tw::WHITE, tw::SLATE_400, "프로필")
-        .sub("숙제와 설정을 사용할 프로필 선택");
+        .tool_sub("숙제와 설정을 사용할 프로필 선택");
 
     let mut body = div()
         .id("profiles-body")
