@@ -68,6 +68,7 @@ mod recording;
 mod resize_grip;
 mod scam_ai;
 mod scam_board;
+mod second_tick;
 mod settings_share;
 mod settings_source;
 mod theme;
@@ -306,6 +307,7 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
             foreground_owner: None,
             recent: Default::default(),
             dock_interactive: false,
+            last_event: std::time::Instant::now(),
         },
         cx,
     );

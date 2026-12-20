@@ -1006,7 +1006,13 @@ pub fn read_engine<T>(cx: &App, f: impl FnOnce(&Engine) -> T) -> Option<T> {
     engine.as_ref().map(f)
 }
 
+/// 기록 모델을 엔진 값으로 다시 채우고 알린다. 엔진을 직접 바꾼 뒤에 부른다(화면이 엔진을 다시 읽게).
 fn refresh_model(cx: &mut App) {
+    refresh_model_with(cx, true);
+}
+
+/// `force`가 아니면 모델 값이 그대로일 때 알리지 않는다 (1초마다 도는 확인이 창을 다시 그리지 않게).
+fn refresh_model_with(cx: &mut App, force: bool) {
     let snapshot = {
         let handle = cx.global::<EngineHandle>();
         let Ok(mut engine) = handle.0.try_borrow_mut() else {
@@ -1061,6 +1067,16 @@ fn refresh_model(cx: &mut App) {
             snapshot.4,
             Some(snapshot.5),
         );
+        // 같은 값이면 알리지 않는다: 알리면 이 모델을 보는 창이 모두 다시 그려진다(1초마다).
+        let same = next.0 == m.profiles
+            && next.1 == m.active
+            && next.2 == m.selection_required
+            && next.3 == m.live_file
+            && next.4 == m.last_event
+            && next.5 == m.xp;
+        if same && !force {
+            return;
+        }
         (
             m.profiles,
             m.active,
@@ -1115,7 +1131,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let notes;
     let mut errors: Vec<String> = Vec::new();
     let mut homework_reset = false;
-    let changed = {
+    let (changed, signalled) = {
         let handle = cx.global::<EngineHandle>();
         let Ok(mut guard) = handle.0.try_borrow_mut() else {
             return false;
@@ -1276,7 +1292,9 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         field_settings = engine.field_settings;
         pinned_note = engine.pinned_note.clone();
         notes = (engine.nickname_notes.clone(), engine.user_server);
-        poll || engine.ui.changed.replace(false) || !hud_events.is_empty()
+        // 기록 서비스가 바뀌었다고 알렸거나 HUD 일이 있으면 화면을 늘 다시 읽게 한다.
+        let signalled = engine.ui.changed.replace(false) || !hud_events.is_empty();
+        (poll || signalled, signalled)
     };
     let buff_sound = sound_choice(
         &device,
@@ -1342,7 +1360,8 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     }
     if changed {
         let s = crate::perf::span("rec.refresh_model(+notify)");
-        refresh_model(cx);
+        // 1초 확인만이면 바뀐 값이 있을 때만, 엔진이 알린 변화나 HUD 일이 있으면 늘 알린다.
+        refresh_model_with(cx, !(poll && !signalled));
         drop(s);
         if let Some(e) = errors.pop() {
             RecordingModel::global(cx).update(cx, |m, cx| {
@@ -2141,6 +2160,61 @@ mod notify_tests {
         assert!(!store.is_pristine_placeholder(&id).unwrap());
         drop(store);
         drop(db);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// 아무 일도 없는 1초 확인은 화면을 다시 그리게 하지 않는다 (가만히 있을 때 CPU를 아끼려고).
+#[cfg(test)]
+mod idle_refresh_tests {
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    use gpui_kit::{AppContext as _, TestAppContext};
+    use serde_json::json;
+
+    use crate::app_settings::AppSettings;
+    use crate::app_settings::memory::MemorySettings;
+    use crate::device_settings::DeviceSettings;
+
+    #[gpui_kit::test]
+    fn quiet_poll_does_not_notify_but_engine_changes_do(cx: &mut TestAppContext) {
+        let dir = std::env::temp_dir().join(format!(
+            "tw-idle-refresh-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(dir.join("chat")).unwrap();
+        let notified = Rc::new(Cell::new(0));
+        let count = notified.clone();
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            AppSettings::init(Box::new(MemorySettings::default()), cx);
+            DeviceSettings::init(&dir, cx);
+            let chat = json!(dir.join("chat").to_string_lossy());
+            DeviceSettings::set(cx, "chatLogPath", Some(chat)).unwrap();
+            crate::game_model::GameModel::init(cx);
+            super::init(&dir, cx);
+            // 시작 때 쌓인 일을 먼저 비운다.
+            super::tick(true, cx);
+            super::tick(true, cx);
+            let model = super::RecordingModel::global(cx);
+            cx.observe(&model, move |_, _| count.set(count.get() + 1))
+                .detach();
+        });
+        cx.run_until_parked();
+        for _ in 0..3 {
+            cx.update(|cx| super::tick(true, cx));
+        }
+        cx.run_until_parked();
+        assert_eq!(notified.get(), 0, "바뀐 것 없는 1초 확인이 알렸다");
+        // 엔진을 직접 바꾸면 늘 알린다.
+        cx.update(|cx| super::with_engine(cx, |_| ()));
+        cx.run_until_parked();
+        assert!(notified.get() > 0);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -55,15 +55,21 @@ impl Feature for FieldAlert {
 pub struct FieldAlertView {
     model: Entity<RecordingModel>,
     _observe: Subscription,
+    /// 보급품 발판 순서는 시각으로 바뀌므로 보이는 동안 1초마다 다시 그린다.
+    _tick: Task<()>,
 }
 
 impl FieldAlertView {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let model = RecordingModel::global(cx);
         let observe = cx.observe(&model, |_, _, cx| cx.notify());
+        let tick = crate::second_tick::every_second_while(cx, |v: &Self, cx| {
+            v.model.read(cx).field.wants_center(now_ms())
+        });
         Self {
             model,
             _observe: observe,
+            _tick: tick,
         }
     }
 }

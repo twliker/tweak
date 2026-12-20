@@ -8195,8 +8195,10 @@ name = "tw-app"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "async-channel",
  "embed-resource",
  "encoding_rs",
+ "futures-lite",
  "getrandom 0.4.3",
  "gpui-kit",
  "image",

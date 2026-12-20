@@ -22,7 +22,12 @@ use crate::tray::Tray;
 use crate::window_registry::WindowRegistry;
 use crate::zorder_windows;
 
+/// 바쁠 때(창을 끄거나 커서가 실행 창 위에 있거나 이벤트가 막 왔을 때) 루프 간격
 const FRAME: Duration = Duration::from_millis(16);
+/// 한가할 때 루프 간격 (기존 `POLLING_FAST_MS`). 이벤트가 오면 기다리지 않고 바로 돈다.
+const IDLE_FRAME: Duration = Duration::from_millis(100);
+/// 이벤트가 온 뒤 바쁘게 도는 시간
+const BUSY_AFTER_EVENT: Duration = Duration::from_millis(500);
 const POLL: Duration = Duration::from_secs(1);
 const RECHECK: Duration = Duration::from_millis(100);
 
@@ -52,6 +57,8 @@ pub struct Platform {
     pub recent: tw_core::RecentWindows,
     /// 마우스가 Dock 위에 있어 Dock을 보조 창 위로 올렸는지
     pub dock_interactive: bool,
+    /// 마지막으로 이벤트를 받은 때 (그 뒤 잠깐은 루프를 빨리 돈다)
+    pub last_event: Instant,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,10 +197,21 @@ pub fn quit(cx: &mut App) {
 pub fn start(mut platform: Platform, cx: &mut App) {
     cx.set_global(Running);
     let model = GameModel::global(cx);
+    // 이벤트 스레드가 이벤트를 쌓으면 간격을 기다리지 않고 바로 깨운다 (깨움은 하나만 쌓인다).
+    let (wake_tx, wake_rx) = async_channel::bounded::<()>(1);
+    platform.events.set_waker(move || {
+        let _ = wake_tx.try_send(());
+    });
     cx.spawn(async move |cx| {
         let mut last_poll = Instant::now() - POLL;
+        let mut busy = true;
         loop {
-            cx.background_executor().timer(FRAME).await;
+            let interval = if busy { FRAME } else { IDLE_FRAME };
+            let timer = cx.background_executor().timer(interval);
+            futures_lite::future::or(timer, async {
+                let _ = wake_rx.recv().await;
+            })
+            .await;
             // 사라짐·최소화 판정을 확인할 때는 0.1초 뒤 다시 본다 (기존 `POLLING_FAST_MS`).
             let recheck = (platform.tracker.needs_recheck() || platform.mode.is_transitioning())
                 && last_poll.elapsed() >= RECHECK;
@@ -201,11 +219,13 @@ pub fn start(mut platform: Platform, cx: &mut App) {
             if poll {
                 last_poll = Instant::now();
             }
-            let quit = cx.update(|cx| {
+            let done = cx.update(|cx| {
                 let _t = crate::perf::span(if poll { "tick(poll)" } else { "tick" });
                 tick(&mut platform, &model, poll, cx)
             });
-            if quit {
+            busy =
+                done.busy || platform.tracker.needs_recheck() || platform.mode.is_transitioning();
+            if done.quit {
                 let updating = cx.update(|cx| crate::updater::installing(cx));
                 crate::cloud_sync::flush(updating, cx).await;
                 cx.update(crate::history_sync::shutdown);
@@ -222,13 +242,24 @@ pub fn start(mut platform: Platform, cx: &mut App) {
     .detach();
 }
 
-/// 한 프레임 처리. 종료해야 하면 true.
-fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut App) -> bool {
+/// 한 번 돈 결과
+struct Tick {
+    /// 끝내야 한다
+    quit: bool,
+    /// 다음 번을 빨리 돌아야 한다 (창을 끄는 중, 커서가 Dock·실행 창 위, 이벤트가 막 옴)
+    busy: bool,
+}
+
+/// 한 프레임 처리.
+fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut App) -> Tick {
     let mut signals = Vec::new();
     let mut commands = Vec::new();
     // 게임·TWeak 창 사이 순서를 다시 맞출 일 (주기 확인은 게임이 보일 때만 맞춘다: 기존 폴링 경로)
     let mut zorder_due = zorder_windows::take_request();
     let events: Vec<PlatformEvent> = platform.events.drain().collect();
+    if !events.is_empty() {
+        platform.last_event = Instant::now();
+    }
     if poll
         || events
             .iter()
@@ -367,11 +398,12 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     // "나갔다" 신호가 빠져 사이드바 메뉴 창·이름 안내가 남지 않게 실제 커서로 한 번 더 확인한다.
     let launcher_hovered = zorder_windows::launcher_hovered(platform.zorder.native().as_ref(), cx);
     crate::launcher_board::watch_pointer(launcher_hovered, cx);
+    let dragging = zorder_windows::user_dragging();
 
     // 사용자가 창을 끄는 중이면 다른 프로그램으로 넘어간 때만 맞춘다 (기존 `isAnyUserDragging`).
     if let Some(game) = platform.tracker.current()
         && (zorder_due || (poll && !game.minimized))
-        && (platform.foreground_owner == Some(Owner::External) || !zorder_windows::user_dragging())
+        && (platform.foreground_owner == Some(Owner::External) || !dragging)
     {
         let group = zorder_windows::group(
             &mut platform.recent,
@@ -434,7 +466,13 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     for command in commands {
         commands::run(command, cx);
     }
-    cx.has_global::<QuitRequested>()
+    Tick {
+        quit: cx.has_global::<QuitRequested>(),
+        busy: dragging
+            || dock_hovered
+            || launcher_hovered
+            || platform.last_event.elapsed() < BUSY_AFTER_EVENT,
+    }
 }
 
 /// 먼저 켠 앱의 표시. 두 번째 실행이 알리면 창을 보인다.

@@ -94,7 +94,7 @@ unsafe extern "system" fn session_proc(
 fn send(event: PlatformEvent) {
     SENDER.with(|s| {
         if let Some(tx) = s.borrow().as_ref() {
-            let _ = tx.send(event);
+            tx.send(event);
         }
     });
 }
@@ -160,7 +160,29 @@ fn try_register(index: usize, bindings: &[(HotkeyAction, KeyChord)]) -> bool {
 }
 
 thread_local! {
-    static SENDER: RefCell<Option<Sender<PlatformEvent>>> = const { RefCell::new(None) };
+    static SENDER: RefCell<Option<EventTx>> = const { RefCell::new(None) };
+}
+
+/// 이벤트가 오면 부를 함수 (받는 쪽 감시 루프를 바로 깨운다).
+type Waker = Arc<Mutex<Option<Arc<dyn Fn() + Send + Sync>>>>;
+
+/// 이벤트를 보내고 받는 쪽을 깨운다.
+#[derive(Clone)]
+struct EventTx {
+    tx: Sender<PlatformEvent>,
+    wake: Waker,
+}
+
+impl EventTx {
+    fn send(&self, event: PlatformEvent) {
+        if self.tx.send(event).is_err() {
+            return;
+        }
+        let wake = self.wake.lock().ok().and_then(|w| w.clone());
+        if let Some(wake) = wake {
+            wake();
+        }
+    }
 }
 
 type PendingBindings = Arc<Mutex<Option<Vec<(HotkeyAction, KeyChord)>>>>;
@@ -171,6 +193,7 @@ pub struct PlatformEvents {
     join: Option<JoinHandle<()>>,
     receiver: Receiver<PlatformEvent>,
     pending: PendingBindings,
+    wake: Waker,
 }
 
 impl PlatformEvents {
@@ -180,6 +203,11 @@ impl PlatformEvents {
         let (id_tx, id_rx) = channel();
         let pending: PendingBindings = Arc::default();
         let thread_pending = pending.clone();
+        let wake: Waker = Arc::default();
+        let tx = EventTx {
+            tx,
+            wake: wake.clone(),
+        };
         let join = std::thread::Builder::new()
             .name("tw-win32-events".into())
             .spawn(move || run(tx, id_tx, bindings, thread_pending))
@@ -190,6 +218,14 @@ impl PlatformEvents {
             join: Some(join),
             receiver: rx,
             pending,
+            wake,
+        }
+    }
+
+    /// 이벤트가 쌓일 때마다 `wake`를 부른다 (이벤트 스레드에서). 받는 쪽이 정해진 간격을 기다리지 않고 바로 꺼내게 한다.
+    pub fn set_waker(&self, wake: impl Fn() + Send + Sync + 'static) {
+        if let Ok(mut w) = self.wake.lock() {
+            *w = Some(Arc::new(wake));
         }
     }
 
@@ -231,7 +267,7 @@ struct HotkeyTable {
 }
 
 impl HotkeyTable {
-    fn new(bindings: Vec<(HotkeyAction, KeyChord)>, tx: &Sender<PlatformEvent>) -> Self {
+    fn new(bindings: Vec<(HotkeyAction, KeyChord)>, tx: &EventTx) -> Self {
         let registered: Vec<bool> = (0..bindings.len())
             .map(|i| try_register(i, &bindings))
             .collect();
@@ -241,7 +277,7 @@ impl HotkeyTable {
             } else {
                 PlatformEvent::HotkeyUnavailable(*action)
             };
-            let _ = tx.send(event);
+            tx.send(event);
         }
         Self {
             bindings,
@@ -253,11 +289,11 @@ impl HotkeyTable {
         self.bindings.get(id.wrapping_sub(1)).map(|(a, _)| *a)
     }
 
-    fn retry(&mut self, tx: &Sender<PlatformEvent>) {
+    fn retry(&mut self, tx: &EventTx) {
         for i in 0..self.bindings.len() {
             if !self.registered[i] && try_register(i, &self.bindings) {
                 self.registered[i] = true;
-                let _ = tx.send(PlatformEvent::HotkeyAvailable(self.bindings[i].0));
+                tx.send(PlatformEvent::HotkeyAvailable(self.bindings[i].0));
             }
         }
     }
@@ -278,7 +314,7 @@ impl HotkeyTable {
 const WM_REBIND: u32 = WM_APP + 1;
 
 fn run(
-    tx: Sender<PlatformEvent>,
+    tx: EventTx,
     id_tx: Sender<u32>,
     bindings: Vec<(HotkeyAction, KeyChord)>,
     pending: PendingBindings,
@@ -323,7 +359,7 @@ fn run(
         match msg.message {
             WM_HOTKEY => {
                 if let Some(action) = hotkeys.action_for(msg.wParam.0) {
-                    let _ = tx.send(PlatformEvent::Hotkey(action));
+                    tx.send(PlatformEvent::Hotkey(action));
                 }
             }
             WM_TIMER if msg.hwnd.is_invalid() => hotkeys.retry(&tx),
@@ -380,7 +416,7 @@ unsafe extern "system" fn win_event_proc(
     };
     SENDER.with(|s| {
         if let Some(tx) = s.borrow().as_ref() {
-            let _ = tx.send(event);
+            tx.send(event);
         }
     });
 }

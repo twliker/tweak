@@ -67,16 +67,22 @@ pub struct XpWidgetView {
     model: Entity<RecordingModel>,
     _observe: Subscription,
     _hotkeys: Subscription,
+    /// 재는 동안 경과 시간을 1초마다 다시 그린다.
+    _tick: Task<()>,
 }
 
 impl XpWidgetView {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let model = RecordingModel::global(cx);
         let observe = cx.observe(&model, |_, _, cx| cx.notify());
+        let tick = crate::second_tick::every_second_while(cx, |v: &Self, cx| {
+            v.model.read(cx).xp.as_ref().is_some_and(|x| x.is_active)
+        });
         Self {
             model,
             _observe: observe,
             _hotkeys: widgets::watch_hotkeys(cx),
+            _tick: tick,
         }
     }
 }

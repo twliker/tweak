@@ -78,6 +78,8 @@ pub struct BuffHudView {
     _hotkeys: Subscription,
     /// 위치 편집을 켜고 끄면 임시 뱃지를 보이고 지운다.
     _edit: Subscription,
+    /// 버프가 있는 동안 남은 시간을 1초마다 다시 그린다.
+    _tick: Task<()>,
 }
 
 impl BuffHudView {
@@ -86,8 +88,12 @@ impl BuffHudView {
         let observe = cx.observe(&model, |_, _, cx| cx.notify());
         let board = crate::hud_edit::HudBoard::global(cx);
         let edit = cx.observe(&board, |_, _, cx| cx.notify());
+        let tick = crate::second_tick::every_second_while(cx, |v: &Self, cx| {
+            !v.model.read(cx).buffs.states.is_empty()
+        });
         Self {
             _edit: edit,
+            _tick: tick,
             model,
             _observe: observe,
             _settings: cx
