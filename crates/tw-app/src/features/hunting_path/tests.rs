@@ -74,7 +74,6 @@ struct FakePlatform {
     cursor: Cell<Option<(i32, i32)>>,
     left: Cell<bool>,
     moves: RefCell<Vec<(i32, i32)>>,
-    places: RefCell<Vec<(i32, i32, i32, i32)>>,
 }
 
 impl OverlayPlatform for FakePlatform {
@@ -92,10 +91,6 @@ impl OverlayPlatform for FakePlatform {
         if let Some((_, _, w, h)) = self.bounds.get() {
             self.bounds.set(Some((x, y, w, h)));
         }
-    }
-    fn place(&self, _: Option<isize>, x: i32, y: i32, w: i32, h: i32) {
-        self.places.borrow_mut().push((x, y, w, h));
-        self.bounds.set(Some((x, y, w, h)));
     }
     fn cursor(&self) -> Option<(i32, i32)> {
         self.cursor.get()
@@ -583,9 +578,9 @@ fn overlay_replaces_editor_window(cx: &mut TestAppContext) {
     });
     assert_eq!(stored(&s, KEY_SCALE).as_deref(), Some("0.7"));
     assert_eq!(stored(&s, KEY_OPACITY).as_deref(), Some("0.2"));
-    // 맵 580×347 + 사이 8 + 패널 180
-    assert_eq!(overlay_window_size(0.7), (768., 347.));
-    assert_eq!(viewport(cx, oh), overlay_window_size(0.7));
+    // 맵 100% 828×496 + 사이 8 + 패널 180 (배율과 상관없이 고정)
+    assert_eq!(overlay_window_size(), (1016., 496.));
+    assert_eq!(viewport(cx, oh), overlay_window_size());
     // 패널은 맵 오른쪽 밖, 위끝을 맞춘다 (사용자 요청: 기존은 맵 위에 겹쳤다)
     cx.update_window(oh, |_, window, cx| {
         window.render_frame(cx);
@@ -630,8 +625,8 @@ fn overlay_uses_stored_scale_and_opacity(cx: &mut TestAppContext) {
         assert_eq!(v.sim.scale, 0.5);
         assert_eq!(v.sim.opacity, 0.0);
     });
-    // 맵 414×248 + 패널
-    assert_eq!(viewport(cx, oh), (602., 248.));
+    // 창은 고정
+    assert_eq!(viewport(cx, oh), (1016., 496.));
 }
 
 #[gpui_kit::test]
@@ -810,28 +805,36 @@ fn overlay_keeps_input_while_pressing_in_panel(cx: &mut TestAppContext) {
     ov.read_with(cx, |v, _| assert!(v.click_through));
 }
 
-/// 맵 크기를 바꾸면 창 오른쪽 끝(패널 자리)을 그대로 두고 맵 쪽이 늘고 준다.
+/// 맵 크기를 바꾸면 창은 그대로 두고 맵만 패널 왼쪽에 위끝을 맞춰 줄어든다 (오른쪽 위 고정, 깜박임 없음).
 #[gpui_kit::test]
-fn overlay_scale_keeps_panel_in_place(cx: &mut TestAppContext) {
+fn overlay_scale_keeps_window_and_panel_in_place(cx: &mut TestAppContext) {
     let s = setup(cx);
     let (oh, ov) = enter_overlay(cx);
-    let scale = cx
-        .update_window(oh, |_, window, _| window.scale_factor())
-        .unwrap();
-    let (w, h) = overlay_window_size(0.7);
-    let (pw, ph) = ((w * scale).round() as i32, (h * scale).round() as i32);
-    s.platform.bounds.set(Some((100, 200, pw, ph)));
+    let rects = |cx: &mut TestAppContext| {
+        cx.update_window(oh, |_, window, cx| {
+            window.render_frame(cx);
+            (
+                window.find("map").bounds(),
+                window.find("overlay-panel").bounds(),
+            )
+        })
+        .unwrap()
+    };
+    let (map, panel) = rects(cx);
+    // 0.7: 580×347, 패널 바로 왼쪽 (사이 8), 위끝 0
+    assert!((f32::from(map.size.width) - 579.6).abs() < 1.);
+    assert_eq!(map.right() + px(8.), panel.left());
+    assert_eq!(f32::from(map.top()), 0.);
     cx.update_window(oh, |_, window, cx| {
-        ov.update(cx, |v, cx| v.set_scale_slider(1.0, window, cx))
+        ov.update(cx, |v, cx| v.set_scale_slider(0.3, window, cx))
     })
     .unwrap();
-    let (w1, h1) = overlay_window_size(1.0);
-    let (pw1, ph1) = ((w1 * scale).round() as i32, (h1 * scale).round() as i32);
-    assert_eq!(
-        s.platform.places.borrow().last(),
-        Some(&(100 + pw - pw1, 200, pw1, ph1))
-    );
-    // 오른쪽 끝이 그대로
-    let (x, _, ww, _) = s.platform.bounds.get().unwrap();
-    assert_eq!(x + ww, 100 + pw);
+    let (map2, panel2) = rects(cx);
+    assert_eq!(panel2, panel);
+    assert_eq!(map2.right(), map.right());
+    assert_eq!(map2.top(), map.top());
+    assert!(map2.size.width < map.size.width);
+    assert_eq!(viewport(cx, oh), (1016., 496.));
+    // 창을 옮기지 않았다
+    assert!(s.platform.moves.borrow().is_empty());
 }

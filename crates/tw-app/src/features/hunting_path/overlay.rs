@@ -1,8 +1,8 @@
 //! 오버레이 창 (투명한 맨 위 창에 지도와 경로 선만, 맵 오른쪽 밖의 제어 패널만 누를 수 있다).
 //!
 //! - 기존은 창 = 맵 크기, 패널은 창 오른쪽 위에 맵과 겹쳐 떴다. TWeak은 사용자 요청으로 패널을 맵 오른쪽 밖에 둔다.
-//! - 맵 크기를 바꾸면 창 오른쪽 끝(패널 자리)을 그대로 두고 맵이 왼쪽으로 늘고 준다. 슬라이더가 커서 밑에서
-//!   밀리지 않는다.
+//! - 창 크기는 맵 100% + 패널로 고정한다. 맵 크기를 바꾸면 창은 그대로 두고 맵만 패널 왼쪽에 위끝을 맞춰
+//!   줄여 그린다(오른쪽 위 고정). 창 크기를 바꾸면 투명 창이 새 그림 전까지 깜박였다. 남는 곳은 투명하고 클릭이 통과한다.
 //! - 패널 머리를 끄는 동안은 창 전체의 마우스 이동·놓기를 받아 창을 옮긴다(커서가 패널을 벗어나도).
 
 use crate::widgets::KeyClick as _;
@@ -30,16 +30,17 @@ const PANEL_GAP: f32 = 8.;
 /// 창 높이를 잡을 때 쓰는 패널 높이 (오류 글이 없을 때 실제 175.5보다 조금 크게)
 pub const PANEL_HEIGHT: f32 = 184.;
 
-/// 오버레이 창 크기 (논리 픽셀): 맵 + 사이 + 패널, 높이는 맵과 패널 중 큰 쪽.
-pub fn overlay_window_size(scale: f64) -> (f32, f32) {
-    let map_w = (MAP_WIDTH * scale).round().max(1.) as f32;
-    let map_h = (MAP_HEIGHT * scale).round().max(1.) as f32;
-    (map_w + PANEL_GAP + PANEL_WIDTH, map_h.max(PANEL_HEIGHT))
+/// 오버레이 창 크기 (논리 픽셀, 배율과 상관없이 고정): 맵 100% + 사이 + 패널, 높이는 맵과 패널 중 큰 쪽.
+pub fn overlay_window_size() -> (f32, f32) {
+    (
+        MAP_WIDTH as f32 + PANEL_GAP + PANEL_WIDTH,
+        (MAP_HEIGHT as f32).max(PANEL_HEIGHT),
+    )
 }
 
 /// 오버레이 창을 `origin`(편집 창이 있던 자리)에 연다.
 pub fn open(sim: Simulator, origin: Point<Pixels>, cx: &mut App) -> Result<AnyWindowHandle> {
-    let (w, h) = overlay_window_size(sim.scale);
+    let (w, h) = overlay_window_size();
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds {
             origin,
@@ -166,26 +167,14 @@ impl OverlayView {
         }
     }
 
-    pub fn set_scale(&mut self, scale: f64, window: &mut Window, cx: &mut Cx) {
+    pub fn set_scale(&mut self, scale: f64, _: &mut Window, cx: &mut Cx) {
         if scale == self.sim.scale {
             return;
         }
         self.sim.set_scale(scale);
-        match run_effects(&mut self.sim, cx) {
-            Ok(Some(_)) => {
-                let (w, h) = overlay_window_size(self.sim.scale);
-                // 오른쪽 끝(패널 자리)을 그대로 두고 크기를 바꾼다
-                match self.platform.bounds(self.hwnd) {
-                    Some((x, y, old_w, _)) => {
-                        let s = window.scale_factor();
-                        let (pw, ph) = ((w * s).round() as i32, (h * s).round() as i32);
-                        self.platform.place(self.hwnd, x + old_w - pw, y, pw, ph);
-                    }
-                    None => window.resize(size(px(w), px(h))),
-                }
-            }
-            Ok(None) => {}
-            Err(e) => self.message = Some(e.into()),
+        // 창 크기 요청(기존 `setWindowSize`)은 쓰지 않는다: 창은 고정, 맵만 다시 그린다.
+        if let Err(e) = run_effects(&mut self.sim, cx) {
+            self.message = Some(e.into());
         }
         cx.notify();
     }
@@ -477,12 +466,16 @@ impl Render for OverlayView {
             .items_start()
             .gap(px(PANEL_GAP))
             .child(events)
-            .child(div().flex_none().child(map_layer(
-                &self.sim,
-                None,
-                false,
-                self.map_bounds.clone(),
-            )))
+            // 맵 100% 자리 안에서 오른쪽 위에 붙인다 (패널 옆)
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(MAP_WIDTH as f32))
+                    .flex()
+                    .justify_end()
+                    .items_start()
+                    .child(map_layer(&self.sim, None, false, self.map_bounds.clone())),
+            )
             .child(panel)
     }
 }
