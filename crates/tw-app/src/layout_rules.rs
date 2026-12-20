@@ -2,6 +2,8 @@
 //!
 //! - 최소 높이(`min_h`)를 정한 조각은 줄어들지 않게(`flex_shrink_0`·`flex_none`) 하거나 늘고 주는 자리(`flex_1`·꽉 채움·높이 고정)여야 한다.
 //!   최소 높이를 정하면 내용 높이까지만 줄던 기본 하한이 사라져, 스크롤 목록에서 내용이 다음 줄을 덮는다(버프 백과 펼친 카드).
+//! - 글 굵기 500(`MEDIUM`)은 쓰지 않는다. 기존 창은 500 글꼴이 없어 브라우저가 보통 굵기로 그렸는데,
+//!   TWeak 글꼴(Regular·SemiBold·Bold)에서 500은 SemiBold로 그려져 더 굵어 보인다. 기존 `font-medium`은 `NORMAL`로 옮긴다.
 
 use std::path::{Path, PathBuf};
 
@@ -84,5 +86,19 @@ fn min_height_items_do_not_shrink_under_their_content() {
         bad.is_empty(),
         "줄어들 수 있는 최소 높이 조각:\n{}",
         bad.join("\n")
+    );
+}
+
+#[test]
+fn medium_weight_is_not_used() {
+    let needle = ["FontWeight::", "MEDIUM"].concat();
+    let bad: Vec<String> = sources()
+        .into_iter()
+        .filter(|(_, code)| code.contains(&needle))
+        .map(|(rel, _)| rel)
+        .collect();
+    assert!(
+        bad.is_empty(),
+        "글 굵기 500은 SemiBold로 그려진다. 기존 `font-medium`은 NORMAL로: {bad:?}"
     );
 }

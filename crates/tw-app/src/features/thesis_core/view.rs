@@ -457,7 +457,7 @@ fn costs(view: &ThesisCoreView, d: &Display, cx: &App) -> Div {
                     .items_center()
                     .gap(px(6.))
                     .child(image(img_rel, 16.))
-                    .child(caption(label).font_weight(FontWeight::MEDIUM)),
+                    .child(caption(label).font_weight(FontWeight::NORMAL)),
             )
             .child(value(id, text, tw::SLATE_200, 12.))
     };
@@ -653,7 +653,7 @@ fn details(d: &Display) -> Div {
                         .truncate()
                         .text_right()
                         .text_size(px(11.))
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(FontWeight::NORMAL)
                         .child(r.material_unit.clone()),
                 )
                 .child(
@@ -663,7 +663,7 @@ fn details(d: &Display) -> Div {
                         .truncate()
                         .text_right()
                         .text_size(px(11.))
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(FontWeight::NORMAL)
                         .child(r.cost_unit.clone()),
                 )
                 .child(

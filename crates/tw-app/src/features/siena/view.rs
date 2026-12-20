@@ -411,7 +411,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                         .ml(px(4.))
                         .text_size(px(12.))
                         .italic()
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(FontWeight::NORMAL)
                         .text_color(rgb(tw::SLATE_700))
                         .child("미개방"),
                 )
@@ -488,7 +488,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                         // `text-[11px]`는 style.css 최소 12px 규칙으로 12px
                         div()
                             .text_size(px(12.))
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(FontWeight::NORMAL)
                             .text_color(rgb(tw::SLATE_500))
                             .child(if o.open {
                                 "옵션을 재설정하세요"

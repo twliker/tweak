@@ -2198,7 +2198,7 @@ fn version_card(cx: &mut Context<SettingsView>) -> Div {
                     .border_color(alpha(tw::WHITE, 0.05))
                     .text_size(px(12.))
                     .line_height(relative(1.625))
-                    .font_weight(FontWeight::MEDIUM)
+                    .font_weight(FontWeight::NORMAL)
                     .text_color(rgb(tw::SLATE_400))
                     .whitespace_normal()
                     .child(n)

@@ -213,7 +213,7 @@ fn gallery(images: &[PathBuf], cx: &mut Cx) -> impl IntoElement + use<> {
                 .child(
                     div()
                         .text_size(px(11.))
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(FontWeight::NORMAL)
                         .text_color(rgb(tw::VIOLET_400))
                         .child("클릭하여 크게 보기 🔍"),
                 ),

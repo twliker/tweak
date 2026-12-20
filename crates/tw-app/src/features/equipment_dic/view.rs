@@ -712,7 +712,7 @@ fn ability_box(
                 .font_weight(if purple {
                     FontWeight::BOLD
                 } else {
-                    FontWeight::MEDIUM
+                    FontWeight::NORMAL
                 })
                 .text_color(rgb(color))
                 .whitespace_normal()

@@ -273,7 +273,7 @@ fn watched(rows: Vec<(i64, String, i64)>, cx: &mut Cx) -> Div {
                 .bg(alpha(tw::WHITE, 0.02))
                 .text_size(px(12.))
                 .italic()
-                .font_weight(FontWeight::MEDIUM)
+                .font_weight(FontWeight::NORMAL)
                 .text_color(rgb(tw::SLATE_700))
                 .child(NO_WATCHED),
         )
@@ -473,7 +473,7 @@ fn posts(posts: Vec<Post>, cx: &mut Cx) -> Div {
                         .flex_1()
                         .min_w_0()
                         .text_size(px(12.))
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(FontWeight::NORMAL)
                         .text_color(rgb(tw::SLATE_400))
                         .group_hover("post", |s| s.text_color(rgb(tw::WHITE)))
                         .overflow_hidden()
