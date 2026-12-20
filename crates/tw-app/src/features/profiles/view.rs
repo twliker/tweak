@@ -461,22 +461,31 @@ fn profile_row(
             .flex()
             .flex_col()
             .gap(px(4.))
+            // 기존 `.profile-progress-period` 격자: 윗줄 [이름 … 퍼센트 | 완료 수], 아랫줄 막대
             .child(
                 div()
                     .flex()
-                    .justify_between()
+                    .items_center()
                     .gap(px(8.))
                     .text_size(px(12.))
-                    .text_color(rgb(tw::SLATE_300))
-                    .child(label)
-                    .child(pct),
-            )
-            .child(
-                div()
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(tw::WHITE))
-                    .child(text),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .justify_between()
+                            .gap(px(8.))
+                            .text_color(rgb(tw::SLATE_300))
+                            .child(label)
+                            .child(pct),
+                    )
+                    .child(
+                        div()
+                            .flex_none()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(tw::WHITE))
+                            .child(text),
+                    ),
             )
             .child(
                 div()

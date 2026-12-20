@@ -133,6 +133,8 @@ fn badge(text: &'static str, base: u32, color: u32) -> Div {
         .border_color(alpha(base, 0.3))
         // `text-[8px]`는 style.css 최소 12px 규칙으로 12px
         .text_size(px(12.))
+        // `leading-none`
+        .line_height(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(color))
         .child(text)
@@ -752,7 +754,9 @@ fn item_row(
             .overflow_hidden()
             .text_ellipsis()
             .whitespace_nowrap()
+            // 기존 `text-xs`: 12px / 줄 높이 16
             .text_size(px(12.))
+            .line_height(px(16.))
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::SLATE_100))
             .child(item.name.clone())
@@ -793,8 +797,10 @@ fn item_row(
             .child(title)
             .child(
                 // 기존 `text-[9px] text-slate-500 font-medium`(최소 12px 규칙으로 12px)
+                // 줄 높이는 기존 화면에서 잰 17px
                 div()
                     .text_size(px(12.))
+                    .line_height(px(17.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(tw::SLATE_500))
                     .child(item.reset_info()),

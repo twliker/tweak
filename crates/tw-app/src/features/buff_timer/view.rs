@@ -242,7 +242,7 @@ fn warn_section(view: &BuffTimerView, cx: &mut Cx) -> Div {
         .flex()
         .flex_col()
         .gap(px(8.))
-        .child(rows::section_label(
+        .child(section_label(
             "clock-alert",
             "경고 시점 (만료 N초 전)",
             ACCENT,
@@ -350,6 +350,20 @@ fn warn_section(view: &BuffTimerView, cx: &mut Cx) -> Div {
         })
 }
 
+/// 기존 버프 타이머 `.section-label`: 11px 600, 창 색, 85% 불투명, 아래 8
+fn section_label(name: &str, text: &'static str, color: u32) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .text_size(px(11.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(color))
+        .opacity(0.85)
+        .child(icon(name, 12., color))
+        .child(text)
+}
+
 fn alert_row(label: &'static str, help: &'static str, control: impl IntoElement) -> Div {
     surface()
         .flex()
@@ -368,7 +382,14 @@ fn alert_row(label: &'static str, help: &'static str, control: impl IntoElement)
                         .text_color(rgb(TEXT))
                         .child(label),
                 )
-                .child(div().text_size(px(11.)).text_color(rgb(MUTED)).child(help)),
+                // 기존 `.alert-row-sub`: 10px, 위 1
+                .child(
+                    div()
+                        .mt(px(1.))
+                        .text_size(px(10.))
+                        .text_color(rgb(MUTED))
+                        .child(help),
+                ),
         )
         .child(control)
 }
@@ -379,7 +400,7 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
     let shown = !view.model.read(cx).buffs.hidden;
     let section = || div().flex_none().flex().flex_col().gap(px(8.));
     let audio_section = section()
-        .child(rows::section_label("volume-2", "청각 알림", ACCENT))
+        .child(section_label("volume-2", "청각 알림", ACCENT))
         .child(alert_row(
             "알림음 재생",
             "경고 시점 도달 시 사운드 재생",
@@ -432,7 +453,7 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
         .child(crate::highlight::paint(audio_section, lit, tw::ORANGE_500))
         .child(
             section()
-                .child(rows::section_label("eye", "시각 알림", ACCENT))
+                .child(section_label("eye", "시각 알림", ACCENT))
                 .child(alert_row(
                     "임박 경고 (시스템 고정)",
                     "종료 5초 전 빨간색 카드 & 시스템 알림음",
@@ -455,11 +476,7 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
         )
         .child(
             section()
-                .child(rows::section_label(
-                    "monitor",
-                    "인게임 오버레이 설정",
-                    ACCENT,
-                ))
+                .child(section_label("monitor", "인게임 오버레이 설정", ACCENT))
                 .child(alert_row(
                     "인게임 HUD 표시",
                     "게임 화면 내에 버프 타이머 위젯 표시",
@@ -473,11 +490,7 @@ fn settings(view: &BuffTimerView, lit: bool, cx: &mut Cx) -> impl IntoElement + 
         )
         .child(
             section()
-                .child(rows::section_label(
-                    "move",
-                    "HUD 위치 (화면 좌하단 기준)",
-                    ACCENT,
-                ))
+                .child(section_label("move", "HUD 위치 (화면 좌하단 기준)", ACCENT))
                 .child(rows::position(buff_hud::ID, cx))
                 .child(
                     div()

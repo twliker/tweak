@@ -15,16 +15,17 @@ type Cx<'a> = Context<'a, DiscordAlarmView>;
 
 const ACCENT: u32 = tw::CYAN_400;
 
+/// 기존 `.setting-card`: 안쪽 16, 칸 사이 12, 흰 3% 바탕, 흰 5% 테두리
 fn card() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(10.))
-        .p(px(14.))
+        .gap(px(12.))
+        .p(px(16.))
         .rounded(px(16.))
         .bg(alpha(tw::WHITE, 0.03))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::WHITE, 0.05))
 }
 
 fn label(name: &str, text: &'static str) -> Div {
@@ -99,9 +100,10 @@ fn header() -> WindowHeader {
 fn guide() -> Div {
     div()
         .flex()
+        // 기존 `.guide-banner`: 안쪽 16, 둥근 16
         .gap(px(8.))
-        .p(px(12.))
-        .rounded(px(14.))
+        .p(px(16.))
+        .rounded(px(16.))
         .bg(alpha(ACCENT, 0.06))
         .border_1()
         .border_color(alpha(ACCENT, 0.15))

@@ -18,16 +18,17 @@ use crate::window_frame::{CloseLook, WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, WordAlarmView>;
 
+/// 기존 `.setting-card`: 안쪽 16, 칸 사이 12, 흰 3% 바탕, 흰 5% 테두리
 fn card() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(10.))
-        .p(px(14.))
+        .gap(px(12.))
+        .p(px(16.))
         .rounded(px(16.))
         .bg(alpha(tw::WHITE, 0.03))
         .border_1()
-        .border_color(alpha(tw::WHITE, 0.06))
+        .border_color(alpha(tw::WHITE, 0.05))
 }
 
 fn label(name: &str, text: &'static str) -> Div {
@@ -63,9 +64,10 @@ fn guide() -> Div {
     div()
         .flex()
         .flex_col()
+        // 기존 `.guide-banner`: 안쪽 16, 칸 사이 8, 둥근 16
         .gap(px(8.))
-        .p(px(12.))
-        .rounded(px(14.))
+        .p(px(16.))
+        .rounded(px(16.))
         .bg(alpha(tw::INDIGO_400, 0.06))
         .border_1()
         .border_color(alpha(tw::INDIGO_400, 0.15))
@@ -110,6 +112,8 @@ fn guide() -> Div {
         .child(
             div()
                 .id("guide-settings")
+                // 기존 `mt-2`
+                .mt(px(8.))
                 .flex()
                 .items_center()
                 .justify_center()

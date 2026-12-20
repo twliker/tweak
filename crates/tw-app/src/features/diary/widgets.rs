@@ -84,7 +84,8 @@ fn scope_bar(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyElement
     } else {
         "조회 범위와 새 수동 기록의 저장 대상은 별도로 선택합니다."
     };
-    let mut select = Select::new("scope-select").width(220.);
+    // 기존 `.diary-profile-bar select.ui-input`: 너비 340, 높이 42
+    let mut select = Select::new("scope-select").width(340.).height(42.);
     for (i, (scope, label)) in options.into_iter().enumerate() {
         let chosen = view.scope == scope;
         select = select.option(
@@ -97,44 +98,39 @@ fn scope_bar(view: &DiaryView, cx: &mut Context<DiaryView>) -> Option<AnyElement
             }),
         );
     }
+    // 기존 `.diary-profile-bar`: 안쪽 12·20, 칸 사이 12, 설명이 남는 너비를 차지해 정리 단추는 오른쪽 끝
     Some(
         div()
             .flex()
             .flex_wrap()
             .items_center()
-            .gap(px(6.))
+            .gap(px(12.))
             .px(px(20.))
-            .py(px(8.))
+            .py(px(12.))
             .border_b_1()
-            .border_color(alpha(tw::SLATE_800, 1.0))
+            .border_color(alpha(tw::WHITE, 0.08))
+            .bg(alpha(tw::WHITE, 0.03))
             .child(
                 div()
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(tw::SLATE_400))
-                    .child("조회 범위"),
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .text_size(px(14.))
+                    .text_color(rgb(tw::SLATE_300))
+                    .child("조회 범위")
+                    .child(select),
             )
-            .child(select)
             .child(
                 div()
+                    .flex_1()
+                    .min_w(px(180.))
                     .text_size(px(12.))
-                    .text_color(rgb(tw::SLATE_500))
+                    .line_height(relative(1.65))
+                    .text_color(rgb(tw::SLATE_300))
                     .child(note),
             )
             .child(
-                div()
-                    .id("archives-open")
-                    .px(px(10.))
-                    .py(px(4.))
-                    .rounded(px(8.))
-                    .border_1()
-                    .border_color(alpha(tw::SLATE_700, 0.6))
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(tw::SLATE_400))
-                    .cursor_pointer()
-                    .hover(|s| s.bg(alpha(tw::SLATE_800, 0.8)))
-                    .child("이전 프로필 정리")
+                crate::widgets::ui_button("archives-open", "이전 프로필 정리")
                     .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.open_archives(cx)))
                     .test_support(),
