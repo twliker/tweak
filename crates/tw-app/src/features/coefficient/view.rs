@@ -1096,12 +1096,17 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
                 .line_height(relative(1.))
                 .child(
                     div()
+                        .id(sid("guide-name", i))
                         .max_w(px(170.))
                         .truncate()
+                        // 잘라 내는 칸이라 줄 높이가 글자보다 낮으면 글자 아래가 잘린다(브라우저는 넘쳐 그린다).
+                        // 줄은 12px 그대로 두고 이 칸만 글자 높이를 준다.
+                        .line_height(relative(1.4))
                         .text_size(px(11.5))
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::SLATE_200))
-                        .child(g.name),
+                        .child(g.name)
+                        .test_support(),
                 )
                 .child(
                     div()

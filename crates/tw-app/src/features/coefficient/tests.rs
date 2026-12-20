@@ -449,3 +449,24 @@ fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
         assert_eq!(crate::widgets::number_keys::range_of(&v.search, cx), None);
     });
 }
+
+/// 콘텐츠 가이드 이름은 잘라 내는 칸이라, 줄 높이가 글자보다 낮으면 글자 아래가 잘린다.
+#[gpui_kit::test]
+fn guide_name_box_is_tall_enough_for_its_glyphs(cx: &mut TestAppContext) {
+    setup(cx, &[]);
+    let (handle, _view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        let row = window.find("guide-0").bounds();
+        let name = window.find("guide-name-0").bounds();
+        // 11.5px 글자: 한글은 위아래로 글자 크기보다 높게 그려진다
+        assert!(
+            f32::from(name.size.height) >= 11.5 * 1.35,
+            "이름 칸 높이 {}",
+            f32::from(name.size.height)
+        );
+        // 카드 높이는 그대로: 여백 10 + 이름 줄 12 + 간격 6 + 계수 줄 12 + 4 + 막대 4 + 여백 10 + 테두리 2
+        assert_eq!(f32::from(row.size.height), 60.);
+    })
+    .unwrap();
+}
