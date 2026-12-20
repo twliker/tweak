@@ -16,7 +16,8 @@ fn rust_parser_matches_typescript_parser() {
     let mut parser = ChatParser::with_buff_triggers(
         fixture["startDate"].as_str().unwrap(),
         golden::buff_triggers(),
-    );
+    )
+    .with_original_tesis_rule();
 
     let cases = fixture["cases"].as_array().unwrap();
     let mut failures = Vec::new();

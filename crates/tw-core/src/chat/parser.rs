@@ -142,10 +142,17 @@ fn split_sender(message: &str) -> Option<(String, String)> {
     Some((c[1].trim().to_string(), c[2].trim().to_string()))
 }
 
+/// 테시스 코어 던전 보스 등장 안내. 이 줄 뒤의 던전 클리어만 코어 던전으로 센다.
+const TESIS_BOSS_NOTICE: &str = "보스 몬스터를 퇴치하세요.";
+
 /// 채팅 로그 파서. 날짜 헤더로 현재 날짜를 기억한다.
 pub struct ChatParser {
     current_date: String,
     buffs: BuffTriggers,
+    /// 테시스 코어 던전 보스 안내를 본 뒤 아직 클리어 줄을 만나지 않았는지 (TWeak 추가 판정)
+    tesis_boss_seen: bool,
+    /// 기존 앱처럼 보스 안내 없이도 클리어를 센다 (기존 앱 결과와 비교하는 시험용)
+    original_tesis_rule: bool,
 }
 
 impl ChatParser {
@@ -159,7 +166,15 @@ impl ChatParser {
         Self {
             current_date: today.into(),
             buffs,
+            tesis_boss_seen: false,
+            original_tesis_rule: false,
         }
+    }
+
+    /// 기존 앱 판정: 테시스 코어 던전 클리어를 보스 안내 없이도 센다 (기존 앱 결과와 비교하는 시험용).
+    pub fn with_original_tesis_rule(mut self) -> Self {
+        self.original_tesis_rule = true;
+        self
     }
 
     pub fn current_date(&self) -> &str {
@@ -219,7 +234,22 @@ impl ChatParser {
         }
 
         // 5. 콘텐츠 규칙
-        if content_rules(&ctx, &mut |e| emit(ChatEventKind::Content(e))) == Flow::Stop {
+        // "던전을 클리어 하였습니다"는 다른 던전에서도 나온다. 보스 안내를 본 뒤의 클리어만 테시스 코어 던전으로 센다.
+        let mut boss_seen = self.tesis_boss_seen;
+        if !is_player_chat_line(raw) && msg.contains(TESIS_BOSS_NOTICE) {
+            boss_seen = true;
+        }
+        let flow = content_rules(&ctx, &mut |e| {
+            if e.name == "TESIS_CORE_CLEAR" {
+                if !boss_seen && !self.original_tesis_rule {
+                    return;
+                }
+                boss_seen = false;
+            }
+            emit(ChatEventKind::Content(e))
+        });
+        self.tesis_boss_seen = boss_seen;
+        if flow == Flow::Stop {
             return out;
         }
 
@@ -426,6 +456,24 @@ mod tests {
         assert!(crate::homework_events::is_homework_event(
             "JOY_AFTERIMAGE_CLEAR"
         ));
+    }
+
+    #[test]
+    fn tesis_clear_needs_boss_notice_first() {
+        let mut p = ChatParser::new("2026-11-29");
+        let clear = "던전을 클리어 하였습니다. 곧 마을로 돌아가게 됩니다.";
+        // 보스 안내 없이 나온 클리어는 다른 던전이다.
+        assert!(content_names(&p.parse_line(&line("#ffff00", clear))).is_empty());
+        // 다른 사람이 채팅으로 친 안내는 세지 않는다.
+        p.parse_line(&line("#ffffff", "누구 : 보스 몬스터를 퇴치하세요."));
+        assert!(content_names(&p.parse_line(&line("#ffff00", clear))).is_empty());
+        p.parse_line(&line("#ffff00", "보스 몬스터를 퇴치하세요."));
+        assert_eq!(
+            content_names(&p.parse_line(&line("#ffff00", clear))),
+            vec!["TESIS_CORE_CLEAR"]
+        );
+        // 안내 한 번에 클리어 한 번만 센다.
+        assert!(content_names(&p.parse_line(&line("#ffff00", clear))).is_empty());
     }
 
     #[test]
