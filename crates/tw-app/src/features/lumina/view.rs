@@ -134,7 +134,9 @@ fn head_button(id: &'static str, label: &'static str, lead: Option<&'static str>
 
 /// 기존 머리: 샘플 1·샘플 2·초기화, 가는 칸막이, 최소화 (붙여넣기·파일 선택은 머리에 없다)
 fn header(cx: &mut Cx) -> WindowHeader {
+    // 기존 `header.h-12`: 높이 48
     window_header("compass", tw::SKY_500, tw::SKY_400, "루미나의 회랑 길잡이")
+        .height(48.)
         .close_look(CloseLook::Compact)
         .badge(header_badge(
             "auto-badge",

@@ -671,8 +671,8 @@ fn tab_button(
         .id(("tab", index))
         .flex_none()
         .px(px(pad))
-        .pt(px(8.))
-        .pb(px(6.))
+        // 기존 `padding: 8px …` 위아래 같음
+        .py(px(8.))
         .border_b_2()
         .border_color(if active {
             rgb(0x34d399)
@@ -816,10 +816,17 @@ impl Render for ChatOverlayView {
             .gap(px(2.))
             .when(rows.is_empty(), |el| {
                 el.child(
+                    // 기존 `.chat-empty-state`: 가운데, 안쪽 24, #94a3b8
                     div()
                         .id("chat-empty")
+                        .flex_1()
+                        .h_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .p(px(24.))
                         .text_size(px(12.))
-                        .text_color(rgb(0x64748b))
+                        .text_color(rgb(0x94a3b8))
                         .child(if view.search.is_some() {
                             "일치하는 채팅 내역이 없습니다."
                         } else {
