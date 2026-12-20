@@ -52,6 +52,8 @@ pub enum MenuAction {
     ToggleDiary,
     ToggleProfiles,
     ToggleStopwatch,
+    /// TWeak 추가
+    ToggleDungeonRecords,
     TogglePinnedNote,
     ToggleAlarmHistory,
     ToggleBossSettings,
@@ -65,7 +67,7 @@ pub enum MenuAction {
 }
 
 impl MenuAction {
-    pub const ALL: [MenuAction; 40] = [
+    pub const ALL: [MenuAction; 41] = [
         MenuAction::OpenGallery,
         MenuAction::ToggleTrade,
         MenuAction::ToggleShoutHistory,
@@ -96,6 +98,7 @@ impl MenuAction {
         MenuAction::ToggleDiary,
         MenuAction::ToggleProfiles,
         MenuAction::ToggleStopwatch,
+        MenuAction::ToggleDungeonRecords,
         MenuAction::TogglePinnedNote,
         MenuAction::ToggleAlarmHistory,
         MenuAction::ToggleBossSettings,
@@ -141,6 +144,7 @@ impl MenuAction {
             MenuAction::ToggleDiary => "toggleDiary",
             MenuAction::ToggleProfiles => "toggleProfiles",
             MenuAction::ToggleStopwatch => "toggleStopwatch",
+            MenuAction::ToggleDungeonRecords => "toggleDungeonRecords",
             MenuAction::TogglePinnedNote => "togglePinnedNote",
             MenuAction::ToggleAlarmHistory => "toggleAlarmHistory",
             MenuAction::ToggleBossSettings => "toggleBossSettings",
@@ -253,7 +257,15 @@ pub const CATEGORIES: [Category; 8] = [
     },
 ];
 
-pub const MENUS: [Menu; 40] = [
+/// 기존 앱에 없는 TWeak 메뉴 (기존 앱 대조 시험에서 뺀다)
+pub const TWEAK_ONLY_MENUS: [&str; 1] = ["dungeon-records-btn"];
+
+/// 기존 앱에 있던 메뉴만 (차례 그대로)
+pub fn original_menus() -> impl Iterator<Item = &'static Menu> {
+    MENUS.iter().filter(|m| !TWEAK_ONLY_MENUS.contains(&m.id))
+}
+
+pub const MENUS: [Menu; 41] = [
     Menu {
         id: "gallery-btn",
         label: "갤러리 모니터",
@@ -598,6 +610,19 @@ pub const MENUS: [Menu; 40] = [
         color: "indigo-400",
         category: Some("records"),
         action: MenuAction::ToggleStopwatch,
+        image: None,
+        one_depth: false,
+        system: false,
+    },
+    // TWeak 추가: 던전 클리어 시간 기록
+    Menu {
+        id: "dungeon-records-btn",
+        label: "던전 클리어 기록",
+        icon: "swords",
+        tooltip: "던전별 최고·평균·최근 클리어 시간",
+        color: "rose-400",
+        category: Some("records"),
+        action: MenuAction::ToggleDungeonRecords,
         image: None,
         one_depth: false,
         system: false,

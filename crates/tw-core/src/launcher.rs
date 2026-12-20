@@ -12,7 +12,9 @@
 //! - 트레이: 분류를 트레이 순서로 하위 메뉴로(숙제는 바로), 구분선, 숨기지 않은 시스템 메뉴(홈 페이지 제외),
 //!   구분선, 전체 창 숨기기·환경 설정·앱 종료.
 
-pub use crate::launcher_catalog::{CATEGORIES, Category, MENUS, Menu, MenuAction};
+pub use crate::launcher_catalog::{
+    CATEGORIES, Category, MENUS, Menu, MenuAction, TWEAK_ONLY_MENUS, original_menus,
+};
 
 /// 구버전 설정(`visibleMenuIds`) 때 알던 메뉴
 pub const OLD_KNOWN_MENU_IDS: [&str; 11] = [

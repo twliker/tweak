@@ -1,7 +1,10 @@
 //! 실행 메뉴 표와 트레이 배치를 기존 앱 결과와 비교한다 (`tools/golden/gen-launcher-golden.js`).
 
 use serde_json::Value;
-use tw_core::launcher::{CATEGORIES, MENUS, TrayEntry, resolve_hidden_menu_ids, tray_layout};
+use tw_core::launcher::{
+    CATEGORIES, Menu, TWEAK_ONLY_MENUS, TrayEntry, original_menus, resolve_hidden_menu_ids,
+    tray_layout,
+};
 
 fn golden() -> Value {
     let text = std::fs::read_to_string(concat!(
@@ -25,8 +28,10 @@ fn strings(v: Option<&Value>) -> Option<Vec<String>> {
 fn catalog_matches_original() {
     let g = golden();
     let menus = g["menus"].as_array().unwrap();
-    assert_eq!(menus.len(), MENUS.len());
-    for (j, m) in menus.iter().zip(MENUS.iter()) {
+    // TWeak 추가 메뉴(`TWEAK_ONLY_MENUS`)는 기존 앱에 없어 빼고 견준다.
+    let mine: Vec<&Menu> = original_menus().collect();
+    assert_eq!(menus.len(), mine.len());
+    for (j, m) in menus.iter().zip(mine) {
         assert_eq!(s(j, "id").as_deref(), Some(m.id));
         assert_eq!(s(j, "label").as_deref(), Some(m.label));
         assert_eq!(s(j, "icon").as_deref(), Some(m.icon));
@@ -79,6 +84,9 @@ fn hidden_menus_and_tray_match_original() {
         let visible = strings(c["config"].get("visibleMenuIds"));
         let resolved = resolve_hidden_menu_ids(hidden.as_deref(), visible.as_deref());
         assert_eq!(Some(resolved.clone()), strings(c.get("hidden")), "경우 {i}");
-        assert_eq!(outline(&tray_layout(&resolved)), c["tray"], "경우 {i}");
+        // TWeak 추가 메뉴를 숨긴 트레이가 기존 앱 트레이와 같다.
+        let mut original = resolved.clone();
+        original.extend(TWEAK_ONLY_MENUS.iter().map(|id| id.to_string()));
+        assert_eq!(outline(&tray_layout(&original)), c["tray"], "경우 {i}");
     }
 }

@@ -250,6 +250,7 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleBossSettings => Target::Feature(features::field_boss::ID),
         MenuAction::ToggleAlarmHistory => Target::Feature(features::alarm_history::ID),
         MenuAction::ToggleStopwatch => Target::Feature(features::stopwatch::ID),
+        MenuAction::ToggleDungeonRecords => Target::Feature(features::dungeon_records::ID),
         MenuAction::TogglePinnedNote => Target::Feature(features::pinned_note::ID),
         MenuAction::ToggleAbbreviation => Target::Feature(features::abbreviation::ID),
         MenuAction::GoHome => Target::Command(Command::BrowserHome),
@@ -416,6 +417,10 @@ mod tests {
             };
             let name = command.analytics_name().expect("메뉴는 이름을 남긴다");
             let name = tw_core::analytics::normalize_event_name(&name);
+            // TWeak 추가 메뉴는 기존 이름이 없다.
+            if tw_core::launcher::TWEAK_ONLY_MENUS.contains(&menu.id) {
+                continue;
+            }
             assert!(OLD.contains(&name.as_str()), "{} → {name}", menu.id);
         }
     }
@@ -517,6 +522,7 @@ mod tests {
                 "contents-checker-btn",
                 "diary-btn",
                 "stopwatch-btn",
+                "dungeon-records-btn",
                 "pinned-note-btn",
                 "boss-btn",
                 "buff-timer-btn",

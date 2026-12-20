@@ -5,6 +5,7 @@
 //! - 판이 끝나면 기록을 저장소(`app_meta`의 [`RECORDS_KEY`])에 더하고, 이번 판·지난 판·최고·최근 평균·구간을
 //!   토스트와 알람 이력으로 알린다.
 //! - 이 PC 설정 [`ENABLED_KEY`]로 끈다(기본 켬). 끄면 재지도, 남기지도 않는다.
+//! - 기록 창([`crate::features::dungeon_records`])은 [`load`]·[`remove`]·[`revision`]·[`running`]으로 읽고 지운다.
 
 use gpui_kit::App;
 use serde_json::Value;
@@ -23,7 +24,8 @@ pub const RECORDS_KEY: &str = "dungeon-timer:records";
 struct Timer(Tracker);
 impl gpui_kit::Global for Timer {}
 
-fn enabled(cx: &App) -> bool {
+/// 기록 재기를 켰는지 (이 PC 설정, 기본 켬)
+pub fn enabled(cx: &App) -> bool {
     DeviceSettings::values(cx)
         .get(ENABLED_KEY)
         .and_then(Value::as_bool)
@@ -42,30 +44,63 @@ pub fn feed(marks: &[String], at_ms: i64, cx: &mut App) {
     }
 }
 
-fn finish(finished: &Finished, cx: &mut App) {
-    let record = Record {
-        dungeon: finished.dungeon.to_string(),
-        ended_ms: finished.ended_ms,
-        duration_ms: finished.duration_ms,
-    };
-    let records = crate::recording::with_engine(cx, |e| {
-        let mut records = e
-            .store
+/// 저장소의 기록. 엔진이 없으면(테스트) 메모리에 둔 기록.
+pub fn load(cx: &mut App) -> Vec<Record> {
+    crate::recording::with_engine(cx, |e| {
+        e.store
             .app_meta(RECORDS_KEY)
             .ok()
             .flatten()
             .map(|t| records_from_json(&t))
-            .unwrap_or_default();
-        push_record(&mut records, record.clone());
-        if let Err(err) = e
-            .store
-            .set_app_meta(RECORDS_KEY, &records_to_json(&records))
-        {
+            .unwrap_or_default()
+    })
+    .unwrap_or_else(|| cx.default_global::<Memory>().0.clone())
+}
+
+/// 기록을 저장하고 기록 창이 다시 읽게 번호를 올린다.
+pub fn save(records: &[Record], cx: &mut App) {
+    let saved = crate::recording::with_engine(cx, |e| {
+        if let Err(err) = e.store.set_app_meta(RECORDS_KEY, &records_to_json(records)) {
             eprintln!("[던전 시간] 기록을 저장하지 못했습니다: {err}");
         }
-        records
-    })
-    .unwrap_or_else(|| vec![record.clone()]);
+    });
+    if saved.is_none() {
+        cx.default_global::<Memory>().0 = records.to_vec();
+    }
+    cx.default_global::<Revision>().0 += 1;
+}
+
+/// 기록을 하나 지운다 (기록 창의 지우기).
+pub fn remove(dungeon: &str, ended_ms: i64, cx: &mut App) {
+    let mut records = load(cx);
+    if tw_core::dungeon_timer::remove_record(&mut records, dungeon, ended_ms) {
+        save(&records, cx);
+    }
+}
+
+/// 기록이 바뀐 번호 (기록 창이 보고 다시 읽는다)
+pub fn revision(cx: &mut App) -> u64 {
+    cx.default_global::<Revision>().0
+}
+
+/// 재는 중인 던전 열쇠와 시작 시각 (로그 시각, ms)
+pub fn running(cx: &mut App) -> Option<(&'static str, i64)> {
+    cx.default_global::<Timer>().0.running()
+}
+
+#[derive(Default)]
+struct Memory(Vec<Record>);
+impl gpui_kit::Global for Memory {}
+
+#[derive(Default)]
+struct Revision(u64);
+impl gpui_kit::Global for Revision {}
+
+fn finish(finished: &Finished, cx: &mut App) {
+    let record = Record::from_finished(finished);
+    let mut records = load(cx);
+    push_record(&mut records, record.clone());
+    save(&records, cx);
     let (title, body) = notice(finished, &summary(&records, finished.dungeon, &record));
     crate::recording::add_alarm_log("custom", &title, &body, cx);
     crate::alert_toast::show(

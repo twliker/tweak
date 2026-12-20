@@ -356,6 +356,32 @@ pub struct Record {
     pub dungeon: String,
     pub ended_ms: i64,
     pub duration_ms: i64,
+    /// (구간 이름, 구간 시간). 구간이 없는 던전은 비어 있다.
+    pub splits: Vec<(String, i64)>,
+}
+
+impl Record {
+    pub fn from_finished(f: &Finished) -> Self {
+        Self {
+            dungeon: f.dungeon.to_string(),
+            ended_ms: f.ended_ms,
+            duration_ms: f.duration_ms,
+            splits: f
+                .splits
+                .iter()
+                .map(|(l, ms)| (l.to_string(), *ms))
+                .collect(),
+        }
+    }
+
+    /// `1보스 3:10 / 2보스 4:00` (구간이 없으면 빈 글)
+    pub fn splits_text(&self) -> String {
+        self.splits
+            .iter()
+            .map(|(l, ms)| format!("{l} {}", duration_text(*ms)))
+            .collect::<Vec<_>>()
+            .join(" / ")
+    }
 }
 
 /// 저장 글 (JSON 배열)
@@ -363,7 +389,14 @@ pub fn records_to_json(records: &[Record]) -> String {
     serde_json::Value::Array(
         records
             .iter()
-            .map(|r| serde_json::json!({"dungeon": r.dungeon, "endedMs": r.ended_ms, "durationMs": r.duration_ms}))
+            .map(|r| {
+                serde_json::json!({
+                    "dungeon": r.dungeon,
+                    "endedMs": r.ended_ms,
+                    "durationMs": r.duration_ms,
+                    "splits": r.splits.iter().map(|(l, ms)| serde_json::json!([l, ms])).collect::<Vec<_>>(),
+                })
+            })
             .collect(),
     )
     .to_string()
@@ -380,6 +413,17 @@ pub fn records_from_json(text: &str) -> Vec<Record> {
                 dungeon: v.get("dungeon")?.as_str()?.to_string(),
                 ended_ms: v.get("endedMs")?.as_i64()?,
                 duration_ms: v.get("durationMs")?.as_i64()?,
+                splits: v
+                    .get("splits")
+                    .and_then(|s| s.as_array())
+                    .map(|list| {
+                        list.iter()
+                            .filter_map(|p| {
+                                Some((p.get(0)?.as_str()?.to_string(), p.get(1)?.as_i64()?))
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default(),
             })
         })
         .collect()
@@ -401,6 +445,65 @@ pub fn push_record(records: &mut Vec<Record>, record: Record) {
         i += 1;
         keep[i - 1]
     });
+}
+
+/// 기록을 하나 지운다 (같은 던전·끝난 때). 지웠으면 true.
+pub fn remove_record(records: &mut Vec<Record>, dungeon: &str, ended_ms: i64) -> bool {
+    let before = records.len();
+    records.retain(|r| !(r.dungeon == dungeon && r.ended_ms == ended_ms));
+    records.len() != before
+}
+
+/// 기록 창의 던전 한 칸
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DungeonStats {
+    pub dungeon: &'static str,
+    pub count: usize,
+    pub best_ms: i64,
+    pub last_ms: i64,
+    pub last_ended_ms: i64,
+    /// `now_ms` 기준 [`RECENT_DAYS`]일 평균과 판 수 (그 사이 판이 없으면 `None`)
+    pub recent: Option<(i64, usize)>,
+}
+
+/// 기록이 있는 던전들의 요약 (던전 차례대로). 모르는 던전 열쇠는 뺀다.
+pub fn stats(records: &[Record], now_ms: i64) -> Vec<DungeonStats> {
+    let since = now_ms - RECENT_DAYS * 24 * 60 * 60 * 1000;
+    DUNGEONS
+        .iter()
+        .filter_map(|(key, ..)| {
+            let mine: Vec<&Record> = records.iter().filter(|r| r.dungeon == *key).collect();
+            let last = mine.iter().max_by_key(|r| r.ended_ms)?;
+            let recent: Vec<i64> = mine
+                .iter()
+                .filter(|r| r.ended_ms > since)
+                .map(|r| r.duration_ms)
+                .collect();
+            Some(DungeonStats {
+                dungeon: key,
+                count: mine.len(),
+                best_ms: mine.iter().map(|r| r.duration_ms).min()?,
+                last_ms: last.duration_ms,
+                last_ended_ms: last.ended_ms,
+                recent: (!recent.is_empty()).then(|| {
+                    (
+                        recent.iter().sum::<i64>() / recent.len() as i64,
+                        recent.len(),
+                    )
+                }),
+            })
+        })
+        .collect()
+}
+
+/// 기록 목록 (새것부터, `dungeon`이 있으면 그 던전만)
+pub fn history<'a>(records: &'a [Record], dungeon: Option<&str>) -> Vec<&'a Record> {
+    let mut out: Vec<&Record> = records
+        .iter()
+        .filter(|r| dungeon.is_none_or(|d| r.dungeon == d))
+        .collect();
+    out.sort_by_key(|r| std::cmp::Reverse(r.ended_ms));
+    out
 }
 
 /// 끝난 판의 비교 요약
@@ -501,6 +604,47 @@ mod tests {
 
     fn feed(t: &mut Tracker, line: &str, at: i64) -> Option<Finished> {
         t.feed(&marks(line), at)
+    }
+
+    #[test]
+    fn stats_history_and_removal_for_the_records_window() {
+        let day = 24 * 60 * MIN;
+        let rec = |dungeon: &str, ended_ms, duration_ms| Record {
+            dungeon: dungeon.into(),
+            ended_ms,
+            duration_ms,
+            splits: Vec::new(),
+        };
+        let mut records = vec![
+            rec("shinjo", 0, 20 * MIN),
+            rec("apetiria", day, 12 * MIN),
+            rec("apetiria", 9 * day, 10 * MIN),
+            rec("apetiria", 10 * day, 14 * MIN),
+            rec("모름", 10 * day, MIN),
+        ];
+        let s = stats(&records, 10 * day);
+        assert_eq!(
+            s.iter().map(|d| d.dungeon).collect::<Vec<_>>(),
+            ["apetiria", "shinjo"]
+        );
+        assert_eq!(
+            s[0],
+            DungeonStats {
+                dungeon: "apetiria",
+                count: 3,
+                best_ms: 10 * MIN,
+                last_ms: 14 * MIN,
+                last_ended_ms: 10 * day,
+                recent: Some((12 * MIN, 2)),
+            }
+        );
+        assert_eq!(s[1].recent, None, "7일 안에 판이 없으면 평균이 없다");
+        let all = history(&records, None);
+        assert_eq!(all[0].ended_ms, 10 * day);
+        assert_eq!(history(&records, Some("shinjo")).len(), 1);
+        assert!(remove_record(&mut records, "apetiria", 10 * day));
+        assert!(!remove_record(&mut records, "apetiria", 10 * day));
+        assert_eq!(stats(&records, 10 * day)[0].last_ms, 10 * MIN);
     }
 
     #[test]
@@ -634,6 +778,7 @@ mod tests {
             dungeon: "apetiria".into(),
             ended_ms,
             duration_ms,
+            splits: Vec::new(),
         };
         push_record(&mut records, rec(0, 10 * MIN));
         push_record(&mut records, rec(8 * day, 14 * MIN));
@@ -664,6 +809,22 @@ mod tests {
         );
         assert_eq!(duration_text(3_725_000), "1:02:05");
         assert_eq!(records_from_json(&records_to_json(&records)), records);
+        let with_splits = Record::from_finished(&Finished {
+            dungeon: "shinjo",
+            ended_ms: 5,
+            duration_ms: 70_000,
+            splits: vec![("1보스", 30_000), ("2보스", 40_000)],
+        });
+        assert_eq!(with_splits.splits_text(), "1보스 0:30 / 2보스 0:40");
+        assert_eq!(
+            records_from_json(&records_to_json(std::slice::from_ref(&with_splits))),
+            std::slice::from_ref(&with_splits)
+        );
+        // 구간 없이 남긴 예전 기록도 읽는다
+        assert_eq!(
+            records_from_json(r#"[{"dungeon":"joy","endedMs":1,"durationMs":2}]"#)[0].splits,
+            []
+        );
         assert!(records_from_json("깨짐").is_empty());
 
         for i in 0..(KEEP_PER_DUNGEON as i64 + 5) {
