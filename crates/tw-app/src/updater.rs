@@ -635,6 +635,7 @@ pub fn fetch_installer(
         .filter(|n| n.to_string_lossy() == installer.name)
         .ok_or("설치 파일 이름이 올바르지 않습니다.")?;
     fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    remove_old_installers(dir);
     let dest = dir.join(name);
     let part = dir.join(format!("{}.part", installer.name));
     let result = (|| -> Result<(), String> {
@@ -703,6 +704,23 @@ pub fn fetch_installer(
         Err(e) => {
             let _ = fs::remove_file(&part);
             Err(e)
+        }
+    }
+}
+
+/// 지난번에 받아 둔 설치 파일(`.exe`, 받다 만 `.part`)을 지운다. 업데이트 폴더는 TWeak만 쓰므로
+/// 판마다 25MB쯤 되는 파일이 쌓이지 않게 새로 받기 전에 비운다. 지우지 못한 파일(실행 중 등)은 그대로 둔다.
+fn remove_old_installers(dir: &Path) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let old = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("exe") || e.eq_ignore_ascii_case("part"));
+        if old && path.is_file() {
+            let _ = fs::remove_file(&path);
         }
     }
 }
@@ -1460,6 +1478,16 @@ pub(crate) mod tests {
     fn auto_update_locks_downloads_and_installs_on_startup(cx: &mut TestAppContext) {
         let c = setup_all(cx, "auto", true, Ok(FEED.into()), false);
         c.web.reply(FEED, 200, &releases("고침", Some(sha(BYTES))));
+        // 지난번에 받아 둔 설치 파일·받다 만 파일은 새로 받을 때 지우고, 다른 파일은 둔다.
+        let updates = c.host.download_dir();
+        fs::create_dir_all(&updates).unwrap();
+        for old in [
+            "TWeak-Setup-0.9.0.exe",
+            "TWeak-Setup-0.9.5.exe.part",
+            "keep.txt",
+        ] {
+            fs::write(updates.join(old), b"old").unwrap();
+        }
         let entered = start_counting(cx);
         assert_eq!(splash(cx), Some(SplashStatus::Checking { store: false }));
         assert!(cx.update(|cx| crate::update_window::is_open(cx)));
@@ -1470,6 +1498,18 @@ pub(crate) mod tests {
         };
         assert_eq!(offer.release.version, "1.0.1");
         assert_eq!(fs::read(&path).unwrap(), BYTES);
+        let mut left: Vec<String> = fs::read_dir(&updates)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            [
+                path.file_name().unwrap().to_string_lossy().into_owned(),
+                "keep.txt".into()
+            ]
+        );
         assert!(locked(cx));
         assert_eq!(splash(cx), Some(SplashStatus::Ready));
         assert_eq!(entered.get(), 0);
