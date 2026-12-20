@@ -664,11 +664,14 @@ fn left_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
         .border_r_1()
         .border_color(alpha(tw::WHITE, 0.08))
         .child(
+            // 기존 `.catalog-head`: 안쪽 16·18·13, 줄 사이 `mt-3`
             div()
-                .p(px(14.))
+                .pt(px(16.))
+                .px(px(18.))
+                .pb(px(13.))
                 .flex()
                 .flex_col()
-                .gap(px(10.))
+                .gap(px(12.))
                 .child(
                     div()
                         .flex()
@@ -693,13 +696,12 @@ fn left_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                                 .test_support(),
                         ),
                 )
+                // 기존 검색 칸: 높이 46(`py-3 text-sm`), 둥근 12, 검정 40%, 안쪽 왼쪽 돋보기 20
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .child(icon("search", 14., tw::SLATE_500))
-                        .child(div().flex_1().child(Input::new(&view.search).no_menu().focus_accent(&view.search, alpha(tw::AMBER_500, 0.5), cx))),
+                    crate::widgets::dark_input(&view.search, 46.)
+                        .text_size(px(14.))
+                        .prefix(icon("search", 20., tw::SLATE_500))
+                        .focus_accent(&view.search, alpha(tw::AMBER_500, 0.5), cx),
                 )
                 .child(
                     div()
@@ -743,11 +745,11 @@ fn left_pane(view: &BuffBookView, narrow: bool, cx: &mut Cx) -> Div {
                 .min_h_0()
                 .overflow_y_scroll()
                 .scrollbar_y(Tone::WHITE_6)
-                .px(px(14.))
-                .pb(px(14.))
+                // 기존 `p-4 gap-2`
+                .p(px(16.))
                 .flex()
                 .flex_col()
-                .gap(px(6.))
+                .gap(px(8.))
                 .children(cards)
                 .children(empty),
         )

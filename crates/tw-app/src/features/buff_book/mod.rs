@@ -180,7 +180,9 @@ impl BuffBookView {
             };
             Book::open(st::load_buffs(BUFFS_JSON), &mut store)
         };
-        search.update(cx, |s, cx| s.focus(window, cx));
+        // 기존처럼 검색 칸에 초점을 주지 않는다(초점 테두리 없음). Esc는 창 초점으로 받는다.
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
         let mut view = Self {
             profile: RecordingModel::global(cx).read(cx).active.clone(),
             tools,
@@ -188,7 +190,7 @@ impl BuffBookView {
             search,
             name,
             modal: None,
-            focus: cx.focus_handle(),
+            focus,
             _observe: observe,
             _subscriptions: subscriptions,
         };

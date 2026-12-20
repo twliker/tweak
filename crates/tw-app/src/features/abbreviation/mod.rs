@@ -83,15 +83,16 @@ impl AbbreviationView {
                     }
                 }),
             ];
-        // 창을 열면 바로 검색할 수 있게 한다 (Esc도 여기서 받는다).
-        search.update(cx, |s, cx| s.focus(window, cx));
+        // 기존처럼 검색 칸에 초점을 주지 않는다(초점 테두리 없음). Esc는 창 초점으로 받는다.
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
         Self {
             terms: tw_store::abbreviations::load(DICTIONARY_JSON),
             category: ALL,
             query: String::new(),
             search,
             message: None,
-            focus: cx.focus_handle(),
+            focus,
             _subscriptions: subscriptions,
         }
     }
