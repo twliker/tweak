@@ -36,6 +36,13 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 - 사용자 데이터(`%APPDATA%\TWeak`: 설정, 기록, 백업, AI 모델)는 남긴다. 기존 앱도 남겼다.
 - `Uninstall TWeak.exe /S`로 조용히 지울 수 있다.
 
+## 시험한 것 (2026-12-20, TWeak 0.0.1)
+
+- `/S /D=<시험 폴더>`: 5초에 설치, `assets` 590개와 실행 파일이 빌드와 같음, 바로가기 2개와 제거 항목(크기·조용한 제거 명령 포함)이 생김, TWeak을 켜지 않음.
+- TWeak을 켜 둔 채 `/S --updated`: 30초 기다린 뒤 끄고 설치, 설치 폴더의 TWeak을 다시 켬, 지운 바탕 화면 바로가기를 다시 만들지 않음, 종료 코드 0.
+- `Uninstall TWeak.exe /S`: 4초에 설치 폴더·바로가기·제거 항목·시작 때 실행 등록이 모두 지워짐, 데이터 폴더는 남음.
+- 직접 실행(창이 뜨는 설치)과 "켜져 있으면 다시 시도" 물음 창은 눈으로 확인하지 않았다.
+
 ## 아직 없는 것
 
 - 코드 서명: 서명하지 않은 설치 파일이라 처음 받으면 Windows SmartScreen이 경고할 수 있다(기존 앱도 서명하지 않았다).
