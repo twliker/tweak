@@ -136,6 +136,9 @@ re! {
     ETHOS = r"암호는\s+(.*)";
     LOKAGOS_EXCLUDE = r"(알파|브라보|찰리|델타)를 제외한 구역";
     LOKAGOS_TARGET = r"(알파|브라보|찰리|델타) 구역에";
+    ARCHITECT_LASER = r"^\s*설계자(?:의\s*잔재)?\s*:\s*그대들의\s*영혼까지\s*절단시켜주마";
+    ARCHITECT_MOVE = r"^\s*설계자(?:의\s*잔재)?\s*:\s*공간의\s*저편에\s*너의\s*죽음이\s*기다리고\s*있다";
+    GOETIA_FIRE = r"^\s*지팡이의\s*사제\s*,\s*고이티아\s*:\s*불경한\s*것들\s*,?\s*한\s*줌의\s*재로\s*만들어주마";
 }
 
 fn stone_count(raw: Option<regex::Match<'_>>) -> i64 {
@@ -475,6 +478,17 @@ pub fn content_rules(ctx: &LineContext<'_>, emit: &mut dyn FnMut(ContentEvent)) 
     }
     if msg.contains("몬스터가 남아있으면 다음 웨이브로 넘어가지 않습니다.") {
         ev("WAVE_MONSTER_WARNING", vec![]);
+    }
+    // 보스 패턴 대사 (TWeak 추가): 말한 이가 그 보스인 줄만 본다.
+    if msg.contains("설계자") {
+        if ARCHITECT_LASER.is_match(msg) {
+            ev("ARCHITECT_LASER_PATTERN", vec![]);
+        } else if ARCHITECT_MOVE.is_match(msg) {
+            ev("ARCHITECT_MOVE_PATTERN", vec![]);
+        }
+    }
+    if msg.contains("고이티아") && GOETIA_FIRE.is_match(msg) {
+        ev("GOETIA_PATTERN", vec![]);
     }
     if msg.contains("선봉대장, 로카고스") {
         let pattern = if msg.contains("제외한 구역에 마법 공격 지원 바란다!") {

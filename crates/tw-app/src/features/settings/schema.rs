@@ -131,6 +131,9 @@ pub fn preview_label(key: &str) -> (&'static str, bool) {
         "abyssApostleStartSound" => ("제2사도 반사 시작", false),
         "abyssApostleEndSound" => ("제2사도 반사 종료", false),
         "lokagosAlertSound" => ("로카고스 기믹 알림", false),
+        "architectLaserAlertSound" => ("설계자 레이저 패턴", false),
+        "architectMoveAlertSound" => ("설계자 자리 이동 패턴", false),
+        "goetiaAlertSound" => ("고이티아 화염 패턴", false),
         // 경험치 HUD·버프 타이머 창의 미리듣기와 같은 이름표
         "essenceAlertSound" => ("경험의 정수 버프 확인", false),
         "xpEfficiencyAlertSound" => ("경험치 감소 확인", false),
@@ -723,6 +726,67 @@ pub const FIELDS: &[Field] = &[
         super::game_alarms::GIMMICK_SECTION,
         "lokagosAlertVolume",
         "로카고스 알림 음량",
+    ),
+    // 보스 패턴 (TWeak 추가)
+    toggle(
+        super::game_alarms::GIMMICK_SECTION,
+        "architectLaserAlertEnabled",
+        Device,
+        true,
+        "설계자 레이저 패턴 알림",
+        "설계자가 레이저 대사를 외치면 화면 경고와 음성으로 알립니다.",
+    ),
+    sound(
+        super::game_alarms::GIMMICK_SECTION,
+        "architectLaserAlertSound",
+        tw_core::mechanic_alert::ARCHITECT_LASER_SOUND,
+        "architectLaserAlertVolume",
+        "설계자 레이저 알림음",
+    ),
+    volume(
+        super::game_alarms::GIMMICK_SECTION,
+        "architectLaserAlertVolume",
+        "설계자 레이저 알림 음량",
+    ),
+    toggle(
+        super::game_alarms::GIMMICK_SECTION,
+        "architectMoveAlertEnabled",
+        Device,
+        true,
+        "설계자 자리 이동 패턴 알림",
+        "설계자가 자리 이동 대사를 외치면 화면 경고와 음성으로 알립니다.",
+    ),
+    sound(
+        super::game_alarms::GIMMICK_SECTION,
+        "architectMoveAlertSound",
+        tw_core::mechanic_alert::ARCHITECT_MOVE_SOUND,
+        "architectMoveAlertVolume",
+        "설계자 자리 이동 알림음",
+    ),
+    volume(
+        super::game_alarms::GIMMICK_SECTION,
+        "architectMoveAlertVolume",
+        "설계자 자리 이동 알림 음량",
+    ),
+    toggle(
+        super::game_alarms::GIMMICK_SECTION,
+        "goetiaAlertEnabled",
+        Device,
+        true,
+        "아페티리아 고이티아 화염 패턴 알림",
+        "고이티아가 화염 공격 대사를 외치면 화면 경고와 음성으로 알립니다.",
+    ),
+    sound(
+        super::game_alarms::GIMMICK_SECTION,
+        "goetiaAlertSound",
+        tw_core::mechanic_alert::GOETIA_SOUND,
+        "goetiaAlertVolume",
+        "고이티아 알림음",
+    ),
+    volume(
+        super::game_alarms::GIMMICK_SECTION,
+        "goetiaAlertVolume",
+        "고이티아 알림 음량",
     ),
     // 채팅
     toggle(

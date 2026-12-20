@@ -11,6 +11,9 @@
 //! - 켜기·끄기는 프로필 설정(없으면 켬), 알림음·음량은 이 PC 설정이다. 알림음 `none`은 소리 없음.
 //! - 카드 표시 시간: 특별 몬스터·골고다·보물창고·도전과제·팔색조 5초, 경험의 정수 8초, 에토스 5초, 웨이브 4초,
 //!   로카고스 5초. 같은 종류가 다시 오면 처음부터 다시 보인다.
+//! - 보스 패턴(TWeak 추가): 설계자 레이저·자리 이동, 고이티아 화염. 보스 대사 줄로 알고, 3초 안에 다시 찍힌 같은 패턴은
+//!   한 번만 알린다(대사가 1초 간격으로 겹쳐 찍힌다). 카드 3초. 알림음 기본값은 패턴별 음성 파일이고, 파일이 없으면
+//!   기본 알림음이 울린다. 켜기·끄기는 이 PC 설정이다(기존 프로필 자료 모양을 바꾸지 않는다).
 //! - 회귀: 아래 단위 테스트, `tw-app` `mechanic_alert` GPUI 테스트.
 
 use serde_json::{Map, Value};
@@ -33,13 +36,27 @@ pub enum AlertKind {
     Quest,
     Essence,
     Efficiency,
+    /// 설계자 레이저 (TWeak 추가)
+    ArchitectLaser,
+    /// 설계자 자리 이동 (TWeak 추가)
+    ArchitectMove,
+    /// 고이티아 화염 (TWeak 추가)
+    Goetia,
 }
+
+/// 같은 보스 패턴 대사를 다시 알리지 않는 시간
+pub const PATTERN_REPEAT_MS: i64 = 3_000;
 
 impl AlertKind {
     /// 같은 자리에 겹칠 때 먼저 보일 차례 (기존 `notification-priority.ts`): 행동 기믹 3 → 시간 안내 2 → 완료·획득 1
     pub fn center_priority(self) -> u8 {
         match self {
-            AlertKind::AbyssApostle | AlertKind::Lokagos | AlertKind::Ethos => 3,
+            AlertKind::AbyssApostle
+            | AlertKind::Lokagos
+            | AlertKind::Ethos
+            | AlertKind::ArchitectLaser
+            | AlertKind::ArchitectMove
+            | AlertKind::Goetia => 3,
             AlertKind::Wave => 2,
             _ => 1,
         }
@@ -66,6 +83,10 @@ const fn keys(sound: &'static str, volume: &'static str, default_sound: &'static
 
 /// 소리 없음
 pub const NO_SOUND: &str = "none";
+/// 보스 패턴 음성 파일 (앱 `assets/sound/`에 넣는다. 없으면 기본 알림음)
+pub const ARCHITECT_LASER_SOUND: &str = "설계자_레이저_패턴.mp3";
+pub const ARCHITECT_MOVE_SOUND: &str = "설계자_자리이동_패턴.mp3";
+pub const GOETIA_SOUND: &str = "고이티아_패턴.mp3";
 /// 제2사도 반사 종료 알림음 (음량은 시작과 같다)
 pub const APOSTLE_END_SOUND_KEY: &str = "abyssApostleEndSound";
 pub const APOSTLE_END_DEFAULT: &str = "제2사도_반사_패턴_종료.mp3";
@@ -75,7 +96,7 @@ pub const APOSTLE_REFLECT_MS: i64 = 6_500;
 pub const APOSTLE_SAFE_MS: i64 = 2_000;
 
 impl AlertKind {
-    pub const ALL: [AlertKind; 11] = [
+    pub const ALL: [AlertKind; 14] = [
         AlertKind::SpecialMonster,
         AlertKind::Golgotha,
         AlertKind::AbyssTreasure,
@@ -87,7 +108,23 @@ impl AlertKind {
         AlertKind::Quest,
         AlertKind::Essence,
         AlertKind::Efficiency,
+        AlertKind::ArchitectLaser,
+        AlertKind::ArchitectMove,
+        AlertKind::Goetia,
     ];
+
+    /// 켜기·끄기가 이 PC 설정인지 (보스 패턴은 TWeak 추가라 프로필 설정에 두지 않는다)
+    pub fn device_toggle(self) -> bool {
+        self.boss_pattern()
+    }
+
+    /// 보스 패턴 알림인지
+    pub fn boss_pattern(self) -> bool {
+        matches!(
+            self,
+            AlertKind::ArchitectLaser | AlertKind::ArchitectMove | AlertKind::Goetia
+        )
+    }
 
     /// 켜기·끄기 프로필 설정 키
     pub fn enabled_key(self) -> &'static str {
@@ -103,6 +140,9 @@ impl AlertKind {
             AlertKind::Quest => "questCompleteAlertEnabled",
             AlertKind::Essence => "essenceAlertEnabled",
             AlertKind::Efficiency => "xpEfficiencyAlertEnabled",
+            AlertKind::ArchitectLaser => "architectLaserAlertEnabled",
+            AlertKind::ArchitectMove => "architectMoveAlertEnabled",
+            AlertKind::Goetia => "goetiaAlertEnabled",
         }
     }
 
@@ -152,6 +192,17 @@ impl AlertKind {
                 "xpEfficiencyAlertVolume",
                 "orb.mp3",
             ),
+            AlertKind::ArchitectLaser => keys(
+                "architectLaserAlertSound",
+                "architectLaserAlertVolume",
+                ARCHITECT_LASER_SOUND,
+            ),
+            AlertKind::ArchitectMove => keys(
+                "architectMoveAlertSound",
+                "architectMoveAlertVolume",
+                ARCHITECT_MOVE_SOUND,
+            ),
+            AlertKind::Goetia => keys("goetiaAlertSound", "goetiaAlertVolume", GOETIA_SOUND),
         })
     }
 
@@ -370,6 +421,9 @@ pub enum Alert {
     Pitta,
     Quest(QuestType),
     Essence,
+    ArchitectLaser,
+    ArchitectMove,
+    Goetia,
 }
 
 impl Alert {
@@ -385,6 +439,9 @@ impl Alert {
             Alert::Pitta => AlertKind::Pitta,
             Alert::Quest(_) => AlertKind::Quest,
             Alert::Essence => AlertKind::Essence,
+            Alert::ArchitectLaser => AlertKind::ArchitectLaser,
+            Alert::ArchitectMove => AlertKind::ArchitectMove,
+            Alert::Goetia => AlertKind::Goetia,
         }
     }
 
@@ -399,6 +456,9 @@ impl Alert {
             },
             "ABYSS_APOSTLE_PATTERN" => Alert::AbyssApostle { ends_at: 0 },
             "WAVE_MONSTER_WARNING" => Alert::Wave,
+            "ARCHITECT_LASER_PATTERN" => Alert::ArchitectLaser,
+            "ARCHITECT_MOVE_PATTERN" => Alert::ArchitectMove,
+            "GOETIA_PATTERN" => Alert::Goetia,
             "LOKAGOS_PATTERN" => Alert::Lokagos {
                 exclude: e.text("type")? == "EXCLUDE",
                 zone: Zone::from_name(e.text("zone")?)?,
@@ -412,6 +472,7 @@ impl Alert {
         match self {
             Alert::Essence => 8_000,
             Alert::Wave => 4_000,
+            Alert::ArchitectLaser | Alert::ArchitectMove | Alert::Goetia => 3_000,
             Alert::AbyssApostle { .. } => APOSTLE_REFLECT_MS + APOSTLE_SAFE_MS,
             _ => 5_000,
         }
@@ -421,7 +482,13 @@ impl Alert {
     fn lingers(&self) -> bool {
         matches!(
             self,
-            Alert::Wave | Alert::AbyssApostle { .. } | Alert::Lokagos { .. } | Alert::Ethos { .. }
+            Alert::Wave
+                | Alert::AbyssApostle { .. }
+                | Alert::Lokagos { .. }
+                | Alert::Ethos { .. }
+                | Alert::ArchitectLaser
+                | Alert::ArchitectMove
+                | Alert::Goetia
         )
     }
 
@@ -558,6 +625,18 @@ pub fn notice(alert: &Alert, message: &str) -> Notice {
         Alert::Pitta => custom("팔색조 언덕 SS 5회차", None),
         Alert::Quest(q) => custom(format!("{} 도전과제 완료", q.name()), None),
         Alert::Essence => custom("경험의 정수 버프 확인", None),
+        Alert::ArchitectLaser => custom(
+            "설계자 레이저 패턴",
+            Some("[설계자] 레이저 패턴 감지".into()),
+        ),
+        Alert::ArchitectMove => custom(
+            "설계자 자리 이동 패턴",
+            Some("[설계자] 자리 이동 패턴 감지".into()),
+        ),
+        Alert::Goetia => custom(
+            "고이티아 화염 패턴",
+            Some("[고이티아] 화염 패턴 감지".into()),
+        ),
     }
 }
 
@@ -583,6 +662,8 @@ pub struct MechanicBoard {
     last_treasure_log: i64,
     /// 제2사도 종료 알림음 (울릴 시각, 감지한 로그 시각)
     apostle_end: Option<(i64, i64)>,
+    /// 보스 패턴별 마지막으로 알린 로그 시각
+    last_pattern_log: Vec<(AlertKind, i64)>,
 }
 
 impl MechanicBoard {
@@ -609,6 +690,14 @@ impl MechanicBoard {
                         return false;
                     }
                     self.last_treasure_log = log;
+                }
+                k if k.boss_pattern() => {
+                    let last = self.last_pattern_log.iter_mut().find(|(p, _)| *p == k);
+                    match last {
+                        Some((_, at)) if log < *at + PATTERN_REPEAT_MS => return false,
+                        Some((_, at)) => *at = log,
+                        None => self.last_pattern_log.push((k, log)),
+                    }
                 }
                 _ => {}
             }
@@ -866,5 +955,36 @@ mod tests {
         assert_eq!(shown.pop(0), (0., 0.35));
         assert_eq!(shown.pop(500), (1., 1.));
         assert_eq!(shown.pop(1_000).0, 0.);
+    }
+
+    #[test]
+    fn boss_patterns_map_events_and_skip_quick_repeats() {
+        for (name, kind, file) in [
+            (
+                "ARCHITECT_LASER_PATTERN",
+                AlertKind::ArchitectLaser,
+                ARCHITECT_LASER_SOUND,
+            ),
+            (
+                "ARCHITECT_MOVE_PATTERN",
+                AlertKind::ArchitectMove,
+                ARCHITECT_MOVE_SOUND,
+            ),
+            ("GOETIA_PATTERN", AlertKind::Goetia, GOETIA_SOUND),
+        ] {
+            let alert = Alert::from_content(&content(name, vec![])).unwrap();
+            assert_eq!(alert.kind(), kind);
+            assert_eq!(alert.kind().center_priority(), 3);
+            assert_eq!(sound(&Map::new(), kind), Some((file.to_string(), 40)));
+        }
+        let now = 10_000_000;
+        let mut b = MechanicBoard::default();
+        assert!(b.fire(Alert::ArchitectLaser, Some(now - 2_000), now));
+        // 1초 뒤 같은 대사는 소리를 다시 내지 않는다. 다른 패턴은 따로 센다.
+        assert!(!b.fire(Alert::ArchitectLaser, Some(now - 1_000), now));
+        assert!(b.fire(Alert::ArchitectMove, Some(now - 1_000), now));
+        assert!(b.fire(Alert::ArchitectLaser, Some(now + 1_000), now));
+        assert_eq!(b.get(AlertKind::ArchitectLaser).unwrap().until, now + 3_000);
+        assert_eq!(notice(&Alert::Goetia, "").log, "[고이티아] 화염 패턴 감지");
     }
 }

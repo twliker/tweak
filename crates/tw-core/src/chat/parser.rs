@@ -477,6 +477,32 @@ mod tests {
     }
 
     #[test]
+    fn boss_pattern_lines_need_the_boss_as_speaker() {
+        let mut p = ChatParser::new("2026-11-29");
+        let mut names = |color: &str, text: &str| content_names(&p.parse_line(&line(color, text)));
+        assert_eq!(
+            names("#ffffff", "설계자 : 그대들의 영혼까지 절단시켜주마!"),
+            vec!["ARCHITECT_LASER_PATTERN"]
+        );
+        assert_eq!(
+            names(
+                "#ffffff",
+                "설계자의 잔재 : 공간의 저편에 너의 죽음이 기다리고 있다!"
+            ),
+            vec!["ARCHITECT_MOVE_PATTERN"]
+        );
+        assert_eq!(
+            names(
+                "#ffffff",
+                "지팡이의 사제, 고이티아 : 불경한 것들, 한 줌의 재로 만들어주마!"
+            ),
+            vec!["GOETIA_PATTERN"]
+        );
+        // 다른 사람이 대사를 옮겨 적은 줄은 알리지 않는다.
+        assert!(names("#ffffff", "누구 : 설계자 : 그대들의 영혼까지 절단시켜주마!").is_empty());
+    }
+
+    #[test]
     fn item_line_emits_reward_then_items_and_stops() {
         let mut p = ChatParser::new("2026-11-29");
         let e = p.parse_line(&line(

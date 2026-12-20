@@ -302,6 +302,27 @@ fn banner(
     .opacity(opacity)
 }
 
+/// 보스 패턴 배너 (TWeak 추가): 어두운 바탕에 패턴 색 테두리와 큰 제목
+fn pattern_banner(
+    id: &'static str,
+    color: u32,
+    title: &'static str,
+    sub: &'static str,
+    pose: (f32, f32),
+) -> Stateful<Div> {
+    banner(id, (0x14070a, 0x07030a), color, color, pose)
+        .child(
+            card::line(34. * pose.1, FontWeight::BLACK, rgb(color), title)
+                .line_height(relative(1.2)),
+        )
+        .child(card::line(
+            14. * pose.1,
+            FontWeight::BOLD,
+            rgba(0xf1f5f9, 0.85),
+            sub,
+        ))
+}
+
 fn quest_icon(q: QuestType) -> &'static str {
     match q {
         QuestType::Forge => "hammer",
@@ -356,6 +377,27 @@ fn card_body(shown: &Shown, now: i64) -> Option<Stateful<Div>> {
         ),
         Alert::Pitta => pitta_card(shown.pop(now)),
         Alert::Essence => essence_card(essence_opacity(shown, now)),
+        Alert::ArchitectLaser => pattern_banner(
+            "mech-architect-laser",
+            0xf97316,
+            "레이저 발사!",
+            "설계자 정면을 비워 두세요.",
+            shown.banner(now),
+        ),
+        Alert::ArchitectMove => pattern_banner(
+            "mech-architect-move",
+            0x8b5cf6,
+            "자리 이동!",
+            "설계자가 순간 이동합니다. 발밑 장판을 피하세요.",
+            shown.banner(now),
+        ),
+        Alert::Goetia => pattern_banner(
+            "mech-goetia",
+            0xef4444,
+            "화염 공격!",
+            "고이티아 정면에서 벗어나세요.",
+            shown.banner(now),
+        ),
         Alert::Wave => {
             let pose = shown.banner(now);
             banner("mech-wave", (0x140514, 0x0a020a), 0xd946ef, 0xd946ef, pose)
@@ -828,6 +870,27 @@ mod tests {
         cx.update(features::sync_overlays);
         cx.run_until_parked();
         cx.update(|cx| cx.global::<WindowRegistry>().is_open(ID))
+    }
+
+    #[gpui_kit::test]
+    fn boss_pattern_alerts_follow_the_pc_switch(cx: &mut TestAppContext) {
+        let (sounds, _dir) = setup(cx);
+        let h = view(cx);
+        let now = now_ms();
+        cx.update(|cx| fire::fire(Alert::ArchitectLaser, Some(now), "", cx));
+        assert_eq!(
+            played(cx, &sounds).len(),
+            1,
+            "음성 파일이 없어도 소리는 난다"
+        );
+        assert_eq!(toasts(cx), ["설계자 레이저 패턴"]);
+        assert!(sync(cx) && has(cx, h, "mech-architect-laser"));
+
+        // 이 PC 설정에서 끄면 소리도 카드도 없다.
+        set(cx, "goetiaAlertEnabled", json!(false));
+        cx.update(|cx| fire::fire(Alert::Goetia, Some(now_ms()), "", cx));
+        assert!(played(cx, &sounds).is_empty());
+        assert!(!has(cx, h, "mech-goetia"));
     }
 
     #[gpui_kit::test]

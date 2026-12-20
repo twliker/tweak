@@ -26,6 +26,10 @@ fn announce(notice: &Notice, file: &str, volume: u8, cx: &mut App) {
 /// 켜기·끄기는 부르는 쪽이 확인한다.
 pub fn fire(alert: Alert, log_ms: Option<i64>, message: &str, cx: &mut App) {
     let kind = alert.kind();
+    // 보스 패턴은 이 PC 설정에서 켜고 끈다.
+    if kind.device_toggle() && !kind.enabled(&DeviceSettings::values(cx)) {
+        return;
+    }
     let n = notice(&alert, message);
     let fired = RecordingModel::global(cx).update(cx, |m, cx| {
         let fired = m.mechanic.fire(alert, log_ms, now_ms());
