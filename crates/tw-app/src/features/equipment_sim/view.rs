@@ -55,12 +55,18 @@ fn sub_title(text: &str, icon_color: u32) -> Div {
         .child(text.to_string())
 }
 
-/// 기존 `text-xs` 이름표 (글 12, 줄 16)
+/// 기존 `text-xs font-bold` 이름표 (글 12, 줄 16)
 fn label_text(text: impl Into<SharedString>) -> Div {
+    weighted_label(text, FontWeight::BOLD)
+}
+
+/// 이름표. 수수료·단가 묶음은 기존 `font-medium`: 원본 화면에서는 보통 굵기로 보인다
+/// (우리 글꼴에는 500이 없어 MEDIUM을 주면 SemiBold로 그려진다).
+fn weighted_label(text: impl Into<SharedString>, weight: FontWeight) -> Div {
     div()
         .text_size(px(12.))
         .line_height(px(16.))
-        .font_weight(FontWeight::BOLD)
+        .font_weight(weight)
         .text_color(rgb(tw::SLATE_400))
         .child(text.into())
 }
@@ -85,6 +91,16 @@ fn option_row(
     choices: Vec<Choice>,
     enabled: bool,
 ) -> Div {
+    weighted_option_row(id, label, choices, enabled, FontWeight::BOLD)
+}
+
+fn weighted_option_row(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    choices: Vec<Choice>,
+    enabled: bool,
+    weight: FontWeight,
+) -> Div {
     let select = choices.into_iter().fold(
         Select::new(id).color(tw::INDIGO_500).disabled(!enabled),
         |s, (id, label, on, pick)| s.option(id, label, on, pick),
@@ -95,7 +111,7 @@ fn option_row(
         .flex()
         .flex_col()
         .gap(px(5.))
-        .child(label_text(label))
+        .child(weighted_label(label, weight))
         .child(select)
 }
 
@@ -142,12 +158,24 @@ fn sim_field(state: &Entity<InputState>, cx: &App) -> gpui_kit::component::input
         )
 }
 
+/// 수수료·단가 칸 (기존 `font-medium` 이름표, 오른쪽 정렬)
 fn number_field(view: &EquipmentSimView, f: Field, label: String, cx: &App) -> Div {
-    aligned_field(view, f, label, true, cx)
+    weighted_field(view, f, label, true, FontWeight::NORMAL, cx)
 }
 
 /// 기존: 단가 칸만 오른쪽 정렬(`text-right`), 횟수·축복치 칸은 왼쪽 정렬
 fn aligned_field(view: &EquipmentSimView, f: Field, label: String, right: bool, cx: &App) -> Div {
+    weighted_field(view, f, label, right, FontWeight::BOLD, cx)
+}
+
+fn weighted_field(
+    view: &EquipmentSimView,
+    f: Field,
+    label: String,
+    right: bool,
+    weight: FontWeight,
+    cx: &App,
+) -> Div {
     let enabled = view.forms.enabled(f);
     div()
         .flex_1()
@@ -156,7 +184,7 @@ fn aligned_field(view: &EquipmentSimView, f: Field, label: String, right: bool, 
         .flex_col()
         .gap(px(4.))
         .when(!enabled, |d| d.opacity(0.5))
-        .child(label_text(label))
+        .child(weighted_label(label, weight))
         .child(
             input_height(sim_field(view.input(f), cx), 34.)
                 .when(right, |i| i.text_right())
@@ -214,7 +242,7 @@ fn currency_row(
             )
         })
         .collect();
-    option_row(prefix, "수수료 지불 재화", chips, true)
+    weighted_option_row(prefix, "수수료 지불 재화", chips, true, FontWeight::NORMAL)
 }
 
 /// 결과 칸 하나 (제목, 큰 값, 작은 값들)
@@ -236,32 +264,40 @@ fn metric(
         .border_color(alpha(tw::WHITE, 0.06))
         .flex()
         .flex_col()
-        .gap(px(3.))
         .child(
             div()
                 .text_size(px(12.))
+                .line_height(px(16.))
                 .text_color(rgb(tw::SLATE_400))
                 .child(title.to_string()),
         );
-    // 기존: 소모 기댓값 칸은 `text-xs font-bold text-slate-200` 두 줄, 나머지는 큰 값(text-lg, 총 비용은 text-base) + 11px 설명
+    // 기존: 소모 기댓값 칸은 `text-xs font-bold text-slate-200` 두 줄(줄 16), 나머지는 큰 값(text-lg 줄 28, 총 비용은 text-base 줄 24)
+    // + 11px 설명(최소 12px, 본문 줄 높이 1.5 → 18)
     let compact = color == tw::SLATE_200;
-    let main = if color == tw::INDIGO_300 { 16. } else { 18. };
+    let (main, main_line) = if color == tw::INDIGO_300 {
+        (16., 24.)
+    } else {
+        (18., 28.)
+    };
     for (i, v) in values.iter().enumerate() {
         d = d.child(if compact {
             div()
                 .text_size(px(12.))
+                .line_height(px(16.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(v.clone())
         } else if i == 0 {
             div()
                 .text_size(px(main))
+                .line_height(px(main_line))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color))
                 .child(v.clone())
         } else {
             div()
                 .text_size(px(12.))
+                .line_height(px(18.))
                 .text_color(rgb(tw::SLATE_400))
                 .child(v.clone())
         });
@@ -270,7 +306,8 @@ fn metric(
 }
 
 fn metrics(tab: &str, items: &[(String, Vec<String>)], colors: [u32; 4]) -> Div {
-    div().flex().flex_wrap().gap(px(8.)).children(
+    // 기존 `grid grid-cols-4 gap-2.5`
+    div().flex().flex_wrap().gap(px(10.)).children(
         items
             .iter()
             .enumerate()
@@ -439,6 +476,8 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 .flex()
                 .items_center()
                 .justify_between()
+                // 기존 제목 줄 `mb-3`: 카드 간격 16에서 4를 뺀다
+                .mb(px(-4.))
                 .child(section_title(
                     "settings",
                     "강화 옵션 및 단가 설정",
@@ -483,7 +522,9 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             e.currency,
             cx,
         ));
+    // 기존 결과 카드 `space-y-3`
     let mut result = card()
+        .gap(px(12.))
         .child(
             div()
                 .flex()
@@ -513,6 +554,8 @@ fn enhance(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
         };
         let mut table = div()
             .id("stage-table")
+            // 기존 표 감싸개 `pt-1`
+            .mt(px(4.))
             .flex()
             .flex_col()
             .rounded(px(8.))
@@ -699,6 +742,8 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 .flex()
                 .items_center()
                 .justify_between()
+                // 기존 제목 줄 `mb-3`: 카드 간격 16에서 4를 뺀다
+                .mb(px(-4.))
                 .child(section_title(
                     "settings",
                     "인챈트 옵션 및 단가 설정",
@@ -795,7 +840,9 @@ fn enchant(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
             c.currency,
             cx,
         ));
+    // 기존 결과 카드 `space-y-3`
     let result = card()
+        .gap(px(12.))
         .child(
             div()
                 .flex()
@@ -878,6 +925,8 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 .flex()
                 .items_center()
                 .justify_between()
+                // 기존 제목 줄 `mb-3`: 카드 간격 16에서 4를 뺀다
+                .mb(px(-4.))
                 .child(section_title(
                     "settings",
                     "인크립트 옵션 및 단가 설정",
@@ -1074,7 +1123,9 @@ fn incrypt(view: &EquipmentSimView, cx: &mut Cx) -> Vec<AnyElement> {
                 .children((0..pad).map(|_| div().flex_1().min_w_0())),
         );
     }
+    // 기존 결과 카드 `space-y-3`
     let result = card()
+        .gap(px(12.))
         .child(
             div()
                 .flex()
@@ -1182,12 +1233,12 @@ pub fn render(
                 .pb(px(24.))
                 .flex()
                 .flex_col()
-                .gap(px(12.))
+                // 기존 패널 `space-y-4`
+                .gap(px(16.))
                 .children(body)
-                // 기존 `mt-4 text-[11px] text-slate-500 text-center`
+                // 기존 `mt-4 text-[11px] text-slate-500 text-center` (간격 16이 `mt-4`)
                 .child(
                     div()
-                        .mt(px(4.))
                         .text_center()
                         .text_size(px(12.))
                         .text_color(rgb(tw::SLATE_500))
