@@ -487,6 +487,9 @@ pub fn hover_item(
     };
     move |hovered, _, cx| {
         board.update(cx, |b, cx| {
+            if let Some(id) = category {
+                b.hover_category(id, *hovered);
+            }
             match (category, *hovered) {
                 (Some(id), true) => b.open_flyout(id),
                 (Some(id), false) if b.flyout == Some(id) => {

@@ -133,23 +133,30 @@ pub fn dock_hovered(native: &dyn ZOrderNative, cx: &App) -> bool {
         .any(|r| x >= r.x && x < r.right() && y >= r.y && y < r.bottom())
 }
 
-/// 마우스가 실행 창(사이드바·Dock)이나 열린 분류 메뉴 창 위에 있는지 (이름 안내 창은 뺀다).
-/// 커서 위치를 모르면 위에 있다고 보아 아무것도 닫지 않는다.
-pub fn launcher_hovered(native: &dyn ZOrderNative, cx: &App) -> bool {
+/// 마우스가 실행 창(사이드바·Dock)·열린 분류 메뉴 창 위에 있는지 (이름 안내 창은 뺀다).
+/// 커서 위치를 모르면 둘 다 위에 있다고 보아 아무것도 닫지 않는다.
+pub fn launcher_pointer(native: &dyn ZOrderNative, cx: &App) -> crate::launcher_board::Pointer {
+    use crate::launcher_board::Pointer;
     let Some((x, y)) = tw_win32::cursor_position() else {
-        return true;
+        return Pointer {
+            over_launcher: true,
+            over_flyout: true,
+        };
     };
-    cx.global::<WindowRegistry>()
-        .overlay_entries()
-        .into_iter()
-        .filter(|&(feature, id)| {
-            (feature == sidebar::ID
-                || feature == dock::ID
-                || launcher_flyout::IDS.contains(&feature))
-                && native.is_visible(id)
-        })
-        .filter_map(|(_, id)| native.rect(id))
-        .any(|r| x >= r.x && x < r.right() && y >= r.y && y < r.bottom())
+    let mut pointer = Pointer::default();
+    for (feature, id) in cx.global::<WindowRegistry>().overlay_entries() {
+        let launcher = feature == sidebar::ID || feature == dock::ID;
+        let flyout = launcher_flyout::IDS.contains(&feature);
+        if !(launcher || flyout) || !native.is_visible(id) {
+            continue;
+        }
+        let Some(r) = native.rect(id) else { continue };
+        if x >= r.x && x < r.right() && y >= r.y && y < r.bottom() {
+            pointer.over_launcher |= launcher;
+            pointer.over_flyout |= flyout;
+        }
+    }
+    pointer
 }
 
 /// 지금 보이는 TWeak 창의 z-order 묶음 (위→아래).

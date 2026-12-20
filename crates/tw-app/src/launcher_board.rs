@@ -4,6 +4,8 @@
 //! - 실행 방식·숨긴 메뉴·사용자 사이트·전체 음소거는 가져온 기존 설정에서 시작한다(설정 화면은 8묶음).
 //! - 분류 아이콘에 마우스를 올리면 그 분류의 메뉴 창이 열리고, 아이콘과 메뉴 창을 모두 벗어나거나 메뉴를 고르면 닫힌다.
 //!   메뉴 창이 따로라서 건너가는 동안 닫히지 않도록 잠깐([`FLYOUT_GRACE`]) 기다린다.
+//!   기존 CSS `:hover`처럼 커서가 **그 분류 칸이나 메뉴 창** 위에 있을 때만 열어 둔다. 실행 창의 다른 칸 위로
+//!   옮기면 닫힌다(위쪽 Dock은 메뉴 창이 Dock 아래 칸을 덮어서, 실행 창 안이라고 열어 두면 가렸다).
 //! - 아직 옮기지 않은 메뉴는 흐리게 보이고 "준비 중"으로 안내하며, 눌러도 아무것도 하지 않는다.
 //! - 사이드바 접기는 사이드바를 맨 위 단추 하나로 줄인다(크기가 바뀌므로 창을 다시 만든다).
 
@@ -22,6 +24,15 @@ use crate::features;
 use crate::game_model::GameModel;
 use crate::window_registry::WindowRegistry;
 
+/// 실제 커서 자리 ([`LauncherBoard::watch_pointer`])
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pointer {
+    /// 실행 창(사이드바·Dock) 위
+    pub over_launcher: bool,
+    /// 분류 메뉴 창 위
+    pub over_flyout: bool,
+}
+
 /// 아이콘을 벗어난 뒤 메뉴 창을 닫기까지 기다리는 시간
 pub const FLYOUT_GRACE: Duration = Duration::from_millis(250);
 
@@ -33,8 +44,12 @@ pub struct LauncherBoard {
     pub flyout: Option<&'static str>,
     /// 마우스가 아이콘·메뉴 창을 벗어난 때
     left_at: Option<Instant>,
-    /// 실제 커서가 실행 창·메뉴 창 밖으로 나간 때 ([`LauncherBoard::watch_pointer`])
+    /// 실제 커서가 열린 분류 칸·메뉴 창 밖으로 나간 때 ([`LauncherBoard::watch_pointer`])
     outside_since: Option<Instant>,
+    /// 실제 커서가 실행 창 밖으로 나간 때 (이름 안내)
+    hint_outside_since: Option<Instant>,
+    /// 지금 마우스가 올라간 분류 칸 (실행 창의 마우스 올림)
+    hovered_category: Option<&'static str>,
     /// 사이드바에서 마우스를 올린 줄과 안내 문구
     pub hint: Option<(usize, String)>,
     /// 사이드바 크기가 바뀌어 창을 다시 만들어야 함
@@ -95,18 +110,46 @@ impl LauncherBoard {
     /// 실제 커서 위치로 한 번 더 확인한다. 마우스를 빠르게 움직여 창을 벗어나면 "나갔다" 신호가
     /// 빠질 수 있어, 메뉴 창이나 이름 안내가 떠 있는데 커서가 실행 창·메뉴 창 밖에
     /// [`FLYOUT_GRACE`] 넘게 있으면 둘 다 닫는다. 닫았으면 true.
-    pub fn watch_pointer(&mut self, inside: bool, now: Instant) -> bool {
-        if inside || (self.flyout.is_none() && self.hint.is_none()) {
+    ///
+    /// 메뉴 창은 커서가 메뉴 창이나 그 분류 칸 위에 있어야 열어 둔다. 이름 안내는 실행 창·메뉴 창 위면 둔다.
+    pub fn watch_pointer(&mut self, pointer: Pointer, now: Instant) -> bool {
+        let flyout_inside = pointer.over_flyout
+            || (pointer.over_launcher
+                && self.hovered_category.is_some()
+                && self.hovered_category == self.flyout);
+        let expired = |since: &mut Option<Instant>, inside: bool| {
+            if inside {
+                *since = None;
+                return false;
+            }
+            now.duration_since(*since.get_or_insert(now)) >= FLYOUT_GRACE
+        };
+        let mut changed = false;
+        if self.flyout.is_none() {
             self.outside_since = None;
-            return false;
+        } else if expired(&mut self.outside_since, flyout_inside) {
+            self.close_flyout();
+            changed = true;
         }
-        let since = *self.outside_since.get_or_insert(now);
-        if now.duration_since(since) < FLYOUT_GRACE {
-            return false;
+        if self.hint.is_none() {
+            self.hint_outside_since = None;
+        } else if expired(
+            &mut self.hint_outside_since,
+            pointer.over_launcher || pointer.over_flyout,
+        ) {
+            self.hint = None;
+            changed = true;
         }
-        self.close_flyout();
-        self.hint = None;
-        true
+        changed
+    }
+
+    /// 실행 창의 분류 칸에 마우스가 올라가고 벗어남.
+    pub fn hover_category(&mut self, id: &'static str, hovered: bool) {
+        if hovered {
+            self.hovered_category = Some(id);
+        } else if self.hovered_category == Some(id) {
+            self.hovered_category = None;
+        }
     }
 
     pub fn close_flyout(&mut self) {
@@ -186,12 +229,12 @@ impl LauncherBoard {
 }
 
 /// 실제 커서 위치로 메뉴 창·이름 안내를 정리한다 (매 프레임, [`LauncherBoard::watch_pointer`]).
-pub fn watch_pointer(inside: bool, cx: &mut App) {
+pub fn watch_pointer(pointer: Pointer, cx: &mut App) {
     let Some(board) = LauncherBoard::try_global(cx) else {
         return;
     };
     board.update(cx, |b, cx| {
-        if b.watch_pointer(inside, Instant::now()) {
+        if b.watch_pointer(pointer, Instant::now()) {
             cx.notify();
         }
     });
@@ -451,36 +494,78 @@ mod tests {
         assert_eq!(b.launcher_id(), features::dock::ID);
     }
 
+    const OUT: Pointer = Pointer {
+        over_launcher: false,
+        over_flyout: false,
+    };
+    const ON_LAUNCHER: Pointer = Pointer {
+        over_launcher: true,
+        over_flyout: false,
+    };
+    const ON_FLYOUT: Pointer = Pointer {
+        over_launcher: false,
+        over_flyout: true,
+    };
+
     /// "나갔다" 신호가 빠져도 커서가 밖에 있으면 메뉴 창·이름 안내가 닫힌다.
     #[test]
     fn pointer_outside_closes_stuck_popups() {
         let mut b = LauncherBoard::default();
         let now = Instant::now();
         b.open_flyout("records");
+        b.hover_category("records", true);
         b.hint = Some((2, "모험 일지".into()));
-        // 커서가 창 안에 있으면 그대로 둔다.
-        assert!(!b.watch_pointer(true, now + FLYOUT_GRACE * 4));
+        // 커서가 그 분류 칸이나 메뉴 창 위면 그대로 둔다.
+        assert!(!b.watch_pointer(ON_LAUNCHER, now + FLYOUT_GRACE * 4));
+        assert!(!b.watch_pointer(ON_FLYOUT, now + FLYOUT_GRACE * 8));
         assert_eq!(b.flyout, Some("records"));
         // 밖으로 나가도 잠깐은 그대로, 잠시 뒤 둘 다 닫는다.
-        assert!(!b.watch_pointer(false, now));
-        assert!(!b.watch_pointer(false, now + FLYOUT_GRACE / 2));
+        b.hover_category("records", false);
+        assert!(!b.watch_pointer(OUT, now));
+        assert!(!b.watch_pointer(OUT, now + FLYOUT_GRACE / 2));
         assert!(b.flyout.is_some() && b.hint.is_some());
-        assert!(b.watch_pointer(false, now + FLYOUT_GRACE));
+        assert!(b.watch_pointer(OUT, now + FLYOUT_GRACE));
         assert!(b.flyout.is_none() && b.hint.is_none());
         // 다시 들어왔다 나가면 기다림을 처음부터 잰다.
         b.open_flyout("alarms");
-        assert!(!b.watch_pointer(false, now));
-        assert!(!b.watch_pointer(true, now + FLYOUT_GRACE / 2));
-        assert!(!b.watch_pointer(false, now + FLYOUT_GRACE));
+        assert!(!b.watch_pointer(OUT, now));
+        assert!(!b.watch_pointer(ON_FLYOUT, now + FLYOUT_GRACE / 2));
+        assert!(!b.watch_pointer(OUT, now + FLYOUT_GRACE));
         assert!(b.flyout.is_some());
         // 이름 안내만 떠 있어도 닫는다.
         b.close_flyout();
         b.hint = Some((5, "설정".into()));
-        assert!(!b.watch_pointer(false, now));
-        assert!(b.watch_pointer(false, now + FLYOUT_GRACE));
+        assert!(!b.watch_pointer(OUT, now));
+        assert!(b.watch_pointer(OUT, now + FLYOUT_GRACE));
         assert!(b.hint.is_none());
         // 아무것도 없으면 할 일이 없다.
-        assert!(!b.watch_pointer(false, now + FLYOUT_GRACE * 9));
+        assert!(!b.watch_pointer(OUT, now + FLYOUT_GRACE * 9));
+    }
+
+    /// 위쪽 Dock: 메뉴 창에서 Dock의 다른 칸으로 옮기면(메뉴 창 "나갔다" 신호가 빠져도) 메뉴 창이 닫힌다.
+    /// 기존 CSS `:hover`처럼 그 분류 칸·메뉴 창 위일 때만 열어 두고, 실행 창 안이라고 열어 두지 않는다.
+    #[test]
+    fn flyout_closes_when_pointer_moves_to_other_launcher_cells() {
+        let mut b = LauncherBoard::default();
+        let now = Instant::now();
+        b.open_flyout("records");
+        b.hover_category("records", true);
+        b.hover_category("records", false);
+        // 메뉴 창으로 들어갔다가 Dock의 다른 칸 위로 (이름 안내가 뜸)
+        assert!(!b.watch_pointer(ON_FLYOUT, now));
+        assert!(b.set_hint(Some((4, "설정".into()))));
+        assert!(!b.watch_pointer(ON_LAUNCHER, now));
+        assert!(b.flyout.is_some());
+        assert!(b.watch_pointer(ON_LAUNCHER, now + FLYOUT_GRACE));
+        assert!(b.flyout.is_none());
+        // 이름 안내는 실행 창 위라 그대로
+        assert!(b.hint.is_some());
+        // 다른 분류 칸으로 옮기면 그 분류는 열어 둔다
+        b.open_flyout("alarms");
+        b.hover_category("alarms", true);
+        assert!(!b.watch_pointer(ON_LAUNCHER, now + FLYOUT_GRACE * 2));
+        assert!(!b.watch_pointer(ON_LAUNCHER, now + FLYOUT_GRACE * 4));
+        assert_eq!(b.flyout, Some("alarms"));
     }
 
     #[test]
