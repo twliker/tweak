@@ -162,6 +162,8 @@ impl StopwatchModel {
             last_stop: HashMap::new(),
         });
         cx.set_global(StopwatchModelHandle(model.clone()));
+        // 감시 루프가 HUD 열고 닫기를 바로 맞추게 깨운다.
+        cx.observe(&model, |_, _| crate::platform::wake()).detach();
         model
     }
 }

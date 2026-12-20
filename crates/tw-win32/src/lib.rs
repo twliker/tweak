@@ -84,15 +84,15 @@ pub use registry::{
 };
 #[cfg(windows)]
 pub use screen::{
-    cursor_position, display_signature, has_caption, left_button_down, monitor_bounds,
-    monitor_scale, on_screen, primary_work_area, work_area,
+    cursor_over_own_window, cursor_position, display_signature, has_caption, left_button_down,
+    monitor_bounds, monitor_scale, on_screen, primary_work_area, work_area,
 };
 #[cfg(windows)]
 pub use session::{network_online, session_locked};
 #[cfg(windows)]
 pub use shell::{
-    BalloonEvent, open_file, open_url, reveal_file, set_taskbar_progress, take_balloon_events,
-    tray_balloon, watch_balloons,
+    BalloonEvent, has_balloon_events, open_file, open_url, reveal_file, set_taskbar_progress,
+    take_balloon_events, tray_balloon, watch_balloons,
 };
 #[cfg(windows)]
 pub use sound::{init_com_for_tools, play_sound, probe_sound, sound_playing};

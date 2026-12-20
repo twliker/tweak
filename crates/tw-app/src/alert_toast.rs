@@ -43,6 +43,8 @@ impl ToastBoard {
             clock: Rc::new(crate::recording::now_ms),
             local: Rc::new(PcLocal),
         });
+        // 감시 루프가 토스트 창 열고 닫기를 바로 맞추게 깨운다.
+        cx.observe(&board, |_, _| crate::platform::wake()).detach();
         cx.set_global(ToastBoardHandle(board));
     }
 

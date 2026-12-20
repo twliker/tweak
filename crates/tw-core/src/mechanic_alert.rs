@@ -839,6 +839,11 @@ impl MechanicBoard {
         }
     }
 
+    /// 시각에 맞춰 지울 알림이나 울릴 사도 끝 알림이 남았는지.
+    pub fn timed(&self) -> bool {
+        !self.shown.is_empty() || self.guess.is_some() || self.apostle_end.is_some()
+    }
+
     pub fn wants(&self, now: i64) -> bool {
         self.shown.iter().any(|s| s.gone_at() > now) || self.guess.is_some_and(|g| g.until > now)
     }

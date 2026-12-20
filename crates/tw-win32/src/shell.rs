@@ -161,6 +161,11 @@ pub fn watch_balloons(hwnd: isize, callback_msg: u32) -> Result<(), String> {
     }
 }
 
+/// 꺼내지 않은 풍선 사건이 있는지.
+pub fn has_balloon_events() -> bool {
+    BALLOON_EVENTS.lock().is_ok_and(|e| !e.is_empty())
+}
+
 /// 쌓인 풍선 사건을 꺼낸다.
 pub fn take_balloon_events() -> Vec<BalloonEvent> {
     BALLOON_EVENTS

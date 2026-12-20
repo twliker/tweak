@@ -22,11 +22,12 @@ use crate::tray::Tray;
 use crate::window_registry::WindowRegistry;
 use crate::zorder_windows;
 
-/// 바쁠 때(창을 끄거나 커서가 실행 창 위에 있거나 이벤트가 막 왔을 때) 루프 간격
+/// 바쁠 때(창을 끄거나 커서가 Dock·실행 창 위에 있거나 게임·단축키 이벤트가 막 왔을 때) 루프 간격
 const FRAME: Duration = Duration::from_millis(16);
-/// 한가할 때 루프 간격 (기존 `POLLING_FAST_MS`). 이벤트가 오면 기다리지 않고 바로 돈다.
-const IDLE_FRAME: Duration = Duration::from_millis(100);
-/// 이벤트가 온 뒤 바쁘게 도는 시간
+/// 가벼운 확인 간격 (기존 `POLLING_FAST_MS`): 커서가 TWeak 창·Dock 위인지, 트레이·두 번째 실행·풍선 알림이 왔는지만 본다.
+/// 할 일이 있을 때만 처리 전체를 돈다. 이벤트가 오면 기다리지 않고 바로 돈다.
+const LIGHT: Duration = Duration::from_millis(100);
+/// 게임·단축키 이벤트가 온 뒤 바쁘게 도는 시간
 const BUSY_AFTER_EVENT: Duration = Duration::from_millis(500);
 const POLL: Duration = Duration::from_secs(1);
 const RECHECK: Duration = Duration::from_millis(100);
@@ -57,8 +58,10 @@ pub struct Platform {
     pub recent: tw_core::RecentWindows,
     /// 마우스가 Dock 위에 있어 Dock을 보조 창 위로 올렸는지
     pub dock_interactive: bool,
-    /// 마지막으로 이벤트를 받은 때 (그 뒤 잠깐은 루프를 빨리 돈다)
+    /// 마지막으로 게임·단축키 이벤트를 받은 때 (그 뒤 잠깐은 루프를 빨리 돈다)
     pub last_event: Instant,
+    /// 두 번째 실행이 창을 보여 달라고 했다 (가벼운 확인에서 받아 둔다)
+    pub show_requested: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -168,6 +171,19 @@ fn sync_hotkeys(platform: &mut Platform, model: &Entity<GameModel>, cx: &mut App
     });
 }
 
+/// 감시 루프를 깨우는 곳 (시작할 때 정한다)
+static WAKE: std::sync::OnceLock<async_channel::Sender<()>> = std::sync::OnceLock::new();
+/// 처리 전체를 한 번 돌아야 한다 (이벤트·상태 변화가 있었다)
+static DIRTY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// 감시 루프가 처리 전체를 바로 한 번 돌게 한다. 어느 스레드에서든 부를 수 있다.
+pub fn wake() {
+    DIRTY.store(true, std::sync::atomic::Ordering::Relaxed);
+    if let Some(tx) = WAKE.get() {
+        let _ = tx.try_send(());
+    }
+}
+
 /// 감시 루프가 돈다 (앱에 들어왔다)
 pub struct Running;
 impl Global for Running {}
@@ -197,16 +213,17 @@ pub fn quit(cx: &mut App) {
 pub fn start(mut platform: Platform, cx: &mut App) {
     cx.set_global(Running);
     let model = GameModel::global(cx);
-    // 이벤트 스레드가 이벤트를 쌓으면 간격을 기다리지 않고 바로 깨운다 (깨움은 하나만 쌓인다).
+    // 이벤트 스레드가 이벤트를 쌓거나 화면이 보는 상태가 바뀌면 간격을 기다리지 않고 바로 깨운다 (깨움은 하나만 쌓인다).
     let (wake_tx, wake_rx) = async_channel::bounded::<()>(1);
-    platform.events.set_waker(move || {
-        let _ = wake_tx.try_send(());
-    });
+    let _ = WAKE.set(wake_tx);
+    platform.events.set_waker(wake);
+    watch_state(cx);
     cx.spawn(async move |cx| {
         let mut last_poll = Instant::now() - POLL;
         let mut busy = true;
+        let mut active = true;
         loop {
-            let interval = if busy { FRAME } else { IDLE_FRAME };
+            let interval = if busy { FRAME } else { LIGHT };
             let timer = cx.background_executor().timer(interval);
             futures_lite::future::or(timer, async {
                 let _ = wake_rx.recv().await;
@@ -219,12 +236,22 @@ pub fn start(mut platform: Platform, cx: &mut App) {
             if poll {
                 last_poll = Instant::now();
             }
+            // 할 일이 없으면 가벼운 확인만 하고 다시 기다린다 (기존 앱처럼 가만히 있을 때 거의 쉬게).
+            let run = cx.update(|cx| {
+                let dirty = DIRTY.swap(false, std::sync::atomic::Ordering::Relaxed);
+                let light = light_check(&mut platform, cx);
+                dirty || poll || busy || active || light
+            });
+            if !run {
+                continue;
+            }
             let done = cx.update(|cx| {
                 let _t = crate::perf::span(if poll { "tick(poll)" } else { "tick" });
                 tick(&mut platform, &model, poll, cx)
             });
             busy =
                 done.busy || platform.tracker.needs_recheck() || platform.mode.is_transitioning();
+            active = done.active;
             if done.quit {
                 let updating = cx.update(|cx| crate::updater::installing(cx));
                 crate::cloud_sync::flush(updating, cx).await;
@@ -246,8 +273,69 @@ pub fn start(mut platform: Platform, cx: &mut App) {
 struct Tick {
     /// 끝내야 한다
     quit: bool,
-    /// 다음 번을 빨리 돌아야 한다 (창을 끄는 중, 커서가 Dock·실행 창 위, 이벤트가 막 옴)
+    /// 다음 번을 빨리 돌아야 한다 (창을 끄는 중, 커서가 Dock·실행 창 위, 게임·단축키 이벤트가 막 옴)
     busy: bool,
+    /// 시각에 맞춰 처리할 것이 남았다 (알림이 보이는 중, 소리 차례, 메뉴가 열림) → 가벼운 확인마다 처리 전체를 돈다
+    active: bool,
+}
+
+/// 화면이 보는 상태가 바뀌면 감시 루프를 깨운다 (창 열고 닫기·겹침 순서·알림 처리를 바로 맞추게).
+fn watch_state(cx: &mut App) {
+    let game = GameModel::global(cx);
+    cx.observe(&game, |_, _| wake()).detach();
+    if cx.has_global::<crate::recording::RecordingModelHandle>() {
+        let model = crate::recording::RecordingModel::global(cx);
+        cx.observe(&model, |_, _| wake()).detach();
+    }
+    if let Some(board) = crate::launcher_board::LauncherBoard::try_global(cx) {
+        cx.observe(&board, |_, _| wake()).detach();
+    }
+    if cx.has_global::<crate::chat_board::ChatBoardHandle>() {
+        let board = crate::chat_board::ChatBoard::global(cx);
+        cx.observe(&board, |_, _| wake()).detach();
+    }
+    cx.observe_global::<AppSettings>(|_| wake()).detach();
+    cx.observe_global::<crate::device_settings::DeviceSettings>(|_| wake())
+        .detach();
+    cx.observe_global::<WindowRegistry>(|_| wake()).detach();
+}
+
+/// 가벼운 확인: 처리 전체를 돌아야 하면 true.
+/// 커서가 TWeak 창 위(누르고 고르는 중)이거나 Dock에 들고 나는지, 트레이·두 번째 실행·풍선 알림이 왔는지.
+fn light_check(platform: &mut Platform, cx: &mut App) -> bool {
+    if cx
+        .try_global::<Instance>()
+        .is_some_and(|i| i.0.take_signal())
+    {
+        platform.show_requested = true;
+    }
+    let dock = zorder_windows::dock_hovered(platform.zorder.native().as_ref(), cx);
+    platform.show_requested
+        || dock != platform.dock_interactive
+        || tw_win32::cursor_over_own_window()
+        || Tray::pending()
+        || tw_win32::has_balloon_events()
+}
+
+/// 시각에 맞춰 처리할 것이 남았는지 (보이는 알림이 사라질 때, 다음 소리, 메뉴 닫힘 등).
+fn timed_work(cx: &App) -> bool {
+    let recording = cx
+        .try_global::<crate::recording::RecordingModelHandle>()
+        .is_some_and(|h| {
+            let m = h.0.read(cx);
+            m.buffs.timed() || m.field.ten_alert.is_some() || m.mechanic.timed()
+        });
+    recording
+        || crate::alert_toast::any(cx)
+        || crate::alert_sound::busy(cx)
+        || crate::effect_stage::wanted(cx)
+        || cx
+            .try_global::<crate::chat_board::ChatBoardHandle>()
+            .is_some_and(|h| h.0.read(cx).copied_at.is_some())
+        || crate::launcher_board::LauncherBoard::try_global(cx).is_some_and(|b| {
+            let b = b.read(cx);
+            b.flyout.is_some() || b.hint.is_some()
+        })
 }
 
 /// 한 프레임 처리.
@@ -257,7 +345,14 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     // 게임·TWeak 창 사이 순서를 다시 맞출 일 (주기 확인은 게임이 보일 때만 맞춘다: 기존 폴링 경로)
     let mut zorder_due = zorder_windows::take_request();
     let events: Vec<PlatformEvent> = platform.events.drain().collect();
-    if !events.is_empty() {
+    // 다른 프로그램 창이 움직인 것은 바쁜 일이 아니다. 게임 창·앞 창 바뀜·단축키만 잠깐 빨리 돈다.
+    let game_id = platform.tracker.current().map(|g| g.id.0);
+    if events.iter().any(|e| match e {
+        PlatformEvent::WindowMoved(id)
+        | PlatformEvent::MinimizeStart(id)
+        | PlatformEvent::MinimizeEnd(id) => Some(*id) == game_id,
+        _ => true,
+    }) {
         platform.last_event = Instant::now();
     }
     if poll
@@ -456,9 +551,10 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     drop(s);
     crate::alert_sound::pump(cx);
     commands.extend(Tray::drain_commands(cx));
-    if cx
-        .try_global::<Instance>()
-        .is_some_and(|i| i.0.take_signal())
+    if std::mem::take(&mut platform.show_requested)
+        || cx
+            .try_global::<Instance>()
+            .is_some_and(|i| i.0.take_signal())
     {
         commands.push(Command::ShowApp);
     }
@@ -472,6 +568,7 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
             || dock_hovered
             || launcher_hovered
             || platform.last_event.elapsed() < BUSY_AFTER_EVENT,
+        active: timed_work(cx),
     }
 }
 

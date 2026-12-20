@@ -188,6 +188,11 @@ impl Tray {
         }
     }
 
+    /// 꺼내지 않은 메뉴 선택·아이콘 사건이 있는지.
+    pub fn pending() -> bool {
+        !TrayIconEvent::receiver().is_empty() || !MenuEvent::receiver().is_empty()
+    }
+
     /// 쌓인 메뉴 선택과 아이콘 두 번 클릭을 명령으로 바꿔 꺼낸다.
     pub fn drain_commands(cx: &App) -> Vec<Command> {
         let Some(tray) = cx.try_global::<Tray>() else {

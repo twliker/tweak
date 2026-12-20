@@ -111,6 +111,8 @@ impl EditBoard {
             }
         });
         cx.set_global(EditBoardHandle(board.clone()));
+        // 감시 루프가 창 열고 닫기를 바로 맞추게 깨운다.
+        cx.observe(&board, |_, _| crate::platform::wake()).detach();
         board
     }
 

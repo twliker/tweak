@@ -262,6 +262,15 @@ impl BuffBoard {
         before != count(self)
     }
 
+    /// 시각에 맞춰 지울 알림·깜빡임·안내가 남았는지.
+    pub fn timed(&self) -> bool {
+        !(self.alerts.is_empty()
+            && self.flashes.is_empty()
+            && self.entering.is_empty()
+            && self.leaving.is_empty())
+            || self.toast.is_some()
+    }
+
     /// 게임 위 버프 HUD 창이 있어야 하는지.
     pub fn wants_hud(&self) -> bool {
         !self.hidden && !(self.states.is_empty() && self.leaving.is_empty())

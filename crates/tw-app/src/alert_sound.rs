@@ -165,6 +165,12 @@ pub fn feedback_volume(key: &str, cx: &App) -> u8 {
     tw_core::sound_settings::volume(&crate::device_settings::DeviceSettings::values(cx), key)
 }
 
+/// 울리는 중이거나 다음 소리를 기다리는지.
+pub fn busy(cx: &App) -> bool {
+    cx.try_global::<AlertSound>()
+        .is_some_and(|s| s.queue.is_busy() || s.queue.pending() > 0)
+}
+
 pub fn pump(cx: &mut App) {
     if cx.has_global::<AlertSound>() {
         let now = crate::recording::now_ms();

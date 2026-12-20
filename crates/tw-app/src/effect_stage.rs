@@ -39,6 +39,8 @@ pub fn stage(cx: &mut App) -> Entity<EffectStage> {
     }
     let entity = cx.new(|_| EffectStage::default());
     cx.set_global(EffectStageHandle(entity.clone()));
+    // 감시 루프가 창 열고 닫기를 바로 맞추게 깨운다.
+    cx.observe(&entity, |_, _| crate::platform::wake()).detach();
     entity
 }
 

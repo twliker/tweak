@@ -7,13 +7,33 @@ use windows::Win32::Graphics::Gdi::{
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
-use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+use windows::Win32::UI::WindowsAndMessaging::{
+    GA_ROOT, GetAncestor, GetCursorPos, GetWindowThreadProcessId, WindowFromPoint,
+};
 
 /// 마우스 커서의 화면 좌표.
 pub fn cursor_position() -> Option<(i32, i32)> {
     let mut p = POINT::default();
     unsafe { GetCursorPos(&mut p) }.ok()?;
     Some((p.x, p.y))
+}
+
+/// 커서 아래 창이 이 프로그램의 창인지 (클릭이 통과되는 창은 빼고 본다).
+pub fn cursor_over_own_window() -> bool {
+    let mut p = POINT::default();
+    if unsafe { GetCursorPos(&mut p) }.is_err() {
+        return false;
+    }
+    let hwnd = unsafe { WindowFromPoint(p) };
+    if hwnd.is_invalid() {
+        return false;
+    }
+    let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
+    let mut pid = 0u32;
+    unsafe {
+        GetWindowThreadProcessId(if root.is_invalid() { hwnd } else { root }, Some(&mut pid))
+    };
+    pid == std::process::id()
 }
 
 /// 마우스 왼쪽 단추를 누르고 있는지 (어느 창 위에서든).

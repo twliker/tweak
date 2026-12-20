@@ -30,6 +30,7 @@ static REQUESTED: AtomicBool = AtomicBool::new(false);
 /// 다음 프레임에 z-order를 다시 맞춘다.
 pub fn request() {
     REQUESTED.store(true, Ordering::Relaxed);
+    crate::platform::wake();
 }
 
 pub fn take_request() -> bool {

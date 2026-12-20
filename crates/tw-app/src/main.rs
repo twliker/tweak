@@ -308,6 +308,7 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
             recent: Default::default(),
             dock_interactive: false,
             last_event: std::time::Instant::now(),
+            show_requested: false,
         },
         cx,
     );
