@@ -157,5 +157,13 @@ mod tests {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/sound");
         assert_eq!(probe_sound(&dir.join("orb.mp3")), Ok(()));
         assert_eq!(probe_sound(&dir.join("에코스_기믹_알림.mp3")), Ok(()));
+        // 보스 패턴 음성 (`tw_core::mechanic_alert`의 파일 이름)
+        for voice in [
+            "설계자_레이저_패턴.mp3",
+            "설계자_자리이동_패턴.mp3",
+            "고이티아_패턴.mp3",
+        ] {
+            assert_eq!(probe_sound(&dir.join(voice)), Ok(()), "{voice}");
+        }
     }
 }
