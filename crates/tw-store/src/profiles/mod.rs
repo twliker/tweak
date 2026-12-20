@@ -16,6 +16,7 @@ pub mod device_selection;
 pub mod keys;
 pub mod lifecycle;
 mod log_source;
+pub mod missed_logs;
 pub mod parser_events;
 mod pending_events;
 mod ranges;

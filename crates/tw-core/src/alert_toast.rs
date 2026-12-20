@@ -31,6 +31,43 @@ pub const LOGIN_TITLE: &str = "Google 로그인이 필요합니다";
 pub const LOGIN_TEXT: &str = "다시 로그인하면 멈춘 동기화를 이어서 진행합니다.";
 pub const LOGIN_BUTTON: &str = "동기화 설정 열기";
 const LOGIN_MS: i64 = 30_000;
+pub const MISSED_LOGS_TITLE: &str = "읽지 않은 채팅 로그가 있습니다";
+pub const MISSED_LOGS_BUTTON: &str = "과거 로그 복원 열기";
+const NOTICE_MS: i64 = 30_000;
+
+/// 단추 하나로 설정을 여는 안내 카드
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notice {
+    /// Google에 다시 로그인하라는 안내
+    GoogleLogin,
+    /// TWeak이 꺼져 있던 날의 채팅 로그를 아직 읽지 않았다는 안내
+    MissedLogs { days: u32 },
+}
+
+impl Notice {
+    pub fn text(self) -> String {
+        match self {
+            Notice::GoogleLogin => LOGIN_TEXT.into(),
+            Notice::MissedLogs { days } => format!(
+                "TWeak이 꺼져 있던 {days}일의 채팅 로그를 아직 읽지 않았습니다. 과거 로그를 복원하면 숙제와 모험일지에 반영됩니다."
+            ),
+        }
+    }
+
+    pub fn button(self) -> &'static str {
+        match self {
+            Notice::GoogleLogin => LOGIN_BUTTON,
+            Notice::MissedLogs { .. } => MISSED_LOGS_BUTTON,
+        }
+    }
+
+    fn duration_ms(self) -> i64 {
+        match self {
+            Notice::GoogleLogin => LOGIN_MS,
+            Notice::MissedLogs { .. } => NOTICE_MS,
+        }
+    }
+}
 
 pub const CUSTOM_MS: i64 = 5_000;
 pub const BOSS_SPAWN_MS: i64 = 60_000;
@@ -78,8 +115,8 @@ pub struct Request {
     pub offset: Option<i64>,
     /// 알릴 때 이미 일지에 처치 기록이 있었는지
     pub already_recorded: bool,
-    /// Google에 다시 로그인하라는 안내
-    pub login: bool,
+    /// 단추가 있는 안내 카드 (Google 다시 로그인, 읽지 않은 로그)
+    pub notice: Option<Notice>,
     /// 사기 판정 카드
     pub scam: Option<ScamCard>,
 }
@@ -113,8 +150,16 @@ impl Request {
     /// Google에 다시 로그인하라는 안내
     pub fn google_login() -> Self {
         Self {
-            login: true,
+            notice: Some(Notice::GoogleLogin),
             ..Self::message(LOGIN_TITLE)
+        }
+    }
+
+    /// TWeak이 꺼져 있던 날의 로그를 복원하라는 안내
+    pub fn missed_logs(days: u32) -> Self {
+        Self {
+            notice: Some(Notice::MissedLogs { days }),
+            ..Self::message(MISSED_LOGS_TITLE)
         }
     }
 
@@ -126,7 +171,7 @@ impl Request {
             spawn_time: Some(time.into()),
             offset: Some(offset),
             already_recorded,
-            login: false,
+            notice: None,
             scam: None,
         }
     }
@@ -161,8 +206,8 @@ impl Request {
 
     /// 자동으로 닫힐 때까지 (밀리초)
     pub fn duration_ms(&self) -> i64 {
-        if self.login {
-            LOGIN_MS
+        if let Some(notice) = self.notice {
+            notice.duration_ms()
         } else if self.scam.is_some() {
             SCAM_MS
         } else if !self.is_real_boss() {
@@ -446,6 +491,14 @@ mod tests {
         assert_eq!(custom.title(), ("골론".into(), None));
         assert_eq!(custom.duration_ms(), 5_000);
         assert_eq!(Request::google_login().duration_ms(), 30_000);
+        assert_eq!(Request::missed_logs(2).duration_ms(), 30_000);
+        assert!(
+            Request::missed_logs(2)
+                .notice
+                .unwrap()
+                .text()
+                .contains("2일")
+        );
         // 보스 들어 보기: 보스 토스트지만 시각이 없다
         let preview = Request::preview("혼란한 대지");
         assert!(preview.is_real_boss());

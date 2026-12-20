@@ -246,6 +246,11 @@ pub fn open_cloud_sync(cx: &mut App) {
     open_section(CLOUD_SECTION, "data:google-sync", cx);
 }
 
+/// 환경 설정의 과거 로그 복원 쪽을 연다 (TWeak이 꺼져 있던 날의 로그 안내).
+pub fn open_log_restore(cx: &mut App) {
+    open_page("log-restore", "log-restore", cx);
+}
+
 /// 환경 설정을 열고 소리 묶음을 보인다 (숙제 창의 소리 설정 단추).
 pub fn open_sounds(cx: &mut App) {
     open_section(SOUND_SECTION, "sound", cx);

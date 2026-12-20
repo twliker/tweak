@@ -3,7 +3,7 @@
 use crate::widgets::KeyClick as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use tw_core::alert_toast::{LOGIN_BUTTON, LOGIN_TEXT, Toast};
+use tw_core::alert_toast::{Notice, Toast};
 use tw_core::notification_layout::{Align, Group};
 
 use crate::alert_toast::ToastBoard;
@@ -114,6 +114,45 @@ fn target_picker(t: &Toast, picker: Picker) -> impl IntoElement + use<> {
 const BOSS_COLOR: u32 = 0xa855f7;
 const BELL_COLOR: u32 = 0xfbbf24;
 const LOGIN_COLOR: u32 = 0xfb7185;
+/// 읽지 않은 로그 안내 (amber-400)
+const MISSED_LOGS_COLOR: u32 = 0xfbbf24;
+
+/// 안내 카드 단추 색 (바탕·글자)
+#[derive(Clone, Copy)]
+struct NoticeColor {
+    base: u32,
+    text: u32,
+}
+
+/// 안내 카드의 단추 색과 단추 ID
+fn notice_look(notice: Notice) -> (NoticeColor, &'static str) {
+    match notice {
+        // 기존 rose-500 바탕, rose-300 글자
+        Notice::GoogleLogin => (
+            NoticeColor {
+                base: 0xf43f5e,
+                text: 0xfda4af,
+            },
+            "toast-login",
+        ),
+        // amber-500 바탕, amber-300 글자
+        Notice::MissedLogs { .. } => (
+            NoticeColor {
+                base: 0xf59e0b,
+                text: 0xfcd34d,
+            },
+            "toast-missed-logs",
+        ),
+    }
+}
+
+/// 안내 카드의 아이콘과 색
+fn notice_icon(notice: Notice) -> (&'static str, u32) {
+    match notice {
+        Notice::GoogleLogin => ("circle-alert", LOGIN_COLOR),
+        Notice::MissedLogs { .. } => ("history", MISSED_LOGS_COLOR),
+    }
+}
 
 fn rgba(hex: u32, a: f32) -> Rgba {
     let mut c = gpui_kit::rgb(hex);
@@ -157,8 +196,8 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
         .map(|c| if c.danger { 0xf87171 } else { 0xfacc15 });
     let look = if let Some(c) = scam_color {
         ("shield-alert", c)
-    } else if t.request.login {
-        ("circle-alert", LOGIN_COLOR)
+    } else if let Some(notice) = t.request.notice {
+        notice_icon(notice)
     } else if boss {
         ("skull", BOSS_COLOR)
     } else {
@@ -286,8 +325,9 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
                     .test_support(),
             )
     });
-    let login = t.request.login.then(|| {
+    let notice = t.request.notice.map(|notice| {
         let toast = t.id;
+        let (color, button_id) = notice_look(notice);
         div()
             .mt_2()
             .flex()
@@ -299,30 +339,37 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
                     .w_full()
                     .text_size(px(12.))
                     .text_color(rgb(0x94a3b8))
-                    .child(LOGIN_TEXT),
+                    .child(notice.text()),
             )
             .when(interactive, |el| {
                 el.child(
                     div()
-                        .id(("toast-login", id))
+                        .id((button_id, id))
                         .px_3()
                         .py(px(6.))
                         .rounded(px(8.))
                         .border_1()
                         // 기존 `bg-rose-500/10 border-rose-500/20 text-rose-300 hover:bg-rose-500 hover:text-white`
-                        .border_color(rgba(0xf43f5e, 0.2))
-                        .bg(rgba(0xf43f5e, 0.1))
-                        .hover(|s| s.bg(rgb(0xf43f5e)).text_color(rgb(0xffffff)))
+                        .border_color(rgba(color.base, 0.2))
+                        .bg(rgba(color.base, 0.1))
+                        .hover(move |s| s.bg(rgb(color.base)).text_color(rgb(0xffffff)))
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
-                        .text_color(rgb(0xfda4af))
+                        .text_color(rgb(color.text))
                         .cursor_pointer()
-                        .child(LOGIN_BUTTON)
+                        .child(notice.button())
                         .key_click()
                         .on_click(move |_, _, cx| {
                             cx.stop_propagation();
                             crate::alert_toast::close(toast, cx);
-                            crate::features::settings::open_cloud_sync(cx);
+                            match notice {
+                                Notice::GoogleLogin => {
+                                    crate::features::settings::open_cloud_sync(cx)
+                                }
+                                Notice::MissedLogs { .. } => {
+                                    crate::features::settings::open_log_restore(cx)
+                                }
+                            }
                         })
                         .test_support(),
                 )
@@ -370,11 +417,9 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
         .bg(rgba(0x0f121e, 0.85))
         .border_1()
         .border_color(rgba(
-            if t.request.login {
-                LOGIN_COLOR
-            } else {
-                BOSS_COLOR
-            },
+            t.request
+                .notice
+                .map_or(BOSS_COLOR, |notice| notice_icon(notice).1),
             0.3,
         ))
         .shadow_lg()
@@ -392,7 +437,7 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
         })
         .child(heading)
         .children(scam_body)
-        .children(login)
+        .children(notice)
         .when_some(picker.filter(|_| interactive && boss), |el, p| {
             el.child(target_picker(t, p))
         })

@@ -452,3 +452,27 @@ fn login_toast_opens_the_cloud_settings(cx: &mut TestAppContext) {
     assert!(is_open(cx, features::settings::ID));
     assert!(!has(cx, h, ("toast-login", id)));
 }
+
+#[gpui_kit::test]
+fn missed_logs_toast_opens_the_log_restore_page(cx: &mut TestAppContext) {
+    let _s = setup(cx, false);
+    let id = show(cx, Request::missed_logs(3));
+    sync(cx);
+    let h = window(cx);
+    assert!(!has(cx, h, ("toast-record", id)));
+    assert!(!has(cx, h, ("toast-login", id)));
+    click(cx, h, ("toast-missed-logs", id));
+    assert!(is_open(cx, features::settings::ID));
+    assert!(!has(cx, h, ("toast-missed-logs", id)));
+    let page = std::rc::Rc::new(std::cell::Cell::new(""));
+    let seen = page.clone();
+    cx.update(|cx| {
+        crate::window_registry::WindowRegistry::open_with::<features::settings::SettingsView>(
+            features::settings::ID,
+            cx,
+            move |v, _, _| seen.set(v.place.1.id),
+        )
+    })
+    .unwrap();
+    assert_eq!(page.get(), "log-restore");
+}

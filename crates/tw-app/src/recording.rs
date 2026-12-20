@@ -990,6 +990,11 @@ pub fn with_engine<T>(cx: &mut App, f: impl FnOnce(&mut Engine) -> T) -> Option<
     result
 }
 
+/// 지금 읽는 채팅 로그 폴더. 엔진이 없거나 폴더를 정하지 않았으면 `None`.
+pub fn current_log_dir(cx: &App) -> Option<PathBuf> {
+    read_engine(cx, |e| e.log_dir.1.borrow().clone()).flatten()
+}
+
 /// 엔진을 읽기만 한다 (화면을 다시 그리게 하지 않는다). 엔진이 없거나 다른 동작 중이면 `None`.
 pub fn read_engine<T>(cx: &App, f: impl FnOnce(&Engine) -> T) -> Option<T> {
     let engine = cx.try_global::<EngineHandle>()?.0.try_borrow().ok()?;
