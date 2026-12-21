@@ -108,6 +108,10 @@ $latin = [Text.Encoding]::GetEncoding(28591)
 if ($latin.GetString($bytes).IndexOf($latin.GetString([Text.Encoding]::UTF8.GetBytes($env:USERPROFILE)), [StringComparison]::OrdinalIgnoreCase) -ge 0) {
     throw "실행 파일에 사용자 폴더 경로($env:USERPROFILE)가 들어 있습니다."
 }
+# 저장소 위치도 남기지 않는다 (빌드한 PC의 폴더 이름).
+if ($latin.GetString($bytes).IndexOf($latin.GetString([Text.Encoding]::UTF8.GetBytes($Root)), [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+    throw "실행 파일에 저장소 경로($Root)가 들어 있습니다."
+}
 if ($latin.GetString($bytes).Contains('VCRUNTIME140')) { throw '실행 파일에 Visual C++ 런타임이 따로 필요합니다 (crt-static이 빠졌습니다).' }
 # 콘솔 프로그램으로 빌드되면 켤 때 빈 콘솔 창이 뜬다 (PE 머리말의 Subsystem: 2 = 창, 3 = 콘솔).
 $subsystem = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 24 + 68)

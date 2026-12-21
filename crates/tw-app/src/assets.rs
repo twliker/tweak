@@ -7,14 +7,17 @@ pub fn assets_dir() -> PathBuf {
     if let Some(dir) = std::env::var_os("TWEAK_ASSETS_DIR") {
         return PathBuf::from(dir);
     }
-    if let Some(dir) = std::env::current_exe()
+    let beside = std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent().map(|p| p.join("assets")))
-        .filter(|d| d.is_dir())
-    {
+        .and_then(|exe| exe.parent().map(|p| p.join("assets")));
+    if let Some(dir) = beside.clone().filter(|d| d.is_dir()) {
         return dir;
     }
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
+    // 저장소 위치는 개발 빌드에만 넣는다. 배포 파일에 빌드한 PC의 경로가 남지 않게 한다.
+    if cfg!(debug_assertions) {
+        return Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    }
+    beside.unwrap_or_else(|| PathBuf::from("assets"))
 }
 
 /// 기존 앱 경로(`assets/…`)나 `assets` 안 상대 경로의 실제 파일. 없으면 `None`.

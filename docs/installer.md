@@ -18,6 +18,8 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 - 버전은 작업 공간 `Cargo.toml`의 `version`이다. 릴리스 태그는 `v<버전>`, 올릴 파일은 `TWeak-Setup-<버전>.exe`(업데이트가 이름에 `setup`이 있는 `.exe`를 고른다).
 - 구글 드라이브 동기화(`TWEAK_GOOGLE_CLIENT_ID`·`TWEAK_GOOGLE_CLIENT_SECRET`)와 사용 통계(`TWEAK_GA_MEASUREMENT_ID`·`TWEAK_GA_API_SECRET`)는
   빌드하는 창의 환경 변수에 있으면 들어간다. 스크립트는 값을 출력하지 않고 들어갔는지만 보인다.
+- 배포본은 GitHub Actions(`.github/workflows/release.yml`)가 `-Release`로 만든다. Actions secret 이름은 `TWEAK_`를 뺀 네 개다.
+  Rust 버전은 그 파일의 `RUSTUP_TOOLCHAIN`에 적혀 있다. 개발 PC의 Rust를 올리면 함께 바꾼다.
 - 실행 파일에 남는 소스 경로에서 사용자 폴더 이름을 빼고, 그래도 남아 있으면 설치 파일을 만들지 않는다.
 - Visual C++ 런타임을 실행 파일에 넣는다(`crt-static`). 런타임이 없는 PC에서도 켜져야 하므로, 빠지면 만들지 않고 멈춘다.
 - 콘솔 프로그램으로 빌드되었으면 만들지 않는다.

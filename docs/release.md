@@ -38,18 +38,26 @@ TWeak 준비와 상관없이 언제든 할 수 있다. 확인할 것은 tw-overl
 
 ## 3. TWeak 설치 파일
 
-`TWEAK_GOOGLE_*`, `TWEAK_GA_*` 환경 변수를 넣은 창에서 만든다. 빠진 것이 있으면 빌드 전에 멈춘다.
+TW-Overlay처럼 GitHub Actions가 만든다(`.github/workflows/release.yml`, 2026-12-22 결정). 태그를 올리면 서식·clippy·전체 테스트를 거쳐
+설치 파일을 만들고 릴리즈 초안에 올린다. Store 패키지(`.msix`)는 그 실행의 Artifacts에서 받는다.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -Release
-```
+- [ ] `twliker/tweak`의 Settings → Secrets and variables → Actions에 4개를 등록한다. 값은 TW-Overlay와 같다. 하나라도 없으면 시작하자마자 멈춘다
+  - `GA_API_SECRET`, `GA_MEASUREMENT_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- [ ] 이 저장소의 `main`을 `twliker/tweak`에 올린다 (`main`만)
+- [ ] Actions 탭 → Build/Release → Run workflow로 한 번 만들어 본다. 릴리즈는 만들지 않고 파일만 남는다
+- [ ] 태그 `v1.0.0`을 올린다 → 릴리즈 초안과 Artifacts가 생긴다. 초안은 심사가 끝날 때까지 게시하지 않는다
+- [ ] 심사 뒤 코드를 고쳤으면 초안과 태그를 지우고 다시 만든다. GitHub와 Store는 같은 실행 파일이어야 한다
+
+이 PC에서 만들 때는 `TWEAK_GOOGLE_*`, `TWEAK_GA_*` 환경 변수를 넣은 창에서 `tools\installer\build.ps1 -Release`를 실행한다.
+
+초안의 설치 파일로 확인한다.
 
 - [ ] 새로 설치, TW-Overlay 데이터 가져오기, 자동 실행, 제거
 - [ ] Windows Defender로 설치 파일 검사
 
 ## 4. Microsoft Store 심사
 
-`-Release`는 `dist\TWeak-1.0.0.msix`도 만든다. 붙여 넣을 글과 스크린샷은 `tools/store/listing`에 있다.
+올릴 파일은 Artifacts의 `TWeak-1.0.0.msix`다. 붙여 넣을 글과 스크린샷은 `tools/store/listing`에 있다.
 
 - [ ] `twliker.dev/tweak/privacy/`가 열려야 심사를 받을 수 있다. 다운로드 링크는 아직 없으므로 `site/public`에서 개인정보처리방침 쪽과 거기에 쓰는 그림·CSS만 먼저 올린다
 - [ ] 비공개 배포(package flight 또는 비공개 대상)로 먼저 받아 확인한다: 설치, 권한 확인 창, 켜기, TW-Overlay 데이터 가져오기, 자동 실행 켜고 끄기와 다시 로그인, 백업 복구 뒤 다시 켜지기, 제거
@@ -59,8 +67,7 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -Release
 
 ## 5. 게시
 
-- [ ] 이 저장소의 `main`을 `twliker/tweak`에 올린다 (`main`만. 빈 저장소에는 릴리즈를 만들 수 없다)
-- [ ] 릴리즈 `v1.0.0`을 초안으로 만들고 `TWeak-Setup-1.0.0.exe`와 `release-note/v1.0.0.md`를 넣어 확인한 뒤 게시한다
+- [ ] Actions가 만든 릴리즈 `v1.0.0` 초안의 글과 `TWeak-Setup-1.0.0.exe`를 확인하고 게시한다
 - [ ] Partner Center에서 TWeak을 게시하고, Store 페이지가 열리는지 확인
 - [ ] `site/public` 내용만 `gh-pages` 브랜치에 올리고 Pages를 켠다 → `twliker.dev/tweak/`
 - [ ] `twliker.github.io`의 `main`을 올린다 → `twliker.dev/`

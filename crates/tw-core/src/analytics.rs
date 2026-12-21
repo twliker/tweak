@@ -4,7 +4,7 @@
 //! - client_id는 `난수.초` 형식의 익명 값으로 PC에 남겨 다시 켜도 같은 값을 쓴다. 기존 앱의 값이 이 형식이면 이어 쓰고,
 //!   아니면 새로 만든다. 세션 ID(켠 시각 초)와 세션 번호는 켤 때마다 바뀐다.
 //! - 이벤트 이름은 글자·숫자·`_`만, 글자로 시작, 40자까지. 문자열 값은 100자까지. 채팅 내용·경로 같은 개인정보는 넣지 않는다.
-//! - 모든 이벤트에 앱 버전, 배포 채널(`ms_store`·`github`), 세션, 참여 시간(1ms 이상), 실행기 방식이 붙는다.
+//! - 모든 이벤트에 앱 이름(`app_name: tweak`, 같은 측정 ID를 쓰는 TW-Overlay와 나누려고 TWeak이 더함), 앱 버전, 배포 채널(`ms_store`·`github`), 세션, 참여 시간(1ms 이상), 실행기 방식이 붙는다.
 
 use serde_json::{Map, Value, json};
 
@@ -12,6 +12,8 @@ use serde_json::{Map, Value, json};
 pub const ENABLED_KEY: &str = "analyticsEnabled";
 /// 살아 있음 이벤트 간격 (10분)
 pub const HEARTBEAT_MS: u64 = 600_000;
+/// TW-Overlay 이벤트와 나누는 값 (이벤트 값과 사용자 속성 `app_name`). TW-Overlay는 이 값을 보내지 않는다.
+pub const APP_NAME: &str = "tweak";
 const RANDOM_MAX: u64 = 2_147_483_647;
 const NAME_MAX: usize = 40;
 const STRING_MAX: usize = 100;
@@ -105,6 +107,7 @@ pub fn payload(
     launcher_mode: &str,
 ) -> Value {
     let mut p = normalize_params(params);
+    p.insert("app_name".into(), json!(APP_NAME));
     p.insert("app_version".into(), json!(session.app_version));
     p.insert(
         "distribution_source".into(),
@@ -116,6 +119,7 @@ pub fn payload(
     p.insert("launcher_mode".into(), json!(launcher_mode));
     json!({
         "client_id": session.client_id,
+        "user_properties": {"app_name": {"value": APP_NAME}},
         "events": [{"name": normalize_event_name(name), "params": p}],
     })
 }
@@ -207,6 +211,8 @@ mod tests {
         assert_eq!(e["params"]["engagement_time_msec"], 1);
         assert_eq!(e["params"]["ga_session_number"], 3);
         assert_eq!(e["params"]["launcher_mode"], "dock");
+        assert_eq!(e["params"]["app_name"], "tweak");
+        assert_eq!(v["user_properties"]["app_name"]["value"], "tweak");
         assert!(
             collect_url("G-ABC123", "sec_ret-1")
                 .unwrap()

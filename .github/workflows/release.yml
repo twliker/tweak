@@ -1,0 +1,108 @@
+name: Build/Release
+
+# 태그 v<버전>을 올리면 검사하고 설치 파일을 만들어 릴리즈 초안에 올린다. 게시는 사람이 확인하고 한다.
+# 손으로 실행(Run workflow)하면 설치 파일만 만들어 보고 릴리즈는 만들지 않는다.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # 개발 PC와 같은 버전. 올릴 때 함께 바꾼다.
+  RUSTUP_TOOLCHAIN: '1.100.1'
+  CARGO_TERM_COLOR: never
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out git repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # 태그가 버전과 다르거나 비밀 값이 빠졌으면 오래 걸리는 검사 전에 멈춘다.
+      - name: Check release inputs
+        shell: pwsh
+        env:
+          GA_MEASUREMENT_ID: ${{ secrets.GA_MEASUREMENT_ID }}
+          GA_API_SECRET: ${{ secrets.GA_API_SECRET }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          $missing = 'GA_MEASUREMENT_ID', 'GA_API_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET' |
+            Where-Object { -not [Environment]::GetEnvironmentVariable($_) }
+          if ($missing) { throw "Actions secret이 없습니다: $($missing -join ', ')" }
+          $version = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^\s*version\s*=\s*"([^"]+)"').Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "태그 $env:GITHUB_REF_NAME 과 Cargo.toml 버전 $version 이 다릅니다."
+          }
+
+      - name: Install Rust
+        shell: pwsh
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --component clippy,rustfmt --no-self-update
+          if ($LASTEXITCODE -ne 0) { throw 'Rust를 설치하지 못했습니다.' }
+          rustc -V
+
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'NSIS를 설치하지 못했습니다.' }
+          }
+
+      # 숙제 초기화·모험일지 날짜는 한국 시간을 쓴다. 검사도 같은 시간대에서 한다.
+      - name: Use Korea Standard Time
+        run: tzutil /s "Korea Standard Time"
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Lint
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked --workspace
+
+      # 버전·공지·릴리즈 글·비밀 값이 배포할 상태가 아니면 build.ps1 -Release가 멈춘다.
+      - name: Build installer and Store package
+        shell: powershell
+        env:
+          TWEAK_GA_MEASUREMENT_ID: ${{ secrets.GA_MEASUREMENT_ID }}
+          TWEAK_GA_API_SECRET: ${{ secrets.GA_API_SECRET }}
+          TWEAK_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          TWEAK_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { .\tools\installer\build.ps1 -Release }
+          else { .\tools\installer\build.ps1 -Store }
+
+      # Store 패키지는 여기서 받아 Partner Center에 올린다. 릴리즈에는 넣지 않는다(서명이 없어 직접 설치할 수 없다).
+      - name: Keep built files
+        uses: actions/upload-artifact@v7
+        with:
+          name: TWeak-${{ github.ref_name }}
+          path: |
+            dist/TWeak-Setup-*.exe
+            dist/TWeak-*.msix
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Create draft release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body_path: release-note/${{ github.ref_name }}.md
+          fail_on_unmatched_files: true
+          files: dist/TWeak-Setup-*.exe
