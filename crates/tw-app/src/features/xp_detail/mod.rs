@@ -246,6 +246,10 @@ impl XpDetailView {
             Tab::Options => (options::sections(self, lit, cx), 16.),
         };
         let message = super::field_rows::message(self.fields.message.clone());
+        // 측정 탭은 자기 자리에서 알린다.
+        let notice = (self.tab == Tab::Options)
+            .then(|| self.fields.profile_notice(cx))
+            .flatten();
         let body = div()
             .size_full()
             .flex()
@@ -275,6 +279,7 @@ impl XpDetailView {
                     .child(self.tab_button(Tab::Measure, cx))
                     .child(self.tab_button(Tab::Options, cx)),
             )
+            .children(notice.map(|n| div().flex_none().pt(px(12.)).child(n)))
             .child(
                 div()
                     .id("xp-scroll")

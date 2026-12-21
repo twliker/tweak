@@ -43,6 +43,28 @@ impl FeatureFields {
         self.sounds = sound_list(&DeviceSettings::values(cx));
     }
 
+    /// 프로필을 고르기 전이라 스위치를 바꿀 수 없을 때의 안내와 고르는 단추
+    pub fn profile_notice(&self, cx: &App) -> Option<Stateful<Div>> {
+        (self.source_ready(cx) && matches!(self.profile, Ok(None))).then(|| {
+            crate::widgets::profile_message(
+                div()
+                    .id("profile-notice")
+                    .flex_none()
+                    .px(px(16.))
+                    .py(px(8.))
+                    .bg(alpha(tw::AMBER_400, 0.1))
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::AMBER_300)),
+                NO_PROFILE,
+                cx,
+            )
+        })
+    }
+
+    fn source_ready(&self, cx: &App) -> bool {
+        settings_source::page_source(cx).is_some()
+    }
+
     fn profile(&self) -> Option<&ProfileSettings> {
         self.profile.as_ref().ok()?.as_ref()
     }

@@ -739,6 +739,7 @@ pub fn render(
         .bg(crate::theme::panel_glass())
         .when(!view.log_ok, |d| d.child(crate::chat_log_status::banner()))
         .child(notice_bar())
+        .children(view.fields.profile_notice(cx))
         .child(
             div()
                 .flex_1()

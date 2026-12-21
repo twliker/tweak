@@ -643,7 +643,7 @@ fn section(i: usize, s: &NoticeSection) -> Stateful<Div> {
                                     .rounded_full()
                                     .bg(rgb(tw::PURPLE_500)),
                             )
-                            .child(div().flex_1().child(item.clone()))
+                            .child(div().flex_1().min_w_0().child(item.clone()))
                     })),
             )
         })
