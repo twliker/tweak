@@ -20,7 +20,6 @@ TWeak을 게시한 뒤 `tw-overlay-data`의 `main`에 `tweak-release.json`을 �
 TWeak 준비와 상관없이 언제든 할 수 있다. 확인할 것은 tw-overlay의 `.agents/release_workflow.md` 2.1에 있다.
 
 - [ ] `tw-overlay-data`에 `tweak-release.json`이 없는지 확인한다. 있으면 받자마자 안내가 뜬다
-- [ ] `notice.json`의 `date`와 README의 `출시 예정`을 배포일로 바꾼다
 - [ ] tw-overlay `main`과 태그 `v3.4.3`을 올린다 → Actions가 만든 초안을 확인하고 게시한다
 - [ ] `npm run dist:appx`로 `dist_electron/twOverlay-3.4.3.appx`를 다시 만들고, Partner Center의 TW-Overlay에 필수 업데이트로 제출한다. 올리지 않으면 Store로 설치한 사용자는 전환 안내를 받지 못한다
 - [ ] 3.4.2에서 3.4.3으로 자동 업데이트되고, 전환 안내 없이 평소처럼 켜지는지 확인
