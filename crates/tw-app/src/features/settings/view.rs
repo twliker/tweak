@@ -2274,7 +2274,7 @@ fn about_links(cx: &mut Cx) -> Div {
             "about-privacy",
             "개인정보처리방침 (Privacy Policy)",
             "확인하기",
-            "https://twliker.github.io/tw-overlay/privacy/",
+            "https://twliker.github.io/tweak/privacy/",
         ),
     ];
     // 기존 `flex justify-between items-center text-xs` 줄 (이름 slate-500 굵게)
