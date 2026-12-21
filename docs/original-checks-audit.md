@@ -6,7 +6,7 @@
 - 결과: ✅ 같음 · 🔧 고침(커밋) · ↔ 다름(사용자 결정, `renderer-parity.md` 줄) · — 해당 없음(이유)
 - 바꾸기 전에 `renderer-parity.md`의 "사용자 결정"·"사용자 요청" 줄인지 먼저 본다.
 
-요약 (69개 모두 대조): 먼저 고친 것 4건 — 숙제창 자동 복원 시점(`4240415`), 게임 없이 켰을 때 사라지던 읽지 않은 로그 안내(`c9af181`),
+요약 (69개 모두 대조): 먼저 고친 것 4건 — 숙제창 자동 복원 시점(`7944e8f`), 게임 없이 켰을 때 사라지던 읽지 않은 로그 안내(`4df968c`),
 전체 창 숨김 중 자동으로 뜨던 프로필 선택창·게임 종료 안내, 로그 스레드가 멈추면 `eprintln!`이 패닉할 수 있던 문제.
 나머지는 같거나(✅), 사용자 결정으로 다르거나(↔), Electron·웹 문서·패키징 전용이라 해당 없음(—)이다.
 큰 스크립트 셋(`check-renderer-behavior`·`check-refactor-regressions`·`check-audit-regressions`)은 처음에 동작 규칙 문장만 골랐다가
@@ -14,7 +14,7 @@
 
 | 스크립트 | 결과 | 확인한 내용 / TWeak 근거 |
 |---|---|---|
-| check-window-visibility | ✅ / ↔ / 🔧 | 숙제창 자동 접기(관리·입력·확인 중 안 접음, 접힌 머리줄 단추 위에서는 안 펼침) `checklist::busy`·`collapsed_header`. 게임 없음·최소화 때 창 처리 `game_away`(🔧 `4240415` 숙제창 자동 복원 시점). 사이드바 분류 메뉴가 도구 창 위에 뜨는 것은 ↔ 사용자 결정(`renderer-parity` "사이드바 분류 메뉴·풍선 z-order"). 업데이트 잠금·스플래시 양보 `all_windows::UpdateLock`. 렌더러 실패 창 버리기 — 해당 없음(GPUI는 렌더러 프로세스가 없음). 숙제 보류 "완료한 캐릭터 선택" 창 — 프로필 모드에서는 원본도 띄우지 않음 |
+| check-window-visibility | ✅ / ↔ / 🔧 | 숙제창 자동 접기(관리·입력·확인 중 안 접음, 접힌 머리줄 단추 위에서는 안 펼침) `checklist::busy`·`collapsed_header`. 게임 없음·최소화 때 창 처리 `game_away`(🔧 `7944e8f` 숙제창 자동 복원 시점). 사이드바 분류 메뉴가 도구 창 위에 뜨는 것은 ↔ 사용자 결정(`renderer-parity` "사이드바 분류 메뉴·풍선 z-order"). 업데이트 잠금·스플래시 양보 `all_windows::UpdateLock`. 렌더러 실패 창 버리기 — 해당 없음(GPUI는 렌더러 프로세스가 없음). 숙제 보류 "완료한 캐릭터 선택" 창 — 프로필 모드에서는 원본도 띄우지 않음 |
 | check-xp-hud-policy | ✅ | 단축키 시작=HUD 보임·정지=숨김 `commands::toggle_xp`, 기본 숨김 `xp_widget::wanted`, 자동 시작 기본 끔 `recording.rs xpAutoStart`, 100억 교환·경고 누적·세션 정지 중 집계 `trackers/xp_session.rs`·`essence.rs`(골든 시험) |
 | check-chat-visibility | ✅ | 필터(NPC·외치기 종류·경험치·엘소·통합 채널)·제외 문구와 `/정규식/` `chat_feed::is_message_blacklisted` |
 | check-abandoned-visibility-policy | ✅ | 수동 숨김은 같은 PID 복귀·주간 리셋으로 풀리지 않고 새 게임 PID에서만 풂, PID 조회 실패는 새 세션 아님 `recording.rs`(`begin_game_session`), 숨김 중에도 집계·자동 숨김·보정 시각 주간 리셋 `trackers/abandoned.rs`. 원본은 새 PID를 게임이 "보일 때" 새 세션으로 보고 TWeak은 PID가 바뀔 때 봐서, 최소화한 채 새로 켠 게임은 숨김이 조금 일찍 풀린다(보일 때의 결과는 같음) |
@@ -25,7 +25,7 @@
 | check-game-path | ✅ | 실행 중인 게임에서 찾기는 칸에만 넣고 저장하지 않음 `settings::find_running_game_log`, `tw_core::running_game_path` |
 | check-guide-behavior | — | 원본 저장소의 웹 안내서(`docs/guide/index.html`, GitHub Pages)의 문서·그림 검사다. 앱 화면이 아니다 |
 | check-embedded-tools | ✅ | 제복 색상·강화 시뮬레이터: 사이트 영역이 머리(56)와 아래 줄 사이를 채우고 크기를 따라감, 작은 창에서도 끝까지 스크롤 `features/web_tool` |
-| check-hunting-path | ✅ | 오버레이 기본 투명도 0.2·편집 0.8·다시 열어도 유지, 오버레이 조작이 저장 경로를 바꾸지 않음 `tw_core::tools::hunting_path`. 창 크기 조절 방식은 ↔ 사용자 결정(맵 오른쪽 위 기준 줄임, `9aed558`·`0176997`) |
+| check-hunting-path | ✅ | 오버레이 기본 투명도 0.2·편집 0.8·다시 열어도 유지, 오버레이 조작이 저장 경로를 바꾸지 않음 `tw_core::tools::hunting_path`. 창 크기 조절 방식은 ↔ 사용자 결정(맵 오른쪽 위 기준 줄임, `9e639a1`·`fe67532`) |
 | check-hud-edit-settings | ✅ | HUD 위치 편집 중 오늘 요약 HUD는 요약이 없어도 보임 `features/mod.rs`(`wants_hud() \|\| hud_edit`), 고르기 칸은 펼쳤을 때만 Esc를 받고 닫힌 뒤 Esc는 창을 닫음 `widgets/select.rs`, 설정 창 재사용·검색 결과 위치는 설정 시험 |
 | check-shared-layout | ✅ | 설정 공유 배치 적용이 열림·숨김과 입력 초안을 바꾸지 않음 — `check-window-visibility`의 공유 배치 항목과 같이 봄(`tool_window` `observe_global` 크기·자리만 반영) |
 | check-stopwatch-session | ✅ | 대기 중·측정 종료·건수 문구 `features/stopwatch` |
