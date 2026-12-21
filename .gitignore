@@ -7,3 +7,6 @@ crates/tw-store/tests/fixtures/*.db-wal
 # 설치 파일 (tools/installer/build.ps1)
 /dist
 site/public/
+
+# 공개하지 않는 개인 자료 (폭죽 닉네임 명단 등)
+/local/
