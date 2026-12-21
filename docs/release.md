@@ -46,6 +46,7 @@ TW-Overlay처럼 GitHub Actions가 만든다(`.github/workflows/release.yml`, 20
   - `GA_API_SECRET`, `GA_MEASUREMENT_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - [ ] 이 저장소의 `main`을 `twliker/tweak`에 올린다 (`main`만)
 - [ ] Actions 탭 → Build/Release → Run workflow로 한 번 만들어 본다. 릴리즈는 만들지 않고 파일만 남는다
+  - "업데이트 확인을 켠 시험 빌드"를 고르면 `twliker/tweak` 릴리즈로 업데이트를 확인하는 0.x 시험 빌드를 만든다. 자동 업데이트 시험은 이 빌드를 설치하고 더 높은 0.x 버전을 정식(초안·시험판 아님) 릴리즈로 올려 본 뒤, 그 릴리즈와 태그를 지운다
 - [ ] 태그 `v1.0.0`을 올린다 → 릴리즈 초안과 Artifacts가 생긴다. 초안은 심사가 끝날 때까지 게시하지 않는다
 - [ ] 심사 뒤 코드를 고쳤으면 초안과 태그를 지우고 다시 만든다. GitHub와 Store는 같은 실행 파일이어야 한다
 

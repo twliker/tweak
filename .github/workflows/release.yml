@@ -7,6 +7,11 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      update_check:
+        description: '업데이트 확인을 켠 시험 빌드 (twliker/tweak 릴리즈로 업데이트를 시험할 때)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,15 +87,17 @@ jobs:
           TWEAK_GA_API_SECRET: ${{ secrets.GA_API_SECRET }}
           TWEAK_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           TWEAK_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          UPDATE_CHECK: ${{ inputs.update_check }}
         run: |
           if ($env:GITHUB_REF_TYPE -eq 'tag') { .\tools\installer\build.ps1 -Release }
+          elseif ($env:UPDATE_CHECK -eq 'true') { .\tools\installer\build.ps1 -Store -UpdateRepo twliker/tweak }
           else { .\tools\installer\build.ps1 -Store }
 
       # Store 패키지는 여기서 받아 Partner Center에 올린다. 릴리즈에는 넣지 않는다(서명이 없어 직접 설치할 수 없다).
       - name: Keep built files
         uses: actions/upload-artifact@v7
         with:
-          name: TWeak-${{ github.ref_name }}
+          name: TWeak-${{ github.ref_name }}-${{ github.run_number }}
           path: |
             dist/TWeak-Setup-*.exe
             dist/TWeak-*.msix
