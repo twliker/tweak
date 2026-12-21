@@ -123,6 +123,30 @@ impl Feature for ChatOverlay {
 /// 움직이는 동안 제목줄과 탭 칸 높이의 위 한계 (탭 세 줄까지)
 const CHROME_HEIGHT: f32 = 66.;
 
+/// 검색 줄이 바뀔 때 창의 키보드 포커스를 어떻게 할지.
+///
+/// 오버레이는 눌러도 게임 포커스를 뺏지 않는 창(`WS_EX_NOACTIVATE`)이라 칸에 초점만 주면 글자가 게임으로 간다.
+/// 검색 줄이 보이는 동안만 포커스를 받는다.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum KeyboardMove {
+    /// 사용자가 검색을 열었다: 창을 앞에 올려 바로 입력받는다
+    Take,
+    /// 열려 있던 검색 줄이 다시 보인다(마우스 통과를 끔·창을 다시 엶): 누르면 받되 게임에서 뺏지는 않는다
+    Allow,
+    /// 검색 줄이 사라졌다: 포커스를 받지 않는 창으로 되돌리고 게임에 돌려준다
+    Release,
+}
+
+/// `before`·`now`는 (검색을 열어 둠, 검색 줄이 보임).
+fn keyboard_move(before: (bool, bool), now: (bool, bool)) -> Option<KeyboardMove> {
+    match (before.1, now.1) {
+        (false, true) if !before.0 => Some(KeyboardMove::Take),
+        (false, true) => Some(KeyboardMove::Allow),
+        (true, false) => Some(KeyboardMove::Release),
+        _ => None,
+    }
+}
+
 pub struct ChatOverlayView {
     window: ChatWindow,
     pub search_input: Entity<gpui_kit::component::input::InputState>,
@@ -146,6 +170,10 @@ pub struct ChatOverlayView {
     focus: FocusHandle,
     /// 지난번 그릴 때 검색 줄이 보였는지 (새로 열리면 칸에 초점)
     search_shown: bool,
+    /// 지난번 그릴 때 검색을 열어 두었는지 (사용자가 막 열었는지 가린다)
+    search_open: bool,
+    /// 마지막으로 한 키보드 포커스 처리
+    keyboard: Option<KeyboardMove>,
     _observe: Vec<Subscription>,
 }
 
@@ -175,6 +203,19 @@ impl ChatOverlayView {
             !game.read(cx).click_through,
             std::time::Duration::from_millis(250),
         );
+        let search_open = board.read(cx).views[window.index()].search_open;
+        // 검색하던 채로 창을 닫아도 게임에 돌려준다.
+        if let Some(hwnd) = crate::platform::raw_hwnd(win) {
+            observe.push(cx.on_release(move |this: &mut Self, cx| {
+                if this.search_shown {
+                    crate::tool_window::schedule_game_focus_from(
+                        hwnd as u64,
+                        std::time::Duration::ZERO,
+                        cx,
+                    );
+                }
+            }));
+        }
         Self {
             window,
             search_input,
@@ -190,8 +231,38 @@ impl ChatOverlayView {
             chrome,
             focus: cx.focus_handle(),
             search_shown: false,
+            search_open,
+            keyboard: None,
             _observe: observe,
         }
+    }
+
+    /// 창의 키보드 포커스를 옮긴다. Win32 호출은 창 메시지를 바로 부르므로 App을 빌리지 않은 비동기 구간에서 한다.
+    fn move_keyboard(&mut self, step: KeyboardMove, win: &Window, cx: &mut Context<Self>) {
+        self.keyboard = Some(step);
+        let Some(hwnd) = crate::platform::raw_hwnd(win) else {
+            return;
+        };
+        cx.spawn(async move |_, cx| {
+            let overlay = tw_win32::OverlayWindow::from_raw(hwnd);
+            overlay.set_activatable(step != KeyboardMove::Release);
+            match step {
+                KeyboardMove::Take => {
+                    if !overlay.take_focus() {
+                        eprintln!("[채팅] 검색 칸이 키보드 포커스를 받지 못했습니다");
+                    }
+                }
+                KeyboardMove::Allow => {}
+                KeyboardMove::Release => cx.update(|cx| {
+                    crate::tool_window::schedule_game_focus_from(
+                        hwnd as u64,
+                        std::time::Duration::ZERO,
+                        cx,
+                    )
+                }),
+            }
+        })
+        .detach();
     }
 
     /// 줄이나 줄 모양이 바뀌었다.
@@ -732,7 +803,12 @@ impl Render for ChatOverlayView {
             win.request_animation_frame();
         }
         // 기존 `openSearchBar(true)`: 검색 단추로 열어도 칸에 초점을 준다.
-        let shown = self.board.read(cx).views[window.index()].search_open && !click_through;
+        let open = self.board.read(cx).views[window.index()].search_open;
+        let shown = open && !click_through;
+        if let Some(step) = keyboard_move((self.search_open, self.search_shown), (open, shown)) {
+            self.move_keyboard(step, win, cx);
+        }
+        self.search_open = open;
         if shown && !self.search_shown {
             self.search_input.update(cx, |s, cx| s.focus(win, cx));
         } else if !shown && self.search_shown {
@@ -1274,7 +1350,7 @@ mod tests {
     use tw_core::chat::{ChatEvent, ChatEventKind};
     use tw_store::today_summary::{HomeworkSummary, LootCount, TodaySummary};
 
-    use super::ChatOverlayView;
+    use super::{ChatOverlayView, KeyboardMove, keyboard_move};
     use crate::chat_board::{ChatBoard, ChatWindow};
     use crate::feature::{FeatureId, FeatureRegistry};
     use crate::features::{self, chat_overlay, today_summary};
@@ -1677,6 +1753,20 @@ mod tests {
             assert!(input.read(cx).focus_handle(cx).is_focused(window));
         })
         .unwrap();
+        // 창도 키보드 포커스를 가져온다 (칸 초점만으로는 글자가 게임으로 간다)
+        let keyboard = |cx: &mut TestAppContext| chat_view.read_with(cx, |v, _| v.keyboard);
+        assert_eq!(keyboard(cx), Some(KeyboardMove::Take));
+        // 마우스 통과를 켜면 돌려주고, 다시 꺼도 게임에서 뺏지는 않는다
+        for (on, step) in [(true, KeyboardMove::Release), (false, KeyboardMove::Allow)] {
+            cx.update(|cx| {
+                GameModel::global(cx).update(cx, |g, cx| {
+                    g.click_through = on;
+                    cx.notify();
+                })
+            });
+            older(cx);
+            assert_eq!(keyboard(cx), Some(step));
+        }
         cx.update(|cx| crate::chat_board::search(ChatWindow::Main, "말39", cx));
         let r = rows(cx);
         assert_eq!(r.len(), 11); // 말39, 말390~399
@@ -1731,6 +1821,23 @@ mod tests {
             .unwrap();
         cx.run_until_parked();
         assert!(!cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search_open));
+        older(cx);
+        assert_eq!(keyboard(cx), Some(KeyboardMove::Release));
+    }
+
+    #[test]
+    fn keyboard_is_taken_only_when_the_user_opens_search() {
+        let closed = (false, false);
+        let hidden = (true, false);
+        let shown = (true, true);
+        assert_eq!(keyboard_move(closed, shown), Some(KeyboardMove::Take));
+        assert_eq!(keyboard_move(hidden, shown), Some(KeyboardMove::Allow));
+        assert_eq!(keyboard_move(shown, hidden), Some(KeyboardMove::Release));
+        assert_eq!(keyboard_move(shown, closed), Some(KeyboardMove::Release));
+        for same in [closed, hidden, shown] {
+            assert_eq!(keyboard_move(same, same), None);
+        }
+        assert_eq!(keyboard_move(hidden, closed), None);
     }
 
     /// 실시간 이력이 모두 숨겨져 비어 보여도 오늘 로그에서 보일 채팅을 스스로 찾는다.

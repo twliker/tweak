@@ -10,12 +10,13 @@
 
 use tw_core::Rect;
 use windows::Win32::Foundation::{COLORREF, HWND, RECT};
+use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GWL_STYLE, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindowVisible, IsZoomed,
-    LWA_ALPHA, SW_HIDE, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE,
-    SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetLayeredWindowAttributes, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, WS_CAPTION, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
-    WS_POPUP, WS_THICKFRAME,
+    GWL_EXSTYLE, GWL_STYLE, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsIconic,
+    IsWindowVisible, IsZoomed, LWA_ALPHA, SW_HIDE, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
+    SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_CAPTION,
+    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_POPUP, WS_THICKFRAME,
 };
 
 /// GPUI 창의 HWND를 감싼 오버레이 조작 핸들.
@@ -91,6 +92,20 @@ impl OverlayWindow {
             SetWindowLongPtrW(self.hwnd(), GWL_EXSTYLE, style);
         }
         self.apply_frame_change();
+    }
+
+    /// 창을 앞에 올리고 키보드 포커스를 가져온다. 사용자가 이 창을 막 눌렀을 때만 Windows가 허락한다.
+    /// `set_activatable(true)` 뒤에, 창을 만든 스레드에서 부른다. 앞에 왔으면 `true`.
+    pub fn take_focus(&self) -> bool {
+        // SAFETY: 이 스레드의 창을 앞으로 가져오고 앞 창을 묻기만 한다.
+        unsafe {
+            let _ = SetForegroundWindow(self.hwnd());
+            let front = GetForegroundWindow() == self.hwnd();
+            if front {
+                let _ = SetFocus(Some(self.hwnd()));
+            }
+            front
+        }
     }
 
     /// 창 전체 불투명도 (0.0~1.0). 레이어 창 속성이라 `prepare` 뒤에 부른다.

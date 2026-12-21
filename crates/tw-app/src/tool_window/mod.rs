@@ -353,6 +353,15 @@ pub fn expand(window: WindowId, to: (f64, f64), cx: &mut App) -> bool {
 const FOCUS_RESTORE_DELAY: Duration = Duration::from_millis(100);
 
 pub(crate) fn schedule_game_focus(delay: Duration, cx: &mut App) {
+    restore_later(None, delay, cx);
+}
+
+/// [`schedule_game_focus`]와 같되 `from` 창이 앞에 있을 때만 돌려준다 (사용자가 쓰던 다른 TWeak 창에서는 뺏지 않는다).
+pub(crate) fn schedule_game_focus_from(from: u64, delay: Duration, cx: &mut App) {
+    restore_later(Some(from), delay, cx);
+}
+
+fn restore_later(from: Option<u64>, delay: Duration, cx: &mut App) {
     cx.spawn(async move |cx| {
         cx.background_executor().timer(delay).await;
         cx.update(|cx| {
@@ -366,16 +375,19 @@ pub(crate) fn schedule_game_focus(delay: Duration, cx: &mut App) {
             else {
                 return;
             };
-            let ours: Vec<u64> = cx
-                .windows()
-                .into_iter()
-                .filter_map(|h| {
-                    h.update(cx, |_, w, _| crate::platform::raw_hwnd(w))
-                        .ok()
-                        .flatten()
-                })
-                .map(|h| h as u64)
-                .collect();
+            let ours: Vec<u64> = match from {
+                Some(from) => vec![from],
+                None => cx
+                    .windows()
+                    .into_iter()
+                    .filter_map(|h| {
+                        h.update(cx, |_, w, _| crate::platform::raw_hwnd(w))
+                            .ok()
+                            .flatten()
+                    })
+                    .map(|h| h as u64)
+                    .collect(),
+            };
             tw_win32::restore_game_focus(game.id.0, &ours);
         });
     })
