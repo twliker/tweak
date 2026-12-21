@@ -17,6 +17,7 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 - 버전은 작업 공간 `Cargo.toml`의 `version`이다. 릴리스 태그는 `v<버전>`, 올릴 파일은 `TWeak-Setup-<버전>.exe`(업데이트가 이름에 `setup`이 있는 `.exe`를 고른다).
 - 구글 드라이브 동기화(`TWEAK_GOOGLE_CLIENT_ID`·`TWEAK_GOOGLE_CLIENT_SECRET`)와 사용 통계(`TWEAK_GA_MEASUREMENT_ID`·`TWEAK_GA_API_SECRET`)는
   빌드하는 창의 환경 변수에 있으면 들어간다. 스크립트는 값을 출력하지 않고 들어갔는지만 보인다.
+- 실행 파일에 남는 소스 경로에서 사용자 폴더 이름을 빼고, 그래도 남아 있으면 설치 파일을 만들지 않는다.
 - `makensis`는 `MAKENSIS` 환경 변수, PATH, Program Files의 NSIS, electron-builder 캐시(`%LOCALAPPDATA%\electron-builder\Cache\nsis`) 순서로 찾는다.
 - 오픈소스 라이선스 고지(`assets/docs/open-source-licenses.txt`, 환경 설정 도움말의 "오픈소스 라이선스 › 보기")는 `tools/licenses.py`가 만든다.
   라이브러리를 더하거나 올렸으면 `python -X utf8 tools/licenses.py`로 다시 만든다. 다르면 설치 파일을 만들지 않고 멈춘다.

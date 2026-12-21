@@ -83,6 +83,10 @@ Write-Host "  makensis               $MakeNsis"
 if ($LASTEXITCODE -ne 0) { throw '오픈소스 라이선스 고지를 확인하지 못했습니다.' }
 
 if (-not $SkipBuild) {
+    # 실행 파일에 남는 소스 경로에서 이 PC의 사용자 폴더와 저장소 위치를 뺀다.
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+    $flags = @("--remap-path-prefix=$env:USERPROFILE=user", "--remap-path-prefix=$cargoHome=cargo", "--remap-path-prefix=$Root=tweak")
+    $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]0x1f
     & cargo build --release --locked -p tw-app
     if ($LASTEXITCODE -ne 0) { throw "릴리스 빌드 실패 ($LASTEXITCODE)" }
 }
@@ -91,6 +95,12 @@ $Exe = Join-Path $Root 'target\release\TWeak.exe'
 $Assets = Join-Path $Root 'assets'
 $Icon = Join-Path $Root 'crates\tw-app\assets\icon.ico'
 foreach ($p in @($Exe, $Assets, $Icon)) { if (-not (Test-Path $p)) { throw "없습니다: $p" } }
+
+# 배포할 실행 파일에 Windows 사용자 폴더 경로가 남았으면 만들지 않는다.
+$latin = [Text.Encoding]::GetEncoding(28591)
+if ($latin.GetString([IO.File]::ReadAllBytes($Exe)).IndexOf($latin.GetString([Text.Encoding]::UTF8.GetBytes($env:USERPROFILE)), [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+    throw "실행 파일에 사용자 폴더 경로($env:USERPROFILE)가 들어 있습니다."
+}
 
 $Dist = Join-Path $Root 'dist'
 New-Item -ItemType Directory -Force $Dist | Out-Null
