@@ -7,10 +7,13 @@
 # - -UpdateRepo를 주면 그 GitHub 저장소의 릴리스로 자동 업데이트한다(TWEAK_UPDATE_REPO). 없으면 업데이트 확인을 하지 않는다.
 # - 구글 드라이브 동기화(TWEAK_GOOGLE_CLIENT_ID·SECRET)와 통계(TWEAK_GA_*)는 이 창의 환경 변수에 있으면 그대로 넣는다.
 #   값은 출력하지 않고 들어갔는지만 보인다.
+# - -Release는 배포용이다. 업데이트 저장소는 twliker/tweak으로 정하고, 버전·공지·릴리즈 글·구글 동기화·통계 값이나
+#   커밋하지 않은 변경 때문에 배포하면 안 되는 상태면 빌드하기 전에 멈춘다.
 # - makensis는 MAKENSIS 환경 변수, PATH, Program Files의 NSIS, electron-builder 캐시 순서로 찾는다.
 
 param(
     [string]$UpdateRepo = '',
+    [switch]$Release,
     [switch]$SkipBuild
 )
 
@@ -43,6 +46,21 @@ function Find-MakeNsis {
     throw 'makensis.exe를 찾지 못했습니다. NSIS 3을 설치하거나 MAKENSIS 환경 변수로 위치를 알려 주세요.'
 }
 $MakeNsis = Find-MakeNsis
+
+if ($Release) {
+    if (-not $UpdateRepo) { $UpdateRepo = 'twliker/tweak' }
+    $problems = @()
+    if ($SkipBuild) { $problems += '-Release는 -SkipBuild와 함께 쓸 수 없습니다.' }
+    if ($Version -like '0.*') { $problems += "버전이 $Version 입니다. Cargo.toml의 version을 올리세요." }
+    $notice = Get-Content (Join-Path $Root 'assets\docs\notice.md') -Raw -Encoding UTF8
+    if ($notice -notmatch "(?m)^version:\s*$([regex]::Escape($Version))\s*$") { $problems += "공지(assets\docs\notice.md)의 version이 $Version 이 아닙니다." }
+    if (-not (Test-Path (Join-Path $Root "release-note\v$Version.md"))) { $problems += "릴리즈 글 release-note\v$Version.md 가 없습니다." }
+    foreach ($n in @('TWEAK_GOOGLE_CLIENT_ID', 'TWEAK_GOOGLE_CLIENT_SECRET', 'TWEAK_GA_MEASUREMENT_ID', 'TWEAK_GA_API_SECRET')) {
+        if (-not [Environment]::GetEnvironmentVariable($n)) { $problems += "환경 변수 $n 이 없습니다." }
+    }
+    if (& git status --porcelain) { $problems += '커밋하지 않은 변경이 있습니다.' }
+    if ($problems) { throw ("배포용으로 만들 수 없습니다.`n- " + ($problems -join "`n- ")) }
+}
 
 if ($UpdateRepo) {
     if ($UpdateRepo -notmatch '^[\w.-]+/[\w.-]+$') { throw "-UpdateRepo는 owner/repo 형식이어야 합니다: $UpdateRepo" }

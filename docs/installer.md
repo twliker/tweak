@@ -11,6 +11,7 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 | 선택 | 뜻 |
 |---|---|
 | `-UpdateRepo owner/repo` | 자동 업데이트가 볼 GitHub 저장소(`TWEAK_UPDATE_REPO`). 빼면 업데이트 확인을 하지 않는 빌드가 된다 |
+| `-Release` | 배포용. 저장소를 `twliker/tweak`으로 정하고 버전·공지·릴리즈 글·동기화와 통계 값·커밋 상태를 확인해 빠진 것이 있으면 멈춘다 |
 | `-SkipBuild` | 이미 만든 `target/release/TWeak.exe`로 설치 파일만 다시 만든다 |
 
 - 버전은 작업 공간 `Cargo.toml`의 `version`이다. 릴리스 태그는 `v<버전>`, 올릴 파일은 `TWeak-Setup-<버전>.exe`(업데이트가 이름에 `setup`이 있는 `.exe`를 고른다).
