@@ -458,3 +458,19 @@ fn expanding_stays_inside_the_screen_without_saving(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(position(cx, id), saved);
 }
+
+#[gpui_kit::test]
+fn opening_a_window_cancels_the_pending_game_focus(cx: &mut TestAppContext) {
+    let b = bench(cx, "focus-ticket");
+    b.game(cx, Rect::new(0, 0, 1280, 960));
+    let first = b.open(cx, gallery::ID, 420., 720.);
+    // 창을 닫으면 0.1초 뒤 게임에 포커스를 돌려줄 차례가 된다.
+    let ticket = cx.update(|cx| super::focus_ticket(cx));
+    first.close(cx);
+    assert!(cx.update(|cx| super::focus_restore_due(ticket, cx)));
+    // 그 사이 다른 도구 창을 열면 취소된다 (새 창의 포커스를 게임이 가져가지 않는다).
+    let _second = b.open(cx, crate::features::stopwatch::ID, 300., 200.);
+    assert!(!cx.update(|cx| super::focus_restore_due(ticket, cx)));
+    let fresh = cx.update(|cx| super::focus_ticket(cx));
+    assert!(cx.update(|cx| super::focus_restore_due(fresh, cx)));
+}

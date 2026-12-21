@@ -28,6 +28,7 @@ TWeak 준비와 상관없이 언제든 할 수 있다. 확인할 것은 tw-overl
 
 - [ ] `docs/final-check.md` 실기 확인이 끝났다
 - [ ] `cargo test --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo fmt --all -- --check` 통과
+  (`cargo test`에 부하 테스트 `tw-app/src/load_tests.rs`와 실제 창 z-order 시험 `tw-win32/tests/zorder_windows.rs`가 들어 있다. Actions도 같은 검사를 돌린다)
 
 ## 2. 날짜와 버전
 

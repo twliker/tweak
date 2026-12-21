@@ -207,6 +207,8 @@ struct ToolWindows {
     open: Vec<Entry>,
     /// 마지막으로 본 게임 창 자리 (게임이 없을 때 어느 화면에 열지)
     last_game: Option<Rect>,
+    /// 도구 창을 열 때마다 1씩 는다. 그 전에 걸어 둔 게임 포커스 돌려주기는 취소된다.
+    focus_ticket: u64,
     _closed: Option<Subscription>,
 }
 
@@ -315,6 +317,9 @@ fn register(window: WindowId, tracker: Entity<Tracker>, cx: &mut App) {
         cx.global_mut::<ToolWindows>()._closed = Some(closed);
     }
     let frame = tracker.read(cx).frame.clone();
+    // 새 창이 열렸으니 걸어 둔 포커스 돌려주기를 취소한다. 닫힌 창 뒤 0.1초 안에 연 새 창의 포커스를
+    // 게임이 가져가지 않게 한다 (기존 `createToggleableWindow`의 `cancelPendingRestore`).
+    cx.global_mut::<ToolWindows>().focus_ticket += 1;
     cx.global_mut::<ToolWindows>().open.push(Entry {
         window,
         frame,
@@ -361,11 +366,23 @@ pub(crate) fn schedule_game_focus_from(from: u64, delay: Duration, cx: &mut App)
     restore_later(Some(from), delay, cx);
 }
 
+fn focus_ticket(cx: &App) -> u64 {
+    cx.try_global::<ToolWindows>().map_or(0, |t| t.focus_ticket)
+}
+
+/// 걸어 둔 포커스 돌려주기를 지금 해도 되는지: 그 사이 도구 창을 열지 않았고, 종료·전체 숨김 중이 아니다.
+pub(crate) fn focus_restore_due(ticket: u64, cx: &App) -> bool {
+    focus_ticket(cx) == ticket
+        && !cx.has_global::<crate::commands::QuitRequested>()
+        && !crate::all_windows::hidden(cx)
+}
+
 fn restore_later(from: Option<u64>, delay: Duration, cx: &mut App) {
+    let ticket = focus_ticket(cx);
     cx.spawn(async move |cx| {
         cx.background_executor().timer(delay).await;
         cx.update(|cx| {
-            if cx.has_global::<crate::commands::QuitRequested>() || crate::all_windows::hidden(cx) {
+            if !focus_restore_due(ticket, cx) {
                 return;
             }
             let Some(game) = cx

@@ -152,3 +152,17 @@ README 밖에서 옮긴 것: 장비 시뮬레이터, 논문 코어 계산기, �
 | 자동 업데이트 (2026-12-16 옮김) | 조건·방식은 같음, 받고 설치하는 수단만 다름(electron-updater 대신 GitHub 릴리스 설치 파일). 켤 때 업데이트 창(기존 스플래시)에서 확인한 뒤 앱에 들어감(5초 넘으면 먼저 들어감), 자동 업데이트·필수 업데이트는 잠그고(업데이트 창만 보임) 받기·진행률, 최신·실패는 0.6초 뒤 진입, 받으면 1.5초 뒤 설치(저장 안 한 입력 확인, 미루면 잠금 풀고 끝낼 때 설치), 시험판끼리는 표시만, 알리기만 할 때 Windows 알림(누르면 환경 설정), 작업 표시줄 진행률. Microsoft Store 설치본은 Store 패키지 업데이트를 직접 확인·설치(필수·자동 정책, 무음 5→80→90% 또는 동의 창 진행률, 승인 필요·미완료 처리, 필수 실패 때 다시 시도·Store 열기, 다시 켜기 등록과 끝난 뒤 새 패키지 켜기 — 기존 C# 도우미 대신 같은 WinRT API를 직접 부름). 프로필 데이터 준비 실패면 앱에 들어가지 않고 "새 버전 확인"·"종료"를 물어, 설정과 상관없이 받아 설치하거나(확인 20초·받기 120초 멈추면) 끝냄 |
 
 남은 차이 (아직 옮기지 않음): 없음. 이 절에서 찾은 차이는 모두 옮겼다.
+
+### z-order·포커스 다시 대조 (2026-12-22)
+
+`zOrderController.ts`·`windowFocusController.ts`와 포커스를 돌려주는 경로(`tracker.ts`의 `focusGameWindow`·`focusGameForAppActivation`·
+`restoreGameAfterOwnedWindowClose`, `windowManager.ts`의 `scheduleRestore`·`cancelPendingRestore`·`activateGameBehindAppWindow`)를 다시 맞대어 봤다.
+
+| 부분 | 결과 |
+| --- | --- |
+| 상태 판정·계층·anchor·순서 검사·해제·Win32 플래그, 묶음 순서 | 같음 |
+| 작업 표시줄·Alt+Tab으로 TWeak 창을 고르면 게임을 같이 올림, 사이드바·Dock·HUD 제외 | 같음 |
+| 창을 닫으면 0.1초 뒤 게임에 포커스 (종료·전체 숨김·게임 최소화 때 안 함, 다른 프로그램이 앞이면 안 함) | 같음 |
+| 그 0.1초 안에 새 도구 창을 열면 돌려주기 취소 | **고침**: TWeak은 취소하지 않아 새 창의 포커스를 게임이 가져갈 수 있었다 (`tool_window` `focus_ticket`, 시험 `opening_a_window_cancels_the_pending_game_focus`) |
+| 실제 창으로 순서 확인 (`test:zorder:windows`) | **옮김**: `tw-win32/tests/zorder_windows.rs`. 보이지 않는 별도 데스크톱에 창모드·창모드 전체화면·Topmost 게임을 만들어 실제 Windows 순서로 확인한다. 원본은 포커스를 실제로 바꿔 손으로 돌렸고, TWeak은 앞 창을 시험이 정해 늘 돈다 |
+| 전체화면에서 Dock 위·아래를 바꾼 뒤 작업 표시줄이 앞에 남으면 게임에 포커스 (`restoreGameAfterOwnedWindowClose`) | 옮기지 않음: Electron 창을 숨겼다 다시 보일 때 생기던 일이다. TWeak은 Dock 창을 숨기지 않고 옮기므로 실기에서 같은 일이 생기는지 본다 (`final-check.md` 2회차) |

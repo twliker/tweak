@@ -56,6 +56,8 @@ mod launcher_board;
 #[cfg(test)]
 mod layout_rules;
 mod links;
+#[cfg(test)]
+mod load_tests;
 mod loot_items;
 mod mechanic_alert;
 mod messenger_watch;

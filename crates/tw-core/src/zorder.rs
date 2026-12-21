@@ -135,6 +135,11 @@ impl<N: ZOrderNative> ZOrderController<N> {
         &self.native
     }
 
+    /// 포트를 바꿀 때 (실제 창 시험에서 앞 창을 정한다)
+    pub fn native_mut(&mut self) -> &mut N {
+        &mut self.native
+    }
+
     /// 순서를 고쳤으면 그 기록을 꺼낸다 (고칠 것이 없던 호출은 남기지 않는다).
     pub fn take_report(&mut self) -> Option<String> {
         self.report.take()

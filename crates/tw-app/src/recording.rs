@@ -461,7 +461,7 @@ pub struct Engine {
     pub live: Rc<LiveChat<'static>>,
     pub hud: Rc<Hud>,
     pub store: &'static ProfileStore<'static>,
-    db: &'static DiaryDb,
+    pub(crate) db: &'static DiaryDb,
     env: Rc<Env>,
     buff_alerts: BuffAlertSettings,
     field_settings: FieldSettings,
