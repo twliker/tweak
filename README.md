@@ -24,7 +24,7 @@ crates/
              chat(채팅 로그 한 줄 해석), game(게임 창 판정), tracker(게임 창 추적 상태기), zorder(z-order 정책),
              placement·position(오버레이 위치), snap(창 스냅), hotkey(단축키 표·변경 검증),
              settings(설정 모델·저장소 포트)
-  tw-win32/  tw-core 포트의 Win32 구현. unsafe는 이 crate에만 둠
+  tw-win32/  tw-core 포트의 Win32 구현. Windows API를 직접 부르는 코드는 되도록 여기에 둠
   tw-store/  tw-core 저장소 포트의 파일 구현 (settings.json, 원자적 쓰기, 백업)
   tw-import/ TW-Overlay 데이터 가져오기
   tw-sync/   Google Drive 동기화
