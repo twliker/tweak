@@ -58,6 +58,8 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -Release
 - [ ] 다운로드 버튼, 개인정보처리방침, `twliker.github.io/tweak/privacy/`에서 새 주소로 넘어가는지 확인
 - [ ] Google 동의 화면의 홈페이지·개인정보처리방침 주소를 새 주소로 바꾼다 (사용자가 Google Cloud에서 직접)
 - [ ] tw-overlay `main`과 태그 `v3.4.3`을 올린다 → Actions가 만든 초안을 확인하고 게시한다
+- [ ] tw-overlay에서 `npm run dist:appx`로 `dist_electron/twOverlay-3.4.3.appx`를 만든다. 검사까지 함께 한다. 날짜와 안내 문구를 채운 뒤 다시 만들어야 한다
+- [ ] Partner Center의 TW-Overlay에 3.4.3을 필수 업데이트로 제출한다. 올리지 않으면 Store로 설치한 사용자는 전환 안내를 받지 못한다
 - [ ] 3.4.2에서 3.4.3으로 자동 업데이트되고, 안내 창의 다운로드 버튼이 TWeak 릴리즈를 여는지 확인
 
 자동 업데이트는 1.0.0이 첫 버전이라 다음 버전(1.0.1)을 낼 때 처음 확인할 수 있다. 1.0.1을 게시하기 전에 시험용 저장소로 먼저 확인한다.
