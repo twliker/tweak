@@ -234,7 +234,7 @@ impl CustomAlertView {
             confirm_remove: None,
             card_volumes: HashMap::new(),
             message: None,
-            source: settings_source::source(cx),
+            source: settings_source::page_source(cx),
             focus,
             _subscriptions: subscriptions,
         };

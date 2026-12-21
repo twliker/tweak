@@ -94,6 +94,8 @@ pub trait LiveEnv {
     fn prepare_source(&mut self, file_path: &Path) -> Result<Option<String>, String>;
     /// 프로필 저장소가 연결돼 있는지 (없으면 북마크·미룬 구간을 건드리지 않는다).
     fn has_store(&self) -> bool;
+    /// 읽는 동안의 저장을 디스크 확정(flush) 없이 끝낸다 ([`crate::diary::DiaryDb::relax_durability`]).
+    fn relax_durability(&mut self, _on: bool) {}
     /// 실시간 파서의 날짜를 맞춘다 (감시 시작, 파일 교체).
     fn set_parser_date(&mut self, date: &str);
     fn has_deferred_range(&self) -> bool;
@@ -969,6 +971,19 @@ impl ChatLogWatch {
 
     /// 덧붙은 내용을 읽고 줄을 처리한다. 프로필 기록은 이 읽기 안에서 모아 한 번에 저장한다.
     pub fn read(
+        &mut self,
+        pipe: &mut LivePipeline,
+        env: &mut dyn LiveEnv,
+        ids: &dyn FileIdentity,
+        options: &WatchReadOptions,
+    ) -> io::Result<LiveReadOutcome> {
+        env.relax_durability(true);
+        let outcome = self.read_now(pipe, env, ids, options);
+        env.relax_durability(false);
+        outcome
+    }
+
+    fn read_now(
         &mut self,
         pipe: &mut LivePipeline,
         env: &mut dyn LiveEnv,

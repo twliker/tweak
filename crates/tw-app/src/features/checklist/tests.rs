@@ -679,6 +679,26 @@ fn auto_collapse_size_and_open_state(cx: &mut TestAppContext) {
     .unwrap();
     view.read_with(cx, |v, _| assert!(!v.collapse.collapsed && !v.edit_mode));
 
+    // 접힌 동안 설정 공유로 크기가 바뀌면 접힌 채 너비만 맞추고, 펼칠 때 새 높이를 쓴다.
+    tick(cx);
+    let window_size = |cx: &mut TestAppContext| {
+        cx.run_until_parked();
+        cx.update_window(handle.into(), |_, window, _| {
+            let s = window.bounds().size;
+            (f32::from(s.width), f32::from(s.height))
+        })
+        .unwrap()
+    };
+    assert_eq!(window_size(cx).1, 56.);
+    cx.update(|cx| super::save_size(cx, 640., 700.));
+    assert_eq!(window_size(cx), (640., 56.));
+    view.read_with(cx, |v, _| assert!(v.collapse.collapsed));
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| v.expand(window, cx));
+    })
+    .unwrap();
+    assert_eq!(window_size(cx), (640., 700.));
+
     // 확인 창이 떠 있으면 접지 않는다.
     view.update(cx, |v, _| v.confirm = Some(Confirm::Reset));
     tick(cx);

@@ -191,7 +191,7 @@ impl FieldBossView {
             record_message: None,
             clock: Rc::new(crate::recording::now_ms),
             local: Rc::new(PcLocal),
-            source: settings_source::source(cx),
+            source: settings_source::page_source(cx),
             flash: Default::default(),
             focus,
             _subscriptions: subscriptions,

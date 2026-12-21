@@ -95,3 +95,19 @@
 사냥 경험치·논문 코어 계산기는 원본 시험의 입력과 결과 숫자를 그대로 `tw-core` 시험(`same_numbers_as_the_original_screen_check`)에 넣어 같음을 확인했다.
 일지의 옛 이름 바꾸기(`셀피나` → `로카고스`)는 해당 없음: TWeak은 프로필 기능(3.3.5)이 있는 DB만 가져오고, 그 DB는 원본이 이미 바꾸었다.
 QTE 소리는 원본이 전체 음소거를 따르지 않고 TWeak은 따른다(그대로 둠, `renderer-parity.md`).
+
+## 저장값·나머지 스크립트 재대조
+
+원본이 저장하는 값(설정 키, `localStorage`, DB `app_meta`)을 하나씩 TWeak의 저장·다시 읽기와 맞췄고, 큰 셋을 뺀 스크립트 66개의 시험 문장을 끝까지 읽었다.
+창 보안·IPC·npm·패키징처럼 Electron에만 있는 검사는 대상이 아니다. 화면과 소리는 실기로 확인하지 않았다.
+
+| 찾은 차이 | 고친 내용 | 시험 |
+|---|---|---|
+| DB 정리 표시(`app_meta`)가 있어도 파일을 줄이지 않음 | 다음에 열 때 한 번 VACUUM | `requested_vacuum_runs_once_on_open` |
+| 실시간 채팅을 읽을 때마다 디스크 동기화를 기다림 | 읽는 동안만 `synchronous=NORMAL`, 끝나면 FULL | `durability_is_relaxed_only_while_asked` |
+| HUD 위치를 끌 때마다 저장하고, 취소하면 편집 중 다른 곳에서 바뀐 자리까지 되돌림 | 저장할 때까지 초안으로만 둠. 저장 실패면 편집 유지와 안내 | `hud_positions_are_edited_from_settings` |
+| 접힌 숙제창을 펼치면 화면 아래로 넘침 | 화면 안으로 옮기고 그 자리는 저장하지 않음 | `expanding_stays_inside_the_screen_without_saving` |
+| 접힌 동안 설정 공유로 바뀐 창 크기를 옛 크기로 덮음 | 접힌 채 너비를 맞추고 새 높이로 펼침 | `auto_collapse_size_and_open_state` |
+| 접힌 숙제창에 크기 조절 손잡이가 보임 | 접힌 동안 숨김 | — |
+| 자동 접기 저장이 실패해도 알리지 않음 | "저장하지 못했습니다. 다시 시도해 주세요." | — |
+| 과거 로그 복원 중에도 프로필 설정이 저장됨 | 원본의 설정 화면 일곱 곳에서 저장을 막고 안내 `settings_source::page_source` | `opening_right_after_a_profile_switch_settles` |

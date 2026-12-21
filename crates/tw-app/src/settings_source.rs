@@ -26,6 +26,10 @@ pub trait SettingsSource {
         value: Option<Value>,
         cx: &mut App,
     ) -> Result<(), String>;
+    /// 과거 로그를 복원하는 중인지
+    fn restoring(&self, _: &mut App) -> bool {
+        false
+    }
 }
 
 pub struct SettingsSourceHandle(pub Rc<dyn SettingsSource>);
@@ -35,11 +39,49 @@ pub fn source(cx: &App) -> Option<Rc<dyn SettingsSource>> {
     cx.try_global::<SettingsSourceHandle>().map(|h| h.0.clone())
 }
 
+/// 과거 로그를 복원하는 동안 설정 화면에서 저장하면 (기존 `profile-restore-busy`)
+pub const RESTORE_BUSY: &str =
+    "과거 로그 복원 중입니다. 완료 후 다시 저장해 주세요. 입력은 유지됩니다.";
+
+/// 프로필 설정 화면(환경 설정·사냥 경험치·경험치 HUD·버프 타이머·필드보스·커스텀 알림·고정 메모)이 쓰는 곳.
+/// 과거 로그 복원 중에는 저장을 막는다 (기존 `validateSettingsProfileWrite`). 다른 창은 [`source`]를 쓴다.
+pub fn page_source(cx: &App) -> Option<Rc<dyn SettingsSource>> {
+    source(cx).map(|s| Rc::new(SettingsPage(s)) as Rc<dyn SettingsSource>)
+}
+
+struct SettingsPage(Rc<dyn SettingsSource>);
+
+impl SettingsSource for SettingsPage {
+    fn current(&self, cx: &mut App) -> Result<Option<ProfileSettings>, String> {
+        self.0.current(cx)
+    }
+    fn save(
+        &self,
+        profile_id: &str,
+        key: &str,
+        value: Option<Value>,
+        cx: &mut App,
+    ) -> Result<(), String> {
+        if self.0.restoring(cx) {
+            return Err(RESTORE_BUSY.into());
+        }
+        self.0.save(profile_id, key, value, cx)
+    }
+    fn restoring(&self, cx: &mut App) -> bool {
+        self.0.restoring(cx)
+    }
+}
+
 const BUSY: &str = "기록 엔진이 다른 일을 하는 중입니다. 잠시 뒤 다시 시도해 주세요.";
 
 pub struct EngineSettings;
 
 impl SettingsSource for EngineSettings {
+    fn restoring(&self, cx: &mut App) -> bool {
+        recording::read_engine(cx, |e| e.rec.service.is_historical_restore_active())
+            .unwrap_or(false)
+    }
+
     fn current(&self, cx: &mut App) -> Result<Option<ProfileSettings>, String> {
         // 읽기만 하므로 알림을 보내지 않는다. 알림을 받고 다시 읽는 창이 있어 끝없이 돌 수 있다.
         recording::read_engine(cx, |e| {

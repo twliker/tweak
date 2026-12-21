@@ -290,6 +290,13 @@ impl LiveEnv for RecordingEnv<'_, '_, '_> {
     fn has_store(&self) -> bool {
         true
     }
+    fn relax_durability(&mut self, on: bool) {
+        if let Err(e) = self.store().db.relax_durability(on) {
+            self.chat
+                .host
+                .log(&format!("[CHAT_LOG] 저장 방식 전환 실패: {e}"));
+        }
+    }
     fn set_parser_date(&mut self, date: &str) {
         self.parsers.live.set_current_date(date);
     }

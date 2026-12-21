@@ -101,13 +101,17 @@ impl AppSettings {
 /// 테스트용 메모리 저장소. 저장한 마지막 값을 확인할 수 있다.
 #[cfg(test)]
 pub mod memory {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::rc::Rc;
 
     use tw_core::{LoadSource, LoadedSettings, SaveError, Settings, SettingsRepository};
 
     #[derive(Clone, Default)]
-    pub struct MemorySettings(pub Rc<RefCell<Option<Settings>>>);
+    pub struct MemorySettings(
+        pub Rc<RefCell<Option<Settings>>>,
+        /// 저장에 실패하게 한다
+        pub Rc<Cell<bool>>,
+    );
 
     impl SettingsRepository for MemorySettings {
         fn load(&self) -> LoadedSettings {
@@ -117,6 +121,9 @@ pub mod memory {
             }
         }
         fn save(&self, settings: &Settings) -> Result<(), SaveError> {
+            if self.1.get() {
+                return Err(SaveError("시험: 저장 실패".into()));
+            }
             *self.0.borrow_mut() = Some(settings.clone());
             Ok(())
         }

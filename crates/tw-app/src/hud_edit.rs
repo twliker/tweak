@@ -6,7 +6,9 @@
 //!   전역 클릭 투과(Ctrl+Shift+T)는 채팅 창·브라우저 오버레이만 바꾼다.
 //! - 환경 설정 › HUD 위치의 "위치 설정 시작"으로만 옮길 수 있다. 게임 창이 없거나 전체 숨김이면 시작하지 않는다.
 //! - 편집하는 동안 HUD를 모두 보이고(내용이 없으면 자리만), 끌어 옮긴다. "모서리 맞춤"(기본 켬)이면 맞춘다.
-//! - 저장하면 옮긴 자리를 남기고, 취소·설정 창 닫기·위치 초기화·게임 창 잃음은 시작 전 자리로 되돌린다.
+//! - 끄는 자리는 저장할 때까지 초안으로만 둔다. 편집 중 다른 곳(설정 공유 등)에서 저장한 자리가 바뀌어도 초안은 그대로다.
+//! - 저장하면 초안을 남긴다. 저장하지 못하면 초안과 편집을 유지하고 알린다.
+//! - 취소·설정 창 닫기·위치 초기화·게임 창 잃음은 초안을 버리고 지금 저장된 자리로 돌아간다.
 //! - 알림 위치 편집과 함께 하지 않는다.
 
 use std::collections::BTreeMap;
@@ -16,6 +18,7 @@ use gpui_kit::*;
 use serde_json::Value;
 use tw_core::RelativePosition;
 use tw_core::app_behavior::FIXED_POSITIONS_KEY;
+use tw_core::game_mode::WindowMode;
 
 use crate::app_settings::AppSettings;
 use crate::device_settings::DeviceSettings;
@@ -99,6 +102,27 @@ struct Snapshot {
     fixed: BTreeMap<String, Value>,
 }
 
+impl Snapshot {
+    fn of(&self, mode: WindowMode) -> &BTreeMap<String, RelativePosition> {
+        match mode {
+            WindowMode::Windowed => &self.windowed,
+            _ => &self.fullscreen,
+        }
+    }
+    fn of_mut(&mut self, mode: WindowMode) -> &mut BTreeMap<String, RelativePosition> {
+        match mode {
+            WindowMode::Windowed => &mut self.windowed,
+            _ => &mut self.fullscreen,
+        }
+    }
+}
+
+/// 저장하지 못했을 때 (기존 `#hud-edit-error`)
+pub const SAVE_FAILED: &str = "저장하지 못했습니다. 위치를 유지했습니다. 다시 저장해 주세요.";
+
+/// 설정 카드에 보이는 저장 실패 글
+const CARD_SAVE_FAILED: &str = "저장하지 못했습니다. 편집 중인 위치를 유지합니다.";
+
 /// 끄는 동안 맞춘 기준선 (세로 x, 가로 y). 게임 왼쪽 위 기준 물리 픽셀.
 pub type Guides = Option<(Option<i32>, Option<i32>)>;
 
@@ -110,7 +134,10 @@ pub struct Edit {
     pub dragging: Option<FeatureId>,
     /// 끄는 동안 맞춘 기준선 (게임 왼쪽 위 기준 물리 픽셀, 기존 `.hud-snap-guide`)
     pub guides: Guides,
-    snapshot: Snapshot,
+    /// 저장하지 못한 까닭 (도구 줄에 보인다)
+    pub error: Option<SharedString>,
+    /// 저장하기 전의 자리
+    draft: Snapshot,
 }
 
 #[derive(Default)]
@@ -153,9 +180,12 @@ fn snapshot(cx: &App) -> Snapshot {
     s
 }
 
-/// HUD 자리를 `snapshot`대로 되돌린다 (없던 자리는 지워 기본 위치로).
-fn restore(snapshot: &Snapshot, cx: &mut App) {
-    if AppSettings::try_get(cx).is_some() {
+/// HUD 자리를 `snapshot`대로 저장한다 (없는 자리는 지워 기본 위치로).
+fn store(snapshot: &Snapshot, cx: &mut App) -> Result<(), String> {
+    let now = self::snapshot(cx);
+    if AppSettings::try_get(cx).is_some()
+        && (now.windowed != snapshot.windowed || now.fullscreen != snapshot.fullscreen)
+    {
         let s = snapshot.clone();
         AppSettings::update(cx, move |settings| {
             for (id, _) in HUDS {
@@ -169,6 +199,9 @@ fn restore(snapshot: &Snapshot, cx: &mut App) {
                 };
             }
         });
+        if let Some(e) = AppSettings::last_save_error(cx) {
+            return Err(e.to_string());
+        }
     }
     let mut map = DeviceSettings::get(cx, FIXED_POSITIONS_KEY)
         .and_then(|v| v.as_object().cloned())
@@ -182,8 +215,66 @@ fn restore(snapshot: &Snapshot, cx: &mut App) {
     }
     if map != before {
         let value = (!map.is_empty()).then_some(Value::Object(map));
-        let _ = DeviceSettings::set(cx, FIXED_POSITIONS_KEY, value);
+        DeviceSettings::set(cx, FIXED_POSITIONS_KEY, value)?;
     }
+    Ok(())
+}
+
+fn is_hud(feature: &str) -> bool {
+    HUDS.iter().any(|(id, _)| id.0 == feature)
+}
+
+/// 편집 중인 HUD의 초안에서 읽는다. 편집 중이 아니거나 편집하지 않는 창이면 `None`.
+fn read_draft<T>(cx: &App, feature: &str, read: impl FnOnce(&Snapshot) -> T) -> Option<T> {
+    if !is_hud(feature) {
+        return None;
+    }
+    let board = &cx.try_global::<HudBoardHandle>()?.0;
+    board.read(cx).edit.as_ref().map(|e| read(&e.draft))
+}
+
+/// 편집 중인 HUD면 초안에 쓰고 true.
+fn write_draft(cx: &mut App, feature: &str, write: impl FnOnce(&mut Snapshot)) -> bool {
+    if !is_hud(feature) || !editing(cx) {
+        return false;
+    }
+    HudBoard::global(cx).update(cx, |b, _| {
+        if let Some(e) = &mut b.edit {
+            write(&mut e.draft);
+        }
+    });
+    true
+}
+
+/// 초안의 게임 기준 자리 (`Some(None)`은 기본 위치)
+pub fn draft_position(
+    cx: &App,
+    feature: &str,
+    mode: WindowMode,
+) -> Option<Option<RelativePosition>> {
+    read_draft(cx, feature, |s| s.of(mode).get(feature).copied())
+}
+
+pub fn set_draft_position(
+    cx: &mut App,
+    feature: &str,
+    mode: WindowMode,
+    at: RelativePosition,
+) -> bool {
+    write_draft(cx, feature, |s| {
+        s.of_mut(mode).insert(feature.to_string(), at);
+    })
+}
+
+/// 초안의 화면 자리 (게임창 따라가기를 끈 동안)
+pub fn draft_fixed(cx: &App, feature: &str) -> Option<Option<Value>> {
+    read_draft(cx, feature, |s| s.fixed.get(feature).cloned())
+}
+
+pub fn set_draft_fixed(cx: &mut App, feature: &str, at: Value) -> bool {
+    write_draft(cx, feature, |s| {
+        s.fixed.insert(feature.to_string(), at);
+    })
 }
 
 impl HudBoard {
@@ -230,7 +321,8 @@ impl HudBoard {
             selection: START_TEXT.into(),
             dragging: None,
             guides: None,
-            snapshot: snapshot(cx),
+            error: None,
+            draft: snapshot(cx),
         });
         crate::zorder_windows::request();
         cx.notify();
@@ -290,18 +382,32 @@ impl HudBoard {
         }
     }
 
-    /// 옮긴 자리를 남기고 끝낸다 (자리는 끌 때 이미 저장했다).
+    /// 초안을 저장하고 끝낸다. 저장하지 못하면 초안을 둔 채 편집을 이어 간다.
     pub fn save(&mut self, cx: &mut Cx) {
-        if self.edit.take().is_some() {
-            self.show(Status::Saved, cx);
-            crate::zorder_windows::request();
+        self.release(cx);
+        let Some(draft) = self.edit.as_ref().map(|e| e.draft.clone()) else {
+            return;
+        };
+        let before = snapshot(cx);
+        if let Err(e) = store(&draft, cx) {
+            eprintln!("[HUD 위치] {e}");
+            // 저장하지 못한 자리를 이번 실행의 값으로도 남기지 않는다 (취소하면 저장된 자리로 돌아간다).
+            let _ = store(&before, cx);
+            if let Some(edit) = &mut self.edit {
+                edit.error = Some(SAVE_FAILED.into());
+            }
+            self.error = Some(CARD_SAVE_FAILED.into());
+            cx.notify();
+            return;
         }
+        self.edit = None;
+        self.show(Status::Saved, cx);
+        crate::zorder_windows::request();
     }
 
-    /// 시작 전 자리로 되돌리고 끝낸다.
+    /// 초안을 버리고 끝낸다. HUD는 지금 저장된 자리로 돌아간다.
     pub fn cancel(&mut self, cx: &mut Cx) {
-        if let Some(edit) = self.edit.take() {
-            restore(&edit.snapshot, cx);
+        if self.edit.take().is_some() {
             self.show(Status::Idle, cx);
             crate::zorder_windows::request();
         }
@@ -310,7 +416,9 @@ impl HudBoard {
     /// HUD 자리를 기본 위치로 되돌린다. 편집 중이면 먼저 취소한다 (기존 `reset-game-overlay-positions`).
     pub fn reset_saved(&mut self, cx: &mut Cx) {
         self.cancel(cx);
-        restore(&Snapshot::default(), cx);
+        if let Err(e) = store(&Snapshot::default(), cx) {
+            eprintln!("[HUD 위치] {e}");
+        }
         // 도전과제 HUD는 옮기지 않지만 초기화에는 들어간다 (기존 `forgeQuestHudPos`).
         if AppSettings::try_get(cx).is_some() {
             let quest = crate::features::quest_hud::ID.0;

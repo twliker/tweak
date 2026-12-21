@@ -438,3 +438,23 @@ fn grip_resizes_tool_windows(cx: &mut TestAppContext) {
     assert_eq!(drag(cx, (100, 50)), (520., 770.));
     assert_eq!(drag(cx, (-900, -900)), (400., 300.), "최소 크기");
 }
+
+/// 접었던 창을 화면 아래에서 펼치면 화면 안으로 옮기되, 그 자리는 저장하지 않는다.
+#[gpui_kit::test]
+fn expanding_stays_inside_the_screen_without_saving(cx: &mut TestAppContext) {
+    let b = bench(cx, "expand");
+    b.game(cx, GAME);
+    let id = crate::features::checklist::ID;
+    let w = b.open(cx, id, 400., 1200.);
+    w.drag(cx, Rect::new(300, 1300, 400, 56));
+    let saved = position(cx, id);
+    assert!(saved.is_some());
+    let window = w.handle.window_id();
+    assert!(cx.update(|cx| super::expand(window, (400., 1000.), cx)));
+    cx.run_until_parked();
+    assert_eq!((w.at(), w.size()), ((300, 400), (400, 1000)));
+    cx.simulate_window_resize(w.handle, size(px(400.), px(1000.)));
+    cx.executor().advance_clock(Duration::from_millis(300));
+    cx.run_until_parked();
+    assert_eq!(position(cx, id), saved);
+}

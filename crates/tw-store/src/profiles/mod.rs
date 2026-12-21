@@ -292,7 +292,19 @@ impl<'a> ProfileStore<'a> {
             let repaired = store.fill_missing_default_homework()?;
             store.capture(&options.clock.stamp(), repaired > 0, None)
         })?;
+        store.vacuum_if_requested();
         Ok(store)
+    }
+
+    /// 실시간 대기 원문을 구간으로 다 바꾼 뒤 남긴 표식이 있으면 DB 파일을 한 번 줄인다 (기존 `vacuumIfRequested`).
+    /// 표식을 먼저 지워, 디스크가 모자라 실패해도 다시 시도하지 않고 그대로 쓴다.
+    fn vacuum_if_requested(&self) {
+        let cleared = self
+            .conn()
+            .execute("DELETE FROM app_meta WHERE key='vacuum_on_next_start'", []);
+        if matches!(cleared, Ok(n) if n > 0) {
+            let _ = self.conn().execute_batch("VACUUM");
+        }
     }
 
     fn app_meta_exists(&self, k: &str) -> Result<bool> {

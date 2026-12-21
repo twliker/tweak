@@ -271,7 +271,7 @@ pub fn apply(profile: &str, patch: &Map<String, Value>, cx: &mut App) -> Result<
     let mut positions: Vec<(FeatureId, RelativePosition)> = Vec::new();
     let mut fullscreen: Vec<(FeatureId, RelativePosition)> = Vec::new();
     let mut failed = None;
-    let source = settings_source::source(cx).ok_or("프로필 설정을 쓸 수 없습니다.")?;
+    let source = settings_source::page_source(cx).ok_or("프로필 설정을 쓸 수 없습니다.")?;
     let before = source
         .current(cx)?
         .filter(|p| p.id == profile)

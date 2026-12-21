@@ -257,6 +257,19 @@ impl DiaryDb {
         Ok(db)
     }
 
+    /// 실시간 채팅 로그를 읽는 동안의 저장만 디스크 확정(flush) 없이 끝낸다 (기존 `withRelaxedDurability`).
+    ///
+    /// - 평소는 FULL이라 저장마다 디스크에 확정한다. 사냥 중에는 저장이 잦아 읽는 동안만 NORMAL로 낮춘다.
+    /// - 정전으로 마지막 몇 초가 사라져도 감시 위치가 함께 되돌아가 다음 실행이 원본 로그를 다시 읽는다. DB는 손상되지 않는다.
+    /// - 묶음 안에서는 SQLite가 바꾸지 못하므로 그대로 둔다.
+    pub fn relax_durability(&self, on: bool) -> Result<()> {
+        if self.conn.is_autocommit() {
+            let mode = if on { "NORMAL" } else { "FULL" };
+            self.conn.pragma_update(None, "synchronous", mode)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn local_offset(&self) -> &dyn LocalOffset {
         self.local.as_ref()
     }
@@ -403,5 +416,22 @@ mod tests {
             Err(DiaryError::UnsupportedVersion(8))
         ));
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn durability_is_relaxed_only_while_asked() {
+        let db = DiaryDb::create_in_memory().unwrap();
+        let mode = || -> i64 {
+            db.conn
+                .pragma_query_value(None, "synchronous", |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(mode(), 2, "평소는 FULL");
+        db.relax_durability(true).unwrap();
+        assert_eq!(mode(), 1);
+        db.relax_durability(false).unwrap();
+        assert_eq!(mode(), 2);
+        db.savepoint(|| db.relax_durability(true)).unwrap();
+        assert_eq!(mode(), 2, "묶음 안에서는 바꾸지 않는다");
     }
 }

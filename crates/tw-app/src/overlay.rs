@@ -131,6 +131,9 @@ pub fn position_mode(cx: &App, feature: &str) -> WindowMode {
 /// 지금 화면 모드에서 저장해 둔 자리.
 pub fn saved_position(cx: &App, feature: &str) -> Option<RelativePosition> {
     let mode = position_mode(cx, feature);
+    if let Some(draft) = crate::hud_edit::draft_position(cx, feature, mode) {
+        return draft;
+    }
     AppSettings::try_get(cx)?
         .positions_for(mode)
         .get(feature)
@@ -158,14 +161,22 @@ pub fn snap_enabled(cx: &App) -> bool {
 
 /// 게임창 따라가기를 끈 동안의 화면 위치.
 pub fn fixed_position(cx: &App, feature: &str) -> Option<(i32, i32)> {
-    let v = DeviceSettings::get(cx, FIXED_POSITIONS_KEY)?;
-    let p = v.get(feature)?.as_array()?;
+    let at = match crate::hud_edit::draft_fixed(cx, feature) {
+        Some(draft) => draft?,
+        None => DeviceSettings::get(cx, FIXED_POSITIONS_KEY)?
+            .get(feature)?
+            .clone(),
+    };
+    let p = at.as_array()?;
     Some((p.first()?.as_i64()? as i32, p.get(1)?.as_i64()? as i32))
 }
 
 /// 화면 위치를 저장한다 (같으면 쓰지 않는다).
 fn save_fixed_position(cx: &mut App, feature: &str, x: i32, y: i32) {
     if fixed_position(cx, feature) == Some((x, y)) {
+        return;
+    }
+    if crate::hud_edit::set_draft_fixed(cx, feature, json!([x, y])) {
         return;
     }
     let mut map = DeviceSettings::get(cx, FIXED_POSITIONS_KEY)
@@ -203,6 +214,9 @@ pub fn save_position(
     let position = RelativePosition::from_screen_scaled(corner, game, rect.x, rect.y, scale);
     if saved_position(cx, feature) != Some(position) && AppSettings::try_get(cx).is_some() {
         let mode = position_mode(cx, feature);
+        if crate::hud_edit::set_draft_position(cx, feature, mode, position) {
+            return;
+        }
         AppSettings::update(cx, |s| {
             s.positions_for_mut(mode)
                 .insert(feature.to_string(), position);
@@ -389,6 +403,8 @@ impl<V: Render> OverlayFrame<V> {
                 }
                 if !editing {
                     this.drag = None;
+                    // 취소했으면 지금 저장된 자리로 돌아간다.
+                    this.follow(cx);
                 }
                 cx.notify();
             })

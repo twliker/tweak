@@ -166,9 +166,9 @@ impl Render for HudEditBarView {
             .read(cx)
             .edit
             .as_ref()
-            .map(|e| (e.selection.clone(), e.snap));
+            .map(|e| (e.selection.clone(), e.snap, e.error.clone()));
         let root = div().size_full().flex().justify_center().pt(px(12.));
-        let Some((selection, snap)) = edit else {
+        let Some((selection, snap, error)) = edit else {
             return root;
         };
         root.child(
@@ -228,7 +228,16 @@ impl Render for HudEditBarView {
                         .key_click()
                         .on_click(cx.listener(|this, _, _, cx| this.act(|b, cx| b.cancel(cx), cx)))
                         .test_support(),
-                ),
+                )
+                .children(error.map(|e| {
+                    div()
+                        .id("hud-edit-error")
+                        .max_w(px(190.))
+                        .text_color(rgb(tw::RED_400))
+                        .line_height(px(16.))
+                        .child(e)
+                        .test_support()
+                })),
         )
     }
 }

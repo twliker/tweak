@@ -25,7 +25,7 @@ impl ProfileValue {
     /// 다시 읽는다. 다른 프로필로 바뀌었으면 `true`.
     pub fn reload(&mut self, cx: &mut App) -> bool {
         let before = self.profile_id().map(str::to_string);
-        self.profile = match settings_source::source(cx) {
+        self.profile = match settings_source::page_source(cx) {
             Some(s) => s.current(cx),
             None => Ok(None),
         };
@@ -46,7 +46,7 @@ impl ProfileValue {
     }
 
     pub fn save(&mut self, value: Value, cx: &mut App) -> Result<(), String> {
-        let (Some(source), Some(id)) = (settings_source::source(cx), self.profile_id()) else {
+        let (Some(source), Some(id)) = (settings_source::page_source(cx), self.profile_id()) else {
             return Err("프로필을 고른 뒤 바꿀 수 있습니다.".into());
         };
         let id = id.to_string();

@@ -223,7 +223,7 @@ impl PinnedNoteView {
 
     /// 지금 프로필의 메모와 기기 설정을 다시 읽는다.
     pub fn load(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let current = settings_source::source(cx).and_then(|s| s.current(cx).ok().flatten());
+        let current = settings_source::page_source(cx).and_then(|s| s.current(cx).ok().flatten());
         let text = current
             .as_ref()
             .and_then(|p| p.values.get(TEXT_KEY))
@@ -287,7 +287,7 @@ impl PinnedNoteView {
     /// 메모 저장: 기기 설정(모양) → 프로필 설정(본문)
     pub fn save(&mut self, cx: &mut Context<Self>) {
         let draft = self.draft(cx);
-        let Some(source) = settings_source::source(cx) else {
+        let Some(source) = settings_source::page_source(cx) else {
             self.status = Some(NEED_PROFILE.into());
             cx.notify();
             return;

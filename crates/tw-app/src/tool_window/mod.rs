@@ -334,6 +334,20 @@ pub fn grip_min(window: WindowId, cx: &App) -> Option<(f32, f32)> {
     (t.tool.size != SizeStore::Fixed).then_some((t.min.0 as f32, t.min.1 as f32))
 }
 
+/// 접었던 도구 창을 `to`(논리 크기)로 펼친다. 화면 아래·오른쪽으로 넘치면 화면 안으로 옮기고, 그 자리는 저장하지 않는다
+/// (기존 `ContentsWindowCollapse.set(false)`). 창을 옮길 수 없으면(화면 테스트) false.
+pub fn expand(window: WindowId, to: (f64, f64), cx: &mut App) -> bool {
+    let Some(tracker) = cx.try_global::<ToolWindows>().and_then(|t| {
+        t.open
+            .iter()
+            .find(|e| e.window == window)
+            .map(|e| e.tracker.clone())
+    }) else {
+        return false;
+    };
+    tracker.update(cx, |t, cx| t.expand(to, cx))
+}
+
 /// 창을 닫으면 0.1초 뒤 게임에 포커스를 돌려준다 (기존 `focusController.scheduleRestore`).
 /// 종료 중·전체 창 숨김 중·게임이 없거나 최소화했으면 하지 않는다.
 const FOCUS_RESTORE_DELAY: Duration = Duration::from_millis(100);
@@ -567,6 +581,20 @@ impl Tracker {
             return;
         }
         cx.spawn(async move |_, _| frame.place(rect)).detach();
+    }
+
+    fn expand(&mut self, to: (f64, f64), cx: &mut Context<Self>) -> bool {
+        let Some(now) = self.frame.as_ref().and_then(|f| f.bounds()) else {
+            return false;
+        };
+        self.size = to;
+        let outer = self.outer(now, now);
+        let work = self.host.work_area(now).unwrap_or(now);
+        let inside = |at: i32, from: i32, room: i32| at.min(from + room).max(from);
+        let x = inside(now.x, work.x, work.width - outer.width);
+        let y = inside(now.y, work.y, work.height - outer.height);
+        self.place(Rect::new(x, y, outer.width, outer.height), cx);
+        true
     }
 
     fn normal(&self) -> bool {

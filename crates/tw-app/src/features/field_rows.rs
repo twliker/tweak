@@ -38,7 +38,7 @@ impl FeatureFields {
     }
 
     pub fn reload(&mut self, cx: &mut App) {
-        self.profile = match settings_source::source(cx) {
+        self.profile = match settings_source::page_source(cx) {
             Some(s) => s.current(cx),
             None => Ok(None),
         };
@@ -91,7 +91,7 @@ impl FeatureFields {
         let result = if device {
             DeviceSettings::set(cx, key, Some(value))
         } else {
-            match (settings_source::source(cx), self.profile_id()) {
+            match (settings_source::page_source(cx), self.profile_id()) {
                 (Some(source), Some(id)) => source.save(id, key, Some(value), cx),
                 _ => Err(NO_PROFILE.into()),
             }

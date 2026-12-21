@@ -19,7 +19,7 @@ use crate::chat_board::ChatBoard;
 use crate::device_settings::DeviceSettings;
 use crate::feature::FeatureRegistry;
 use crate::recording;
-use crate::settings_source::{ProfileSettings, SettingsSource, SettingsSourceHandle};
+use crate::settings_source::{self, ProfileSettings, SettingsSource, SettingsSourceHandle};
 use crate::window_registry::WindowRegistry;
 
 struct Temp(PathBuf);
@@ -1937,6 +1937,8 @@ mod hud_cards {
     fn hud_positions_are_edited_from_settings(cx: &mut TestAppContext) {
         use crate::features::{buff_hud, hud_edit as bar, xp_widget};
         use crate::hud_edit::{self as hud, HudBoard};
+        use crate::overlay;
+        use tw_core::game_mode::WindowMode;
 
         let s = setup(cx, "hud-edit");
         cx.update(GameModel::init);
@@ -2013,16 +2015,48 @@ mod hud_cards {
         assert_eq!(guides(cx), Some((Some(0), None)));
         cx.update(|cx| HudBoard::global(cx).update(cx, |b, cx| b.release(cx)));
         assert_eq!(guides(cx), None);
-        // 끌어 옮긴 뒤 취소하면 시작 전 자리로 되돌린다.
-        set_xp(cx, at(40));
+        // 끈 자리는 저장할 때까지 초안이다. 취소하면 저장된 자리로 돌아간다.
+        let drag = |cx: &mut TestAppContext, p| {
+            cx.update(|cx| {
+                assert!(hud::set_draft_position(
+                    cx,
+                    xp_widget::ID.0,
+                    WindowMode::Windowed,
+                    p
+                ))
+            });
+        };
+        let shown =
+            |cx: &mut TestAppContext| cx.update(|cx| overlay::saved_position(cx, xp_widget::ID.0));
+        drag(cx, at(40));
+        assert_eq!((xp(cx), shown(cx)), (Some(at(5)), Some(at(40))));
         click(cx, handle, &["hud-cancel"]);
         assert!(!cx.update(|cx| hud::editing(cx)));
-        assert_eq!(xp(cx), Some(at(5)));
+        assert_eq!((xp(cx), shown(cx)), (Some(at(5)), Some(at(5))));
         assert!(!open_now(cx, bar::BAR_ID));
         assert!(!open_now(cx, buff_hud::ID), "버프가 없으면 다시 닫는다");
-        // 저장하면 남긴다.
+        // 편집 중 다른 곳에서 저장한 자리가 바뀌어도 초안은 그대로이고, 취소하면 바뀐 자리를 쓴다.
         click(cx, handle, &["hud-start"]);
-        set_xp(cx, at(60));
+        drag(cx, at(40));
+        set_xp(cx, at(22));
+        assert_eq!(shown(cx), Some(at(40)));
+        click(cx, handle, &["hud-cancel"]);
+        assert_eq!((xp(cx), shown(cx)), (Some(at(22)), Some(at(22))));
+        // 저장하지 못하면 초안과 편집을 유지하고, 그 뒤 취소하면 저장된 자리로 돌아간다.
+        click(cx, handle, &["hud-start"]);
+        drag(cx, at(40));
+        s.hotkeys.1.set(true);
+        click(cx, handle, &["hud-save"]);
+        assert!(cx.update(|cx| hud::editing(cx)));
+        assert!(visible(cx, handle, "hud-error"));
+        assert_eq!((xp(cx), shown(cx)), (Some(at(22)), Some(at(40))));
+        s.hotkeys.1.set(false);
+        click(cx, handle, &["hud-cancel"]);
+        assert_eq!(xp(cx), Some(at(22)));
+        // 저장하면 초안을 남긴다 (편집 중 바뀐 자리보다 우선).
+        click(cx, handle, &["hud-start"]);
+        drag(cx, at(60));
+        set_xp(cx, at(30));
         click(cx, handle, &["hud-save"]);
         assert_eq!(xp(cx), Some(at(60)));
         cx.update(|cx| assert_eq!(HudBoard::global(cx).read(cx).status, hud::Status::Saved));
@@ -2273,8 +2307,33 @@ fn opening_right_after_a_profile_switch_settles(cx: &mut TestAppContext) {
     cx.update(|cx| recording::with_engine(cx, |_| ()));
     cx.run_until_parked();
     view.read_with(cx, |v, _| {
-        assert_eq!(v.current_profile().map(|p| p.id.clone()), Some(id))
+        assert_eq!(v.current_profile().map(|p| p.id.clone()), Some(id.clone()))
     });
+    // 과거 로그 복원 중에는 설정 화면의 프로필 설정 저장을 막고, 다른 창은 그대로 저장한다.
+    let lease = cx.update(|cx| {
+        recording::with_engine(cx, |e| {
+            e.rec.service.begin_historical_restore(Some(&id)).unwrap()
+        })
+        .expect("기록 엔진")
+    });
+    let save = |cx: &mut TestAppContext, page: bool| {
+        cx.update(|cx| {
+            let source = if page {
+                settings_source::page_source(cx)
+            } else {
+                settings_source::source(cx)
+            };
+            source
+                .unwrap()
+                .save(&id, "galleryNotify", Some(json!(true)), cx)
+        })
+    };
+    assert_eq!(
+        save(cx, true),
+        Err(settings_source::RESTORE_BUSY.to_string())
+    );
+    assert_eq!(save(cx, false), Ok(()));
+    drop(lease);
     assert!(notified.get() > 0);
 }
 

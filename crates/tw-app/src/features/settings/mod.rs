@@ -530,7 +530,7 @@ impl SettingsView {
             capturing: None,
             message: None,
             supply_saved: None,
-            source: settings_source::source(cx),
+            source: settings_source::page_source(cx),
             profile: Ok(None),
             log_path,
             log_find: None,

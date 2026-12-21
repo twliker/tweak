@@ -223,7 +223,7 @@ impl HuntingView {
             },
         ));
         let mut view = Self {
-            source: settings_source::source(cx),
+            source: settings_source::page_source(cx),
             profile: None,
             state: settings::read(&Map::new(), &mut |p| format!("{p}-0")),
             search,

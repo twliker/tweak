@@ -361,3 +361,41 @@ fn filled_default_homework_has_no_undefined_marker() {
     assert!(filled.contains("\"name\":\"환희의 잔상\""));
     assert!(!filled.contains("autoType"));
 }
+
+#[test]
+fn requested_vacuum_runs_once_on_open() {
+    let (_fixture, db, options) = open();
+    drop(ProfileStore::open(db, options).unwrap());
+    let conn = db.connection();
+    conn.execute_batch(
+        "CREATE TABLE filler(v BLOB);
+         INSERT INTO filler WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<200)
+           SELECT zeroblob(4000) FROM n;
+         DROP TABLE filler;",
+    )
+    .unwrap();
+    let free = || -> i64 {
+        conn.query_row("PRAGMA freelist_count", [], |r| r.get(0))
+            .unwrap()
+    };
+    let before = free();
+    assert!(before > 100);
+    ProfileStore::open(db, options).unwrap();
+    assert!(free() > 100, "표식이 없으면 줄이지 않는다");
+
+    conn.execute(
+        "INSERT INTO app_meta VALUES('vacuum_on_next_start','1')",
+        [],
+    )
+    .unwrap();
+    ProfileStore::open(db, options).unwrap();
+    assert_eq!(free(), 0);
+    let marks: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM app_meta WHERE key='vacuum_on_next_start'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(marks, 0);
+}

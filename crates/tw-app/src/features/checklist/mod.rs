@@ -65,9 +65,7 @@ impl Feature for ContentsChecker {
         true
     }
     fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
-        let num =
-            |key| crate::device_settings::DeviceSettings::get(cx, key).and_then(|v| v.as_f64());
-        let (w, h) = checklist_size(num(CHECKLIST_WIDTH_KEY), num(CHECKLIST_HEIGHT_KEY));
+        let (w, h) = stored_size(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(160.), px(60.)),
@@ -137,6 +135,8 @@ pub struct ChecklistView {
     pub collapse: AutoCollapse,
     /// 접기 전 창 높이
     expanded_height: Option<Pixels>,
+    /// 접을 때 저장되어 있던 크기 (접힌 동안 설정 공유가 바꿨는지 본다)
+    stored_size: (f64, f64),
     /// 크기를 저장할 차례 (바꾸는 동안 기다린다)
     size_save: Option<Task<()>>,
     seen: (Option<String>, u64),
@@ -228,6 +228,7 @@ impl ChecklistView {
             last_feedback: None,
             collapse: AutoCollapse::new(now_ms()),
             expanded_height: None,
+            stored_size: stored_size(cx),
             size_save: None,
             seen,
             _subscriptions: Vec::new(),
@@ -240,6 +241,7 @@ impl ChecklistView {
                 if !auto_collapse_enabled(cx) && this.collapse.collapsed {
                     this.expand(window, cx);
                 }
+                this.take_shared_size(window, cx);
                 cx.notify();
             }),
         );
@@ -309,6 +311,7 @@ impl ChecklistView {
         {
             let bounds = window.bounds();
             self.expanded_height = Some(bounds.size.height);
+            self.stored_size = stored_size(cx);
             window.resize(size(bounds.size.width, px(COLLAPSED_HEIGHT as f32)));
             cx.notify();
         }
@@ -318,9 +321,26 @@ impl ChecklistView {
     pub fn expand(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.collapse.expand(now_ms()) {
             if let Some(h) = self.expanded_height.take() {
-                window.resize(size(window.bounds().size.width, h));
+                let width = window.bounds().size.width;
+                let to = (f64::from(f32::from(width)), f64::from(f32::from(h)));
+                if !crate::tool_window::expand(window.window_handle().window_id(), to, cx) {
+                    window.resize(size(width, h));
+                }
             }
             cx.notify();
+        }
+    }
+
+    /// 접힌 동안 다른 곳(설정 공유)에서 창 크기가 바뀌면 접힌 채 너비만 맞추고, 높이는 펼칠 때 쓴다.
+    fn take_shared_size(&mut self, window: &mut Window, cx: &App) {
+        if !self.collapse.collapsed {
+            return;
+        }
+        let now = stored_size(cx);
+        if now != self.stored_size {
+            self.stored_size = now;
+            self.expanded_height = Some(px(now.1 as f32));
+            window.resize(size(px(now.0 as f32), px(COLLAPSED_HEIGHT as f32)));
         }
     }
 
@@ -330,7 +350,9 @@ impl ChecklistView {
 
     pub fn toggle_auto_collapse(&mut self, cx: &mut Context<Self>) {
         let on = auto_collapse_enabled(cx);
-        let _ = DeviceSettings::set(cx, AUTO_COLLAPSE_KEY, Some(Value::Bool(!on)));
+        if DeviceSettings::set(cx, AUTO_COLLAPSE_KEY, Some(Value::Bool(!on))).is_err() {
+            self.status = Some(("저장하지 못했습니다. 다시 시도해 주세요.".into(), false));
+        }
         self.activity();
         cx.notify();
     }
@@ -794,6 +816,12 @@ pub fn auto_collapse_enabled(cx: &App) -> bool {
     DeviceSettings::get(cx, AUTO_COLLAPSE_KEY).and_then(|v| v.as_bool()) == Some(true)
 }
 
+/// 저장된 숙제창 크기
+fn stored_size(cx: &App) -> (f64, f64) {
+    let num = |key| DeviceSettings::get(cx, key).and_then(|v| v.as_f64());
+    checklist_size(num(CHECKLIST_WIDTH_KEY), num(CHECKLIST_HEIGHT_KEY))
+}
+
 /// 숙제창 크기를 저장한다 (같으면 쓰지 않는다).
 pub fn save_size(cx: &mut App, w: f64, h: f64) {
     let (w, h) = checklist_size(Some(w), Some(h));
@@ -843,7 +871,12 @@ impl Render for ChecklistView {
             .size_full()
             .relative()
             .child(body)
-            .children(crate::resize_grip::tool_grip(window, cx))
+            // 접힌 동안은 크기를 바꾸지 않는다 (기존 `setResizable(false)`).
+            .children(
+                (!self.collapse.collapsed)
+                    .then(|| crate::resize_grip::tool_grip(window, cx))
+                    .flatten(),
+            )
     }
 }
 
