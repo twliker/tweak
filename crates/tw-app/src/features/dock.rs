@@ -8,6 +8,7 @@
 //! - Dock은 눌러야 하므로 클릭 투과를 따르지 않는다. `WS_EX_NOACTIVATE`라서 눌러도 게임 포커스를 뺏지 않는다.
 
 use crate::widgets::KeyClick as _;
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::HudAnchor;
 use tw_core::launcher::{LauncherItem, LauncherMode};
@@ -56,7 +57,7 @@ impl Feature for Dock {
 
 pub struct DockView {
     board: Entity<LauncherBoard>,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl DockView {
@@ -68,6 +69,10 @@ impl DockView {
             cx.observe(&game, |_, _, cx| cx.notify()),
             // 창이 열리고 닫힐 때 칸 강조를 다시 그린다.
             cx.observe_global::<WindowRegistry>(|_, cx| cx.notify()),
+            // 프로필을 골라야 하는지 (프로필 단추의 노란 점)
+            cx.observe(&crate::recording::RecordingModel::global(cx), |_, _, cx| {
+                cx.notify()
+            }),
         ];
         Self {
             board,
@@ -82,11 +87,31 @@ impl DockView {
         board: &LauncherBoard,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let look = item_look(item, board, cx);
+        let mut look = item_look(item, board, cx);
+        // TWeak 추가: 사이드바처럼 프로필을 골라야 하면 노란 점과 안내 문구를 보인다 (배지는 사이드바만).
+        let waiting = look.key == "profiles-btn" && {
+            let m = crate::recording::RecordingModel::global(cx).read(cx);
+            let p = super::profile_badge::sidebar_profile(
+                &m.profiles,
+                m.active.as_deref(),
+                m.selection_required,
+            );
+            if p.waiting {
+                look.label = p.label;
+            }
+            p.waiting
+        };
         let entity = self.board.clone();
         let hover = hover_item(item, index, look.label.clone(), self.board.clone());
         let item = item.clone();
         dock_button(&look)
+            .when(waiting, |el| {
+                el.child(
+                    super::profile_badge::waiting_dot(DOCK_ITEM)
+                        .id("dock-profile-waiting")
+                        .test_support(),
+                )
+            })
             .on_hover(hover)
             .key_click()
             .on_click(move |_, _, cx| activate(&item, entity.clone(), cx))

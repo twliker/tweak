@@ -112,6 +112,8 @@ impl ProfilesSource for Fake {
             ProfileAction::Select(id) => {
                 s.active = id;
                 s.selection_required = false;
+                // 실제 엔진처럼 이번 접속에서 모아 둔 기록은 고른 프로필에 들어간다.
+                s.current_pending = 0;
             }
             ProfileAction::Create { name, server, .. } => {
                 let id = format!("p{}", s.profiles.len() + 1);
@@ -156,6 +158,7 @@ fn setup(cx: &mut TestAppContext) -> Rc<Fake> {
         selection_required: false,
         busy: false,
         sessions: vec![session("s1", 2), session("s2", 3)],
+        current_pending: 0,
         homework: Some(HomeworkSnapshot {
             profiles: HashMap::from([(
                 "p1".to_string(),
@@ -870,4 +873,102 @@ fn returning_to_the_window_reloads(cx: &mut TestAppContext) {
     vcx.update(|window, _| window.activate_window());
     vcx.run_until_parked();
     assert!(names(&mut vcx).contains(&"새로 만든 프로필".to_string()));
+}
+
+/// 게임을 켠 상태로 프로필을 기다리게 한다.
+fn waiting_in_game(cx: &mut TestAppContext, fake: &Fake, pending: i64) {
+    {
+        let mut s = fake.state.borrow_mut();
+        s.selection_required = true;
+        s.current_pending = pending;
+    }
+    cx.update(|cx| {
+        crate::game_model::GameModel::init(cx);
+        crate::game_model::GameModel::global(cx).update(cx, |m, _| {
+            m.game = Some(tw_core::GameWindow {
+                id: tw_core::GameWindowId(1),
+                pid: 4242,
+                bounds: tw_core::Rect::new(0, 0, 1280, 960),
+                minimized: false,
+            })
+        });
+        recording::RecordingModel::global(cx).update(cx, |m, _| m.selection_required = true);
+    });
+}
+
+fn toasts(cx: &mut TestAppContext) -> Vec<tw_core::alert_toast::Request> {
+    cx.update(|cx| {
+        crate::alert_toast::ToastBoard::try_global(cx)
+            .map(|b| {
+                b.read(cx)
+                    .toasts
+                    .items
+                    .iter()
+                    .map(|t| t.request.clone())
+                    .collect()
+            })
+            .unwrap_or_default()
+    })
+}
+
+/// 게임 중에 프로필을 고르지 않고 닫으면 기록은 모아 둔다고 알리고, 고를 단추를 둔다.
+#[gpui_kit::test]
+fn closing_without_a_choice_explains_what_happens(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    waiting_in_game(cx, &fake, 4);
+    let (handle, view) = open(cx);
+    drop(view);
+    assert!(toasts(cx).is_empty());
+    handle
+        .update(cx, |_, window, _| window.remove_window())
+        .unwrap();
+    cx.run_until_parked();
+    let shown = toasts(cx);
+    assert_eq!(shown.len(), 1);
+    assert_eq!(
+        shown[0].notice,
+        Some(tw_core::alert_toast::Notice::NoProfile)
+    );
+}
+
+/// 고르면 이번 접속에서 모아 둔 기록이 그 프로필에 들어갔다고 알리고, 닫을 때 다시 묻지 않는다.
+#[gpui_kit::test]
+fn choosing_reports_the_moved_records(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    waiting_in_game(cx, &fake, 12);
+    let (handle, view) = open(cx);
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        crate::widgets::testing::click(window, "use-p2", cx);
+    })
+    .unwrap();
+    cx.update(|cx| {
+        recording::RecordingModel::global(cx).update(cx, |m, _| m.selection_required = false)
+    });
+    cx.run_until_parked();
+    let _ = view;
+    let shown = toasts(cx);
+    assert_eq!(shown.len(), 1, "{shown:?}");
+    assert!(shown[0].notice.is_none());
+    assert_eq!(
+        shown[0].label,
+        "이번 접속에서 모아 둔 기록 12건을 부캐 · 네냐플 프로필에 넣었습니다."
+    );
+}
+
+/// 게임이 없거나 이미 골랐으면 닫아도 알리지 않는다.
+#[gpui_kit::test]
+fn closing_quietly_without_a_game(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    fake.state.borrow_mut().selection_required = true;
+    cx.update(|cx| {
+        recording::RecordingModel::global(cx).update(cx, |m, _| m.selection_required = true)
+    });
+    let (handle, view) = open(cx);
+    drop(view);
+    handle
+        .update(cx, |_, window, _| window.remove_window())
+        .unwrap();
+    cx.run_until_parked();
+    assert!(toasts(cx).is_empty());
 }

@@ -11,6 +11,9 @@
 //!   먼저 그 프로필로 바꾸고(창은 둔다) 새 원본 집합으로 배정한다.
 //! - 다른 곳에서 프로필·기록이 바뀌면 다시 읽고, 30초마다 현황을 다시 읽는다.
 //! - 순서는 손잡이를 끌거나 ↑·↓ 단추로 바꾼다. 초기화 시각이 지난 현황은 30초 주기 안에 고쳐진다.
+//! - TWeak 추가: 게임이 켜져 있고 프로필을 고르지 않은 채 창을 닫으면 "프로필 없이 계속합니다" 안내 카드를 띄운다
+//!   (이번 접속 기록은 모아 두었다가 고르면 넣는다는 것과 "프로필 선택" 단추).
+//!   프로필을 고를 때 이번 접속에서 모아 둔 기록이 그 프로필에 들어가면 몇 건 넣었는지 알린다.
 
 pub mod model;
 mod view;
@@ -198,6 +201,8 @@ impl ProfilesView {
                     this.refresh(cx);
                 }
             }),
+            // TWeak 추가: 고르지 않고 닫으면 기록은 모아 둔다고 알린다.
+            cx.on_release(|_, cx| remind_unchosen(cx)),
             // 기존 `<form>` 제출: 이름 칸에서 Enter는 "저장하고 사용"이다.
             cx.subscribe_in(&name, window, |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
@@ -520,12 +525,28 @@ impl ProfilesView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        // 고르기 전에 이번 접속에서 모아 둔 기록 수를 새로 읽어 둔다 (고르면 저절로 들어간다).
+        if self.snapshot.as_ref().is_some_and(|s| s.selection_required) {
+            self.fetch(cx);
+        }
+        let waiting = self.snapshot.as_ref().map_or(0, |s| s.current_pending);
         let r = self.perform(
             ProfileAction::Select(id.into()),
             "프로필을 선택했습니다.",
             cx,
         );
         let ok = r.as_ref().is_some_and(|r| r.success);
+        let left = self.snapshot.as_ref().map_or(0, |s| s.current_pending);
+        if ok && waiting > left {
+            let name = self.profile(id).map_or(String::new(), model::profile_label);
+            crate::alert_toast::show(
+                tw_core::alert_toast::Request::message(format!(
+                    "이번 접속에서 모아 둔 기록 {}건을 {name} 프로필에 넣었습니다.",
+                    tw_core::diary_view::locale_number(waiting - left)
+                )),
+                cx,
+            );
+        }
         if close && r.is_some_and(|r| r.success && r.error.is_none()) {
             window.remove_window();
         }
@@ -990,6 +1011,22 @@ impl ProfilesView {
             }
         }
         cx.notify();
+    }
+}
+
+/// 게임이 켜져 있는데 프로필을 고르지 않은 채 창이 닫혔으면 안내 카드를 띄운다.
+fn remind_unchosen(cx: &mut App) {
+    if cx.has_global::<crate::commands::QuitRequested>() || crate::all_windows::hidden(cx) {
+        return;
+    }
+    let waiting = cx
+        .try_global::<crate::recording::RecordingModelHandle>()
+        .is_some_and(|m| m.0.read(cx).selection_required);
+    let game = cx
+        .try_global::<crate::game_model::GameModelHandle>()
+        .is_some_and(|g| g.0.read(cx).game.is_some());
+    if waiting && game {
+        crate::alert_toast::show(tw_core::alert_toast::Request::no_profile(), cx);
     }
 }
 

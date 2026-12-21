@@ -263,3 +263,31 @@ fn follows_device_settings_from_the_settings_window(cx: &mut TestAppContext) {
     assert!(is_open(cx, features::dock::ID));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Dock 프로필 단추도 사이드바처럼 프로필을 골라야 하면 노란 점을 보인다 (TWeak 추가).
+#[gpui_kit::test]
+fn dock_marks_the_profile_button_while_waiting(cx: &mut TestAppContext) {
+    setup(cx, LauncherMode::DockBottom);
+    let dock = window(cx, 600., 220., DockView::new);
+    let dot = |cx: &mut TestAppContext| {
+        cx.update_window(dock, |_, window, cx| {
+            window.render_frame(cx);
+            assert!(window.try_find("profiles-btn").is_some());
+            window.try_find("dock-profile-waiting").is_some()
+        })
+        .unwrap()
+    };
+    let set = |cx: &mut TestAppContext, waiting: bool| {
+        cx.update(|cx| {
+            recording::RecordingModel::global(cx).update(cx, |m, cx| {
+                m.selection_required = waiting;
+                cx.notify();
+            })
+        });
+        cx.run_until_parked();
+    };
+    set(cx, false);
+    assert!(!dot(cx));
+    set(cx, true);
+    assert!(dot(cx));
+}

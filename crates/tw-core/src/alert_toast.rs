@@ -34,6 +34,12 @@ const LOGIN_MS: i64 = 30_000;
 pub const MISSED_LOGS_TITLE: &str = "읽지 않은 채팅 로그가 있습니다";
 pub const MISSED_LOGS_BUTTON: &str = "과거 로그 복원 열기";
 const NOTICE_MS: i64 = 30_000;
+/// TWeak 추가: 프로필을 고르지 않고 선택 창을 닫았을 때
+pub const NO_PROFILE_TITLE: &str = "프로필 없이 계속합니다";
+pub const NO_PROFILE_TEXT: &str =
+    "이번 접속 기록은 모아 두었다가, 프로필을 고르면 그 프로필에 넣습니다.";
+pub const NO_PROFILE_BUTTON: &str = "프로필 선택";
+const NO_PROFILE_MS: i64 = 10_000;
 
 /// 단추 하나로 설정을 여는 안내 카드
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,12 +48,15 @@ pub enum Notice {
     GoogleLogin,
     /// TWeak이 꺼져 있던 날의 채팅 로그를 아직 읽지 않았다는 안내
     MissedLogs { days: u32 },
+    /// 프로필을 고르지 않고 선택 창을 닫았다는 안내 (TWeak 추가)
+    NoProfile,
 }
 
 impl Notice {
     pub fn text(self) -> String {
         match self {
             Notice::GoogleLogin => LOGIN_TEXT.into(),
+            Notice::NoProfile => NO_PROFILE_TEXT.into(),
             Notice::MissedLogs { days } => format!(
                 "TWeak이 꺼져 있던 {days}일의 채팅 로그를 아직 읽지 않았습니다. 과거 로그를 복원하면 숙제와 모험일지에 반영됩니다."
             ),
@@ -58,6 +67,7 @@ impl Notice {
         match self {
             Notice::GoogleLogin => LOGIN_BUTTON,
             Notice::MissedLogs { .. } => MISSED_LOGS_BUTTON,
+            Notice::NoProfile => NO_PROFILE_BUTTON,
         }
     }
 
@@ -65,6 +75,7 @@ impl Notice {
         match self {
             Notice::GoogleLogin => LOGIN_MS,
             Notice::MissedLogs { .. } => NOTICE_MS,
+            Notice::NoProfile => NO_PROFILE_MS,
         }
     }
 }
@@ -160,6 +171,14 @@ impl Request {
         Self {
             notice: Some(Notice::MissedLogs { days }),
             ..Self::message(MISSED_LOGS_TITLE)
+        }
+    }
+
+    /// 프로필을 고르지 않고 선택 창을 닫았다는 안내
+    pub fn no_profile() -> Self {
+        Self {
+            notice: Some(Notice::NoProfile),
+            ..Self::message(NO_PROFILE_TITLE)
         }
     }
 

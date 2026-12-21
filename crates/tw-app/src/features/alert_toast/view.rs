@@ -143,6 +143,14 @@ fn notice_look(notice: Notice) -> (NoticeColor, &'static str) {
             },
             "toast-missed-logs",
         ),
+        // 사이드바 프로필 단추의 노란 점과 같은 amber
+        Notice::NoProfile => (
+            NoticeColor {
+                base: 0xf59e0b,
+                text: 0xfcd34d,
+            },
+            "toast-no-profile",
+        ),
     }
 }
 
@@ -151,6 +159,7 @@ fn notice_icon(notice: Notice) -> (&'static str, u32) {
     match notice {
         Notice::GoogleLogin => ("circle-alert", LOGIN_COLOR),
         Notice::MissedLogs { .. } => ("history", MISSED_LOGS_COLOR),
+        Notice::NoProfile => ("users-round", MISSED_LOGS_COLOR),
     }
 }
 
@@ -372,6 +381,12 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
                                 }
                                 Notice::MissedLogs { .. } => {
                                     crate::features::settings::open_log_restore(cx)
+                                }
+                                Notice::NoProfile => {
+                                    let _ = crate::window_registry::WindowRegistry::open(
+                                        crate::features::profiles::ID,
+                                        cx,
+                                    );
                                 }
                             }
                         })

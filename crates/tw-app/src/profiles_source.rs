@@ -39,6 +39,8 @@ pub struct ProfilesSnapshot {
     pub busy: bool,
     /// 이번 세션을 뺀 미배정 세션
     pub sessions: Vec<PendingSession>,
+    /// 이번 게임 접속에서 프로필을 고르기 전에 모아 둔 기록 수 (고르면 그 프로필에 저절로 넣는다)
+    pub current_pending: i64,
     /// 숙제 현황 (읽지 못하면 `None`)
     pub homework: Option<HomeworkSnapshot>,
     /// 요청한 쪽의 요약 (읽지 못하면 `None`)
@@ -121,6 +123,14 @@ impl ProfilesSource for EngineProfiles {
                 eprintln!("[PROFILE] 미배정 기록 정리 실패: {err}");
             }
             let status = e.rec.service.status().map_err(|e| e.to_string())?;
+            let current_pending = status
+                .pending_sessions
+                .iter()
+                .filter(|s| {
+                    status.session_id.is_some() && Some(&s.session_id) == status.session_id.as_ref()
+                })
+                .map(|s| s.count)
+                .sum();
             let sessions: Vec<PendingSession> = status
                 .pending_sessions
                 .iter()
@@ -168,6 +178,7 @@ impl ProfilesSource for EngineProfiles {
                 selection_required: status.selection_required,
                 busy: status.busy,
                 sessions,
+                current_pending,
                 homework,
                 details,
             }))
