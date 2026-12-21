@@ -34,7 +34,7 @@ const OUTSIDE_POLL: Duration = Duration::from_millis(60);
 
 #[derive(Clone)]
 pub struct MenuIcon {
-    pub name: &'static str,
+    pub name: SharedString,
     pub image: Option<&'static str>,
     pub color: u32,
 }
@@ -415,7 +415,7 @@ impl TrayMenu {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .children(icon.as_ref().map(|m| glyph(m.name, m.image, m.color, 16.))),
+                    .children(icon.as_ref().map(|m| glyph(&m.name, m.image, m.color, 16.))),
             )
             .child(div().flex_1().min_w_0().truncate().child(label.clone()))
             .when(submenu, |d| {

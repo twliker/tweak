@@ -10,12 +10,12 @@ use gpui_kit::*;
 use tray_icon::{
     Icon, MouseButton as TrayButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
 };
-use tw_core::launcher::{CATEGORIES, Menu, TrayEntry, tray_layout};
+use tw_core::launcher::{LauncherItem, Menu, TrayEntry, category, tray_layout};
 
 use crate::commands::{self, Command};
 use crate::feature::FeatureRegistry;
 use crate::features;
-use crate::features::launcher_view::tw_color;
+use crate::features::launcher_view::item_look;
 use crate::launcher_board::{LauncherBoard, Target, menu_target};
 use crate::notify::{self, DesktopNotifier};
 use crate::theme::tw;
@@ -41,29 +41,27 @@ impl DesktopNotifier for TrayBalloon {
     }
 }
 
-fn menu_row(m: &'static Menu) -> Row {
-    Row::Item {
-        label: m.label.into(),
-        icon: Some(MenuIcon {
-            name: m.icon,
-            image: m.image,
-            color: tw_color(m.color),
-        }),
-        command: Command::Menu(m.action),
-        enabled: menu_target(m.action) != Target::Pending,
-    }
+/// 사이드바·Dock의 그 칸과 같은 아이콘·색 (켜짐·꺼짐에 따라 바뀌는 것도 같다)
+fn icon_of(item: &LauncherItem, cx: &App) -> Option<MenuIcon> {
+    let look = item_look(item, LauncherBoard::global(cx).read(cx), cx);
+    Some(MenuIcon {
+        name: look.icon.into(),
+        image: look.image,
+        color: look.color,
+    })
 }
 
-fn app_row(label: &'static str, icon: &'static str, command: Command) -> Row {
+fn menu_row(m: &'static Menu, cx: &App) -> Row {
+    let item = if m.system {
+        LauncherItem::System(m)
+    } else {
+        LauncherItem::Direct(m)
+    };
     Row::Item {
-        label: label.into(),
-        icon: Some(MenuIcon {
-            name: icon,
-            image: None,
-            color: tw::SLATE_400,
-        }),
-        command,
-        enabled: true,
+        label: m.label.into(),
+        icon: icon_of(&item, cx),
+        command: Command::Menu(m.action),
+        enabled: menu_target(m.action) != Target::Pending,
     }
 }
 
@@ -77,15 +75,14 @@ fn menu_rows(cx: &App) -> Vec<Row> {
                 label: label.into(),
                 icon: menus
                     .first()
-                    .and_then(|m| CATEGORIES.iter().find(|c| Some(c.id) == m.category))
-                    .map(|c| MenuIcon {
-                        name: c.icon,
-                        image: None,
-                        color: tw_color(c.color),
+                    .and_then(|m| m.category.and_then(category))
+                    .and_then(|category| {
+                        let menus = menus.clone();
+                        icon_of(&LauncherItem::Category { category, menus }, cx)
                     }),
-                rows: menus.into_iter().map(menu_row).collect(),
+                rows: menus.into_iter().map(|m| menu_row(m, cx)).collect(),
             },
-            TrayEntry::Item(m) => menu_row(m),
+            TrayEntry::Item(m) => menu_row(m, cx),
             TrayEntry::Separator => Row::Separator,
             TrayEntry::ToggleAllHidden => {
                 let (label, hidden) = cx
@@ -93,14 +90,24 @@ fn menu_rows(cx: &App) -> Vec<Row> {
                     .map_or(("전체 창 숨기기", false), |w| {
                         (w.0.tray_label(), w.0.is_hidden())
                     });
-                let icon = if hidden { "eye" } else { "eye-off" };
-                app_row(label, icon, Command::ToggleAllWindows)
+                Row::Item {
+                    label: label.into(),
+                    // 사이드바·Dock에 없는 메뉴라 아이콘을 따로 정한다.
+                    icon: Some(MenuIcon {
+                        name: if hidden { "eye" } else { "eye-off" }.into(),
+                        image: None,
+                        color: tw::SLATE_400,
+                    }),
+                    command: Command::ToggleAllWindows,
+                    enabled: true,
+                }
             }
-            TrayEntry::Settings => app_row(
-                "환경 설정",
-                "settings",
-                Command::OpenFeature(features::settings::ID),
-            ),
+            TrayEntry::Settings => Row::Item {
+                label: "환경 설정".into(),
+                icon: icon_of(&LauncherItem::Settings, cx),
+                command: Command::OpenFeature(features::settings::ID),
+                enabled: true,
+            },
             TrayEntry::Quit => {
                 // 개발 확인용 화면 목록은 개발 빌드에만 둔다(기존 트레이에는 없다).
                 if cfg!(debug_assertions) {
@@ -121,7 +128,12 @@ fn menu_rows(cx: &App) -> Vec<Row> {
                         rows: screens,
                     });
                 }
-                app_row("앱 종료", "power", Command::Quit)
+                Row::Item {
+                    label: "앱 종료".into(),
+                    icon: icon_of(&LauncherItem::Quit, cx),
+                    command: Command::Quit,
+                    enabled: true,
+                }
             }
         };
         rows.push(row);
