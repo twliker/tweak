@@ -11,13 +11,17 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 | 선택 | 뜻 |
 |---|---|
 | `-UpdateRepo owner/repo` | 자동 업데이트가 볼 GitHub 저장소(`TWEAK_UPDATE_REPO`). 빼면 업데이트 확인을 하지 않는 빌드가 된다 |
-| `-Release` | 배포용. 저장소를 `twliker/tweak`으로 정하고 버전·공지·릴리즈 글·동기화와 통계 값·커밋 상태를 확인해 빠진 것이 있으면 멈춘다 |
+| `-Store` | 같은 실행 파일로 Microsoft Store 패키지 `dist/TWeak-<버전>.msix`도 만든다 |
+| `-Release` | 배포용. 설치 파일과 Store 패키지를 함께 만든다. 저장소를 `twliker/tweak`으로 정하고 버전·공지·릴리즈 글·동기화와 통계 값·커밋 상태를 확인해 빠진 것이 있으면 멈춘다 |
 | `-SkipBuild` | 이미 만든 `target/release/TWeak.exe`로 설치 파일만 다시 만든다 |
 
 - 버전은 작업 공간 `Cargo.toml`의 `version`이다. 릴리스 태그는 `v<버전>`, 올릴 파일은 `TWeak-Setup-<버전>.exe`(업데이트가 이름에 `setup`이 있는 `.exe`를 고른다).
 - 구글 드라이브 동기화(`TWEAK_GOOGLE_CLIENT_ID`·`TWEAK_GOOGLE_CLIENT_SECRET`)와 사용 통계(`TWEAK_GA_MEASUREMENT_ID`·`TWEAK_GA_API_SECRET`)는
   빌드하는 창의 환경 변수에 있으면 들어간다. 스크립트는 값을 출력하지 않고 들어갔는지만 보인다.
 - 실행 파일에 남는 소스 경로에서 사용자 폴더 이름을 빼고, 그래도 남아 있으면 설치 파일을 만들지 않는다.
+- Visual C++ 런타임을 실행 파일에 넣는다(`crt-static`). 런타임이 없는 PC에서도 켜져야 하므로, 빠지면 만들지 않고 멈춘다.
+- 콘솔 프로그램으로 빌드되었으면 만들지 않는다.
+- `CARGO_TARGET_DIR`을 주면 그 폴더에서 빌드한다. TWeak이 켜져 있어도 설치 파일을 만들 수 있다.
 - `makensis`는 `MAKENSIS` 환경 변수, PATH, Program Files의 NSIS, electron-builder 캐시(`%LOCALAPPDATA%\electron-builder\Cache\nsis`) 순서로 찾는다.
 - 오픈소스 라이선스 고지(`assets/docs/open-source-licenses.txt`, 환경 설정 도움말의 "오픈소스 라이선스 › 보기")는 `tools/licenses.py`가 만든다.
   라이브러리를 더하거나 올렸으면 `python -X utf8 tools/licenses.py`로 다시 만든다. 다르면 설치 파일을 만들지 않고 멈춘다.
@@ -52,5 +56,15 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 ## 아직 없는 것
 
 - 코드 서명: 서명하지 않은 설치 파일이라 처음 받으면 Windows SmartScreen이 경고할 수 있다(기존 앱도 서명하지 않았다).
-- Microsoft Store 패키지(MSIX)는 이 설치 파일과 따로 만든다. 패키지에서는 `elevate.rs`가 동작하지 않으므로
-  기존 앱처럼 패키지 선언(`allowElevation`)과 시작 도우미로 관리자 권한을 얻어야 한다.
+
+## Microsoft Store 패키지
+
+`tools/store/pack.ps1`이 만들고 `tools/store/verify.py`가 검사한다. 검사에 실패하면 파일을 남기지 않는다. Windows SDK(`makeappx`·`makepri`·`mt`)가 필요하다.
+
+- 이름과 게시자는 `tools/store/identity.json`에 있다. Partner Center의 제품 ID 화면과 같아야 올릴 수 있다. 등록에 쓸 글과 그림은 `tools/store/listing`에 있다.
+- 서명하지 않는다. Store가 심사 뒤 서명한다.
+- 관리자 권한: 패키지에서는 `elevate.rs`가 동작하지 않는다. 패키지에 넣는 `TWeak.exe` 복사본에 `requireAdministrator`를 넣고 `allowElevation`을 선언한다.
+- 자동 실행: Windows가 일반 권한으로 켜는 `TWeakStartup.exe`(`crates/tw-startup`)가 TWeak을 패키지 앱으로 실행한다.
+- 업데이트는 Store만 쓴다(`Updater`의 `store_mode`). GitHub 설치 파일은 받지 않는다.
+- Windows가 `%APPDATA%\TWeak` 쓰기를 패키지 전용 폴더로 돌리므로, 설치 파일로 설치한 TWeak과 데이터를 함께 쓰지 않는다. 제거하면 데이터도 지워진다.
+- 타일 그림은 `python -X utf8 tools/store/make_tiles.py`로 다시 만든다.

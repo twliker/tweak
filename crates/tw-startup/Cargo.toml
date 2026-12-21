@@ -1,0 +1,13 @@
+[package]
+name = "tw-startup"
+description = "Microsoft Store 패키지의 Windows 시작 도우미. 일반 권한으로 켜져 TWeak을 패키지 앱으로 실행한다."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "TWeakStartup"
+path = "src/main.rs"
+
+[target.'cfg(windows)'.dependencies]
+tw-win32.workspace = true

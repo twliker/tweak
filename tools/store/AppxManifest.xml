@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Microsoft Store 패키지 선언. {{ }} 값은 pack.ps1이 identity.json과 버전으로 채운다.
+  - TWeak.exe: 관리자 권한이 필요하다. 실행 파일의 requireAdministrator와 allowElevation이 함께 있어야 켜진다.
+  - TWeakStartup: 로그인할 때 일반 권한으로 켜지는 도우미(crates/tw-startup). TaskId는 auto_start.rs의 STARTUP_TASK_ID와 같다.
+-->
+<Package
+    xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+    xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+    xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+    xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+    IgnorableNamespaces="uap desktop rescap">
+  <Identity Name="{{NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>{{DISPLAY_NAME}}</DisplayName>
+    <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
+    <Description>테일즈위버 플레이를 돕는 비공식 오버레이</Description>
+    <Logo>Tiles\StoreLogo.png</Logo>
+  </Properties>
+  <Resources>
+    <Resource Language="ko-KR" />
+  </Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="allowElevation" />
+  </Capabilities>
+  <Applications>
+    <Application Id="TWeak" Executable="TWeak.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+          DisplayName="{{DISPLAY_NAME}}"
+          Description="테일즈위버 플레이를 돕는 비공식 오버레이"
+          BackgroundColor="transparent"
+          Square150x150Logo="Tiles\Square150x150Logo.png"
+          Square44x44Logo="Tiles\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Tiles\Wide310x150Logo.png" ShortName="TWeak" />
+      </uap:VisualElements>
+      <Extensions>
+        <desktop:Extension Category="windows.startupTask" Executable="TWeakStartup.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="TWeakStartup" Enabled="false" DisplayName="TWeak" />
+        </desktop:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+</Package>
