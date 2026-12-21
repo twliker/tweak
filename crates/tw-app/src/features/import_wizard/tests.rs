@@ -298,7 +298,9 @@ fn shows_result_once_and_runs_cleanup(cx: &mut TestAppContext) {
     assert!(visible(cx, handle, "not-imported"));
     // 한 번 보이면 본 것으로 적는다.
     assert!(import_flow::load_result(&t.0).unwrap().seen);
-    click(cx, handle, &["plan-cleanup", "cleanup-uninstall"]);
+    // 막 가져왔으면 정리 단추가 바로 보인다.
+    assert!(!visible(cx, handle, "plan-cleanup"));
+    click(cx, handle, &["cleanup-uninstall"]);
     view.read_with(cx, |v, _| {
         assert_eq!(v.dialog, Some(CleanupAction::Uninstall))
     });
@@ -318,6 +320,7 @@ fn shows_result_once_and_runs_cleanup(cx: &mut TestAppContext) {
     view2.read_with(cx, |v, _| assert_eq!(v.step, Step::Choose));
     click(cx, handle2, &["show-result"]);
     assert!(visible(cx, handle2, "imported"));
+    assert!(visible(cx, handle2, "plan-cleanup"));
 }
 
 /// 기존 앱 "백업 만들기"와 같은 모양의 ZIP

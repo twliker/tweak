@@ -85,7 +85,7 @@ fn footer(left: impl IntoElement, right: impl IntoElement) -> Div {
         .child(right)
 }
 
-fn modified(source: &LegacySource) -> String {
+pub fn modified(source: &LegacySource) -> String {
     let Some(ms) = source
         .last_modified
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())

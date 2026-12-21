@@ -13,6 +13,8 @@
 
 mod view;
 
+pub use view::modified;
+
 #[cfg(test)]
 mod tests;
 
@@ -134,6 +136,8 @@ impl ImportView {
             match &view.last_result {
                 Some(r) if !r.seen => {
                     import_flow::mark_seen(&dir);
+                    // 막 가져왔으면 기존 앱의 자동 실행·제거 단추를 바로 보인다(두 앱이 함께 켜지지 않게).
+                    view.cleanup = r.success.then(|| host.cleanup_plan(r));
                     view.step = Step::Result(r.clone());
                 }
                 _ if import_flow::has_pending(&dir) => view.step = Step::Queued,

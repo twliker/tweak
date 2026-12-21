@@ -40,6 +40,7 @@ mod fast_ping;
 mod feature;
 mod features;
 mod field_board;
+mod first_import;
 mod focus_keys;
 mod gallery_board;
 mod game_away;
@@ -188,68 +189,86 @@ fn main() {
                     Err(e) => eprintln!("[가져오기] 적용하지 못했습니다: {e}"),
                 }
             }
-            let fresh = !data.join("app-data.db").exists();
             let import_host = std::rc::Rc::new(import_host::Win32Import {
                 data_dir: data.clone(),
             });
             cx.set_global(import_host::ImportHostHandle(import_host.clone()));
-            let mut features = FeatureRegistry::default();
-            features::register_all(&mut features);
-            cx.set_global(features);
-            WindowRegistry::init(cx);
-            GameModel::init(cx);
-            device_settings::DeviceSettings::init(&data_dir(), cx);
-            chat_log_status::auto_find_on_start(cx);
-            settings_share::adopt_legacy_positions(cx);
-            chat_fonts::ChatFontBook::init(&data_dir(), cx);
-            commands::restore_click_through(cx);
-            tool_store::init(&data_dir(), cx);
-            web::init(cx);
-            features::eta_ranking::init(&data_dir(), cx);
-            eta_levels::start(cx);
-            recording::init(&data_dir(), cx);
-            gallery_board::init(true, cx);
-            trade_board::init(true, cx);
-            scam_board::init(true, cx);
-            scam_ai::init(&data_dir(), cx);
-            alert_sound::AlertSound::init(&data_dir(), cx);
-            launcher_board::LauncherBoard::init(cx);
-            internet_time::start(cx);
-            wake::start(cx);
-            cloud_sync::init(&data_dir(), cx);
-            auto_start::init(cx);
-            fast_ping::init(cx);
-            app_behavior::init(cx);
-
-            features::game_exit::init(cx);
-            game_away::init(cx);
-            analytics::install_crash_hook(&data_dir());
-            analytics::init(
-                std::rc::Rc::new(analytics::AppAnalyticsHost),
-                &data_dir(),
-                cx,
-            );
-            updater::Updater::init(
-                std::rc::Rc::new(updater::AppUpdateHost {
-                    data_dir: data_dir(),
-                }),
-                cx,
-            );
-            // 기존처럼 업데이트를 확인한 뒤 앱에 들어간다. 프로필 데이터를 준비하지 못했으면 들어가지 않는다.
-            let launch = Launch {
-                data: data.clone(),
-                fresh,
-                import_host: import_host.clone(),
-            };
-            let failed = recording::RecordingModel::global(cx)
-                .read(cx)
-                .unavailable
-                .clone();
-            match failed {
-                Some(error) => startup_failure(error.to_string(), cx),
-                None => updater::start(move |cx| launch_main_app(launch, cx), cx),
+            // 처음 켰고 기존 TW-Overlay 기록이 있으면, 기록 엔진이 빈 DB를 만들기 전에 가져온다.
+            let test_run = std::env::var_os("TWEAK_DATA_DIR").is_some();
+            let sources = first_import::candidates(&data, &*import_host, test_run);
+            if sources.is_empty() {
+                boot(import_host, !test_run, cx);
+                return;
+            }
+            let host = import_host.clone();
+            if let Err(e) = first_import::open(sources, host, |cx| boot(import_host, true, cx), cx)
+            {
+                eprintln!("[가져오기] 창을 열지 못했습니다: {e:#}");
+                cx.quit();
             }
         });
+}
+
+/// 설정을 읽고 가져오기를 끝낸 뒤 나머지를 켠다. `offered`면 기존 앱 기록을 가져올지 이미 정했다.
+fn boot(import_host: std::rc::Rc<import_host::Win32Import>, offered: bool, cx: &mut gpui_kit::App) {
+    let data = data_dir();
+    let fresh = !data.join("app-data.db").exists();
+    let mut features = FeatureRegistry::default();
+    features::register_all(&mut features);
+    cx.set_global(features);
+    WindowRegistry::init(cx);
+    GameModel::init(cx);
+    device_settings::DeviceSettings::init(&data_dir(), cx);
+    chat_log_status::auto_find_on_start(cx);
+    settings_share::adopt_legacy_positions(cx);
+    chat_fonts::ChatFontBook::init(&data_dir(), cx);
+    commands::restore_click_through(cx);
+    tool_store::init(&data_dir(), cx);
+    web::init(cx);
+    features::eta_ranking::init(&data_dir(), cx);
+    eta_levels::start(cx);
+    recording::init(&data_dir(), cx);
+    gallery_board::init(true, cx);
+    trade_board::init(true, cx);
+    scam_board::init(true, cx);
+    scam_ai::init(&data_dir(), cx);
+    alert_sound::AlertSound::init(&data_dir(), cx);
+    launcher_board::LauncherBoard::init(cx);
+    internet_time::start(cx);
+    wake::start(cx);
+    cloud_sync::init(&data_dir(), cx);
+    auto_start::init(cx);
+    fast_ping::init(cx);
+    app_behavior::init(cx);
+
+    features::game_exit::init(cx);
+    game_away::init(cx);
+    analytics::install_crash_hook(&data_dir());
+    analytics::init(
+        std::rc::Rc::new(analytics::AppAnalyticsHost),
+        &data_dir(),
+        cx,
+    );
+    updater::Updater::init(
+        std::rc::Rc::new(updater::AppUpdateHost {
+            data_dir: data_dir(),
+        }),
+        cx,
+    );
+    // 기존처럼 업데이트를 확인한 뒤 앱에 들어간다. 프로필 데이터를 준비하지 못했으면 들어가지 않는다.
+    let launch = Launch {
+        data: data.clone(),
+        offer_import: fresh && !offered,
+        import_host,
+    };
+    let failed = recording::RecordingModel::global(cx)
+        .read(cx)
+        .unavailable
+        .clone();
+    match failed {
+        Some(error) => startup_failure(error.to_string(), cx),
+        None => updater::start(move |cx| launch_main_app(launch, cx), cx),
+    }
 }
 
 /// 설정 파일을 그대로 읽지 못했으면 실행 창을 연 뒤 한 번 알린다 (기존 `config.consumeLoadWarning` 물음 창).
@@ -287,7 +306,8 @@ fn show_config_warning(cx: &mut gpui_kit::App) {
 /// 앱에 들어갈 때 쓸 값
 struct Launch {
     data: std::path::PathBuf,
-    fresh: bool,
+    /// 처음 쓰는데 기존 앱 기록을 가져올지 아직 묻지 않았다
+    offer_import: bool,
     import_host: std::rc::Rc<import_host::Win32Import>,
 }
 
@@ -295,7 +315,7 @@ struct Launch {
 fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
     let Launch {
         data,
-        fresh,
+        offer_import,
         import_host,
     } = launch;
     // 단축키는 게임·TWeak 창이 앞에 올 때 등록한다 (첫 확인은 바로 한다).
@@ -536,10 +556,11 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
         }
         return;
     }
-    // 가져오기 결과를 아직 보지 않았거나, 처음 쓰는데 기존 앱 데이터가 있으면 마법사를 연다.
+    // 가져오기 결과를 아직 보지 않았거나, 기존 앱에서 "TWeak으로 옮기기"를 눌러 켰거나(`--import`),
+    // 처음 쓰는데 기존 앱 데이터가 있으면 마법사를 연다.
     let unseen = import_flow::load_result(&data).is_some_and(|r| !r.seen);
     let wizard = unseen
-        || (fresh
+        || ((offer_import || std::env::args().any(|a| a == "--import"))
             && import_host::ImportHost::sources(&*import_host)
                 .iter()
                 .any(|s| s.has_database));

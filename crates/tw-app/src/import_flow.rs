@@ -478,7 +478,7 @@ pub fn cleanup(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use tw_core::local_time::FixedOffset;
 
