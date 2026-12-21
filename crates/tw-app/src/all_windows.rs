@@ -78,7 +78,6 @@ pub fn set_update_lock(lock: bool, keep: &[isize], cx: &mut App) {
             }
         }
     }
-    crate::tray::Tray::refresh(cx);
 }
 
 /// 저장하지 않은 입력을 묻는 동안 잠금을 양보한다.
@@ -99,7 +98,6 @@ pub fn toggle(cx: &mut App) -> bool {
     } else {
         hide(cx);
     }
-    crate::tray::Tray::refresh(cx);
     hidden(cx)
 }
 
@@ -118,7 +116,6 @@ pub fn reveal(cx: &mut App) {
     for hwnd in windows {
         tw_win32::OverlayWindow::from_raw(hwnd as isize).set_visible(true);
     }
-    crate::tray::Tray::refresh(cx);
 }
 
 fn hide(cx: &mut App) {

@@ -381,10 +381,12 @@ mod tests {
     #[test]
     fn every_click_target_is_keyboard_reachable() {
         // 경험치 HUD 탭 단추는 기존처럼 탭 줄 하나가 Tab 자리이고 ←/→로 옮긴다.
+        // 트레이 메뉴는 메뉴처럼 방향키로 옮기고 Enter로 고른다(`tray_menu`가 스스로 다룬다).
         const ALLOWED: &[(&str, usize)] = &[
             ("widgets/select.rs", 2),
             ("features/lab.rs", 1),
             ("features/xp_detail/mod.rs", 1),
+            ("tray_menu.rs", 1),
         ];
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut stack = vec![root.clone()];

@@ -83,6 +83,7 @@ mod tool_store;
 mod tool_window;
 mod trade_board;
 mod tray;
+mod tray_menu;
 mod update_window;
 mod updater;
 mod wake;
@@ -378,6 +379,36 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
                 recording::with_engine(cx, |e| e.rec.select(&id));
                 reselect = Some(id);
             }
+        }
+        // `TWEAK_TRAY=x,y,키 키…`: 켜고 2초 뒤 그 자리에서 트레이 메뉴를 열고 키를 누른다.
+        if let Ok(value) = std::env::var("TWEAK_TRAY") {
+            let value: &'static str = Box::leak(value.into_boxed_str());
+            cx.spawn(async move |cx| {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(2))
+                    .await;
+                let parts: Vec<&str> = value.splitn(3, ',').collect();
+                let number = |i: usize| parts.get(i).and_then(|v| v.parse().ok()).unwrap_or(0);
+                let cursor = (number(0), number(1));
+                let keys: Vec<_> = parts
+                    .get(2)
+                    .map_or("", |v| *v)
+                    .split_whitespace()
+                    .filter_map(|key| gpui_kit::Keystroke::parse(key).ok())
+                    .collect();
+                cx.update(|cx| {
+                    let Some(menu) = tray::open_menu(cursor, cx) else {
+                        return;
+                    };
+                    for key in keys {
+                        let _ = menu.update(cx, |_, window, cx| {
+                            window.draw(cx).clear(cx);
+                            window.dispatch_keystroke(key, cx)
+                        });
+                    }
+                });
+            })
+            .detach();
         }
         // `TWEAK_FLYOUT=분류`: 마우스를 올린 것처럼 분류 메뉴 창을 연다.
         if let Ok(name) = std::env::var("TWEAK_FLYOUT")
