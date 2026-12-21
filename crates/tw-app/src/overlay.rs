@@ -283,6 +283,13 @@ pub fn open_sized<V: Render>(
         is_resizable: false,
         is_minimizable: false,
         window_background: WindowBackgroundAppearance::Transparent,
+        // GPUI는 활성화되지 않은 창을 초당 30번까지만 그리는데 오버레이는 늘 비활성이다.
+        // 손잡이로 크기를 바꾸는 창은 이 제한을 풀어 마우스를 부드럽게 따라가게 한다.
+        inactive_frame_interval: if size_source.is_some() {
+            None
+        } else {
+            WindowOptions::default().inactive_frame_interval
+        },
         ..Default::default()
     };
     let (handle, _) = gpui_kit::open_window(options, cx, |window, cx| {
@@ -323,6 +330,36 @@ pub fn open_sized<V: Render>(
     })?;
     clear_root_background(handle, cx);
     Ok(handle)
+}
+
+/// 손잡이로 끄는 동안 오버레이 크기만 바로 바꾼다 (왼쪽 위 자리는 그대로, 논리 픽셀).
+///
+/// 크기 저장은 손을 뗄 때 부르는 쪽이 한다. GPUI의 `Window::resize`는 창을 활성화해
+/// 게임 포커스를 뺏을 수 있어 쓰지 않는다.
+pub fn resize_live(size: (f32, f32), window: &Window, cx: &mut App) {
+    let Some(hwnd) = crate::platform::raw_hwnd(window) else {
+        return;
+    };
+    let scale = window.scale_factor();
+    let handle = window.window_handle();
+    // 그리는 중에 바꾸면 GPUI가 크기 바뀜 알림(WM_SIZE)을 놓친다 (`follow` 참고).
+    cx.defer(move |cx| {
+        let overlay = OverlayWindow::from_raw(hwnd);
+        let Some(now) = overlay.bounds() else {
+            return;
+        };
+        let next = Rect::new(
+            now.x,
+            now.y,
+            (size.0 * scale).round() as i32,
+            (size.1 * scale).round() as i32,
+        );
+        if next == now {
+            return;
+        }
+        overlay.set_bounds(next);
+        let _ = handle.update(cx, |_, window, cx| window.bounds_changed(cx));
+    });
 }
 
 /// 끌어 옮기는 중인 상태 (화면 물리 픽셀).

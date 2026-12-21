@@ -161,9 +161,8 @@ pub struct ChatOverlayView {
     loading_older: bool,
     /// 읽던 줄을 그 자리에 둔다 (이전 채팅을 앞에 붙이거나 줄 높이가 바뀔 때)
     anchor: ScrollAnchor,
-    /// 크기 조절 손잡이와 마지막으로 저장한 크기·시각
+    /// 크기 조절 손잡이
     pub grip: Grip,
-    grip_saved: Option<((f32, f32), std::time::Instant)>,
     /// 제목줄·탭·손잡이가 보이는 정도
     chrome: Presence,
     /// 창 자체의 초점 (검색 칸 밖에서도 Ctrl+F·Esc를 받는다)
@@ -227,7 +226,6 @@ impl ChatOverlayView {
             loading_older: false,
             anchor: ScrollAnchor::default(),
             grip: Grip::default(),
-            grip_saved: None,
             chrome,
             focus: cx.focus_handle(),
             search_shown: false,
@@ -271,19 +269,17 @@ impl ChatOverlayView {
         cx.notify();
     }
 
-    /// 손잡이로 바꾼 크기를 이 PC 설정에 쓴다 (끄는 동안은 50ms에 한 번, 뗄 때는 꼭).
-    fn save_size(&mut self, size: (f32, f32), last: bool, cx: &mut Context<Self>) {
-        let now = std::time::Instant::now();
-        if let Some((saved, at)) = self.grip_saved
-            && (saved == size || (!last && now.duration_since(at).as_millis() < 50))
-        {
-            return;
-        }
-        self.grip_saved = Some((size, now));
+    /// 손잡이로 바꾼 크기를 이 PC 설정에 쓴다. 디스크에 쓰고 모든 창에 알리는 일이라 손을 뗄 때 한 번만 한다.
+    fn save_size(&mut self, size: (f32, f32), cx: &mut Context<Self>) {
         let keys = tw_store::chat_look::WINDOW_KEYS[self.window.index()];
         cx.defer(move |cx| {
-            let _ = DeviceSettings::set(cx, keys.width, Some(serde_json::json!(size.0)));
-            let _ = DeviceSettings::set(cx, keys.height, Some(serde_json::json!(size.1)));
+            let _ = DeviceSettings::set_all(
+                cx,
+                vec![
+                    (keys.width, serde_json::json!(size.0)),
+                    (keys.height, serde_json::json!(size.1)),
+                ],
+            );
         });
     }
 
@@ -1044,11 +1040,8 @@ impl Render for ChatOverlayView {
                     )
                 });
             match self.grip.step(scale, min, max, cx) {
-                Step::Moved(size) => self.save_size(size, false, cx),
-                Step::Released(size) => {
-                    self.save_size(size, true, cx);
-                    self.grip_saved = None;
-                }
+                Step::Moved(size) => overlay::resize_live(size, win, cx),
+                Step::Released(size) => self.save_size(size, cx),
                 Step::Idle => {}
             }
         }
@@ -2137,10 +2130,6 @@ mod tests {
             cx.run_until_parked();
         };
         pointer.cursor.set((160, 130));
-        frame(cx);
-        // 끄는 동안은 50ms에 한 번만 쓰므로 뗄 때 마지막 크기를 쓴다.
-        pointer.down.set(false);
-        frame(cx);
         let size = |cx: &mut TestAppContext| {
             cx.update(|cx| {
                 (
@@ -2149,6 +2138,11 @@ mod tests {
                 )
             })
         };
+        // 끄는 동안은 저장하지 않고 (디스크 쓰기 때문에 버벅인다) 뗄 때 한 번 쓴다.
+        frame(cx);
+        assert_eq!(size(cx), (None, None));
+        pointer.down.set(false);
+        frame(cx);
         // 테스트 창 배율은 2: 마우스 60·30px → 30·15
         assert_eq!(size(cx), (Some(480.), Some(415.)));
         pointer.cursor.set((100, 100));

@@ -46,4 +46,12 @@ impl DeviceSettings {
         }
         cx.update_global::<Self, _>(|s, _| s.config.set(key, value))
     }
+
+    /// 값 여러 개를 한 번에 저장하고 한 번만 알린다 (창의 너비와 높이처럼 함께 바뀌는 값).
+    pub fn set_all(cx: &mut App, changes: Vec<(&str, Value)>) -> Result<(), String> {
+        if !cx.has_global::<Self>() {
+            return Err("기기 설정을 열지 못했습니다.".into());
+        }
+        cx.update_global::<Self, _>(|s, _| s.config.set_all(changes))
+    }
 }

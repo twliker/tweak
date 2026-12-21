@@ -148,6 +148,21 @@ impl DeviceConfig {
         Ok(())
     }
 
+    /// 값 여러 개를 바꾸고 한 번만 저장한다. 하나라도 안 되면 모두 그대로 둔다.
+    pub fn set_all(&mut self, changes: Vec<(&str, Value)>) -> Result<(), String> {
+        if let Some((k, _)) = changes.iter().find(|(k, _)| !is_device_key(k)) {
+            return Err(format!("기기 설정이 아닌 값입니다: {k}"));
+        }
+        let before = self.values.clone();
+        for (k, v) in changes {
+            self.values.insert(k.to_string(), v);
+        }
+        self.write().map_err(|e| {
+            self.values = before;
+            format!("설정을 저장하지 못했습니다: {e}")
+        })
+    }
+
     fn write(&self) -> std::io::Result<()> {
         write_atomic(&self.path, &Value::Object(self.values.clone()))
     }
@@ -216,6 +231,28 @@ mod tests {
         forget(&t.0);
         let c = DeviceConfig::open(&t.0);
         assert_eq!(c.get("sidebarPosition"), Some(&json!("left")));
+    }
+
+    #[test]
+    fn set_all_saves_together_or_not_at_all() {
+        let t = temp("set-all");
+        let mut c = DeviceConfig::open(&t.0);
+        c.set_all(vec![
+            ("chatOverlayWidth", json!(500)),
+            ("chatOverlayHeight", json!(320)),
+        ])
+        .unwrap();
+        let mixed = vec![("chatOverlayWidth", json!(1)), ("xpAutoStart", json!(true))];
+        assert!(c.set_all(mixed).is_err());
+        let saved = DeviceConfig::open(&t.0);
+        assert_eq!(saved.get("chatOverlayWidth"), Some(&json!(500)));
+        assert_eq!(saved.get("chatOverlayHeight"), Some(&json!(320)));
+        assert_eq!(c.values(), saved.values());
+        // 저장하지 못하면 메모리의 값도 그대로 둔다.
+        fs::remove_file(t.0.join(FILE)).unwrap();
+        fs::create_dir_all(t.0.join(FILE).join("막음")).unwrap();
+        assert!(c.set_all(vec![("chatOverlayWidth", json!(9))]).is_err());
+        assert_eq!(c.get("chatOverlayWidth"), Some(&json!(500)));
     }
 
     #[test]
