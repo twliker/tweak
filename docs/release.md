@@ -1,6 +1,7 @@
 # TWeak 1.0 출시 순서
 
-TWeak을 먼저 게시하고 TW-Overlay 3.4.3을 나중에 게시한다. 3.4.3의 다운로드 버튼이 TWeak 릴리즈를 열기 때문이다.
+TW-Overlay 3.4.3을 먼저 배포하고 TWeak을 나중에 낸다(2026-12-22 결정). 3.4.3은 TWeak이 나오기 전에는 전환 안내 없이 평소처럼 동작한다.
+TWeak을 게시한 뒤 `tw-overlay-data`의 `main`에 `tweak-release.json`을 올리면 3.4.3이 안내 창을 띄우고 TWeak을 설치한다.
 올리는 일(푸시·태그·릴리즈·페이지 설정)은 단계마다 사용자의 승인을 받고 한다.
 
 ## 정할 것
@@ -14,6 +15,16 @@ TWeak을 먼저 게시하고 TW-Overlay 3.4.3을 나중에 게시한다. 3.4.3�
 2026-12-22에 전체 이력을 검사했다. 비밀 값, 토큰, 웹훅 주소, 실제 채팅 로그는 없다. 시험 자료에 있던 Windows 사용자 이름은 이력에서도 지웠다.
 비밀 값과 실제 로그·기록은 앞으로도 커밋하지 않는다.
 
+## 0. TW-Overlay 3.4.3 먼저 배포
+
+TWeak 준비와 상관없이 언제든 할 수 있다. 확인할 것은 tw-overlay의 `.agents/release_workflow.md` 2.1에 있다.
+
+- [ ] `tw-overlay-data`에 `tweak-release.json`이 없는지 확인한다. 있으면 받자마자 안내가 뜬다
+- [ ] `notice.json`의 `date`와 README의 `출시 예정`을 배포일로 바꾼다
+- [ ] tw-overlay `main`과 태그 `v3.4.3`을 올린다 → Actions가 만든 초안을 확인하고 게시한다
+- [ ] `npm run dist:appx`로 `dist_electron/twOverlay-3.4.3.appx`를 다시 만들고, Partner Center의 TW-Overlay에 필수 업데이트로 제출한다. 올리지 않으면 Store로 설치한 사용자는 전환 안내를 받지 못한다
+- [ ] 3.4.2에서 3.4.3으로 자동 업데이트되고, 전환 안내 없이 평소처럼 켜지는지 확인
+
 ## 1. 마지막 확인
 
 - [ ] `docs/final-check.md` 실기 확인이 끝났다
@@ -25,7 +36,6 @@ TWeak을 먼저 게시하고 TW-Overlay 3.4.3을 나중에 게시한다. 3.4.3�
 - [ ] `assets/docs/notice.md` `date`
 - [ ] `release-note/v1.0.0.md` 내용 확인. 앱의 업데이트 안내에도 이 글이 보인다
 - [ ] `site/build.py` `PRIVACY_DATE`, `python -X utf8 site/build.py`
-- [ ] tw-overlay `src/shared/tweakTransition.ts` `DOWNLOAD_END_DATE`(출시일 + 3개월), `notice.json`의 `date`, README의 `출시 예정`
 
 ## 3. TWeak 설치 파일
 
@@ -57,10 +67,21 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -Release
 - [ ] `twliker.github.io`의 `main`을 올린다 → `twliker.dev/`
 - [ ] 다운로드 버튼, 개인정보처리방침, `twliker.github.io/tweak/privacy/`에서 새 주소로 넘어가는지 확인
 - [ ] Google 동의 화면의 홈페이지·개인정보처리방침 주소를 새 주소로 바꾼다 (사용자가 Google Cloud에서 직접)
-- [ ] tw-overlay `main`과 태그 `v3.4.3`을 올린다 → Actions가 만든 초안을 확인하고 게시한다
-- [ ] tw-overlay에서 `npm run dist:appx`로 `dist_electron/twOverlay-3.4.3.appx`를 만든다. 검사까지 함께 한다. 날짜와 안내 문구를 채운 뒤 다시 만들어야 한다
-- [ ] Partner Center의 TW-Overlay에 3.4.3을 필수 업데이트로 제출한다. 올리지 않으면 Store로 설치한 사용자는 전환 안내를 받지 못한다
-- [ ] 3.4.2에서 3.4.3으로 자동 업데이트되고, 안내 창의 다운로드 버튼이 TWeak 릴리즈를 여는지 확인
+
+### 전환 안내 켜기
+
+`tw-overlay-data`의 `main`에 `tweak-release.json`을 올린다. 3.4.3은 켤 때와 3시간마다 읽는다.
+
+```json
+{ "version": 1, "github": true, "store": true, "downloadEndDate": "출시일 + 3개월, 예: 2027-04-30" }
+```
+
+- [ ] GitHub 릴리즈가 게시됐고 `TWeak-Setup-1.0.0.exe`가 받아지는 것을 확인한 뒤 `github`를 `true`로 올린다
+- [ ] TWeak의 Store 페이지에서 설치할 수 있는 것을 확인한 뒤 `store`를 `true`로 올린다. 심사가 늦으면 그동안 `false`로 둔다
+- [ ] GitHub로 설치한 3.4.3: 안내 창 → 설치 → TW-Overlay가 꺼지고 TWeak이 켜짐 → 저절로 가져오기 → 결과 창
+- [ ] Store로 설치한 3.4.3: 안내 창 → Store 페이지 → 설치 뒤 "TWeak으로 옮기기" → 가져오기
+- [ ] 문제가 있으면 값을 `false`로 바꾸거나 파일을 지운다. 안내가 멈춘다
+- [ ] tw-overlay의 로컬 브랜치 `tweak-launch-docs`를 `main`에 합쳐 올린다. 홈페이지·가이드·개인정보 페이지에 TWeak 안내가 붙는다
 
 자동 업데이트는 1.0.0이 첫 버전이라 다음 버전(1.0.1)을 낼 때 처음 확인할 수 있다. 1.0.1을 게시하기 전에 시험용 저장소로 먼저 확인한다.
 
