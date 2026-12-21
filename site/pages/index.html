@@ -1,0 +1,130 @@
+<!-- TWeak - 테일즈위버 플레이 기록과 HUD | 테일즈위버 채팅 로그를 읽어 경험치, 숙제, 득템, 버프 시간을 알아서 기록하고 게임 화면 위에 보여 주는 무료 윈도우 앱입니다. -->
+<section class="hero">
+  <div class="hero-text">
+    <h1>채팅창에 지나간 것까지<br>TWeak이 적어 둡니다</h1>
+    <p>테일즈위버 채팅 로그를 읽어 경험치, 숙제, 득템, 버프 시간을 기록하고 게임 화면 위에 바로 보여 줍니다.</p>
+    <p class="actions"><a class="jelly" href="{{download}}">TWeak 다운로드</a> <a href="{{up}}guide/quickstart/">설치와 첫 설정 보기</a></p>
+    <img src="{{up}}img/icon.png" width="256" height="256" alt="">
+    <p class="small">무료, 윈도우용. TW-Overlay를 쓰고 있다면 <a href="{{up}}move/">기록을 그대로 옮길 수 있습니다</a>.</p>
+  </div>
+
+  <div class="stage" id="stage">
+    <svg class="land" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <g fill="#fff"><path opacity=".85" d="M120 150a34 34 0 0 1 60-22 46 46 0 0 1 86 10 28 28 0 0 1 8 55H128a24 24 0 0 1-8-43z"/><path opacity=".7" d="M700 96a26 26 0 0 1 46-17 36 36 0 0 1 67 8 22 22 0 0 1 6 43H706a18 18 0 0 1-6-34z"/><path opacity=".6" d="M1010 210a20 20 0 0 1 35-13 27 27 0 0 1 51 6 17 17 0 0 1 5 32h-86a14 14 0 0 1-5-25z"/></g>
+      <path fill="#a9dcb4" d="M0 420c150-70 300-70 470-10s330 60 730-60v250H0z"/>
+      <path fill="#7cc48a" d="M0 490c200-60 380-20 560 20s400 10 640-70v160H0z"/>
+      <path fill="#4f9f5c" d="M0 560c260-50 520-20 760 0s300 0 440-30v70H0z"/>
+    </svg>
+    <img class="piece note" data-piece="note" src="{{up}}img/hud-note.webp" width="186" height="106" alt="고정 메모: 22:30 이클립스 파티, 경심 2개 챙기기">
+    <img class="piece xp" data-piece="xp" src="{{up}}img/hud-xp.webp" width="153" height="139" alt="경험치 HUD: 총 경험치 230.5억, 잡은 몬스터 180">
+    <img class="piece today" data-piece="today" src="{{up}}img/hud-today.webp" width="250" height="133" alt="오늘의 요약: 시드 순수익 3억, 이클립스 에토스 4/7">
+    <img class="piece loot" data-piece="loot" src="{{up}}img/hud-loot.webp" width="160" height="133" alt="어벤던로드 HUD: 하급 마정석 12개, 실시간 수익 600만">
+    <img class="piece buff" data-piece="buff" src="{{up}}img/hud-buff.webp" width="91" height="61" alt="버프 HUD: 경험의 심장 19분 28초 남음">
+    <div class="log" role="group" aria-label="채팅 로그 예시. 누르면 반응하는 HUD를 보여 줍니다">
+      <p>채팅 로그를 눌러 보세요</p>
+      <button type="button" data-for="xp">경험치가 128,450,000 올랐습니다.</button>
+      <button type="button" data-for="buff">[경험의 심장] 아이템을 사용하였습니다.</button>
+      <button type="button" data-for="today">이클립스 보스전(에토스) 클리어 횟수: [4회/7회]</button>
+      <button type="button" data-for="loot">[하급 마정석]을(를) [12]개 획득하였습니다.</button>
+    </div>
+  </div>
+</section>
+
+<section class="moment diary">
+  <div><h2>하루를 마칠 때</h2>
+  <p>오늘 번 시드, 얻은 정수, 끝낸 숙제가 모험 일지 달력에 쌓입니다. 따로 적지 않아도 날짜를 누르면 그날 무엇을 했는지 볼 수 있습니다.</p>
+  <p>TWeak을 켜기 전의 기록도 남아 있는 채팅 로그에서 복원할 수 있습니다.</p></div>
+  <img src="{{up}}img/diary.webp" width="1400" height="920" alt="모험 일지. 12월 달력에 날짜별 숙제와 경험의 정수 개수가 표시되어 있다" loading="lazy">
+</section>
+
+<section class="moment homework">
+  <img src="{{up}}img/checklist.webp" width="420" height="720" alt="숙제 체크리스트. 일일 숙제가 분류별로 정리되어 있다" loading="lazy">
+  <div><h2>숙제를 돌 때</h2>
+  <p>던전을 클리어하면 횟수가 저절로 올라갑니다. AUTO 표시가 있는 숙제는 직접 체크하지 않아도 됩니다.</p>
+  <p>캐릭터마다 프로필을 만들어 숙제와 설정을 따로 관리하고, 매일·매주 초기화도 자동으로 됩니다.</p>
+  <img class="inset" src="{{up}}img/profiles.webp" width="640" height="520" alt="프로필 선택 창. 프로필마다 일일, 주간 숙제 진행률이 보인다" loading="lazy"></div>
+</section>
+
+<section class="moment boss">
+  <div><h2>보스와 버프를 챙길 때</h2>
+  <p>필드보스가 나타나기 전에 알려 주고, 버프는 아이템을 쓴 순간부터 남은 시간을 셉니다. 알림 시점과 소리는 하나씩 고를 수 있습니다.</p></div>
+  <div class="pair">
+    <img src="{{up}}img/boss.webp" width="460" height="780" alt="필드보스 알림 설정. 보스별 출현 시간과 알림 시점을 고른다" loading="lazy">
+    <img src="{{up}}img/buff-timer.webp" width="900" height="850" alt="버프 타이머 알림 설정. 버프마다 켜고 끌 수 있다" loading="lazy">
+  </div>
+</section>
+
+<section class="moment gear">
+  <h2>장비를 맞출 때</h2>
+  <p>게임을 끄고 있어도 쓸 수 있는 계산기입니다. 보고 싶은 것을 골라 보세요.</p>
+  <div class="picker" role="tablist" aria-label="계산기">
+    <button role="tab" id="t1" aria-controls="p1" aria-selected="true">계수와 명중</button>
+    <button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">진화 재료 비용</button>
+    <button role="tab" id="t3" aria-controls="p3" aria-selected="false" tabindex="-1">강화 기댓값</button>
+    <button role="tab" id="t4" aria-controls="p4" aria-selected="false" tabindex="-1">사냥 경험치</button>
+    <button role="tab" id="t5" aria-controls="p5" aria-selected="false" tabindex="-1">장비 사전</button>
+    <button role="tab" id="t6" aria-controls="p6" aria-selected="false" tabindex="-1">루미나의 회랑</button>
+  </div>
+  <figure id="p1" role="tabpanel" aria-labelledby="t1"><img src="{{up}}img/coefficient.webp" width="1420" height="860" alt="계수 계산기 화면" loading="lazy"><figcaption>장비 능력치를 넣으면 계수와 명중을 계산하고, 콘텐츠별로 얼마나 모자란지 보여 줍니다.</figcaption></figure>
+  <figure id="p2" role="tabpanel" aria-labelledby="t2" hidden><img src="{{up}}img/evolution.webp" width="1040" height="820" alt="진화 재료 비용 계산기 화면" loading="lazy"><figcaption>시작 단계와 목표 단계를 고르고 재료 단가를 넣으면 진화에 드는 시드를 합산합니다.</figcaption></figure>
+  <figure id="p3" role="tabpanel" aria-labelledby="t3" hidden><img src="{{up}}img/enhance.webp" width="960" height="820" alt="장비 기댓값 계산기 화면" loading="lazy"><figcaption>강화, 인챈트, 인크립트를 목표까지 평균 몇 번 시도해야 하는지 계산합니다.</figcaption></figure>
+  <figure id="p4" role="tabpanel" aria-labelledby="t4" hidden><img src="{{up}}img/hunting-exp.webp" width="940" height="780" alt="사냥 도핑과 예상 경험치 화면" loading="lazy"><figcaption>도핑을 켜고 끄며 시간당 경험치와 경험의 정수 개수를 비교합니다.</figcaption></figure>
+  <figure id="p5" role="tabpanel" aria-labelledby="t5" hidden><img src="{{up}}img/equipment.webp" width="1120" height="800" alt="장비 사전 화면" loading="lazy"><figcaption>장비 능력치를 찾아 비교하고, 계수 계산기로 바로 보냅니다.</figcaption></figure>
+  <figure id="p6" role="tabpanel" aria-labelledby="t6" hidden><img src="{{up}}img/lumina.webp" width="850" height="750" alt="루미나의 회랑 길잡이 화면" loading="lazy"><figcaption>회랑 지도 스크린샷을 붙여넣으면 점수가 높은 경로를 찾습니다.</figcaption></figure>
+</section>
+
+<section class="moment chat">
+  <img src="{{up}}img/hud-chat.webp" width="520" height="300" alt="채팅 오버레이. 일반, 클럽, 팀, 귓속말이 색으로 나뉘어 있다" loading="lazy">
+  <div><h2>거래하고 대화할 때</h2>
+  <p>채팅을 채널별로 나눠 띄우고, 지나간 외치기는 24시간까지 검색합니다. 거래 게시판과 갤러리에 찾는 글이 올라오면 알려 줍니다.</p></div>
+</section>
+
+<section class="promise">
+  <h2>무엇을 읽고, 무엇을 건드리지 않나요</h2>
+  <div class="two">
+    <div><h3>읽는 것</h3><ul>
+      <li>게임이 저장하는 채팅 로그 파일</li>
+      <li>1:1 대화 기록. 랭킹 유저와 닮은 아이디를 경고하는 데 쓰며 설정에서 끌 수 있습니다</li>
+      <li>게임 창의 위치와 크기. HUD를 맞춰 띄우는 데 씁니다</li></ul></div>
+    <div><h3>하지 않는 것</h3><ul>
+      <li>게임 파일이나 게임 메모리를 바꾸지 않습니다</li>
+      <li>회원가입을 받지 않습니다</li>
+      <li>사용 통계에 채팅 내용과 캐릭터 이름을 넣지 않습니다. 통계 전송은 설정에서 끌 수 있습니다</li></ul></div>
+  </div>
+  <p>TWeak은 따로 운영하는 서버가 없습니다. 플레이 기록은 사용자 PC에 저장됩니다. 여러 PC에서 쓰고 싶을 때만 사용자의 Google Drive로 프로필과 숙제를 동기화할 수 있습니다. 자세한 내용은 <a href="{{up}}privacy/">개인정보처리방침</a>에 있습니다.</p>
+</section>
+
+<section class="last">
+  <img src="{{up}}img/icon.png" width="120" height="120" alt="">
+  <div><h2>오늘 플레이부터 남겨 보세요</h2>
+  <p class="actions"><a class="jelly" href="{{download}}">TWeak 다운로드</a> <a href="{{up}}move/">TW-Overlay에서 옮기기</a></p></div>
+</section>
+
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const buttons = [...stage.querySelectorAll('[data-for]')];
+  const show = button => {
+    stage.classList.add('lit');
+    buttons.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+    stage.querySelectorAll('[data-piece]').forEach(p => p.classList.toggle('on', p.dataset.piece === button.dataset.for));
+  };
+  buttons.forEach(b => { b.setAttribute('aria-pressed', 'false'); b.addEventListener('click', () => show(b)); });
+
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  const pick = tab => tabs.forEach(t => {
+    const on = t === tab;
+    t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1;
+    document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+  });
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => pick(t));
+    t.addEventListener('keydown', e => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      pick(next); next.focus();
+    });
+  });
+})();
+</script>

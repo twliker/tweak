@@ -6,3 +6,4 @@ crates/tw-store/tests/fixtures/*.db-wal
 
 # 설치 파일 (tools/installer/build.ps1)
 /dist
+site/public/
