@@ -35,23 +35,30 @@ pub fn install(data_dir: &Path) {
     let spawned = std::thread::Builder::new()
         .name("debug-log".into())
         .spawn(move || {
-            // 개발판: 원래 콘솔에도 낸다 (핸들은 닫지 않는다)
-            let mut console = (dev && old != 0).then(|| {
-                // SAFETY: 원래 표준 오류 핸들. ManuallyDrop이라 닫지 않는다.
-                std::mem::ManuallyDrop::new(unsafe {
-                    std::fs::File::from_raw_handle(old as *mut std::ffi::c_void)
-                })
-            });
+            // 읽는 쪽은 표준 오류를 되돌린 뒤에 닫는다.
             let mut reader = BufReader::new(reader);
-            let mut buf = Vec::new();
-            while reader.read_until(b'\n', &mut buf).is_ok_and(|n| n > 0) {
-                if let Some(c) = console.as_mut() {
-                    let _ = c.write_all(&buf);
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                // 개발판: 원래 콘솔에도 낸다 (핸들은 닫지 않는다)
+                let mut console = (dev && old != 0).then(|| {
+                    // SAFETY: 원래 표준 오류 핸들. ManuallyDrop이라 닫지 않는다.
+                    std::mem::ManuallyDrop::new(unsafe {
+                        std::fs::File::from_raw_handle(old as *mut std::ffi::c_void)
+                    })
+                });
+                let mut buf = Vec::new();
+                while reader.read_until(b'\n', &mut buf).is_ok_and(|n| n > 0) {
+                    if let Some(c) = console.as_mut() {
+                        let _ = c.write_all(&buf);
+                    }
+                    let line = String::from_utf8_lossy(&buf);
+                    log.write(&line, now_ms());
+                    buf.clear();
                 }
-                let line = String::from_utf8_lossy(&buf);
-                log.write(&line, now_ms());
-                buf.clear();
-            }
+            }));
+            // 기존 `logger.ts`: 로그를 남기지 못해도 기능을 부른 쪽에 오류를 넘기지 않는다. 읽는 쪽이 끝나면
+            // `eprintln!`이 끊긴 파이프에 쓰다 패닉하므로 원래 표준 오류(콘솔이 없으면 버려지는 핸들)로 되돌린다.
+            let _ = tw_win32::swap_stderr(old);
+            drop(reader);
         });
     if spawned.is_err() {
         // 읽는 쪽이 없으면 파이프가 막히므로 되돌린다

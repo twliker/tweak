@@ -6,6 +6,8 @@
 //! - 숙제는 기록 엔진에서 읽는다([`ExitSource`]). 엔진이 없거나 데이터 복구 중이면 "불러오지 못했습니다"로 알린다.
 //! - 규칙: [`tw_core::game_exit`], 숙제 읽기: [`tw_store::profile_overview::incomplete_homework`].
 //! - 기존 창은 항상 위에 떴다. TWeak은 띄울 때 앞으로 가져온다.
+//! - 사용자가 전체 창을 숨겨 둔 동안은 띄우지 않는다(기존 `UserWindowVisibility`: 숨김 중 자동 표시 요청은 버리고,
+//!   숨김을 풀어도 보이지 않는다).
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::KeyScroll as _;
@@ -97,7 +99,7 @@ pub fn init(cx: &mut App) {
 
 /// 켜져 있으면 안내 창을 띄우거나 내용을 새로 읽는다.
 pub fn show(cx: &mut App) {
-    if !enabled(cx) {
+    if !enabled(cx) || crate::all_windows::hidden(cx) {
         return;
     }
     if let Err(e) = WindowRegistry::open_with::<ExitView>(ID, cx, |v, window, cx| {
@@ -664,6 +666,34 @@ mod tests {
             );
         })
         .unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 기존 `UserWindowVisibility`: 전체 창을 숨긴 동안은 자동으로 띄우지 않고 숨김도 풀지 않는다.
+    #[gpui_kit::test]
+    fn stays_closed_while_all_windows_are_hidden(cx: &mut TestAppContext) {
+        let dir = std::env::temp_dir().join(format!("tw-game-exit-hidden-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            crate::recording::init_without_engine(cx);
+            DeviceSettings::init(&dir, cx);
+            WindowRegistry::init(cx);
+            let mut registry = crate::feature::FeatureRegistry::default();
+            registry.register(super::GameExitReminder);
+            cx.set_global(registry);
+            cx.set_global(ExitSourceHandle(Rc::new(Fake)));
+            DeviceSettings::set(cx, super::ENABLED_KEY, Some(json!(true))).unwrap();
+            assert!(crate::all_windows::toggle(cx));
+            super::show(cx);
+            assert!(!cx.global::<WindowRegistry>().is_open(ID));
+            assert!(crate::all_windows::hidden(cx));
+            // 숨김을 풀면 다음 종료부터 띄운다.
+            assert!(!crate::all_windows::toggle(cx));
+            super::show(cx);
+            assert!(cx.global::<WindowRegistry>().is_open(ID));
+        });
         let _ = std::fs::remove_dir_all(&dir);
     }
 

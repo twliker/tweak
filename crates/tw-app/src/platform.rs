@@ -522,7 +522,9 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     let rec_span = crate::perf::span("recording::tick");
     let resync = crate::recording::tick(poll, cx);
     drop(rec_span);
-    if resync {
+    // 사용자가 전체 창을 숨겨 둔 동안은 자동으로 열지 않는다(기존 `UserWindowVisibility`: 숨김 중 자동 표시는
+    // 버리고 숨김을 풀어도 보이지 않는다. 사용자가 프로필 메뉴로 열면 선택을 받는다).
+    if resync && !crate::all_windows::hidden(cx) {
         // 기존 `openProfilesWindow('game-resync')`: 프로필 창이 선택을 받는다.
         commands.push(Command::OpenFeature(crate::features::profiles::ID));
     }
