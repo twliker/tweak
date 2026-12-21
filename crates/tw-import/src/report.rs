@@ -7,6 +7,10 @@ use crate::install::{ImportSummary, Installed};
 use crate::renderer::{RendererFrom, RendererImport};
 use crate::settings::{HotkeyNote, SettingsReport};
 
+/// 결과 줄의 머리글 (마법사가 줄을 가려 볼 때도 쓴다)
+pub const GOOGLE_LINE: &str = "Google Drive 연결";
+pub const TOOL_LINE: &str = "도구 화면 저장 값";
+
 /// 한 번의 가져오기 결과.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImportReport {
@@ -61,14 +65,13 @@ impl ImportReport {
 
     /// 가져오지 못한 것과 할 일.
     pub fn not_imported_lines(&self) -> Vec<String> {
-        let mut out = vec!["Google Drive 연결: TWeak에서 다시 로그인해 주세요.".to_string()];
+        let mut out = vec![format!("{GOOGLE_LINE}: TWeak에서 다시 로그인해 주세요.")];
         if self.installed == Installed::Unchanged {
             return out;
         }
         if self.renderer.is_none() {
             out.push(
-                "도구 화면 저장 값(계산기 설정 등): TW-Overlay 3.4.3을 한 번 실행한 뒤 다시 가져오거나, 기존 앱의 백업 파일을 골라 주세요."
-                    .into(),
+                format!("{TOOL_LINE}(계산기 설정 등): TW-Overlay 3.4.3을 한 번 실행한 뒤 다시 가져오거나, 기존 앱의 백업 파일을 골라 주세요."),
             );
         }
         if let Some(st) = &self.settings {

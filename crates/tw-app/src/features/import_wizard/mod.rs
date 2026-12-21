@@ -6,10 +6,12 @@
 //! - 2단계 확인: 백그라운드에서 사본·검증·요약·원본 백업 ZIP을 만들고 결과(프로필·일지 기간·활동·배정 대기·백업 위치)를 보인다.
 //!   이미 가져온 원본이면 바꿀 것이 없다고 알린다. TWeak에 다른 데이터가 있으면 바꾸기 확인 칸을 체크해야 적용할 수 있다.
 //! - 3단계 적용: 다시 시작할 때 적용하도록 적어 두고 "지금 다시 시작"을 누르게 한다. 취소하면 준비한 사본을 지운다.
-//! - 결과: 다시 시작한 뒤 처음 한 번 저절로 열려 가져온 것·가져오지 못한 것을 보인다.
-//!   정리 도우미(가져오기에 성공한 뒤): 기존 앱 제거 프로그램 실행 또는 Windows 앱 설정 열기, 자동 실행 등록 정리. 모두 확인 뒤 한다.
+//! - 결과: 가져온 뒤 처음 한 번 저절로 열린다. 끝났다는 것과 이제 할 일을 먼저 보이고, 처리 내역은 "자세히 보기"로 접어 둔다.
+//!   못 옮긴 것은 있을 때만 보인다. 막 옮겼으면 "완료"로 창을 닫는다(다시 가져오는 화면으로 보내지 않는다).
+//!   성공한 뒤 마법사를 다시 열면 이 화면이 나오고, 여기서 "다시 가져오기"로 1단계에 간다. 기존 앱의 "TWeak으로 옮기기"(`--import`)는 1단계로 연다.
+//!   마무리(성공한 뒤): 기존 앱 자동 실행 끄기, 기존 앱 삭제(제거 프로그램 또는 Windows 앱 설정), Google 동기화 연결. 앞의 둘은 확인 뒤 한다.
 //! - 도구 화면 저장 값(계산기 입력·프리셋 등): 확인 단계에서 기존 앱 백업 ZIP을 고르면 함께 가져온다(안 고르면 3.4.3 내보내기).
-//!   처음 화면·결과 화면·이미 가져온 원본의 확인 화면에서는 백업 ZIP의 화면 저장 값만 바로 채운다(쓰던 값은 그대로).
+//!   가져올 데이터가 없는 처음 화면·결과 화면·이미 가져온 원본의 확인 화면에서는 백업 ZIP의 화면 저장 값만 바로 채운다(쓰던 값은 그대로).
 
 mod view;
 
@@ -97,6 +99,10 @@ pub struct ImportView {
     pub dialog: Option<CleanupAction>,
     /// 정리 동작 결과 (문구, 성공)
     pub notice: Option<(String, bool)>,
+    /// 결과의 처리 내역을 폈다
+    pub details: bool,
+    /// 막 가져와서 저절로 연 결과다
+    pub just_imported: bool,
     /// 지난 결과 (다시 보기)
     pub last_result: Option<ResultView>,
     task: Option<Task<()>>,
@@ -123,6 +129,8 @@ impl ImportView {
             cleanup: None,
             dialog: None,
             notice: None,
+            details: false,
+            just_imported: false,
             last_result: None,
             task: None,
             renderer_zip: None,
@@ -133,18 +141,33 @@ impl ImportView {
         if let Some(host) = host {
             let dir = host.data_dir();
             view.last_result = import_flow::load_result(&dir);
-            match &view.last_result {
+            let asked = std::env::args().any(|a| a == "--import");
+            match view.last_result.clone() {
                 Some(r) if !r.seen => {
                     import_flow::mark_seen(&dir);
-                    // 막 가져왔으면 기존 앱의 자동 실행·제거 단추를 바로 보인다(두 앱이 함께 켜지지 않게).
-                    view.cleanup = r.success.then(|| host.cleanup_plan(r));
-                    view.step = Step::Result(r.clone());
+                    view.just_imported = true;
+                    view.open_result(r);
                 }
                 _ if import_flow::has_pending(&dir) => view.step = Step::Queued,
+                Some(r) if r.success && !asked => view.open_result(r),
                 _ => view.rescan(),
             }
         }
         view
+    }
+
+    /// 결과 화면. 성공했으면 마무리할 것(자동 실행·삭제)을 함께 찾는다.
+    fn open_result(&mut self, r: ResultView) {
+        self.cleanup = match &self.host {
+            Some(host) if r.success => Some(host.cleanup_plan(&r)),
+            _ => None,
+        };
+        self.step = Step::Result(r);
+    }
+
+    pub fn toggle_details(&mut self, cx: &mut Context<Self>) {
+        self.details = !self.details;
+        cx.notify();
     }
 
     /// 원본 후보와 기존 앱 실행 여부를 다시 확인한다.
@@ -255,6 +278,8 @@ impl ImportView {
             import_flow::discard(&host.data_dir());
         }
         self.step = Step::Choose;
+        self.just_imported = false;
+        self.notice = None;
         self.forget_zip();
         self.rescan();
         cx.notify();
@@ -361,17 +386,9 @@ impl ImportView {
 
     pub fn show_last_result(&mut self, cx: &mut Context<Self>) {
         if let Some(r) = self.last_result.clone() {
-            self.step = Step::Result(r);
+            self.open_result(r);
             cx.notify();
         }
-    }
-
-    pub fn plan_cleanup(&mut self, cx: &mut Context<Self>) {
-        let (Some(host), Step::Result(r)) = (&self.host, &self.step) else {
-            return;
-        };
-        self.cleanup = Some(host.cleanup_plan(r));
-        cx.notify();
     }
 
     pub fn ask(&mut self, action: CleanupAction, cx: &mut Context<Self>) {
@@ -394,25 +411,28 @@ impl ImportView {
             CleanupAction::Uninstall => match &plan.uninstaller {
                 Some(info) => (
                     host.run_uninstaller(info),
-                    "제거 프로그램을 실행했습니다. 안내에 따라 TW-Overlay를 제거해 주세요.",
+                    "제거 프로그램을 열었습니다. 안내에 따라 TW-Overlay를 삭제해 주세요.",
                 ),
                 None => return,
             },
             CleanupAction::StoreSettings => (
                 host.open_store_settings(),
-                "Windows 앱 설정을 열었습니다. 목록에서 TW-Overlay를 제거해 주세요.",
+                "Windows 앱 설정을 열었습니다. 목록에서 TW-Overlay를 삭제해 주세요.",
             ),
             CleanupAction::Autorun => (
                 host.remove_autorun(&plan.autorun),
-                "TW-Overlay 자동 실행 등록을 정리했습니다.",
+                "이제 컴퓨터를 켤 때 TW-Overlay가 함께 켜지지 않습니다.",
             ),
         };
         self.notice = Some(match result {
             Ok(()) => (done.into(), true),
             Err(e) => (e, false),
         });
-        if action == CleanupAction::Autorun {
-            self.plan_cleanup(cx);
+        // 정리한 것은 목록에서 뺀다.
+        if action == CleanupAction::Autorun
+            && let Step::Result(r) = &self.step
+        {
+            self.cleanup = Some(host.cleanup_plan(r));
         }
         cx.notify();
     }

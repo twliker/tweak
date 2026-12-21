@@ -6,6 +6,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::local_time::to_local;
 use tw_import::install::Decision;
+use tw_import::report::{GOOGLE_LINE, TOOL_LINE};
 use tw_import::sources::LegacySource;
 
 use super::{CleanupAction, ImportView, Step, ZipUse};
@@ -216,7 +217,10 @@ fn choose(view: &ImportView, cx: &mut Cx) -> Div {
             ))
         })
         .when_some(view.error.clone(), |d, e| d.child(alert("error", e, true)))
-        .child(tool_values(view, ZipUse::FillNow, cx))
+        // 가져올 데이터가 없는 PC에서만 백업 파일을 바로 쓰게 한다 (있으면 다음 단계에서 고른다).
+        .when(!view.sources.iter().any(|s| s.has_database), |d| {
+            d.child(tool_values(view, ZipUse::FillNow, cx))
+        })
         .child(
             footer(
                     div().flex().gap(px(8.)).child(
@@ -459,154 +463,233 @@ fn queued(cx: &mut Cx) -> Div {
         ))
 }
 
-fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
-    let mut col = div()
+/// 마무리 한 줄: 할 일과 까닭, 오른쪽 단추
+fn todo(icon_name: &str, name: &'static str, why: &'static str, action: impl IntoElement) -> Div {
+    div()
         .flex()
-        .flex_col()
-        .gap(px(16.))
+        .items_center()
+        .gap(px(12.))
+        .child(icon(icon_name, 18., ui::BRAND).flex_none())
         .child(
-            card()
-                .child(if r.success {
-                    ui::heading("circle-check", tw::EMERALD_400, "가져오기를 마쳤습니다")
-                } else {
-                    ui::heading("circle-x", tw::RED_400, "가져오지 못했습니다")
-                })
-                .when(!r.imported.is_empty(), |d| {
-                    d.child(bullet_list("imported", &r.imported, tw::SLATE_200))
-                }),
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.))
+                .text_size(px(13.))
+                .child(ui::item_title(name))
+                .child(ui::item_detail(why)),
         )
-        .child(
+        .child(action)
+}
+
+fn small(id: &'static str, label: &'static str) -> Stateful<Div> {
+    ui::button(id, None, label, true, true)
+}
+
+fn result(view: &ImportView, r: &ResultView, cx: &mut Cx) -> Div {
+    let col = div().flex().flex_col().gap(px(16.));
+    if !r.success {
+        return col
+            .child(
+                card()
+                    .child(ui::heading(
+                        "circle-x",
+                        tw::RED_400,
+                        "기록을 옮기지 못했습니다",
+                    ))
+                    .child(bullet_list("not-imported", &r.not_imported, tw::AMBER_300))
+                    .child(note(
+                        "TW-Overlay의 기록은 바뀌지 않았습니다. 다시 시도해 주세요.",
+                    )),
+            )
+            .child(footer(
+                close_button("result-close", "닫기", false, cx),
+                button("back-home", "다시 시도", true)
+                    .key_click()
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+                    .test_support(),
+            ));
+    }
+    // Google 연결은 누구나 다시 해야 하는 일이라 못 옮긴 것이 아니라 마무리에 둔다.
+    let missing: Vec<String> = r
+        .not_imported
+        .iter()
+        .filter(|l| !l.starts_with(GOOGLE_LINE))
+        .cloned()
+        .collect();
+    let tools_missing = missing.iter().any(|l| l.starts_with(TOOL_LINE));
+    let summary = r
+        .imported
+        .iter()
+        .take(2)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    col.child(
+        card()
+            .items_center()
+            .text_center()
+            .gap(px(8.))
+            .child(icon("circle-check", 40., tw::EMERALD_400))
+            .child(
+                div()
+                    .text_size(px(18.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(rgb(tw::WHITE))
+                    .child("기록을 옮겼습니다. 이제 TWeak을 쓰시면 됩니다"),
+            )
+            .child(note(summary).id("result-summary").test_support())
+            .child(note(
+                "테일즈위버를 켜면 TWeak 메뉴가 나타납니다.\n게임 없이 쓸 때는 작업 표시줄 오른쪽의 TWeak 아이콘을 오른쪽 클릭하세요.",
+            )),
+    )
+    .when(!missing.is_empty(), |d| {
+        d.child(
             card()
                 .child(ui::heading(
                     "circle-alert",
                     tw::AMBER_400,
-                    "가져오지 못한 것",
+                    "옮기지 못한 것이 있습니다",
                 ))
-                .child(bullet_list("not-imported", &r.not_imported, tw::AMBER_300)),
-        );
-    if r.success {
-        col = col.child(tool_values(view, ZipUse::FillNow, cx));
-        let mut cleanup = card().child(title("trash-2", "기존 앱 정리")).child(note(
-            "TWeak으로 옮긴 뒤 기존 TW-Overlay를 지울 수 있습니다. 원본 데이터 폴더는 지우지 않습니다.",
-        ));
-        match &view.cleanup {
-            None => {
-                cleanup = cleanup.child(
-                    ui::button(
-                        "plan-cleanup",
-                        Some("search"),
-                        "정리할 항목 찾기",
-                        true,
-                        true,
-                    )
-                    .key_click()
-                    .on_click(cx.listener(|this, _, _, cx| this.plan_cleanup(cx)))
-                    .test_support(),
-                );
-            }
-            Some(Err(e)) => cleanup = cleanup.child(alert("cleanup-error", e.clone(), true)),
-            Some(Ok(plan)) => {
-                if let Some(info) = &plan.uninstaller {
-                    cleanup = cleanup.child(
-                        div()
-                            .flex()
-                            .justify_between()
-                            .items_center()
-                            .child(note(format!("제거 프로그램: {}", info.display_name)))
-                            .child(
-                                ui::button(
-                                    "cleanup-uninstall",
-                                    None,
-                                    "제거 프로그램 실행",
-                                    true,
-                                    true,
-                                )
-                                .key_click()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.ask(CleanupAction::Uninstall, cx)
-                                }))
-                                .test_support(),
-                            ),
-                    );
-                } else if plan.open_store_settings {
-                    cleanup = cleanup.child(
-                        div()
-                            .flex()
-                            .justify_between()
-                            .items_center()
-                            .child(note(
-                                "Microsoft Store 설치본은 Windows 앱 설정에서 제거합니다.",
-                            ))
-                            .child(
-                                ui::button(
-                                    "cleanup-store",
-                                    None,
-                                    "Windows 앱 설정 열기",
-                                    true,
-                                    true,
-                                )
-                                .key_click()
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.ask(CleanupAction::StoreSettings, cx)
-                                }))
-                                .test_support(),
-                            ),
-                    );
-                } else {
-                    cleanup = cleanup.child(note("제거 프로그램을 찾지 못했습니다."));
-                }
-                let n = plan.autorun.run_names.len() + plan.autorun.files.len();
-                if n > 0 {
-                    cleanup = cleanup.child(
-                        div()
-                            .flex()
-                            .justify_between()
-                            .items_center()
-                            .child(note(format!("TW-Overlay 자동 실행 등록 {n}개")))
-                            .child(
-                                ui::button("cleanup-autorun", None, "자동 실행 정리", true, true)
-                                    .key_click()
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.ask(CleanupAction::Autorun, cx)
-                                    }))
-                                    .test_support(),
-                            ),
-                    );
-                } else {
-                    cleanup = cleanup.child(note("정리할 자동 실행 등록이 없습니다."));
-                }
-            }
-        }
-        col = col.child(cleanup);
-    }
-    col.when_some(view.notice.clone(), |d, (text, ok)| {
-        d.child(alert("notice", text, !ok))
+                .child(bullet_list("not-imported", &missing, tw::AMBER_300)),
+        )
     })
-    .child(footer(
-        div(),
-        button("back-home", "처음으로", false)
-            .key_click()
-            .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
-            .test_support(),
-    ))
+    .when(tools_missing, |d| {
+        d.child(tool_values(view, ZipUse::FillNow, cx))
+    })
+    .child(finishing(view, cx))
+    .child(
+        ui::button(
+            "result-details",
+            Some(if view.details {
+                "chevron-up"
+            } else {
+                "chevron-down"
+            }),
+            if view.details {
+                "접기"
+            } else {
+                "옮긴 내용 자세히 보기"
+            },
+            true,
+            true,
+        )
+        .self_start()
+        .key_click()
+        .on_click(cx.listener(|this, _, _, cx| this.toggle_details(cx)))
+        .test_support(),
+    )
+    .when(view.details, |d| {
+        d.child(card().child(bullet_list("imported", &r.imported, tw::SLATE_200)))
+            .when(!tools_missing, |d| {
+                d.child(tool_values(view, ZipUse::FillNow, cx))
+            })
+    })
+    .child(if view.just_imported {
+        footer(
+            div(),
+            close_button("result-close", "완료", true, cx),
+        )
+    } else {
+        footer(
+            button("import-again", "다시 가져오기", false)
+                .key_click()
+                .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+                .test_support(),
+            close_button("result-close", "닫기", true, cx),
+        )
+    })
+}
+
+fn close_button(
+    id: &'static str,
+    label: &'static str,
+    primary: bool,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    button(id, label, primary)
+        .key_click()
+        .on_click(cx.listener(|_, _, window, _| window.remove_window()))
+        .test_support()
+}
+
+/// 옮긴 뒤 해 두면 좋은 일. 할 것이 없는 줄은 보이지 않는다.
+fn finishing(view: &ImportView, cx: &mut Cx) -> Div {
+    let plan = view.cleanup.as_ref().and_then(|p| p.as_ref().ok());
+    let failed = view
+        .cleanup
+        .as_ref()
+        .and_then(|p| p.as_ref().err())
+        .cloned();
+    let autorun = plan.is_some_and(|p| p.autorun.run_names.len() + p.autorun.files.len() > 0);
+    let remove = plan.and_then(|p| {
+        if p.uninstaller.is_some() {
+            Some(("cleanup-uninstall", CleanupAction::Uninstall))
+        } else {
+            p.open_store_settings
+                .then_some(("cleanup-store", CleanupAction::StoreSettings))
+        }
+    });
+    card()
+        .child(title("list-checks", "해 두면 좋은 일"))
+        .when(autorun, |d| {
+            d.child(todo(
+                "power",
+                "TW-Overlay 자동 실행 끄기",
+                "컴퓨터를 켤 때 두 앱이 함께 켜지지 않게 합니다.",
+                small("cleanup-autorun", "끄기")
+                    .key_click()
+                    .on_click(cx.listener(|this, _, _, cx| this.ask(CleanupAction::Autorun, cx)))
+                    .test_support(),
+            ))
+        })
+        .when_some(remove, |d, (id, action)| {
+            d.child(todo(
+                "trash-2",
+                "TW-Overlay 삭제",
+                "TWeak에서 기록을 확인한 다음 삭제하세요. 기록 폴더는 남습니다.",
+                small(id, "삭제하기")
+                    .key_click()
+                    .on_click(cx.listener(move |this, _, _, cx| this.ask(action, cx)))
+                    .test_support(),
+            ))
+        })
+        .child(todo(
+            "cloud",
+            "Google 동기화 연결",
+            "TW-Overlay에서 쓰셨다면 TWeak에서 한 번 더 로그인해 주세요.",
+            small("connect-google", "연결하기")
+                .key_click()
+                .on_click(cx.listener(|_, _, _, cx| crate::features::settings::open_cloud_sync(cx)))
+                .test_support(),
+        ))
+        .when_some(failed, |d, e| d.child(alert("cleanup-error", e, true)))
+        .when_some(view.notice.clone(), |d, (text, ok)| {
+            d.child(alert("notice", text, !ok))
+        })
+        .child(ui::status(
+            "지금 하지 않아도 됩니다. 환경 설정의 \"데이터 가져오기\"로 다시 열 수 있습니다.",
+        ))
 }
 
 fn confirm(action: CleanupAction, cx: &mut Cx) -> impl IntoElement {
     let (heading, body, accept) = match action {
         CleanupAction::Uninstall => (
-            "TW-Overlay 제거 프로그램을 실행할까요?",
-            "제거 프로그램 안내에 따라 기존 앱을 지웁니다. 원본 데이터 폴더와 TWeak 데이터는 그대로입니다.",
-            "실행",
+            "TW-Overlay를 삭제할까요?",
+            "TW-Overlay 제거 프로그램을 엽니다. TW-Overlay의 기록 폴더와 TWeak 기록은 그대로 남습니다.",
+            "삭제하기",
         ),
         CleanupAction::StoreSettings => (
             "Windows 앱 설정을 열까요?",
-            "설정의 앱 목록에서 TW-Overlay를 찾아 제거해 주세요.",
+            "설정의 앱 목록에서 TW-Overlay를 찾아 삭제해 주세요.",
             "열기",
         ),
         CleanupAction::Autorun => (
-            "TW-Overlay 자동 실행 등록을 정리할까요?",
+            "TW-Overlay 자동 실행을 끌까요?",
             "Windows를 시작할 때 TW-Overlay가 켜지지 않게 합니다. 사용자가 고친 시작 파일은 남깁니다.",
-            "정리",
+            "끄기",
         ),
     };
     div()

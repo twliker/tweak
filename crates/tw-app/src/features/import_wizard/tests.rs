@@ -294,12 +294,16 @@ fn shows_result_once_and_runs_cleanup(cx: &mut TestAppContext) {
     )
     .unwrap();
     let (handle, view) = open(cx);
+    assert!(visible(cx, handle, "result-summary"));
+    // Google 연결은 못 옮긴 것이 아니라 마무리에 둔다. 처리 내역은 접혀 있다.
+    assert!(!visible(cx, handle, "not-imported"));
+    assert!(visible(cx, handle, "connect-google"));
+    assert!(!visible(cx, handle, "imported"));
+    assert!(!visible(cx, handle, "import-again"));
+    click(cx, handle, &["result-details"]);
     assert!(visible(cx, handle, "imported"));
-    assert!(visible(cx, handle, "not-imported"));
     // 한 번 보이면 본 것으로 적는다.
     assert!(import_flow::load_result(&t.0).unwrap().seen);
-    // 막 가져왔으면 정리 단추가 바로 보인다.
-    assert!(!visible(cx, handle, "plan-cleanup"));
     click(cx, handle, &["cleanup-uninstall"]);
     view.read_with(cx, |v, _| {
         assert_eq!(v.dialog, Some(CleanupAction::Uninstall))
@@ -309,18 +313,49 @@ fn shows_result_once_and_runs_cleanup(cx: &mut TestAppContext) {
         *fake.done.borrow(),
         vec![CleanupAction::Uninstall, CleanupAction::Autorun]
     );
-    view.read_with(cx, |v, _| {
-        assert_eq!(
-            v.notice,
-            Some(("TW-Overlay 자동 실행 등록을 정리했습니다.".into(), true))
-        );
-    });
-    // 다음에 열면 처음 단계에서 지난 결과를 다시 볼 수 있다.
+    view.read_with(cx, |v, _| assert!(v.notice.as_ref().is_some_and(|n| n.1)));
+    // "완료"는 창을 닫는다.
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("result-close", cx);
+    })
+    .unwrap();
+    assert!(cx.update(|cx| cx.windows().is_empty()));
+    // 다시 열어도 결과가 먼저 나오고, 여기서 다시 가져올 수 있다.
     let (handle2, view2) = open(cx);
+    assert!(visible(cx, handle2, "result-summary"));
+    click(cx, handle2, &["import-again"]);
     view2.read_with(cx, |v, _| assert_eq!(v.step, Step::Choose));
     click(cx, handle2, &["show-result"]);
-    assert!(visible(cx, handle2, "imported"));
-    assert!(visible(cx, handle2, "plan-cleanup"));
+    assert!(visible(cx, handle2, "result-summary"));
+}
+
+#[gpui_kit::test]
+fn result_shows_what_is_missing_and_retries_failures(cx: &mut TestAppContext) {
+    let t = temp("missing");
+    setup(cx, &t);
+    let write = |success: bool, missing: &str| {
+        std::fs::write(
+            t.0.join(import_flow::RESULT),
+            json!({"version": 1, "kind": "installer", "dir": "C:/a/twOverlay", "success": success,
+                "imported": [], "notImported": [missing], "seen": false})
+            .to_string(),
+        )
+        .unwrap();
+    };
+    write(true, "도구 화면 저장 값(계산기 설정 등): x");
+    let (handle, _) = open(cx);
+    assert!(visible(cx, handle, "not-imported"));
+    assert!(
+        visible(cx, handle, "pick-zip"),
+        "빠진 값을 채울 길을 바로 보인다"
+    );
+    write(false, "가져오지 못했습니다: x");
+    let (handle, view) = open(cx);
+    assert!(visible(cx, handle, "not-imported"));
+    assert!(!visible(cx, handle, "connect-google"));
+    click(cx, handle, &["back-home"]);
+    view.read_with(cx, |v, _| assert_eq!(v.step, Step::Choose));
 }
 
 /// 기존 앱 "백업 만들기"와 같은 모양의 ZIP
@@ -353,14 +388,14 @@ fn tool_values_come_from_chosen_backup_zip(cx: &mut TestAppContext) {
     let odd = legacy_zip(&t, "odd", json!({"token": "x"}));
     let (handle, view) = open(cx);
 
-    // 처음 화면: 없는 값만 바로 채운다
-    assert!(visible(cx, handle, "pick-zip"));
+    // 가져올 데이터가 있으면 처음 화면에는 두지 않는다 (확인 단계에서 고른다)
+    assert!(!visible(cx, handle, "pick-zip"));
+    // 바로 채우기: 없는 값만 넣는다
     view.update(cx, |v, cx| {
         v.zip_picked(good.clone(), ZipUse::FillNow, cx);
         assert!(v.renderer_busy);
     });
     cx.run_until_parked();
-    assert!(visible(cx, handle, "zip-notice"));
     view.read_with(cx, |v, _| {
         let (text, ok) = v.renderer_notice.clone().unwrap();
         assert!(ok && !v.renderer_busy);
