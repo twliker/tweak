@@ -415,3 +415,48 @@ fn server_change_resets_and_failures_disconnect(cx: &mut TestAppContext) {
             .any(|r| r.url.contains("bbs_list?grpid=R4uk&fldid=Siwv"))
     );
 }
+
+/// 거래 창을 연 채 다른 서버를 쓰는 프로필로 바꾸면 그 프로필 설정을 보이고, 이전 게시판의 기준 번호를 쓰지 않는다
+/// (기존 `check-audit-regressions`의 서버 변경 규칙).
+#[gpui_kit::test]
+fn profile_switch_follows_settings_and_resets_server_cursor(cx: &mut TestAppContext) {
+    let s = setup(cx, true, json!(["aa"]));
+    s.web.reply("query=aa", 200, &search(&[500]));
+    s.web.reply(
+        "bbs_list?grpid=R4uk&fldid=RyXp",
+        200,
+        &list(&[(500, "하이아칸 글", "a")]),
+    );
+    s.web.reply(
+        "bbs_list?grpid=R4uk&fldid=Siwv",
+        200,
+        &list(&[(9, "네냐플 글", "b")]),
+    );
+    let (h, view) = open(cx);
+    assert_eq!(device(cx, LAST_SEEN_KEY), Some(json!(500)));
+
+    let mut values = Map::new();
+    values.insert(NOTIFY_KEY.into(), json!(false));
+    values.insert(KEYWORDS_KEY.into(), json!(["bb"]));
+    values.insert(SERVER_KEY.into(), json!("Siwv"));
+    *s.profiles.profile.borrow_mut() = Some(ProfileSettings {
+        id: "p2".into(),
+        name: "부캐".into(),
+        values,
+    });
+    cx.update(|cx| {
+        recording::RecordingModel::global(cx).update(cx, |m, cx| {
+            m.active = Some("p2".into());
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |v, _| (v.profile.clone(), v.settings.notify)),
+        (Some("p2".into()), false)
+    );
+    assert_eq!(board(cx, |b| b.last_seen), 0);
+    assert_eq!(device(cx, LAST_SEEN_KEY), Some(json!(0)));
+    assert_eq!(device(cx, STATE_KEY).unwrap()["server"], json!("Siwv"));
+    assert!(!has(cx, h, ("post", 500usize)) && has(cx, h, ("post", 9usize)));
+}

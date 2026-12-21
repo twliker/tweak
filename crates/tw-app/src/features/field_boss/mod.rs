@@ -295,7 +295,7 @@ impl FieldBossView {
     /// 들어 보기 (알람 이력에 남기지 않는다). 보스 이름으로 토스트를 띄운다.
     pub fn preview(&mut self, name: &str, cx: &mut Context<Self>) {
         let sound = self.settings.boss(name).sound;
-        crate::alert_sound::play_feedback(&sound, self.volume, cx);
+        crate::alert_sound::play_preview(&sound, self.volume, cx);
         crate::alert_toast::show(tw_core::alert_toast::Request::preview(name), cx);
     }
 

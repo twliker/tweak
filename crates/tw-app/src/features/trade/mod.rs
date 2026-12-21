@@ -104,7 +104,17 @@ impl TradeView {
             cx,
             |this, _, _, cx| {
                 this.load(cx);
+                trade_board::follow_server(cx);
                 cx.notify();
+            },
+        ));
+        subscriptions.extend(crate::profile_applied::watch_switch(
+            cx,
+            |v: &Self| v.profile.clone(),
+            |v, cx| {
+                v.prefs.close();
+                v.load(cx);
+                trade_board::follow_server(cx);
             },
         ));
         let focus = cx.focus_handle();

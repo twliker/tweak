@@ -491,6 +491,9 @@ impl crate::alert_sound::SoundOutput for Sounds {
     fn playing(&self) -> bool {
         false
     }
+    fn play_effect(&self, path: &std::path::Path, volume: u8) -> Result<(), String> {
+        self.play(path, volume)
+    }
 }
 
 #[derive(Default)]

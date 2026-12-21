@@ -6,6 +6,8 @@
 //! - 전체 음소거면 울리지 않고, 게임이 꺼져 있으면 "게임 종료 시에도 알림"이 켜져 있을 때만 울린다.
 //! - 같은 소리는 0.8초 안에 다시 울리지 않고, 서로 다른 소리는 하나가 끝난 뒤 0.5초 쉬고 차례로 울린다.
 //! - 전체 음소거(`masterMute`)·게임이 꺼져도 알림 받기(`notifyWhenGameClosed`)는 이 PC 설정을 따른다([`crate::launcher_board`]가 반영).
+//! - 미리 듣기는 게임 상태·전체 음소거와 관계없이 울리고, 울리던 소리와 기다리던 소리를 버린다 (기존 `interruptAndPlay`).
+//! - 효과음(숙제 체크·일지 기록 등)은 알림 소리와 따로 울려 서로 끊지 않는다. 전체 음소거면 울리지 않는다.
 //! - 숙제·계산기 효과음 크기는 [`feedback_volume`]으로 이 PC 설정에서 읽는다.
 
 use std::path::{Path, PathBuf};
@@ -22,7 +24,10 @@ pub const DEFAULT_SOUND: &str = "orb.mp3";
 /// 실제로 소리를 내는 쪽. 테스트에서는 가짜로 바꾼다.
 pub trait SoundOutput {
     fn play(&self, path: &Path, volume: u8) -> Result<(), String>;
+    /// 알림 소리가 울리는 중인지 (효과음은 세지 않는다)
     fn playing(&self) -> bool;
+    /// 알림 소리를 끊지 않고 겹쳐 울린다.
+    fn play_effect(&self, path: &Path, volume: u8) -> Result<(), String>;
 }
 
 pub struct SystemSound;
@@ -32,6 +37,9 @@ impl SoundOutput for SystemSound {
     }
     fn playing(&self) -> bool {
         tw_win32::sound_playing()
+    }
+    fn play_effect(&self, path: &Path, volume: u8) -> Result<(), String> {
+        tw_win32::play_effect_sound(path, volume)
     }
 }
 
@@ -109,6 +117,12 @@ impl AlertSound {
         true
     }
 
+    /// 미리 듣기: 기다리던 알림 소리를 버리고 바로 울린다.
+    pub fn preview(&mut self, sound: SoundRequest) {
+        let sound = self.queue.interrupt(sound);
+        self.start(sound);
+    }
+
     /// 매 프레임: 앞 소리가 끝났으면 쉬었다가 다음을 울린다.
     pub fn pump(&mut self, now: i64) {
         let playing = self.output.playing();
@@ -144,6 +158,18 @@ pub fn play(file: &str, volume: u8, cx: &mut App) -> bool {
     })
 }
 
+/// 소리 미리 듣기 (기존 `isPreview`). 게임 상태·전체 음소거와 관계없이 바로 울린다.
+pub fn play_preview(file: &str, volume: u8, cx: &mut App) {
+    if file.is_empty() || !cx.has_global::<AlertSound>() {
+        return;
+    }
+    let sound = SoundRequest {
+        file: file.to_string(),
+        volume,
+    };
+    cx.update_global::<AlertSound, _>(|s, _| s.preview(sound));
+}
+
 /// 화면 조작 효과음 (숙제 체크 등). 게임 상태·차례와 관계없이 바로 울린다. 전체 음소거면 울리지 않는다.
 pub fn play_feedback(file: &str, volume: u8, cx: &mut App) -> bool {
     if volume == 0 || !cx.has_global::<AlertSound>() {
@@ -153,7 +179,7 @@ pub fn play_feedback(file: &str, volume: u8, cx: &mut App) -> bool {
     if s.settings.master_mute {
         return false;
     }
-    if let Err(e) = s.output.play(&s.resolve(file), volume) {
+    if let Err(e) = s.output.play_effect(&s.resolve(file), volume) {
         eprintln!("[소리] {e}");
         return false;
     }
@@ -189,6 +215,7 @@ mod tests {
     struct Fake {
         played: Rc<RefCell<Vec<(PathBuf, u8)>>>,
         playing: Rc<RefCell<bool>>,
+        effects: Rc<RefCell<Vec<PathBuf>>>,
     }
     impl SoundOutput for Fake {
         fn play(&self, path: &Path, volume: u8) -> Result<(), String> {
@@ -199,6 +226,48 @@ mod tests {
         fn playing(&self) -> bool {
             *self.playing.borrow()
         }
+        fn play_effect(&self, path: &Path, _: u8) -> Result<(), String> {
+            self.effects.borrow_mut().push(path.to_path_buf());
+            Ok(())
+        }
+    }
+
+    fn with_fake(fake: &Fake) -> AlertSound {
+        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        AlertSound::new(Box::new(fake.clone()), assets, Path::new("없는 폴더"))
+    }
+
+    #[test]
+    fn preview_ignores_mute_and_drops_waiting() {
+        let fake = Fake::default();
+        let mut s = with_fake(&fake);
+        assert!(s.request(req("orb.mp3"), true, 0));
+        assert!(s.request(req("m3.mp3"), true, 0));
+        s.settings.master_mute = true;
+        s.preview(req("voice_wow.wav"));
+        assert_eq!(fake.played.borrow().len(), 2);
+        assert_eq!(s.queue.pending(), 0);
+        // 미리 듣기가 끝나도 기다리던 소리는 울리지 않는다
+        *fake.playing.borrow_mut() = false;
+        s.pump(1_000);
+        s.pump(1_500);
+        assert_eq!(fake.played.borrow().len(), 2);
+    }
+
+    #[gpui_kit::test]
+    fn effects_play_beside_alerts(cx: &mut gpui_kit::TestAppContext) {
+        let fake = Fake::default();
+        let s = with_fake(&fake);
+        cx.update(|cx| {
+            cx.set_global(s);
+            assert!(play_feedback("orb.mp3", 30, cx));
+            assert!(fake.played.borrow().is_empty());
+            assert_eq!(fake.effects.borrow().len(), 1);
+            cx.global_mut::<AlertSound>().settings.master_mute = true;
+            assert!(!play_feedback("orb.mp3", 30, cx));
+            play_preview("orb.mp3", 30, cx);
+            assert_eq!(fake.played.borrow().len(), 1);
+        });
     }
 
     fn req(file: &str) -> SoundRequest {

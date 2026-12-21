@@ -6,11 +6,11 @@
 - 결과: ✅ 같음 · 🔧 고침(커밋) · ↔ 다름(사용자 결정, `renderer-parity.md` 줄) · — 해당 없음(이유)
 - 바꾸기 전에 `renderer-parity.md`의 "사용자 결정"·"사용자 요청" 줄인지 먼저 본다.
 
-요약 (69개 모두 대조): 고친 것 4건 — 숙제창 자동 복원 시점(`237ba4a`), 게임 없이 켰을 때 사라지던 읽지 않은 로그 안내(`4e2c521`),
+요약 (69개 모두 대조): 먼저 고친 것 4건 — 숙제창 자동 복원 시점(`237ba4a`), 게임 없이 켰을 때 사라지던 읽지 않은 로그 안내(`4e2c521`),
 전체 창 숨김 중 자동으로 뜨던 프로필 선택창·게임 종료 안내, 로그 스레드가 멈추면 `eprintln!`이 패닉할 수 있던 문제.
 나머지는 같거나(✅), 사용자 결정으로 다르거나(↔), Electron·웹 문서·패키징 전용이라 해당 없음(—)이다.
-큰 스크립트 셋(`check-renderer-behavior`·`check-refactor-regressions`·`check-audit-regressions`)은 동작 규칙 문장을 골라 확인했고,
-창 제목·배치 같은 모양 항목은 `renderer-parity.md`의 창별 비교로 갈음했다. 실제 Drive 호출·실기 확인은 이 대조에 없다.
+큰 스크립트 셋(`check-renderer-behavior`·`check-refactor-regressions`·`check-audit-regressions`)은 처음에 동작 규칙 문장만 골랐다가
+시험 문장을 끝까지 다시 읽어 대조했고, 차이를 더 찾아 고쳤다(아래 "큰 스크립트 셋 재대조"). 창 제목·배치 같은 모양 항목은 `renderer-parity.md`의 창별 비교로 갈음했다. 실제 Drive 호출·실기 확인은 이 대조에 없다.
 
 | 스크립트 | 결과 | 확인한 내용 / TWeak 근거 |
 |---|---|---|
@@ -71,7 +71,27 @@
 | check-runtime-compatibility | ✅ | 실제 창 PID 읽기 `tw-win32`, Windows 토큰 암호화(DPAPI) `tw-sync auth.rs`, 화면 안에서 처리한 Esc는 창을 닫지 않음 `widgets/select.rs`(열려 있을 때만 Esc 처리) |
 | check-updater-network | ✅ | 받는 동안 잠금·실패하면 잠금 풀고 들어감·미루면 "재시작 및 설치"를 계속 보임(`State::Downloaded` 유지)·미룬 설치는 끝낼 때 설치·시작 실패 뒤에는 설정과 상관없이 새 버전 `updater.rs` 시험 14개 |
 | check-renderer-health | — | Electron 렌더러 프로세스 죽음 감지(브라우저 창 전용). TWeak은 한 프로세스 GPUI라 해당 없음 |
-| check-audit-regressions | ✅ | 거래 게시판: 늦은 이전 서버 응답은 버리고, 주기 검색에서 새 글을 찾으면 목록 갱신, 새로고침은 한 번만 조회 `trade_board.rs`. 숙제 복원 집계: 복원 행과 배정 기록·기준값을 겹쳐 세지 않음, 먼저 도달한 시각이 완료 시각 `tw-store history_sync`. 업데이트·종료 전 초안 확인("작성 중인 내용을 버리고 …"), 미루면 잠금 풀기 `exit_guard`·`updater.rs`. 폴링 오류 뒤에도 다음 주기에 게임을 다시 추적 `platform.rs` |
-| check-renderer-behavior | ✅ (화면 모양 항목은 `renderer-parity.md` 창별 비교로 대신함) | 규칙 문장 368개 중 동작 규칙을 골라 확인: 이자벨(대미지)은 켜져 있는 동안 다시 감지돼도 타이머를 새로 시작하지 않음 `tw_core::trackers::buff_timer`, 사이드바·플라이아웃은 왼쪽 단추 클릭만 실행(GPUI `on_click`은 주 단추만), 늦은 이전 응답이 최신 검색·설정·목록을 덮지 않음(채팅 검색·거래·갤러리), 모달을 닫는 Esc가 창까지 닫지 않음, 하나뿐인 캐릭터는 선택 팝업 없음, 로그아웃이면 동기화 아이콘 숨김·재로그인 필요면 보임. 창 제목·카드 배치·글자 크기 같은 모양 항목은 화면 비교 문서에서 창별로 맞춤 |
-| check-refactor-regressions | ✅ (동작 규칙만 골라 확인, Electron·패키징·IPC 구조 항목은 해당 없음) | 규칙 문장 1,217개 중 동작 규칙 확인: 같은 소리 800ms 안 중복 재생 막기·800ms 경계는 허용 `tw_core::sound_queue`, 발굴지 현황판은 입장부터 5분·보상 로그가 만료를 늘리지 않음 `trackers/digsite.rs`, 경험의 정수 경고 110억·210억… 한 번씩 `trackers/essence.rs`, 게임창 따라가기를 끄면 화면 고정 위치 저장·게임 이동에 안 따라감 `overlay.rs`, 작업 표시줄로 TWeak을 고르면 게임을 같이 올리되 최소화한 게임은 복원하지 않음 `tw-win32 focus.rs`, 디스코드 웹훅은 이 PC 설정(동기화 안 함) `tw_core::discord`, Windows 로그오프·종료(`WM_QUERYENDSESSION`·`WM_ENDSESSION`) `tw-win32 events.rs`. 파서·집계 문장(색을 잃은 땅·더블 리워드·마정석 등)은 `tw-core` 파서 골든 시험 |
+| check-audit-regressions | 🔧 | 거래 게시판: 늦은 이전 서버 응답은 버리고, 주기 검색에서 새 글을 찾으면 목록 갱신, 새로고침은 한 번만 조회 `trade_board.rs`. 숙제 복원 집계: 복원 행과 배정 기록·기준값을 겹쳐 세지 않음, 먼저 도달한 시각이 완료 시각 `tw-store history_sync`. 업데이트·종료 전 초안 확인("작성 중인 내용을 버리고 …"), 미루면 잠금 풀기 `exit_guard`·`updater.rs`. 폴링 오류 뒤에도 다음 주기에 게임을 다시 추적 `platform.rs` |
+| check-renderer-behavior | 🔧 (화면 모양 항목은 `renderer-parity.md` 창별 비교로 대신함) | 시험 문장을 모두 읽고 대조: 이자벨(대미지)은 켜져 있는 동안 다시 감지돼도 타이머를 새로 시작하지 않음 `tw_core::trackers::buff_timer`, 사이드바·플라이아웃은 왼쪽 단추 클릭만 실행(GPUI `on_click`은 주 단추만), 늦은 이전 응답이 최신 검색·설정·목록을 덮지 않음(채팅 검색·거래·갤러리), 모달을 닫는 Esc가 창까지 닫지 않음, 하나뿐인 캐릭터는 선택 팝업 없음, 로그아웃이면 동기화 아이콘 숨김·재로그인 필요면 보임. 창 제목·카드 배치·글자 크기 같은 모양 항목은 화면 비교 문서에서 창별로 맞춤 |
+| check-refactor-regressions | 🔧 (Electron·패키징·IPC 구조 항목은 해당 없음) | 시험 문장을 모두 읽고 대조: 같은 소리 800ms 안 중복 재생 막기·800ms 경계는 허용 `tw_core::sound_queue`, 발굴지 현황판은 입장부터 5분·보상 로그가 만료를 늘리지 않음 `trackers/digsite.rs`, 경험의 정수 경고 110억·210억… 한 번씩 `trackers/essence.rs`, 게임창 따라가기를 끄면 화면 고정 위치 저장·게임 이동에 안 따라감 `overlay.rs`, 작업 표시줄로 TWeak을 고르면 게임을 같이 올리되 최소화한 게임은 복원하지 않음 `tw-win32 focus.rs`, 디스코드 웹훅은 이 PC 설정(동기화 안 함) `tw_core::discord`, Windows 로그오프·종료(`WM_QUERYENDSESSION`·`WM_ENDSESSION`) `tw-win32 events.rs`. 파서·집계 문장(색을 잃은 땅·더블 리워드·마정석 등)은 `tw-core` 파서 골든 시험 |
 | check-diary-calendar-behavior | ✅ (앞서 고침) | 한 날짜를 펼치면 같은 주의 날짜·주간 칸을 함께 펼치고 다른 주는 그대로(`renderer-parity.md` '모험일지 달력 더보기 범위'), 같은 경험의 심장은 합치고 룬 경험의 심장은 따로 |
+
+## 큰 스크립트 셋 재대조
+
+| 찾은 차이 | 고친 내용 | 시험 |
+|---|---|---|
+| 프로필을 바꿔도 거래·갤러리·디스코드 알림 창이 앞 프로필 값을 보임 | 지금 프로필이 바뀌면 다시 읽음 `profile_applied::watch_switch` | 창별 프로필 전환 시험 |
+| 거래 서버를 바꿔도 새 글 기준이 앞 서버의 것 | 서버가 바뀌면 기준을 비우고 늦은 응답은 버림 `trade_board::follow_server` | `profile_switch_follows_settings_and_resets_server_cursor` |
+| 소리 미리 듣기가 전체 음소거에 막히고, 기다리던 알림이 이어서 울림 | 음소거와 관계없이 울리고 기다리던 소리는 버림 `alert_sound::play_preview` | `preview_ignores_mute_and_drops_waiting` |
+| 효과음이 울리던 알림 소리를 끊음 | 효과음은 따로 겹쳐 울림 `tw_win32::play_effect_sound` | `effects_play_beside_alerts` |
+| 채팅창에서 고른 탭을 저장하지 않음, 숨긴 탭이 다시 보이면 되돌아감 | 창마다 탭을 저장하고, 쓸 수 없는 탭이면 보이는 탭을 저장 | `filter_change_searches_again_and_tabs_are_saved` |
+| 채팅 검색 중 새 채팅이 안 붙음, 표시 조건·날짜가 바뀌면 옛 결과가 남거나 비기만 함 | 맞는 새 채팅을 끝에 붙이고, 조건·날짜가 바뀌면 다시 찾음 | `search_takes_matching_live_chat` 외 |
+| 이전 채팅을 읽는 동안 새 채팅이 150개를 넘으면 중간 줄이 빠짐 | 밀려난 줄을 그 창에 남김 | `older_rows_have_no_gap_when_live_history_rolls` |
+| 실시간 이력이 모두 숨겨진 탭은 이전 채팅을 스스로 읽지 않음, 빈 안내 문구가 다름 | 비어 있어도 이어 읽고, 숨겨진 것뿐이면 "일치하는 채팅 내역이 없습니다." | `hidden_live_history_still_fills_from_the_log` |
+| 큰 로그의 앞쪽 줄이 정리되면 이전 채팅을 읽던 자리가 어긋남 | 정리한 줄 수만큼 자리를 당김 `ChatBoard::shift_lines` | `dropped_log_lines_move_the_cursor` |
+| 메모·글자·창 폭이 바뀌면 읽던 줄이 밀림 (채팅창·집중 대화방) | 읽던 줄을 그 자리에 두고, 맨 아래면 따라감 `widgets/scroll_anchor.rs` | `reading_row_stays_in_place` |
+| 집중 대화방의 대화가 다른 채팅 150개에 밀려 사라짐 | 방에 보이는 대화 150개를 따로 남김 | `conversation_outlives_shared_history` |
+
+사냥 경험치·논문 코어 계산기는 원본 시험의 입력과 결과 숫자를 그대로 `tw-core` 시험(`same_numbers_as_the_original_screen_check`)에 넣어 같음을 확인했다.
+일지의 옛 이름 바꾸기(`셀피나` → `로카고스`)는 해당 없음: TWeak은 프로필 기능(3.3.5)이 있는 DB만 가져오고, 그 DB는 원본이 이미 바꾸었다.
+QTE 소리는 원본이 전체 음소거를 따르지 않고 TWeak은 따른다(그대로 둠, `renderer-parity.md`).

@@ -7,6 +7,7 @@ pub mod limit;
 mod number;
 pub mod number_keys;
 mod reorder;
+pub mod scroll_anchor;
 pub mod scrollbar;
 mod select;
 pub mod selectable;

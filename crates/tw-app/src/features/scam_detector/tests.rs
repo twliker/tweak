@@ -49,6 +49,9 @@ impl SoundOutput for Sounds {
     fn playing(&self) -> bool {
         false
     }
+    fn play_effect(&self, path: &Path, volume: u8) -> Result<(), String> {
+        self.play(path, volume)
+    }
 }
 
 struct Eta;

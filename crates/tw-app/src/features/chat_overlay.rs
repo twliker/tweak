@@ -18,6 +18,7 @@
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
+use crate::widgets::scroll_anchor::ScrollAnchor;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -130,12 +131,12 @@ pub struct ChatOverlayView {
     scroll: ScrollHandle,
     /// 마지막으로 그린 줄 수와 맨 끝 번호 (새 줄이 왔는지)
     last_tail: Option<u64>,
+    /// 마지막으로 그린 이력의 차례 ([`crate::chat_board::WindowView::generation`])
+    generation: u64,
     /// 이전 채팅을 읽는 중 (한 번만 읽게)
     loading_older: bool,
-    /// 이전 채팅을 앞에 붙이기 전의 (최대 스크롤, 스크롤) — 보던 줄을 그 자리에 두려고
-    older_anchor: Option<(Pixels, Pixels)>,
-    /// 지난번에 그린 줄 수. 같아야 스크롤 크기가 지금 줄에 맞게 재어진 것이다.
-    drawn_rows: usize,
+    /// 읽던 줄을 그 자리에 둔다 (이전 채팅을 앞에 붙이거나 줄 높이가 바뀔 때)
+    anchor: ScrollAnchor,
     /// 크기 조절 손잡이와 마지막으로 저장한 크기·시각
     pub grip: Grip,
     grip_saved: Option<((f32, f32), std::time::Instant)>,
@@ -157,8 +158,8 @@ impl ChatOverlayView {
             cx.new(|cx| InputState::new(win, cx).placeholder("전체 채팅 검색 (내용, 보낸사람)..."));
         let notes = crate::features::nickname_notes::book(cx);
         let mut observe = vec![
-            cx.observe(&board, |_, _, cx| cx.notify()),
-            cx.observe(&notes, |_, _, cx| cx.notify()),
+            cx.observe(&board, |this: &mut Self, _, cx| this.redraw_rows(cx)),
+            cx.observe(&notes, |this: &mut Self, _, cx| this.redraw_rows(cx)),
             cx.observe(&game, |_, _, cx| cx.notify()),
             cx.subscribe_in(&search_input, win, |this, input, e: &InputEvent, _, cx| {
                 if let InputEvent::PressEnter { .. } = e {
@@ -168,7 +169,7 @@ impl ChatOverlayView {
             }),
         ];
         if let Some(levels) = crate::eta_levels::EtaLevels::global(cx) {
-            observe.push(cx.observe(&levels, |_, _, cx| cx.notify()));
+            observe.push(cx.observe(&levels, |this: &mut Self, _, cx| this.redraw_rows(cx)));
         }
         let chrome = Presence::new(
             !game.read(cx).click_through,
@@ -181,9 +182,9 @@ impl ChatOverlayView {
             game,
             scroll: ScrollHandle::new(),
             last_tail: None,
+            generation: 0,
             loading_older: false,
-            older_anchor: None,
-            drawn_rows: 0,
+            anchor: ScrollAnchor::default(),
             grip: Grip::default(),
             grip_saved: None,
             chrome,
@@ -191,6 +192,12 @@ impl ChatOverlayView {
             search_shown: false,
             _observe: observe,
         }
+    }
+
+    /// 줄이나 줄 모양이 바뀌었다.
+    fn redraw_rows(&mut self, cx: &mut Context<Self>) {
+        self.anchor.touch();
+        cx.notify();
     }
 
     /// 손잡이로 바꾼 크기를 이 PC 설정에 쓴다 (끄는 동안은 50ms에 한 번, 뗄 때는 꼭).
@@ -243,7 +250,6 @@ impl ChatOverlayView {
             return;
         }
         self.loading_older = true;
-        self.older_anchor = Some((self.scroll.max_offset().y, self.scroll.offset().y));
         let window = self.window;
         let me = cx.entity().downgrade();
         cx.defer(move |cx| {
@@ -260,10 +266,10 @@ impl ChatOverlayView {
         self.scroll.offset().y >= px(-5.)
     }
 
-    /// 맨 아래(4px 안)를 보고 있는지.
+    /// 맨 아래(50px 안)를 보고 있는지 (기존 `isAtEnd(50)`).
     fn at_bottom(&self) -> bool {
         let max = self.scroll.max_offset().y;
-        max <= px(4.) || -self.scroll.offset().y >= max - px(4.)
+        max <= px(50.) || -self.scroll.offset().y >= max - px(50.)
     }
 }
 
@@ -733,6 +739,10 @@ impl Render for ChatOverlayView {
             win.focus(&self.focus, cx);
         }
         self.search_shown = shown;
+        self.anchor.begin(&self.scroll, win);
+        // 위를 읽는 동안은 최근 이력에서 밀려난 줄도 남긴다.
+        let reading = self.last_tail.is_some() && !self.at_bottom();
+        self.board.update(cx, |b, _| b.set_reading(window, reading));
         let badges = Badges::gather(cx);
         let win_width = f32::from(win.viewport_size().width);
         let board = self.board.read(cx);
@@ -751,25 +761,19 @@ impl Render for ChatOverlayView {
         };
         let family = ChatFontBook::family(&window_look.font_key, cx);
         let toast = board.copy_toast(std::time::Instant::now());
-        let measured = self.drawn_rows == rows.len();
-        self.drawn_rows = rows.len();
-        // 앞에 붙은 만큼 내려 보던 줄을 그 자리에 둔다.
-        if let Some((old_max, old_offset)) = self.older_anchor
-            && !self.loading_older
-            && measured
-        {
-            let grown = self.scroll.max_offset().y - old_max;
-            if grown > px(0.) {
-                self.scroll.set_offset(point(px(0.), old_offset - grown));
-                self.older_anchor = None;
-            } else if self.last_tail.is_some() {
-                self.older_anchor = None;
-            }
+        let empty_text = board.empty_text(window);
+        // 처음부터 다시 보이면(탭·검색·표시 조건·날짜 변경) 맨 아래로 내린다.
+        if self.generation != view.generation {
+            self.generation = view.generation;
+            self.last_tail = None;
         }
+        // 줄 수가 같아야 스크롤 크기가 지금 줄에 맞게 재어진 것이다.
+        let measured = self.anchor.len() == rows.len();
+        self.anchor
+            .drawn(rows.iter().map(|(i, _)| i.seq).collect(), win);
         // 창을 채우지 못하면 더 읽는다.
         if measured
-            && !rows.is_empty()
-            && self.last_tail.is_some()
+            && (rows.is_empty() || self.last_tail.is_some())
             && self.scroll.max_offset().y <= px(1.)
         {
             self.load_older(cx);
@@ -777,6 +781,7 @@ impl Render for ChatOverlayView {
         let tail = rows.last().map(|(i, _)| i.seq);
         if tail != self.last_tail {
             if self.last_tail.is_none() || self.at_bottom() {
+                self.anchor.forget();
                 self.scroll.scroll_to_bottom();
             }
             self.last_tail = tail;
@@ -827,11 +832,7 @@ impl Render for ChatOverlayView {
                         .p(px(24.))
                         .text_size(px(12.))
                         .text_color(rgb(0x94a3b8))
-                        .child(if view.search.is_some() {
-                            "일치하는 채팅 내역이 없습니다."
-                        } else {
-                            "채팅 내역이 없습니다."
-                        })
+                        .child(empty_text)
                         .test_support(),
                 )
             })
@@ -929,10 +930,10 @@ impl Render for ChatOverlayView {
                         .id("search-status")
                         .flex_1()
                         .min_w_0()
-                        .child(if s.results.is_empty() {
+                        .child(if s.found == 0 {
                             format!("검색 결과 없음 (\"{}\")", s.query)
                         } else {
-                            format!("검색 결과: {}건 (\"{}\")", s.results.len(), s.query)
+                            format!("검색 결과: {}건 (\"{}\")", s.found, s.query)
                         })
                         .test_support(),
                 )
@@ -1730,6 +1731,142 @@ mod tests {
             .unwrap();
         cx.run_until_parked();
         assert!(!cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search_open));
+    }
+
+    /// 실시간 이력이 모두 숨겨져 비어 보여도 오늘 로그에서 보일 채팅을 스스로 찾는다.
+    #[gpui_kit::test]
+    fn hidden_live_history_still_fills_from_the_log(cx: &mut TestAppContext) {
+        setup(cx);
+        let mut lines = vec![log_line(0, "친구 : 보일 말")];
+        lines.extend((1..200).map(|i| log_line(i, &format!("상인 : 광고{i}"))));
+        cx.update(|cx| {
+            cx.set_global(recording::FakeTodayLines(lines));
+            ChatBoard::global(cx).update(cx, |b, _| {
+                b.filter.blacklist = vec!["광고".into()];
+                assert_eq!(b.empty_text(ChatWindow::Main), "채팅 내역이 없습니다.");
+                b.publish(&chat("상인", "광고199"), true, 1);
+                assert_eq!(
+                    b.empty_text(ChatWindow::Main),
+                    "일치하는 채팅 내역이 없습니다."
+                );
+            });
+        });
+        let handle = cx.update(|cx| {
+            gpui_kit::open_window(WindowOptions::default(), cx, |win, cx| {
+                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, win, cx))
+            })
+            .expect("open window")
+            .0
+        });
+        for _ in 0..3 {
+            cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+                .unwrap();
+            cx.run_until_parked();
+        }
+        cx.update(|cx| {
+            let board = ChatBoard::global(cx).read(cx);
+            let rows = board.rows(ChatWindow::Main);
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0].0.message, "보일 말");
+            assert!(board.views[0].reached_end);
+        });
+    }
+
+    /// 위를 읽는 중에 메모 배지가 붙어 줄 높이가 바뀌거나 새 채팅이 와도 읽던 줄은 그 자리에 있다.
+    #[gpui_kit::test]
+    fn reading_row_stays_in_place(cx: &mut TestAppContext) {
+        use tw_core::nickname_notes::NicknameNote;
+        setup(cx);
+        cx.update(|cx| {
+            GameModel::global(cx).update(cx, |g, _| g.click_through = false);
+            ChatBoard::global(cx).update(cx, |b, _| {
+                for i in 100..250 {
+                    b.publish(&chat("친구", &format!("말{i}")), true, i);
+                }
+            });
+        });
+        let (handle, view) = cx.update(|cx| {
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Point::default(),
+                    size: size(px(300.), px(400.)),
+                })),
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, |win, cx| {
+                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, win, cx))
+            })
+            .expect("open window")
+        });
+        let draw = |cx: &mut TestAppContext| {
+            for _ in 0..4 {
+                cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+                    .unwrap();
+                cx.run_until_parked();
+            }
+        };
+        draw(cx);
+        // 화면 안 위치와 목록 전체 높이
+        let place = |cx: &mut TestAppContext, row: usize| {
+            view.read_with(cx, |v, _| {
+                let b = v.scroll.bounds_for_item(row).unwrap();
+                (b.top() + v.scroll.offset().y, v.scroll.max_offset().y)
+            })
+        };
+        let near = |a: gpui_kit::Pixels, b: gpui_kit::Pixels| (a - b).abs() <= px(2.);
+        view.read_with(cx, |v, _| {
+            assert!(near(-v.scroll.offset().y, v.scroll.max_offset().y));
+            v.scroll.set_offset(gpui_kit::point(px(0.), px(-1000.)));
+        });
+        draw(cx);
+        // 맨 위에 보이는 줄 (0번 자식은 스크롤 막대)
+        let row = view.read_with(cx, |v, _| {
+            let top = v.scroll.bounds().top() - v.scroll.offset().y;
+            (1..150)
+                .find(|i| v.scroll.bounds_for_item(*i).unwrap().bottom() > top)
+                .unwrap()
+        });
+        let before = place(cx, row);
+        let note = |cx: &mut TestAppContext, text: &str| {
+            let note = NicknameNote {
+                server: 7,
+                nickname: "친구".into(),
+                note: text.into(),
+            };
+            cx.update(|cx| crate::features::nickname_notes::sync(7, vec![note], cx));
+        };
+        note(cx, &"거래 기록과 다음 약속 ".repeat(8));
+        draw(cx);
+        let after = place(cx, row);
+        assert!(
+            after.1 > before.1 + px(150. * 8.),
+            "모든 줄이 높아져야 한다"
+        );
+        assert!(near(after.0, before.0), "{before:?} {after:?}");
+        // 새 채팅에 밀려나는 줄도 남아서 자리가 그대로다
+        cx.update(|cx| {
+            ChatBoard::global(cx).update(cx, |b, cx| {
+                for i in 250..300 {
+                    b.publish(&chat("친구", &format!("말{i}")), true, i);
+                }
+                cx.notify();
+            })
+        });
+        draw(cx);
+        assert!(near(place(cx, row).0, before.0));
+        // 맨 아래를 보던 창은 높이가 바뀌어도 맨 아래를 따라간다
+        view.read_with(cx, |v, _| {
+            let max = v.scroll.max_offset().y;
+            v.scroll.set_offset(gpui_kit::point(px(0.), -max));
+        });
+        draw(cx);
+        note(cx, "짧게");
+        draw(cx);
+        note(cx, &"거래 기록과 다음 약속 ".repeat(8));
+        draw(cx);
+        view.read_with(cx, |v, _| {
+            assert!(near(-v.scroll.offset().y, v.scroll.max_offset().y));
+        });
     }
 
     #[gpui_kit::test]

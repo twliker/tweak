@@ -114,6 +114,14 @@ impl GalleryView {
                 cx.notify();
             },
         ));
+        subscriptions.extend(crate::profile_applied::watch_switch(
+            cx,
+            |v: &Self| v.profile.clone(),
+            |v, cx| {
+                v.prefs.close();
+                v.load(cx);
+            },
+        ));
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut view = Self {

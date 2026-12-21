@@ -23,6 +23,26 @@ pub fn watch<V: 'static>(
     })
 }
 
+/// 열린 채로 다른 프로필을 쓰기 시작하면 그 프로필의 값을 다시 읽는다.
+/// 선택을 기다리는 동안(지금 프로필 없음)은 그대로 둔다. `shown`은 창이 보여 주는 프로필이다.
+pub fn watch_switch<V: 'static>(
+    cx: &mut Context<V>,
+    shown: impl Fn(&V) -> Option<String> + 'static,
+    reload: impl Fn(&mut V, &mut Context<V>) + 'static,
+) -> Option<Subscription> {
+    let model = cx
+        .try_global::<crate::recording::RecordingModelHandle>()?
+        .0
+        .clone();
+    Some(cx.observe(&model, move |v, model, cx| {
+        let active = model.read(cx).active.clone();
+        if active.is_some() && active != shown(v) {
+            reload(v, cx);
+            cx.notify();
+        }
+    }))
+}
+
 /// 열린 창을 새 값으로 다시 그린다.
 pub fn publish(applied: ProfileApplied, cx: &mut App) {
     cx.default_global::<ProfileApplied>();

@@ -5,6 +5,8 @@
 //! - 검색 중에 서버·키워드·알림이 바뀌면 그 회차 결과는 버린다(기존과 같음).
 //! - 새 글이 있거나 처음 기준을 잡았으면 목록을 다시 받는다(창이 열려 있을 때만 보인다). 창의 새로고침은 검색을 마친 뒤 목록을 한 번 받는다.
 //! - 목록 응답은 요청할 때의 서버와 가장 늦게 시작한 요청일 때만 쓴다. 서버를 바꾸면 목록·기준·검색 상태를 비운다.
+//!   기준 번호는 게시판마다 다르므로, 프로필 전환·Google 동기화로 서버가 바뀌었을 때도 검색·목록 요청 전에 비운다
+//!   ([`follow_server`]). 검색 중에 비웠으면 같은 서버로 되돌아와도 그 회차 결과를 버린다.
 //! - 연결 상태는 알림 검색의 성공 여부를 따른다.
 
 use std::time::Duration;
@@ -34,6 +36,8 @@ pub struct TradeBoard {
     pub state: Option<SearchState>,
     /// 목록 요청 차례 (서버를 바꾸거나 새로 요청하면 올린다)
     list_request: u64,
+    /// 서버를 바꿔 기준을 비운 횟수
+    revision: u64,
 }
 
 pub struct TradeBoardHandle(pub Entity<TradeBoard>);
@@ -62,6 +66,7 @@ pub fn init(run: bool, cx: &mut App) {
             .max(0),
         state: device.get(STATE_KEY).and_then(SearchState::from_value),
         list_request: 0,
+        revision: 0,
     });
     cx.set_global(TradeBoardHandle(board));
     if run {
@@ -110,6 +115,7 @@ async fn search(cx: &mut AsyncApp) -> bool {
     let Some(board) = cx.update(|cx| TradeBoard::try_global(cx)) else {
         return false;
     };
+    cx.update(follow_server);
     let start = cx.update(settings);
     if start.keywords.is_empty() {
         return false;
@@ -125,7 +131,7 @@ async fn search(cx: &mut AsyncApp) -> bool {
     if busy {
         return false;
     }
-    let (state, last_seen) = cx.update(|cx| {
+    let (state, last_seen, revision) = cx.update(|cx| {
         let b = board.read(cx);
         (
             SearchState::create(
@@ -135,6 +141,7 @@ async fn search(cx: &mut AsyncApp) -> bool {
                 b.last_seen,
             ),
             b.last_seen,
+            b.revision,
         )
     });
     let mut results = Vec::new();
@@ -151,7 +158,10 @@ async fn search(cx: &mut AsyncApp) -> bool {
     }
     cx.update(|cx| {
         let now = settings(cx);
-        let stale = now.server != start.server || now.keywords != start.keywords || !now.notify;
+        let stale = now.server != start.server
+            || now.keywords != start.keywords
+            || !now.notify
+            || board.read(cx).revision != revision;
         let out = (!stale).then(|| trade::run_cycle(&state, last_seen, &results));
         board.update(cx, |b, cx| {
             b.searching = false;
@@ -167,17 +177,18 @@ async fn search(cx: &mut AsyncApp) -> bool {
         let Some(out) = out else {
             return false;
         };
-        let (old_last, old_state) = {
-            let b = board.read(cx);
-            (b.last_seen, b.state.clone())
-        };
+        // 저장된 값과 다를 때만 쓴다 (기존 `performKeywordSearch`).
+        let stored = DeviceSettings::values(cx);
+        let next_state = out.state.to_value();
         board.update(cx, |b, _| {
             b.last_seen = out.last_seen;
             b.state = Some(out.state.clone());
         });
-        if old_last != out.last_seen || old_state.as_ref() != Some(&out.state) {
+        if stored.get(LAST_SEEN_KEY).and_then(Value::as_i64) != Some(out.last_seen)
+            || stored.get(STATE_KEY) != Some(&next_state)
+        {
             save(LAST_SEEN_KEY, Value::from(out.last_seen), cx);
-            save(STATE_KEY, out.state.to_value(), cx);
+            save(STATE_KEY, next_state, cx);
         }
         if !out.notices.is_empty() && !window_open(cx) {
             board.update(cx, |b, cx| {
@@ -197,6 +208,7 @@ async fn refresh_list(cx: &mut AsyncApp, only_when_open: bool) {
     let Some(board) = cx.update(|cx| TradeBoard::try_global(cx)) else {
         return;
     };
+    cx.update(follow_server);
     let server = cx.update(settings).server;
     let request = cx.update(|cx| {
         board.update(cx, |b, cx| {
@@ -241,6 +253,45 @@ pub fn force_check(cx: &mut App) -> Task<()> {
 /// 서버를 바꾼 뒤 (기존 `setServer`): 목록·기준·검색 상태를 비우고 새 서버 목록을 받는다.
 pub fn server_changed(cx: &mut App) -> Task<()> {
     let s = settings(cx);
+    reset(&s, cx);
+    cx.spawn(async move |cx| refresh_list(cx, true).await)
+}
+
+/// 다른 곳(프로필 전환·Google 동기화)에서 서버가 바뀌었으면 [`server_changed`]처럼 비우고 새 목록을 받는다.
+/// 지금 기준이 어느 서버 것인지는 검색 상태가 안다. 프로필을 고르기 전에는 그대로 둔다.
+pub fn follow_server(cx: &mut App) {
+    if !matches!(
+        crate::settings_source::source(cx).map(|s| s.current(cx)),
+        Some(Ok(Some(_)))
+    ) {
+        return;
+    }
+    let s = settings(cx);
+    let Some(board) = TradeBoard::try_global(cx) else {
+        return;
+    };
+    let known = board.read(cx).state.as_ref().map(|st| st.server.clone());
+    match known {
+        Some(server) if server != s.server => {
+            reset(&s, cx);
+            cx.spawn(async move |cx| refresh_list(cx, true).await)
+                .detach();
+        }
+        Some(_) => {}
+        // 저장된 상태가 없으면 지금 서버의 기준으로 본다.
+        None => board.update(cx, |b, _| {
+            b.state = Some(SearchState::create(
+                None,
+                &s.server,
+                &s.keywords,
+                b.last_seen,
+            ))
+        }),
+    }
+}
+
+/// 목록·기준·검색 상태를 비운다.
+fn reset(s: &TradeSettings, cx: &mut App) {
     if let Some(board) = TradeBoard::try_global(cx) {
         let state = SearchState::create(None, &s.server, &s.keywords, 0);
         board.update(cx, |b, cx| {
@@ -248,12 +299,12 @@ pub fn server_changed(cx: &mut App) -> Task<()> {
             b.last_seen = 0;
             b.state = Some(state.clone());
             b.list_request += 1;
+            b.revision += 1;
             cx.notify();
         });
         save(LAST_SEEN_KEY, Value::from(0), cx);
         save(STATE_KEY, state.to_value(), cx);
     }
-    cx.spawn(async move |cx| refresh_list(cx, true).await)
 }
 
 /// 창을 열면 새 활동 점을 지운다.

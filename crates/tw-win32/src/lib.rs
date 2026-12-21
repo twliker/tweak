@@ -95,7 +95,7 @@ pub use shell::{
     take_balloon_events, tray_balloon, watch_balloons,
 };
 #[cfg(windows)]
-pub use sound::{init_com_for_tools, play_sound, probe_sound, sound_playing};
+pub use sound::{init_com_for_tools, play_effect_sound, play_sound, probe_sound, sound_playing};
 #[cfg(windows)]
 pub use startup_task::set_startup_task;
 #[cfg(windows)]

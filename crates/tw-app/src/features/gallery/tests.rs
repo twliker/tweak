@@ -447,3 +447,25 @@ fn failures_toggle_and_keywords(cx: &mut TestAppContext) {
     assert!(!has(cx, h, "prefs-dialog"));
     assert!(!esc(cx), "창이 닫힌다");
 }
+
+/// 창을 연 채 프로필을 바꾸면 그 프로필의 알림 설정을 보인다 (이전 프로필에 저장하지 않는다).
+#[gpui_kit::test]
+fn follows_the_active_profile(cx: &mut TestAppContext) {
+    let s = setup(cx, true);
+    let (_h, view) = open(cx);
+    let mut p = s.profiles.profile.borrow().clone().unwrap();
+    p.id = "p2".into();
+    p.values.insert(KEYWORDS_KEY.into(), json!(["bb"]));
+    *s.profiles.profile.borrow_mut() = Some(p);
+    cx.update(|cx| {
+        recording::RecordingModel::global(cx).update(cx, |m, cx| {
+            m.active = Some("p2".into());
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |v, _| (v.profile.clone(), v.keywords.clone())),
+        (Some("p2".into()), vec!["bb".to_string()])
+    );
+}

@@ -147,6 +147,8 @@ pub struct LivePipeline {
     pub max_persist_retry_lines: usize,
     batch: Option<Vec<PersistItem>>,
     today_lines: Vec<String>,
+    /// 정리해 버린 앞쪽 줄 수 (화면이 아직 가져가지 않은 만큼)
+    today_dropped: std::cell::Cell<usize>,
     today_chars: usize,
     normalizer_timer: Option<u64>,
     retry_timer: bool,
@@ -183,6 +185,7 @@ impl Default for LivePipeline {
             max_persist_retry_lines: MAX_PROFILE_PERSIST_RETRY_LINES,
             batch: None,
             today_lines: Vec::new(),
+            today_dropped: Default::default(),
             today_chars: 0,
             normalizer_timer: None,
             retry_timer: false,
@@ -235,6 +238,11 @@ impl LivePipeline {
 
     pub fn today_lines(&self) -> &[String] {
         &self.today_lines
+    }
+
+    /// 마지막으로 물은 뒤 앞에서 정리한 줄 수 (줄 번호로 읽던 자리를 옮기는 데 쓴다).
+    pub fn take_today_dropped(&self) -> usize {
+        self.today_dropped.take()
     }
 
     pub fn today_chars(&self) -> usize {
@@ -459,6 +467,8 @@ impl LivePipeline {
             if trimmed.removed_count > 0 {
                 self.today_lines = trimmed.lines;
                 self.today_chars = trimmed.total_chars;
+                self.today_dropped
+                    .set(self.today_dropped.get() + trimmed.removed_count);
             }
         }
         Ok(())

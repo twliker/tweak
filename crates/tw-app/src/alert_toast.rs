@@ -90,7 +90,7 @@ pub fn show(request: Request, cx: &mut App) -> Option<u64> {
 /// 소리 없음(`none`)이면 카드만 띄운다. 이름표가 비면 "미리보기".
 pub fn preview(file: &str, volume: u8, label: &str, cx: &mut App) {
     if file != tw_core::mechanic_alert::NO_SOUND && !file.is_empty() {
-        crate::alert_sound::play_feedback(file, volume, cx);
+        crate::alert_sound::play_preview(file, volume, cx);
     }
     let label = if label.is_empty() {
         tw_core::alert_toast::PREVIEW_LABEL

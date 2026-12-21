@@ -160,9 +160,9 @@ fn status(cx: &mut TestAppContext, view: &Entity<FocusedChatView>) -> String {
 fn bubbles(cx: &mut TestAppContext, view: &Entity<FocusedChatView>) -> Vec<String> {
     cx.update(|cx| {
         view.read(cx)
-            .visible(cx)
-            .into_iter()
-            .map(|i| i.message)
+            .visible()
+            .iter()
+            .map(|i| i.message.clone())
             .collect()
     })
 }
@@ -345,6 +345,23 @@ fn warns_until_chat_log_folder_has_logs(cx: &mut TestAppContext) {
     std::fs::write(logs.join("TWChatLog_2026_12_09.html"), "").unwrap();
     chat(cx, "누구", "a", COLORS.general);
     assert!(!has(cx, h, "chatlog-warning"));
+}
+
+/// 다른 채팅이 많아 공용 이력 150개에서 밀려나도 보던 대화는 남는다 (방에는 최근 150개).
+#[gpui_kit::test]
+fn conversation_outlives_shared_history(cx: &mut TestAppContext) {
+    let _dir = setup(cx);
+    let (_, view) = open(cx);
+    chat(cx, "나", "처음", COLORS.self_general);
+    for i in 0..160 {
+        chat(cx, "남", &format!("{i}"), COLORS.general);
+    }
+    assert_eq!(bubbles(cx, &view), ["처음"]);
+    for i in 0..150 {
+        chat(cx, "나", &format!("내{i}"), COLORS.self_general);
+    }
+    let shown = bubbles(cx, &view);
+    assert_eq!((shown.len(), shown[0].as_str()), (150, "내0"));
 }
 
 #[gpui_kit::test]

@@ -435,7 +435,7 @@ impl WordAlarmView {
     /// 들어 보기 (기존 `playSound` 미리 듣기: 알람 이력에 남기지 않는다)
     pub fn test_sound(&mut self, cx: &mut Context<Self>) {
         if self.sound != word_alarm::NO_SOUND {
-            crate::alert_sound::play_feedback(&self.sound, self.volume, cx);
+            crate::alert_sound::play_preview(&self.sound, self.volume, cx);
         }
         crate::alert_toast::show(
             tw_core::alert_toast::Request::preview(tw_core::alert_toast::PREVIEW_LABEL),

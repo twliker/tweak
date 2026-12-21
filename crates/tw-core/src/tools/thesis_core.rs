@@ -513,6 +513,58 @@ impl Form {
 mod tests {
     use super::*;
 
+    /// 기존 `check-renderer-behavior.ts`의 `checkThesisCoreCalculator`와 같은 입력·결과
+    #[test]
+    fn same_numbers_as_the_original_screen_check() {
+        let mut form = Form {
+            region: Region::EclipseRubicona,
+            stat: StatType::Sub,
+            currency: Currency::Elso,
+            qty: 6,
+            discount: 20.0,
+            from: 23,
+            to: 24,
+            box_qty: "3".into(),
+            box_price: "50".into(),
+        };
+        let d = display(&form.input());
+        assert_eq!(
+            [
+                &d.powder,
+                &d.crystal,
+                &d.currency,
+                &d.total_box_cost,
+                &d.total_reinforce_cost
+            ],
+            ["87,000", "1,500", "561,600", "150 만 시드", "561,600 엘소"]
+        );
+        for (currency, cost, total, unit) in [
+            (Currency::Seed, "960", "1,200", "만 시드"),
+            (Currency::Elso, "1,440", "240만 시드 + 1,440", "엘소"),
+        ] {
+            form.currency = currency;
+            (form.from, form.to) = (2, 1);
+            form.box_qty = "4".into();
+            form.box_price = "60".into();
+            let bad = display(&form.input());
+            assert!(bad.warning);
+            assert_eq!(bad.total_reinforce_cost, "계산 불가");
+            assert_eq!(bad.final_total, "계산 불가");
+            assert_eq!(
+                (bad.final_unit.as_str(), bad.final_korean.as_str()),
+                ("", "")
+            );
+            assert_eq!(bad.total_box_cost, "240 만 시드");
+            form.from = 0;
+            let d = display(&form.input());
+            assert_eq!(d.currency, cost);
+            assert_eq!(
+                (d.final_total.as_str(), d.final_unit.as_str()),
+                (total, unit)
+            );
+        }
+    }
+
     #[test]
     fn full_route_and_invalid_range() {
         let d = display(&Input::default());

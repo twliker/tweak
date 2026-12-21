@@ -15,12 +15,13 @@ mod tests;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use serde_json::Value;
-use tw_core::chat_feed::{Channel, ChatItem};
+use tw_core::chat_feed::{Channel, ChatItem, HISTORY_LIMIT};
 use tw_core::focused_chat::{FocusedChat, Picker, SELF_KEY};
 
 use crate::chat_board::ChatBoard;
 use crate::device_settings::DeviceSettings;
 use crate::feature::{Feature, FeatureId};
+use crate::widgets::scroll_anchor::ScrollAnchor;
 
 pub const ID: FeatureId = FeatureId("focused-chat");
 
@@ -95,8 +96,14 @@ pub struct FocusedChatView {
     pub chat_log_ok: bool,
     pub board: Entity<ChatBoard>,
     pub scroll: ScrollHandle,
+    /// 읽던 대화를 그 자리에 둔다
+    pub anchor: ScrollAnchor,
     /// 마지막으로 본 채팅 번호 (새 발신자 모으기·따라 내려가기)
     last_seq: u64,
+    /// 방에 보이는 대화 (최근 150개). 다른 채팅이 많아 공용 이력에서 밀려나도 남는다
+    messages: Vec<ChatItem>,
+    /// 이력을 비운 횟수 (바뀌면 대화를 다시 만든다)
+    cleared: u64,
     /// 오른쪽 아래 크기 조절 손잡이
     pub grip: crate::resize_grip::Grip,
     focus: FocusHandle,
@@ -133,7 +140,10 @@ impl FocusedChatView {
                 this.input_event(Field::Target, e, window, cx)
             }),
             cx.observe(&board, |this, _, cx| this.chat_changed(cx)),
-            cx.observe(&notes, |_, _, cx| cx.notify()),
+            cx.observe(&notes, |this, _, cx| {
+                this.anchor.touch();
+                cx.notify();
+            }),
         ];
         let mut view = Self {
             room,
@@ -147,13 +157,17 @@ impl FocusedChatView {
             chat_log_ok: crate::chat_log_status::is_ok(cx),
             board,
             scroll: ScrollHandle::new(),
+            anchor: ScrollAnchor::default(),
             last_seq: 0,
+            messages: Vec::new(),
+            cleared: 0,
             grip: Default::default(),
             focus: cx.focus_handle(),
             _subscriptions: subscriptions,
         };
         // 창을 열 때 기본 탭 이력의 발신자를 후보로 모은다 (기존 `startFocusedChatSession`).
         view.collect_senders(cx);
+        view.rebuild(cx);
         view.scroll.scroll_to_bottom();
         view
     }
@@ -164,25 +178,44 @@ impl FocusedChatView {
     }
 
     /// 방에 보이는 대화
-    pub fn visible(&self, cx: &App) -> Vec<ChatItem> {
-        self.history(cx)
+    pub fn visible(&self) -> &[ChatItem] {
+        &self.messages
+    }
+
+    /// 상대·내 닉네임이 바뀌거나 이력을 비우면 공용 이력에서 다시 고른다 (기존 `renderMessages`).
+    fn rebuild(&mut self, cx: &App) {
+        self.cleared = self.board.read(cx).history.cleared();
+        self.messages = self
+            .history(cx)
             .into_iter()
             .filter(|i| self.room.is_visible(i.channel, &i.sender, &i.color))
-            .collect()
+            .collect();
     }
 
     /// 새 채팅의 발신자를 모은다. 새로 보일 대화가 있으면 `true`.
     fn collect_senders(&mut self, cx: &App) -> bool {
         let items = self.history(cx);
+        if self.cleared != self.board.read(cx).history.cleared() {
+            self.rebuild(cx);
+        }
+        let known = self.messages.last().map_or(0, |i| i.seq);
         let mut shown = false;
         for item in items.iter().filter(|i| i.seq > self.last_seq) {
             if item.channel != Channel::System {
                 self.room.remember(&item.sender);
             }
-            shown |= self
+            if self
                 .room
-                .is_visible(item.channel, &item.sender, &item.color);
+                .is_visible(item.channel, &item.sender, &item.color)
+            {
+                shown = true;
+                if item.seq > known {
+                    self.messages.push(item.clone());
+                }
+            }
         }
+        let over = self.messages.len().saturating_sub(HISTORY_LIMIT);
+        self.messages.drain(..over);
         // 이력을 비우면 번호가 다시 작아질 수 있다.
         self.last_seq = items.last().map(|i| i.seq).unwrap_or(0);
         shown
@@ -198,7 +231,9 @@ impl FocusedChatView {
             self.chat_log_ok = crate::chat_log_status::is_ok(cx);
         }
         let follow = self.at_bottom();
+        self.anchor.touch();
         if self.collect_senders(cx) && follow {
+            self.anchor.forget();
             self.scroll.scroll_to_bottom();
         }
         cx.notify();
@@ -324,6 +359,8 @@ impl FocusedChatView {
                 });
             }
         }
+        self.rebuild(cx);
+        self.anchor.forget();
         self.picker(field).close();
         self.scroll.scroll_to_bottom();
         cx.notify();
@@ -331,6 +368,7 @@ impl FocusedChatView {
 
     pub fn remove_target(&mut self, target: &str, cx: &mut Context<Self>) {
         self.room.remove_target(target);
+        self.rebuild(cx);
         cx.notify();
     }
 

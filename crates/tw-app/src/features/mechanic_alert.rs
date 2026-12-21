@@ -858,6 +858,9 @@ mod tests {
         fn playing(&self) -> bool {
             false
         }
+        fn play_effect(&self, path: &Path, volume: u8) -> Result<(), String> {
+            self.play(path, volume)
+        }
     }
     /// 차례를 기다리는 소리를 모두 울리고 꺼낸다.
     fn played(cx: &mut TestAppContext, sounds: &Sounds) -> Vec<(String, u8)> {

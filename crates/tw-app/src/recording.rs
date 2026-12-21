@@ -1526,7 +1526,15 @@ pub fn chat_tick(cx: &mut App) {
         return;
     }
     let now = now_ms();
+    let dropped = with_engine(cx, |e| {
+        let m = e.live.manager.try_borrow().ok()?;
+        Some(m.pipe.take_today_dropped())
+    })
+    .flatten()
+    .unwrap_or(0);
+    let restarted = cleared || replay.is_some();
     ChatBoard::global(cx).update(cx, |b, cx| {
+        b.shift_lines(dropped);
         if cleared {
             b.clear_history();
         }
@@ -1541,6 +1549,12 @@ pub fn chat_tick(cx: &mut App) {
             cx.notify();
         }
     });
+    // 날짜 변경·로그 재연결: 검색 중인 창은 새 로그에서 다시 찾는다 (기존 `onChatHistoryCleared`).
+    if restarted {
+        for window in crate::chat_board::ChatWindow::ALL {
+            crate::chat_board::search_again(window, cx);
+        }
+    }
 }
 
 /// 1초쯤마다: 분이 바뀌면 사용자 지정 알림을 검사한다 (기존 `customNotifier`의 `checkAlerts`·`recordMissedAlerts`).

@@ -304,3 +304,38 @@ pub fn matches(d: &Doping, query: &str) -> bool {
     let q = query.trim().to_lowercase();
     q.is_empty() || d.name.to_lowercase().contains(&q) || d.note.to_lowercase().contains(&q)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 기존 `check-renderer-behavior.ts`의 `checkHuntingExpCalculator`와 같은 입력·결과
+    #[test]
+    fn same_numbers_as_the_original_screen_check() {
+        let grounds = default_grounds();
+        let base = |id: &str| grounds.iter().find(|g| g.id == id).unwrap().base_xp;
+        let mut dopings = default_dopings();
+        let applied = dopings.iter().filter(|d| d.enabled).count();
+        assert_eq!((applied, dopings.len()), (21, 28));
+        let first = calculate(&dopings, base("forge"), 40_000.0, true);
+        assert_eq!(first.applied_percent, 4_825.0);
+        assert_eq!(first.per_kill, 14_775_000.0);
+        assert_eq!(first.per_hour, 591_000_000_000.0);
+        assert_eq!(format_eok(first.per_hour), "5,910억");
+        assert_eq!(format_essence(first.essence_per_hour), "약 59.1개");
+        dopings[0].enabled = false;
+        let siokan = dopings.iter_mut().find(|d| d.id == "core-siokan").unwrap();
+        assert_eq!(siokan.percent, 380.0);
+        siokan.percent = 400.0;
+        let next = calculate(&dopings, base("void"), 1_000.0, false);
+        assert_eq!(next.applied_percent, 4_815.0);
+        // 새로 더한 도핑은 꺼진 채로 들어간다
+        let mut custom = dopings[1].clone();
+        (custom.id, custom.percent, custom.enabled) = ("custom".into(), 25.0, false);
+        dopings.push(custom);
+        let last = calculate(&dopings, base("void"), 1_000.0, false);
+        assert_eq!(last.per_kill, 48_167_000.0);
+        assert_eq!(last.per_hour, 48_167_000_000.0);
+        assert_eq!(format_essence(last.essence_per_hour), "약 4.82개");
+    }
+}

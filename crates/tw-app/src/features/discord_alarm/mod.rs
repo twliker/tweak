@@ -88,7 +88,7 @@ impl DiscordAlarmView {
         });
         let keyword =
             cx.new(|cx| InputState::new(window, cx).placeholder("예: 단어 입력 후 엔터..."));
-        let subscriptions = vec![
+        let mut subscriptions = vec![
             cx.subscribe_in(&url, window, |this, _, e: &InputEvent, _, cx| {
                 if matches!(e, InputEvent::Blur | InputEvent::PressEnter { .. }) {
                     this.save_url(cx);
@@ -104,6 +104,11 @@ impl DiscordAlarmView {
                 cx.notify();
             }),
         ];
+        subscriptions.extend(crate::profile_applied::watch_switch(
+            cx,
+            |v: &Self| v.profile.clone(),
+            Self::load,
+        ));
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut view = Self {

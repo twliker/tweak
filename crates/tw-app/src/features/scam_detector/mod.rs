@@ -208,7 +208,7 @@ impl ScamDetectorView {
 
     pub fn preview_sound(&mut self, cx: &mut Context<Self>) {
         let sound = scam_board::alert_sound(cx);
-        crate::alert_sound::play_feedback(&sound, tw_core::scam::ALERT_VOLUME, cx);
+        crate::alert_sound::play_preview(&sound, tw_core::scam::ALERT_VOLUME, cx);
     }
 
     pub fn toggle_fold(&mut self, id: &'static str, cx: &mut Context<Self>) {

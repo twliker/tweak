@@ -682,7 +682,10 @@ pub fn render(
     }
     let bounds = window.viewport_size();
     let grip_size = (f32::from(bounds.width), f32::from(bounds.height));
-    let items = view.visible(cx);
+    view.anchor.begin(&view.scroll, window);
+    let items = view.visible().to_vec();
+    view.anchor
+        .drawn(items.iter().map(|i| i.seq).collect(), window);
     let badges = Badges::gather(cx);
     let look = crate::chat_board::ChatBoard::global(cx)
         .read(cx)

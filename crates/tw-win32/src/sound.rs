@@ -1,5 +1,6 @@
 //! 알림 소리 재생 (WinRT `MediaPlayer`, Media Foundation). 기다리지 않고 재생하고, 끝났는지 물어볼 수 있다.
-//! 소리를 차례로 울리는 규칙은 `tw_core::sound_queue`가 맡으므로 한 번에 하나만 울린다.
+//! 알림 소리를 차례로 울리는 규칙은 `tw_core::sound_queue`가 맡으므로 한 번에 하나만 울린다.
+//! 효과음은 따로 둔 재생기 몇 개를 돌려 써서 알림 소리나 앞 효과음을 끊지 않는다.
 //!
 //! MCI(`mciSendString`)는 일부 mp3(기존 앱의 기믹 알림음 4개)를 열지 못해서 쓰지 않는다.
 //! 재생기는 COM이 준비된 UI 스레드에서만 쓴다.
@@ -25,7 +26,12 @@ struct Player {
 
 thread_local! {
     static PLAYER: RefCell<Option<Player>> = const { RefCell::new(None) };
+    /// 효과음 재생기와 다음에 쓸 차례
+    static EFFECTS: RefCell<(Vec<Player>, usize)> = const { RefCell::new((Vec::new(), 0)) };
 }
+
+/// 겹쳐 울리는 효과음 수
+const EFFECT_PLAYERS: usize = 4;
 
 fn err(e: windows::core::Error) -> String {
     e.message().to_string()
@@ -54,28 +60,52 @@ fn absolute(path: &Path) -> Result<String, String> {
     Ok(text.strip_prefix(r"\\?\").unwrap_or(&text).to_string())
 }
 
-/// 앞 소리를 멈추고 울린다. `volume`은 0~100(기존 설정 값).
-pub fn play_sound(path: &Path, volume: u8) -> Result<(), String> {
+fn media_uri(path: &Path) -> Result<Uri, String> {
     let full = absolute(path)?;
-    let uri = Uri::CreateUri(&HSTRING::from(format!(
+    Uri::CreateUri(&HSTRING::from(format!(
         "file:///{}",
         full.replace('\\', "/")
     )))
-    .map_err(err)?;
+    .map_err(err)
+}
+
+impl Player {
+    fn start(&self, uri: &Uri, volume: u8) -> Result<(), String> {
+        self.failed.store(false, Ordering::SeqCst);
+        self.player
+            .SetSource(&MediaSource::CreateFromUri(uri).map_err(err)?)
+            .map_err(err)?;
+        self.player
+            .SetVolume(f64::from(volume.min(100)) / 100.)
+            .map_err(err)?;
+        self.player.Play().map_err(err)
+    }
+}
+
+/// 알림 소리와 겹쳐 효과음을 울린다. 겹친 효과음이 많으면 가장 오래된 것을 멈춘다.
+pub fn play_effect_sound(path: &Path, volume: u8) -> Result<(), String> {
+    let uri = media_uri(path)?;
+    EFFECTS.with(|cell| {
+        let (players, next) = &mut *cell.borrow_mut();
+        if players.len() < EFFECT_PLAYERS {
+            players.push(new_player().map_err(err)?);
+            *next = players.len() - 1;
+        }
+        let player = &players[*next];
+        *next = (*next + 1) % EFFECT_PLAYERS;
+        player.start(&uri, volume)
+    })
+}
+
+/// 앞 알림 소리를 멈추고 울린다. `volume`은 0~100(기존 설정 값).
+pub fn play_sound(path: &Path, volume: u8) -> Result<(), String> {
+    let uri = media_uri(path)?;
     PLAYER.with(|cell| {
         let mut slot = cell.borrow_mut();
         if slot.is_none() {
             *slot = Some(new_player().map_err(err)?);
         }
-        let p = slot.as_ref().expect("방금 만들었다");
-        p.failed.store(false, Ordering::SeqCst);
-        p.player
-            .SetSource(&MediaSource::CreateFromUri(&uri).map_err(err)?)
-            .map_err(err)?;
-        p.player
-            .SetVolume(f64::from(volume.min(100)) / 100.)
-            .map_err(err)?;
-        p.player.Play().map_err(err)
+        slot.as_ref().expect("방금 만들었다").start(&uri, volume)
     })
 }
 
@@ -147,6 +177,7 @@ mod tests {
     fn missing_file() {
         init_com_for_tools();
         assert!(play_sound(Path::new("없는파일.mp3"), 70).is_err());
+        assert!(play_effect_sound(Path::new("없는파일.mp3"), 70).is_err());
         assert!(probe_sound(Path::new("없는파일.mp3")).is_err());
         assert!(!sound_playing());
     }

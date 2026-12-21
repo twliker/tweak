@@ -438,6 +438,7 @@ pub fn copyable_sender(sender: &str) -> bool {
 pub struct ChatHistory {
     tabs: HashMap<&'static str, VecDeque<ChatItem>>,
     next_seq: u64,
+    cleared: u64,
 }
 
 impl ChatHistory {
@@ -463,6 +464,12 @@ impl ChatHistory {
 
     pub fn clear(&mut self) {
         self.tabs.clear();
+        self.cleared += 1;
+    }
+
+    /// 비운 횟수
+    pub fn cleared(&self) -> u64 {
+        self.cleared
     }
 
     pub fn tab(&self, tab: &str) -> Vec<ChatItem> {
