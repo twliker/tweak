@@ -140,7 +140,8 @@ def layout(title, description, body, path, extra_class=""):
 {body}
 </main>
 <footer class="bottom">
-  <p>TWeak은 넥슨과 관계없는 비공식 팬 제작 도구입니다. 테일즈위버의 저작권은 ㈜넥슨코리아에 있습니다.</p>
+  <p>TWeak은 넥슨과 관계없는 비공식 팬 제작 도구입니다. 테일즈위버의 저작권은 ㈜넥슨코리아에 있습니다.<br>
+  사용 여부는 사용자가 판단해 주세요. 사용하면서 생긴 손해에 대해 제작자는 법이 허용하는 범위에서 책임을 지지 않습니다. <a href="{up}guide/quickstart/#책임-안내">자세히</a></p>
   <p><a href="https://twliker.dev/">twliker.dev</a> <a href="{up}privacy/">개인정보처리방침</a>
   <a href="https://forms.gle/n5u4shgfF6unQR8N6">버그 제보와 건의</a> <a href="https://github.com/twliker/tweak">GitHub</a></p>
 </footer>
