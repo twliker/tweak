@@ -29,6 +29,7 @@ mod diary_target;
 mod discord;
 mod dungeon_timer;
 mod effect_stage;
+mod elevate;
 mod esc_close;
 mod eta_levels;
 mod exit_guard;
@@ -114,6 +115,7 @@ fn data_dir() -> PathBuf {
 }
 
 fn main() {
+    elevate::adopt_env();
     // 관리자 권한으로 네트워크 값만 바꾸고 끝내는 실행
     if let Some(code) = fast_ping::run_helper() {
         std::process::exit(code);
@@ -121,6 +123,10 @@ fn main() {
     // Store 업데이트를 마치고 앞 프로세스가 끝나면 새 패키지를 켜는 실행 (기존 Store 도우미의 다시 켜기)
     if let Some(code) = updater::run_relaunch_helper() {
         std::process::exit(code);
+    }
+    // 게임이 관리자 권한이라 TWeak도 관리자 권한이어야 창 순서를 맞출 수 있다. 아니면 권한을 얻어 다시 켠다.
+    if elevate::relaunch() {
+        return;
     }
     // 창을 모두 닫아도 트레이에 남는다. 종료는 트레이 메뉴의 "TWeak 종료"로만 한다.
     gpui_kit::application()

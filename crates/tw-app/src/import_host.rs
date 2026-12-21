@@ -104,7 +104,7 @@ impl ImportHost for Win32Import {
             .map_err(|e| format!("제거 프로그램을 실행하지 못했습니다: {e}"))
     }
     fn open_store_settings(&self) -> Result<(), String> {
-        tw_win32::open_url("ms-settings:appsfeatures")
+        tw_win32::open_windows_page("ms-settings:appsfeatures")
     }
     fn remove_autorun(&self, autorun: &Autorun) -> Result<(), String> {
         tw_import::cleanup::remove_autorun(autorun, &|name| tw_win32::delete_run_entry(name))

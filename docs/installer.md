@@ -21,8 +21,10 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 
 ## 설치 동작 (기존 TW-Overlay 설치와 같은 방식)
 
-- 묻지 않고 현재 사용자 폴더 `%LOCALAPPDATA%\Programs\TWeak`에 설치한다. 관리자 권한이 필요 없다
-  (기존 앱은 실행에 관리자 권한이 필요했지만 TWeak은 패스트핑을 바꿀 때만 따로 묻는다).
+- 묻지 않고 현재 사용자 폴더 `%LOCALAPPDATA%\Programs\TWeak`에 설치한다. 설치에는 관리자 권한이 필요 없다.
+- TWeak 실행에는 기존 앱처럼 관리자 권한이 필요하다. 일반 권한으로 켜지면 스스로 권한을 요청해 다시 켠다(`tw-app/src/elevate.rs`).
+  그래서 설치 파일은 TWeak을 그냥 실행하면 되고, 직접 설치하면 켜질 때 Windows 권한 확인 창이 뜬다.
+  자동 업데이트는 관리자 권한인 TWeak이 설치 파일을 실행하므로 다시 묻지 않는다.
 - 설치 폴더: `TWeak.exe`, `assets\`(소리·그림·글꼴·자료), `Uninstall TWeak.exe`. `assets`는 설치할 때마다 통째로 바꾼다.
 - 바탕 화면·시작 메뉴 바로가기와 "앱 및 기능" 제거 항목(현재 사용자)을 만든다. 설치가 끝나면 TWeak을 켠다.
 - TWeak이 켜져 있으면 끄고 다시 시도하라고 묻는다.
@@ -46,4 +48,5 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 ## 아직 없는 것
 
 - 코드 서명: 서명하지 않은 설치 파일이라 처음 받으면 Windows SmartScreen이 경고할 수 있다(기존 앱도 서명하지 않았다).
-- Microsoft Store 패키지(MSIX)는 이 설치 파일과 따로 만든다.
+- Microsoft Store 패키지(MSIX)는 이 설치 파일과 따로 만든다. 패키지에서는 `elevate.rs`가 동작하지 않으므로
+  기존 앱처럼 패키지 선언(`allowElevation`)과 시작 도우미로 관리자 권한을 얻어야 한다.

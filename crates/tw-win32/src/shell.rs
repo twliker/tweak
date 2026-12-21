@@ -17,6 +17,18 @@ pub fn open_url(url: &str) -> Result<(), String> {
     shell_open(url.trim().into(), None, "주소를 열지 못했습니다")
 }
 
+/// Windows 설정(`ms-settings:`)이나 Store(`ms-windows-store:`) 화면을 연다. 앱이 정한 주소에만 쓴다.
+pub fn open_windows_page(uri: &'static str) -> Result<(), String> {
+    if !is_windows_page(uri) {
+        return Err(format!("Windows 화면 주소가 아닙니다: {uri}"));
+    }
+    shell_open(uri.into(), None, "Windows 화면을 열지 못했습니다")
+}
+
+fn is_windows_page(uri: &str) -> bool {
+    uri.starts_with("ms-settings:") || uri.starts_with("ms-windows-store:")
+}
+
 /// 파일을 연결된 프로그램으로 연다 (기존 `shell.openPath`).
 pub fn open_file(path: &std::path::Path) -> Result<(), String> {
     if !path.is_file() {
@@ -209,5 +221,19 @@ mod balloon_tests {
         assert_eq!(balloon_event(0x0001_0404), Some(BalloonEvent::Closed));
         assert_eq!(balloon_event(0x0403), Some(BalloonEvent::Closed));
         assert_eq!(balloon_event(0x0202), None); // WM_LBUTTONUP
+    }
+}
+
+#[cfg(test)]
+mod page_tests {
+    use super::*;
+
+    /// 웹 링크를 여는 길로는 Windows 화면을 열 수 없다.
+    #[test]
+    fn web_links_and_windows_pages_are_separate() {
+        assert!(open_url("ms-settings:startupapps").is_err());
+        assert!(is_windows_page("ms-settings:startupapps"));
+        assert!(is_windows_page("ms-windows-store://downloadsandupdates"));
+        assert!(!is_windows_page("https://example.com"));
     }
 }

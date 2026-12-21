@@ -1199,7 +1199,7 @@ impl UpdateHost for AppUpdateHost {
         Arc::new(WinStore)
     }
     fn open_store(&self) -> Result<(), String> {
-        tw_win32::open_url("ms-windows-store://downloadsandupdates")
+        tw_win32::open_windows_page("ms-windows-store://downloadsandupdates")
     }
     fn register_store_restart(&self) -> bool {
         tw_win32::register_store_restart()

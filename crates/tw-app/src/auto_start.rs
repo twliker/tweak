@@ -2,7 +2,8 @@
 //!
 //! - 이 PC 설정 `autoLaunch`가 정해져 있으면 앱을 켤 때와 값이 바뀔 때 현재 사용자 Run의 `TWeak` 값을 등록·해제한다.
 //!   한 번도 정해지지 않았으면 건드리지 않는다(기존과 같다).
-//! - 기존 앱은 관리자 권한 실행을 위해 VBS·바로가기를 거쳤지만 TWeak은 관리자 권한이 필요 없어 실행 파일을 바로 등록한다.
+//! - 기존 앱은 관리자 권한 실행을 위해 VBS·바로가기를 거쳤다. TWeak은 켜진 뒤 스스로 권한을 요청하므로([`crate::elevate`])
+//!   실행 파일을 바로 등록한다. 로그인하면 기존처럼 Windows 권한 확인 창이 뜬다.
 //! - 개발 빌드와 시험용 데이터 폴더(`TWEAK_DATA_DIR`)로 켠 앱은 등록하지 않는다(기존 앱도 패키지가 아닐 때 건드리지 않았다). 테스트는 가짜를 단다.
 //! - Store 패키지는 Run 쓰기가 패키지 안으로 가상화되어 듣지 않으므로 패키지의 `StartupTask`(`TWeakStartup`)를 켜고 끈다
 //!   (기존 `setupAutoStart`의 Store 분기). 뒤 스레드에서 하고, 마지막 요청만 결과를 쓴다. 상태는 `debug.log`에 남기고
@@ -97,7 +98,7 @@ pub fn dismiss(cx: &mut App) {
 /// Windows 시작 앱 설정을 연다
 pub fn open_startup_settings() {
     #[cfg(windows)]
-    if let Err(e) = tw_win32::open_url("ms-settings:startupapps") {
+    if let Err(e) = tw_win32::open_windows_page("ms-settings:startupapps") {
         eprintln!("[AUTOSTART] Startup settings open FAIL: {e}");
     }
 }

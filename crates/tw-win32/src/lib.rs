@@ -72,7 +72,7 @@ pub use local_time::SystemLocalOffset;
 #[cfg(windows)]
 pub use locator::{Win32GameLocator, process_path};
 #[cfg(windows)]
-pub use network::{RegistryTcpSettings, is_elevated, run_elevated};
+pub use network::{RegistryTcpSettings, is_elevated, run_elevated, split_args, start_elevated};
 #[cfg(windows)]
 pub use overlay::OverlayWindow;
 #[cfg(windows)]
@@ -91,8 +91,8 @@ pub use screen::{
 pub use session::{network_online, session_locked};
 #[cfg(windows)]
 pub use shell::{
-    BalloonEvent, has_balloon_events, open_file, open_url, reveal_file, set_taskbar_progress,
-    take_balloon_events, tray_balloon, watch_balloons,
+    BalloonEvent, has_balloon_events, open_file, open_url, open_windows_page, reveal_file,
+    set_taskbar_progress, take_balloon_events, tray_balloon, watch_balloons,
 };
 #[cfg(windows)]
 pub use sound::{init_com_for_tools, play_effect_sound, play_sound, probe_sound, sound_playing};

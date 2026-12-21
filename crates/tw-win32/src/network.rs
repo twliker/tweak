@@ -5,7 +5,7 @@ use std::time::Duration;
 use tw_core::fast_ping::TcpSettings;
 use windows::Win32::Foundation::{
     CloseHandle, ERROR_BUFFER_OVERFLOW, ERROR_CANCELLED, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS,
-    HANDLE, WAIT_OBJECT_0,
+    HANDLE, HLOCAL, LocalFree, WAIT_OBJECT_0,
 };
 use windows::Win32::NetworkManagement::IpHelper::{
     GAA_FLAG_SKIP_ANYCAST, GAA_FLAG_SKIP_DNS_SERVER, GAA_FLAG_SKIP_MULTICAST, GetAdaptersAddresses,
@@ -21,8 +21,11 @@ use windows::Win32::System::Registry::{
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetExitCodeProcess, OpenProcessToken, WaitForSingleObject,
 };
-use windows::Win32::UI::Shell::{SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW};
-use windows::Win32::UI::WindowsAndMessaging::SW_HIDE;
+use windows::Win32::UI::Shell::{
+    CommandLineToArgvW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
+    ShellExecuteExW,
+};
+use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNORMAL};
 use windows::core::{HSTRING, PCWSTR, w};
 
 const INTERFACES: &str = r"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters\Interfaces";
@@ -195,6 +198,50 @@ pub fn run_elevated(
         }
         read.map_err(|e| e.message())?;
         Ok(Some(code))
+    }
+}
+
+/// 관리자 권한을 물어 프로그램을 켜고 기다리지 않는다. 사용자가 거절하면 `Ok(false)`.
+/// 지금 작업 폴더를 그대로 쓴다.
+pub fn start_elevated(exe: &std::path::Path, args: &str) -> Result<bool, String> {
+    let (file, params) = (HSTRING::from(exe.as_os_str()), HSTRING::from(args));
+    let dir = std::env::current_dir()
+        .map(|d| HSTRING::from(d.as_os_str()))
+        .unwrap_or_default();
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        // 켠 뒤 바로 끝나는 프로세스라 여는 일이 끝날 때까지 돌아오지 않게 한다.
+        fMask: SEE_MASK_NOASYNC,
+        lpVerb: w!("runas"),
+        lpFile: PCWSTR(file.as_ptr()),
+        lpParameters: PCWSTR(params.as_ptr()),
+        lpDirectory: PCWSTR(dir.as_ptr()),
+        nShow: SW_SHOWNORMAL.0,
+        ..Default::default()
+    };
+    // SAFETY: 문자열은 호출 동안 살아 있다. 프로세스 핸들은 받지 않는다.
+    match unsafe { ShellExecuteExW(&mut info) } {
+        Ok(()) => Ok(true),
+        Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => Ok(false),
+        Err(e) => Err(e.message()),
+    }
+}
+
+/// 명령줄을 Windows 규칙대로 나눈다.
+pub fn split_args(line: &str) -> Vec<String> {
+    let line = HSTRING::from(line);
+    let mut count = 0;
+    // SAFETY: 받은 배열은 `count`개이고, 다 읽은 뒤 LocalFree로 돌려준다.
+    unsafe {
+        let list = CommandLineToArgvW(&line, &mut count);
+        if list.is_null() {
+            return Vec::new();
+        }
+        let out = (0..count as usize)
+            .map(|i| (*list.add(i)).to_string().unwrap_or_default())
+            .collect();
+        let _ = LocalFree(Some(HLOCAL(list.cast())));
+        out
     }
 }
 
