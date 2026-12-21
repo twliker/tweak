@@ -3,6 +3,9 @@
 //! 이 파일은 조립(composition root)만 한다. 구체 구현(Win32, JSON 파일)을 고르는 곳은 여기뿐이고,
 //! 화면과 명령은 `tw-core`의 trait와 앱 내부 모듈만 본다.
 
+// 배포용은 콘솔 창을 띄우지 않는다. 개발 빌드는 오류 출력을 보려고 콘솔을 둔다.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod abandoned_control;
 mod alert_sound;
 mod alert_toast;

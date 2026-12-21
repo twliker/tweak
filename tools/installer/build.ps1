@@ -91,16 +91,22 @@ if (-not $SkipBuild) {
     if ($LASTEXITCODE -ne 0) { throw "릴리스 빌드 실패 ($LASTEXITCODE)" }
 }
 
-$Exe = Join-Path $Root 'target\release\TWeak.exe'
+# CARGO_TARGET_DIR로 다른 폴더에서 빌드할 수 있다 (켜져 있는 target\release\TWeak.exe를 건드리지 않게).
+$Target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $Root 'target' }
+$Exe = Join-Path $Target 'release\TWeak.exe'
 $Assets = Join-Path $Root 'assets'
 $Icon = Join-Path $Root 'crates\tw-app\assets\icon.ico'
 foreach ($p in @($Exe, $Assets, $Icon)) { if (-not (Test-Path $p)) { throw "없습니다: $p" } }
 
 # 배포할 실행 파일에 Windows 사용자 폴더 경로가 남았으면 만들지 않는다.
+$bytes = [IO.File]::ReadAllBytes($Exe)
 $latin = [Text.Encoding]::GetEncoding(28591)
-if ($latin.GetString([IO.File]::ReadAllBytes($Exe)).IndexOf($latin.GetString([Text.Encoding]::UTF8.GetBytes($env:USERPROFILE)), [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+if ($latin.GetString($bytes).IndexOf($latin.GetString([Text.Encoding]::UTF8.GetBytes($env:USERPROFILE)), [StringComparison]::OrdinalIgnoreCase) -ge 0) {
     throw "실행 파일에 사용자 폴더 경로($env:USERPROFILE)가 들어 있습니다."
 }
+# 콘솔 프로그램으로 빌드되면 켤 때 빈 콘솔 창이 뜬다 (PE 머리말의 Subsystem: 2 = 창, 3 = 콘솔).
+$subsystem = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 24 + 68)
+if ($subsystem -ne 2) { throw "실행 파일이 창 프로그램이 아닙니다 (Subsystem $subsystem)." }
 
 $Dist = Join-Path $Root 'dist'
 New-Item -ItemType Directory -Force $Dist | Out-Null
