@@ -85,6 +85,8 @@ pub type SharedEvents = Rc<RefCell<PageEvents>>;
 pub trait BrowserPage {
     fn set_bounds(&self, bounds: Rect) -> Result<(), String>;
     fn load_url(&self, url: &str) -> Result<(), String>;
+    /// 페이지가 쥔 키보드 포커스를 창(주소 칸)으로 돌려받는다.
+    fn focus_window(&self) -> Result<(), String>;
 }
 
 /// 창에 페이지를 붙이는 길
@@ -326,6 +328,16 @@ impl BrowserView {
             && page.set_bounds(r).is_ok()
         {
             self.applied = Some(r);
+        }
+    }
+
+    /// 도구 막대를 누르면 키보드 포커스를 페이지에서 가져온다. GPUI는 이미 활성인 창 안을 누를 때 포커스를
+    /// 옮기지 않아서, 그냥 두면 주소 칸에 초점이 보여도 글자가 페이지로 간다.
+    fn take_keyboard(&self) {
+        if let Some(page) = &self.page
+            && let Err(e) = page.focus_window()
+        {
+            eprintln!("[브라우저] 키보드 포커스를 돌려받지 못함: {e}");
         }
     }
 

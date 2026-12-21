@@ -27,6 +27,8 @@ impl BrowserHost for WryBrowser {
         let webview = WebViewBuilder::new()
             .with_url(url)
             .with_bounds(rect(bounds))
+            // 기본값(true)이면 붙이자마자 페이지가 키보드 포커스를 가져가 주소 칸에 글을 쓸 수 없다.
+            .with_focused(false)
             .with_on_page_load_handler(move |event, url| {
                 let mut e = load.borrow_mut();
                 e.loading = Some(matches!(event, PageLoadEvent::Started));
@@ -58,5 +60,8 @@ impl BrowserPage for WryPage {
     }
     fn load_url(&self, url: &str) -> Result<(), String> {
         self.0.load_url(url).map_err(|e| e.to_string())
+    }
+    fn focus_window(&self) -> Result<(), String> {
+        self.0.focus_parent().map_err(|e| e.to_string())
     }
 }

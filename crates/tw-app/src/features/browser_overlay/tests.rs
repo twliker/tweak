@@ -34,6 +34,8 @@ struct Log {
     loads: Vec<String>,
     bounds: Vec<Rect>,
     events: Option<SharedEvents>,
+    /// 창이 키보드 포커스를 돌려받은 횟수
+    focused: usize,
 }
 
 struct FakeHost(Rc<RefCell<Log>>);
@@ -62,6 +64,10 @@ impl BrowserPage for FakePage {
     }
     fn load_url(&self, url: &str) -> Result<(), String> {
         self.0.borrow_mut().loads.push(url.to_string());
+        Ok(())
+    }
+    fn focus_window(&self) -> Result<(), String> {
+        self.0.borrow_mut().focused += 1;
         Ok(())
     }
 }
@@ -223,6 +229,19 @@ fn menus_toggle_overlay_and_go_home(cx: &mut TestAppContext) {
     assert!(is_open(cx));
     assert_eq!(s.log.borrow().attached.len(), 2);
     assert_eq!(s.log.borrow().attached[1], "https://home.example");
+}
+
+/// 도구 막대를 누르면 페이지가 쥔 키보드 포커스를 가져온다 (안 그러면 주소 칸에 친 글자가 페이지로 간다).
+#[gpui_kit::test]
+fn pressing_the_toolbar_takes_keyboard_from_the_page(cx: &mut TestAppContext) {
+    let s = setup(cx, json!({ "homeUrl": "home.example" }));
+    let (h, _v) = open(cx, Command::BrowserHome);
+    assert_eq!(s.log.borrow().focused, 0);
+    // 주소 줄은 누름을 바깥으로 넘기지 않지만 그래도 받아야 한다
+    click(cx, h, "browser-go");
+    assert_eq!(s.log.borrow().focused, 1);
+    click(cx, h, "browser-title");
+    assert_eq!(s.log.borrow().focused, 2);
 }
 
 #[gpui_kit::test]

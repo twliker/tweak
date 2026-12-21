@@ -214,6 +214,7 @@ pub fn render(view: &BrowserView, cx: &mut Cx) -> impl IntoElement {
         .test_support();
     let mut root = div()
         .id("browser-overlay")
+        .capture_any_mouse_down(cx.listener(|this, _, _, _| this.take_keyboard()))
         .size_full()
         .flex()
         .flex_col()
