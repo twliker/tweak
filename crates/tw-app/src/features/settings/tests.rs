@@ -2502,3 +2502,25 @@ fn unset_auto_start_is_turned_off_only_for_store(cx: &mut TestAppContext) {
         assert_eq!(port.calls.lock().unwrap().last(), Some(&true));
     }
 }
+
+/// 도움말의 "오픈소스 라이선스"는 함께 배포한 고지 파일을 연다.
+#[gpui_kit::test]
+fn licenses_open_the_bundled_file(cx: &mut TestAppContext) {
+    let _s = setup(cx, "licenses");
+    let opened = std::rc::Rc::new(std::cell::RefCell::new(Vec::<String>::new()));
+    let log = opened.clone();
+    cx.update(|cx| {
+        cx.set_global(crate::links::LinkOpenerHandle(std::rc::Rc::new(
+            move |target: &str| {
+                log.borrow_mut().push(target.into());
+                Ok(())
+            },
+        )))
+    });
+    let (handle, _) = open(cx);
+    click(cx, handle, &["about-licenses"]);
+    let path = opened.borrow().first().cloned().expect("파일을 연다");
+    let text = std::fs::read_to_string(path).unwrap();
+    assert!(text.starts_with("TWeak 오픈소스 라이선스"));
+    assert!(text.contains("gpui-kit") && text.contains("Permission is hereby granted"));
+}

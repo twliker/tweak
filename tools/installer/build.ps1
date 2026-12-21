@@ -60,6 +60,10 @@ Show-Setting '구글 드라이브 동기화' @('TWEAK_GOOGLE_CLIENT_ID', 'TWEAK_
 Show-Setting '사용 통계' @('TWEAK_GA_MEASUREMENT_ID', 'TWEAK_GA_API_SECRET')
 Write-Host "  makensis               $MakeNsis"
 
+# 라이브러리를 바꾸고 라이선스 고지를 다시 만들지 않았으면 여기서 멈춘다.
+& python -X utf8 (Join-Path $Root 'tools\licenses.py') --check
+if ($LASTEXITCODE -ne 0) { throw '오픈소스 라이선스 고지를 확인하지 못했습니다.' }
+
 if (-not $SkipBuild) {
     & cargo build --release --locked -p tw-app
     if ($LASTEXITCODE -ne 0) { throw "릴리스 빌드 실패 ($LASTEXITCODE)" }

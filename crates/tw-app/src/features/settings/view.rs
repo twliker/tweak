@@ -2255,9 +2255,12 @@ fn about(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
         })
 }
 
+/// 오픈소스 라이선스 고지 (`assets` 안 파일, 메모장 등으로 연다)
+const LICENSES: &str = "docs/open-source-licenses.txt";
+
 /// 기존 앱 정보의 개발자·저장소·의견·개인정보처리방침 줄과 저작권 안내.
 fn about_links(cx: &mut Cx) -> Div {
-    let links: [(&str, &str, &str, &'static str); 3] = [
+    let links: [(&str, &str, &str, &'static str); 4] = [
         (
             "about-github",
             "GitHub 리포지토리",
@@ -2276,6 +2279,8 @@ fn about_links(cx: &mut Cx) -> Div {
             "확인하기",
             "https://twliker.github.io/tweak/privacy/",
         ),
+        // 기존에 없던 줄: 함께 배포하는 오픈소스의 고지 (`tools/licenses.py`가 만든다)
+        ("about-licenses", "오픈소스 라이선스", "보기", LICENSES),
     ];
     // 기존 `flex justify-between items-center text-xs` 줄 (이름 slate-500 굵게)
     let line = |label: &'static str, value: AnyElement| {
@@ -2309,7 +2314,14 @@ fn about_links(cx: &mut Cx) -> Div {
                 .child(action)
                 .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Err(e) = crate::links::open_link(url, cx) {
+                    let opened = if url == LICENSES {
+                        crate::assets::asset_file(url)
+                            .ok_or_else(|| "라이선스 파일을 찾지 못했습니다".to_string())
+                            .and_then(|path| crate::links::open_file(&path, cx))
+                    } else {
+                        crate::links::open_link(url, cx)
+                    };
+                    if let Err(e) = opened {
                         this.message = Some((e.into(), true));
                         cx.notify();
                     }
