@@ -16,6 +16,10 @@ use crate::widgets::TipExt as _;
 pub trait Pointer {
     fn cursor(&self) -> Option<(i32, i32)>;
     fn left_down(&self) -> bool;
+    /// 마우스가 있는 모니터의 작업 영역 (물리 픽셀). 모르면 `None` (크기 상한을 두지 않는다).
+    fn work_area(&self) -> Option<tw_core::Rect> {
+        None
+    }
 }
 
 struct Win32Pointer;
@@ -27,6 +31,10 @@ impl Pointer for Win32Pointer {
     fn left_down(&self) -> bool {
         tw_win32::left_button_down()
     }
+    fn work_area(&self) -> Option<tw_core::Rect> {
+        let (x, y) = self.cursor()?;
+        tw_win32::work_area(tw_core::Rect::new(x, y, 1, 1))
+    }
 }
 
 pub struct PointerHandle(pub Rc<dyn Pointer>);
@@ -37,6 +45,11 @@ fn pointer(cx: &App) -> Rc<dyn Pointer> {
     cx.try_global::<PointerHandle>()
         .map(|h| h.0.clone())
         .unwrap_or_else(|| Rc::new(Win32Pointer))
+}
+
+/// 마우스가 있는 모니터의 작업 영역. 테스트의 가짜 마우스는 실제 화면 크기와 상관없이 정한 값을 낸다.
+pub fn work_area(cx: &App) -> Option<tw_core::Rect> {
+    pointer(cx).work_area()
 }
 
 /// 손잡이 상태

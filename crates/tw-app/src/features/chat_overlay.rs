@@ -1031,14 +1031,12 @@ impl Render for ChatOverlayView {
             let scale = win.scale_factor();
             let min = (MIN_SIZE.0 as f32, MIN_SIZE.1 as f32);
             // 기존 손잡이는 최소 크기만 지키고, 창은 작업 영역 − 40px까지 (`resolveManagedWindowSizing`).
-            let max = tw_win32::cursor_position()
-                .and_then(|(x, y)| tw_win32::work_area(tw_core::Rect::new(x, y, 1, 1)))
-                .map_or((f32::MAX, f32::MAX), |w| {
-                    (
-                        (w.width as f32 / scale - 40.).max(min.0),
-                        (w.height as f32 / scale - 40.).max(min.1),
-                    )
-                });
+            let max = crate::resize_grip::work_area(cx).map_or((f32::MAX, f32::MAX), |w| {
+                (
+                    (w.width as f32 / scale - 40.).max(min.0),
+                    (w.height as f32 / scale - 40.).max(min.1),
+                )
+            });
             match self.grip.step(scale, min, max, cx) {
                 Step::Moved(size) => overlay::resize_live(size, win, cx),
                 Step::Released(size) => self.save_size(size, cx),

@@ -72,7 +72,7 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test --locked --workspace
+        run: cargo test --locked --workspace --no-fail-fast
 
       # 버전·공지·릴리즈 글·비밀 값이 배포할 상태가 아니면 build.ps1 -Release가 멈춘다.
       - name: Build installer and Store package
