@@ -1,7 +1,7 @@
 //! 게임 화면 전체 효과 (기존 `game-overlay.html`의 `triggerFirework`·`triggerJellyppyRain`).
 //!
 //! 기능 계약
-//! - 폭죽: 채팅 창에서 정해 둔 닉네임([`FIREWORK_NICKNAMES`])을 눌러 복사하면 터진다. 20발을 150~300ms 간격으로
+//! - 폭죽: 채팅 창에서 정해 둔 닉네임([`FIREWORK_NICKNAME_HASHES`])을 눌러 복사하면 터진다. 20발을 150~300ms 간격으로
 //!   한 번에 1발(65%)·2발(25%)·3발(10%)씩 쏜다. 로켓은 화면 아래에서 0.62초 동안 솟아(가로 8~92%, 높이 35~90%) 터지고,
 //!   한 발에 35개 불꽃(65% 큰 불꽃 1.6초, 35% 떨어지는 반짝이 2.2초, 0~0.18초 늦게)이 퍼진다.
 //!   가운데에 감사 그림이 5.2초 동안 나타났다 사라지고, 화면은 5초 동안 어둡다(검정 55%).
@@ -9,11 +9,55 @@
 //!   0~3초 늦게 2~5초 동안 떨어지며 한 바퀴 돈다. 화면은 6.2초 동안 어둡다.
 //! - 모양은 같은 씨앗이면 늘 같다(테스트). 시각은 효과를 시작한 때부터의 ms다.
 
-/// 폭죽을 터뜨리는 닉네임 (기존 `FIREWORK_NICKNAMES_SET`)
-pub const FIREWORK_NICKNAMES: [&str; 1] = ["폭죽 시험"];
+/// 폭죽을 터뜨리는 닉네임의 SHA-256 (기존 `FIREWORK_NICKNAMES_SET`)
+///
+/// 소스가 공개되므로 실제 유저의 닉네임은 적지 않는다. 주석·시험·커밋 글에도 적지 않는다.
+///
+/// 닉네임을 추가하는 방법
+/// 1. PowerShell 7에서 `닉네임` 자리에 이름을 넣고 실행한다.
+///    띄어쓰기·대소문자·특수문자까지 게임에 보이는 것과 같아야 한다.
+///    ```powershell
+///    [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes('닉네임'))).ToLower()
+///    ```
+/// 2. 나온 64글자를 아래 목록 끝에 한 줄로 넣는다.
+///
+/// 첫 줄은 시험용 `폭죽 시험`이다. 게임 닉네임에는 띄어쓰기를 쓸 수 없어 실제로는 터지지 않는다.
+const FIREWORK_NICKNAME_HASHES: &[&str] = &[
+    "87ec644f65f58a7a63bba60c0dadef4907aba55654058615834e13e59a613cd5",
+    "1f0c9543924f502fab972657731177c717c6d1b5c8283ae61de854ac9811a5e6",
+    "8579b850ac42f8a41a720e0b852b9fac0efc2ecd92bf9981ed9898d95828eb7b",
+    "13b4748c11699a9db7aa71414a395d7da5d2cb0d40ad6c894df7c338cae40598",
+    "164c6c84668cc2867d7198ecf4138db4e93b66db68df7a6119acb0808fe17905",
+    "7f4eb9ce2e0e81714510179c3c35d766e96ec57774be59e0d9ac8de61043fec7",
+    "32caa508807cb16c7be975ead87e618d8ecbe76e6dac76c9641ebb672ba68d51",
+    "a26c09f75d90b41626258062643886837d49797e3e649e8615d908fd03ce4ca2",
+    "ffeb5a2fbf491984a0a6c9b2f3251f4e5bac45c3c03118acb61a8ab9e81df4ea",
+    "14453f28ec7e23f0a154dedbee744792c884c01a548fa99e54ed8b4aec76eb7a",
+    "7c86c3ed573035faf3af8cf7a0f084ebd96d98fdbf22222a3695271f67e5a886",
+    "8a95530dd6ef0fa1e47562c9c1febf83b20c84d661d0aaaa5fb7de52e3dc1fcd",
+    "1d95c630064dbfbfb0a36e9f3fd983b1c4ff4f5d67652d5cb8218a856903b011",
+    "9e597163cde474b091cacd644d3693f1fc90cae2f74316db0c3540f720ba1f0f",
+    "4d569f23109c4376af8762bfeb73e8f0da2155520cc4ade9c4f5ff99437290ee",
+    "59d1adb39a91613a20fecb4c88f6ae00df33547880ff53e15335479764ec89f9",
+    "30cf324f3474bedbac0b9af9aabe8d03555e59b756aebaf8d76f87cdc9385caf",
+    "d14100c516676a2cb3ad0606e530f157586f8e8769dd13a0db19044900eb3d56",
+    "f7d45218969ef91d0ca71e6d3a32cfb8421157a00b1353a68694cb7eb9e50245",
+    "d483184484e16820892e8fadeae8b8147e3970f336e3dbd76e2ac95b7ef31033",
+    "fe7b16cee929cae5c8725666d19ccea254b3599d3c7989ac1917cdef6da880b4",
+    "159639002badcd7e185ad7d3b615dc11335f6ab34750f656b8f1fa78b554f4c1",
+    "d86a28576caaaa9f9c39a4e1dc6e41485d05460652c378fdbf4aa6c315e50a28",
+    "7bfbf10698d6ca43ec25f0d30cf979c754fdb90b275838241c84efd168989d0b",
+    "123280b9e37c30f17e8fac6aa8d04044a2395c41fabab98fd60dffe81400cfeb",
+    "d4592cedf039a454795e0b7be5bc19043503f9a7ef580400c4d4a1ab1eabc043",
+];
 
 pub fn is_firework_nickname(name: &str) -> bool {
-    FIREWORK_NICKNAMES.contains(&name)
+    use sha2::{Digest, Sha256};
+    let hash: String = Sha256::digest(name.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    FIREWORK_NICKNAME_HASHES.contains(&hash.as_str())
 }
 
 const COLORS: [u32; 16] = [
@@ -518,6 +562,15 @@ mod tests {
     fn nicknames_and_logo_clicks() {
         assert!(is_firework_nickname("폭죽 시험"));
         assert!(!is_firework_nickname("폭죽 시험 "));
+        assert!(!is_firework_nickname(""));
+        // 잘못 붙여 넣은 줄 찾기: 소문자 16진수 64글자, 겹치지 않음
+        for (i, h) in FIREWORK_NICKNAME_HASHES.iter().enumerate() {
+            assert!(
+                h.len() == 64 && h.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')),
+                "{h}"
+            );
+            assert!(!FIREWORK_NICKNAME_HASHES[..i].contains(h), "{h}");
+        }
         let mut c = LogoClicks::default();
         for i in 0..6 {
             assert!(!c.click(i * 500));
