@@ -452,3 +452,50 @@ fn kills_go_to_chosen_profile(cx: &mut TestAppContext) {
     assert!(view.read_with(cx, |v, _| v.record_message.is_none()));
     assert!(cx.update(|cx| RecordingModel::global(cx).read(cx).diary_revision > 0));
 }
+
+#[gpui_kit::test]
+fn profile_notice_goes_away_after_choosing(cx: &mut TestAppContext) {
+    let setup = setup(cx, None, false);
+    let (handle, view) = open(cx);
+    let find = |cx: &mut TestAppContext, id: &'static str| {
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            window.try_find(id).is_some()
+        })
+        .unwrap()
+    };
+    assert!(find(cx, "boss-message"));
+    assert!(find(cx, "choose-profile"), "안내에서 바로 고를 수 있다");
+    *setup.profiles.profile.borrow_mut() = Some(ProfileSettings {
+        id: "p1".into(),
+        name: "본캐".into(),
+        values: Map::new(),
+    });
+    view.update(cx, |v, cx| v.load(cx));
+    assert!(!find(cx, "boss-message"), "고른 뒤에는 안내가 남지 않는다");
+    // 다른 알림은 다시 읽어도 지우지 않는다.
+    view.update(cx, |v, cx| {
+        v.message = Some("저장하지 못했습니다.".into());
+        v.load(cx);
+    });
+    assert!(find(cx, "boss-message"));
+}
+
+/// 창을 연 채 프로필을 바꾸면 그 프로필의 설정을 보인다 (이전 프로필에 저장하지 않는다).
+#[gpui_kit::test]
+fn follows_the_active_profile(cx: &mut TestAppContext) {
+    let s = setup(cx, Some(Map::new()), true);
+    let (_h, view) = open(cx);
+    s.profiles.profile.borrow_mut().as_mut().unwrap().id = "p2".into();
+    cx.update(|cx| {
+        recording::RecordingModel::global(cx).update(cx, |m, cx| {
+            m.active = Some("p2".into());
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |v, _| v.profile.clone()),
+        Some("p2".into())
+    );
+}

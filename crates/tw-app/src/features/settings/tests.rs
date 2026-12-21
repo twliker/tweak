@@ -355,7 +355,8 @@ fn data_tab_opens_import_and_profiles(cx: &mut TestAppContext) {
     let _s = setup(cx, "data");
     let (handle, _) = open(cx);
     click(cx, handle, &["group-data"]);
-    assert!(visible(cx, handle, "config-source"));
+    // 알릴 것이 없을 때는 까닭 없는 안내 줄을 두지 않는다.
+    assert!(!visible(cx, handle, "config-source"));
     click(cx, handle, &["open-import"]);
     let open =
         |cx: &mut TestAppContext, id| cx.update(|cx| cx.global::<WindowRegistry>().is_open(id));

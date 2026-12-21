@@ -27,6 +27,7 @@ use crate::feature::{Feature, FeatureId};
 use crate::features::word_alarm::{SoundItem, sound_list};
 use crate::profile_switch::{self, ProfileDraft};
 use crate::settings_source::{self, SettingsSource};
+use crate::widgets::NO_PROFILE;
 use tw_core::exit_guard::DraftState;
 
 pub const ID: FeatureId = FeatureId("custom-alert");
@@ -259,12 +260,14 @@ impl CustomAlertView {
                     .unwrap_or_default();
                 self.alerts = alerts_from(&p.values);
                 self.profile = Some(p.id);
+                // 고르기 전의 안내는 지운다. 저장 실패 같은 다른 알림은 둔다.
+                self.message.take_if(|m| *m == NO_PROFILE);
                 self.sync_card_volumes(cx);
             }
             Some(Err(e)) => self.message = Some(e.into()),
             _ => {
                 self.profile = None;
-                self.message = Some("프로필을 고른 뒤 바꿀 수 있습니다.".into());
+                self.message = Some(NO_PROFILE.into());
             }
         }
         cx.notify();
@@ -310,7 +313,7 @@ impl CustomAlertView {
     fn write(&mut self, raw: Vec<Value>, cx: &mut Context<Self>) -> bool {
         let result = match (self.source.clone(), self.profile.clone()) {
             (Some(source), Some(id)) => source.save(&id, SETTING_KEY, Some(Value::Array(raw)), cx),
-            _ => Err("프로필을 고른 뒤 바꿀 수 있습니다.".into()),
+            _ => Err(NO_PROFILE.into()),
         };
         let ok = result.is_ok();
         self.message = result.err().map(Into::into);

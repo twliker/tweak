@@ -546,16 +546,19 @@ pub fn render(view: &mut GalleryView, _: &mut Window, cx: &mut Cx) -> impl IntoE
         .child(guide(view, cx).mb(px(8.)))
         .when_some(view.message.clone(), |d, m| {
             d.child(
-                div()
-                    .id("gallery-message")
-                    .px(px(10.))
-                    .py(px(6.))
-                    .rounded(px(8.))
-                    .bg(alpha(tw::AMBER_400, 0.1))
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::AMBER_300))
-                    .child(m)
-                    .test_support(),
+                crate::widgets::profile_message(
+                    div()
+                        .id("gallery-message")
+                        .px(px(10.))
+                        .py(px(6.))
+                        .rounded(px(8.))
+                        .bg(alpha(tw::AMBER_400, 0.1))
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::AMBER_300)),
+                    m,
+                    cx,
+                )
+                .test_support(),
             )
         })
         .child(row)

@@ -134,6 +134,7 @@ fn search_box(view: &SettingsView, cx: &mut Cx) -> impl IntoElement + use<> {
                 .tip("설정 검색 (Ctrl+F)")
                 .flex()
                 .items_center()
+                .gap(px(8.))
                 .pl(px(12.))
                 .rounded(px(12.))
                 .border_1()
@@ -323,23 +324,30 @@ fn footer(cx: &mut Cx) -> impl IntoElement + use<> {
 }
 
 pub fn sidebar(view: &SettingsView, window: &Window, cx: &mut Cx) -> impl IntoElement + use<> {
-    let mut items = div().flex_none().flex().flex_col();
-    for group in GROUPS {
-        items = items.child(group_row(view, group, cx));
-        if std::ptr::eq(view.place.0, group) && group.pages.len() > 1 {
-            items = items.child(page_rows(view, group, cx));
-        }
-    }
+    // 묶음마다 자식 하나로 둔다: [`SettingsView::select_page`]가 묶음 순번으로 스크롤한다.
+    let items: Vec<_> = GROUPS
+        .iter()
+        .map(|group| {
+            let open = std::ptr::eq(view.place.0, group) && group.pages.len() > 1;
+            div()
+                .flex_none()
+                .flex()
+                .flex_col()
+                .child(group_row(view, group, cx))
+                .when(open, |d| d.child(page_rows(view, group, cx)))
+        })
+        .collect();
     let list = div()
         .id("settings-nav")
         .flex_1()
         .min_h_0()
         .overflow_y_scroll()
-        .scrollbar_y(Tone::PANEL)
+        .track_scroll(&view.nav_scroll)
+        .scrollbar_for(&view.nav_scroll, Tone::PANEL)
         .py(px(10.))
         .flex()
         .flex_col()
-        .child(items)
+        .children(items)
         // TWeak 추가: 메뉴 아래 빈 곳도 창을 끈다 (메뉴 줄과 겹치지 않는 남은 높이).
         .child(
             div()

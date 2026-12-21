@@ -20,7 +20,7 @@ const ACCENT: u32 = tw::EMERALD_400;
 fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowHeader {
     let count = view.settings.keywords.len();
     let badge = if count == 0 {
-        "키워드 미등록".to_string()
+        "키워드 없음".to_string()
     } else {
         format!("키워드 {count}")
     };
@@ -330,16 +330,19 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
         .child(guide(view, cx))
         .when_some(view.message.clone(), |d, m| {
             d.child(
-                div()
-                    .id("trade-message")
-                    .px(px(10.))
-                    .py(px(6.))
-                    .rounded(px(8.))
-                    .bg(alpha(tw::AMBER_400, 0.1))
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::AMBER_300))
-                    .child(m)
-                    .test_support(),
+                crate::widgets::profile_message(
+                    div()
+                        .id("trade-message")
+                        .px(px(10.))
+                        .py(px(6.))
+                        .rounded(px(8.))
+                        .bg(alpha(tw::AMBER_400, 0.1))
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::AMBER_300)),
+                    m,
+                    cx,
+                )
+                .test_support(),
             )
         })
         .child(

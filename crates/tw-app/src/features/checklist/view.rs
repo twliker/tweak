@@ -469,6 +469,36 @@ pub fn render(
                 .child(format!("숙제를 불러오지 못했습니다: {e}")),
         );
     }
+    // 프로필을 고르기 전이면 볼 숙제가 없다. 빈 창 대신 무엇을 할지 알린다.
+    if view.source.is_some() && view.profile.is_none() && view.load_error.is_none() {
+        body = body.child(
+            div()
+                .id("need-profile")
+                .flex_1()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .gap(px(12.))
+                .p(px(24.))
+                .text_center()
+                .child(icon("users", 32., tw::SLATE_500))
+                .child(
+                    div()
+                        .text_size(px(14.))
+                        .font_weight(FontWeight::BOLD)
+                        .child("숙제를 볼 프로필을 선택해 주세요"),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::SLATE_400))
+                        .child("숙제 체크는 프로필마다 따로 기록합니다."),
+                )
+                .child(crate::widgets::choose_profile_button())
+                .test_support(),
+        );
+    }
     let query = view.query_text(cx);
     for section in model::sections(&view.items, &query, view.edit_mode) {
         body = section_rows(body, view, &section, query.trim().is_empty(), cx);

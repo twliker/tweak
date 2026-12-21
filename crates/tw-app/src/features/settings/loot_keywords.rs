@@ -15,7 +15,7 @@ use super::section_label;
 use crate::assets::asset_file;
 use crate::loot_items;
 use crate::theme::{alpha, tw};
-use crate::widgets::{FocusLookExt as _, button, icon, note};
+use crate::widgets::{FocusLookExt as _, button, icon};
 
 pub struct LootKeywordsEditor {
     value: ProfileValue,
@@ -259,7 +259,7 @@ impl Render for LootKeywordsEditor {
                 }),
         );
         if let Some(reason) = unavailable {
-            return body.child(note(reason));
+            return body.child(self.value.notice(reason));
         }
         let search = self.search.read(cx).value().to_string();
         let cols = rules::columns(

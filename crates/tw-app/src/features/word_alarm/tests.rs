@@ -425,3 +425,22 @@ fn chat_log_warning_and_guide(cx: &mut TestAppContext) {
     assert!(!has(cx, h, "chatlog-warning"));
     let _ = &s.memory;
 }
+
+/// 창을 연 채 프로필을 바꾸면 그 프로필의 설정을 보인다 (이전 프로필에 저장하지 않는다).
+#[gpui_kit::test]
+fn follows_the_active_profile(cx: &mut TestAppContext) {
+    let s = setup(cx, true);
+    let (_h, view) = open(cx);
+    s.profiles.profile.borrow_mut().as_mut().unwrap().id = "p2".into();
+    cx.update(|cx| {
+        recording::RecordingModel::global(cx).update(cx, |m, cx| {
+            m.active = Some("p2".into());
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |v, _| v.profile.clone()),
+        Some("p2".into())
+    );
+}

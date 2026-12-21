@@ -95,12 +95,15 @@ fn editor(view: &PinnedNoteView, cx: &mut Cx) -> impl IntoElement + use<> {
                 ),
         )
         .children(profile.map(|t| {
-            div()
-                .id("profile")
-                .text_size(px(12.))
-                .text_color(rgb(tw::AMBER_300))
-                .child(t)
-                .test_support()
+            crate::widgets::profile_message(
+                div()
+                    .id("profile")
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::AMBER_300)),
+                t,
+                cx,
+            )
+            .test_support()
         }))
         // `.memo-field`: 두 줄(최소 68px) 입력 칸
         .child(

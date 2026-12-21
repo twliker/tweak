@@ -1090,7 +1090,7 @@ fn empty_state() -> impl IntoElement + use<> {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_600))
-                .child("SELECT AN ITEM TO VIEW DETAILS"),
+                .child("왼쪽 목록에서 장비를 고르면 자세한 정보를 보여 드립니다."),
         )
         .test_support()
 }

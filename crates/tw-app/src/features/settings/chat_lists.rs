@@ -227,7 +227,7 @@ fn toggle(list: &mut Vec<String>, key: &str) {
 }
 
 /// 칩 모양 체크 (기존 `bg-black/40 px-2.5 py-1 rounded-lg border-white/5` 안 체크박스)
-fn check(id: SharedString, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
+pub(super) fn check(id: SharedString, label: impl Into<SharedString>, on: bool) -> Stateful<Div> {
     div()
         .id(id)
         .flex()

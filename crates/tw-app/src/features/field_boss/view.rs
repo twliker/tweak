@@ -114,6 +114,7 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                 .child(
                     div()
                         .id("boss-policy-link")
+                        .min_w_0()
                         .flex()
                         .items_center()
                         .gap(px(6.))
@@ -129,7 +130,7 @@ fn global(view: &FieldBossView, cx: &mut Cx) -> Stateful<Div> {
                             .build(window, cx)
                         })
                         .child(icon("external-link", 14., tw::SLATE_400))
-                        .child("게임 종료 중 알림은 공통 설정에서 관리")
+                        .child(div().min_w_0().truncate().child("게임 종료 중 알림 설정"))
                         .key_click()
                         .on_click(cx.listener(|_, _, _, cx| {
                             crate::features::settings::open_section(
@@ -592,16 +593,19 @@ pub fn render(
                 .gap(px(20.))
                 .when_some(message, |d, m| {
                     d.child(
-                        div()
-                            .id("boss-message")
-                            .px(px(12.))
-                            .py(px(8.))
-                            .rounded(px(10.))
-                            .bg(alpha(tw::AMBER_400, 0.1))
-                            .text_size(px(12.))
-                            .text_color(rgb(tw::AMBER_300))
-                            .child(m)
-                            .test_support(),
+                        crate::widgets::profile_message(
+                            div()
+                                .id("boss-message")
+                                .px(px(12.))
+                                .py(px(8.))
+                                .rounded(px(10.))
+                                .bg(alpha(tw::AMBER_400, 0.1))
+                                .text_size(px(12.))
+                                .text_color(rgb(tw::AMBER_300)),
+                            m,
+                            cx,
+                        )
+                        .test_support(),
                     )
                 })
                 .child(crate::highlight::paint(global(view, cx), lit, tw::RED_500))

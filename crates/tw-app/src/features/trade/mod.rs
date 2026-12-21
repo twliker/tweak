@@ -1,7 +1,7 @@
 //! 거래 게시판 모니터 창 (기존 `trade.html`·`monitor-preferences`, 규칙은 [`tw_core::trade`], 감시는 [`crate::trade_board`]).
 //!
 //! 기능 계약
-//! - 머리: 키워드 표시(`키워드 미등록`/`키워드 N`), 서버 이름(누르면 설정 칸), 설정 열기, 알림 켜기·끄기, 외치기 히스토리 열기, 새로고침, 닫기, 연결 상태.
+//! - 머리: 키워드 표시(`키워드 없음`/`키워드 N`), 서버 이름(누르면 설정 칸), 설정 열기, 알림 켜기·끄기, 외치기 히스토리 열기, 새로고침, 닫기, 연결 상태.
 //! - 안내 띠: 키워드가 없으면 "키워드를 등록해야 모니터링이 시작됩니다"와 "설정 열기", 있으면 "N개의 키워드를 감시 중입니다"·키워드 목록과 "설정 변경".
 //! - 설정 대화상자([`super::monitor_prefs`]): 서버(하이아칸·네냐플) 고르기와 키워드 더하기(Enter·추가)·빼기(칩).
 //!   저장하면 연 뒤 더하고 뺀 것만 프로필 공통 설정에 적용하고, 서버를 바꿨으면 목록·기준을 비우고 새 서버 목록을 받는다.
@@ -24,6 +24,7 @@ use tw_core::trade::{KEYWORDS_KEY, NOTIFY_KEY, SERVER_KEY, TradeSettings};
 use crate::feature::{Feature, FeatureId};
 use crate::settings_source::{self, SettingsSource};
 use crate::trade_board::{self, TradeBoard};
+use crate::widgets::NO_PROFILE;
 
 pub const ID: FeatureId = FeatureId("trade");
 
@@ -145,11 +146,13 @@ impl TradeView {
             Some(Ok(Some(p))) => {
                 self.settings = TradeSettings::from_values(&p.values);
                 self.profile = Some(p.id);
+                // 고르기 전의 안내는 지운다. 저장 실패 같은 다른 알림은 둔다.
+                self.message.take_if(|m| *m == NO_PROFILE);
             }
             Some(Err(e)) => self.message = Some(e.into()),
             _ => {
                 self.profile = None;
-                self.message = Some("프로필을 고른 뒤 알림 설정을 바꿀 수 있습니다.".into());
+                self.message = Some(NO_PROFILE.into());
             }
         }
     }
@@ -157,7 +160,7 @@ impl TradeView {
     fn save(&mut self, key: &str, value: Value, cx: &mut Context<Self>) -> bool {
         let result = match (self.source.clone(), self.profile.clone()) {
             (Some(source), Some(id)) => source.save(&id, key, Some(value), cx),
-            _ => Err("프로필을 고른 뒤 알림 설정을 바꿀 수 있습니다.".into()),
+            _ => Err(NO_PROFILE.into()),
         };
         let ok = result.is_ok();
         self.message = result.err().map(Into::into);

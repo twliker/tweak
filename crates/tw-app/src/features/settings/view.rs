@@ -367,7 +367,10 @@ fn profile_notice(view: &SettingsView) -> Option<impl IntoElement> {
             .text_size(px(12.))
             .text_color(rgb(color))
             .child(icon("user-round", 14., color))
-            .child(text)
+            .child(div().flex_1().min_w_0().child(text))
+            .when(matches!(view.profile, Ok(None)), |d| {
+                d.child(crate::widgets::choose_profile_button())
+            })
             .test_support(),
     )
 }
@@ -397,6 +400,8 @@ fn shortcuts(cx: &mut Cx) -> Div {
                 .on_click(cx.listener(move |this, _, _, cx| this.jump(jump, cx)))
                 .child(
                     div()
+                        .flex_1()
+                        .min_w_0()
                         .flex()
                         .flex_col()
                         .gap(px(3.))
@@ -1620,8 +1625,7 @@ fn hotkeys(view: &SettingsView, page: HotkeyPage, cx: &mut Cx) -> Div {
                 .font_weight(FontWeight::BOLD)
                 .italic()
                 .text_color(rgb(tw::SLATE_500))
-                .child("* 위 단축키 입력칸을 클릭한 후, 원하는 키 조합(예: Ctrl+Shift+T)을 직접 누르세요.")
-                .child("* 'CommandOrControl'은 윈도우에서는 Ctrl, 맥에서는 Command 키를 의미합니다."),
+                .child("* 위 단축키 입력칸을 클릭한 후, 원하는 키 조합(예: Ctrl+Shift+T)을 직접 누르세요."),
         );
     let mut c = div()
         .flex()
@@ -1659,7 +1663,8 @@ fn import_old(cx: &mut Cx) -> Div {
         Some(ConfigSource::Recovered { kept_as: None }) => {
             "이 PC 설정 파일을 읽지 못해 기본값으로 시작했습니다.".to_string()
         }
-        _ => "이 PC 설정은 TWeak에 저장되어 있습니다.".to_string(),
+        // 알릴 것이 없으면 줄을 두지 않는다.
+        _ => String::new(),
     };
     // 바로 위 "과거 채팅 로그 데이터 동기화" 카드와 같은 짜임: 왼쪽 그림 제목·설명, 오른쪽 단추
     card()
@@ -1700,16 +1705,18 @@ fn import_old(cx: &mut Cx) -> Div {
                 ),
         )
         // 이 PC 설정을 어디서 시작했는지 (`.ui-inset`)
-        .child(
-            crate::widgets::ui::inset()
-                .id("config-source")
-                .flex_row()
-                .items_center()
-                .gap(px(10.))
-                .child(icon("info", 16., tw::SLATE_400))
-                .child(crate::widgets::ui::description(source))
-                .test_support(),
-        )
+        .when(!source.is_empty(), |d| {
+            d.child(
+                crate::widgets::ui::inset()
+                    .id("config-source")
+                    .flex_row()
+                    .items_center()
+                    .gap(px(10.))
+                    .child(icon("info", 16., tw::SLATE_400))
+                    .child(crate::widgets::ui::description(source))
+                    .test_support(),
+            )
+        })
 }
 
 fn profiles(cx: &mut Cx) -> Div {

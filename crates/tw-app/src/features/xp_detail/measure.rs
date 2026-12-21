@@ -348,11 +348,15 @@ pub fn sections(view: &XpDetailView, cx: &mut Cx) -> Vec<AnyElement> {
     let mut out = Vec::new();
     if blocked {
         out.push(
-            div()
-                .text_size(px(12.))
-                .text_color(rgb(tw::RED_400))
-                .child(BLOCKED_TITLE)
-                .into_any_element(),
+            crate::widgets::profile_message(
+                div()
+                    .id("xp-blocked")
+                    .text_size(px(12.))
+                    .text_color(rgb(tw::RED_400)),
+                BLOCKED_TITLE,
+                cx,
+            )
+            .into_any_element(),
         );
     }
     out.extend([

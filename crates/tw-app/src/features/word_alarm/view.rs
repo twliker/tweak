@@ -663,16 +663,19 @@ pub fn render(
         .child(guide())
         .when_some(view.message.clone(), |d, m| {
             d.child(
-                div()
-                    .id("word-message")
-                    .px(px(12.))
-                    .py(px(8.))
-                    .rounded(px(10.))
-                    .bg(alpha(tw::AMBER_400, 0.1))
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::AMBER_300))
-                    .child(m)
-                    .test_support(),
+                crate::widgets::profile_message(
+                    div()
+                        .id("word-message")
+                        .px(px(12.))
+                        .py(px(8.))
+                        .rounded(px(10.))
+                        .bg(alpha(tw::AMBER_400, 0.1))
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::AMBER_300)),
+                    m,
+                    cx,
+                )
+                .test_support(),
             )
         })
         .child(toggles(view, cx))

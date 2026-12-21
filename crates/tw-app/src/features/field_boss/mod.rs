@@ -31,6 +31,7 @@ use crate::feature::{Feature, FeatureId};
 use crate::features::word_alarm::{SoundItem, sound_list};
 use crate::recording::RecordingModel;
 use crate::settings_source::{self, SettingsSource};
+use crate::widgets::NO_PROFILE;
 
 pub const ID: FeatureId = FeatureId("boss-settings");
 /// 처치 기록 소리 (기존 계산기 음량 기본값)
@@ -158,7 +159,7 @@ impl FieldBossView {
                 .step(5.)
                 .default_value(volume as f32)
         });
-        let subscriptions = vec![
+        let mut subscriptions = vec![
             // 끄는 동안은 숫자만 바꾸고, 놓을 때 기기 설정에 저장한다.
             cx.subscribe(&volume_slider, |this, _, e: &SliderEvent, cx| match e {
                 SliderEvent::Change(SliderValue::Single(v)) => {
@@ -175,6 +176,12 @@ impl FieldBossView {
             }),
             crate::profile_applied::watch(window, cx, |this, _, _, cx| this.load(cx)),
         ];
+        // 연 채로 프로필을 바꾸면 그 프로필의 설정을 보인다 (이전 프로필에 저장하지 않는다).
+        subscriptions.extend(crate::profile_applied::watch_switch(
+            cx,
+            |v: &Self| v.profile.clone(),
+            Self::load,
+        ));
         let focus = cx.focus_handle();
         focus.focus(window, cx);
         let mut view = Self {
@@ -213,11 +220,13 @@ impl FieldBossView {
                     .cloned()
                     .unwrap_or_default();
                 self.profile = Some(p.id);
+                // 고르기 전의 안내는 지운다. 저장 실패 같은 다른 알림은 둔다.
+                self.message.take_if(|m| *m == NO_PROFILE);
             }
             Some(Err(e)) => self.message = Some(e.into()),
             _ => {
                 self.profile = None;
-                self.message = Some("프로필을 고른 뒤 바꿀 수 있습니다.".into());
+                self.message = Some(NO_PROFILE.into());
             }
         }
         self.reload_kills(cx);
@@ -227,7 +236,7 @@ impl FieldBossView {
     fn save(&mut self, key: &str, value: Value, cx: &mut Context<Self>) {
         let result = match (self.source.clone(), self.profile.clone()) {
             (Some(source), Some(id)) => source.save(&id, key, Some(value), cx),
-            _ => Err("프로필을 고른 뒤 바꿀 수 있습니다.".into()),
+            _ => Err(NO_PROFILE.into()),
         };
         self.message = result.err().map(Into::into);
         self.load(cx);

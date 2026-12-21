@@ -16,9 +16,7 @@ use crate::device_settings::DeviceSettings;
 use crate::feature::FeatureId;
 use crate::settings_source::{self, ProfileSettings};
 use crate::theme::{alpha, tw};
-use crate::widgets::{NumberBox, RangeBar, colored_switch, icon};
-
-const NO_PROFILE: &str = "프로필을 고른 뒤 바꿀 수 있습니다.";
+use crate::widgets::{NO_PROFILE, NumberBox, RangeBar, colored_switch, icon};
 
 pub struct FeatureFields {
     profile: Result<Option<ProfileSettings>, String>,

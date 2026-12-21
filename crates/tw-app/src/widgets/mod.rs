@@ -374,6 +374,44 @@ pub fn active_profile_label(cx: &App) -> Option<(String, &'static str)> {
     Some((name, crate::recording::server_name(row.server)))
 }
 
+/// 프로필을 골라야 바꿀 수 있다는 안내 (프로필 설정을 다루는 창 공통)
+pub const NO_PROFILE: &str = "프로필을 고른 뒤 바꿀 수 있습니다.";
+
+/// 프로필 창을 여는 "프로필 선택" 단추 (기존 시간 측정 창의 단추와 같다)
+pub fn choose_profile_button() -> impl IntoElement {
+    ui_button("choose-profile", "프로필 선택")
+        .flex_none()
+        .min_h(px(28.))
+        .px(px(10.))
+        .py(px(4.))
+        .rounded(px(8.))
+        .text_size(px(12.))
+        .key_click()
+        .on_click(|_, _, cx| {
+            let _ = crate::window_registry::WindowRegistry::open(crate::features::profiles::ID, cx);
+        })
+        .test_support()
+}
+
+/// 안내 상자에 글을 넣는다. 고른 프로필이 없으면 바로 고를 수 있게 단추를 함께 둔다.
+pub fn profile_message(
+    notice: Stateful<Div>,
+    text: impl Into<SharedString>,
+    cx: &App,
+) -> Stateful<Div> {
+    let text = text.into();
+    if active_profile_label(cx).is_some() {
+        return notice.child(text);
+    }
+    notice
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(12.))
+        .child(div().flex_1().min_w_0().child(text))
+        .child(choose_profile_button())
+}
+
 pub fn profile_context(
     cx: &App,
     tool: Option<u32>,

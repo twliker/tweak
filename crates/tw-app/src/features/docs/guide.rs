@@ -883,11 +883,6 @@ fn setup_tab() -> Div {
         .child(shortcut_button("go-chatlog", "채팅 로그 설정 바로 가기", |cx| {
             settings::open_section(settings::LOG_FOLDER_SECTION, "chatlog", cx)
         }))
-        .child(screenshot(
-            "guide_setup.png",
-            170.,
-            "설정 화면의 경로 지정 가이드 스크린샷 영역",
-        ))
 }
 
 /// HUD 탭의 한 줄 (`.feature-bullet`)
@@ -963,7 +958,7 @@ fn hud_tab(cx: &mut Cx) -> Div {
                         13.5,
                         vec![
                             div().child("환경설정의"),
-                            strong("[게임 오버레이]"),
+                            strong("[HUD → HUD 위치]"),
                             div().child("에서 마우스 드래그로 원하는 위치에 자유롭게 배치할 수 있습니다."),
                         ],
                     )
@@ -1183,8 +1178,8 @@ fn sound_tab() -> Div {
                     ": 보스 알림, 단어 알림 설정 창 하단 드롭다운에서 원하는 사운드(예: orb.mp3 등)를 선택하고 테스트 재생할 수 있습니다.",
                 ))
                 .child(tip(
-                    "마스터 볼륨 조절",
-                    ": 환경설정 ➡️ [소리 및 알림음 설정]에서 전체 알림 볼륨을 조절할 수 있습니다.",
+                    "기능별 음량 조절",
+                    ": 환경설정 ➡️ [소리 → 기능별 음량]에서 조절하고, 모든 소리는 [알림 → 공통 정책]에서 한 번에 끌 수 있습니다.",
                 )),
         )
 }

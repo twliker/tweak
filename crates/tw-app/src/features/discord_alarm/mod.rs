@@ -22,6 +22,7 @@ use tw_core::discord::{self, ENABLED_KEY, LEGACY_KEYWORDS_KEY, RULES_KEY, Rule, 
 use crate::device_settings::DeviceSettings;
 use crate::feature::{Feature, FeatureId};
 use crate::settings_source::{self, SettingsSource};
+use crate::widgets::NO_PROFILE;
 
 pub const ID: FeatureId = FeatureId("discord-alarm");
 
@@ -135,14 +136,13 @@ impl DiscordAlarmView {
             Some(Ok(Some(p))) => {
                 self.rules = discord::rules_from(&p.values);
                 self.profile = Some(p.id);
+                // 고르기 전의 안내는 지운다. 저장 실패 같은 다른 알림은 둔다.
+                self.message.take_if(|m| m.0 == NO_PROFILE);
             }
             Some(Err(e)) => self.message = Some((e.into(), true)),
             _ => {
                 self.profile = None;
-                self.message = Some((
-                    "프로필을 고른 뒤 감지 조건을 바꿀 수 있습니다.".into(),
-                    true,
-                ));
+                self.message = Some((NO_PROFILE.into(), true));
             }
         }
     }
@@ -153,7 +153,7 @@ impl DiscordAlarmView {
             (Some(source), Some(id)) => source
                 .save(&id, RULES_KEY, Some(value), cx)
                 .and_then(|_| source.save(&id, LEGACY_KEYWORDS_KEY, Some(keywords), cx)),
-            _ => Err("프로필을 고른 뒤 감지 조건을 바꿀 수 있습니다.".into()),
+            _ => Err(NO_PROFILE.into()),
         };
         let ok = result.is_ok();
         self.message = result.err().map(|e| (e.into(), true));

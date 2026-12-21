@@ -259,7 +259,7 @@ impl ShareEditor {
     fn review_box(&self, c: &Candidate, cx: &mut Cx) -> AnyElement {
         let choices = c.share.groups.iter().map(|g| {
             let g = *g;
-            button(
+            super::chat_lists::check(
                 SharedString::from(format!("share-import-{}", g.key())),
                 g.label(),
                 c.chosen.contains(&g),
@@ -355,7 +355,7 @@ impl ShareEditor {
 impl Render for ShareEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Cx) -> impl IntoElement {
         let groups = ShareGroup::ALL.map(|g| {
-            button(
+            super::chat_lists::check(
                 SharedString::from(format!("share-export-{}", g.key())),
                 g.label(),
                 self.export_groups.contains(&g),

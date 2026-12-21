@@ -792,18 +792,21 @@ pub fn render(
         ))
         .when_some(message, |d, m| {
             d.child(
-                div()
-                    .id("alert-message")
-                    .mx(px(16.))
-                    .mt(px(10.))
-                    .px(px(12.))
-                    .py(px(8.))
-                    .rounded(px(10.))
-                    .bg(alpha(tw::AMBER_400, 0.1))
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::AMBER_300))
-                    .child(m)
-                    .test_support(),
+                crate::widgets::profile_message(
+                    div()
+                        .id("alert-message")
+                        .mx(px(16.))
+                        .mt(px(10.))
+                        .px(px(12.))
+                        .py(px(8.))
+                        .rounded(px(10.))
+                        .bg(alpha(tw::AMBER_400, 0.1))
+                        .text_size(px(12.))
+                        .text_color(rgb(tw::AMBER_300)),
+                    m,
+                    cx,
+                )
+                .test_support(),
             )
         })
         .children(form)

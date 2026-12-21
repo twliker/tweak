@@ -178,6 +178,8 @@ pub struct SettingsView {
     focus: FocusHandle,
     /// 보고 있는 묶음과 쪽
     pub place: Place,
+    /// 왼쪽 메뉴의 스크롤
+    pub nav_scroll: ScrollHandle,
     pub capturing: Option<HotkeyAction>,
     /// 상태 문구 (문구, 오류인가)
     pub message: Option<(SharedString, bool)>,
@@ -527,6 +529,7 @@ impl SettingsView {
         let mut view = Self {
             focus: cx.focus_handle(),
             place: pages::first(),
+            nav_scroll: ScrollHandle::new(),
             capturing: None,
             message: None,
             supply_saved: None,
@@ -688,6 +691,10 @@ impl SettingsView {
         }
         self.place = place;
         self.message = None;
+        // 다른 창이나 검색에서 바로 온 쪽도 왼쪽 메뉴에서 어디인지 보이게 한다.
+        if let Some(at) = pages::GROUPS.iter().position(|g| g.id == place.0.id) {
+            self.nav_scroll.scroll_to_item(at);
+        }
         self.scroll.set_offset(point(px(0.), px(0.)));
         for block in place.1.blocks {
             match block {
@@ -725,7 +732,7 @@ impl SettingsView {
                     self.current_profile().map(|p| p.id.clone()),
                 ) {
                     (Some(source), Some(id)) => source.save(&id, field.key, value, cx),
-                    _ => Err("프로필을 고른 뒤 바꿀 수 있습니다.".into()),
+                    _ => Err(crate::widgets::NO_PROFILE.into()),
                 }
             }
         };

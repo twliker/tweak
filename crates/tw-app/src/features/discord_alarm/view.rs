@@ -365,16 +365,19 @@ pub fn render(
                 tw::EMERALD_400
             };
             d.child(
-                div()
-                    .id("discord-message")
-                    .px(px(12.))
-                    .py(px(8.))
-                    .rounded(px(10.))
-                    .bg(alpha(color, 0.1))
-                    .text_size(px(12.))
-                    .text_color(rgb(color))
-                    .child(m)
-                    .test_support(),
+                crate::widgets::profile_message(
+                    div()
+                        .id("discord-message")
+                        .px(px(12.))
+                        .py(px(8.))
+                        .rounded(px(10.))
+                        .bg(alpha(color, 0.1))
+                        .text_size(px(12.))
+                        .text_color(rgb(color)),
+                    m,
+                    cx,
+                )
+                .test_support(),
             )
         })
         .child(toggle(view, cx))

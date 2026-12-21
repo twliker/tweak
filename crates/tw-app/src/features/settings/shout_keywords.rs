@@ -93,7 +93,7 @@ impl Render for ShoutKeywordsEditor {
                 super::SHOUT_SECTION,
             ));
         if let Some(reason) = self.value.unavailable() {
-            return body.child(note(reason));
+            return body.child(self.value.notice(reason));
         }
         let list = self.keywords();
         let tags: Vec<_> = list
