@@ -3,7 +3,7 @@
 테일즈위버를 하면서 쓰는 비공식 Windows 도우미입니다. 게임이 남기는 채팅 로그를 읽어 경험치, 버프, 숙제, 모험 일지를 정리해 게임 위에 보여 줍니다.
 TW-Overlay를 Rust와 GPUI로 새로 만든 앱입니다.
 
-- 내려받기: [최신 버전](https://github.com/twliker/tweak/releases/latest)
+- 내려받기: [최신 버전](https://github.com/twliker/tweak/releases/latest) 또는 [Microsoft Store](https://apps.microsoft.com/detail/9NMJLL75HPLQ)
 - 사용 가이드: https://twliker.dev/tweak/guide/
 - 버그 제보와 의견: [문의 양식](https://forms.gle/n5u4shgfF6unQR8N6) 또는 이 저장소의 Issues
 
@@ -28,6 +28,7 @@ crates/
   tw-store/  tw-core 저장소 포트의 파일 구현 (settings.json, 원자적 쓰기, 백업)
   tw-import/ TW-Overlay 데이터 가져오기
   tw-sync/   Google Drive 동기화
+  tw-startup/ Microsoft Store 패키지가 Windows 시작 때 쓰는 도우미
   tw-app/    GPUI 앱
     main.rs            조립(composition root). 구체 구현을 고르는 유일한 곳
     platform.rs        플랫폼 pump: Win32 이벤트 → 게임 상태·z-order·명령, 단축키 등록 동기화

@@ -5,7 +5,8 @@ TWeak을 먼저 게시하고 TW-Overlay 3.4.3을 나중에 게시한다. 3.4.3�
 
 ## 정할 것
 
-- [ ] 출시일
+- [ ] 출시일. Store 심사가 끝난 뒤에 정한다
+- [x] GitHub와 Microsoft Store에 같은 날 낸다(2026-12-22 결정). 심사를 먼저 받고 수동으로 게시한다
 - [x] 코드 서명 없이 출시한다(2026-12-22 결정). SmartScreen 경고와 권한 확인 창의 "알 수 없는 게시자"가 보이며, 빠른 시작에 안내가 있다
 
 소스는 공개한다(2026-12-22 결정). 이 저장소를 그대로 `twliker/tweak`에 올린다. 공개로 만들어져 있고 비어 있다.
@@ -37,10 +38,21 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -Release
 - [ ] 새로 설치, TW-Overlay 데이터 가져오기, 자동 실행, 제거
 - [ ] Windows Defender로 설치 파일 검사
 
-## 4. 게시
+## 4. Microsoft Store 심사
+
+`-Release`는 `dist\TWeak-1.0.0.msix`도 만든다. 붙여 넣을 글과 스크린샷은 `tools/store/listing`에 있다.
+
+- [ ] `twliker.dev/tweak/privacy/`가 열려야 심사를 받을 수 있다. 다운로드 링크는 아직 없으므로 `site/public`에서 개인정보처리방침 쪽과 거기에 쓰는 그림·CSS만 먼저 올린다
+- [ ] 비공개 배포(package flight 또는 비공개 대상)로 먼저 받아 확인한다: 설치, 권한 확인 창, 켜기, TW-Overlay 데이터 가져오기, 자동 실행 켜고 끄기와 다시 로그인, 백업 복구 뒤 다시 켜지기, 제거
+- [ ] TWeak을 Store로 설치하면 TW-Overlay 3.4.3이 알아보고 Google 동기화를 멈추는지 확인
+- [ ] 제출. 게시 시기는 "수동으로 게시"
+- [ ] 심사 통과. 심사 뒤 실행 파일을 고치면 다시 제출해야 한다
+
+## 5. 게시
 
 - [ ] 이 저장소의 `main`을 `twliker/tweak`에 올린다 (`main`만. 빈 저장소에는 릴리즈를 만들 수 없다)
 - [ ] 릴리즈 `v1.0.0`을 초안으로 만들고 `TWeak-Setup-1.0.0.exe`와 `release-note/v1.0.0.md`를 넣어 확인한 뒤 게시한다
+- [ ] Partner Center에서 TWeak을 게시하고, Store 페이지가 열리는지 확인
 - [ ] `site/public` 내용만 `gh-pages` 브랜치에 올리고 Pages를 켠다 → `twliker.dev/tweak/`
 - [ ] `twliker.github.io`의 `main`을 올린다 → `twliker.dev/`
 - [ ] 다운로드 버튼, 개인정보처리방침, `twliker.github.io/tweak/privacy/`에서 새 주소로 넘어가는지 확인
@@ -50,7 +62,7 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -Release
 
 자동 업데이트는 1.0.0이 첫 버전이라 다음 버전(1.0.1)을 낼 때 처음 확인할 수 있다. 1.0.1을 게시하기 전에 시험용 저장소로 먼저 확인한다.
 
-## 5. 3개월 뒤
+## 6. 3개월 뒤
 
 - [ ] TW-Overlay의 Store 등록을 내리거나 안내 주소를 TWeak 사이트로 바꾼다
 - [ ] `tw-overlay` 저장소를 비공개로 바꾼다 (`tw-overlay-data`는 TWeak이 에타 랭킹을 읽으므로 공개로 둔다)
