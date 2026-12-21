@@ -82,6 +82,9 @@ figure { margin: 0; } figcaption { margin-top: 14px; color: var(--soft); }
 .prose h3, .page h3 { font-size: 20px; margin: 1.6em 0 .5em; }
 .prose li, .page li { margin-bottom: .45em; } .prose ul, .prose ol, .page ul, .page ol { padding-left: 1.4em; }
 .prose figure, .page figure { margin: 28px 0; }
+.prose .warning { background: #fff0ec; border: 2px solid #c8371b; border-radius: 10px; padding: 20px 24px; margin: 1.2em 0 2em; }
+.prose .warning h2 { font-size: 23px; margin: 0 0 .5em; color: #a82a11; }
+.prose .warning > :last-child { margin-bottom: 0; }
 .prose .note, .page .note { background: #fff6d2; border-radius: 10px; padding: 16px 20px; }
 kbd { font: 600 .88em/1.5 var(--text); background: var(--haze); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 7px; }
 .table { overflow-x: auto; margin: 20px 0; } table { border-collapse: collapse; width: 100%; font-size: 16px; }

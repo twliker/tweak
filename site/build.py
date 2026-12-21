@@ -59,6 +59,14 @@ def markdown(source):
         line = lines[i].rstrip()
         if not line:
             i += 1
+        elif line.startswith(":::warning "):  # 눈에 띄는 안내 상자. ":::"로 닫는다
+            text, end = line.removeprefix(":::warning "), i + 1
+            while lines[end].strip() != ":::":
+                end += 1
+            heads.append((slug(text), text))
+            out.append(f'<section class="warning" aria-labelledby="{slug(text)}"><h2 id="{slug(text)}">{inline(text)}</h2>'
+                       + markdown("\n".join(lines[i + 1:end]))[0] + "</section>")
+            i = end + 1
         elif m := re.match(r"(#{1,4}) (.+)", line):
             level, text = len(m[1]), m[2]
             if level == 2:
@@ -141,7 +149,7 @@ def layout(title, description, body, path, extra_class=""):
 </main>
 <footer class="bottom">
   <p>TWeak은 넥슨과 관계없는 비공식 팬 제작 도구입니다. 테일즈위버의 저작권은 ㈜넥슨코리아에 있습니다.<br>
-  TWeak 사용에 따른 책임은 사용자 본인에게 있으며, 사용 중 발생한 어떠한 문제에 대해서도 제작자는 책임을 지지 않습니다. <a href="{up}guide/quickstart/#책임-안내">자세히</a></p>
+  TWeak 사용에 따른 책임은 사용자 본인에게 있으며, 사용 중 발생한 어떠한 문제에 대해서도 제작자는 책임을 지지 않습니다. <a href="{up}guide/quickstart/#사용하기-전에-꼭-읽어-주세요">자세히</a></p>
   <p><a href="https://twliker.dev/">twliker.dev</a> <a href="{up}privacy/">개인정보처리방침</a>
   <a href="https://forms.gle/n5u4shgfF6unQR8N6">버그 제보와 건의</a> <a href="https://github.com/twliker/tweak">GitHub</a></p>
 </footer>
@@ -178,7 +186,7 @@ def build():
             for group, docs in GUIDE)
         toc = "".join(f'<li><a href="#{s}">{html.escape(t)}</a></li>' for s, t in heads)
         nextdoc = f'<p class="next">다음: <a href="{{{{up}}}}guide/{order[n + 1][0]}/">{order[n + 1][1]}</a></p>' if n + 1 < len(order) else ""
-        first = re.search(r"<p>(.+?)</p>", body)
+        first = re.search(r"<p>(.+?)</p>", re.sub(r'(?s)<section class="warning".*?</section>', "", body))
         layout(f"{label} - TWeak 사용 가이드", re.sub(r"<[^>]+>", "", first[1])[:120] if first else label,
                f'<div class="guide"><details class="menu" open><summary>가이드 메뉴</summary><label class="find">가이드 검색<input type="search" id="find" autocomplete="off"></label><ul id="found" aria-live="polite" hidden></ul><nav aria-label="가이드">{menu}</nav></details>'
                f'<article class="prose">{body}{nextdoc}</article><aside><h2>이 페이지에서</h2><ul>{toc}</ul></aside></div>'
