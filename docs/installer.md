@@ -37,7 +37,11 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
   자동 업데이트는 관리자 권한인 TWeak이 설치 파일을 실행하므로 다시 묻지 않는다.
 - 설치 폴더: `TWeak.exe`, `assets\`(소리·그림·글꼴·자료), `Uninstall TWeak.exe`. `assets`는 설치할 때마다 통째로 바꾼다.
 - 바탕 화면·시작 메뉴 바로가기와 "앱 및 기능" 제거 항목(현재 사용자)을 만든다. 설치가 끝나면 TWeak을 켠다.
-- TWeak이 켜져 있으면 끄고 다시 시도하라고 묻는다.
+- TWeak이 켜져 있으면 "[확인]을 누르면 TWeak을 끄고 설치를 계속합니다"라고 묻고, 확인하면 끄고 이어서 설치한다(제거도 같다).
+  - 설치 프로그램은 일반 권한이라 관리자 권한인 TWeak을 강제로 끌 수 없다. TWeak이 만들어 둔 이벤트로 알리면 TWeak이 스스로 끝난다
+    (`tools/installer/close_app.nsh`, `crates/tw-win32/src/quit_signal.rs`). 같은 설치 폴더의 TWeak만 끈다.
+  - 저장하지 않은 입력이 있으면 트레이의 종료처럼 TWeak이 먼저 묻는다. 15초 안에 꺼지지 않으면 다시 시도할지 묻는다.
+  - 신호를 받지 못하는 0.0.4까지는 Windows 권한 확인을 받아 강제로 끈다.
 - 자동 업데이트는 받은 설치 파일을 `/S --updated`로 조용히 실행한다. 설치 파일은 꺼지는 TWeak을 30초까지 기다리고(넘으면 끈다),
   설치한 뒤 TWeak을 다시 켠다. 사용자가 지운 바탕 화면 바로가기는 다시 만들지 않는다.
 - `/S`만 주면 조용히 설치하고 켜지 않는다.
@@ -53,7 +57,9 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 - `/S /D=<시험 폴더>`: 5초에 설치, `assets` 590개와 실행 파일이 빌드와 같음, 바로가기 2개와 제거 항목(크기·조용한 제거 명령 포함)이 생김, TWeak을 켜지 않음.
 - TWeak을 켜 둔 채 `/S --updated`: 30초 기다린 뒤 끄고 설치, 설치 폴더의 TWeak을 다시 켬, 지운 바탕 화면 바로가기를 다시 만들지 않음, 종료 코드 0.
 - `Uninstall TWeak.exe /S`: 4초에 설치 폴더·바로가기·제거 항목·시작 때 실행 등록이 모두 지워짐, 데이터 폴더는 남음.
-- 직접 실행(창이 뜨는 설치)과 "켜져 있으면 다시 시도" 물음 창은 눈으로 확인하지 않았다.
+- 직접 실행(창이 뜨는 설치)은 눈으로 확인하지 않았다.
+- 켜져 있을 때의 물음 창(2026-12-22): `tools/installer/test_close_app.py`가 대역 프로그램으로 확인·취소·꺼지지 않음·꺼져 있음을 본다.
+  관리자 권한 TWeak을 일반 권한 설치 파일로 끄는 것과 0.0.4까지의 권한 확인 길은 실제 설치로 확인해야 한다.
 
 ## 아직 없는 것
 

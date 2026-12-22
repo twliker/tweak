@@ -305,12 +305,20 @@ fn watch_state(cx: &mut App) {
 fn light_check(platform: &mut Platform, cx: &mut App) -> bool {
     if cx
         .try_global::<Instance>()
-        .is_some_and(|i| i.0.take_signal())
+        .is_some_and(|i| i.lock.take_signal())
     {
         platform.show_requested = true;
     }
+    if cx
+        .try_global::<Instance>()
+        .and_then(|i| i.quit.as_ref())
+        .is_some_and(|q| q.take())
+    {
+        commands::quit_for_installer(cx);
+    }
     let dock = zorder_windows::dock_hovered(platform.zorder.native().as_ref(), cx);
     platform.show_requested
+        || cx.has_global::<QuitRequested>()
         || dock != platform.dock_interactive
         || tw_win32::cursor_over_own_window()
         || Tray::pending()
@@ -557,7 +565,7 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     if std::mem::take(&mut platform.show_requested)
         || cx
             .try_global::<Instance>()
-            .is_some_and(|i| i.0.take_signal())
+            .is_some_and(|i| i.lock.take_signal())
     {
         commands.push(Command::ShowApp);
     }
@@ -575,8 +583,11 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     }
 }
 
-/// 먼저 켠 앱의 표시. 두 번째 실행이 알리면 창을 보인다.
-pub struct Instance(pub tw_win32::InstanceLock);
+/// 먼저 켠 앱의 표시. 두 번째 실행이 알리면 창을 보이고, 설치 프로그램이 알리면 끝낸다.
+pub struct Instance {
+    pub lock: tw_win32::InstanceLock,
+    pub quit: Option<tw_win32::QuitSignal>,
+}
 
 impl Global for Instance {}
 

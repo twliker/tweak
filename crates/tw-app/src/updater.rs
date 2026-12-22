@@ -845,6 +845,13 @@ pub fn installing(cx: &App) -> bool {
     })
 }
 
+/// 다른 설치 프로그램이 설치하려고 TWeak을 끈다: 받아 둔 업데이트를 설치하지 않는다.
+pub fn forget_pending_install(cx: &mut App) {
+    if Updater::try_global(cx).is_some() {
+        with(cx, |u| u.pending_install = None);
+    }
+}
+
 /// TWeak을 끝낼 때: 받아 두고 설치하지 못한 업데이트가 있으면 설치를 시작한다.
 pub fn shutdown(cx: &mut App) {
     let Some(updater) = Updater::try_global(cx) else {
@@ -1556,6 +1563,14 @@ pub(crate) mod tests {
         wait(cx, update::INSTALL_DELAY_MS);
         assert!(matches!(state(cx), State::Error(ref e) if e.contains("끝낼 때 다시 시도")));
         assert!(!quit(cx));
+        // 직접 받은 설치 파일이 끄는 중이면 겹치지 않게 설치하지 않는다.
+        let before = c.host.launched.borrow().len();
+        let kept = cx.update(|cx| super::read(cx, |u| u.pending_install.clone()).flatten());
+        assert!(kept.is_some());
+        cx.update(super::forget_pending_install);
+        cx.update(shutdown);
+        assert_eq!(c.host.launched.borrow().len(), before);
+        cx.update(|cx| super::with(cx, |u| u.pending_install = kept));
         cx.update(shutdown);
         assert_eq!(c.host.launched.borrow().len(), 2);
     }

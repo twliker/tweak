@@ -159,7 +159,12 @@ fn main() {
             };
             // 오류·진단 줄을 데이터 폴더의 debug.log에 남긴다 (기존 `logger.ts`)
             debug_log::install(&data_dir());
-            cx.set_global(platform::Instance(instance));
+            cx.set_global(platform::Instance {
+                lock: instance,
+                quit: std::env::current_exe()
+                    .ok()
+                    .and_then(|exe| tw_win32::QuitSignal::listen(&exe)),
+            });
             let restore_notice = data_backup::startup(&data_dir(), recording::now_ms());
             if let Some((text, _)) = &restore_notice {
                 eprintln!("[복구] {text}");

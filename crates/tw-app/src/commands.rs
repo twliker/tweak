@@ -68,6 +68,19 @@ impl From<HotkeyAction> for Command {
 pub struct QuitRequested;
 impl Global for QuitRequested {}
 
+/// 설치 프로그램이 꺼 달라고 했다. 트레이의 종료처럼 저장하지 않은 입력이 있으면 먼저 묻는다.
+/// 받아 둔 업데이트는 끝낼 때 설치하지 않는다 (지금 켠 설치 프로그램과 겹친다).
+pub fn quit_for_installer(cx: &mut App) {
+    crate::exit_guard::request(
+        tw_core::exit_guard::Purpose::Quit,
+        |cx| {
+            crate::updater::forget_pending_install(cx);
+            cx.set_global(QuitRequested);
+        },
+        cx,
+    );
+}
+
 /// 이름이 바뀐 창의 기존 사용 통계 이름 (기존 IPC `toggle-overlay`·`toggle-xp-hud`… 에서 온 이름)
 fn legacy_event_key(id: &str) -> &str {
     match id {

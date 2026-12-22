@@ -5,7 +5,7 @@
 ; - 바탕 화면·시작 메뉴 바로가기, "앱 및 기능" 제거 항목을 만든다. 설치가 끝나면 TWeak을 켠다.
 ; - 자동 업데이트는 `설치파일 /S --updated`로 조용히 설치한 뒤 TWeak을 다시 켠다(updater.rs `launch_installer`).
 ;   업데이트 때는 사용자가 지운 바탕 화면 바로가기를 다시 만들지 않는다.
-; - TWeak이 켜져 있으면: 직접 설치는 끄고 다시 시도하라고 묻고, 조용한 설치는 30초까지 꺼지기를 기다린 뒤 끈다.
+; - TWeak이 켜져 있으면: 직접 설치는 [확인]을 받아 끄고(close_app.nsh), 조용한 설치는 30초까지 꺼지기를 기다린 뒤 끈다.
 ; - 제거해도 사용자 데이터(%APPDATA%\TWeak)는 남긴다(기존 앱도 남겼다). Windows 시작 때 실행 등록은 지운다.
 ;
 ; 빌드 때 넘기는 값: VERSION(1.2.3 또는 1.2.3-beta.1), VI_VERSION(숫자 네 자리 1.2.3.0), SRC_EXE, SRC_ASSETS, ICON, OUT_FILE
@@ -31,8 +31,7 @@ Unicode true
 !define UNINSTALLER "Uninstall TWeak.exe"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\TWeak"
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
-; 업데이트 때 켜져 있던 TWeak이 꺼지기를 기다리는 시간 (0.5초 단위)
-!define WAIT_TICKS 60
+!include close_app.nsh
 
 Name "${APP}"
 Caption "${APP} ${VERSION} 설치"
@@ -65,57 +64,8 @@ UninstPage instfiles
 
 Var Updated
 
-; TWeak.exe를 쓸 수 있을 때까지 (켜져 있으면 잠겨 있다). $0 = 1이면 쓸 수 있음.
-!macro TRY_UNLOCK
-  StrCpy $0 1
-  ${If} ${FileExists} "$INSTDIR\${EXE}"
-    ClearErrors
-    FileOpen $1 "$INSTDIR\${EXE}" a
-    ${If} ${Errors}
-      StrCpy $0 0
-    ${Else}
-      FileClose $1
-    ${EndIf}
-  ${EndIf}
-!macroend
-
-!macro CLOSE_APP UN
-Function ${UN}CloseApp
-  !insertmacro TRY_UNLOCK
-  ${If} $0 == 1
-    Return
-  ${EndIf}
-  ${If} ${Silent}
-    ; 자동 업데이트: TWeak이 스스로 꺼지는 중이다.
-    StrCpy $2 0
-    ${DoWhile} $2 < ${WAIT_TICKS}
-      Sleep 500
-      !insertmacro TRY_UNLOCK
-      ${If} $0 == 1
-        Return
-      ${EndIf}
-      IntOp $2 $2 + 1
-    ${Loop}
-    nsExec::Exec 'taskkill /F /IM "${EXE}"'
-    Pop $1
-    Sleep 1500
-    !insertmacro TRY_UNLOCK
-    ${If} $0 == 1
-      Return
-    ${EndIf}
-    SetErrorLevel 2
-    Abort
-  ${EndIf}
-  ${Do}
-    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "TWeak이 켜져 있습니다.$\r$\nTWeak을 끈 뒤 [다시 시도]를 눌러 주세요." IDRETRY retry
-    Abort
-    retry:
-    !insertmacro TRY_UNLOCK
-  ${LoopUntil} $0 == 1
-FunctionEnd
-!macroend
-!insertmacro CLOSE_APP ""
-!insertmacro CLOSE_APP "un."
+!insertmacro CLOSE_APP "" "설치"
+!insertmacro CLOSE_APP "un." "제거"
 
 Function .onInit
   StrCpy $Updated 0

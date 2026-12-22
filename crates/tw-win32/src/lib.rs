@@ -30,6 +30,7 @@ mod network;
 mod overlay;
 #[cfg(windows)]
 mod process;
+mod quit_signal;
 #[cfg(windows)]
 mod registry;
 #[cfg(windows)]
@@ -77,6 +78,7 @@ pub use network::{RegistryTcpSettings, is_elevated, run_elevated, split_args, st
 pub use overlay::OverlayWindow;
 #[cfg(windows)]
 pub use process::{is_packaged, running_process_names, wait_for_exit};
+pub use quit_signal::QuitSignal;
 #[cfg(windows)]
 pub use registry::{
     UninstallKey, delete_run_entry, documents_folder, run_entries, set_run_entry,
