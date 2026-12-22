@@ -387,11 +387,15 @@ impl ChatBoard {
         added
     }
 
-    /// 오늘 로그 전체에서 찾는다 (기존 `searchChatLogs`). 빈 검색어면 검색을 끝낸다.
+    /// 오늘 로그 전체에서 찾는다 (기존 `searchChatLogs`).
+    /// 빈 검색어면 검색 줄은 두고 결과만 지워 실시간으로 돌아간다. 결과가 없었으면 아무 일도 하지 않는다 (사용자 결정).
     pub fn search(&mut self, window: ChatWindow, query: &str, lines: &[String]) {
         let q = query.trim();
         if q.is_empty() {
-            self.close_search(window);
+            let view = &mut self.views[window.index()];
+            if view.search.take().is_some() {
+                view.restart();
+            }
             return;
         }
         let tab = self.current_tab(window);
@@ -804,6 +808,13 @@ mod tests {
         say(&mut b, "딴말");
         assert_eq!(messages(&b), ["매물 1", "매물 2"]);
         assert_eq!(b.views[0].search.as_ref().unwrap().found, 1);
+        // 빈 검색어: 결과만 지우고 검색 줄은 남는다. 다시 해도 보던 자리를 건드리지 않는다
+        b.search(ChatWindow::Main, "  ", &[]);
+        assert!(b.views[0].search.is_none() && b.views[0].search_open);
+        let generation = b.views[0].generation;
+        b.search(ChatWindow::Main, "", &[]);
+        assert!(b.views[0].search_open);
+        assert_eq!(b.views[0].generation, generation);
     }
 
     #[test]

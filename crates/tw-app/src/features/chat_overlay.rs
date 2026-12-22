@@ -300,7 +300,6 @@ impl ChatOverlayView {
 
     pub fn run_search(&mut self, query: &str, cx: &mut Context<Self>) {
         crate::chat_board::search(self.window, query, cx);
-        self.last_tail = None;
     }
 
     fn open_search(&mut self, win: &mut Window, cx: &mut Context<Self>) {
