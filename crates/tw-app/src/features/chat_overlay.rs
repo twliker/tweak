@@ -192,6 +192,15 @@ impl ChatOverlayView {
             cx.observe(&board, |this: &mut Self, _, cx| this.redraw_rows(cx)),
             cx.observe(&notes, |this: &mut Self, _, cx| this.redraw_rows(cx)),
             cx.observe(&game, |_, _, cx| cx.notify()),
+            cx.subscribe_in(
+                &board,
+                win,
+                |this, _, e: &crate::chat_board::SearchKey, win, cx| {
+                    if e.0 == this.window {
+                        this.search_key(win, cx);
+                    }
+                },
+            ),
             cx.subscribe_in(&search_input, win, |this, input, e: &InputEvent, _, cx| {
                 if let InputEvent::PressEnter { .. } = e {
                     let q = input.read(cx).value().to_string();
@@ -303,6 +312,14 @@ impl ChatOverlayView {
         self.search_input.update(cx, |s, cx| s.focus(win, cx));
         // 기존 `searchInput.select()`: 열려 있던 검색어를 골라 바로 덮어 쓰게 한다.
         win.dispatch_action(Box::new(gpui_kit::component::input::SelectAll), cx);
+    }
+
+    /// 게임이 앞에 있을 때 채팅 창 위에서 Ctrl+F를 눌렀다. 검색 줄이 이미 보여도 키보드를 가져온다.
+    fn search_key(&mut self, win: &mut Window, cx: &mut Context<Self>) {
+        self.open_search(win, cx);
+        if self.search_shown {
+            self.move_keyboard(KeyboardMove::Take, win, cx);
+        }
     }
 
     pub fn close_search(&mut self, win: &mut Window, cx: &mut Context<Self>) {
@@ -1737,6 +1754,31 @@ mod tests {
         // 창이 찼으므로 그려도 더 읽지 않는다
         older(cx);
         assert_eq!(rows(cx).len(), 152);
+        // 막대를 끌어 맨 위에 닿으면 손을 떼기 전에 더 읽고, 읽던 줄은 그 자리에 남는다
+        let drag = |cx: &mut TestAppContext, y: f32| {
+            cx.update_window(handle, |_, window, cx| {
+                let list = chat_view.read(cx).list.state().clone();
+                list.set_offset_from_scrollbar(gpui_kit::point(px(0.), px(-y)));
+                window.render_frame(cx);
+            })
+            .unwrap();
+            cx.run_until_parked();
+            older(cx);
+        };
+        let list = chat_view.read_with(cx, |v, _| v.list.state().clone());
+        list.scrollbar_drag_started();
+        let before = list.max_offset_for_scrollbar().y;
+        drag(cx, 200.);
+        assert_eq!(rows(cx).len(), 152);
+        drag(cx, 0.);
+        assert_eq!(rows(cx).len(), 302);
+        assert!(list.is_scrollbar_dragging());
+        assert_eq!(list.logical_scroll_top().item_ix, 150);
+        // 끄는 중의 높이도 늘어난 줄에 맞다. 가만히 있으면 더 읽지 않는다
+        assert!(list.max_offset_for_scrollbar().y > before * 1.5);
+        older(cx);
+        assert_eq!(rows(cx).len(), 302);
+        list.scrollbar_drag_ended();
         // 맨 위까지 올리면 150개씩 더
         let up = |cx: &mut TestAppContext| {
             cx.update_window(handle, |_, window, cx| {
@@ -1752,6 +1794,23 @@ mod tests {
         let r = rows(cx);
         assert_eq!(r.len(), 400);
         assert_eq!(r[0], "말0");
+        // 게임이 앞에 있을 때 채팅 창 위에서 누른 Ctrl+F: 검색을 열고 키보드를 가져온다
+        let key = |cx: &mut TestAppContext, window| {
+            chat_view.update(cx, |v, _| v.keyboard = None);
+            cx.update(|cx| crate::chat_board::request_search(window, cx));
+            older(cx);
+            let open = cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search_open);
+            (open, chat_view.read_with(cx, |v, _| v.keyboard))
+        };
+        assert_eq!(key(cx, ChatWindow::Sub1), (false, None));
+        assert_eq!(key(cx, ChatWindow::Main), (true, Some(KeyboardMove::Take)));
+        // 연 채로 게임을 눌렀다가 다시 눌러도 가져온다
+        assert_eq!(key(cx, ChatWindow::Main), (true, Some(KeyboardMove::Take)));
+        cx.update_window(handle, |_, window, cx| {
+            chat_view.update(cx, |v, cx| v.close_search(window, cx));
+        })
+        .unwrap();
+        older(cx);
         // 검색: 닉2의 말 중 "말39"가 든 것
         click(cx, "search-open");
         // 단추로 열어도 칸에 초점 (기존 `openSearchBar(true)`)

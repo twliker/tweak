@@ -16,6 +16,7 @@ use tw_core::{
 use tw_win32::{PlatformEvent, PlatformEvents};
 
 use crate::app_settings::AppSettings;
+use crate::chat_board::ChatWindow;
 use crate::commands::{self, Command, QuitRequested};
 use crate::game_model::GameModel;
 use crate::tray::Tray;
@@ -58,6 +59,8 @@ pub struct Platform {
     pub recent: tw_core::RecentWindows,
     /// 마우스가 Dock 위에 있어 Dock을 보조 창 위로 올렸는지
     pub dock_interactive: bool,
+    /// Ctrl+F를 받는 채팅 창 (게임이 앞에 있고 마우스가 그 위에 있는 동안)
+    pub chat_search: Option<ChatWindow>,
     /// 마지막으로 게임·단축키 이벤트를 받은 때 (그 뒤 잠깐은 루프를 빨리 돈다)
     pub last_event: Instant,
     /// 두 번째 실행이 창을 보여 달라고 했다 (가벼운 확인에서 받아 둔다)
@@ -169,6 +172,33 @@ fn sync_hotkeys(platform: &mut Platform, model: &Entity<GameModel>, cx: &mut App
         m.unavailable_hotkeys.clear();
         cx.notify();
     });
+}
+
+/// 지금 Ctrl+F를 받을 채팅 창. 채팅 창은 눌러도 게임 포커스를 뺏지 않아 키가 게임으로 가므로,
+/// 게임이 앞에 있고 마우스가 채팅 창 위에 있을 때만 대신 받는다. 채팅 창이 앞이면 창이 직접 받는다.
+fn chat_search_target(platform: &Platform, cx: &App) -> Option<ChatWindow> {
+    let game = platform.tracker.current()?.id.0;
+    if platform.zorder.native().foreground() != game {
+        return None;
+    }
+    let under = tw_win32::window_under_cursor()?;
+    chat_window_of(under, &cx.global::<WindowRegistry>().overlay_entries())
+}
+
+/// 이 창이 어느 채팅 창인지
+fn chat_window_of(id: u64, overlays: &[(crate::feature::FeatureId, u64)]) -> Option<ChatWindow> {
+    let (feature, _) = overlays.iter().find(|(_, o)| *o == id)?;
+    ChatWindow::ALL
+        .into_iter()
+        .find(|w| crate::features::chat_overlay::feature_id(*w) == *feature)
+}
+
+fn sync_chat_search(platform: &mut Platform, cx: &App) {
+    let target = chat_search_target(platform, cx);
+    if target.is_some() != platform.chat_search.is_some() {
+        platform.events.set_chat_search_key(target.is_some());
+    }
+    platform.chat_search = target;
 }
 
 /// 감시 루프를 깨우는 곳 (시작할 때 정한다)
@@ -320,6 +350,7 @@ fn light_check(platform: &mut Platform, cx: &mut App) -> bool {
     platform.show_requested
         || cx.has_global::<QuitRequested>()
         || dock != platform.dock_interactive
+        || chat_search_target(platform, cx) != platform.chat_search
         || tw_win32::cursor_over_own_window()
         || Tray::pending()
         || tw_win32::has_balloon_events()
@@ -384,6 +415,11 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 zorder_due = true;
             }
             PlatformEvent::Hotkey(action) => commands.push(Command::from(action)),
+            PlatformEvent::ChatSearchKey => {
+                if let Some(window) = platform.chat_search {
+                    crate::chat_board::request_search(window, cx);
+                }
+            }
             PlatformEvent::HotkeyUnavailable(action) => model.update(cx, |m, cx| {
                 if !m.unavailable_hotkeys.contains(&action) {
                     m.unavailable_hotkeys.push(action);
@@ -408,6 +444,7 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
             }),
         }
     }
+    sync_chat_search(platform, cx);
     if poll {
         signals.push(GameSignal::Poll);
     }
@@ -599,5 +636,24 @@ pub fn raw_hwnd(window: &impl HasWindowHandle) -> Option<isize> {
     match HasWindowHandle::window_handle(window).ok()?.as_raw() {
         RawWindowHandle::Win32(handle) => Some(handle.hwnd.get()),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod chat_search_tests {
+    use super::{ChatWindow, chat_window_of};
+    use crate::features::{chat_overlay, dock};
+
+    #[test]
+    fn only_chat_windows_take_the_search_key() {
+        let overlays = [
+            (dock::ID, 1),
+            (chat_overlay::feature_id(ChatWindow::Main), 2),
+            (chat_overlay::feature_id(ChatWindow::Sub2), 3),
+        ];
+        assert_eq!(chat_window_of(1, &overlays), None);
+        assert_eq!(chat_window_of(2, &overlays), Some(ChatWindow::Main));
+        assert_eq!(chat_window_of(3, &overlays), Some(ChatWindow::Sub2));
+        assert_eq!(chat_window_of(9, &overlays), None);
     }
 }

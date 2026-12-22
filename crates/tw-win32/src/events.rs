@@ -40,6 +40,8 @@ pub enum PlatformEvent {
     MinimizeEnd(u64),
     Foreground(u64),
     Hotkey(HotkeyAction),
+    /// 채팅 창 위에서 누른 Ctrl+F ([`PlatformEvents::set_chat_search_key`])
+    ChatSearchKey,
     /// 다른 앱이 이미 같은 단축키를 쓰고 있어 등록하지 못함
     HotkeyUnavailable(HotkeyAction),
     /// 등록하지 못했던 단축키를 다시 시도해서 등록함
@@ -240,6 +242,19 @@ impl PlatformEvents {
         }
     }
 
+    /// 채팅 검색 키(Ctrl+F)를 받거나 그만 받는다. 채팅 창은 키보드 포커스가 없어 마우스가 그 위에 있는 동안만 받는다.
+    /// 다른 곳에서 이미 쓰는 키면 조용히 받지 않는다.
+    pub fn set_chat_search_key(&self, on: bool) {
+        unsafe {
+            let _ = PostThreadMessageW(
+                self.thread_id,
+                WM_CHAT_SEARCH_KEY,
+                WPARAM(on as usize),
+                LPARAM(0),
+            );
+        }
+    }
+
     /// 쌓인 이벤트를 모두 꺼낸다. 막히지 않는다.
     pub fn drain(&self) -> impl Iterator<Item = PlatformEvent> + '_ {
         self.receiver.try_iter()
@@ -312,6 +327,22 @@ impl HotkeyTable {
 
 /// 단축키 목록을 바꾸라는 스레드 메시지. 새 목록은 `pending`에 담아 둔다.
 const WM_REBIND: u32 = WM_APP + 1;
+/// 채팅 검색 키를 받을지 바꾸라는 스레드 메시지 (wParam 1이면 받는다)
+const WM_CHAT_SEARCH_KEY: u32 = WM_APP + 2;
+/// 채팅 검색 키의 단축키 id. 설정 단축키 id(1부터)와 겹치지 않게 멀리 둔다.
+const CHAT_SEARCH_ID: i32 = 1000;
+
+fn set_chat_search(on: bool) {
+    // SAFETY: 이 스레드의 단축키만 등록하고 푼다. 등록하지 않은 것을 풀면 실패할 뿐이다.
+    unsafe {
+        let _ = if on {
+            let mods = MOD_CONTROL | MOD_NOREPEAT;
+            RegisterHotKey(None, CHAT_SEARCH_ID, mods, 'F' as u32)
+        } else {
+            UnregisterHotKey(None, CHAT_SEARCH_ID)
+        };
+    }
+}
 
 fn run(
     tx: EventTx,
@@ -357,6 +388,10 @@ fn run(
     let mut msg = MSG::default();
     while unsafe { GetMessageW(&mut msg, None, 0, 0) }.as_bool() {
         match msg.message {
+            WM_HOTKEY if msg.wParam.0 == CHAT_SEARCH_ID as usize => {
+                tx.send(PlatformEvent::ChatSearchKey)
+            }
+            WM_CHAT_SEARCH_KEY => set_chat_search(msg.wParam.0 != 0),
             WM_HOTKEY => {
                 if let Some(action) = hotkeys.action_for(msg.wParam.0) {
                     tx.send(PlatformEvent::Hotkey(action));
@@ -381,6 +416,7 @@ fn run(
         let _ = KillTimer(None, retry_timer);
     }
     hotkeys.unregister_all();
+    set_chat_search(false);
     if let Some(hwnd) = session {
         unsafe {
             let _ = DestroyWindow(hwnd);

@@ -65,20 +65,18 @@ impl VirtualRows {
             || self.overflow() + self.state.scroll_px_offset_for_scrollbar().y <= NEAR_END
     }
 
-    /// 사용자가 맨 위까지 올렸는지 (막대를 잡고 있는 동안은 아니다)
+    /// 사용자가 맨 위까지 올렸는지 (막대를 끄는 중이어도 기존처럼 센다)
     pub fn at_top(&self) -> bool {
         let top = self.state.logical_scroll_top();
-        !self.state.is_following_tail()
-            && !self.state.is_scrollbar_dragging()
-            && top.item_ix == 0
-            && top.offset_in_item <= NEAR_TOP
+        !self.state.is_following_tail() && top.item_ix == 0 && top.offset_in_item <= NEAR_TOP
     }
 
     /// 이번에 그리는 줄. `guess`는 아직 재지 않은 줄의 높이.
     pub fn sync(&mut self, rows: Vec<u64>, guess: Pixels, window: &Window) {
         let changed = self.rows != rows;
+        let mut prepended = false;
         if changed {
-            self.splice(&rows);
+            prepended = self.splice(&rows);
             self.rows = rows;
         }
         let width = window.viewport_size().width;
@@ -91,10 +89,14 @@ impl VirtualRows {
         if self.state.is_scrolled_to_end().is_none() || changed {
             let _ = self.state.clone().with_uniform_item_height(guess);
         }
+        // 막대를 끄는 동안 `list`는 끌기 시작한 때의 높이로 자리를 셈한다. 앞에 줄이 붙었으면 새 높이로 다시 잡는다.
+        if prepended && self.state.is_scrollbar_dragging() {
+            self.state.scrollbar_drag_started();
+        }
     }
 
-    /// 달라진 곳만 바꿔 끼운다: 앞에서 빠지거나 붙은 줄, 뒤에 이은 줄.
-    fn splice(&self, new: &[u64]) {
+    /// 달라진 곳만 바꿔 끼운다: 앞에서 빠지거나 붙은 줄, 뒤에 이은 줄. 앞에 붙였으면 `true`.
+    fn splice(&self, new: &[u64]) -> bool {
         let mut old = &self.rows[..];
         let find = |list: &[u64], first: Option<&u64>| {
             first.and_then(|f| list.iter().position(|r| r == f))
@@ -110,6 +112,7 @@ impl VirtualRows {
         let same = old.iter().zip(rest).take_while(|(a, b)| a == b).count();
         self.state.splice(same..old.len(), rest.len() - same);
         self.state.splice(0..0, added);
+        added > 0
     }
 
     /// 처음부터 다시 보인다 (탭·검색·날짜 변경).

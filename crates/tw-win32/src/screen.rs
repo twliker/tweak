@@ -18,22 +18,30 @@ pub fn cursor_position() -> Option<(i32, i32)> {
     Some((p.x, p.y))
 }
 
-/// 커서 아래 창이 이 프로그램의 창인지 (클릭이 통과되는 창은 빼고 본다).
-pub fn cursor_over_own_window() -> bool {
+/// 커서 아래 최상위 창 (클릭이 통과되는 창은 빼고 본다).
+fn root_under_cursor() -> Option<windows::Win32::Foundation::HWND> {
     let mut p = POINT::default();
-    if unsafe { GetCursorPos(&mut p) }.is_err() {
-        return false;
-    }
+    unsafe { GetCursorPos(&mut p) }.ok()?;
     let hwnd = unsafe { WindowFromPoint(p) };
     if hwnd.is_invalid() {
-        return false;
+        return None;
     }
     let root = unsafe { GetAncestor(hwnd, GA_ROOT) };
-    let mut pid = 0u32;
-    unsafe {
-        GetWindowThreadProcessId(if root.is_invalid() { hwnd } else { root }, Some(&mut pid))
-    };
-    pid == std::process::id()
+    Some(if root.is_invalid() { hwnd } else { root })
+}
+
+/// 커서 아래 최상위 창 번호 (클릭이 통과되는 창은 빼고 본다).
+pub fn window_under_cursor() -> Option<u64> {
+    root_under_cursor().map(|h| h.0 as u64)
+}
+
+/// 커서 아래 창이 이 프로그램의 창인지 (클릭이 통과되는 창은 빼고 본다).
+pub fn cursor_over_own_window() -> bool {
+    root_under_cursor().is_some_and(|hwnd| {
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+        pid == std::process::id()
+    })
 }
 
 /// 마우스 왼쪽 단추를 누르고 있는지 (어느 창 위에서든).

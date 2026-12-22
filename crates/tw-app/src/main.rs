@@ -343,6 +343,7 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
             foreground_owner: None,
             recent: Default::default(),
             dock_interactive: false,
+            chat_search: None,
             last_event: std::time::Instant::now(),
             show_requested: false,
         },

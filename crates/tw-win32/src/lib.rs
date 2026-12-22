@@ -87,7 +87,7 @@ pub use registry::{
 #[cfg(windows)]
 pub use screen::{
     cursor_over_own_window, cursor_position, display_signature, has_caption, left_button_down,
-    monitor_bounds, monitor_scale, on_screen, primary_work_area, work_area,
+    monitor_bounds, monitor_scale, on_screen, primary_work_area, window_under_cursor, work_area,
 };
 #[cfg(windows)]
 pub use session::{network_online, session_locked};

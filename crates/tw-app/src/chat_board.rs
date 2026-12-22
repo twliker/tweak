@@ -550,6 +550,14 @@ impl ChatBoard {
 pub struct ChatBoardHandle(pub Entity<ChatBoard>);
 impl Global for ChatBoardHandle {}
 
+/// 채팅 창 위에서 Ctrl+F를 눌렀다. 그 창이 검색 줄을 열고 키보드를 가져온다.
+pub struct SearchKey(pub ChatWindow);
+impl gpui_kit::EventEmitter<SearchKey> for ChatBoard {}
+
+pub fn request_search(window: ChatWindow, cx: &mut App) {
+    ChatBoard::global(cx).update(cx, |_, cx| cx.emit(SearchKey(window)));
+}
+
 impl ChatBoard {
     /// 앱 시작 때: 기기 설정의 표시 조건과 창별 탭으로 만든다. 설정 창에서 바뀌면 표시 조건을 다시 읽는다.
     pub fn init(cx: &mut App) {
