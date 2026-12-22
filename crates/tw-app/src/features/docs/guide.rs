@@ -27,7 +27,6 @@ type Cx<'a> = Context<'a, GuideView>;
 /// 기존 `.guide-container` 바탕 (slate-900)
 const BACKGROUND: u32 = 0x0f172a;
 const REOPEN: &str = "※ 환경 설정 → 앱 정보 → 도움말에서 언제든 다시 볼 수 있습니다.";
-const NOT_READY: &str = "설정을 불러오지 못했습니다. 시작 안내를 다시 열어 주세요.";
 
 /// 탭 (아이콘, 이름)
 pub const TABS: [(&str, &str); 8] = [
@@ -190,14 +189,11 @@ impl GuideView {
     /// 고른 서버·폴더를 저장하고 닫는다. 저장하지 못하면 이유를 보이고 닫지 않는다.
     pub fn finish(&mut self, window: &mut Window, cx: &mut Cx) {
         let w = &self.wizard;
-        let Some(profile) = w.profile.clone() else {
-            self.wizard.status = Some(NOT_READY.into());
-            cx.notify();
-            return;
-        };
+        // 프로필을 아직 고르지 않았으면 서버는 프로필을 고를 때 정한다 (서버는 프로필마다 저장한다).
         let input = SetupInput {
-            profile,
-            server: (w.server_edited || w.initial_server.is_none()).then_some(w.server),
+            profile: w.profile.clone(),
+            server: (w.profile.is_some() && (w.server_edited || w.initial_server.is_none()))
+                .then_some(w.server),
             log_dir: w.path_edited.then(|| w.log_dir.clone()),
         };
         match setup(cx).save(input, cx) {
@@ -660,8 +656,23 @@ fn wizard_tab(view: &GuideView, cx: &mut Cx) -> Div {
                     div()
                         .flex()
                         .gap(px(10.))
-                        .child(server_card(view, 7, "하이아칸", "하이아칸 서버 (기본값)", cx))
-                        .child(server_card(view, 16, "네냐플", "네냐플 서버", cx)),
+                        .when(view.wizard.profile.is_some(), |d| {
+                            d.child(server_card(view, 7, "하이아칸", "하이아칸 서버 (기본값)", cx))
+                                .child(server_card(view, 16, "네냐플", "네냐플 서버", cx))
+                        })
+                        // 서버는 프로필마다 저장한다. 고른 프로필이 없으면 고를 때 정하게 한다.
+                        .when(view.wizard.profile.is_none(), |d| {
+                            d.child(
+                                div()
+                                    .id("wizard-no-profile")
+                                    .child(text(
+                                        12.5,
+                                        tw::SLATE_400,
+                                        "플레이 서버는 프로필을 만들거나 고를 때 정합니다.",
+                                    ))
+                                    .test_support(),
+                            )
+                        }),
                 )
                 .child(
                     div()

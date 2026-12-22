@@ -254,7 +254,7 @@ fn wizard_saves_only_what_changed_and_closes(cx: &mut TestAppContext) {
     assert_eq!(
         fake.saved.borrow().as_slice(),
         [SetupInput {
-            profile: "p1".into(),
+            profile: Some("p1".into()),
             server: None,
             log_dir: None,
         }]
@@ -274,7 +274,7 @@ fn wizard_saves_only_what_changed_and_closes(cx: &mut TestAppContext) {
     assert_eq!(
         fake.saved.borrow().last(),
         Some(&SetupInput {
-            profile: "p1".into(),
+            profile: Some("p1".into()),
             server: Some(16),
             log_dir: Some(dir),
         })
@@ -294,22 +294,7 @@ fn wizard_saves_server_when_profile_has_none(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn wizard_keeps_window_when_it_cannot_save(cx: &mut TestAppContext) {
-    let s = setup(cx);
-    fake_setup(cx, None, None);
-    let (h, view) = open::<GuideView>(cx, GUIDE_ID);
-    click(cx, h, "start-btn");
-    cx.run_until_parked();
-    assert!(is_open(cx, GUIDE_ID));
-    assert!(visible(cx, h, "wizard-status"));
-    view.read_with(cx, |v, _| {
-        assert_eq!(
-            v.wizard.status.as_deref(),
-            Some("설정을 불러오지 못했습니다. 시작 안내를 다시 열어 주세요.")
-        )
-    });
-    assert!(!*s.state.seen.borrow());
-    drop(view);
-    escape(cx, h);
+    setup(cx);
 
     fake_setup(
         cx,
@@ -522,4 +507,67 @@ fn device_state_uses_device_settings(cx: &mut TestAppContext) {
     );
     assert!(saved.contains("tweakNoticeVersion"));
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+/// 프로필을 아직 고르지 않았어도 시작하기로 폴더를 저장하고 닫는다 (기존도 프로필 없이 저장했다).
+/// 서버는 프로필마다 저장하므로 고르지 않고 프로필을 고를 때 정한다고 알린다.
+#[gpui_kit::test]
+fn wizard_finishes_without_a_profile(cx: &mut TestAppContext) {
+    let s = setup(cx);
+    let fake = fake_setup(cx, None, None);
+    let (h, view) = open::<GuideView>(cx, GUIDE_ID);
+    assert!(visible(cx, h, "wizard-no-profile"));
+    assert!(!visible(cx, h, "server-card-7"));
+    let dir = std::env::temp_dir();
+    let d = dir.clone();
+    cx.update(|cx| view.update(cx, |v, cx| v.set_log_dir(d, cx)));
+    drop(view);
+    click(cx, h, "start-btn");
+    cx.run_until_parked();
+    assert!(!is_open(cx, GUIDE_ID));
+    assert!(*s.state.seen.borrow());
+    assert_eq!(
+        fake.saved.borrow().as_slice(),
+        [SetupInput {
+            profile: None,
+            server: None,
+            log_dir: Some(dir),
+        }]
+    );
+}
+
+/// 게임을 다시 켜서 프로필을 다시 골라야 하는 중에도 시작 안내는 마지막으로 쓴 프로필에 저장한다
+/// (기존 `cfg.activePlayProfileId`). 화면의 지금 프로필은 이때 비어 있다.
+#[gpui_kit::test]
+fn setup_store_uses_the_last_profile_while_choosing_again(cx: &mut TestAppContext) {
+    use super::{AppSetupStore, SetupStore as _};
+    use crate::app_settings::{AppSettings, memory::MemorySettings};
+    use crate::device_settings::DeviceSettings;
+    let data = std::env::temp_dir().join(format!("tweak-guide-last-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    let found = cx.update(|cx| {
+        gpui_kit::init(cx);
+        AppSettings::init(Box::new(MemorySettings::default()), cx);
+        DeviceSettings::init(&data, cx);
+        crate::game_model::GameModel::init(cx);
+        crate::recording::init(&data, cx);
+        let model = crate::recording::RecordingModel::global(cx);
+        let id = model.read(cx).profiles[0].id.clone();
+        let done = crate::recording::with_engine(cx, |e| {
+            e.rec.service.update(&id, Some("본캐"), Some(16)).unwrap();
+            e.rec.select(&id)
+        })
+        .expect("기록 엔진")
+        .unwrap();
+        assert!(done.success, "{:?}", done.error);
+        // 다시 골라야 하는 동안 화면 모델은 지금 프로필을 비운다.
+        model.update(cx, |m, _| {
+            m.active = None;
+            m.selection_required = true;
+        });
+        (AppSetupStore.profile(cx), id)
+    });
+    assert_eq!(found.0, Some((found.1, Some(16))));
+    let _ = std::fs::remove_dir_all(&data);
 }

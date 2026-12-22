@@ -980,6 +980,21 @@ pub fn apply_chat_log_dir(cx: &mut App) {
 }
 
 /// 엔진으로 동작을 한다. 엔진이 없거나 다른 동작 중이면 `None`.
+/// 마지막으로 쓴 프로필 (다시 골라야 하는 중에도 그대로다. 기존 `activePlayProfileId`).
+/// 엔진이 없거나 바쁘면 `None`.
+pub fn last_profile(cx: &App) -> Option<String> {
+    let handle = cx.try_global::<EngineHandle>()?;
+    let engine = handle.0.try_borrow().ok()?;
+    engine
+        .as_ref()?
+        .rec
+        .service
+        .config()
+        .selection()
+        .active_profile_id
+        .filter(|id| !id.is_empty())
+}
+
 pub fn with_engine<T>(cx: &mut App, f: impl FnOnce(&mut Engine) -> T) -> Option<T> {
     let result = {
         let handle = cx.global::<EngineHandle>();

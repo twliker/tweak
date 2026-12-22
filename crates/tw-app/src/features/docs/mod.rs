@@ -140,8 +140,8 @@ impl Global for DocTextsHandle {}
 /// 시작 마법사가 저장할 것 (바꾼 것만 `Some`)
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetupInput {
-    /// 마법사를 연 때의 프로필
-    pub profile: String,
+    /// 마법사를 연 때의 프로필 (없으면 서버는 저장하지 않고 폴더만 저장한다. 기존도 프로필 없이 저장했다)
+    pub profile: Option<String>,
     pub server: Option<i64>,
     pub log_dir: Option<PathBuf>,
 }
@@ -165,7 +165,8 @@ pub struct AppSetupStore;
 impl SetupStore for AppSetupStore {
     fn profile(&self, cx: &App) -> Option<(String, Option<i64>)> {
         let model = cx.try_global::<RecordingModelHandle>()?.0.read(cx);
-        let id = model.active.clone()?;
+        // 기존 `cfg.activePlayProfileId`: 게임을 켜서 다시 골라야 하는 중에도 마지막으로 쓴 프로필이다.
+        let id = crate::recording::last_profile(cx).or_else(|| model.active.clone())?;
         let server = model
             .profiles
             .iter()
@@ -185,12 +186,12 @@ impl SetupStore for AppSetupStore {
     }
 
     fn save(&self, input: SetupInput, cx: &mut App) -> Result<(), String> {
-        if self.profile(cx).map(|(id, _)| id).as_deref() != Some(input.profile.as_str()) {
+        if self.profile(cx).map(|(id, _)| id) != input.profile {
             return Err("프로필이 바뀌었습니다. 시작 안내를 다시 열어 주세요.".into());
         }
-        if let Some(server) = input.server {
+        if let (Some(profile), Some(server)) = (&input.profile, input.server) {
             match crate::recording::with_engine(cx, |e| {
-                e.rec.service.update(&input.profile, None, Some(server))
+                e.rec.service.update(profile, None, Some(server))
             }) {
                 Some(Ok(r)) if r.success => {}
                 Some(Ok(r)) => {
