@@ -93,6 +93,12 @@ impl GuideView {
         });
         // 단축키를 바꾸면 단축키 표를 다시 그린다.
         let settings = cx.observe_global::<AppSettings>(|_, cx| cx.notify());
+        let mut subscriptions = vec![release, settings];
+        // 연 뒤에 프로필을 고르면(게임을 켤 때의 선택 창) 그 프로필을 따른다.
+        if let Some(model) = cx.try_global::<crate::recording::RecordingModelHandle>() {
+            let model = model.0.clone();
+            subscriptions.push(cx.observe(&model, |this, _, cx| this.follow_profile(cx)));
+        }
         let store = setup(cx);
         let (profile, initial_server) = match store.profile(cx) {
             Some((id, server)) => (Some(id), server.filter(|s| matches!(s, 7 | 16))),
@@ -114,7 +120,7 @@ impl GuideView {
             },
             focus,
             folder_task: None,
-            _subscriptions: vec![release, settings],
+            _subscriptions: subscriptions,
         }
     }
 
@@ -184,6 +190,24 @@ impl GuideView {
                 let _ = this.update(cx, |this, cx| this.set_log_dir(dir, cx));
             }
         }));
+    }
+
+    /// 지금 프로필이 연 때와 다르면 따라간다. 사용자가 고른 서버는 그대로 둔다.
+    pub fn follow_profile(&mut self, cx: &mut Cx) {
+        let (profile, server) = match setup(cx).profile(cx) {
+            Some((id, server)) => (Some(id), server.filter(|s| matches!(s, 7 | 16))),
+            None => (None, None),
+        };
+        if profile == self.wizard.profile {
+            return;
+        }
+        self.wizard.profile = profile;
+        self.wizard.initial_server = server;
+        if !self.wizard.server_edited {
+            self.wizard.server = server.unwrap_or(7);
+        }
+        self.wizard.status = None;
+        cx.notify();
     }
 
     /// 고른 서버·폴더를 저장하고 닫는다. 저장하지 못하면 이유를 보이고 닫지 않는다.

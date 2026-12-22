@@ -145,7 +145,7 @@ fn bundled_notice_is_valid() {
 
 /// 시작 마법사가 읽고 저장하는 곳 (메모리)
 struct FakeSetup {
-    profile: Option<(String, Option<i64>)>,
+    profile: RefCell<Option<(String, Option<i64>)>>,
     dir: PathBuf,
     saved: RefCell<Vec<SetupInput>>,
     fail: Option<String>,
@@ -153,7 +153,7 @@ struct FakeSetup {
 
 impl SetupStore for FakeSetup {
     fn profile(&self, _: &gpui_kit::App) -> Option<(String, Option<i64>)> {
-        self.profile.clone()
+        self.profile.borrow().clone()
     }
     fn log_dir(&self, _: &gpui_kit::App) -> PathBuf {
         self.dir.clone()
@@ -173,7 +173,7 @@ fn fake_setup(
     fail: Option<&str>,
 ) -> Rc<FakeSetup> {
     let fake = Rc::new(FakeSetup {
-        profile: profile.map(|(id, s)| (id.to_string(), s)),
+        profile: RefCell::new(profile.map(|(id, s)| (id.to_string(), s))),
         dir: PathBuf::from(r"C:\없는\ChatLog"),
         saved: RefCell::new(Vec::new()),
         fail: fail.map(str::to_string),
@@ -570,4 +570,36 @@ fn setup_store_uses_the_last_profile_while_choosing_again(cx: &mut TestAppContex
     });
     assert_eq!(found.0, Some((found.1, Some(16))));
     let _ = std::fs::remove_dir_all(&data);
+}
+
+/// 시작 안내를 연 뒤 프로필 선택 창에서 고르면 그 프로필에 저장한다 (연 때는 고른 프로필이 없었다).
+#[gpui_kit::test]
+fn wizard_follows_a_profile_chosen_after_opening(cx: &mut TestAppContext) {
+    setup(cx);
+    cx.update(crate::recording::init_without_engine);
+    let fake = fake_setup(cx, None, None);
+    let (h, view) = open::<GuideView>(cx, GUIDE_ID);
+    assert!(visible(cx, h, "wizard-no-profile"));
+    *fake.profile.borrow_mut() = Some(("p1".into(), Some(16)));
+    cx.update(|cx| {
+        crate::recording::RecordingModel::global(cx).update(cx, |m, cx| {
+            m.active = Some("p1".into());
+            cx.notify();
+        })
+    });
+    cx.run_until_parked();
+    view.read_with(cx, |v, _| assert_eq!(v.wizard.server, 16));
+    drop(view);
+    assert!(visible(cx, h, "server-card-16"));
+    click(cx, h, "start-btn");
+    cx.run_until_parked();
+    assert!(!is_open(cx, GUIDE_ID));
+    assert_eq!(
+        fake.saved.borrow().as_slice(),
+        [SetupInput {
+            profile: Some("p1".into()),
+            server: None,
+            log_dir: None,
+        }]
+    );
 }
