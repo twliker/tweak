@@ -2,8 +2,7 @@
 //!
 //! - 보이지 않는 별도 데스크톱에 가짜 게임·TWeak 창·다른 프로그램 창을 만들어 시험한다. 사용자 화면에는 아무것도
 //!   나타나지 않고, 사용자가 쓰는 창의 포커스도 바꾸지 않는다.
-//! - 앞 창(전경)은 시험이 정한다. 실제 전경을 바꾸려면 포커스를 빼앗아야 해서다. 그래서 작업 표시줄로 TWeak 창을
-//!   골랐을 때 게임을 같이 올리는 경로(`activate_game_behind`)는 여기서 확인하지 않고 실기로 확인한다.
+//! - 앞 창(전경)은 시험이 정한다. 실제 전경을 바꾸려면 포커스를 빼앗아야 해서다.
 //! - 창 순서 읽기·옮기기와 Topmost 계층은 실제 Windows가 처리한다. 창모드(테두리 있음)와 창모드 전체화면
 //!   (테두리 없음) 두 가지로 돌린다.
 #![cfg(windows)]
@@ -504,4 +503,40 @@ fn borderless_fullscreen_game_keeps_the_order_rules() {
 #[test]
 fn topmost_game_keeps_overlays_topmost() {
     on_hidden_desktop(run_topmost_game);
+}
+
+/// 다른 프로그램을 쓰다가 작업 표시줄에서 TWeak 창을 고르면 게임이 그 창 바로 뒤, 다른 프로그램 앞으로 온다.
+fn run_app_picked(borderless: bool) {
+    let s = scene(borderless);
+    let mut c = controller(s.external);
+    c.reconcile(s.game, &s.ours);
+    assert!(is_above(s.external, s.game));
+    let at = rect(s.game);
+
+    // 앱과 같은 순서: 게임을 올리고 창 순서를 맞춘다
+    assert!(tw_win32::raise_game(s.game));
+    set_foreground(&mut c, s.ours[0]);
+    assert_eq!(c.reconcile(s.game, &s.ours), ZOrderState::OverlayActive);
+    assert!(is_above(s.game, s.external) && is_above(s.game, s.other_monitor));
+    assert!(s.ours.iter().all(|&h| is_above(h, s.game)) && stacked(&s.ours));
+    assert!(!topmost(s.game), "게임이 늘 위 창이 되면 안 된다");
+    assert_eq!(rect(s.game), at);
+
+    // 최소화한 게임은 올리지 않는다
+    // SAFETY: 시험 창을 최소화한다.
+    unsafe {
+        let _ = windows::Win32::UI::WindowsAndMessaging::ShowWindow(
+            hwnd(s.game),
+            windows::Win32::UI::WindowsAndMessaging::SW_MINIMIZE,
+        );
+    }
+    assert!(!tw_win32::raise_game(s.game));
+}
+
+#[test]
+fn picking_an_app_window_brings_the_game_behind_it() {
+    on_hidden_desktop(|| {
+        run_app_picked(false);
+        run_app_picked(true);
+    });
 }

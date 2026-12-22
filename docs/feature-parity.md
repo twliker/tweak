@@ -161,7 +161,7 @@ README 밖에서 옮긴 것: 장비 시뮬레이터, 논문 코어 계산기, �
 | 부분 | 결과 |
 | --- | --- |
 | 상태 판정·계층·anchor·순서 검사·해제·Win32 플래그, 묶음 순서 | 같음 |
-| 작업 표시줄·Alt+Tab으로 TWeak 창을 고르면 게임을 같이 올림, 사이드바·Dock·HUD 제외 | 같음 |
+| 작업 표시줄·Alt+Tab으로 TWeak 창을 고르면 게임을 같이 올림, 사이드바·Dock·HUD 제외 | **고침** (사용자 보고): 게임을 활성화하고 바로 TWeak 창을 다시 활성화해 게임이 올라오지 않았다 → 포커스는 두고 게임 창 순서만 올린다 (`tw_win32::raise_game`) |
 | 창을 닫으면 0.1초 뒤 게임에 포커스 (종료·전체 숨김·게임 최소화 때 안 함, 다른 프로그램이 앞이면 안 함) | 같음 |
 | 그 0.1초 안에 새 도구 창을 열면 돌려주기 취소 | **고침**: TWeak은 취소하지 않아 새 창의 포커스를 게임이 가져갈 수 있었다 (`tool_window` `focus_ticket`, 시험 `opening_a_window_cancels_the_pending_game_focus`) |
 | 실제 창으로 순서 확인 (`test:zorder:windows`) | **옮김**: `tw-win32/tests/zorder_windows.rs`. 보이지 않는 별도 데스크톱에 창모드·창모드 전체화면·Topmost 게임을 만들어 실제 Windows 순서로 확인한다. 원본은 포커스를 실제로 바꿔 손으로 돌렸고, TWeak은 앞 창을 시험이 정해 늘 돈다 |

@@ -2,15 +2,19 @@
 
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow,
+    GetForegroundWindow, HWND_TOP, IsIconic, IsWindow, IsWindowVisible, SWP_ASYNCWINDOWPOS,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetForegroundWindow, SetWindowPos,
 };
 
-/// 다른 프로그램에서 작업 표시줄·Alt+Tab으로 TWeak 창을 고른 직후: 게임을 먼저 앞에 올리고 그 TWeak 창에
-/// 다시 포커스를 준다 (기존 `activateGameBehindAppWindow`). TWeak 창이 다시 앞에 오면 `true`.
-pub fn activate_game_behind(game: u64, app: u64) -> bool {
+/// 다른 프로그램에서 작업 표시줄·Alt+Tab으로 TWeak 창을 고른 직후: 게임을 다른 프로그램들 위로 올린다
+/// (기존 `activateGameBehindAppWindow`). 고른 TWeak 창은 곧 Topmost가 되어 게임 위에 남는다.
+///
+/// 기존처럼 게임을 활성화했다가 TWeak 창을 다시 활성화하지 않는다. 다른 프로그램의 활성화는 그 프로그램이
+/// 처리할 때 반영되므로, 바로 되돌리면 게임이 올라오지 않는다. 포커스는 두고 창 순서만 바꾼다.
+/// 게임이 최소화·숨김이면 하지 않는다. 요청했으면 `true`.
+pub fn raise_game(game: u64) -> bool {
     let game_hwnd = HWND(game as usize as *mut _);
-    let app_hwnd = HWND(app as usize as *mut _);
-    // SAFETY: 창 상태를 묻고 앞으로 가져오기만 한다.
+    // SAFETY: 창 상태를 묻고 순서만 바꾼다. 게임이 멈춰 있어도 기다리지 않게 비동기로 요청한다.
     unsafe {
         if !IsWindow(Some(game_hwnd)).as_bool()
             || IsIconic(game_hwnd).as_bool()
@@ -18,9 +22,8 @@ pub fn activate_game_behind(game: u64, app: u64) -> bool {
         {
             return false;
         }
-        let _ = SetForegroundWindow(game_hwnd);
-        let _ = SetForegroundWindow(app_hwnd);
-        GetForegroundWindow().0 as usize as u64 == app
+        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS;
+        SetWindowPos(game_hwnd, Some(HWND_TOP), 0, 0, 0, 0, flags).is_ok()
     }
 }
 

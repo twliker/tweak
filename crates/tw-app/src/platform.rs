@@ -95,7 +95,7 @@ fn foreground_changed(platform: &mut Platform, fg: u64, cx: &mut App) {
         && let Some(game) = game
         && !cx.global::<WindowRegistry>().overlay_ids().contains(&fg)
     {
-        tw_win32::activate_game_behind(game.id.0, fg);
+        tw_win32::raise_game(game.id.0);
     }
 }
 

@@ -61,7 +61,7 @@ pub use events::{PlatformEvent, PlatformEvents, session_end_done};
 #[cfg(windows)]
 pub use files::Win32FileIdentity;
 #[cfg(windows)]
-pub use focus::{activate_game_behind, restore_game_focus};
+pub use focus::{raise_game, restore_game_focus};
 #[cfg(windows)]
 pub use http::{
     HttpHead, HttpReply, HttpResponse, http_exchange, http_get, http_post, http_stream,
