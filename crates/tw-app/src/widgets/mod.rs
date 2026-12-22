@@ -15,6 +15,7 @@ mod slider;
 #[cfg(test)]
 pub mod testing;
 pub mod ui;
+pub mod virtual_rows;
 
 pub use key_click::KeyClick;
 pub use key_scroll::KeyScroll;
@@ -23,6 +24,7 @@ pub use reorder::{DragRow, drag_handle_styled, drag_handle_with, drop_row};
 pub use select::{Select, close_select};
 pub use slider::RangeBar;
 
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
 
 /// 입력 칸에 오른쪽 클릭 메뉴를 띄우지 않는다. 기존 Electron 입력 칸은 오른쪽 클릭에 아무 메뉴도 없었고
@@ -193,6 +195,7 @@ pub fn hud_shortcut(text: impl Into<SharedString>) -> Div {
         .line_height(px(11.))
         .font_weight(FontWeight::BOLD)
         .text_color(crate::theme::alpha(0xe2e8f0, 0.85))
+        .letter_spacing(0.02)
         .child(text)
 }
 

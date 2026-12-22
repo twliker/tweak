@@ -18,10 +18,12 @@
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
-use crate::widgets::scroll_anchor::ScrollAnchor;
-use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::widgets::scrollbar::{Tone, list_bar};
+use crate::widgets::virtual_rows::VirtualRows;
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use std::rc::Rc;
 use tw_core::chat_feed::{
     Channel, ChatItem, copyable_sender, display_message, display_sender, format_timestamp,
     is_suspicious_sender,
@@ -152,15 +154,17 @@ pub struct ChatOverlayView {
     pub search_input: Entity<gpui_kit::component::input::InputState>,
     board: Entity<ChatBoard>,
     game: Entity<GameModel>,
-    scroll: ScrollHandle,
+    /// 보이는 줄만 그리는 목록 (읽던 줄을 그 자리에 둔다)
+    list: VirtualRows,
+    /// 지금 보일 줄과 NPC 대사인지. 채팅이나 표시 조건이 바뀔 때만 다시 모은다
+    rows: Rc<Vec<(ChatItem, bool)>>,
+    stale: bool,
     /// 마지막으로 그린 줄 수와 맨 끝 번호 (새 줄이 왔는지)
     last_tail: Option<u64>,
     /// 마지막으로 그린 이력의 차례 ([`crate::chat_board::WindowView::generation`])
     generation: u64,
     /// 이전 채팅을 읽는 중 (한 번만 읽게)
     loading_older: bool,
-    /// 읽던 줄을 그 자리에 둔다 (이전 채팅을 앞에 붙이거나 줄 높이가 바뀔 때)
-    anchor: ScrollAnchor,
     /// 크기 조절 손잡이
     pub grip: Grip,
     /// 제목줄·탭·손잡이가 보이는 정도
@@ -220,11 +224,12 @@ impl ChatOverlayView {
             search_input,
             board,
             game,
-            scroll: ScrollHandle::new(),
+            list: VirtualRows::default(),
+            rows: Rc::default(),
+            stale: true,
             last_tail: None,
             generation: 0,
             loading_older: false,
-            anchor: ScrollAnchor::default(),
             grip: Grip::default(),
             chrome,
             focus: cx.focus_handle(),
@@ -265,7 +270,8 @@ impl ChatOverlayView {
 
     /// 줄이나 줄 모양이 바뀌었다.
     fn redraw_rows(&mut self, cx: &mut Context<Self>) {
-        self.anchor.touch();
+        self.list.touch();
+        self.stale = true;
         cx.notify();
     }
 
@@ -326,17 +332,6 @@ impl ChatOverlayView {
                 cx.notify();
             });
         });
-    }
-
-    /// 맨 위(5px 안)를 보고 있는지 (기존 `scrollTop <= 5`).
-    fn at_top(&self) -> bool {
-        self.scroll.offset().y >= px(-5.)
-    }
-
-    /// 맨 아래(50px 안)를 보고 있는지 (기존 `isAtEnd(50)`).
-    fn at_bottom(&self) -> bool {
-        let max = self.scroll.max_offset().y;
-        max <= px(50.) || -self.scroll.offset().y >= max - px(50.)
     }
 }
 
@@ -402,6 +397,9 @@ fn row_badge(font_size: f32, scale: f32, weight: FontWeight) -> Div {
         .font_weight(weight)
         .text_color(rgb(0xffffff))
 }
+
+/// 줄 사이 (기존 2px)
+const ROW_GAP: f32 = 2.;
 
 /// 줄 그리기에 쓰는 창 모양.
 struct RowStyle {
@@ -759,6 +757,12 @@ fn tab_button(
         .cursor_pointer()
         .hover(|s| s.text_color(rgb(0xf8fafc)))
         // 기존 `.tab-item { text-transform: uppercase }` (사용자 탭 이름 영문은 대문자로 보인다)
+        // 기존 자간: 0.05em, 440px 아래 0.02em, 360px 아래 없음
+        .letter_spacing(match width {
+            w if w <= 360. => 0.,
+            w if w <= 440. => 0.02,
+            _ => 0.05,
+        })
         .child(label.into().to_uppercase())
         .key_click()
         .on_click(move |_, _, cx| on_click(cx))
@@ -811,16 +815,21 @@ impl Render for ChatOverlayView {
             win.focus(&self.focus, cx);
         }
         self.search_shown = shown;
-        self.anchor.begin(&self.scroll, win);
         // 위를 읽는 동안은 최근 이력에서 밀려난 줄도 남긴다.
-        let reading = self.last_tail.is_some() && !self.at_bottom();
+        let at_bottom = self.list.at_bottom();
+        let reading = self.last_tail.is_some() && !at_bottom;
         self.board.update(cx, |b, _| b.set_reading(window, reading));
         let badges = Badges::gather(cx);
         let win_width = f32::from(win.viewport_size().width);
         let board = self.board.read(cx);
-        let rows = board.rows(window);
-        let view = board.views[window.index()].clone();
-        let query = view.search.as_ref().map(|s| s.query.clone());
+        if std::mem::take(&mut self.stale) {
+            self.rows = Rc::new(board.rows(window));
+        }
+        let rows = self.rows.clone();
+        let view = &board.views[window.index()];
+        let generation = view.generation;
+        let search_open = view.search_open;
+        let search = view.search.as_ref().map(|s| (s.query.clone(), s.found));
         let tabs = board.tab_list();
         let current = board.current_tab(window);
         let open = board.open;
@@ -835,26 +844,27 @@ impl Render for ChatOverlayView {
         let toast = board.copy_toast(std::time::Instant::now());
         let empty_text = board.empty_text(window);
         // 처음부터 다시 보이면(탭·검색·표시 조건·날짜 변경) 맨 아래로 내린다.
-        if self.generation != view.generation {
-            self.generation = view.generation;
+        if self.generation != generation {
+            self.generation = generation;
             self.last_tail = None;
+            self.list.restart();
         }
-        // 줄 수가 같아야 스크롤 크기가 지금 줄에 맞게 재어진 것이다.
-        let measured = self.anchor.len() == rows.len();
-        self.anchor
-            .drawn(rows.iter().map(|(i, _)| i.seq).collect(), win);
-        // 창을 채우지 못하면 더 읽는다.
-        if measured
+        // 창을 채우지 못했거나 맨 위까지 올렸으면 더 읽는다. 줄 수가 같아야 지금 줄로 재어진 것이다.
+        if self.list.len() == rows.len()
             && (rows.is_empty() || self.last_tail.is_some())
-            && self.scroll.max_offset().y <= px(1.)
+            && (self.list.overflow() <= px(1.) || self.list.at_top())
         {
             self.load_older(cx);
         }
+        self.list.sync(
+            rows.iter().map(|(i, _)| i.seq).collect(),
+            px((window_look.font_size * 1.4).ceil() + ROW_GAP),
+            win,
+        );
         let tail = rows.last().map(|(i, _)| i.seq);
         if tail != self.last_tail {
-            if self.last_tail.is_none() || self.at_bottom() {
-                self.anchor.forget();
-                self.scroll.scroll_to_bottom();
+            if self.last_tail.is_none() || at_bottom {
+                self.list.to_end();
             }
             self.last_tail = tail;
         }
@@ -871,26 +881,13 @@ impl Render for ChatOverlayView {
                 cx.notify();
             });
         };
-        let on_copy = std::rc::Rc::new(on_copy);
+        let on_copy = Rc::new(on_copy);
         let body = div()
             .id("chat-rows")
             .flex_1()
             .min_h_0()
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
-            // 기존 `.chat-scroll-area` 막대: 마우스 투과 중에는 조작할 수 없으므로 숨긴다.
-            .scrollbar_for(&self.scroll, Tone::CHAT)
-            .scrollbar_shown(!click_through)
-            .on_scroll(cx.listener(|this, _, _, cx| {
-                if this.at_top() {
-                    this.load_older(cx);
-                }
-            }))
-            .px_2()
-            .py_1()
             .flex()
             .flex_col()
-            .gap(px(2.))
             .when(rows.is_empty(), |el| {
                 el.child(
                     // 기존 `.chat-empty-state`: 가운데, 안쪽 24, #94a3b8
@@ -908,19 +905,42 @@ impl Render for ChatOverlayView {
                         .test_support(),
                 )
             })
-            .children(rows.iter().map(|(item, npc)| {
-                let copy = on_copy.clone();
-                chat_row(
-                    item,
-                    *npc,
-                    &style,
-                    &badges,
-                    query.as_deref(),
-                    move |n, cx| copy(n, cx),
-                )
-                .test_support()
-            }));
-        let search_bar = (view.search_open && !click_through).then(|| {
+            .when(!rows.is_empty(), |el| {
+                let last = rows.len() - 1;
+                let query = search.as_ref().map(|(q, _)| q.clone());
+                // 기존 `.chat-scroll-area` 막대: 마우스 투과 중에는 조작할 수 없으므로 숨긴다.
+                let bar = !click_through;
+                let gutter = if bar && self.list.overflow() > px(0.5) {
+                    Tone::CHAT.width()
+                } else {
+                    px(0.)
+                };
+                let state = self.list.state().clone();
+                let rows = list(state.clone(), move |i, _, _| {
+                    let (item, npc) = &rows[i];
+                    let copy = on_copy.clone();
+                    div()
+                        .pt(px(if i == 0 { 4. } else { 0. }))
+                        .pb(px(if i == last { 4. } else { ROW_GAP }))
+                        .child(
+                            chat_row(
+                                item,
+                                *npc,
+                                &style,
+                                &badges,
+                                query.as_deref(),
+                                move |n, cx| copy(n, cx),
+                            )
+                            .test_support(),
+                        )
+                        .into_any_element()
+                });
+                el.child(rows.size_full().pl(px(8.)).pr(px(8.) + gutter))
+                    .when(bar, |el| {
+                        el.child(list_bar("chat-rows:bar", &state, Tone::CHAT))
+                    })
+            });
+        let search_bar = (search_open && !click_through).then(|| {
             let input = self.search_input.clone();
             // 기존 `.search-container`
             div()
@@ -987,7 +1007,7 @@ impl Render for ChatOverlayView {
                         .test_support(),
                 )
         });
-        let status = view.search.as_ref().map(|s| {
+        let status = search.as_ref().map(|(query, found)| {
             div()
                 .px_2()
                 .py(px(3.))
@@ -1002,10 +1022,10 @@ impl Render for ChatOverlayView {
                         .id("search-status")
                         .flex_1()
                         .min_w_0()
-                        .child(if s.found == 0 {
-                            format!("검색 결과 없음 (\"{}\")", s.query)
+                        .child(if *found == 0 {
+                            format!("검색 결과 없음 (\"{query}\")")
                         } else {
-                            format!("검색 결과: {}건 (\"{}\")", s.found, s.query)
+                            format!("검색 결과: {found}건 (\"{query}\")")
                         })
                         .test_support(),
                 )
@@ -1112,6 +1132,7 @@ impl Render for ChatOverlayView {
                                             .size(px(14.))
                                             .text_color(rgb(0x34d399)),
                                     )
+                                    .tracking_wider()
                                     .child(match window {
                                         ChatWindow::Main => "CHAT HISTORY (MAIN)",
                                         ChatWindow::Sub1 => "CHAT HISTORY (SUB 1)",
@@ -1138,7 +1159,7 @@ impl Render for ChatOverlayView {
                                             "채팅 검색 (Ctrl+F)",
                                             "search",
                                             0x38bdf8,
-                                            view.search_open,
+                                            search_open,
                                             move |cx| {
                                                 b.update(cx, |b, cx| {
                                                     if b.views[window.index()].search_open {
@@ -1719,10 +1740,7 @@ mod tests {
         // 맨 위까지 올리면 150개씩 더
         let up = |cx: &mut TestAppContext| {
             cx.update_window(handle, |_, window, cx| {
-                chat_view.update(cx, |v, cx| {
-                    v.scroll.set_offset(gpui_kit::point(px(0.), px(0.)));
-                    v.load_older(cx);
-                });
+                chat_view.read(cx).list.scroll_to(0);
                 window.render_frame(cx);
             })
             .unwrap();
@@ -1795,6 +1813,7 @@ mod tests {
         assert_eq!(rows(cx).len(), 11);
         // 실시간 복귀
         click(cx, "search-exit");
+        older(cx);
         // 실시간 2줄로 돌아간 뒤 창을 채우려고 다시 150개를 읽는다 (기존 `loadMoreHistory(true)`)
         assert_eq!(rows(cx).len(), 152);
         assert!(cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search.is_none()));
@@ -1870,6 +1889,54 @@ mod tests {
         });
     }
 
+    /// 이전 채팅을 많이 불러와도 한 번 그리는 일이 늘지 않는다.
+    #[gpui_kit::test]
+    fn drawing_cost_does_not_grow_with_history(cx: &mut TestAppContext) {
+        setup(cx);
+        let lines: Vec<String> = (0..3000)
+            .map(|i| log_line(i % 3600, &format!("닉{} : 이전 채팅 말{i}", i % 3)))
+            .collect();
+        cx.update(|cx| {
+            cx.set_global(recording::FakeTodayLines(lines));
+            GameModel::global(cx).update(cx, |g, _| g.click_through = false);
+        });
+        let (handle, view) = cx.update(|cx| {
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: Point::default(),
+                    size: size(px(450.), px(400.)),
+                })),
+                ..Default::default()
+            };
+            gpui_kit::open_window(options, cx, |win, cx| {
+                cx.new(|cx| ChatOverlayView::new(ChatWindow::Main, win, cx))
+            })
+            .expect("open window")
+        });
+        for pages in [1, 4, 20] {
+            while cx.update(|cx| ChatBoard::global(cx).read(cx).rows(ChatWindow::Main).len())
+                < pages * 150
+            {
+                view.update(cx, |v, cx| v.load_older(cx));
+                cx.run_until_parked();
+            }
+            // 가운데를 볼 때 그 언저리만 그린다
+            view.read_with(cx, |v, _| v.list.scroll_to(pages * 75));
+            cx.update_window(handle, |_, window, cx| window.render_frame(cx))
+                .unwrap();
+            let seqs: Vec<u64> =
+                view.read_with(cx, |v, _| v.rows.iter().map(|r| r.0.seq).collect());
+            let drawn = cx
+                .update_window(handle, |_, window, _| {
+                    seqs.iter()
+                        .filter(|s| window.try_find(("chat-row", **s as usize)).is_some())
+                        .count()
+                })
+                .unwrap();
+            assert!((5..60).contains(&drawn), "{drawn}줄을 그렸다");
+        }
+    }
+
     /// 위를 읽는 중에 메모 배지가 붙어 줄 높이가 바뀌거나 새 채팅이 와도 읽던 줄은 그 자리에 있다.
     #[gpui_kit::test]
     fn reading_row_stays_in_place(cx: &mut TestAppContext) {
@@ -1904,26 +1971,17 @@ mod tests {
             }
         };
         draw(cx);
-        // 화면 안 위치와 목록 전체 높이
+        // 화면 안 위치
         let place = |cx: &mut TestAppContext, row: usize| {
-            view.read_with(cx, |v, _| {
-                let b = v.scroll.bounds_for_item(row).unwrap();
-                (b.top() + v.scroll.offset().y, v.scroll.max_offset().y)
-            })
+            view.read_with(cx, |v, _| v.list.state().bounds_for_item(row).unwrap())
         };
         let near = |a: gpui_kit::Pixels, b: gpui_kit::Pixels| (a - b).abs() <= px(2.);
         view.read_with(cx, |v, _| {
-            assert!(near(-v.scroll.offset().y, v.scroll.max_offset().y));
-            v.scroll.set_offset(gpui_kit::point(px(0.), px(-1000.)));
+            assert!(v.list.state().is_following_tail());
+            v.list.scroll_to(60);
         });
         draw(cx);
-        // 맨 위에 보이는 줄 (0번 자식은 스크롤 막대)
-        let row = view.read_with(cx, |v, _| {
-            let top = v.scroll.bounds().top() - v.scroll.offset().y;
-            (1..150)
-                .find(|i| v.scroll.bounds_for_item(*i).unwrap().bottom() > top)
-                .unwrap()
-        });
+        let row = 60;
         let before = place(cx, row);
         let note = |cx: &mut TestAppContext, text: &str| {
             let note = NicknameNote {
@@ -1937,10 +1995,17 @@ mod tests {
         draw(cx);
         let after = place(cx, row);
         assert!(
-            after.1 > before.1 + px(150. * 8.),
-            "모든 줄이 높아져야 한다"
+            after.size.height > before.size.height + px(8.),
+            "줄이 높아져야 한다"
         );
-        assert!(near(after.0, before.0), "{before:?} {after:?}");
+        assert!(near(after.top(), before.top()), "{before:?} {after:?}");
+        // 창 폭이 바뀌어 모든 줄을 다시 재도
+        cx.update_window(handle, |_, window, _| {
+            window.resize(size(px(500.), px(400.)))
+        })
+        .unwrap();
+        draw(cx);
+        assert!(near(place(cx, row).top(), before.top()));
         // 새 채팅에 밀려나는 줄도 남아서 자리가 그대로다
         cx.update(|cx| {
             ChatBoard::global(cx).update(cx, |b, cx| {
@@ -1951,11 +2016,10 @@ mod tests {
             })
         });
         draw(cx);
-        assert!(near(place(cx, row).0, before.0));
+        assert!(near(place(cx, row).top(), before.top()));
         // 맨 아래를 보던 창은 높이가 바뀌어도 맨 아래를 따라간다
         view.read_with(cx, |v, _| {
-            let max = v.scroll.max_offset().y;
-            v.scroll.set_offset(gpui_kit::point(px(0.), -max));
+            v.list.to_end();
         });
         draw(cx);
         note(cx, "짧게");
@@ -1963,7 +2027,9 @@ mod tests {
         note(cx, &"거래 기록과 다음 약속 ".repeat(8));
         draw(cx);
         view.read_with(cx, |v, _| {
-            assert!(near(-v.scroll.offset().y, v.scroll.max_offset().y));
+            let state = v.list.state();
+            let last = state.bounds_for_item(state.item_count() - 1).unwrap();
+            assert!(near(last.bottom(), state.viewport_bounds().bottom()));
         });
     }
 

@@ -40,11 +40,6 @@ impl ScrollAnchor {
         self.mark = None;
     }
 
-    /// 지난번에 그린 줄 수
-    pub fn len(&self) -> usize {
-        self.rows.len()
-    }
-
     /// 마지막 배치에 맞춰 스크롤을 고치고 읽는 자리를 기억한다.
     pub fn begin(&mut self, scroll: &ScrollHandle, window: &Window) {
         let width = window.viewport_size().width;

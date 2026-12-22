@@ -11,7 +11,7 @@
 
 use std::panic::Location;
 
-use gpui_kit::component::scroll::{Scrollbar, ScrollbarAxis, ScrollbarMode};
+use gpui_kit::component::scroll::{Scrollbar, ScrollbarAxis, ScrollbarHandle, ScrollbarMode};
 use gpui_kit::*;
 
 /// 막대 모양 (기존 창별 `::-webkit-scrollbar` 규칙)
@@ -128,6 +128,13 @@ impl Tone {
     };
 }
 
+impl Tone {
+    /// 막대 너비
+    pub fn width(self) -> Pixels {
+        px(self.width)
+    }
+}
+
 /// 막대가 차지한 너비 (넘치지 않으면 0). 스크롤 칸 밖의 머리줄을 칸 내용과 맞출 때 쓴다.
 pub fn gutter(handle: &ScrollHandle, tone: Tone) -> Pixels {
     if handle.max_offset().y > px(0.5) {
@@ -143,7 +150,12 @@ fn rgba((hex, a): (u32, f32)) -> Rgba {
     c
 }
 
-fn bar_with_id(id: ElementId, handle: &ScrollHandle, tone: Tone) -> Div {
+/// 보이는 줄만 그리는 목록([`super::virtual_rows`])의 막대. 목록 바로 뒤의 형제로 둔다.
+pub fn list_bar(id: &'static str, list: &ListState, tone: Tone) -> Div {
+    bar_with_id(ElementId::Name(id.into()), list, tone)
+}
+
+fn bar_with_id<H: ScrollbarHandle + Clone>(id: ElementId, handle: &H, tone: Tone) -> Div {
     let thumb_w = px(tone.width - tone.inset * 2.);
     let (thumb, hover) = (rgba(tone.thumb), rgba(tone.thumb_hover));
     let track = move |s: gpui_kit::component::scroll::ScrollbarTrackStyle| {
