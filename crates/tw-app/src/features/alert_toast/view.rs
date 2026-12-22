@@ -246,7 +246,7 @@ pub fn card(t: &Toast, interactive: bool, picker: Option<Picker>) -> impl IntoEl
                             el.child(
                                 div()
                                     .text_xs()
-                                    .font_weight(FontWeight::NORMAL)
+                                    .font_weight(FontWeight::MEDIUM)
                                     .text_color(rgb(0x64748b))
                                     .child(b),
                             )

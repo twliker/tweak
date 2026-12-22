@@ -392,12 +392,28 @@ def instance(source, style, weight):
     return write({k: v for k, v in tables.items() if k not in DROP})
 
 
+def medium_of(regular):
+    """보통 굵기 모양에 굵기 값만 500인 글꼴.
+
+    기존 앱은 Inter 500을 받지 않아 영문 500을 보통 굵기로, 한글 500은 Noto Sans KR 500으로 그렸다.
+    한글 대체 글꼴의 굵기는 고른 글꼴의 굵기 값을 따르므로, 이 글꼴이 있어야 한글만 500이 된다.
+    """
+    tables = read_tables(regular)
+    head, os2 = bytearray(tables[b"head"]), bytearray(tables[b"OS/2"])
+    struct.pack_into(">I", head, 8, 0)
+    struct.pack_into(">H", os2, 4, 500)
+    struct.pack_into(">H", os2, 62, U16(os2, 62) & ~0x61)
+    tables.update({b"head": bytes(head), b"OS/2": bytes(os2), b"name": names(tables[b"name"], "Medium")})
+    return write(tables)
+
+
 def main():
     source, out = read_tables(Path(sys.argv[1]).read_bytes()), Path(sys.argv[2])
     for style, weight in WEIGHTS.items():
         data = instance(source, style, weight)
         (out / f"TWeakInter-{style}.ttf").write_bytes(data)
         print(style, len(data))
+    (out / "TWeakInter-Medium.ttf").write_bytes(medium_of((out / "TWeakInter-Regular.ttf").read_bytes()))
 
 
 main()

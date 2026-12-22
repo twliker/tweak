@@ -11,9 +11,11 @@ use gpui_kit::*;
 use crate::assets::{asset_file, assets_dir};
 
 pub const FONT_FAMILY: &str = "TWeak Inter";
-/// 기존 앱이 받아 쓰는 굵기 (400·600·700)
-const FONT_FILES: [&str; 3] = [
+/// 기존 앱이 받아 쓰는 굵기 (400·600·700). `Medium`은 모양이 보통 굵기와 같고 굵기 값만 500이다:
+/// 기존 앱처럼 500을 영문은 보통 굵기로, 한글은 Noto Sans KR 500으로 그리게 한다.
+const FONT_FILES: [&str; 4] = [
     "TWeakInter-Regular.ttf",
+    "TWeakInter-Medium.ttf",
     "TWeakInter-SemiBold.ttf",
     "TWeakInter-Bold.ttf",
 ];

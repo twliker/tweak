@@ -260,7 +260,7 @@ fn control(view: &StopwatchView, compact: bool, cx: &mut Cx) -> impl IntoElement
                         .child(
                             div()
                                 .text_size(px(12.))
-                                .font_weight(FontWeight::NORMAL)
+                                .font_weight(FontWeight::MEDIUM)
                                 .text_color(rgb(tw::SLATE_400))
                                 .child("현재 상태"),
                         )
@@ -972,7 +972,7 @@ pub fn render(
                     .text_center()
                     // 기존 `py-10 text-slate-500 font-medium` (`record-tbody`의 `text-xs`를 따라 12px)
                     .text_size(px(12.))
-                    .font_weight(FontWeight::NORMAL)
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(tw::SLATE_500))
                     .child("시간 측정 기록이 존재하지 않습니다.")
                     .test_support(),

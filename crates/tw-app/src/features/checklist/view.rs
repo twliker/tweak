@@ -830,7 +830,7 @@ fn item_row(
                 div()
                     .text_size(px(12.))
                     .line_height(px(17.))
-                    .font_weight(FontWeight::NORMAL)
+                    .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(tw::SLATE_500))
                     .child(item.reset_info()),
             ),

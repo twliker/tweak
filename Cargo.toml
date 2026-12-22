@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["vendor"]
 
 [workspace.package]
 version = "0.0.5"
@@ -12,3 +13,7 @@ gpui-kit = "0.11"
 tw-core = { path = "crates/tw-core" }
 tw-win32 = { path = "crates/tw-win32" }
 tw-store = { path = "crates/tw-store" }
+
+# 밝은 글씨를 얇게 칠하지 않게 고친 GPUI의 Windows 부분 (vendor/README.md)
+[patch.crates-io]
+gpui-pre-windows = { path = "vendor/gpui-pre-windows" }

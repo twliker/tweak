@@ -91,11 +91,16 @@ def read(path):
     return "\n".join(line.rstrip() for line in text.split("\n")).strip("\n")
 
 
+def patched(p):
+    """vendor에 두고 고쳐 쓰는 라이브러리"""
+    return Path(p["manifest_path"]).is_relative_to(ROOT / "vendor")
+
+
 def libraries():
     tree = cargo("tree", "-p", "tw-app", "-e", "normal", "--target", TARGET, "--prefix", "none", "-f", "{p}")
     wanted = {tuple(line.split()[:2]) for line in tree.splitlines() if line.strip()}
     meta = json.loads(cargo("metadata", "--format-version", "1", "--filter-platform", TARGET))
-    found = [p for p in meta["packages"] if p["source"] and (p["name"], "v" + p["version"]) in wanted]
+    found = [p for p in meta["packages"] if (p["source"] or patched(p)) and (p["name"], "v" + p["version"]) in wanted]
     return sorted(found, key=lambda p: (p["name"], p["version"]))
 
 
@@ -147,7 +152,7 @@ def build():
     ]
     for p in libs:
         url = p["repository"] or f"https://crates.io/crates/{p['name']}"
-        head.append(f"{p['name']} {p['version']}  ({p['license']})  {url}")
+        head.append(f"{p['name']} {p['version']}  ({p['license']})  {url}{'  (고쳐 씀)' if patched(p) else ''}")
     body = []
     for text, users in sorted(groups.values(), key=lambda g: (-len(g[1]), g[1][0])):
         body += ["", RULE, ", ".join(users), RULE, "", text]

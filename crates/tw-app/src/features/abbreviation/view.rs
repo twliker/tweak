@@ -236,7 +236,7 @@ fn footer(view: &AbbreviationView, cx: &mut Cx) -> Div {
                     div()
                         .text_size(px(12.))
                         .italic()
-                        .font_weight(FontWeight::NORMAL)
+                        .font_weight(FontWeight::MEDIUM)
                         .text_color(rgb(tw::SLATE_500))
                         .child("Auth: 알롱지, 햄찌"),
                 ),

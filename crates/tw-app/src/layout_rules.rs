@@ -2,8 +2,8 @@
 //!
 //! - 최소 높이(`min_h`)를 정한 조각은 줄어들지 않게(`flex_shrink_0`·`flex_none`) 하거나 늘고 주는 자리(`flex_1`·꽉 채움·높이 고정)여야 한다.
 //!   최소 높이를 정하면 내용 높이까지만 줄던 기본 하한이 사라져, 스크롤 목록에서 내용이 다음 줄을 덮는다(버프 백과 펼친 카드).
-//! - 글 굵기 500(`MEDIUM`)은 쓰지 않는다. 기존 창은 500 글꼴이 없어 브라우저가 보통 굵기로 그렸는데,
-//!   TWeak 글꼴(Regular·SemiBold·Bold)에서 500은 SemiBold로 그려져 더 굵어 보인다. 기존 `font-medium`은 `NORMAL`로 옮긴다.
+//! - 글 굵기 500(`MEDIUM`)은 기존 앱에서 영문은 보통 굵기, 한글은 Noto Sans KR 500으로 그려졌다.
+//!   `TWeakInter-Medium.ttf`(모양은 Regular, 굵기 값만 500)가 있어야 그렇게 나온다. 없으면 SemiBold로 그려진다.
 
 use std::path::{Path, PathBuf};
 
@@ -89,16 +89,25 @@ fn min_height_items_do_not_shrink_under_their_content() {
     );
 }
 
+/// 글꼴 파일의 표 하나
+fn font_table(font: &[u8], tag: &[u8; 4]) -> Vec<u8> {
+    let u32_at = |at: usize| u32::from_be_bytes(font[at..at + 4].try_into().unwrap()) as usize;
+    let count = u16::from_be_bytes([font[4], font[5]]) as usize;
+    let record = (0..count)
+        .map(|i| 12 + 16 * i)
+        .find(|&at| &font[at..at + 4] == tag)
+        .unwrap();
+    let start = u32_at(record + 8);
+    font[start..start + u32_at(record + 12)].to_vec()
+}
+
 #[test]
-fn medium_weight_is_not_used() {
-    let needle = ["FontWeight::", "MEDIUM"].concat();
-    let bad: Vec<String> = sources()
-        .into_iter()
-        .filter(|(_, code)| code.contains(&needle))
-        .map(|(rel, _)| rel)
-        .collect();
-    assert!(
-        bad.is_empty(),
-        "글 굵기 500은 SemiBold로 그려진다. 기존 `font-medium`은 NORMAL로: {bad:?}"
-    );
+fn medium_face_draws_latin_as_regular() {
+    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts");
+    let read = |style: &str| std::fs::read(fonts.join(format!("TWeakInter-{style}.ttf"))).unwrap();
+    let (medium, regular) = (read("Medium"), read("Regular"));
+    assert_eq!(font_table(&medium, b"OS/2")[4..6], 500u16.to_be_bytes());
+    for tag in [b"glyf", b"hmtx", b"cmap"] {
+        assert!(font_table(&medium, tag) == font_table(&regular, tag));
+    }
 }

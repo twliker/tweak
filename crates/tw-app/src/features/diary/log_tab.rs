@@ -1196,7 +1196,7 @@ fn content_line(log: &TimelineLog) -> Div {
         .items_center()
         .gap(px(2.))
         .text_size(px(12.))
-        .font_weight(FontWeight::NORMAL)
+        .font_weight(FontWeight::MEDIUM)
         .text_color(rgb(tw::SLATE_200));
     for piece in log_content_pieces(&log.content) {
         line = match piece {

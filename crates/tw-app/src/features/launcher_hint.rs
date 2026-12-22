@@ -99,7 +99,7 @@ impl Render for HintView {
                         .border_color(rgba(0xffffff, 0.15))
                         .text_size(px(11.))
                         .line_height(relative(1.35))
-                        .font_weight(FontWeight::NORMAL)
+                        .font_weight(FontWeight::MEDIUM)
                         .text_color(rgb(0xffffff))
                 }
             })
