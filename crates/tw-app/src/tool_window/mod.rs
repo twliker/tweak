@@ -41,6 +41,8 @@ const MAX_ASKED: usize = 64;
 pub trait Frame {
     fn bounds(&self) -> Option<Rect>;
     fn place(&self, rect: Rect);
+    /// 크기는 두고 자리만 바로 옮긴다. 옮겨졌다는 알림은 오지 않는다.
+    fn shift(&self, x: i32, y: i32);
     /// 보이고, 최소화·최대화하지 않았는지
     fn is_normal(&self) -> bool;
 }
@@ -63,6 +65,9 @@ impl Frame for tw_win32::OverlayWindow {
     }
     fn place(&self, rect: Rect) {
         self.set_bounds(rect);
+    }
+    fn shift(&self, x: i32, y: i32) {
+        tw_win32::OverlayWindow::shift(self, x, y);
     }
     fn is_normal(&self) -> bool {
         tw_win32::OverlayWindow::is_normal(self)
@@ -481,6 +486,9 @@ fn resolve(
 /// 열려 있는 도구 창 하나를 지켜본다.
 struct Tracker {
     window: WindowId,
+    handle: AnyWindowHandle,
+    /// 자리만 옮긴 뒤 새 자리를 알리기를 기다리는 중
+    catching_up: Option<Task<()>>,
     tool: &'static Tool,
     host: Rc<dyn WindowHost>,
     frame: Option<Rc<dyn Frame>>,
@@ -537,6 +545,8 @@ impl Tracker {
             .push(cx.observe_global::<crate::all_windows::AllWindows>(|this, cx| this.follow(cx)));
         Self {
             window: window.window_handle().window_id(),
+            handle: window.window_handle(),
+            catching_up: None,
             tool,
             frame: host.frame(window),
             host,
@@ -656,9 +666,24 @@ impl Tracker {
         let outer = RectSize::new(now.width, now.height);
         let (target, recovered) = resolve(self.tool, self.moved, outer, self.scale, game, cx);
         if self.asked.last() != Some(&(target.x, target.y)) {
-            self.place(target, cx);
+            if self.asked.len() <= 1 && self.host.scale(now) == self.host.scale(target) {
+                self.shift(target, cx);
+            } else {
+                self.place(target, cx);
+            }
         }
         self.settled(target, recovered, cx);
+    }
+
+    /// 게임 창을 끄는 동안 자리만 바로 옮긴다. 창을 다시 그리지 않고, 멈춘 뒤 한 번만 알린다.
+    fn shift(&mut self, to: Rect, cx: &mut Context<Self>) {
+        let Some(frame) = &self.frame else {
+            return;
+        };
+        frame.shift(to.x, to.y);
+        self.asked = vec![(to.x, to.y)];
+        self.latest = Some(to);
+        self.catching_up = Some(overlay::report_bounds_later(self.handle, cx));
     }
 
     /// 따라가기를 끈 동안에는 화면 자리와 게임 기준 자리를 함께 맞춰 두고, 화면 밖에서 되돌린 자리는 저장한다.

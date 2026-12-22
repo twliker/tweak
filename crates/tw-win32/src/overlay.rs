@@ -9,14 +9,15 @@
 //!   모두 `SWP_NOZORDER`로 순서를 건드리지 않는다.
 
 use tw_core::Rect;
-use windows::Win32::Foundation::{COLORREF, HWND, RECT};
+use windows::Win32::Foundation::{COLORREF, HANDLE, HWND, RECT};
 use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
     GWL_EXSTYLE, GWL_STYLE, GetForegroundWindow, GetWindowLongPtrW, GetWindowRect, IsIconic,
-    IsWindowVisible, IsZoomed, LWA_ALPHA, SW_HIDE, SW_SHOWNOACTIVATE, SWP_FRAMECHANGED,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
-    SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_CAPTION,
-    WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_POPUP, WS_THICKFRAME,
+    IsWindowVisible, IsZoomed, LWA_ALPHA, RemovePropW, SW_HIDE, SW_SHOWNOACTIVATE,
+    SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOOWNERZORDER, SWP_NOSIZE, SWP_NOZORDER,
+    SetForegroundWindow, SetLayeredWindowAttributes, SetPropW, SetWindowLongPtrW, SetWindowPos,
+    ShowWindow, WS_CAPTION, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_POPUP,
+    WS_THICKFRAME,
 };
 
 /// GPUI 창의 HWND를 감싼 오버레이 조작 핸들.
@@ -159,6 +160,20 @@ impl OverlayWindow {
         self.is_visible()
             && !unsafe { IsIconic(self.hwnd()) }.as_bool()
             && !unsafe { IsZoomed(self.hwnd()) }.as_bool()
+    }
+
+    /// 크기는 두고 자리만 옮긴다. 옮길 때마다 창을 다시 그리지 않도록 GPUI에 알리지 않으므로
+    /// (`vendor/README.md` "창 옮기기"), 다 옮긴 뒤 `Window::bounds_changed`를 한 번 불러야 한다.
+    /// 창을 만든 스레드에서 부른다 (알림이 이 호출 안에서 온다).
+    pub fn shift(&self, x: i32, y: i32) {
+        let quiet = windows::core::w!("TWeakQuietMove");
+        let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER | SWP_NOSIZE;
+        // SAFETY: 이 창에 잠깐 표시를 붙이고 옮긴 뒤 뗀다. 값은 표시일 뿐 가리키는 것이 없다.
+        unsafe {
+            let _ = SetPropW(self.hwnd(), quiet, Some(HANDLE(1 as *mut _)));
+            let _ = SetWindowPos(self.hwnd(), None, x, y, 0, 0, flags);
+            let _ = RemovePropW(self.hwnd(), quiet);
+        }
     }
 
     /// 물리 픽셀 좌표로 옮기고 크기를 맞춘다. 포커스와 z-order는 바꾸지 않는다.

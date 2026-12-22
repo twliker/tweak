@@ -186,6 +186,16 @@ fn save_fixed_position(cx: &mut App, feature: &str, x: i32, y: i32) {
     let _ = DeviceSettings::set(cx, FIXED_POSITIONS_KEY, Some(Value::Object(map)));
 }
 
+/// 자리만 옮긴 창이 멈추면 새 자리를 GPUI에 한 번 알린다. 다시 옮기면 앞의 것을 버리고 새로 기다린다.
+pub(crate) fn report_bounds_later(handle: AnyWindowHandle, cx: &App) -> Task<()> {
+    cx.spawn(async move |cx| {
+        cx.background_executor()
+            .timer(std::time::Duration::from_millis(150))
+            .await;
+        let _ = handle.update(cx, |_, window, cx| window.bounds_changed(cx));
+    })
+}
+
 /// 화면 위치를 지운다 (게임 기준 자리를 직접 정했을 때).
 pub fn forget_fixed_position(cx: &mut App, feature: &str) {
     let Some(mut map) =
@@ -380,6 +390,8 @@ struct OverlayFrame<V> {
     visible: bool,
     /// 마지막으로 옮긴 위치 (같은 위치면 다시 옮기지 않음)
     placed: Option<Rect>,
+    /// 자리만 옮긴 뒤 새 자리를 알리기를 기다리는 중
+    catching_up: Option<Task<()>>,
     drag: Option<Drag>,
     /// 이 창 (Win32로 옮긴 뒤 GPUI에 크기를 다시 읽게 한다)
     handle: AnyWindowHandle,
@@ -455,6 +467,7 @@ impl<V: Render> OverlayFrame<V> {
             game: model.read(cx).game,
             visible: true,
             placed: None,
+            catching_up: None,
             drag: None,
             handle,
             _subscriptions: [game, settings, device, hidden],
@@ -506,14 +519,24 @@ impl<V: Render> OverlayFrame<V> {
             cx.defer(move |cx| save_position(cx, feature, default.corner, bounds, target, scale));
         }
         if self.placed != Some(target) {
-            overlay.set_bounds(target);
-            self.placed = Some(target);
-            // 이 창을 그리는 중에 옮기면 GPUI가 크기 바뀜 알림(WM_SIZE)을 놓쳐서, 다른 입력이 올
-            // 때까지 예전 크기로 그렸다(처음 켤 때 사이드바가 작게 보임, 실기에서 발견).
-            let handle = self.handle;
-            cx.defer(move |cx| {
-                let _ = handle.update(cx, |_, window, cx| window.bounds_changed(cx));
-            });
+            // 크기와 배율이 그대로면 자리만 옮긴다. 게임 창을 끄는 동안 매번 다시 그리면 버벅인다.
+            if self.placed.is_some_and(|p| {
+                (p.width, p.height) == (target.width, target.height)
+                    && tw_win32::monitor_scale(p) == tw_win32::monitor_scale(target)
+            }) {
+                overlay.shift(target.x, target.y);
+                self.placed = Some(target);
+                self.catching_up = Some(report_bounds_later(self.handle, cx));
+            } else {
+                overlay.set_bounds(target);
+                self.placed = Some(target);
+                // 이 창을 그리는 중에 옮기면 GPUI가 크기 바뀜 알림(WM_SIZE)을 놓쳐서, 다른 입력이 올
+                // 때까지 예전 크기로 그렸다(처음 켤 때 사이드바가 작게 보임, 실기에서 발견).
+                let handle = self.handle;
+                cx.defer(move |cx| {
+                    let _ = handle.update(cx, |_, window, cx| window.bounds_changed(cx));
+                });
+            }
         }
         if let OverlayPlacement::Movable(default) = self.spec.placement
             && !follows_game(cx)

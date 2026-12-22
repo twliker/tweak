@@ -36,6 +36,10 @@ impl Frame for FakeFrame {
     fn place(&self, rect: Rect) {
         self.0.set(rect);
     }
+    fn shift(&self, x: i32, y: i32) {
+        let r = self.0.get();
+        self.0.set(Rect::new(x, y, r.width, r.height));
+    }
     fn is_normal(&self) -> bool {
         self.1.get()
     }

@@ -196,6 +196,11 @@ impl WindowsWindowInner {
                 )?);
             }
         }
+        // TWeak: the app moves this window itself and will report the final bounds once.
+        // Without this every step of a move repaints the whole window.
+        if !unsafe { GetPropW(handle, windows::core::w!("TWeakQuietMove")) }.is_invalid() {
+            return Some(0);
+        }
         if let Some(mut callback) = self.state.callbacks.moved.take() {
             callback();
             self.state.callbacks.moved.set(Some(callback));
