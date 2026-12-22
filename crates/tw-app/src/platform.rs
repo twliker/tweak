@@ -75,8 +75,8 @@ pub enum Owner {
 }
 
 /// 앞 창이 바뀌었을 때: 다른 프로그램에서 TWeak 도구 창으로 옮겨 왔으면(작업 표시줄·Alt+Tab) 게임을 그 뒤에 같이
-/// 올린다. 사이드바·Dock·HUD 같은 게임 위 창은 제외한다 (기존 `activateGameBehindAppWindow`).
-fn foreground_changed(platform: &mut Platform, fg: u64, cx: &mut App) {
+/// 올려야 하므로 `true`. 사이드바·Dock·HUD 같은 게임 위 창은 제외한다 (기존 `activateGameBehindAppWindow`).
+fn foreground_changed(platform: &mut Platform, fg: u64, cx: &mut App) -> bool {
     let game = platform.tracker.current().filter(|g| !g.minimized);
     let ours = zorder_windows::our_windows(cx);
     if ours.contains(&fg) {
@@ -90,13 +90,10 @@ fn foreground_changed(platform: &mut Platform, fg: u64, cx: &mut App) {
         Owner::External
     };
     let before = platform.foreground_owner.replace(owner);
-    if before == Some(Owner::External)
+    before == Some(Owner::External)
         && owner == Owner::App
-        && let Some(game) = game
+        && game.is_some()
         && !cx.global::<WindowRegistry>().overlay_ids().contains(&fg)
-    {
-        tw_win32::raise_game(game.id.0);
-    }
 }
 
 /// 게임 화면 모드를 확인한다. 새 모드로 확정되면 그 모드의 창 자리를 준비한다 (기존 `activateGameWindowMode`):
@@ -383,6 +380,8 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     let mut commands = Vec::new();
     // 게임·TWeak 창 사이 순서를 다시 맞출 일 (주기 확인은 게임이 보일 때만 맞춘다: 기존 폴링 경로)
     let mut zorder_due = zorder_windows::take_request();
+    // 작업 표시줄·Alt+Tab으로 TWeak 창을 골라 게임도 올려야 하는지
+    let mut raise_game = false;
     let events: Vec<PlatformEvent> = platform.events.drain().collect();
     // 다른 프로그램 창이 움직인 것은 바쁜 일이 아니다. 게임 창·앞 창 바뀜·단축키만 잠깐 빨리 돈다.
     let game_id = platform.tracker.current().map(|g| g.id.0);
@@ -411,7 +410,7 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 signals.push(GameSignal::WindowChanged(GameWindowId(id)))
             }
             PlatformEvent::Foreground(fg) => {
-                foreground_changed(platform, fg, cx);
+                raise_game = foreground_changed(platform, fg, cx) || raise_game;
                 zorder_due = true;
             }
             PlatformEvent::Hotkey(action) => commands.push(Command::from(action)),
@@ -562,6 +561,14 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 cx.notify();
             });
         }
+    }
+
+    // TWeak 창들이 늘 위로 올라간 다음에 게임을 그 바로 뒤로 올린다.
+    if raise_game
+        && let Some(game) = platform.tracker.current()
+        && !tw_win32::raise_game(game.id.0)
+    {
+        eprintln!("[Z_ORDER] 고른 TWeak 창 뒤로 게임을 올리지 못했습니다");
     }
 
     let rec_span = crate::perf::span("recording::tick");

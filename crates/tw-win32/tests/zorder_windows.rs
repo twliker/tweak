@@ -513,14 +513,18 @@ fn run_app_picked(borderless: bool) {
     assert!(is_above(s.external, s.game));
     let at = rect(s.game);
 
-    // 앱과 같은 순서: 게임을 올리고 창 순서를 맞춘다
-    assert!(tw_win32::raise_game(s.game));
+    // 앱과 같은 순서: 창 순서를 맞추고 게임을 올린다
     set_foreground(&mut c, s.ours[0]);
     assert_eq!(c.reconcile(s.game, &s.ours), ZOrderState::OverlayActive);
+    assert!(tw_win32::raise_game(s.game));
     assert!(is_above(s.game, s.external) && is_above(s.game, s.other_monitor));
     assert!(s.ours.iter().all(|&h| is_above(h, s.game)) && stacked(&s.ours));
     assert!(!topmost(s.game), "게임이 늘 위 창이 되면 안 된다");
     assert_eq!(rect(s.game), at);
+    // 다음 확인에서 순서를 또 바꾸지 않는다
+    let writes = c.native().writes.len();
+    c.reconcile(s.game, &s.ours);
+    assert_eq!(c.native().writes.len(), writes);
 
     // 최소화한 게임은 올리지 않는다
     // SAFETY: 시험 창을 최소화한다.
