@@ -165,6 +165,8 @@ pub struct ChatOverlayView {
     generation: u64,
     /// 이전 채팅을 읽는 중 (한 번만 읽게)
     loading_older: bool,
+    /// 막대를 끌어 읽은 뒤 쉬는 중 ([`DRAG_LOAD_REST`])
+    drag_rest: bool,
     /// 크기 조절 손잡이
     pub grip: Grip,
     /// 제목줄·탭·손잡이가 보이는 정도
@@ -239,6 +241,7 @@ impl ChatOverlayView {
             last_tail: None,
             generation: 0,
             loading_older: false,
+            drag_rest: false,
             grip: Grip::default(),
             chrome,
             focus: cx.focus_handle(),
@@ -338,6 +341,20 @@ impl ChatOverlayView {
         if self.loading_older || view.search.is_some() || view.reached_end {
             return;
         }
+        if self.list.state().is_scrollbar_dragging() {
+            if self.drag_rest {
+                return;
+            }
+            self.drag_rest = true;
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(DRAG_LOAD_REST).await;
+                let _ = this.update(cx, |this, cx| {
+                    this.drag_rest = false;
+                    cx.notify();
+                });
+            })
+            .detach();
+        }
         self.loading_older = true;
         let window = self.window;
         let me = cx.entity().downgrade();
@@ -414,8 +431,13 @@ fn row_badge(font_size: f32, scale: f32, weight: FontWeight) -> Div {
         .text_color(rgb(0xffffff))
 }
 
-/// 줄 사이 (기존 2px)
-const ROW_GAP: f32 = 2.;
+/// 줄 사이 (기존 가상 목록 `gap: 6`)
+const ROW_GAP: f32 = 6.;
+/// 첫 줄 위, 끝 줄 아래, 좌우 (기존 `paddingStart`·`paddingEnd`·`insetStart`·`insetEnd`)
+const LIST_PAD: f32 = 10.;
+/// 막대를 맨 위에 대고 있을 때 이전 채팅을 다시 읽기까지 쉬는 시간.
+/// 막대는 마우스가 조금만 움직여도 다시 맨 위로 가므로, 쉬지 않으면 순식간에 하루의 처음까지 간다.
+pub(crate) const DRAG_LOAD_REST: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// 줄 그리기에 쓰는 창 모양.
 struct RowStyle {
@@ -936,8 +958,8 @@ impl Render for ChatOverlayView {
                     let (item, npc) = &rows[i];
                     let copy = on_copy.clone();
                     div()
-                        .pt(px(if i == 0 { 4. } else { 0. }))
-                        .pb(px(if i == last { 4. } else { ROW_GAP }))
+                        .pt(px(if i == 0 { LIST_PAD } else { 0. }))
+                        .pb(px(if i == last { LIST_PAD } else { ROW_GAP }))
                         .child(
                             chat_row(
                                 item,
@@ -951,7 +973,7 @@ impl Render for ChatOverlayView {
                         )
                         .into_any_element()
                 });
-                el.child(rows.size_full().pl(px(8.)).pr(px(8.) + gutter))
+                el.child(rows.size_full().pl(px(LIST_PAD)).pr(px(LIST_PAD) + gutter))
                     .when(bar, |el| {
                         el.child(list_bar("chat-rows:bar", &state, Tone::CHAT))
                     })
@@ -1777,6 +1799,14 @@ mod tests {
         assert!(list.max_offset_for_scrollbar().y > before * 1.5);
         older(cx);
         assert_eq!(rows(cx).len(), 302);
+        // 마우스가 흔들려 바로 다시 맨 위에 닿아도 잠깐 쉬고, 그대로 대고 있으면 이어 읽는다
+        drag(cx, 0.);
+        drag(cx, 0.);
+        assert_eq!(rows(cx).len(), 302);
+        cx.executor().advance_clock(chat_overlay::DRAG_LOAD_REST);
+        older(cx);
+        older(cx);
+        assert_eq!(rows(cx).len(), 400);
         list.scrollbar_drag_ended();
         // 맨 위까지 올리면 150개씩 더
         let up = |cx: &mut TestAppContext| {
