@@ -34,6 +34,8 @@ mod tests;
 
 /// 옮기기·크기 바꾸기가 끝났다고 보는 시간
 const SETTLE: Duration = Duration::from_millis(150);
+/// 옮겨졌다는 소식을 기다리는 자리의 최대 수 (소식이 오지 않는 창에서 쌓이지 않게)
+const MAX_ASKED: usize = 64;
 
 /// 창 하나의 자리 (물리 픽셀, 테두리 포함)
 pub trait Frame {
@@ -486,8 +488,9 @@ struct Tracker {
     min: (f64, f64),
     /// 저장했거나 우리가 정한 크기 (논리 픽셀)
     size: (f64, f64),
-    /// 저장했거나 우리가 옮긴 자리
-    placed: Option<(i32, i32)>,
+    /// 우리가 옮기라고 한 자리들: 지금 있는 자리부터 마지막으로 정한 자리까지. 게임 창을 끄는 동안에는 다음 자리를
+    /// 정한 뒤에야 앞 자리로 옮겨졌다는 소식이 오므로, 마지막 자리만 보면 사용자가 옮긴 것으로 잘못 안다.
+    asked: Vec<(i32, i32)>,
     /// 마지막으로 본 자리와 크기
     latest: Option<Rect>,
     latest_size: (f64, f64),
@@ -540,7 +543,7 @@ impl Tracker {
             scale: window.scale_factor(),
             min,
             size,
-            placed: None,
+            asked: Vec::new(),
             latest: None,
             latest_size: pair(window.viewport_size()),
             moved: false,
@@ -557,7 +560,7 @@ impl Tracker {
         };
         self.latest = Some(now);
         if here {
-            self.placed = Some((now.x, now.y));
+            self.asked = vec![(now.x, now.y)];
             self.moved = true;
             return;
         }
@@ -602,13 +605,20 @@ impl Tracker {
 
     /// 창을 옮긴다. 창 메시지가 바로 돌아오므로 App을 빌리지 않은 때에 한다.
     fn place(&mut self, rect: Rect, cx: &mut Context<Self>) {
-        self.placed = Some((rect.x, rect.y));
+        let to = (rect.x, rect.y);
         let Some(frame) = self.frame.clone() else {
+            self.asked = vec![to];
             return;
         };
-        if frame.bounds() == Some(rect) {
+        // 앞서 정한 자리로 아직 옮기는 중이면, 지금 그 자리에 있어도 다시 옮겨야 한다.
+        if frame.bounds() == Some(rect) && self.asked.len() <= 1 {
+            self.asked = vec![to];
             return;
         }
+        if self.asked.len() >= MAX_ASKED {
+            self.asked.remove(0);
+        }
+        self.asked.push(to);
         cx.spawn(async move |_, _| frame.place(rect)).detach();
     }
 
@@ -645,7 +655,7 @@ impl Tracker {
         };
         let outer = RectSize::new(now.width, now.height);
         let (target, recovered) = resolve(self.tool, self.moved, outer, self.scale, game, cx);
-        if self.placed != Some((target.x, target.y)) {
+        if self.asked.last() != Some(&(target.x, target.y)) {
             self.place(target, cx);
         }
         self.settled(target, recovered, cx);
@@ -700,6 +710,12 @@ impl Tracker {
         }
         self.latest = self.frame.as_ref().and_then(|f| f.bounds());
         self.latest_size = pair(window.viewport_size());
+        // 이미 지나온 자리는 잊는다. 사용자가 그 자리로 끌어다 놓으면 옮긴 것으로 쳐야 한다.
+        if let Some(at) = self.latest
+            && let Some(i) = self.asked.iter().position(|&p| p == (at.x, at.y))
+        {
+            self.asked.drain(..i);
+        }
         if self.unchanged() {
             return;
         }
@@ -727,7 +743,7 @@ impl Tracker {
 
     fn repositioned(&self) -> bool {
         self.latest
-            .is_some_and(|r| self.placed.is_some_and(|p| p != (r.x, r.y)))
+            .is_some_and(|r| !self.asked.is_empty() && !self.asked.contains(&(r.x, r.y)))
     }
 
     fn unchanged(&self) -> bool {

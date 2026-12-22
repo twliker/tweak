@@ -250,6 +250,38 @@ fn opens_beside_the_game_and_follows_it(cx: &mut TestAppContext) {
     assert_eq!(w.at(), (1550, 140));
 }
 
+/// 게임 창을 끄는 동안(마우스를 누른 채) 앞서 옮긴 소식이 다음 옮기기보다 늦게 와도, 사용자가 이 창을 끈 것으로
+/// 보지 않고 계속 따라간다.
+#[gpui_kit::test]
+fn keeps_following_while_the_game_is_dragged(cx: &mut TestAppContext) {
+    let b = bench(cx, "game-drag");
+    b.game(cx, GAME);
+    let w = b.open(cx, gallery::ID, 420., 720.);
+    b.host.down.set(true);
+    for step in 1..=5 {
+        let x = 400 + step * 20;
+        b.game(cx, Rect::new(x, 100, 1600, 900));
+        // 다음 자리를 정했지만 아직 옮기기 전에, 앞 자리로 옮겨졌다는 소식이 온다
+        b.model.update(cx, |m, cx| {
+            let mut game = m.game.unwrap();
+            game.bounds = physical(Rect::new(x + 10, 100, 1600, 900));
+            m.game = Some(game);
+            cx.emit(GameEvent::Moved(game));
+        });
+        cx.simulate_window_resize(w.handle, size(px(420.), px(720.)));
+        cx.run_until_parked();
+        assert_eq!(w.at(), (1550 + step * 20 + 10, 140));
+    }
+    // 손을 떼도 옮긴 것으로 저장하지 않는다
+    b.host.down.set(false);
+    cx.executor().advance_clock(Duration::from_millis(200));
+    cx.run_until_parked();
+    assert_eq!(position(cx, gallery::ID), None);
+    // 이어서 사용자가 직접 끌면 저장한다
+    w.drag(cx, Rect::new(700, 300, 420, 720));
+    assert!(position(cx, gallery::ID).is_some());
+}
+
 #[gpui_kit::test]
 fn size_is_kept_and_shared_settings_apply(cx: &mut TestAppContext) {
     let b = bench(cx, "size");
