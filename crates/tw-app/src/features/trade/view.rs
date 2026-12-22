@@ -2,6 +2,7 @@
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::trade::{NO_POSTS, NO_RESULTS, SERVERS, TradePost, filter, server_name};
@@ -35,6 +36,7 @@ fn header(view: &TradeView, connected: bool, busy: bool, cx: &mut Cx) -> WindowH
         .gap(px(6.))
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
+        .tracking_wider()
         .child(
             div()
                 .id("server-badge")
@@ -236,6 +238,7 @@ fn post_list(view: &TradeView, posts: &[TradePost], cx: &mut Cx) -> impl IntoEle
                 .justify_center()
                 .text_size(px(12.))
                 .text_color(rgb(tw::SLATE_600))
+                .tracking_widest()
                 .child(empty),
         )
     } else {
@@ -359,6 +362,7 @@ pub fn render(view: &mut TradeView, _: &mut Window, cx: &mut Cx) -> impl IntoEle
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
                 .child(icon("list", 12., tw::SLATE_500))
+                .tracking_widest()
                 .child("최근 매칭된 게시글"),
         )
         .child(list);

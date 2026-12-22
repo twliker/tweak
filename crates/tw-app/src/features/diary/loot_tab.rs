@@ -2,6 +2,7 @@
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::diary_view::{LootHistory, LootPeriod, locale_number, shift_anchor};
@@ -492,6 +493,7 @@ pub fn render(
         .text_size(px(12.))
         .font_weight(FontWeight::BLACK)
         .text_color(rgb(tw::SLATE_500))
+        .tracking_wider()
         .child(div().w(px(100.)).child("날짜"))
         .child(div().w(px(52.)).text_center().child("이미지"))
         .child(div().flex_1().child("아이템명"))
@@ -665,7 +667,7 @@ pub fn render(
                                 .font_weight(FontWeight::BOLD)
                                 .text_color(rgb(tw::SLATE_500))
                                 .child(icon("list", 14., tw::SLATE_500))
-                                .child("일자별 기록"),
+                                .tracking_wider().child("일자별 기록"),
                         )
                         .child(columns)
                         .child(

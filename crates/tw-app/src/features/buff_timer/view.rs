@@ -4,6 +4,7 @@ use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -63,7 +64,7 @@ fn header(view: &BuffTimerView, cx: &mut Cx) -> WindowHeader {
             .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::SLATE_400))
-            .child("전체 사용")
+            .child(div().tracking_wider().child("전체 사용"))
             .child(rows::toggle(&view.fields, "buffTimerEnabled", ACCENT, cx)),
     )
 }
@@ -90,6 +91,7 @@ fn panel_title(text: &'static str) -> Div {
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(alpha(ACCENT, 0.7))
+        .tracking_widest()
         .child(text)
 }
 

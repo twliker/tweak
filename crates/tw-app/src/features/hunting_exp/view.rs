@@ -3,6 +3,7 @@
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -113,6 +114,7 @@ fn field_label(text: &'static str) -> Div {
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_400))
+        .letter_spacing(0.04)
         .child(text)
 }
 
@@ -549,7 +551,7 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
                 .gap(px(7.))
                 .mb(px(6.))
                 .child(icon("map-pin", 16., 0x38bdf8))
-                .child(heading("사냥 조건")),
+                .child(heading("사냥 조건").letter_spacing(0.08)),
         )
         .child(field_label("사냥터"))
         .child(tools)
@@ -663,6 +665,7 @@ fn results(view: &HuntingView) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(alpha(tw::TEAL_300, 0.7))
+                .letter_spacing(0.16)
                 .child("시간당 예상 경험치"),
         )
         .child(

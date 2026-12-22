@@ -3,6 +3,7 @@
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{self, ScrollbarExt as _};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -91,6 +92,7 @@ fn control(view: &StopwatchView, compact: bool, cx: &mut Cx) -> impl IntoElement
                         .text_size(px(12.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(rgb(tw::INDIGO_300))
+                        .tracking_wider()
                         .child("STOPWATCH CONTROL"),
                 )
                 .child(
@@ -456,6 +458,7 @@ fn table_header() -> impl IntoElement {
         .text_size(px(12.))
         .font_weight(FontWeight::BLACK)
         .text_color(rgb(tw::SLATE_400))
+        .tracking_wider()
         .children(COLS.iter().enumerate().map(|(i, (label, _))| {
             let c = cell(i).child(*label);
             if i == 5 {

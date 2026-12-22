@@ -2,6 +2,7 @@
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use std::collections::HashMap;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -860,6 +861,7 @@ fn summary(view: &LuminaView, cx: &mut Cx) -> Div {
                         .text_size(px(12.))
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::SLATE_400))
+                        .tracking_wider()
                         .child("추천 최적 경로"),
                 )
                 .child(badge_el),

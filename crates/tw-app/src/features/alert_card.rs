@@ -3,8 +3,9 @@
 //! - 카드: 160도 두 색 그라데이션, 테두리, 바깥 빛(glow)·아래 그림자. 크기 변화(`scale`)는 모든 치수에 곱한다
 //!   (기존은 `transform: scale()`로 카드 전체를 키웠다 줄였다).
 //! - 공통 글: 왕관 줄(`.alert-crown-label`), 아이콘 상자(`.alert-gem-wrap` 등), 고정폭 숫자 배지.
-//! - 글자 그림자(`text-shadow`)와 자간은 GPUI에 없어 뺀다.
+//! - 글자 그림자(`text-shadow`)는 GPUI에 없어 뺀다.
 
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::*;
 
 use super::abandoned_hud::rgba;
@@ -95,6 +96,7 @@ pub fn crown(text: &'static str, scale: f32) -> Div {
         rgba(0xfbbf24, 0.65),
         text,
     )
+    .letter_spacing(0.4)
 }
 
 /// 아이콘을 담은 둥근 상자 (기존 `.alert-gem-wrap`·`.pitta-bird-wrap`·`.quest-icon-wrap`).
@@ -139,5 +141,5 @@ pub fn mono_badge(color: u32, text: impl Into<SharedString>, scale: f32) -> Div 
         .border_1()
         .border_color(rgba(color, 0.32))
         .font_family(MONO)
-        .child(line(13. * scale, FontWeight::BLACK, rgb(color), text))
+        .child(line(13. * scale, FontWeight::BLACK, rgb(color), text).letter_spacing(3. / 13.))
 }

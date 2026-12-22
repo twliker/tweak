@@ -3,6 +3,7 @@
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -34,6 +35,7 @@ fn section_title(name: &str, text: &str) -> Div {
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
         .child(icon(name, 14., tw::SLATE_500))
+        .letter_spacing(0.07)
         .child(text.to_string())
 }
 
@@ -1505,7 +1507,7 @@ pub fn render(
                         .text_size(px(9.))
                         .font_weight(FontWeight::EXTRA_BOLD)
                         .text_color(rgb(tw::BLACK))
-                        .child("BETA"),
+                        .tracking_wider().child("BETA"),
                 ),
         )
         .child(

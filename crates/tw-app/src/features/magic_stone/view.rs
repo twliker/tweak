@@ -3,6 +3,7 @@
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{self, ScrollbarExt as _};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -310,7 +311,7 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                 div()
                     .flex()
                     .justify_between()
-                    .child(note("총계"))
+                    .child(note("총계").tracking_wider())
                     .when_some(s.nu.clone(), |d, nu| {
                         d.child(text("session-nu".into(), nu, tw::PURPLE_300, 11.))
                     }),
@@ -586,7 +587,7 @@ fn calculator(view: &MagicStoneView, cx: &mut Cx) -> Div {
                             tw::AMBER_300,
                             16.,
                         ))
-                        .child(note("개")),
+                        .child(note("개").tracking_widest()),
                 ),
         )
         .child(

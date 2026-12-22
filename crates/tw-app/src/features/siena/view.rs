@@ -2,6 +2,7 @@
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::siena::{
@@ -79,6 +80,7 @@ fn label(text: impl Into<SharedString>) -> Div {
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
+        .tracking_widest()
         .child(text.into())
 }
 
@@ -153,6 +155,7 @@ fn action(
         .text_color(rgb(tw::WHITE))
         .text_size(px(12.))
         .font_weight(FontWeight::BLACK)
+        .tracking_widest()
         .child(label.into())
         .when(enabled, |d| {
             d.cursor_pointer()
@@ -191,6 +194,7 @@ fn section(title: &'static str, icon_name: &'static str, color: u32) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_300))
+                .tracking_wider()
                 .child(title),
         )
 }
@@ -626,6 +630,7 @@ fn left_panel(v: &SienaView, cx: &mut Cx) -> Div {
                         .text_size(px(12.))
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::SLATE_400))
+                        .tracking_widest()
                         .child("현재 강화 단계"),
                 ),
         )
@@ -1277,6 +1282,7 @@ fn dashboard(v: &SienaView, cx: &mut Cx) -> Div {
                     .text_size(px(12.))
                     .font_weight(FontWeight::BLACK)
                     .text_color(rgb(tw::SLATE_500))
+                    .tracking_widest()
                     .child(t)
             };
             div()

@@ -3,6 +3,7 @@
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use std::ops::Range;
 
 use gpui_kit::component::input::Input;
@@ -239,6 +240,7 @@ fn sub_dropdown(view: &EquipmentDicView, cx: &mut Cx) -> Option<Div> {
                 .text_size(px(12.))
                 .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(tw::SLATE_500))
+                .tracking_wider()
                 .child("세부 카테고리 필터"),
         )
         .child(trigger);
@@ -370,6 +372,7 @@ fn list_row(view: &EquipmentDicView, index: usize, cx: &mut Cx) -> AnyElement {
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
                         .truncate()
+                        .tracking_wider()
                         .child(item.category.clone()),
                 ),
         )
@@ -410,6 +413,7 @@ fn left_pane(view: &EquipmentDicView, visible: Vec<usize>, cx: &mut Cx) -> Div {
                     .text_size(px(12.))
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_600))
+                    .tracking_widest()
                     .child("검색 결과 없음"),
             )
             .test_support()
@@ -468,6 +472,7 @@ fn left_pane(view: &EquipmentDicView, visible: Vec<usize>, cx: &mut Cx) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_500))
+                .tracking_wider()
                 .child("아이템 목록")
                 .child(
                     div()
@@ -620,6 +625,7 @@ fn meta_cell(n: usize, label: &str, value: String) -> AnyElement {
                 .text_size(px(12.))
                 .font_weight(FontWeight::EXTRA_BOLD)
                 .text_color(rgb(tw::SLATE_500))
+                .tracking_wider()
                 .child(label.to_uppercase()),
         )
         .child(
@@ -649,6 +655,7 @@ fn table_head(cells: [&'static str; 3], label_w: f32) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::SLATE_400))
+                .tracking_wider()
                 .child(text),
         );
     }
@@ -704,6 +711,7 @@ fn ability_box(
                 .text_size(px(12.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(label_color))
+                .tracking_widest()
                 .child(label),
         )
         .child(
@@ -883,7 +891,7 @@ fn detail(item: &Item, cx: &mut Cx) -> impl IntoElement + use<> {
                             div()
                                 .flex()
                                 .gap(px(5.))
-                                .child(badge(&item.category, tw::PINK_400))
+                                .child(badge(&item.category, tw::PINK_400).tracking_wide())
                                 .child(badge(&item.group, tw::SLATE_400)),
                         )
                         .child(
@@ -932,6 +940,7 @@ fn compare_view(view: &EquipmentDicView, cx: &mut Cx) -> impl IntoElement + use<
                 .text_size(px(12.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::SLATE_400))
+                .tracking_wider()
                 .child("비교 항목"),
         )
         .children(basket.iter().enumerate().map(|(n, item)| {

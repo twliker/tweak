@@ -5,6 +5,7 @@
 //! - 완료·취소되거나 20분이 지나면 숨긴다. 기본 자리는 게임 창 왼쪽 아래에서 오른쪽 50, 위로 215(기존 `forgeQuestHudPos`).
 //! - 읽기 전용이라 마우스가 늘 통과한다.
 
+use crate::window_look::LetterSpacing as _;
 use std::time::Duration;
 
 use gpui_kit::*;
@@ -135,6 +136,7 @@ impl Render for QuestHudView {
                         .text_size(px(10.))
                         .font_weight(FontWeight::EXTRA_BOLD)
                         .text_color(rgb(0xc084fc))
+                        .tracking_wider()
                         .child(format!("{} 도전과제 진행 중", q.quest.name())),
                 )
                 .child(

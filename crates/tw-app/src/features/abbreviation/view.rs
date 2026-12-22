@@ -2,6 +2,7 @@
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone, WithScrollbar};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::abbreviation::{CHIPS, Term};
@@ -115,6 +116,7 @@ fn card(index: usize, term: &Term) -> impl IntoElement + use<> {
                         .text_size(px(12.))
                         .font_weight(FontWeight::BOLD)
                         .text_color(rgb(tw::SLATE_500))
+                        .tracking_wider()
                         .child(term.category.clone()),
                 ),
         )
@@ -178,6 +180,7 @@ fn results(view: &AbbreviationView) -> WithScrollbar<Stateful<Div>> {
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(tw::SLATE_600))
                 .child(icon("search-x", 40., tw::SLATE_700))
+                .tracking_widest()
                 .child("NO RESULTS FOUND")
                 .test_support(),
         );

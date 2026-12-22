@@ -3,6 +3,7 @@
 //! 분류마다 메뉴를 두 줄로 늘어놓고 체크를 끄면 사이드바·Dock·트레이에서 숨긴다. 시스템 메뉴는 여기서 숨기지 않는다.
 
 use crate::widgets::KeyClick as _;
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::*;
 use serde_json::json;
 use tw_core::launcher::{CATEGORIES, MENUS};
@@ -96,6 +97,7 @@ pub fn contents(cx: &mut Cx) -> Div {
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(color))
                         .child(icon(c.icon, 14., color))
+                        .tracking_widest()
                         .child(c.settings_label.unwrap_or(c.label)),
                 )
                 .child(div().flex().flex_wrap().pl(px(4.)).children(cells)),

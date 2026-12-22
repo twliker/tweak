@@ -7,6 +7,7 @@
 //! - 10회 알림: "✦ 최고 효율 구간 ✦", 지역 이름, "10 / 10" 카드를 4.5초 보인다(커졌다가 제자리, 끝에 사라짐).
 //! - 게임 창 위에서 30% 아래, 가로 가운데. 마우스는 늘 통과한다. 보일 것이 있을 때만 창이 있다.
 
+use crate::window_look::LetterSpacing as _;
 use std::time::Instant;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -160,6 +161,7 @@ pub fn ten_card(alert: &TenAlert, now: Instant) -> Div {
                 rgb(0xfef3c7),
                 alert.region.clone(),
             )
+            .letter_spacing(2. / 38.)
             .line_height(relative(1.)),
         )
         .child(card::mono_badge(0xfbbf24, "10 / 10", k)),

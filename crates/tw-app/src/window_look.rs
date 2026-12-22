@@ -64,6 +64,33 @@ pub fn korean_fonts() -> FontFallbacks {
     FontFallbacks::from_fonts(KOREAN_FONTS.iter().map(|f| f.to_string()).collect())
 }
 
+/// 자간 (CSS `letter-spacing`). GPUI에 없는 기능이라 `vendor/gpui-pre-windows`가 알아듣는 글꼴 기능 값으로 넘긴다.
+/// 기존 앱에서 글자를 벌린 곳에만 쓴다.
+pub trait LetterSpacing: Styled + Sized {
+    /// 글자마다 뒤에 `em`(글자 크기의 배수)만큼 띄운다.
+    fn letter_spacing(mut self, em: f32) -> Self {
+        self.style().text.font_features = Some(FontFeatures(std::sync::Arc::new(vec![
+            ("tnum".into(), 1),
+            ("TWls".into(), (em * 1000.).round() as u32),
+        ])));
+        self
+    }
+    /// Tailwind `tracking-wide`
+    fn tracking_wide(self) -> Self {
+        self.letter_spacing(0.025)
+    }
+    /// Tailwind `tracking-wider`
+    fn tracking_wider(self) -> Self {
+        self.letter_spacing(0.05)
+    }
+    /// Tailwind `tracking-widest`
+    fn tracking_widest(self) -> Self {
+        self.letter_spacing(0.1)
+    }
+}
+
+impl<T: Styled> LetterSpacing for T {}
+
 /// `font-variant-numeric: tabular-nums`
 fn tabular_numbers() -> FontFeatures {
     FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))

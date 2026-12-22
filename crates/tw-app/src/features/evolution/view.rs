@@ -2,6 +2,7 @@
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -146,7 +147,7 @@ fn selector(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
             .text_size(px(11.))
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::SLATE_500))
-            .child(label)
+            .child(div().letter_spacing(0.08).child(label))
             .child(div().mt(px(6.)).child(select.height(36.)))
     };
     let row = || {
@@ -526,6 +527,7 @@ fn section_tag(text: &'static str) -> Div {
         .text_size(px(11.))
         .font_weight(FontWeight::EXTRA_BOLD)
         .text_color(rgb(tw::SLATE_600))
+        .letter_spacing(0.08)
         .child(text)
 }
 
@@ -887,7 +889,7 @@ fn footer(view: &EvolutionView, cx: &mut Cx) -> Div {
                         .flex()
                         .flex_col()
                         .gap(px(2.))
-                        .child(note("TOTAL ESTIMATED COST"))
+                        .child(note("TOTAL ESTIMATED COST").letter_spacing(0.08))
                         .child(
                             div()
                                 .id("cost-breakdown")

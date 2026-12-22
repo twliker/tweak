@@ -3,6 +3,7 @@
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -558,6 +559,7 @@ fn summary(view: &BuffBookView, narrow: bool) -> AnyElement {
                                 .text_size(px(10.))
                                 .font_weight(FontWeight::BLACK)
                                 .text_color(rgb(tw::AMBER_500))
+                                .letter_spacing(0.08)
                                 .child("TOTAL BUFF EFFECT"),
                         )
                         .child(

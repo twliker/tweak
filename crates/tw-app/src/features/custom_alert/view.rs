@@ -4,6 +4,7 @@ use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::slider::Slider;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -62,6 +63,7 @@ fn field_label(name: &str, text: &'static str) -> Div {
         .gap(px(4.))
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
+        .tracking_wider()
         .text_color(rgb(tw::SLATE_400))
         .child(icon(name, 14., tw::PINK_400))
         .child(text)
@@ -349,6 +351,7 @@ fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::PINK_400))
                     .child(icon("bell", 16., tw::PINK_400))
+                    .tracking_widest()
                     .child(if edit.is_some() {
                         "알림 수정하기"
                     } else {

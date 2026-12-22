@@ -3,6 +3,7 @@
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{self, ScrollbarExt as _, Tone, WithScrollbar};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -639,7 +640,10 @@ fn section_rows(
             .cursor_pointer()
             .child(div().w(px(4.)).h_full().mr(px(6.)).bg(rgb(edge)))
             .child(icon(kind.icon(), 16., color))
-            .child(div().flex_1().child(kind.title()))
+            .child(
+                // 기존 `.section-row` 자간 1.5px
+                div().flex_1().letter_spacing(1.5 / 11.).child(kind.title()),
+            )
             .child(icon(
                 if collapsed {
                     "chevron-right"
@@ -1211,11 +1215,11 @@ fn add_form(
                 .text_size(px(12.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::VIOLET_400))
-                .child(if editing {
+                .child(div().tracking_widest().child(if editing {
                     "숙제 정보 수정"
                 } else {
                     "새로운 숙제 추가"
-                })
+                }))
                 .when(!editing, |d| {
                     d.child(
                         div()
@@ -1510,7 +1514,7 @@ fn help(cx: &mut Context<ChecklistView>) -> impl IntoElement {
                                     .text_size(px(14.))
                                     .font_weight(FontWeight::BLACK)
                                     .text_color(rgb(tw::WHITE))
-                                    .child("체크리스트 활용 가이드"),
+                                    .tracking_widest().child("체크리스트 활용 가이드"),
                             ),
                     )
                     .child(

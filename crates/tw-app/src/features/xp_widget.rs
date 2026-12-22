@@ -7,6 +7,7 @@
 //! - 경험치 감소 알림은 사냥 안내 칸([`super::boss_entry_hud`]), 도전과제는 따로 창([`super::quest_hud`])에 보인다(기존과 같음).
 //! - 기본 위치는 게임 창 왼쪽 아래에서 오른쪽으로 200(기존 `xpWidgetPos`의 left 200, bottom 0).
 
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::{GameCorner, RelativePosition};
@@ -97,6 +98,7 @@ fn row(label: &'static str, color: u32, value: String, dim: bool) -> Div {
                 .text_size(px(12.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(color))
+                .letter_spacing(0.08)
                 .child(label),
         )
         .child(

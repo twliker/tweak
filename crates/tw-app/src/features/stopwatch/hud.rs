@@ -8,6 +8,7 @@
 //! - 다른 프로필로 바꾸거나 프로필 선택 대기이면 그 프로필의 상태를 따른다(앞 프로필의 HUD는 사라진다).
 //! - 읽기 전용이라 마우스가 늘 통과한다. 보일 때만 창이 있다([`crate::features::sync_overlays`]).
 
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::HudAnchor;
@@ -193,6 +194,7 @@ impl Render for StopwatchHudView {
                                     .text_size(px(10.))
                                     .font_weight(FontWeight::EXTRA_BOLD)
                                     .text_color(rgb(0x94a3b8))
+                                    .letter_spacing(0.12)
                                     .child(HUD_TITLE),
                             )
                             .when(shortcuts, |d| {
@@ -224,6 +226,7 @@ impl Render for StopwatchHudView {
                             .font_weight(FontWeight::BLACK)
                             .font_family("Consolas")
                             .text_color(rgb(0xffffff))
+                            .tracking_wider()
                             .child(state.time_text())
                             .test_support(),
                     )
@@ -241,6 +244,7 @@ impl Render for StopwatchHudView {
                                 .text_size(px(9.))
                                 .font_weight(FontWeight::EXTRA_BOLD)
                                 .text_color(rgb(0xf87171))
+                                .letter_spacing(0.06)
                                 .child(text)
                                 .test_support(),
                         )

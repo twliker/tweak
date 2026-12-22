@@ -29,6 +29,8 @@ struct FontInfo {
     font_family_h: HSTRING,
     font_face: IDWriteFontFace3,
     features: IDWriteTypography,
+    // TWeak change (see vendor/README.md): letter spacing in em
+    letter_spacing: f32,
     fallbacks: Option<IDWriteFontFallback>,
     font_collection: IDWriteFontCollection1,
 }
@@ -397,6 +399,7 @@ impl DirectWriteState {
                     font_family_h: font_family_h.clone(),
                     font_face,
                     features: direct_write_features,
+                    letter_spacing: letter_spacing(features),
                     fallbacks,
                     font_collection: collection.clone(),
                 };
@@ -530,6 +533,7 @@ impl DirectWriteState {
                     length: current_text_utf16_length,
                 };
                 layout.SetTypography(&font_info.features, text_range)?;
+                set_letter_spacing(&layout, font_info.letter_spacing, font_size, text_range)?;
                 utf16_offset += current_text_utf16_length;
 
                 layout
@@ -568,6 +572,7 @@ impl DirectWriteState {
                 text_layout.SetFontStyle(font_info.font_face.GetStyle(), text_range)?;
                 text_layout.SetFontWeight(font_info.font_face.GetWeight(), text_range)?;
                 text_layout.SetTypography(&font_info.features, text_range)?;
+                set_letter_spacing(&text_layout, font_info.letter_spacing, px(font_size), text_range)?;
 
                 break_ligatures = !break_ligatures;
             }
@@ -1625,6 +1630,32 @@ fn font_face_to_font(font_face: &IDWriteFontFace3, locale: &HSTRING) -> Option<F
 }
 
 // https://learn.microsoft.com/en-us/windows/win32/api/dwrite/ne-dwrite-dwrite_font_feature_tag
+/// TWeak change (see vendor/README.md): GPUI has no letter spacing, so it travels as a made-up font feature
+/// whose value is in 1/1000 em. It never reaches DirectWrite as a feature.
+const LETTER_SPACING_TAG: &str = "TWls";
+
+fn letter_spacing(features: &FontFeatures) -> f32 {
+    features
+        .tag_value_list()
+        .iter()
+        .find(|(tag, _)| tag == LETTER_SPACING_TAG)
+        .map_or(0.0, |(_, value)| *value as f32 / 1000.0)
+}
+
+/// Adds the space after every character, as CSS `letter-spacing` does.
+unsafe fn set_letter_spacing(
+    layout: &IDWriteTextLayout,
+    em: f32,
+    font_size: Pixels,
+    range: DWRITE_TEXT_RANGE,
+) -> Result<()> {
+    if em > 0.0 {
+        let layout: IDWriteTextLayout1 = layout.cast()?;
+        unsafe { layout.SetCharacterSpacing(0.0, em * font_size.as_f32(), 0.0, range)? };
+    }
+    Ok(())
+}
+
 fn apply_font_features(
     direct_write_features: &IDWriteTypography,
     features: &FontFeatures,
@@ -1638,6 +1669,9 @@ fn apply_font_features(
     let mut feature_calt = make_direct_write_feature("calt", 1);
 
     for (tag, value) in tag_values {
+        if tag == LETTER_SPACING_TAG {
+            continue;
+        }
         if tag.as_str() == "liga" && *value == 0 {
             feature_liga.parameter = 0;
             continue;

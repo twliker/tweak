@@ -12,6 +12,7 @@
 //! - 웨이브·출현·완료·팔색조·정수 카드는 기존 문구 그대로, 나타났다가 끝에 사라진다.
 //! - 상태는 [`tw_core::mechanic_alert::MechanicBoard`], 소리는 [`crate::mechanic_alert`].
 
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::mechanic_alert::{
@@ -186,6 +187,7 @@ fn pitta_card((opacity, k): (f32, f32)) -> Stateful<Div> {
     .child(card::crown("✦ 효율 플레이 완료 ✦", k))
     .child(
         card::line(38. * k, FontWeight::BLACK, rgb(0xf0fdf4), "팔색조 언덕")
+            .letter_spacing(2. / 38.)
             .line_height(relative(1.)),
     )
     .child(card::mono_badge(0x4ade80, "SS 등급 보상 5회 획득", k))
@@ -225,12 +227,15 @@ fn essence_card(opacity: f32) -> Stateful<Div> {
             .child(card::icon("triangle-alert", 40., 0xef4444))
             .when_some(picture, |d, p| d.child(p)),
     )
-    .child(card::line(
-        32.,
-        FontWeight::BLACK,
-        rgb(0xfca5a5),
-        "경험의 정수 버프 확인!",
-    ))
+    .child(
+        card::line(
+            32.,
+            FontWeight::BLACK,
+            rgb(0xfca5a5),
+            "경험의 정수 버프 확인!",
+        )
+        .letter_spacing(1. / 32.),
+    )
     .child(
         div()
             .px(px(22.))
@@ -466,6 +471,7 @@ fn card_body(shown: &Shown, now: i64) -> Option<Stateful<Div>> {
                         rgb(0xe879f9),
                         "몬스터 처치 대기!",
                     )
+                    .letter_spacing(1. / 34.)
                     .line_height(relative(1.2)),
                 )
                 .child(card::line(
@@ -572,6 +578,7 @@ fn lokagos_card(exclude: bool, zone: Zone, (opacity, k): (f32, f32)) -> Stateful
             .child(
                 div()
                     .flex()
+                    .letter_spacing(1. / 38.)
                     .text_size(px(38. * k))
                     .font_weight(FontWeight::BLACK)
                     .text_color(rgb(0xffffff))
@@ -601,6 +608,7 @@ fn lokagos_card(exclude: bool, zone: Zone, (opacity, k): (f32, f32)) -> Stateful
             .gap(px(6. * k))
             .child(
                 div()
+                    .letter_spacing(1. / 38.)
                     .text_size(px(38. * k))
                     .font_weight(FontWeight::BLACK)
                     .text_color(rgb(0xef4444))

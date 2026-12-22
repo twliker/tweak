@@ -3,6 +3,7 @@
 use crate::widgets::KeyClick as _;
 use crate::widgets::TipExt as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use std::f32::consts::PI;
 
 use gpui_kit::prelude::FluentBuilder as _;
@@ -178,6 +179,7 @@ fn hud_cell(id: &'static str, label: &str, value: String, color: u32) -> impl In
                 .text_size(px(9.))
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::SLATE_500))
+                .letter_spacing(0.08)
                 .child(label.to_string()),
         )
         .child(
@@ -614,6 +616,7 @@ fn play_area(view: &QteView, narrow: bool, cx: &mut Cx) -> Div {
                         .text_size(px(9.))
                         .font_weight(FontWeight::BLACK)
                         .text_color(rgb(tw::AMBER_400))
+                        .letter_spacing(0.12)
                         .child("FEVER"),
                 )
                 .child(

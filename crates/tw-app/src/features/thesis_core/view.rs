@@ -2,6 +2,7 @@
 
 use crate::widgets::KeyClick as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -319,7 +320,11 @@ fn results(d: &Display) -> Div {
                     .items_center()
                     .gap(px(6.))
                     .child(image(img_rel, 16.))
-                    .child(caption(label).text_color(rgb(tw::SLATE_500))),
+                    .child(
+                        caption(label)
+                            .tracking_wider()
+                            .text_color(rgb(tw::SLATE_500)),
+                    ),
             )
             .child(
                 div()
@@ -331,7 +336,11 @@ fn results(d: &Display) -> Div {
             )
     };
     let currency = tile(alpha(tw::CYAN_500, 0.06), alpha(tw::CYAN_500, 0.15))
-        .child(caption(d.currency_label).text_color(alpha(tw::CYAN_400, 0.8)))
+        .child(
+            caption(d.currency_label)
+                .tracking_wider()
+                .text_color(alpha(tw::CYAN_400, 0.8)),
+        )
         .child(
             div()
                 .flex()
@@ -586,6 +595,7 @@ fn details(d: &Display) -> Div {
         .text_size(px(12.))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_500))
+        .tracking_widest()
         .child(div().w(px(160.)).child("진화/강화 단계"))
         .child(div().w(px(64.)).text_right().child("성공 확률"))
         .child(div().w(px(112.)).text_right().child("시도당 재료"))

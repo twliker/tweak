@@ -4,6 +4,7 @@
 //! - 관리자 권한이 아니면 바꿀 때 Windows가 권한을 묻는다고 알린다.
 
 use crate::widgets::KeyClick as _;
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::fast_ping as rules;
@@ -178,7 +179,7 @@ impl Render for FastPingCard {
                             )
                             .child(
                                 div()
-                                    .child(note("네트워크 최적화 상태"))
+                                    .child(note("네트워크 최적화 상태").tracking_wider())
                                     .child(
                                         div()
                                             .id("fast-ping-status")

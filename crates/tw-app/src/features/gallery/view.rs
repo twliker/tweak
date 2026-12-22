@@ -3,6 +3,7 @@
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -72,6 +73,7 @@ fn section(name: &str, text: &'static str) -> Div {
         .font_weight(FontWeight::BLACK)
         .text_color(rgb(tw::SLATE_500))
         .child(icon(name, 12., tw::SLATE_500))
+        .tracking_widest()
         .child(text)
 }
 
@@ -458,7 +460,7 @@ fn posts(posts: Vec<Post>, cx: &mut Cx) -> Div {
                 .on_click(cx.listener(move |this, _, _, cx| this.open_post(no, cx)))
                 .child(
                     // 기존 `w-10 text-[9px](최소 12px) tracking-tighter`: 자간을 줄여 40px 안팎에 들었다.
-                    // GPUI는 자간이 없어 6자리 글번호가 40px을 넘어 제목에 붙었다 → 넘으면 칸을 늘린다.
+                    // TWeak은 자간을 좁히지 않아 6자리 글번호가 40px을 넘어 제목에 붙었다 → 넘으면 칸을 늘린다.
                     div()
                         .min_w(px(40.))
                         .flex_none()

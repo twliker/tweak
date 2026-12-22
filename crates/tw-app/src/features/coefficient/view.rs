@@ -3,6 +3,7 @@
 use crate::widgets::KeyClick as _;
 use crate::widgets::NoMenu as _;
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
+use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -521,6 +522,7 @@ fn header_row(view: &CoefficientView) -> Div {
         .border_color(alpha(tw::SLATE_700, 0.6))
         .font_weight(FontWeight::BOLD)
         .text_color(rgb(tw::SLATE_400))
+        .letter_spacing(0.04)
         .child(cell(PART_W).justify_start().child("부위"))
         .child(name_cell().child("장비명"))
         .child(head("기본", m.into(), tw::INDIGO_400))
@@ -718,6 +720,7 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
                     .text_size(px(11.))
                     .font_weight(FontWeight::EXTRA_BOLD)
                     .text_color(rgb(tw::SLATE_500))
+                    .tracking_wider()
                     .child(group.to_uppercase()),
             );
             last_group = group;
