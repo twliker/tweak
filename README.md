@@ -3,14 +3,14 @@
 테일즈위버를 하면서 쓰는 비공식 Windows 도우미입니다. 게임이 남기는 채팅 로그를 읽어 경험치, 버프, 숙제, 모험 일지를 정리해 게임 위에 보여 줍니다.
 TW-Overlay를 Rust와 GPUI로 새로 만든 앱입니다.
 
-- 내려받기: [최신 버전](https://github.com/twliker/tweak/releases/latest) 또는 [Microsoft Store](https://apps.microsoft.com/detail/9NMJLL75HPLQ)
+- 내려받기: [Microsoft Store](https://apps.microsoft.com/detail/9NMJLL75HPLQ)
 - 사용 가이드: https://twliker.dev/tweak/guide/
 - 버그 제보와 의견: [문의 양식](https://forms.gle/n5u4shgfF6unQR8N6) 또는 이 저장소의 Issues
 
 ## 안심하고 쓸 수 있도록
 
 - **게임을 건드리지 않습니다.** 게임이 파일로 남기는 채팅 로그와 1:1 대화 기록을 읽을 뿐, 게임 파일과 메모리를 바꾸지 않습니다.
-- **기록은 사용자 PC에 저장합니다.** `%APPDATA%\TWeak`에 있습니다. 따로 운영하는 서버는 없습니다.
+- **기록은 사용자 PC에 저장합니다.** 따로 운영하는 서버는 없습니다. 앱을 제거하면 Windows가 기록도 함께 지우므로, 남기려면 먼저 환경 설정 › 데이터에서 백업하세요.
 - **사용 통계는 끌 수 있습니다.** 어떤 기능을 열었는지 같은 통계를 Google Analytics로 보냅니다. 채팅 내용과 캐릭터 이름은 보내지 않으며, 환경 설정 › 앱에서 끕니다.
 - **관리자 권한을 묻는 이유:** 테일즈위버가 관리자 권한으로 실행되어서, 게임 위에 창을 올바른 순서로 띄우려면 같은 권한이 필요합니다.
 
@@ -44,7 +44,7 @@ crates/
 
 `tw-core`는 이 저장소의 다른 crate에 의존하지 않습니다. 화면과 조립은 `tw-app`에만 있습니다.
 
-사용자 데이터는 `%APPDATA%\TWeak`에 저장합니다(기존 TW-Overlay의 `%APPDATA%\twOverlay`와 별개).
+사용자 데이터는 `%APPDATA%\TWeak`에 저장합니다. Microsoft Store에서 받은 앱은 Windows가 이 폴더를 앱 전용 폴더로 돌립니다(기존 TW-Overlay의 `%APPDATA%\twOverlay`와 별개).
 
 ## 새 기능 추가하기
 
@@ -65,13 +65,13 @@ cargo run -p tw-app
 
 창을 모두 닫아도 트레이에 남습니다. 종료는 트레이 메뉴의 "TWeak 종료"로 합니다.
 
-## 설치 파일 만들기
+## 패키지 만들기
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo owner/repo
+powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -StoreOnly
 ```
 
-릴리스 빌드 뒤 `dist\TWeak-Setup-<버전>.exe`를 만듭니다. 자세한 내용은 [docs/installer.md](docs/installer.md).
+릴리스 빌드 뒤 Microsoft Store 패키지 `dist\TWeak-<버전>.msix`를 만듭니다. `-StoreOnly`를 빼면 직접 설치하는 `dist\TWeak-Setup-<버전>.exe`를 만듭니다. 자세한 내용은 [docs/installer.md](docs/installer.md).
 
 ## 개발 문서
 

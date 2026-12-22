@@ -1,16 +1,17 @@
 # TWeak 1.0 출시 순서
 
 TW-Overlay 3.4.3을 먼저 배포하고 TWeak을 나중에 낸다(2026-12-22 결정). 3.4.3은 TWeak이 나오기 전에는 전환 안내 없이 평소처럼 동작한다.
-TWeak을 게시한 뒤 `tw-overlay-data`의 `main`에 `tweak-release.json`을 올리면 3.4.3이 안내 창을 띄우고 TWeak을 설치한다.
+TWeak을 게시한 뒤 `tw-overlay-data`의 `main`에 `tweak-release.json`을 올리면 3.4.3이 안내 창을 띄우고 TWeak의 Store 페이지를 연다.
 올리는 일(푸시·태그·릴리즈·페이지 설정)은 단계마다 사용자의 승인을 받고 한다.
 
 ## 정할 것
 
 - [ ] 출시일. Store 심사가 끝난 뒤에 정한다
-- [x] GitHub와 Microsoft Store에 같은 날 낸다(2026-12-22 결정). 심사를 먼저 받고 수동으로 게시한다
-- [x] 코드 서명 없이 출시한다(2026-12-22 결정). SmartScreen 경고와 권한 확인 창의 "알 수 없는 게시자"가 보이며, 빠른 시작에 안내가 있다
+- [x] Microsoft Store로만 배포한다(2026-12-22 결정). GitHub에는 소스만 공개하고 설치 파일은 올리지 않는다. 심사를 먼저 받고 수동으로 게시한다
+- [x] 코드 서명은 Store가 한다
+- [ ] 심사에서 `allowElevation`이 거절되면 아래 "Store로 내지 못할 때"를 따른다
 
-소스는 공개한다(2026-12-22 결정). 이 저장소를 그대로 `twliker/tweak`에 올린다. 공개로 만들어져 있고 비어 있다.
+소스는 공개한다(2026-12-22 결정). `twliker/tweak`에 올라가 있다.
 
 2026-12-22에 전체 이력을 검사했다. 비밀 값, 토큰, 웹훅 주소, 실제 채팅 로그는 없다. 시험 자료에 있던 Windows 사용자 이름은 이력에서도 지웠다.
 비밀 값과 실제 로그·기록은 앞으로도 커밋하지 않는다.
@@ -37,39 +38,30 @@ TWeak 준비와 상관없이 언제든 할 수 있다. 확인할 것은 tw-overl
 - [ ] `release-note/v1.0.0.md` 내용 확인. 앱의 업데이트 안내에도 이 글이 보인다
 - [ ] `site/build.py` `PRIVACY_DATE`, `python -X utf8 site/build.py`
 
-## 3. TWeak 설치 파일
+## 3. Store 패키지
 
-TW-Overlay처럼 GitHub Actions가 만든다(`.github/workflows/release.yml`, 2026-12-22 결정). 태그를 올리면 서식·clippy·전체 테스트를 거쳐
-설치 파일을 만들고 릴리즈 초안에 올린다. Store 패키지(`.msix`)는 그 실행의 Artifacts에서 받는다.
+GitHub Actions가 만든다(`.github/workflows/release.yml`). 서식·clippy·전체 테스트를 거쳐 `TWeak-<버전>.msix`를 만들고, 그 실행의 Artifacts에 30일 동안 남긴다.
 
-- [ ] `twliker/tweak`의 Settings → Secrets and variables → Actions에 4개를 등록한다. 값은 TW-Overlay와 같다. 하나라도 없으면 시작하자마자 멈춘다
-  - `GA_API_SECRET`, `GA_MEASUREMENT_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
-- [ ] 이 저장소의 `main`을 `twliker/tweak`에 올린다 (`main`만)
-- [ ] Actions 탭 → Build/Release → Run workflow로 한 번 만들어 본다. 릴리즈는 만들지 않고 파일만 남는다
-  - "업데이트 확인을 켠 시험 빌드"를 고르면 `twliker/tweak` 릴리즈로 업데이트를 확인하는 0.x 시험 빌드를 만든다. 자동 업데이트 시험은 이 빌드를 설치하고 더 높은 0.x 버전을 정식(초안·시험판 아님) 릴리즈로 올려 본 뒤, 그 릴리즈와 태그를 지운다
-- [ ] 태그 `v1.0.0`을 올린다 → 릴리즈 초안과 Artifacts가 생긴다. 초안은 심사가 끝날 때까지 게시하지 않는다
-- [ ] 심사 뒤 코드를 고쳤으면 초안과 태그를 지우고 다시 만든다. GitHub와 Store는 같은 실행 파일이어야 한다
+- [x] `twliker/tweak`의 Actions secret 4개(`GA_API_SECRET`, `GA_MEASUREMENT_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`)를 등록했다
+- [ ] 비공개 배포로 확인할 때는 Actions 탭 → Build/Release → Run workflow로 만든다. 태그는 필요 없다. Store는 같은 버전을 다시 받지 않으므로 올릴 때마다 버전을 올린다
+- [ ] 심사에 낼 배포본은 태그 `v1.0.0`을 올려 만든다. 버전·공지·릴리즈 글이 맞지 않으면 멈춘다. 릴리즈는 만들지 않는다
+- [ ] 심사 뒤 코드를 고쳤으면 버전을 올려 다시 만들고 다시 제출한다
 
-이 PC에서 만들 때는 `TWEAK_GOOGLE_*`, `TWEAK_GA_*` 환경 변수를 넣은 창에서 `tools\installer\build.ps1 -Release`를 실행한다.
-
-초안의 설치 파일로 확인한다.
-
-- [ ] 새로 설치, TW-Overlay 데이터 가져오기, 자동 실행, 제거
-- [ ] Windows Defender로 설치 파일 검사
+이 PC에서 만들 때는 `TWEAK_GOOGLE_*`, `TWEAK_GA_*` 환경 변수를 넣은 창에서 `tools\installer\build.ps1 -Release -StoreOnly`를 실행한다.
 
 ## 4. Microsoft Store 심사
 
 올릴 파일은 Artifacts의 `TWeak-1.0.0.msix`다. 붙여 넣을 글과 스크린샷은 `tools/store/listing`에 있다.
 
 - [ ] `twliker.dev/tweak/privacy/`가 열려야 심사를 받을 수 있다. 다운로드 링크는 아직 없으므로 `site/public`에서 개인정보처리방침 쪽과 거기에 쓰는 그림·CSS만 먼저 올린다
-- [ ] 비공개 배포(package flight 또는 비공개 대상)로 먼저 받아 확인한다: 설치, 권한 확인 창, 켜기, TW-Overlay 데이터 가져오기, 자동 실행 켜고 끄기와 다시 로그인, 백업 복구 뒤 다시 켜지기, 제거
+- [ ] 비공개 배포(package flight 또는 비공개 대상)로 먼저 받아 확인한다: 설치, 권한 확인 창, 켜기, TW-Overlay 데이터 가져오기, 자동 실행 켜고 끄기와 다시 로그인, 백업 복구 뒤 다시 켜지기, Store 업데이트, 제거
+  (제거하면 기록도 지워진다. 시험한 PC의 GitHub용 0.0.x는 Store판으로 업데이트되지 않으므로 먼저 지운다)
 - [ ] TWeak을 Store로 설치하면 TW-Overlay 3.4.3이 알아보고 Google 동기화를 멈추는지 확인
 - [ ] 제출. 게시 시기는 "수동으로 게시"
 - [ ] 심사 통과. 심사 뒤 실행 파일을 고치면 다시 제출해야 한다
 
 ## 5. 게시
 
-- [ ] Actions가 만든 릴리즈 `v1.0.0` 초안의 글과 `TWeak-Setup-1.0.0.exe`를 확인하고 게시한다
 - [ ] Partner Center에서 TWeak을 게시하고, Store 페이지가 열리는지 확인
 - [ ] `site/public` 내용만 `gh-pages` 브랜치에 올리고 Pages를 켠다 → `twliker.dev/tweak/`
 - [ ] `twliker.github.io`의 `main`을 올린다 → `twliker.dev/`
@@ -81,17 +73,33 @@ TW-Overlay처럼 GitHub Actions가 만든다(`.github/workflows/release.yml`, 20
 `tw-overlay-data`의 `main`에 `tweak-release.json`을 올린다. 3.4.3은 켤 때와 3시간마다 읽는다.
 
 ```json
-{ "version": 1, "github": true, "store": true, "downloadEndDate": "출시일 + 3개월, 예: 2027-04-30" }
+{ "version": 1, "github": false, "store": true, "downloadEndDate": "출시일 + 3개월, 예: 2027-04-30" }
 ```
 
-- [ ] GitHub 릴리즈가 게시됐고 `TWeak-Setup-1.0.0.exe`가 받아지는 것을 확인한 뒤 `github`를 `true`로 올린다
-- [ ] TWeak의 Store 페이지에서 설치할 수 있는 것을 확인한 뒤 `store`를 `true`로 올린다. 심사가 늦으면 그동안 `false`로 둔다
-- [ ] GitHub로 설치한 3.4.3: 안내 창 → 설치 → TW-Overlay가 꺼지고 TWeak이 켜짐 → 저절로 가져오기 → 결과 창
-- [ ] Store로 설치한 3.4.3: 안내 창 → Store 페이지 → 설치 뒤 "TWeak으로 옮기기" → 가져오기
+- [ ] TWeak의 Store 페이지에서 설치할 수 있는 것을 확인한 뒤 올린다. `store`가 `true`면 GitHub로 설치한 3.4.3도 Store 페이지로 안내한다
+- [ ] GitHub로 설치한 3.4.3과 Store로 설치한 3.4.3에서: 안내 창 → Store 페이지 → 설치 뒤 "TWeak으로 옮기기" → 저절로 가져오기 → 결과 창
 - [ ] 문제가 있으면 값을 `false`로 바꾸거나 파일을 지운다. 안내가 멈춘다
 - [ ] tw-overlay의 로컬 브랜치 `tweak-launch-docs`를 `main`에 합쳐 올린다. 홈페이지·가이드·개인정보 페이지에 TWeak 안내가 붙는다
 
-자동 업데이트는 1.0.0이 첫 버전이라 다음 버전(1.0.1)을 낼 때 처음 확인할 수 있다. 1.0.1을 게시하기 전에 시험용 저장소로 먼저 확인한다.
+## Store로 내지 못할 때
+
+심사를 통과하지 못하거나 Store를 쓸 수 없으면 GitHub 설치 파일로 낼 수 있다. 3.4.3을 다시 배포하지 않아도 된다.
+
+1. Run workflow에서 "GitHub용 설치 파일도 만들기"를 골라 만든다. 자동 업데이트도 켜진 `TWeak-Setup-<버전>.exe`가 Artifacts에 생긴다.
+2. GitHub 릴리즈를 만들어 올리고 정식으로 게시한다. 릴리즈의 태그가 배포본 만들기를 한 번 더 시작하지만 결과에는 영향이 없다.
+3. `tweak-release.json`의 `github`를 `true`로 올린다. GitHub로 설치한 3.4.3이 그 파일을 받아 설치한다.
+4. 사이트·README의 다운로드 안내에 GitHub 릴리즈를 더한다.
+
+## 1.0.1부터: GitHub Actions에서 Store에 제출하기
+
+첫 출시는 Partner Center에서 직접 해야 하고, 공개된 뒤의 업데이트는 Actions가 Microsoft Store Developer CLI(`msstore`)로 제출할 수 있다. 심사는 그대로 거친다.
+([GitHub Actions](https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/github-actions), [준비할 것](https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/overview#prerequisites))
+
+- [ ] 1.0.0이 Store에 공개되었다
+- [ ] (사용자) Partner Center 계정에 Microsoft Entra ID 테넌트를 연결한다. 없으면 Partner Center에서 만든다
+- [ ] (사용자) Partner Center의 사용자 화면에서 Entra 애플리케이션을 더하고 Manager 역할을 준다. Client secret을 만든다(만료되면 다시 만든다)
+- [ ] (사용자) GitHub 저장소에 승인자를 둔 Environment `store`를 만들고, 거기에 Tenant ID·Client ID·Client secret·Seller ID를 secret으로 넣는다
+- [ ] `release.yml`에 태그로 만든 배포본만, 승인받은 뒤 제출하는 단계를 더한다. 저장소가 공개라 제출은 저절로 시작하지 않게 한다
 
 ## 6. 3개월 뒤
 

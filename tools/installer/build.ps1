@@ -1,7 +1,7 @@
 ﻿# TWeak 설치 파일 만들기: 릴리스 빌드 → NSIS → dist\TWeak-Setup-<버전>.exe
 #
 # 쓰는 법 (tweak 폴더에서):
-#   powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 [-UpdateRepo owner/repo] [-Store] [-SkipBuild]
+#   powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 [-UpdateRepo owner/repo] [-Store] [-StoreOnly] [-SkipBuild]
 #
 # - 버전은 작업 공간 Cargo.toml의 version이다. 설치 파일 이름은 자동 업데이트가 찾는 `TWeak-Setup-<버전>.exe`.
 # - -UpdateRepo를 주면 그 GitHub 저장소의 릴리스로 자동 업데이트한다(TWEAK_UPDATE_REPO). 없으면 업데이트 확인을 하지 않는다.
@@ -10,12 +10,14 @@
 # - -Release는 배포용이다. 업데이트 저장소는 twliker/tweak으로 정하고, 버전·공지·릴리즈 글·구글 동기화·통계 값이나
 #   커밋하지 않은 변경 때문에 배포하면 안 되는 상태면 빌드하기 전에 멈춘다.
 # - -Store를 주면 같은 실행 파일로 Microsoft Store 패키지(dist\TWeak-<버전>.msix)도 만든다. -Release는 늘 함께 만든다.
+# - -StoreOnly는 설치 파일 없이 Store 패키지만 만든다(NSIS가 없어도 된다). TWeak은 Store로만 배포하므로 배포본은 -Release -StoreOnly다.
 # - makensis는 MAKENSIS 환경 변수, PATH, Program Files의 NSIS, electron-builder 캐시 순서로 찾는다.
 
 param(
     [string]$UpdateRepo = '',
     [switch]$Release,
     [switch]$Store,
+    [switch]$StoreOnly,
     [switch]$SkipBuild
 )
 
@@ -47,7 +49,7 @@ function Find-MakeNsis {
     foreach ($c in $candidates) { if ($c -and (Test-Path $c)) { return $c } }
     throw 'makensis.exe를 찾지 못했습니다. NSIS 3을 설치하거나 MAKENSIS 환경 변수로 위치를 알려 주세요.'
 }
-$MakeNsis = Find-MakeNsis
+if ($StoreOnly) { $Store = $true } else { $MakeNsis = Find-MakeNsis }
 
 if ($Release) {
     $Store = $true
@@ -75,11 +77,11 @@ function Show-Setting([string]$Label, [string[]]$Names) {
     $state = if ($set) { '넣음' } else { '없음' }
     Write-Host ("  {0,-22} {1}" -f $Label, $state)
 }
-Write-Host "TWeak $Version 설치 파일을 만듭니다."
+Write-Host "TWeak $Version $(if ($StoreOnly) { 'Store 패키지를' } else { '설치 파일을' }) 만듭니다."
 Show-Setting '자동 업데이트 저장소' @('TWEAK_UPDATE_REPO')
 Show-Setting '구글 드라이브 동기화' @('TWEAK_GOOGLE_CLIENT_ID', 'TWEAK_GOOGLE_CLIENT_SECRET')
 Show-Setting '사용 통계' @('TWEAK_GA_MEASUREMENT_ID', 'TWEAK_GA_API_SECRET')
-Write-Host "  makensis               $MakeNsis"
+if (-not $StoreOnly) { Write-Host "  makensis               $MakeNsis" }
 
 # 라이브러리를 바꾸고 라이선스 고지를 다시 만들지 않았으면 여기서 멈춘다.
 & python -X utf8 (Join-Path $Root 'tools\licenses.py') --check
@@ -119,20 +121,22 @@ if ($subsystem -ne 2) { throw "실행 파일이 창 프로그램이 아닙니다
 
 $Dist = Join-Path $Root 'dist'
 New-Item -ItemType Directory -Force $Dist | Out-Null
-$Out = Join-Path $Dist "TWeak-Setup-$Version.exe"
 
-& $MakeNsis /V2 /INPUTCHARSET UTF8 `
-    "/DVERSION=$Version" "/DVI_VERSION=$ViVersion" `
-    "/DSRC_EXE=$Exe" "/DSRC_ASSETS=$Assets" "/DICON=$Icon" "/DOUT_FILE=$Out" `
-    (Join-Path $PSScriptRoot 'tweak.nsi')
-if ($LASTEXITCODE -ne 0) { throw "makensis 실패 ($LASTEXITCODE)" }
+if (-not $StoreOnly) {
+    $Out = Join-Path $Dist "TWeak-Setup-$Version.exe"
+    & $MakeNsis /V2 /INPUTCHARSET UTF8 `
+        "/DVERSION=$Version" "/DVI_VERSION=$ViVersion" `
+        "/DSRC_EXE=$Exe" "/DSRC_ASSETS=$Assets" "/DICON=$Icon" "/DOUT_FILE=$Out" `
+        (Join-Path $PSScriptRoot 'tweak.nsi')
+    if ($LASTEXITCODE -ne 0) { throw "makensis 실패 ($LASTEXITCODE)" }
 
-$item = Get-Item $Out
-$hash = (Get-FileHash $Out -Algorithm SHA256).Hash.ToLowerInvariant()
-Write-Host ''
-Write-Host "만들었습니다: $Out"
-Write-Host ("  크기    {0:N1} MB ({1} bytes)" -f ($item.Length / 1MB), $item.Length)
-Write-Host "  SHA-256 $hash"
+    $item = Get-Item $Out
+    $hash = (Get-FileHash $Out -Algorithm SHA256).Hash.ToLowerInvariant()
+    Write-Host ''
+    Write-Host "만들었습니다: $Out"
+    Write-Host ("  크기    {0:N1} MB ({1} bytes)" -f ($item.Length / 1MB), $item.Length)
+    Write-Host "  SHA-256 $hash"
+}
 
 if ($Store) {
     & (Join-Path $Root 'tools\store\pack.ps1') -BuildDir (Split-Path $Exe) -Version $Version -OutDir $Dist

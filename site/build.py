@@ -9,7 +9,6 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 OUT = ROOT / "public"
 SITE = "https://twliker.dev/tweak/"
-DOWNLOAD = "https://github.com/twliker/tweak/releases/latest"
 STORE = "https://apps.microsoft.com/detail/9NMJLL75HPLQ"
 # 비어 있으면 "TWeak 1.0 출시일"로 보인다. 올리기 전에 "2027년 1월 5일"처럼 넣는다.
 PRIVACY_DATE = ""
@@ -157,7 +156,7 @@ def layout(title, description, body, path, extra_class=""):
 </body>
 </html>
 """
-    page = page.replace("{{up}}", up).replace("{{download}}", DOWNLOAD).replace("{{store}}", STORE)
+    page = page.replace("{{up}}", up).replace("{{store}}", STORE)
     page = page.replace("{{privacy_date}}", PRIVACY_DATE or "TWeak 1.0 출시일")
     target = OUT / path / "index.html"
     target.parent.mkdir(parents=True, exist_ok=True)

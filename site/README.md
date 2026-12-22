@@ -23,6 +23,6 @@ python site/build.py --serve  # http://127.0.0.1:4173/tweak/ 에서 본다
 
 ## 올리기 전에
 
-- [ ] TWeak 1.0 릴리즈 게시(다운로드 버튼이 `releases/latest`를 연다)
+- [ ] Microsoft Store에 TWeak 1.0 게시(다운로드 버튼이 Store 페이지를 연다)
 - [ ] `build.py`의 `PRIVACY_DATE`에 시행일 넣기
 - [ ] 올리는 것은 `site/public`의 내용뿐이다. 소스를 공개할지는 따로 정한다.

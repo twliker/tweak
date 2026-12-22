@@ -1,4 +1,6 @@
-# 설치 파일
+# 설치 파일과 Store 패키지
+
+TWeak은 Microsoft Store로만 배포한다(2026-12-22 결정). 배포본은 `-Release -StoreOnly`로 만든 `.msix`다. 아래의 설치 파일은 Store로 내지 못할 때의 예비로 남긴다.
 
 `tools/installer/build.ps1`이 릴리스 빌드를 하고 NSIS(`tools/installer/tweak.nsi`)로 `dist/TWeak-Setup-<버전>.exe`를 만든다.
 
@@ -12,13 +14,14 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 |---|---|
 | `-UpdateRepo owner/repo` | 자동 업데이트가 볼 GitHub 저장소(`TWEAK_UPDATE_REPO`). 빼면 업데이트 확인을 하지 않는 빌드가 된다 |
 | `-Store` | 같은 실행 파일로 Microsoft Store 패키지 `dist/TWeak-<버전>.msix`도 만든다 |
+| `-StoreOnly` | 설치 파일 없이 Store 패키지만 만든다. NSIS가 없어도 된다 |
 | `-Release` | 배포용. 설치 파일과 Store 패키지를 함께 만든다. 저장소를 `twliker/tweak`으로 정하고 버전·공지·릴리즈 글·동기화와 통계 값·커밋 상태를 확인해 빠진 것이 있으면 멈춘다 |
 | `-SkipBuild` | 이미 만든 `target/release/TWeak.exe`로 설치 파일만 다시 만든다 |
 
 - 버전은 작업 공간 `Cargo.toml`의 `version`이다. 릴리스 태그는 `v<버전>`, 올릴 파일은 `TWeak-Setup-<버전>.exe`(업데이트가 이름에 `setup`이 있는 `.exe`를 고른다).
 - 구글 드라이브 동기화(`TWEAK_GOOGLE_CLIENT_ID`·`TWEAK_GOOGLE_CLIENT_SECRET`)와 사용 통계(`TWEAK_GA_MEASUREMENT_ID`·`TWEAK_GA_API_SECRET`)는
   빌드하는 창의 환경 변수에 있으면 들어간다. 스크립트는 값을 출력하지 않고 들어갔는지만 보인다.
-- 배포본은 GitHub Actions(`.github/workflows/release.yml`)가 `-Release`로 만든다. Actions secret 이름은 `TWEAK_`를 뺀 네 개다.
+- 배포본은 GitHub Actions(`.github/workflows/release.yml`)가 `-Release -StoreOnly`로 만든다. Actions secret 이름은 `TWEAK_`를 뺀 네 개다.
   Rust 버전은 그 파일의 `RUSTUP_TOOLCHAIN`에 적혀 있다. 개발 PC의 Rust를 올리면 함께 바꾼다.
 - 실행 파일에 남는 소스 경로에서 사용자 폴더 이름을 빼고, 그래도 남아 있으면 설치 파일을 만들지 않는다.
 - Visual C++ 런타임을 실행 파일에 넣는다(`crt-static`). 런타임이 없는 PC에서도 켜져야 하므로, 빠지면 만들지 않고 멈춘다.

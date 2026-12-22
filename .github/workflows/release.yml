@@ -1,15 +1,15 @@
 name: Build/Release
 
-# 태그 v<버전>을 올리면 검사하고 설치 파일을 만들어 릴리즈 초안에 올린다. 게시는 사람이 확인하고 한다.
-# 손으로 실행(Run workflow)하면 설치 파일만 만들어 보고 릴리즈는 만들지 않는다.
+# TWeak은 Microsoft Store로만 배포한다. 검사하고 Store 패키지(.msix)를 만들어 Artifacts에 남기며, Partner Center에는 사람이 올린다.
+# 태그 v<버전>을 올리면 배포본을 만든다(버전·공지·릴리즈 글이 맞지 않으면 멈춘다). 손으로 실행(Run workflow)하면 확인용으로 만든다.
 on:
   push:
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
-      update_check:
-        description: '업데이트 확인을 켠 시험 빌드 (twliker/tweak 릴리즈로 업데이트를 시험할 때)'
+      installer:
+        description: 'GitHub용 설치 파일도 만들기 (Store로 내지 못할 때의 예비. twliker/tweak 릴리즈로 업데이트한다)'
         type: boolean
         default: false
 
@@ -25,8 +25,6 @@ jobs:
   release:
     runs-on: windows-latest
     timeout-minutes: 120
-    permissions:
-      contents: write
 
     steps:
       - name: Check out git repository
@@ -59,6 +57,7 @@ jobs:
           rustc -V
 
       - name: Install NSIS
+        if: inputs.installer
         shell: pwsh
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) {
@@ -80,20 +79,20 @@ jobs:
         run: cargo test --locked --workspace --no-fail-fast
 
       # 버전·공지·릴리즈 글·비밀 값이 배포할 상태가 아니면 build.ps1 -Release가 멈춘다.
-      - name: Build installer and Store package
+      - name: Build Store package
         shell: powershell
         env:
           TWEAK_GA_MEASUREMENT_ID: ${{ secrets.GA_MEASUREMENT_ID }}
           TWEAK_GA_API_SECRET: ${{ secrets.GA_API_SECRET }}
           TWEAK_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           TWEAK_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          UPDATE_CHECK: ${{ inputs.update_check }}
+          INSTALLER: ${{ inputs.installer }}
         run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') { .\tools\installer\build.ps1 -Release }
-          elseif ($env:UPDATE_CHECK -eq 'true') { .\tools\installer\build.ps1 -Store -UpdateRepo twliker/tweak }
-          else { .\tools\installer\build.ps1 -Store }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { .\tools\installer\build.ps1 -Release -StoreOnly }
+          elseif ($env:INSTALLER -eq 'true') { .\tools\installer\build.ps1 -Store -UpdateRepo twliker/tweak }
+          else { .\tools\installer\build.ps1 -StoreOnly }
 
-      # Store 패키지는 여기서 받아 Partner Center에 올린다. 릴리즈에는 넣지 않는다(서명이 없어 직접 설치할 수 없다).
+      # Store 패키지는 여기서 받아 Partner Center에 올린다. 서명이 없어 직접 설치할 수는 없다.
       - name: Keep built files
         uses: actions/upload-artifact@v7
         with:
@@ -103,13 +102,3 @@ jobs:
             dist/TWeak-*.msix
           if-no-files-found: error
           retention-days: 30
-
-      - name: Create draft release
-        if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v3
-        with:
-          draft: true
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          body_path: release-note/${{ github.ref_name }}.md
-          fail_on_unmatched_files: true
-          files: dist/TWeak-Setup-*.exe
