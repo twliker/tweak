@@ -565,6 +565,11 @@ fn launch_main_app(launch: Launch, cx: &mut gpui_kit::App) {
                                 );
                                 Ok(())
                             }
+                            // 감지하는 버프를 모두 켠다 (버프 HUD 줄 수 확인용).
+                            "buffs" => {
+                                let test = recording::BuffCommand::Test(1_200_000);
+                                recording::buff_command(test, cx).map_err(anyhow::Error::msg)
+                            }
                             "path-overlay" => W::open_with::<features::hunting_path::EditorView>(
                                 features::hunting_path::ID,
                                 cx,

@@ -14,6 +14,8 @@
 //! - 설정에서 위치를 초기화하면 기본 위치로 돌아간다.
 //! - `Movable` 창이 어느 화면에도 걸치지 않으면(모니터를 뺐을 때 등) 게임 창 화면 가운데로 되돌리고 저장한다.
 
+use std::collections::HashMap;
+
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::game_mode::WindowMode;
@@ -148,6 +150,29 @@ pub fn mode_transitioning(cx: &App) -> bool {
 
 /// 설정에서 크기를 읽는 오버레이 (논리 픽셀 너비·높이). 이 PC 설정이 바뀌면 다시 읽어 창 크기를 맞춘다.
 pub type SizeSource = fn(&App) -> (f32, f32);
+
+/// 내용이 늘어 창을 위로 더 키운 높이 (논리 픽셀). 저장하는 자리는 키우기 전 창의 왼쪽 위라서,
+/// 줄 수가 바뀌어도 아래쪽 끝과 저장한 자리는 그대로다 (기존 HUD의 `bottom` 기준 배치).
+#[derive(Default)]
+struct Growth(HashMap<&'static str, f32>);
+impl Global for Growth {}
+
+pub fn set_growth(feature: FeatureId, extra: f32, cx: &mut App) {
+    if growth(feature, cx) != extra {
+        cx.default_global::<Growth>().0.insert(feature.0, extra);
+    }
+}
+
+pub fn growth(feature: FeatureId, cx: &App) -> f32 {
+    cx.try_global::<Growth>()
+        .and_then(|g| g.0.get(feature.0).copied())
+        .unwrap_or(0.)
+}
+
+/// 아래쪽 끝을 두고 위로 `extra`만큼 키운다 (음수면 줄인다).
+fn grow_up(rect: Rect, extra: i32) -> Rect {
+    Rect::new(rect.x, rect.y - extra, rect.width, rect.height + extra)
+}
 
 /// 게임창 따라가기 (기본 켬).
 pub fn follows_game(cx: &App) -> bool {
@@ -390,12 +415,14 @@ struct OverlayFrame<V> {
     visible: bool,
     /// 마지막으로 옮긴 위치 (같은 위치면 다시 옮기지 않음)
     placed: Option<Rect>,
+    /// 지금 창을 위로 키운 높이 (물리 픽셀, [`Growth`])
+    grown: i32,
     /// 자리만 옮긴 뒤 새 자리를 알리기를 기다리는 중
     catching_up: Option<Task<()>>,
     drag: Option<Drag>,
     /// 이 창 (Win32로 옮긴 뒤 GPUI에 크기를 다시 읽게 한다)
     handle: AnyWindowHandle,
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 5],
     /// HUD 위치 편집 상태 (HUD 창만)
     _hud: Option<Subscription>,
 }
@@ -443,6 +470,8 @@ impl<V: Render> OverlayFrame<V> {
         cx.default_global::<crate::all_windows::AllWindows>();
         let hidden =
             cx.observe_global::<crate::all_windows::AllWindows>(|this, cx| this.follow(cx));
+        cx.default_global::<Growth>();
+        let grow = cx.observe_global::<Growth>(|this, cx| this.follow(cx));
         let hud = (spec.click == ClickMode::Hud).then(|| {
             let board = crate::hud_edit::HudBoard::global(cx);
             cx.observe(&board, |this: &mut Self, board, cx| {
@@ -467,10 +496,11 @@ impl<V: Render> OverlayFrame<V> {
             game: model.read(cx).game,
             visible: true,
             placed: None,
+            grown: 0,
             catching_up: None,
             drag: None,
             handle,
-            _subscriptions: [game, settings, device, hidden],
+            _subscriptions: [game, settings, device, hidden, grow],
             _hud: hud,
         };
         frame.follow(cx);
@@ -518,6 +548,9 @@ impl<V: Render> OverlayFrame<V> {
             let scale = self.scale;
             cx.defer(move |cx| save_position(cx, feature, default.corner, bounds, target, scale));
         }
+        let base = target;
+        self.grown = (growth(self.spec.feature, cx) * self.scale).round() as i32;
+        let target = grow_up(base, self.grown);
         if self.placed != Some(target) {
             // 크기와 배율이 그대로면 자리만 옮긴다. 게임 창을 끄는 동안 매번 다시 그리면 버벅인다.
             if self.placed.is_some_and(|p| {
@@ -544,7 +577,7 @@ impl<V: Render> OverlayFrame<V> {
             let feature = self.spec.feature.0;
             let bounds = game.bounds;
             let scale = self.scale;
-            cx.defer(move |cx| save_position(cx, feature, default.corner, bounds, target, scale));
+            cx.defer(move |cx| save_position(cx, feature, default.corner, bounds, base, scale));
         }
         if !self.visible {
             overlay.set_visible(true);
@@ -694,7 +727,7 @@ impl<V: Render> OverlayFrame<V> {
                 self.spec.feature.0,
                 default.corner,
                 game.bounds,
-                rect,
+                grow_up(rect, -self.grown),
                 self.scale,
             );
         }
@@ -843,9 +876,18 @@ mod tests {
     use tw_core::notification_layout::{Group, KEY};
     use tw_core::{HudAnchor, Rect, Size};
 
-    use super::{ClickMode, OverlayPlacement, OverlaySpec, target_rect};
+    use super::{ClickMode, OverlayPlacement, OverlaySpec, grow_up, target_rect};
     use crate::device_settings::DeviceSettings;
     use crate::feature::FeatureId;
+
+    #[test]
+    fn growing_keeps_the_bottom_and_the_saved_corner() {
+        let base = Rect::new(550, 776, 340, 124);
+        let grown = grow_up(base, 52);
+        assert_eq!(grown, Rect::new(550, 724, 340, 176));
+        assert_eq!(grown.bottom(), base.bottom());
+        assert_eq!(grow_up(grown, -52), base);
+    }
 
     #[gpui_kit::test]
     fn fullscreen_keeps_its_own_window_positions(cx: &mut TestAppContext) {

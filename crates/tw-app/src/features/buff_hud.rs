@@ -32,7 +32,10 @@ use crate::recording::RecordingModel;
 
 pub const ID: FeatureId = FeatureId("buff-hud");
 const WIDTH: f32 = 340.;
+/// 단축키 안내와 뱃지 두 줄. 줄이 더 늘면 창을 위로 키운다 ([`extra_height`]).
 const HEIGHT: f32 = 124.;
+const ROWS: usize = 2;
+const GAP: f32 = 10.;
 const BADGE: f32 = 36.;
 /// 링까지 포함한 칸 (기존 inset -3px)
 const CELL: f32 = 42.;
@@ -82,10 +85,27 @@ pub struct BuffHudView {
     _tick: Task<()>,
 }
 
+/// 뱃지 `count`개를 보일 때 창을 위로 더 키울 높이.
+fn extra_height(count: usize) -> f32 {
+    let per_row = ((WIDTH + GAP) / (CELL + GAP)) as usize;
+    count.div_ceil(per_row).saturating_sub(ROWS) as f32 * (CELL + GAP)
+}
+
+/// 지금 버프 수에 맞춰 창 높이를 정한다.
+fn fit_height(model: &Entity<RecordingModel>, cx: &mut App) {
+    let buffs = &model.read(cx).buffs;
+    let extra = extra_height(buffs.states.len() + buffs.leaving.len());
+    overlay::set_growth(ID, extra, cx);
+}
+
 impl BuffHudView {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let model = RecordingModel::global(cx);
-        let observe = cx.observe(&model, |_, _, cx| cx.notify());
+        fit_height(&model, cx);
+        let observe = cx.observe(&model, |_, model, cx| {
+            fit_height(&model, cx);
+            cx.notify();
+        });
         let board = crate::hud_edit::HudBoard::global(cx);
         let edit = cx.observe(&board, |_, _, cx| cx.notify());
         let tick = crate::second_tick::every_second_while(cx, |v: &Self, cx| {
@@ -418,7 +438,7 @@ impl Render for BuffHudView {
                             .flex_row()
                             .flex_wrap()
                             .items_start()
-                            .gap(px(10.))
+                            .gap(px(GAP))
                             .children(leaving)
                             .children(badges),
                     ),

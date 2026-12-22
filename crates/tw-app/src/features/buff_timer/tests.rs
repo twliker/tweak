@@ -31,6 +31,44 @@ fn open(cx: &mut TestAppContext, id: crate::feature::FeatureId) -> bool {
     cx.update(|cx| cx.global::<WindowRegistry>().is_open(id))
 }
 
+/// 버프가 많아 줄이 늘어도 맨 윗줄이 창 위로 잘리지 않는다.
+#[gpui_kit::test]
+fn hud_window_fits_every_row(cx: &mut TestAppContext) {
+    use gpui_kit::test::TestWindowExt as _;
+    use gpui_kit::{Bounds, WindowBounds, WindowOptions, point, px, size};
+    cx.update(|cx| {
+        gpui_kit::init(cx);
+        recording::init_without_engine(cx);
+        GameModel::init(cx);
+    });
+    for (count, extra) in [(1, 0.), (12, 0.), (13, 52.), (25, 156.)] {
+        let handle = cx.update(|cx| {
+            RecordingModel::global(cx).update(cx, |m, _| {
+                m.buffs.states = (0..count)
+                    .map(|i| state(&format!("b{i}"), "버프", 900_000, BuffPhase::Normal))
+                    .collect();
+            });
+            let view = cx.new(buff_hud::BuffHudView::new);
+            assert_eq!(crate::overlay::growth(buff_hud::ID, cx), extra);
+            let options = WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(Bounds {
+                    origin: point(px(0.), px(0.)),
+                    size: size(px(340.), px(124. + extra)),
+                })),
+                ..Default::default()
+            };
+            cx.open_window(options, |_, _| view).unwrap()
+        });
+        cx.update_window(handle.into(), |_, window, cx| window.render_frame(cx))
+            .unwrap();
+        let card = cx
+            .update(|cx| crate::hud_edit::card_bounds(buff_hud::ID, cx))
+            .expect("HUD 카드");
+        assert!(card.origin.y >= px(0.), "버프 {count}개: {card:?}");
+        assert!(card.size.height > px(42.), "{card:?}");
+    }
+}
+
 #[gpui_kit::test]
 fn buff_screens_follow_board(cx: &mut TestAppContext) {
     cx.update(|cx| {
