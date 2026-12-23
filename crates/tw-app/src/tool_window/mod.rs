@@ -45,6 +45,8 @@ pub trait Frame {
     fn shift(&self, x: i32, y: i32);
     /// 보이고, 최소화·최대화하지 않았는지
     fn is_normal(&self) -> bool;
+    /// 이 창이 앞에 있으면 게임 창에 포커스를 넘긴다.
+    fn hand_focus_to(&self, game: u64);
 }
 
 pub trait WindowHost {
@@ -71,6 +73,9 @@ impl Frame for tw_win32::OverlayWindow {
     }
     fn is_normal(&self) -> bool {
         tw_win32::OverlayWindow::is_normal(self)
+    }
+    fn hand_focus_to(&self, game: u64) {
+        tw_win32::restore_game_focus(game, &[self.id()]);
     }
 }
 
@@ -319,6 +324,14 @@ fn register(window: WindowId, tracker: Entity<Tracker>, cx: &mut App) {
             // 놓자마자 닫아도 마지막 자리를 남긴다.
             let entry = open.remove(i);
             entry.tracker.update(cx, |t, cx| t.finish(false, cx));
+            // Windows 창은 이 처리가 끝난 뒤 사라진다. 아직 앞에 있을 때 게임에 넘긴다. 사라진 뒤에는 Windows가
+            // 그 전에 쓰던 다른 프로그램을 앞에 세워, 사용자가 고른 것과 구별할 수 없어 돌려주지 못한다.
+            // (기존은 포커스를 받는 사이드바가 이어받아 게임으로 넘겼다.)
+            if focus_restore_due(focus_ticket(cx), cx)
+                && let (Some(frame), Some(game)) = (&entry.frame, visible_game(cx))
+            {
+                frame.hand_focus_to(game);
+            }
             schedule_game_focus(FOCUS_RESTORE_DELAY, cx);
         });
         cx.global_mut::<ToolWindows>()._closed = Some(closed);
@@ -384,6 +397,12 @@ pub(crate) fn focus_restore_due(ticket: u64, cx: &App) -> bool {
         && !crate::all_windows::hidden(cx)
 }
 
+/// 최소화하지 않은 게임 창
+fn visible_game(cx: &App) -> Option<u64> {
+    let game = cx.try_global::<GameModelHandle>()?.0.read(cx).game?;
+    (!game.minimized).then_some(game.id.0)
+}
+
 fn restore_later(from: Option<u64>, delay: Duration, cx: &mut App) {
     let ticket = focus_ticket(cx);
     cx.spawn(async move |cx| {
@@ -392,11 +411,7 @@ fn restore_later(from: Option<u64>, delay: Duration, cx: &mut App) {
             if !focus_restore_due(ticket, cx) {
                 return;
             }
-            let Some(game) = cx
-                .try_global::<GameModelHandle>()
-                .and_then(|m| m.0.read(cx).game)
-                .filter(|g| !g.minimized)
-            else {
+            let Some(game) = visible_game(cx) else {
                 return;
             };
             let ours: Vec<u64> = match from {
@@ -412,7 +427,7 @@ fn restore_later(from: Option<u64>, delay: Duration, cx: &mut App) {
                     .map(|h| h as u64)
                     .collect(),
             };
-            tw_win32::restore_game_focus(game.id.0, &ours);
+            tw_win32::restore_game_focus(game, &ours);
         });
     })
     .detach();

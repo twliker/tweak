@@ -27,7 +27,7 @@ fn physical(r: Rect) -> Rect {
 const SCREEN: Rect = Rect::new(0, 0, 2560, 1400);
 const GAME: Rect = Rect::new(400, 100, 1600, 900);
 
-struct FakeFrame(Cell<Rect>, Cell<bool>);
+struct FakeFrame(Cell<Rect>, Cell<bool>, Cell<Option<u64>>);
 
 impl Frame for FakeFrame {
     fn bounds(&self) -> Option<Rect> {
@@ -42,6 +42,9 @@ impl Frame for FakeFrame {
     }
     fn is_normal(&self) -> bool {
         self.1.get()
+    }
+    fn hand_focus_to(&self, game: u64) {
+        self.2.set(Some(game));
     }
 }
 
@@ -63,6 +66,7 @@ impl WindowHost for FakeHost {
                 f32::from(s.height) as i32 * SCALE,
             )),
             Cell::new(true),
+            Cell::new(None),
         ));
         self.frames.borrow_mut().push(frame.clone());
         Some(frame)
@@ -493,6 +497,20 @@ fn expanding_stays_inside_the_screen_without_saving(cx: &mut TestAppContext) {
     cx.executor().advance_clock(Duration::from_millis(300));
     cx.run_until_parked();
     assert_eq!(position(cx, id), saved);
+}
+
+#[gpui_kit::test]
+fn closing_a_window_hands_focus_to_the_game_at_once(cx: &mut TestAppContext) {
+    let b = bench(cx, "focus-hand");
+    // 게임이 없으면 넘길 곳이 없다.
+    let alone = b.open(cx, gallery::ID, 420., 720.);
+    alone.close(cx);
+    assert_eq!(alone.frame.2.get(), None);
+    b.game(cx, GAME);
+    let w = b.open(cx, gallery::ID, 420., 720.);
+    assert_eq!(w.frame.2.get(), None);
+    w.close(cx);
+    assert_eq!(w.frame.2.get(), Some(1));
 }
 
 #[gpui_kit::test]
