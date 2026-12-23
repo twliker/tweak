@@ -117,7 +117,7 @@ const HOMEWORK: &[(&str, &str)] = &[
     ("weekly-eclipse-special-force", "contents/별동대.png"),
     ("daily-golgotha", "contents/골고다 협곡.png"),
     ("daily-void-realm", "contents/공허의 영역.png"),
-    ("daily-psiky", "../items/프시키의파편고정.png"),
+    ("daily-psiky", "contents/프시키의 허상.png"),
     ("weekly-rune-dungeon", "../items/룬의결정.png"),
     ("daily-joy", "contents/추종하는 환희.png"),
     ("daily-sorrow", "contents/응시하는 슬픔.png"),
