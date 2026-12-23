@@ -170,7 +170,7 @@ impl OverlayWindow {
         let flags = SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_NOZORDER | SWP_NOSIZE;
         // SAFETY: 이 창에 잠깐 표시를 붙이고 옮긴 뒤 뗀다. 값은 표시일 뿐 가리키는 것이 없다.
         unsafe {
-            let _ = SetPropW(self.hwnd(), quiet, Some(HANDLE(1 as *mut _)));
+            let _ = SetPropW(self.hwnd(), quiet, Some(HANDLE(std::ptr::dangling_mut())));
             let _ = SetWindowPos(self.hwnd(), None, x, y, 0, 0, flags);
             let _ = RemovePropW(self.hwnd(), quiet);
         }
