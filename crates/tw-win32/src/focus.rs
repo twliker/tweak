@@ -36,6 +36,12 @@ pub fn raise_game(game: u64) -> bool {
     }
 }
 
+/// 지금 앞에 있는 창 (없으면 0)
+pub fn foreground_window() -> u64 {
+    // SAFETY: 읽기만 한다.
+    unsafe { GetForegroundWindow() }.0 as usize as u64
+}
+
 fn is_topmost(window: HWND) -> bool {
     // SAFETY: 읽기만 한다.
     let style = unsafe { GetWindowLongPtrW(window, GWL_EXSTYLE) };

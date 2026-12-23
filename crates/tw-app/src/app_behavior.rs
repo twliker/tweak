@@ -109,7 +109,7 @@ pub fn restore_checklist(cx: &mut App) {
         && !crate::all_windows::hidden(cx)
         && !cx.global::<WindowRegistry>().is_open(id)
     {
-        let _ = WindowRegistry::open(id, cx);
+        let _ = WindowRegistry::open_quietly(id, cx);
     }
 }
 

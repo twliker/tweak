@@ -267,7 +267,7 @@ fn open_window(cx: &mut App) {
     let open = cx
         .try_global::<crate::window_registry::WindowRegistry>()
         .is_some_and(|r| r.is_open(id));
-    if !open && let Err(e) = crate::window_registry::WindowRegistry::open(id, cx) {
+    if !open && let Err(e) = crate::window_registry::WindowRegistry::open_quietly(id, cx) {
         eprintln!("[SCAM] 사기꾼 탐지 창 자동 열기 실패: {e}");
     }
 }

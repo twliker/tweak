@@ -91,7 +91,32 @@ impl WindowRegistry {
 
     /// 기능 창을 연다. 이미 열려 있으면 앞으로 가져온다.
     /// 전체 창을 숨긴 동안이면 숨김을 먼저 푼다.
+    ///
+    /// 새로 연 창도 앞으로 가져온다 (기존 `win.show()`). 사이드바·Dock·하위 메뉴·알림은 눌러도 게임 포커스를
+    /// 뺏지 않는 창이라, 거기서 연 창은 스스로 앞에 오지 못하고 Esc가 게임으로 간다.
     pub fn open(feature: FeatureId, cx: &mut App) -> Result<()> {
+        let was_open = cx.global::<WindowRegistry>().is_open(feature);
+        Self::open_quietly(feature, cx)?;
+        let reg = cx.global::<WindowRegistry>();
+        // 게임 위에 떠 있는 창(HUD·채팅·Dock 등)은 포커스를 가져오지 않는다.
+        if was_open || reg.overlays.iter().any(|o| o.feature == feature) {
+            return Ok(());
+        }
+        if let Some(handle) = Self::handle_of(feature, cx) {
+            handle.update(cx, |_, window, _| {
+                // 이미 앞이면 두 번 하지 않는다 (앞으로 가져올 때 Alt 입력을 흉내 낸다).
+                let own = crate::platform::raw_hwnd(window).map(|h| h as u64);
+                if own.is_none_or(|h| h != tw_win32::foreground_window()) {
+                    window.activate_window();
+                }
+            })?;
+        }
+        Ok(())
+    }
+
+    /// [`open`](Self::open)과 같되 새로 연 창에 포커스를 주지 않는다. 사용자가 누르지 않았는데 앱이 스스로 여는
+    /// 창(사기꾼 탐지 자동 열기·숙제창 자동 복원)이 게임 조작을 끊지 않게 한다.
+    pub fn open_quietly(feature: FeatureId, cx: &mut App) -> Result<()> {
         crate::all_windows::reveal(cx);
         if let Some(handle) = Self::handle_of(feature, cx) {
             crate::game_away::unhide(feature, cx);
@@ -189,5 +214,70 @@ impl WindowRegistry {
             .iter()
             .find(|w| w.feature == feature)
             .map(|w| w.handle)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use anyhow::Result;
+    use gpui_kit::{
+        AnyWindowHandle, App, AppContext as _, Context, IntoElement, Render, TestAppContext,
+        Window, WindowOptions, div,
+    };
+
+    use super::WindowRegistry;
+    use crate::feature::{Feature, FeatureId, FeatureRegistry};
+
+    struct Blank;
+    impl Render for Blank {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+        }
+    }
+
+    struct Tool(&'static str);
+    impl Feature for Tool {
+        fn id(&self) -> FeatureId {
+            FeatureId(self.0)
+        }
+        fn title(&self) -> &'static str {
+            self.0
+        }
+        fn open(&self, cx: &mut App) -> Result<AnyWindowHandle> {
+            let build = |_: &mut Window, cx: &mut App| cx.new(|_| Blank);
+            Ok(gpui_kit::open_window(WindowOptions::default(), cx, build)?.0)
+        }
+    }
+
+    #[gpui_kit::test]
+    fn a_window_the_user_opens_comes_to_the_front(cx: &mut TestAppContext) {
+        let front = |cx: &mut TestAppContext| {
+            cx.run_until_parked();
+            cx.update(|cx| cx.active_window().map(|w| w.window_id()))
+        };
+        let window = |cx: &mut TestAppContext, id: &'static str| {
+            cx.update(|cx| WindowRegistry::handle_of(FeatureId(id), cx).map(|w| w.window_id()))
+        };
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            WindowRegistry::init(cx);
+            let mut features = FeatureRegistry::default();
+            for id in ["first", "quiet", "second"] {
+                features.register(Tool(id));
+            }
+            cx.set_global(features);
+            WindowRegistry::toggle(FeatureId("first"), cx).unwrap();
+        });
+        let first = window(cx, "first");
+        assert!(first.is_some());
+        assert_eq!(front(cx), first);
+        // 앱이 스스로 여는 창은 쓰던 창의 포커스를 두고 연다.
+        cx.update(|cx| WindowRegistry::open_quietly(FeatureId("quiet"), cx))
+            .unwrap();
+        assert!(window(cx, "quiet").is_some());
+        assert_eq!(front(cx), first);
+        cx.update(|cx| WindowRegistry::toggle(FeatureId("second"), cx))
+            .unwrap();
+        assert_eq!(front(cx), window(cx, "second"));
     }
 }
