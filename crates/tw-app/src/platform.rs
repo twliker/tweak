@@ -384,7 +384,8 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
     let mut signals = Vec::new();
     let mut commands = Vec::new();
     // 게임·TWeak 창 사이 순서를 다시 맞출 일 (주기 확인은 게임이 보일 때만 맞춘다: 기존 폴링 경로)
-    let mut zorder_due = zorder_windows::take_request();
+    let requested = zorder_windows::take_request();
+    let mut zorder_due = requested;
     // 작업 표시줄·Alt+Tab으로 TWeak 창을 골라 게임도 올려야 하는지
     let mut raise_game = false;
     let events: Vec<PlatformEvent> = platform.events.drain().collect();
@@ -494,6 +495,7 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
             // 최소화·종료로 게임이 안 보이게 되면 Topmost만 풀고 다시 올리지 않는다 (기존 `releaseGameZOrder`).
             if matches!(event, GameEvent::Minimized(_) | GameEvent::Lost) {
                 platform.zorder.release();
+                zorder_windows::forget_watched();
             } else {
                 zorder_due = true;
             }
@@ -568,6 +570,10 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
                 cx.notify();
             });
         }
+    }
+
+    if requested && dragging && platform.foreground_owner != Some(Owner::External) {
+        zorder_windows::keep_request();
     }
 
     // TWeak 창들이 늘 위로 올라간 다음에 게임을 그 바로 뒤로 올린다.

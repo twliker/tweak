@@ -749,6 +749,7 @@ impl Tracker {
         }
         self.latest = self.frame.as_ref().and_then(|f| f.bounds());
         self.latest_size = pair(window.viewport_size());
+        crate::zorder_windows::bounds_changed();
         // 이미 지나온 자리는 잊는다. 사용자가 그 자리로 끌어다 놓으면 옮긴 것으로 쳐야 한다.
         if let Some(at) = self.latest
             && let Some(i) = self.asked.iter().position(|&p| p == (at.x, at.y))

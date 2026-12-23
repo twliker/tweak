@@ -8,14 +8,16 @@
 //! - 사용자가 창을 끄는 중에는 다른 프로그램이 앞에 오지 않는 한 순서를 고치지 않는다.
 //! - 클릭 투과 전환·알림 위치 편집·사냥 동선 오버레이 전환처럼 순서가 흔들릴 수 있는 일은 [`request`]로
 //!   다음 프레임에 바로 다시 맞추게 한다 (기존 `reconcileGameAttachedWindows`).
+//! - "게임과 함께 올라오기"를 끈 창이 크기·위치가 바뀌어 함께 올라오는 창과 겹치거나 떨어지면 그 순간에만 다시 맞춘다
+//!   ([`bounds_changed`]). 바뀔 때마다 맞추지 않는 것은 크기를 바꾸는 동안 버벅이지 않게 하려는 것이다.
 
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 use gpui_kit::*;
 use tw_core::launcher::LauncherMode;
-use tw_core::{GroupParts, RecentWindows, ZOrderNative, ordered_group};
+use tw_core::{GroupParts, RecentWindows, Rect, ZOrderNative, ordered_group};
 
 use crate::feature::FeatureId;
 use crate::features::{
@@ -35,6 +37,59 @@ pub fn request() {
 
 pub fn take_request() -> bool {
     REQUESTED.swap(false, Ordering::Relaxed)
+}
+
+/// 창을 끄는 중이라 지금 맞추지 못한 요청을 남겨 둔다 (끄는 동안은 처리가 계속 돌아 깨울 필요가 없다).
+pub fn keep_request() {
+    REQUESTED.store(true, Ordering::Relaxed);
+}
+
+/// 마지막으로 순서를 맞출 때 따로 둘지 가린 창들
+struct Watched {
+    game: Rect,
+    /// 함께 올라오는 창
+    raised: Vec<u64>,
+    /// "게임과 함께 올라오기"를 끈 창
+    off: Vec<u64>,
+    /// `off` 가운데 따로 둔 창
+    apart: Vec<u64>,
+}
+
+impl Watched {
+    fn split(&self, rect: impl Fn(u64) -> Option<Rect>) -> Vec<u64> {
+        let raised = self.raised.iter().filter_map(|&id| rect(id)).collect();
+        let off = self
+            .off
+            .iter()
+            .filter_map(|&id| Some((id, rect(id)?)))
+            .collect();
+        crate::game_raise::stay_apart(self.game, raised, off)
+    }
+}
+
+static WATCHED: Mutex<Option<Watched>> = Mutex::new(None);
+
+fn watch(watched: Option<Watched>) {
+    if let Ok(mut slot) = WATCHED.lock() {
+        *slot = watched;
+    }
+}
+
+/// 게임이 안 보이면 크기·위치가 바뀌어도 순서를 다시 맞추지 않는다.
+pub fn forget_watched() {
+    watch(None);
+}
+
+/// 도구 창·오버레이의 크기나 위치가 바뀌었다. 따로 둘 창이 달라졌을 때만 순서를 다시 맞추게 한다.
+pub fn bounds_changed() {
+    let _t = crate::perf::span("bounds_changed");
+    let changed = WATCHED.lock().is_ok_and(|slot| {
+        slot.as_ref()
+            .is_some_and(|w| w.split(|id| tw_win32::Win32ZOrder.rect(id)) != w.apart)
+    });
+    if changed {
+        request();
+    }
 }
 
 /// 마지막으로 창을 끈 시각 (기준 시각부터 ms, 0은 없음)
@@ -206,17 +261,17 @@ pub fn group(
 /// 묶음에서 사용자가 "게임과 함께 올라오기"를 끄고 게임·함께 올라오는 창 밖에 둔 창을 빼내 돌려준다 ([`crate::game_raise`]).
 pub fn take_apart(
     group: &mut Vec<u64>,
-    game: tw_core::Rect,
+    game: Rect,
     native: &dyn ZOrderNative,
     cx: &mut App,
 ) -> Vec<u64> {
-    let off: Vec<(u64, tw_core::Rect)> = crate::game_raise::turned_off(cx)
+    let off: Vec<u64> = crate::game_raise::turned_off(cx)
         .into_iter()
         .filter_map(|feature| WindowRegistry::hwnd_of(feature, cx))
         .filter(|id| group.contains(id))
-        .filter_map(|id| Some((id, native.rect(id)?)))
         .collect();
     if off.is_empty() {
+        watch(None);
         return Vec::new();
     }
     // 게임 위 HUD·실행 창과 그 메뉴는 겹쳐도 보지 않는다 (잠깐 뜨는 안내 때문에 창이 오르내리지 않게).
@@ -227,11 +282,19 @@ pub fn take_apart(
         .collect();
     let raised = group
         .iter()
-        .filter(|&id| !others.contains(id) && off.iter().all(|(o, _)| o != id))
-        .filter_map(|&id| native.rect(id))
+        .copied()
+        .filter(|id| !others.contains(id) && !off.contains(id))
         .collect();
-    let apart = crate::game_raise::stay_apart(game, raised, off);
+    let mut watched = Watched {
+        game,
+        raised,
+        off,
+        apart: Vec::new(),
+    };
+    let apart = watched.split(|id| native.rect(id));
     group.retain(|id| !apart.contains(id));
+    watched.apart = apart.clone();
+    watch(Some(watched));
     apart
 }
 
@@ -239,7 +302,7 @@ pub fn take_apart(
 mod tests {
     // `gpui_kit::*`의 `test` 매크로와 겹치지 않게 필요한 것만 가져온다.
     use super::{
-        DRAG_GRACE_MS, Part, brings_game, dragging_at, note_user_drag, part_of, request,
+        DRAG_GRACE_MS, Part, Watched, brings_game, dragging_at, note_user_drag, part_of, request,
         take_request, user_dragging,
     };
     use crate::features::{
@@ -287,6 +350,37 @@ mod tests {
         assert!(!dragging_at(5_000, 5_000 + DRAG_GRACE_MS));
         note_user_drag();
         assert!(user_dragging());
+    }
+
+    /// 크기를 바꾸는 동안에는 겹침이 바뀌는 순간에만 다시 맞춘다 (사용자 요청).
+    #[test]
+    fn resizing_asks_only_when_the_overlap_changes() {
+        use tw_core::Rect;
+        let mut w = Watched {
+            game: Rect::new(0, 0, 1900, 1240),
+            raised: vec![1],
+            off: vec![2],
+            apart: vec![2],
+        };
+        let mut asked = Vec::new();
+        for height in (600..=1000)
+            .step_by(20)
+            .chain((600..=1000).rev().step_by(20))
+        {
+            let split = w.split(|id| {
+                Some(match id {
+                    1 => Rect::new(1968, 798, 570, 590),
+                    _ => Rect::new(1964, 8, 578, height),
+                })
+            });
+            if split != w.apart {
+                asked.push(height);
+                w.apart = split;
+            }
+        }
+        assert_eq!(asked, [820, 800]);
+        // 닫힌 창은 자리를 읽지 못한다
+        assert!(w.split(|_| None).is_empty());
     }
 
     #[test]

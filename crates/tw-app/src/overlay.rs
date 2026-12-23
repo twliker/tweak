@@ -393,6 +393,7 @@ pub fn resize_live(size: (f32, f32), window: &Window, cx: &mut App) {
             return;
         }
         overlay.set_bounds(next);
+        crate::zorder_windows::bounds_changed();
         let _ = handle.update(cx, |_, window, cx| window.bounds_changed(cx));
     });
 }
@@ -651,6 +652,7 @@ impl<V: Render> OverlayFrame<V> {
         overlay.set_bounds(rect);
         self.placed = Some(rect);
         crate::zorder_windows::note_user_drag();
+        crate::zorder_windows::bounds_changed();
     }
 
     /// HUD 편집 중 끄는 자리: 게임 화면 안으로 넣고, "모서리 맞춤"이 켜져 있으면 맞춘다.
@@ -720,6 +722,7 @@ impl<V: Render> OverlayFrame<V> {
         };
         overlay.set_bounds(rect);
         self.placed = Some(rect);
+        crate::zorder_windows::bounds_changed();
 
         if let OverlayPlacement::Movable(default) = self.spec.placement {
             save_position(
