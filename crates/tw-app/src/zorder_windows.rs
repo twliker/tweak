@@ -203,27 +203,35 @@ pub fn group(
     })
 }
 
-/// 묶음에서 사용자가 "게임과 함께 올라오기"를 끄고 게임 밖에 둔 창을 빼내 돌려준다 ([`crate::game_raise`]).
+/// 묶음에서 사용자가 "게임과 함께 올라오기"를 끄고 게임·함께 올라오는 창 밖에 둔 창을 빼내 돌려준다 ([`crate::game_raise`]).
 pub fn take_apart(
     group: &mut Vec<u64>,
     game: tw_core::Rect,
     native: &dyn ZOrderNative,
     cx: &mut App,
 ) -> Vec<u64> {
-    let mut apart = Vec::new();
-    for feature in crate::game_raise::turned_off(cx) {
-        let Some(id) = WindowRegistry::hwnd_of(feature, cx) else {
-            continue;
-        };
-        if group.contains(&id)
-            && native
-                .rect(id)
-                .is_some_and(|r| crate::game_raise::apart(game, r))
-        {
-            group.retain(|&g| g != id);
-            apart.push(id);
-        }
+    let off: Vec<(u64, tw_core::Rect)> = crate::game_raise::turned_off(cx)
+        .into_iter()
+        .filter_map(|feature| WindowRegistry::hwnd_of(feature, cx))
+        .filter(|id| group.contains(id))
+        .filter_map(|id| Some((id, native.rect(id)?)))
+        .collect();
+    if off.is_empty() {
+        return Vec::new();
     }
+    // 게임 위 HUD·실행 창과 그 메뉴는 겹쳐도 보지 않는다 (잠깐 뜨는 안내 때문에 창이 오르내리지 않게).
+    let others: Vec<u64> = overlay_parts(native, cx)
+        .into_iter()
+        .filter(|&(part, _)| part != Part::Sub)
+        .map(|(_, id)| id)
+        .collect();
+    let raised = group
+        .iter()
+        .filter(|&id| !others.contains(id) && off.iter().all(|(o, _)| o != id))
+        .filter_map(|&id| native.rect(id))
+        .collect();
+    let apart = crate::game_raise::stay_apart(game, raised, off);
+    group.retain(|id| !apart.contains(id));
     apart
 }
 
