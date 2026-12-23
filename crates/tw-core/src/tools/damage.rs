@@ -42,6 +42,17 @@ pub struct Monster {
     pub core: String,
 }
 
+impl Monster {
+    /// 고르기 목록의 이름
+    pub fn label(&self) -> String {
+        match self.group.as_str() {
+            "" | "사냥터 필드" => self.name.clone(),
+            g if g.ends_with(&self.name) => g.to_string(),
+            g => format!("{g} · {}", self.name),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Skill {
     pub attack: AttackType,
@@ -58,6 +69,24 @@ pub struct Effect {
     pub reduce: f64,
     pub additional: f64,
     pub main_stat: f64,
+}
+
+impl Effect {
+    /// `공격 피해량 20, 받는 피해 20`
+    pub fn text(&self) -> String {
+        [
+            ("공격 피해량", self.attack),
+            ("받는 피해", self.taken),
+            ("능력치 감소", self.reduce),
+            ("추가 대미지", self.additional),
+            ("주스탯", self.main_stat),
+        ]
+        .into_iter()
+        .filter(|(_, v)| *v > 0.0)
+        .map(|(name, v)| format!("{name} {}", js_number_string(v)))
+        .collect::<Vec<_>>()
+        .join(", ")
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -324,6 +353,24 @@ pub fn set_skill(values: &mut Values, skill: Option<&Skill>) {
     fields::set(values, "power", &n(skill.map(|s| s.power)));
     fields::set(values, "crit", &n(skill.map(|s| s.crit)));
     fields::set(values, "hits", &n(skill.map(|s| s.hits)));
+}
+
+/// 계열을 바꾸면 고른 스킬을 그 계열의 첫 스킬로 바꾼다 (이미 그 계열이면 그대로).
+/// 그 계열의 스킬이 없는 캐릭터는 비우고, 스킬 없이 직접 적은 배율은 둔다.
+pub fn match_attack(values: &mut Values, attack: AttackType) {
+    let Some(c) = values.get("character").and_then(|n| character(n)) else {
+        return;
+    };
+    let now = values
+        .get("skill")
+        .and_then(|n| c.skills.iter().find(|s| s.name == *n));
+    if now.is_some_and(|s| s.attack == attack) {
+        return;
+    }
+    let next = c.skills.iter().find(|s| s.attack == attack);
+    if now.is_some() || next.is_some() {
+        set_skill(values, next);
+    }
 }
 
 /// 지금 계열에서 쓰는 캐릭터 버프

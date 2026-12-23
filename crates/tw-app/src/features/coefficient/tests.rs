@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use tw_core::tools::coefficient::{AttackType, PARTS, part_index};
 use tw_store::coefficient_storage::{self as st, LAST_KEY, PROFILES_KEY};
 
-use super::{CoefficientView, GuideTab, Modal};
+use super::{CoefficientView, GuideTab, InputTab, Modal};
 use crate::profile_tools::{ProfileTools, ProfileToolsHandle};
 use crate::recording::{self, RecordingModel};
 use crate::tool_store::{Changes, MemoryToolStore, ToolStoreHandle};
@@ -574,4 +574,61 @@ fn picking_a_title_fills_its_cells(cx: &mut TestAppContext) {
         assert_eq!(v.form.bonus("title"), "77");
         assert_eq!(v.form.bonus("titleSub"), "60");
     });
+}
+
+/// 대미지: 모자란 것을 알리고, 캐릭터와 에타 레벨을 넣으면 결과가 나오며, 설정은 프리셋과 따로 저장된다.
+#[gpui_kit::test]
+fn damage_tab_guides_then_shows_the_result(cx: &mut TestAppContext) {
+    let store = setup(cx, &[]);
+    let (handle, view) = open(cx);
+    click(cx, handle, &["tab-damage"]);
+    assert!(visible(cx, handle, "damage-missing"));
+    click(cx, handle, &["open-damage-settings"]);
+    view.read_with(cx, |v, _| assert_eq!(v.input_tab, InputTab::Damage));
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| v.set_character("루시안", window, cx));
+        window.render_frame(cx);
+    })
+    .unwrap();
+    assert_eq!(
+        value(&view, cx, |v| v.setting_inputs[0].1.clone()),
+        "480",
+        "캐릭터를 고르면 스킬 배율이 채워진다"
+    );
+    type_into(
+        cx,
+        handle,
+        &view,
+        |v| {
+            v.setting_inputs
+                .iter()
+                .find(|(k, _)| *k == "etaLevel")
+                .unwrap()
+                .1
+                .clone()
+        },
+        "90",
+    );
+    assert!(visible(cx, handle, "damage-hit"));
+    assert!(visible(cx, handle, "damage-unverified"));
+    let before = view.read_with(cx, |v, _| {
+        v.damage_output(&v.output()).report.unwrap().hit.0
+    });
+    click(cx, handle, &["set-party.아리아", "skill-buff-강검"]);
+    let after = view.read_with(cx, |v, _| {
+        v.damage_output(&v.output()).report.unwrap().hit.0
+    });
+    assert!(after >= before);
+    let saved: Value = serde_json::from_str(&store.values.borrow()[st::DAMAGE_KEY]).unwrap();
+    assert_eq!(saved["character"], "루시안");
+    assert_eq!(saved["party.아리아"], "1");
+    assert!(store.values.borrow().get(PROFILES_KEY).is_none());
+    // 계열을 바꾸면 스킬도 그 계열의 것으로
+    click(cx, handle, &["type-phycomp"]);
+    view.read_with(cx, |v, _| assert_eq!(v.settings["skill"], "원무(순격)"));
+    assert!(!visible(cx, handle, "damage-unverified"));
+    // 묶음 접기와 계산 과정
+    click(cx, handle, &["group-party", "damage-steps-toggle"]);
+    assert!(!visible(cx, handle, "set-party.아리아"));
+    assert!(visible(cx, handle, "damage-steps"));
 }

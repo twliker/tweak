@@ -13,6 +13,7 @@
 //! - 장비 기본 칸: 직접 고친 값은 다시 열어도 지키고, 고치지 않은 칸은 지금 장비 사전 값으로 채운다.
 //!   (기존 화면은 열 때마다 모두 장비 값으로 되돌려 고친 값이 사라졌다.)
 //! - 부위마다 펼쳐 적는 칸은 data의 `extras`(키 → 글)에 둔다. 비어 있으면 `extras`를 쓰지 않아 예전 저장 값과 같고, 모르는 키·값은 버린다.
+//! - 대미지 설정(캐릭터·스킬·에타 레벨·파티 버프 등)은 `tw-coefficient-damage-v1`에 따로 둔다. 비면 지우고, 모르는 키·값은 읽을 때 버린다.
 //! - 도핑 선택지는 없음·기본 도핑 세트·버프 백과의 사용자 프리셋(`buff_presets`)이다.
 //! - 회귀: `tests/coefficient_golden.rs`(기존 렌더러를 돌린 결과와 비교).
 
@@ -23,6 +24,7 @@ use tw_core::tools::calc_fields::{FIELDS, Values};
 use tw_core::tools::coefficient::{
     self as core, AttackType, BONUSES, CORES, Form, Gear, GearItem, PARTS, STATS, Source,
 };
+use tw_core::tools::damage;
 use tw_core::tools::sanitize_number;
 
 use crate::js;
@@ -30,6 +32,8 @@ use crate::js;
 pub const PROFILES_KEY: &str = "tw-coefficient-calculator-profiles-v1";
 pub const LAST_KEY: &str = "tw-coefficient-calculator-profiles-v1_last";
 pub const SAVE_KEY: &str = "tw-coefficient-calculator-settings-v7final";
+/// 대미지 설정 (키 → 글, 계산 프리셋과 따로 프로필마다 하나)
+pub const DAMAGE_KEY: &str = "tw-coefficient-damage-v1";
 pub const BUFF_PRESETS_KEY: &str = "buff_presets";
 pub const DEFAULT_NAME: &str = "기본 계산 프리셋";
 
@@ -138,6 +142,14 @@ pub struct Catalog {
 impl Catalog {
     pub fn options(&self, part: usize) -> impl Iterator<Item = &Gear> {
         self.parts[part].iter().flat_map(|(_, g)| g.iter())
+    }
+
+    /// 장비가 든 묶음 (무기는 종류)
+    pub fn group_of(&self, part: usize, name: &str) -> &str {
+        self.parts[part]
+            .iter()
+            .find(|(_, gears)| gears.iter().any(|g| g.item.name == name))
+            .map_or("", |(group, _)| group)
     }
 
     /// 기존 고르기 값 또는 같은 이름으로 목록의 장비를 찾는다.
@@ -324,6 +336,27 @@ pub fn capture(form: &Form) -> Value {
         d.insert("extras".into(), json!(form.extras));
     }
     Value::Object(d)
+}
+
+/// 저장된 대미지 설정
+pub fn load_damage(raw: Option<&str>) -> Values {
+    let stored: Values = raw
+        .and_then(|r| serde_json::from_str::<Map<String, Value>>(r).ok())
+        .into_iter()
+        .flatten()
+        .filter_map(|(k, v)| Some((k, v.as_str()?.to_string())))
+        .collect();
+    damage::clean(&stored)
+}
+
+/// 대미지 설정을 저장하는 바꿈
+pub fn save_damage(values: &Values) -> Change {
+    let map: Map<String, Value> = values
+        .iter()
+        .map(|(k, v)| (k.clone(), Value::from(v.as_str())))
+        .collect();
+    let text = (!map.is_empty()).then(|| js::stringify(&Value::Object(map)));
+    (DAMAGE_KEY.to_string(), text)
 }
 
 /// 저장된 추가 칸 (모르는 키와 둘 수 없는 값은 버린다)

@@ -14,12 +14,17 @@
 //! - 줄 끝의 펼침 단추를 누르면 그 부위의 추가 칸([`tw_core::tools::calc_fields`])이 아래에 열린다(한 번에 한 줄). 적은 값은 접어도
 //!   장비명 아래에 짧게 보인다. 표 머리의 "연마·광택"은 모두 켜거나(하나라도 꺼져 있으면) 모두 끈다. 칭호를 고르면 칭호 칸이 그 스탯으로
 //!   채워지고, 칸을 직접 고치면 "직접 입력"으로 돌아간다.
+//! - 왼쪽은 `장비·스탯`과 `대미지 설정` 탭이다. 대미지 설정([`tw_core::tools::damage`]의 칸)은 계산 프리셋과 따로 프로필마다 하나 저장한다.
+//!   캐릭터를 고르면 지금 계열의 첫 스킬 배율이 채워지고, 계열을 바꾸면 스킬도 그 계열의 것으로 바뀐다. 묶음은 접을 수 있다.
+//! - 오른쪽 `대미지` 탭은 고른 몬스터의 최종 계수·1타·총 대미지·잡는 횟수를 보인다. 도핑은 위에서 고른 것을 쓴다.
+//!   캐릭터·스킬 배율·에타 레벨이 없으면 무엇을 넣어야 하는지 알리고 설정 탭으로 보내는 단추를 둔다.
 //! - 오른쪽은 `계수 가이드`와 `필요 명중` 탭이다. 필요 명중은 지금 총 명중을 콘텐츠 35개([`tw_core::tools::hit_grounds`])와 견주고,
 //!   부족한 것만 볼 수 있다. 창을 열면 늘 계수 가이드부터 보인다.
 //! - 콘텐츠 가이드 머리의 출처를 누르면 기본 브라우저로 연다. 입력 줄의 물음표는 무엇을 적는지 알려 준다.
 //! - 기존 화면과 다른 점: 창을 열 때 장비 기본 칸을 계열 값으로 다시 채운 뒤 계산한다(기존은 채우기 전 값으로 계산해
 //!   첫 결과가 칸과 어긋났다). 버프 백과가 다른 창에서 도핑 프리셋을 바꾸면 이 창을 다시 열거나 프로필을 바꿀 때 반영한다.
 
+mod damage_view;
 mod view;
 
 #[cfg(test)]
@@ -31,8 +36,10 @@ use std::rc::Rc;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use serde_json::Value;
-use tw_core::tools::calc_fields::{self, FIELDS, Kind};
+use tw_core::tools::buff_book::{Buff, DamagePart, damage_parts};
+use tw_core::tools::calc_fields::{self, FIELDS, Kind, Values};
 use tw_core::tools::coefficient::{self as core, AttackType, Form, Gear, Output, PARTS};
+use tw_core::tools::damage;
 use tw_core::tools::hit_grounds::{self, HitGround, Judge};
 use tw_core::tools::sanitize_number;
 use tw_store::coefficient_storage::{self as st, Catalog, Presets};
@@ -99,6 +106,7 @@ enum Slot {
     Bonus(usize),
     Row(usize, usize),
     Extra(&'static str),
+    Setting(&'static str),
     Search,
 }
 
@@ -107,6 +115,31 @@ enum Slot {
 pub enum GuideTab {
     Coefficient,
     Hit,
+    Damage,
+}
+
+/// 왼쪽 입력의 탭
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InputTab {
+    Gear,
+    Damage,
+}
+
+/// 추가 칸이 적히는 곳
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Owner {
+    /// 장비 표 (계산 프리셋)
+    Gear,
+    /// 대미지 설정
+    Damage,
+}
+
+/// 대미지 결과
+pub struct DamageOutput {
+    pub sums: damage::Sums,
+    pub doping: Vec<DamagePart>,
+    pub missing: Vec<&'static str>,
+    pub report: Option<damage::Report>,
 }
 
 pub struct CoefficientView {
@@ -125,6 +158,15 @@ pub struct CoefficientView {
     pub rows: [[Entity<InputState>; 7]; 9],
     /// 추가 칸의 숫자 입력 (키, 칸)
     pub extra_inputs: Vec<(&'static str, Entity<InputState>)>,
+    /// 대미지 설정
+    pub settings: Values,
+    pub setting_inputs: Vec<(&'static str, Entity<InputState>)>,
+    buff_book: Vec<Buff>,
+    pub input_tab: InputTab,
+    /// 접은 대미지 설정 묶음
+    pub closed: Vec<&'static str>,
+    /// 대미지 계산 과정을 폈는지
+    pub show_steps: bool,
     /// 추가 칸을 펼친 줄
     pub open_row: Option<&'static str>,
     /// 장비 고르기를 연 부위
@@ -201,6 +243,11 @@ impl CoefficientView {
             .filter(|f| f.kind == Kind::Number)
             .map(|f| (f.key, input(Slot::Extra(f.key), window, cx)))
             .collect();
+        let setting_inputs = damage::FIELDS
+            .iter()
+            .filter(|f| f.kind == Kind::Number)
+            .map(|f| (f.key, input(Slot::Setting(f.key), window, cx)))
+            .collect();
         let search = input(Slot::Search, window, cx);
         search.update(cx, |s, cx| {
             s.set_placeholder("검색 (초성 지원)...", window, cx)
@@ -242,6 +289,12 @@ impl CoefficientView {
             bonuses,
             rows,
             extra_inputs,
+            settings: Values::new(),
+            setting_inputs,
+            buff_book: tw_store::buff_book::load_buffs(BUFFS_JSON),
+            input_tab: InputTab::Gear,
+            closed: vec!["extra"],
+            show_steps: false,
             open_row: None,
             picker: None,
             search,
@@ -268,6 +321,12 @@ impl CoefficientView {
         {
             view.open_row = FIELDS.iter().map(|f| f.row).find(|r| *r == id);
         }
+        // `damage`면 두 대미지 탭을 연 채로 시작한다.
+        if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("damage") {
+            view.input_tab = InputTab::Damage;
+            view.guide_tab = GuideTab::Damage;
+            view.show_steps = true;
+        }
         view
     }
 
@@ -283,6 +342,9 @@ impl CoefficientView {
             .collect();
         self.presets = Presets::load(|k| stored.get(k).cloned().flatten());
         self.form = self.presets.open(&self.catalog, &self.buffs);
+        self.settings = st::load_damage(tools.get(st::DAMAGE_KEY, cx).as_deref());
+        damage::match_attack(&mut self.settings, self.form.attack);
+        self.sync_settings(window, cx);
         self.picker = None;
         self.modal = None;
         self.sync_inputs(window, cx);
@@ -304,6 +366,117 @@ impl CoefficientView {
         for (key, state) in &self.extra_inputs {
             let v = self.form.extras.get(*key).cloned().unwrap_or_default();
             state.update(cx, |s, cx| s.set_value(v, window, cx));
+        }
+    }
+
+    fn sync_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for (key, state) in &self.setting_inputs {
+            let v = self.settings.get(*key).cloned().unwrap_or_default();
+            state.update(cx, |s, cx| s.set_value(v, window, cx));
+        }
+    }
+
+    fn save_settings(&mut self, cx: &mut Context<Self>) {
+        self.apply(vec![st::save_damage(&self.settings)], cx);
+        cx.notify();
+    }
+
+    pub fn set_setting(&mut self, key: &str, value: &str, cx: &mut Context<Self>) {
+        calc_fields::set(&mut self.settings, key, value);
+        self.save_settings(cx);
+    }
+
+    pub fn set_character(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        damage::set_character(&mut self.settings, name, self.form.attack);
+        self.sync_settings(window, cx);
+        self.save_settings(cx);
+    }
+
+    pub fn set_skill(&mut self, name: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let skill = self
+            .settings
+            .get("character")
+            .and_then(|c| damage::character(c))
+            .and_then(|c| c.skills.iter().find(|s| s.name == name));
+        damage::set_skill(&mut self.settings, skill);
+        self.sync_settings(window, cx);
+        self.save_settings(cx);
+    }
+
+    pub fn toggle_skill_buff(&mut self, name: &str, cx: &mut Context<Self>) {
+        damage::toggle_buff(&mut self.settings, name);
+        self.save_settings(cx);
+    }
+
+    pub fn toggle_group(&mut self, id: &'static str, cx: &mut Context<Self>) {
+        match self.closed.iter().position(|c| *c == id) {
+            Some(i) => {
+                self.closed.remove(i);
+            }
+            None => self.closed.push(id),
+        }
+        cx.notify();
+    }
+
+    pub fn set_input_tab(&mut self, tab: InputTab, cx: &mut Context<Self>) {
+        self.input_tab = tab;
+        self.picker = None;
+        cx.notify();
+    }
+
+    pub fn toggle_steps(&mut self, cx: &mut Context<Self>) {
+        self.show_steps = !self.show_steps;
+        cx.notify();
+    }
+
+    /// 추가 칸의 값과 숫자 입력
+    fn fields_of(&self, owner: Owner) -> (&Values, &[(&'static str, Entity<InputState>)]) {
+        match owner {
+            Owner::Gear => (&self.form.extras, &self.extra_inputs),
+            Owner::Damage => (&self.settings, &self.setting_inputs),
+        }
+    }
+
+    /// 켜고 끄거나 고르는 칸을 바꾼다.
+    pub fn set_field(
+        &mut self,
+        owner: Owner,
+        key: &str,
+        value: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match owner {
+            Owner::Gear => self.set_extra(key, value, window, cx),
+            Owner::Damage => self.set_setting(key, value, cx),
+        }
+    }
+
+    pub fn damage_output(&self, out: &Output) -> DamageOutput {
+        let ids = self.buff_ids();
+        let selected: Vec<&Buff> = self
+            .buff_book
+            .iter()
+            .filter(|b| ids.contains(&b.id))
+            .collect();
+        let doping = damage_parts(&selected);
+        let weapon = core::part_index("weapon")
+            .and_then(|p| Some((p, self.form.rows[p].gear.as_ref()?)))
+            .map_or("", |(p, g)| self.catalog.group_of(p, &g.item.name));
+        let input = damage::Input {
+            form: &self.form,
+            numbers: &out.numbers,
+            settings: &self.settings,
+            doping: &doping,
+            weapon,
+        };
+        let sums = input.sums(&damage::monster(&self.settings).core);
+        let (missing, report) = (input.missing(), input.calculate());
+        DamageOutput {
+            sums,
+            missing,
+            report,
+            doping,
         }
     }
 
@@ -337,11 +510,6 @@ impl CoefficientView {
             self.sync_title(window, cx);
         }
         self.save(cx);
-    }
-
-    pub fn toggle_extra(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let on = calc_fields::on(&self.form.extras, key);
-        self.set_extra(key, if on { "" } else { "1" }, window, cx);
     }
 
     /// 연마제·광택제를 모두 켠다. 이미 모두 켜져 있으면 모두 끈다.
@@ -396,6 +564,14 @@ impl CoefficientView {
                 let v = read(state, cx);
                 calc_fields::set(&mut self.form.extras, key, &v);
             }
+            Slot::Setting(key) => {
+                let Some((_, state)) = self.setting_inputs.iter().find(|(k, _)| *k == key) else {
+                    return;
+                };
+                let v = read(state, cx);
+                self.set_setting(key, &v, cx);
+                return;
+            }
             Slot::Row(p, f) => {
                 let v = read(&self.rows[p][f], cx);
                 let r = &mut self.form.rows[p];
@@ -432,8 +608,13 @@ impl CoefficientView {
         cx.notify();
     }
 
+    /// 고른 도핑의 버프
+    fn buff_ids(&self) -> Vec<String> {
+        st::buff_ids(self.buff_presets.as_deref(), &self.form.buff_preset)
+    }
+
     pub fn output(&self) -> Output {
-        let ids = st::buff_ids(self.buff_presets.as_deref(), &self.form.buff_preset);
+        let ids = self.buff_ids();
         let totals = core::buff_totals(ids.iter().map(String::as_str), |id| {
             self.effects.get(id).copied()
         });
@@ -446,6 +627,12 @@ impl CoefficientView {
             self.sync_row(p, window, cx);
         }
         self.sync_title(window, cx);
+        let before = self.settings.clone();
+        damage::match_attack(&mut self.settings, t);
+        if self.settings != before {
+            self.sync_settings(window, cx);
+            self.save_settings(cx);
+        }
         self.save(cx);
     }
 
@@ -567,6 +754,8 @@ impl CoefficientView {
                 &self.buffs,
             );
             self.presets.mark_rendered(&st::capture(&self.form));
+            damage::match_attack(&mut self.settings, self.form.attack);
+            self.sync_settings(window, cx);
             self.sync_inputs(window, cx);
         }
         cx.notify();

@@ -484,3 +484,23 @@ fn added_fields_are_saved_only_when_written() {
     let again = st::restore(Some(&data), AttackType::Stab, &catalog, &[]);
     assert_eq!(again.extras, f.extras);
 }
+
+/// 대미지 설정은 그대로 다시 열리고, 모르는 값은 버리고, 비면 지운다.
+#[test]
+fn damage_settings_round_trip() {
+    let mut v = std::collections::BTreeMap::new();
+    tw_core::tools::damage::set_character(&mut v, "루시안", AttackType::Hack);
+    v.insert("etaLevel".into(), "93".into());
+    v.insert("party.아리아".into(), "1".into());
+    let (key, text) = tw_store::coefficient_storage::save_damage(&v);
+    assert_eq!(key, "tw-coefficient-damage-v1");
+    let load = tw_store::coefficient_storage::load_damage;
+    assert_eq!(load(text.as_deref()), v);
+    let odd = r#"{"etaLevel":"12","monster":"없음","x":"1","combo":true}"#;
+    assert_eq!(load(Some(odd)).len(), 1);
+    assert!(load(Some("[")).is_empty() && load(None).is_empty());
+    assert_eq!(
+        tw_store::coefficient_storage::save_damage(&Default::default()).1,
+        None
+    );
+}

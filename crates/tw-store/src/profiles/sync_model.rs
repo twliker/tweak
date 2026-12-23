@@ -390,6 +390,7 @@ fn label_name(field: &str) -> Option<&'static str> {
         "tw-coefficient-calculator-profiles-v1" => "계수 계산 프리셋",
         "tw-coefficient-calculator-profiles-v1_last" => "선택한 계산 프리셋",
         "tw-coefficient-calculator-settings-v7final" => "계수 계산 입력",
+        "tw-coefficient-damage-v1" => "대미지 계산 설정",
         _ => return None,
     })
 }

@@ -14,16 +14,17 @@ use tw_core::tools::coefficient::{
 };
 use tw_core::tools::hit_grounds::Judge;
 
-use super::{CoefficientView, GuideTab, Modal, SOURCES};
+use super::damage_view::{damage_result, damage_settings};
+use super::{CoefficientView, DamageOutput, GuideTab, InputTab, Modal, Owner, SOURCES};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{FocusAccent as _, FocusLookExt as _};
 use crate::widgets::{Select, TipExt as _, help_tip, icon, input_height, tool_input};
 use crate::window_frame::{framed, window_header};
 
-type Cx<'a> = Context<'a, CoefficientView>;
+pub(super) type Cx<'a> = Context<'a, CoefficientView>;
 
-fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
+pub(super) fn sid(prefix: &str, id: impl std::fmt::Display) -> SharedString {
     SharedString::from(format!("{prefix}-{id}"))
 }
 
@@ -1130,14 +1131,38 @@ fn extra_panel(view: &CoefficientView, row: &'static str, cx: &mut Cx) -> Option
             .border_color(alpha(tw::INDIGO_500, 0.25));
         // 소울링크의 두 칸은 표에 바로 있다
         for f in calc_fields::fields(row).filter(|f| !f.damage && !f.key.starts_with("link")) {
-            body = body.child(extra_field(view, f, cx));
+            body = body.child(extra_field(view, Owner::Gear, f, cx));
+        }
+        if calc_fields::fields(row).any(|f| f.damage) {
+            body = body.child(
+                div()
+                    .w_full()
+                    .text_size(px(12.))
+                    .font_weight(FontWeight::BLACK)
+                    .text_color(rgb(tw::ORANGE_400))
+                    .child("대미지에만 쓰는 값"),
+            );
+        }
+        for f in calc_fields::fields(row).filter(|f| f.damage) {
+            body = body.child(extra_field(view, Owner::Gear, f, cx));
         }
         body
     })
 }
 
-fn extra_field(view: &CoefficientView, f: &'static Field, cx: &mut Cx) -> AnyElement {
+/// 추가 칸 하나 (켜기·숫자·고르기)
+pub(super) fn extra_field(
+    view: &CoefficientView,
+    owner: Owner,
+    f: &'static Field,
+    cx: &mut Cx,
+) -> AnyElement {
     let key = f.key;
+    let prefix = match owner {
+        Owner::Gear => "extra",
+        Owner::Damage => "set",
+    };
+    let (values, inputs) = view.fields_of(owner);
     let label = || {
         div()
             .text_size(px(12.))
@@ -1148,39 +1173,48 @@ fn extra_field(view: &CoefficientView, f: &'static Field, cx: &mut Cx) -> AnyEle
     let line = div().flex().flex_none().items_center().gap(px(6.));
     match f.kind {
         Kind::Toggle => {
-            let on = calc_fields::on(&view.form.extras, key);
-            line.id(sid("extra", key))
+            let on = calc_fields::on(values, key);
+            line.id(sid(prefix, key))
                 .cursor_pointer()
                 .child(check_box(on))
                 .child(label())
                 .key_click()
-                .on_click(
-                    cx.listener(move |this, _, window, cx| this.toggle_extra(key, window, cx)),
-                )
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.set_field(owner, key, if on { "" } else { "1" }, window, cx)
+                }))
                 .test_support()
                 .into_any_element()
         }
         Kind::Number => {
-            let state = view.extra_inputs.iter().find(|(k, _)| *k == key);
+            let state = inputs.iter().find(|(k, _)| *k == key);
+            let wide = ["enhDamage", "m.hp"].contains(&key);
             line.child(label())
-                .children(state.map(|(_, s)| field(s, 64., tw::EMERALD_400)))
+                .children(
+                    state.map(|(_, s)| field(s, if wide { 110. } else { 64. }, tw::EMERALD_400)),
+                )
                 .into_any_element()
         }
         Kind::Choice(list) => {
-            let now = view.form.extras.get(key).map_or("", String::as_str);
-            let mut select = Select::new(sid("extra", key))
+            let now = values.get(key).map_or("", String::as_str);
+            let mut select = Select::new(sid(prefix, key))
                 .color(tw::INDIGO_500)
-                .width(if key == "title" { 210. } else { 130. })
+                .width(match key {
+                    "title" => 210.,
+                    "artifactEffect" => 180.,
+                    _ => 130.,
+                })
                 .height(26.);
             for (value, name) in list {
                 select = select.option(
                     sid(
-                        &format!("extra-{key}"),
+                        &format!("{prefix}-{key}"),
                         if value.is_empty() { "none" } else { value },
                     ),
                     *name,
                     now == *value,
-                    cx.listener(move |this, _, window, cx| this.set_extra(key, value, window, cx)),
+                    cx.listener(move |this, _, window, cx| {
+                        this.set_field(owner, key, value, window, cx)
+                    }),
                 );
             }
             line.child(label()).child(select).into_any_element()
@@ -1189,7 +1223,7 @@ fn extra_field(view: &CoefficientView, f: &'static Field, cx: &mut Cx) -> AnyEle
 }
 
 /// 네모 체크
-fn check_box(on: bool) -> Div {
+pub(super) fn check_box(on: bool) -> Div {
     div()
         .size(px(14.))
         .flex_none()
@@ -1467,15 +1501,8 @@ fn hit_list(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Vec<AnyElement
     items
 }
 
-/// 오른쪽 안내의 탭 단추
-fn guide_tab(
-    view: &CoefficientView,
-    id: &'static str,
-    label: &'static str,
-    tab: GuideTab,
-    cx: &mut Cx,
-) -> impl IntoElement + use<> {
-    let on = view.guide_tab == tab;
+/// 안내와 입력의 탭 단추
+fn tab_button(id: &'static str, label: &'static str, on: bool) -> Stateful<Div> {
     div()
         .id(id)
         .px(px(8.))
@@ -1494,12 +1521,52 @@ fn guide_tab(
             }
         })
         .child(label)
+}
+
+/// 오른쪽 안내의 탭 단추
+fn guide_tab(
+    view: &CoefficientView,
+    id: &'static str,
+    label: &'static str,
+    tab: GuideTab,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    tab_button(id, label, view.guide_tab == tab)
         .key_click()
         .on_click(cx.listener(move |this, _, _, cx| this.set_guide_tab(tab, cx)))
         .test_support()
 }
 
-fn guide(view: &CoefficientView, out: &Output, narrow: bool, cx: &mut Cx) -> Div {
+/// 왼쪽 입력의 탭 줄
+fn input_tabs(view: &CoefficientView, cx: &mut Cx) -> Div {
+    let mut row = div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(2.))
+        .h(px(38.))
+        .px(px(12.));
+    for (id, label, tab) in [
+        ("tab-gear", "장비·스탯", InputTab::Gear),
+        ("tab-damage-settings", "대미지 설정", InputTab::Damage),
+    ] {
+        row = row.child(
+            tab_button(id, label, view.input_tab == tab)
+                .key_click()
+                .on_click(cx.listener(move |this, _, _, cx| this.set_input_tab(tab, cx)))
+                .test_support(),
+        );
+    }
+    row
+}
+
+fn guide(
+    view: &CoefficientView,
+    out: &Output,
+    dmg: &DamageOutput,
+    narrow: bool,
+    cx: &mut Cx,
+) -> Div {
     let mut sources = div()
         .flex()
         .items_center()
@@ -1539,6 +1606,7 @@ fn guide(view: &CoefficientView, out: &Output, narrow: bool, cx: &mut Cx) -> Div
                 d.children(out.guide.iter().enumerate().map(|(i, g)| guide_line(i, g)))
             }
             GuideTab::Hit => d.gap(px(6.)).children(hit_list(view, out, cx)),
+            GuideTab::Damage => d.child(damage_result(view, dmg, cx)),
         });
     // 기존 `.calculator-guide-pane`: 오른쪽 360px. 창 너비 1000px 이하면 표 아래 높이 360px.
     div()
@@ -1580,13 +1648,27 @@ fn guide(view: &CoefficientView, out: &Output, narrow: bool, cx: &mut Cx) -> Div
                             GuideTab::Coefficient,
                             cx,
                         ))
-                        .child(guide_tab(view, "tab-hit", "필요 명중", GuideTab::Hit, cx)),
-                )
-                .when(view.guide_tab == GuideTab::Coefficient, |d| {
-                    d.child(sources)
-                }),
+                        .child(guide_tab(view, "tab-hit", "필요 명중", GuideTab::Hit, cx))
+                        .child(guide_tab(
+                            view,
+                            "tab-damage",
+                            "대미지",
+                            GuideTab::Damage,
+                            cx,
+                        )),
+                ),
         )
         .child(list)
+        .when(view.guide_tab == GuideTab::Coefficient, |d| {
+            d.child(
+                sources
+                    .flex_none()
+                    .h(px(30.))
+                    .px(px(12.))
+                    .border_t_1()
+                    .border_color(alpha(tw::SLATE_800, 0.6)),
+            )
+        })
 }
 
 /// 확인 창 단추 (기존 `#modal-cancel` slate-800 / `#modal-confirm` indigo-600)
@@ -1684,6 +1766,7 @@ fn dialog(view: &CoefficientView, cx: &mut Cx) -> Option<impl IntoElement + use<
 pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> impl IntoElement {
     view.label_rows(window, cx);
     let out = view.output();
+    let dmg = view.damage_output(&out);
     // 기존 `@media (max-width: 1000px)`: 안내를 표 아래로 내리고 창 전체를 세로로 굴린다.
     let narrow = f32::from(window.viewport_size().width) <= 1000.;
     let table = div()
@@ -1698,7 +1781,7 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
                     .overflow_x_scroll()
                     .restrict_scroll_to_axis()
             } else {
-                d.flex_1().min_w_0().h_full().overflow_y_scroll()
+                d.flex_1().min_h_0().w_full().overflow_y_scroll()
             }
         })
         // 세로로 넘칠 때만 보인다 (좁은 창은 옆으로만 넘긴다).
@@ -1706,10 +1789,25 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
         .flex()
         .flex_col()
         .px(px(12.))
-        .pt(px(8.))
-        .child(header_row(view, cx))
-        .child(gear_rows(view, &out, cx))
-        .child(bonus_rows(view, &out, cx));
+        .map(|d| match view.input_tab {
+            InputTab::Gear => d
+                .child(header_row(view, cx))
+                .child(gear_rows(view, &out, cx))
+                .child(bonus_rows(view, &out, cx)),
+            InputTab::Damage => d.child(damage_settings(view, &dmg, cx)),
+        });
+    let left = div()
+        .flex()
+        .flex_col()
+        .map(|d| {
+            if narrow {
+                d.flex_none().w_full()
+            } else {
+                d.flex_1().min_w_0().h_full()
+            }
+        })
+        .child(input_tabs(view, cx))
+        .child(table);
     let main = div()
         .id("coefficient-page")
         .w_full()
@@ -1744,8 +1842,8 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
                     }
                 })
                 .flex()
-                .child(table)
-                .child(guide(view, &out, narrow, cx)),
+                .child(left)
+                .child(guide(view, &out, &dmg, narrow, cx)),
         );
     let dialog = dialog(view, cx);
     let body = div()
