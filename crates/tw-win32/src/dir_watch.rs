@@ -13,11 +13,15 @@ use windows::Win32::Storage::FileSystem::{
     FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING, ReadDirectoryChangesW,
 };
 use windows::Win32::System::IO::{CancelIoEx, GetOverlappedResult, OVERLAPPED};
-use windows::Win32::System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects};
+use windows::Win32::System::Threading::{
+    CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects, WaitForSingleObject,
+};
 use windows::core::HSTRING;
 
 /// 한 번 알린 뒤 쉬는 시간. 그동안 바뀐 것은 Windows가 모아 두었다가 한 번에 알려 준다.
-const SETTLE: Duration = Duration::from_millis(30);
+/// 로그를 읽을 때마다 기록을 디스크에 확정하므로 잦으면 CPU를 쓴다. 1초에 20줄이 쌓일 때 한 코어에서
+/// 30ms면 17~27%, 100ms면 15%, 200ms면 11%였다 (1초마다 읽던 때는 8%).
+const SETTLE: Duration = Duration::from_millis(200);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DirChange {
@@ -88,7 +92,9 @@ impl DirWatch {
                             if names.is_empty() || names.iter().any(|n| accept(n)) {
                                 notify(DirChange::Changed);
                             }
-                            std::thread::sleep(SETTLE);
+                            if stopped_within(&stopping, SETTLE) {
+                                break;
+                            }
                         }
                         Err(()) => {
                             notify(DirChange::Lost);
@@ -115,6 +121,12 @@ impl Drop for DirWatch {
             let _ = thread.join();
         }
     }
+}
+
+/// 이만큼 쉰다. 그동안 멈추라고 하면 바로 참.
+fn stopped_within(stop: &Owned, time: Duration) -> bool {
+    // SAFETY: 살아 있는 이벤트를 기다린다.
+    unsafe { WaitForSingleObject(stop.0, time.as_millis() as u32) == WAIT_OBJECT_0 }
 }
 
 /// 다음 바뀜을 기다린다. 멈추라고 하면 `None`, 폴더를 볼 수 없으면 `Err`.
@@ -219,8 +231,12 @@ mod tests {
             std::thread::sleep(SETTLE * 3);
             while rx.try_recv().is_ok() {}
         }
-        // 버리면 스레드가 끝나 보내는 쪽도 사라진다
+        // 버리면 스레드가 끝나 보내는 쪽도 사라진다. 쉬는 중이어도 기다리지 않는다
+        add("log_1.html");
+        assert_eq!(rx.recv_timeout(wait), Ok(DirChange::Changed));
+        let start = std::time::Instant::now();
         drop(watch);
+        assert!(start.elapsed() < SETTLE / 2);
         assert_eq!(
             rx.recv_timeout(wait),
             Err(mpsc::RecvTimeoutError::Disconnected)
