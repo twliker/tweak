@@ -308,6 +308,7 @@ pub fn menu_target(action: MenuAction) -> Target {
         MenuAction::ToggleEquipmentDic => Target::Feature(features::equipment_dic::ID),
         MenuAction::ToggleBuffs => Target::Feature(features::buff_book::ID),
         MenuAction::ToggleEquipmentSimulator => Target::Feature(features::equipment_sim::ID),
+        MenuAction::ToggleEtaCalculator => Target::Feature(features::eta_calc::ID),
         MenuAction::ToggleUniformColor => {
             Target::Feature(FeatureId(tw_core::tools::web_tool::UNIFORM_COLOR.id))
         }
@@ -595,6 +596,7 @@ mod tests {
                 "hunting-exp-calculator-btn",
                 "relic-calculator-btn",
                 "equipment-simulator-btn",
+                "eta-calculator-btn",
                 "siena-aura-btn",
                 "uniform-color-btn",
                 "sword-enhance-btn",

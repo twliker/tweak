@@ -7,6 +7,7 @@ pub mod coefficient;
 pub mod damage;
 pub mod equipment_dic;
 pub mod equipment_sim;
+pub mod eta_calc;
 pub mod eta_ranking;
 pub mod evolution;
 pub mod hit_grounds;

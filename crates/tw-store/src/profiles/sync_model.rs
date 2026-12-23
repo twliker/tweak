@@ -392,6 +392,7 @@ fn label_name(field: &str) -> Option<&'static str> {
         "tw-coefficient-calculator-settings-v7final" => "계수 계산 입력",
         "tw-coefficient-damage-v1" => "대미지 계산 설정",
         "tw-weekly-seed-v1" => "주간 시드 난이도",
+        "tw-eta-calculator-v1" => "에타 계산기 입력",
         _ => return None,
     })
 }

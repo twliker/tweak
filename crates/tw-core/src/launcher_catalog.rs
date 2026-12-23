@@ -39,6 +39,7 @@ pub enum MenuAction {
     ToggleHuntingExpCalculator,
     ToggleRelicCalculator,
     ToggleEquipmentSimulator,
+    ToggleEtaCalculator,
     ToggleLuminaCorridor,
     ToggleSienaAura,
     ToggleUniformColor,
@@ -67,7 +68,7 @@ pub enum MenuAction {
 }
 
 impl MenuAction {
-    pub const ALL: [MenuAction; 41] = [
+    pub const ALL: [MenuAction; 42] = [
         MenuAction::OpenGallery,
         MenuAction::ToggleTrade,
         MenuAction::ToggleShoutHistory,
@@ -85,6 +86,7 @@ impl MenuAction {
         MenuAction::ToggleHuntingExpCalculator,
         MenuAction::ToggleRelicCalculator,
         MenuAction::ToggleEquipmentSimulator,
+        MenuAction::ToggleEtaCalculator,
         MenuAction::ToggleLuminaCorridor,
         MenuAction::ToggleSienaAura,
         MenuAction::ToggleUniformColor,
@@ -131,6 +133,7 @@ impl MenuAction {
             MenuAction::ToggleHuntingExpCalculator => "toggleHuntingExpCalculator",
             MenuAction::ToggleRelicCalculator => "toggleRelicCalculator",
             MenuAction::ToggleEquipmentSimulator => "toggleEquipmentSimulator",
+            MenuAction::ToggleEtaCalculator => "toggleEtaCalculator",
             MenuAction::ToggleLuminaCorridor => "toggleLuminaCorridor",
             MenuAction::ToggleSienaAura => "toggleSienaAura",
             MenuAction::ToggleUniformColor => "toggleUniformColor",
@@ -258,14 +261,14 @@ pub const CATEGORIES: [Category; 8] = [
 ];
 
 /// 기존 앱에 없는 TWeak 메뉴 (기존 앱 대조 시험에서 뺀다)
-pub const TWEAK_ONLY_MENUS: [&str; 1] = ["dungeon-records-btn"];
+pub const TWEAK_ONLY_MENUS: [&str; 2] = ["eta-calculator-btn", "dungeon-records-btn"];
 
 /// 기존 앱에 있던 메뉴만 (차례 그대로)
 pub fn original_menus() -> impl Iterator<Item = &'static Menu> {
     MENUS.iter().filter(|m| !TWEAK_ONLY_MENUS.contains(&m.id))
 }
 
-pub const MENUS: [Menu; 41] = [
+pub const MENUS: [Menu; 42] = [
     Menu {
         id: "gallery-btn",
         label: "갤러리 모니터",
@@ -466,6 +469,19 @@ pub const MENUS: [Menu; 41] = [
         color: "amber-400",
         category: Some("calculators"),
         action: MenuAction::ToggleEquipmentSimulator,
+        image: None,
+        one_depth: false,
+        system: false,
+    },
+    // TWeak 추가: 에타 목표 레벨까지 드는 재료와 날
+    Menu {
+        id: "eta-calculator-btn",
+        label: "에타 계산기",
+        icon: "gem",
+        tooltip: "에타 목표 레벨까지 필요한 재료와 날 계산",
+        color: "violet-400",
+        category: Some("calculators"),
+        action: MenuAction::ToggleEtaCalculator,
         image: None,
         one_depth: false,
         system: false,

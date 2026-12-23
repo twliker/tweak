@@ -25,6 +25,7 @@ pub mod dungeon_records;
 pub mod effect_overlay;
 pub mod equipment_dic;
 pub mod equipment_sim;
+pub mod eta_calc;
 pub mod eta_ranking;
 pub mod evolution;
 pub mod field_alert;
@@ -138,6 +139,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(word_alarm::WordAlarm);
     registry.register(discord_alarm::DiscordAlarm);
     registry.register(dungeon_records::DungeonRecords);
+    registry.register(eta_calc::EtaCalculator);
     registry.register(gallery::Gallery);
     registry.register(trade::Trade);
     registry.register(scam_detector::ScamDetector);
