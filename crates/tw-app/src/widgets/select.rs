@@ -17,8 +17,19 @@ type Pick = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 struct SelectItem {
     id: ElementId,
     label: SharedString,
+    picture: Option<Picture>,
     on: bool,
     pick: Pick,
+}
+
+/// 선택지 앞의 그림: `assets/img` 안 경로, 너비, 높이
+#[derive(Clone)]
+struct Picture(SharedString, f32, f32);
+
+impl Picture {
+    fn draw(&self) -> Option<Img> {
+        crate::features::pictures::picture(&self.0, self.1, self.2)
+    }
 }
 
 #[derive(IntoElement)]
@@ -83,9 +94,18 @@ impl Select {
         self.items.push(SelectItem {
             id: id.into(),
             label: label.into(),
+            picture: None,
             on,
             pick: Rc::new(pick),
         });
+        self
+    }
+
+    /// 방금 넣은 선택지 앞에 그림을 붙인다 (`assets/img` 안 경로)
+    pub fn picture(mut self, rel: impl Into<SharedString>, width: f32, height: f32) -> Self {
+        if let Some(item) = self.items.last_mut() {
+            item.picture = Some(Picture(rel.into(), width, height));
+        }
         self
     }
 
@@ -208,6 +228,9 @@ impl RenderOnce for Select {
         let label = chosen
             .map(|i| self.items[i].label.clone())
             .unwrap_or(self.placeholder);
+        let mark = chosen
+            .and_then(|i| self.items[i].picture.as_ref())
+            .and_then(Picture::draw);
         let (open, cursor, bounds) = {
             let s = state.read(cx);
             (s.open && !self.disabled, s.cursor, s.bounds)
@@ -264,6 +287,10 @@ impl RenderOnce for Select {
                             });
                             pick(e, window, cx);
                         })
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .children(item.picture.as_ref().and_then(Picture::draw))
                         .child(item.label.clone())
                         .test_support()
                 }))
@@ -416,7 +443,8 @@ impl RenderOnce for Select {
                 .absolute()
                 .inset_0(),
             )
-            .child(div().min_w_0().truncate().child(label))
+            .children(mark)
+            .child(div().flex_1().min_w_0().truncate().child(label))
             .child(icon("chevron-down", 12., tw::SLATE_400))
             .children(popup)
             .test_support()

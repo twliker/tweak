@@ -12,11 +12,13 @@ use tw_core::tools::calc_fields::{self, Field, Kind};
 use tw_core::tools::coefficient::{
     self as core, AttackType, CORES, GuideLine, Output, PARTS, STAT_LABELS, Status,
 };
+use tw_core::tools::damage;
 use tw_core::tools::hit_grounds::Judge;
 
 use super::damage_view::{damage_result, damage_settings};
 use super::{CoefficientView, DamageOutput, GuideTab, InputTab, Modal, Owner, SOURCES};
 use crate::assets::asset_file;
+use crate::features::pictures;
 use crate::theme::{alpha, tw};
 use crate::widgets::{FocusAccent as _, FocusLookExt as _};
 use crate::widgets::{Select, TipExt as _, help_tip, icon, input_height, tool_input};
@@ -406,17 +408,19 @@ fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
     let mut cores = Select::new("core")
         .color(tw::INDIGO_500)
         .text(tw::PINK_400)
-        .width(104.)
+        .width(118.)
         .height(26.);
     for (id, label) in CORES {
         let active =
             view.form.main_core == id || (view.form.main_core.is_empty() && id == "eclipse");
-        cores = cores.option(
-            sid("core", id),
-            label,
-            active,
-            cx.listener(move |this, _, _, cx| this.set_core(id, cx)),
-        );
+        cores = cores
+            .option(
+                sid("core", id),
+                label,
+                active,
+                cx.listener(move |this, _, _, cx| this.set_core(id, cx)),
+            )
+            .picture(pictures::core(id), 14., 14.);
     }
     let big = |id: &'static str, text: String, color: u32| {
         div()
@@ -937,6 +941,10 @@ fn bonus_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
             .child(
                 name_cell()
                     .italic()
+                    .gap(px(6.))
+                    .children(
+                        pictures::calc_row(id).and_then(|rel| pictures::picture(rel, 20., 20.)),
+                    )
                     .when(label == "아바타", |d| {
                         // 기존 `td.text-xs text-slate-700 italic pl-1`
                         d.pl(px(4.))
@@ -1012,6 +1020,11 @@ fn bonus_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(5.))
+                .children(pictures::picture(
+                    &pictures::core(&key[4..].to_lowercase()),
+                    16.,
+                    16.,
+                ))
                 // 기존 `text-[9px] font-black text-slate-600`(최소 12px 규칙으로 12px)
                 .child(
                     caption(label)
@@ -1170,6 +1183,12 @@ pub(super) fn extra_field(
             .text_color(rgb(tw::SLATE_400))
             .child(f.label)
     };
+    let mark = || {
+        let rel = pictures::calc_field(key)
+            .map(str::to_string)
+            .or_else(|| damage::party_icon(key).map(pictures::skill))?;
+        pictures::picture(&rel, 18., 18.)
+    };
     let line = div().flex().flex_none().items_center().gap(px(6.));
     match f.kind {
         Kind::Toggle => {
@@ -1177,6 +1196,7 @@ pub(super) fn extra_field(
             line.id(sid(prefix, key))
                 .cursor_pointer()
                 .child(check_box(on))
+                .children(mark())
                 .child(label())
                 .key_click()
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -1188,7 +1208,8 @@ pub(super) fn extra_field(
         Kind::Number => {
             let state = inputs.iter().find(|(k, _)| *k == key);
             let wide = ["enhDamage", "m.hp"].contains(&key);
-            line.child(label())
+            line.children(mark())
+                .child(label())
                 .children(
                     state.map(|(_, s)| field(s, if wide { 110. } else { 64. }, tw::EMERALD_400)),
                 )
@@ -1217,7 +1238,10 @@ pub(super) fn extra_field(
                     }),
                 );
             }
-            line.child(label()).child(select).into_any_element()
+            line.children(mark())
+                .child(label())
+                .child(select)
+                .into_any_element()
         }
     }
 }
@@ -1464,6 +1488,10 @@ fn hit_list(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Vec<AnyElement
                 .border_color(alpha(tw::SLATE_800, 0.4))
                 .text_size(px(12.))
                 .font_weight(FontWeight::BOLD)
+                // 그림이 없는 콘텐츠도 이름이 같은 자리에서 시작한다
+                .child(div().w(px(50.)).h(px(26.)).flex_none().children(
+                    pictures::content(&g.name).and_then(|rel| pictures::picture(&rel, 50., 26.)),
+                ))
                 .child(
                     div()
                         .flex_1()

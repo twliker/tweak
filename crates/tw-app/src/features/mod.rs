@@ -50,6 +50,7 @@ pub mod mechanic_alert;
 pub mod monitor_prefs;
 pub mod nickname_notes;
 pub mod notification_edit;
+pub mod pictures;
 pub mod pinned_note;
 pub mod profile_badge;
 pub mod profiles;

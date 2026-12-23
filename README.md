@@ -84,7 +84,7 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -StoreOnly
 
 소스 코드는 [MIT 라이선스](LICENSE)입니다.
 
-`assets`, `site`, `docs`와 시험 자료에 있는 테일즈위버의 이미지·이름·소리, 그 밖에 다른 사람이 만든 이미지·소리는 MIT 라이선스에 포함되지 않으며 각 권리자에게 권리가 있습니다. 테일즈위버의 저작권은 ㈜넥슨코리아에 있습니다. 장비 그림 일부는 [TalesDB](https://talesdb.xyz)가 정리한 자료를 썼습니다. 앱에 들어간 오픈소스는 [라이선스 고지](assets/docs/open-source-licenses.txt)에 있습니다.
+`assets`, `site`, `docs`와 시험 자료에 있는 테일즈위버의 이미지·이름·소리, 그 밖에 다른 사람이 만든 이미지·소리는 MIT 라이선스에 포함되지 않으며 각 권리자에게 권리가 있습니다. 테일즈위버의 저작권은 ㈜넥슨코리아에 있습니다. 장비, 캐릭터, 스킬, 버프, 코어, 재료, 콘텐츠 그림 일부는 [TalesDB](https://talesdb.xyz)가 정리한 자료를 썼습니다. 앱에 들어간 오픈소스는 [라이선스 고지](assets/docs/open-source-licenses.txt)에 있습니다.
 
 ## 책임 안내
 

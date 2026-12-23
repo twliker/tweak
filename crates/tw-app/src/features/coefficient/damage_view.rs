@@ -7,6 +7,7 @@ use tw_core::tools::{js_number_string, locale};
 
 use super::view::{Cx, check_box, extra_field, sid};
 use super::{CoefficientView, DamageOutput, InputTab, Owner};
+use crate::features::pictures;
 use crate::theme::{alpha, tw};
 use crate::widgets::{KeyClick as _, Select, icon};
 
@@ -107,8 +108,8 @@ fn character_select(view: &CoefficientView, cx: &mut Cx) -> Select {
     let now = view.settings.get("character").map_or("", String::as_str);
     let mut select = Select::new("character")
         .color(tw::INDIGO_500)
-        .width(130.)
-        .height(26.)
+        .width(140.)
+        .height(28.)
         .option(
             "character-none",
             "선택",
@@ -116,12 +117,14 @@ fn character_select(view: &CoefficientView, cx: &mut Cx) -> Select {
             cx.listener(|this, _, window, cx| this.set_character("", window, cx)),
         );
     for c in &damage::data().characters {
-        select = select.option(
-            sid("character", &c.name),
-            c.name.clone(),
-            now == c.name,
-            cx.listener(move |this, _, window, cx| this.set_character(&c.name, window, cx)),
-        );
+        select = select
+            .option(
+                sid("character", &c.name),
+                c.name.clone(),
+                now == c.name,
+                cx.listener(move |this, _, window, cx| this.set_character(&c.name, window, cx)),
+            )
+            .picture(pictures::character(&c.name), 24., 22.);
     }
     select
 }
@@ -131,8 +134,8 @@ fn skill_select(view: &CoefficientView, cx: &mut Cx) -> Select {
     let now = view.settings.get("skill").map_or("", String::as_str);
     let mut select = Select::new("skill")
         .color(tw::INDIGO_500)
-        .width(190.)
-        .height(26.)
+        .width(200.)
+        .height(28.)
         .option(
             "skill-none",
             "직접 입력",
@@ -147,12 +150,14 @@ fn skill_select(view: &CoefficientView, cx: &mut Cx) -> Select {
         .flat_map(|c| &c.skills)
         .filter(|s| s.attack == view.form.attack);
     for s in skills {
-        select = select.option(
-            sid("skill", &s.name),
-            s.name.clone(),
-            now == s.name,
-            cx.listener(move |this, _, window, cx| this.set_skill(&s.name, window, cx)),
-        );
+        select = select
+            .option(
+                sid("skill", &s.name),
+                s.name.clone(),
+                now == s.name,
+                cx.listener(move |this, _, window, cx| this.set_skill(&s.name, window, cx)),
+            )
+            .picture(pictures::skill(&s.icon), 20., 20.);
     }
     select
 }
@@ -202,6 +207,11 @@ pub(super) fn damage_settings(view: &CoefficientView, dmg: &DamageOutput, cx: &m
                             .gap(px(6.))
                             .cursor_pointer()
                             .child(check_box(on))
+                            .children(
+                                (!b.icon.is_empty())
+                                    .then(|| pictures::picture(&pictures::skill(&b.icon), 20., 20.))
+                                    .flatten(),
+                            )
                             .child(label(text))
                             .key_click()
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -345,6 +355,11 @@ fn monster_select(view: &CoefficientView, cx: &mut Cx) -> Select {
             now == m.id,
             cx.listener(move |this, _, _, cx| this.set_setting("monster", &m.id, cx)),
         );
+        select = match pictures::content(&m.label()) {
+            Some(rel) => select.picture(rel, 40., 20.),
+            None if m.core != "none" => select.picture(pictures::core(&m.core), 40., 14.),
+            None => select,
+        };
     }
     select.option(
         "monster-custom",

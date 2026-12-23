@@ -60,6 +60,8 @@ pub struct Skill {
     pub power: f64,
     pub crit: f64,
     pub hits: f64,
+    /// 그림 파일 이름
+    pub icon: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -98,6 +100,8 @@ pub struct CharacterBuff {
     pub off: Effect,
     /// 같은 묶음끼리는 하나만 켠다
     pub exclusive: String,
+    /// 그림 파일 이름. 없으면 빈 글
+    pub icon: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -172,6 +176,7 @@ pub fn data() -> &'static Data {
                                 power: num(s, "power"),
                                 crit: num(s, "crit"),
                                 hits: num(s, "hits"),
+                                icon: text(s, "icon"),
                             })
                         })
                         .collect(),
@@ -188,6 +193,7 @@ pub fn data() -> &'static Data {
                             on: effect(&b["on"]),
                             off: effect(&b["off"]),
                             exclusive: text(b, "exclusive"),
+                            icon: text(b, "icon"),
                         })
                         .collect(),
                 }
@@ -300,6 +306,17 @@ pub const FIELDS: &[Field] = &[
     Field { row: "monster", key: "m.hp", label: "HP", kind: Kind::Number, damage: true },
     Field { row: "monster", key: "m.core", label: "붙는 코어", kind: Kind::Choice(CUSTOM_CORE), damage: true },
 ];
+
+/// 파티 버프 칸(`party.<이름>`)의 스킬 그림. 그 스킬을 쓰는 캐릭터의 버프에서 찾는다.
+pub fn party_icon(key: &str) -> Option<&'static str> {
+    let name = key.strip_prefix("party.")?;
+    data()
+        .characters
+        .iter()
+        .flat_map(|c| &c.buffs)
+        .find(|b| b.name == name)
+        .map(|b| b.icon.as_str())
+}
 
 /// 파티 버프 (이름, 공격 피해량, 받는 피해 증가, 능력치 감소)
 const PARTY: [(&str, f64, f64, f64); 7] = [

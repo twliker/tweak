@@ -25,7 +25,7 @@
     "durationMs": 1800000,
     "group": "potato",
     "removeOnExit": true,
-    "image": "",
+    "image": "assets/img/buffs/exp_potato_aged.png",
     "chatTriggers": [],
     "description": "이벤트 지급. 자신만 사용 가능. 경험의 심장/군고구마와 중복 불가.",
     "effects": {
@@ -832,7 +832,7 @@
     "durationMs": 0,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/exp_rune_crystal.png",
     "chatTriggers": [],
     "description": "룬 크리스탈로 얻는 경험치 버프.",
     "effects": {
@@ -848,7 +848,7 @@
     "durationMs": 3600000,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/exp_stray_cat.png",
     "chatTriggers": [],
     "description": "네냐플 길고양이1 대화. 하루 1회.",
     "effects": {
@@ -864,7 +864,7 @@
     "durationMs": 0,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/exp_pet_hatch.png",
     "chatTriggers": [],
     "description": "펫 알을 부화하면 30일 동안 적용.",
     "effects": {
@@ -880,7 +880,7 @@
     "durationMs": 0,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/exp_advice_flower.png",
     "chatTriggers": [],
     "description": "캐시 상품.",
     "effects": {
@@ -912,7 +912,7 @@
     "durationMs": 1800000,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/rare_izabel_luck.png",
     "chatTriggers": [],
     "description": "확률형 아이템 획득.",
     "effects": {
@@ -928,7 +928,7 @@
     "durationMs": 0,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/rare_clover.png",
     "chatTriggers": [],
     "description": "레어 확률이 오르는 아이템.",
     "effects": {
@@ -944,7 +944,7 @@
     "durationMs": 0,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/rare_pet_treasure.png",
     "chatTriggers": [],
     "description": "펫 스킬로 적용.",
     "effects": {
@@ -960,7 +960,7 @@
     "durationMs": 0,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/rare_rune_legacy.png",
     "chatTriggers": [],
     "description": "룬 스킬로 적용.",
     "effects": {
@@ -992,7 +992,7 @@
     "durationMs": 3600000,
     "group": "rare_stamp",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/rare_stamp.png",
     "chatTriggers": [],
     "description": "도전 과제 완료 도장으로 교환. 참 잘했어요(레어)와 중복 불가.",
     "effects": {
@@ -1008,7 +1008,7 @@
     "durationMs": 7200000,
     "group": "rare_stamp",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/rare_goodjob_100.png",
     "chatTriggers": [],
     "description": "일일/주간 과제 보상. 레어 도장끼리 중복 불가.",
     "effects": {
@@ -1024,7 +1024,7 @@
     "durationMs": 3600000,
     "group": "rare_stamp",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/rare_goodjob_150.png",
     "chatTriggers": [],
     "description": "일일/주간 과제 보상. 레어 도장끼리 중복 불가.",
     "effects": {
@@ -1040,7 +1040,7 @@
     "durationMs": 1800000,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/dmg_izabel_battle.png",
     "chatTriggers": [],
     "description": "받는 피해 감소는 합산하지 않음.",
     "effects": {
@@ -1057,7 +1057,7 @@
     "durationMs": 0,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/dmg_ham.png",
     "chatTriggers": [],
     "description": "공격 피해량이 오르는 음식.",
     "effects": {
@@ -1074,7 +1074,7 @@
     "durationMs": 0,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/dmg_rune_counter.png",
     "chatTriggers": [],
     "description": "룬 스킬로 적용.",
     "effects": {
@@ -1091,7 +1091,7 @@
     "durationMs": 3600000,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/dmg_exploration.png",
     "chatTriggers": [],
     "description": "탐험 포인트로 얻는 버프.",
     "effects": {
@@ -1108,7 +1108,7 @@
     "durationMs": 0,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/util_attendance.png",
     "chatTriggers": [],
     "description": "받는 피해 감소는 합산하지 않음.",
     "effects": {
@@ -1126,7 +1126,7 @@
     "durationMs": 0,
     "group": "none",
     "removeOnExit": false,
-    "image": "",
+    "image": "assets/img/buffs/util_tw_power.png",
     "chatTriggers": [],
     "description": "능력치도 오르지만 수치를 확인하지 못해 합산하지 않음.",
     "effects": {
