@@ -8,12 +8,14 @@
 //! - 저장소·엔진은 앱이 끝날 때까지 산다(`'static`). 화면은 [`RecordingModel`]만 구독하고, 동작은 [`with_engine`]으로 한다.
 //! - 버프 경고는 프로필의 버프 알림 설정에 따라 화면 알림·알람 이력·소리로 낸다([`crate::buff_board`]).
 //! - 저장하는 시각은 인터넷 시각으로 보정한다([`crate::internet_time`]). 확인하지 못했으면 PC 시계다.
-//! - 이 단계에서 아직 하지 않는 것: 폴더 이벤트 감시(1초 주기 확인으로 대신), 버프 밖의 소리·데스크톱 알림.
+//! - 채팅 로그 폴더를 지켜보다가 로그 파일이 바뀌면 바로 읽는다([`LogWatch`], 기존 `watchLogDirectory`). 1초 확인은 놓친 알림을 메운다.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use gpui_kit::*;
@@ -361,6 +363,58 @@ fn hud_settings(values: &serde_json::Map<String, Value>) -> HudSettings {
     }
 }
 
+/// 채팅 로그 폴더 감시 (기존 `watchLogDirectory`). 감시 스레드는 표시만 남기고 감시 루프를 깨운다.
+#[derive(Default)]
+struct LogWatch {
+    watch: RefCell<Option<tw_win32::DirWatch>>,
+    signal: Arc<LogSignal>,
+}
+
+#[derive(Default)]
+struct LogSignal {
+    changed: AtomicBool,
+    lost: AtomicBool,
+}
+
+/// `TWChatLog_2026_12_24.html`
+fn is_chat_log_name(name: &str) -> bool {
+    let name = name.to_lowercase();
+    let Some(date) = name
+        .strip_prefix("twchatlog_")
+        .and_then(|n| n.strip_suffix(".html"))
+    else {
+        return false;
+    };
+    date.len() == 10
+        && date.bytes().enumerate().all(|(i, b)| {
+            if i == 4 || i == 7 {
+                b == b'_'
+            } else {
+                b.is_ascii_digit()
+            }
+        })
+}
+
+impl LogWatch {
+    fn set(&self, dir: Option<&Path>) -> bool {
+        self.watch.take();
+        self.signal.changed.store(false, Ordering::Relaxed);
+        self.signal.lost.store(false, Ordering::Relaxed);
+        let Some(dir) = dir else { return false };
+        let signal = self.signal.clone();
+        let watch = tw_win32::DirWatch::start(dir, is_chat_log_name, move |change| {
+            match change {
+                tw_win32::DirChange::Changed => signal.changed.store(true, Ordering::Relaxed),
+                tw_win32::DirChange::Lost => signal.lost.store(true, Ordering::Relaxed),
+            }
+            crate::platform::wake();
+        });
+        let started = watch.is_some();
+        self.watch.replace(watch);
+        started
+    }
+}
+
 /// 채팅 로그 폴더·게임 프로세스 확인.
 struct Host {
     /// 지금 읽는 채팅 로그 폴더 ([`apply_chat_log_dir`]가 바꾼다)
@@ -370,8 +424,12 @@ struct Host {
     started: Instant,
     game_pid: Rc<Cell<Option<u32>>>,
     last_event: Rc<UiQueue>,
+    log_watch: Rc<LogWatch>,
 }
 impl ChatLogHost for Host {
+    fn watch_directory(&self, directory: Option<&Path>) -> bool {
+        self.log_watch.set(directory)
+    }
     fn chat_log_dir(&self) -> Option<PathBuf> {
         self.dir.borrow().clone()
     }
@@ -459,6 +517,8 @@ pub struct Engine {
     pub rec: ProfileRecording<'static>,
     checklist: Rc<ChecklistSession<'static>>,
     pub live: Rc<LiveChat<'static>>,
+    /// 로그 폴더 감시가 남긴 표시 ([`LogWatch`])
+    log_signal: Arc<LogSignal>,
     pub hud: Rc<Hud>,
     pub store: &'static ProfileStore<'static>,
     pub(crate) db: &'static DiaryDb,
@@ -768,6 +828,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
     );
     let game_pid: Rc<Cell<Option<u32>>> = Rc::default();
     let log_dir = Rc::new(RefCell::new(chat_log_dir(data_dir)));
+    let log_watch = Rc::new(LogWatch::default());
     let live = LiveChat::new(
         store,
         consumers,
@@ -778,6 +839,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
             started: Instant::now(),
             game_pid: game_pid.clone(),
             last_event: ui.clone(),
+            log_watch: log_watch.clone(),
         }),
         Rc::new(tw_win32::Win32FileIdentity),
         local,
@@ -786,6 +848,7 @@ fn build(data_dir: &Path) -> Result<Engine, String> {
     rec.set_input(Some(live.clone()));
     let mut engine = Engine {
         log_dir: (data_dir.to_path_buf(), log_dir),
+        log_signal: log_watch.signal.clone(),
         rec,
         checklist: checklist_for_summary,
         live,
@@ -1135,6 +1198,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let (state, pid) = game_state(cx);
     let open_selection;
     let hud_events;
+    let mut wake_after = None;
     let mut warnings = Vec::new();
     let mut sounds: Vec<String> = Vec::new();
     let mut ten_regions: Vec<String> = Vec::new();
@@ -1154,9 +1218,28 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         let Some(engine) = guard.as_mut() else {
             return false;
         };
-        let Engine { rec, live, .. } = engine;
+        let Engine {
+            rec,
+            live,
+            log_signal,
+            timers_seen,
+            ..
+        } = engine;
         if live.manager.borrow().continuation_pending() {
             live.with_env(&mut rec.service, |m, env, ids| m.on_continuation(env, ids));
+        }
+        if log_signal.lost.swap(false, Ordering::Relaxed) {
+            live.manager.borrow_mut().on_directory_error();
+        }
+        if log_signal.changed.swap(false, Ordering::Relaxed) {
+            let _t = crate::perf::span("rec.on_directory_event");
+            live.with_env(&mut rec.service, |m, env, ids| {
+                if let Err(e) = m.on_directory_event(env, ids) {
+                    errors.push(format!("채팅 로그: {e}"));
+                }
+            });
+            // 새 줄이 오면 이어질 줄 기다리기를 처음부터 다시 센다 (기존 타이머도 줄마다 다시 건다).
+            timers_seen.remove("normalizer");
         }
         if poll {
             engine.game_pid.set(pid);
@@ -1191,9 +1274,6 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                 let s = crate::perf::span("rec.on_poll");
                 push(m.on_poll(env, ids));
                 drop(s);
-                if due(timers_seen, "normalizer", timers.normalizer) {
-                    m.pipe.on_normalizer_timer(env);
-                }
                 if due(timers_seen, "persist", timers.persist_retry) {
                     m.pipe.on_retry_timer(env);
                 }
@@ -1255,6 +1335,26 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
                 }
             }
         }
+        let Engine {
+            rec,
+            live,
+            timers_seen,
+            ..
+        } = engine;
+        // 이어질 줄을 기다리던 마지막 줄: 1초 확인을 기다리지 않고 제때 처리한다.
+        let normalizer = live.manager.borrow().timers().normalizer;
+        let waiting = timers_seen.contains_key("normalizer");
+        if due(timers_seen, "normalizer", normalizer) {
+            live.with_env(&mut rec.service, |m, env, _| {
+                m.pipe.on_normalizer_timer(env)
+            });
+        } else if !waiting {
+            wake_after = normalizer;
+        }
+        // 나눠 읽어 남은 줄은 1초를 기다리지 않고 다음 차례에 이어 읽는다.
+        if live.manager.borrow().continuation_pending() {
+            crate::platform::wake();
+        }
         open_selection = engine.ui.open_selection.replace(false);
         hud_events = std::mem::take(&mut *engine.ui.hud.borrow_mut());
         mechanic.append(&mut engine.ui.alerts.borrow_mut());
@@ -1311,6 +1411,16 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         let signalled = engine.ui.changed.replace(false) || !hud_events.is_empty();
         (poll || signalled, signalled)
     };
+    if let Some(ms) = wake_after {
+        cx.spawn(async move |cx| {
+            // 때가 되기 전에 깨지 않게 조금 더 둔다.
+            cx.background_executor()
+                .timer(Duration::from_millis(ms + 5))
+                .await;
+            crate::platform::wake();
+        })
+        .detach();
+    }
     let buff_sound = sound_choice(
         &device,
         "buffTimerSound",
@@ -2245,5 +2355,26 @@ mod idle_refresh_tests {
         cx.run_until_parked();
         assert!(notified.get() > 0);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod log_watch_tests {
+    use super::is_chat_log_name;
+
+    #[test]
+    fn only_daily_chat_logs_are_watched() {
+        for name in ["TWChatLog_2026_12_24.html", "twchatlog_2026_01_02.HTML"] {
+            assert!(is_chat_log_name(name), "{name}");
+        }
+        for name in [
+            "TWChatLog_2026_12_24.html.bak",
+            "TWChatLog_2026-12-24.html",
+            "TWChatLog_2026_12_4.html",
+            "MsgerLog_2026_12_24.html",
+            "",
+        ] {
+            assert!(!is_chat_log_name(name), "{name}");
+        }
     }
 }

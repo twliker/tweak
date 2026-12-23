@@ -9,6 +9,8 @@ mod console;
 #[cfg(windows)]
 mod cursor;
 #[cfg(windows)]
+mod dir_watch;
+#[cfg(windows)]
 mod dpapi;
 #[cfg(windows)]
 mod events;
@@ -54,6 +56,8 @@ pub use child::{HiddenChild, run_hidden, spawn_hidden};
 pub use console::swap_stderr;
 #[cfg(windows)]
 pub use cursor::use_cursor_images;
+#[cfg(windows)]
+pub use dir_watch::{DirChange, DirWatch};
 #[cfg(windows)]
 pub use dpapi::{protect, unprotect};
 #[cfg(windows)]
