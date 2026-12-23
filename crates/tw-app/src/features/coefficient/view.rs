@@ -1326,17 +1326,25 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
             .font_weight(FontWeight::BOLD)
             .text_color(rgb(tw::SLATE_500))
             .child(
-                div().flex().child("계수: ").child(
-                    div()
-                        .text_color(rgb(tw::SLATE_300))
-                        .child(g.current.clone()),
-                ),
-            )
-            .child(
                 div()
+                    .flex()
+                    .child("계수: ")
+                    .child(
+                        div()
+                            .text_color(rgb(tw::SLATE_300))
+                            .child(g.current.clone()),
+                    )
+                    .children(g.pierce.as_ref().map(|p| format!(" / 최소 {}", p.need))),
+            )
+            .child(match g.pierce.as_ref().map(|p| &p.short) {
+                Some(None) => div().text_color(rgb(tw::EMERALD_400)).child("방어 넘음"),
+                Some(Some(short)) => div()
+                    .text_color(rgb(tw::RED_400))
+                    .child(format!("{short} 부족")),
+                None => div()
                     .text_color(alpha(tw::SLATE_500, 0.8))
                     .child("목표 정보 없음"),
-            ),
+            }),
     };
     let text = div()
         .flex_1()
