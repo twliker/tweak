@@ -144,24 +144,35 @@ impl Select {
 }
 
 /// 지금 펼쳐진 고르기 칸과 그 창. 창이 Esc를 먼저 받으므로 [`close_select`]로 알려 준다.
-struct OpenSelect(WindowId, WeakEntity<SelectState>);
+struct OpenSelect(WindowId, Rc<dyn Fn(&mut App) -> bool>);
 impl Global for OpenSelect {}
+
+/// 펼친 목록을 적어 둔다. `close`는 접고, 펼쳐져 있었으면 `true`를 돌려준다.
+pub(super) fn set_open(window: &Window, cx: &mut App, close: impl Fn(&mut App) -> bool + 'static) {
+    let id = window.window_handle().window_id();
+    cx.set_global(OpenSelect(id, Rc::new(close)));
+}
+
+fn remember(state: &Entity<SelectState>, window: &Window, cx: &mut App) {
+    let state = state.downgrade();
+    set_open(window, cx, move |cx| {
+        state
+            .update(cx, |s, cx| {
+                cx.notify();
+                std::mem::take(&mut s.open)
+            })
+            .unwrap_or(false)
+    });
+}
 
 /// 이 창에 펼쳐진 고르기 칸이 있으면 접는다. 접었으면 `true`.
 pub fn close_select(window: &Window, cx: &mut App) -> bool {
     let here = window.window_handle().window_id();
-    let Some(state) = cx
+    let close = cx
         .try_global::<OpenSelect>()
         .filter(|o| o.0 == here)
-        .and_then(|o| o.1.upgrade())
-    else {
-        return false;
-    };
-    state.update(cx, |s, cx| {
-        let open = std::mem::take(&mut s.open);
-        cx.notify();
-        open
-    })
+        .map(|o| o.1.clone());
+    close.is_some_and(|close| close(cx))
 }
 
 fn popup_id(id: &ElementId) -> SharedString {
@@ -321,8 +332,7 @@ impl RenderOnce for Select {
                     handled
                 });
                 if handled {
-                    let id = window.window_handle().window_id();
-                    cx.set_global(OpenSelect(id, state.downgrade()));
+                    remember(&state, window, cx);
                     cx.stop_propagation();
                 }
                 if let Some(pick) = picked {
@@ -387,8 +397,7 @@ impl RenderOnce for Select {
                         if matches!(e, ClickEvent::Keyboard(_)) {
                             return;
                         }
-                        let id = window.window_handle().window_id();
-                        cx.set_global(OpenSelect(id, toggle.downgrade()));
+                        remember(&toggle, window, cx);
                         toggle.update(cx, |s, cx| {
                             s.open = !s.open;
                             s.cursor = start;

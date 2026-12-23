@@ -69,21 +69,6 @@ fn field_label(name: &str, text: &'static str) -> Div {
         .child(text)
 }
 
-/// 시각 칸 (원본 `input[type="time"]`)
-fn time_box(state: &Entity<gpui_kit::component::time_field::TimeFieldState>) -> Div {
-    div()
-        .h(px(40.))
-        .px(px(8.))
-        .flex()
-        .items_center()
-        .rounded(px(12.))
-        .bg(alpha(tw::BLACK, 0.4))
-        .border_1()
-        .border_color(alpha(tw::WHITE, 0.1))
-        .hover(|s| s.border_color(alpha(tw::PINK_500, 0.3)))
-        .child(crate::widgets::date_time::time_field(state))
-}
-
 fn input_box(input: &Entity<InputState>) -> Div {
     div()
         .h(px(40.))
@@ -251,7 +236,10 @@ fn column(label: Div, body: impl IntoElement) -> Div {
 fn form(view: &CustomAlertView, cx: &mut Cx) -> Option<Div> {
     let (edit, draft) = view.form.clone()?;
     let when_input = match draft.kind {
-        Kind::Daily => column(field_label("clock", "목표 시각"), time_box(&view.time)),
+        Kind::Daily => column(
+            field_label("clock", "목표 시각"),
+            crate::widgets::TimePicker::new("form-time", &view.time).color(tw::PINK_500),
+        ),
         Kind::Hourly => column(
             field_label("clock", "매시 몇 분"),
             input_box(&view.minute).hover(|s| s.border_color(alpha(tw::PINK_500, 0.3))),

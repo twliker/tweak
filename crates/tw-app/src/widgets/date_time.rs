@@ -40,7 +40,17 @@ pub fn set_time_text(
     cx: &mut App,
 ) {
     let (h, m) = parse_time(text).unwrap_or(DEFAULT_TIME);
-    let time = civil::Time::new(h, m, 0, 0).unwrap_or_default();
+    set_time(state, h, m, window, cx);
+}
+
+pub fn set_time(
+    state: &Entity<TimeFieldState>,
+    hour: i8,
+    minute: i8,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let time = civil::Time::new(hour, minute, 0, 0).unwrap_or_default();
     state.update(cx, |s, cx| s.set_time(time, window, cx));
 }
 

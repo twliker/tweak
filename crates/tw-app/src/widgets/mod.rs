@@ -14,6 +14,7 @@ pub mod selectable;
 mod slider;
 #[cfg(test)]
 pub mod testing;
+pub mod time_picker;
 pub mod ui;
 pub mod virtual_rows;
 
@@ -23,6 +24,7 @@ pub use number::NumberBox;
 pub use reorder::{DragRow, drag_handle_styled, drag_handle_with, drop_row};
 pub use select::{Select, close_select};
 pub use slider::RangeBar;
+pub use time_picker::TimePicker;
 
 use crate::window_look::LetterSpacing as _;
 use gpui_kit::prelude::FluentBuilder as _;
