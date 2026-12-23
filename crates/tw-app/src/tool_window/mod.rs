@@ -378,12 +378,39 @@ pub fn expand(window: WindowId, to: (f64, f64), cx: &mut App) -> bool {
 const FOCUS_RESTORE_DELAY: Duration = Duration::from_millis(100);
 
 pub(crate) fn schedule_game_focus(delay: Duration, cx: &mut App) {
-    restore_later(None, delay, cx);
+    let ticket = focus_ticket(cx);
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(delay).await;
+        cx.update(|cx| {
+            if !focus_restore_due(ticket, cx) {
+                return;
+            }
+            let Some(game) = visible_game(cx) else {
+                return;
+            };
+            let ours: Vec<u64> = cx
+                .windows()
+                .into_iter()
+                .filter_map(|h| {
+                    h.update(cx, |_, w, _| crate::platform::raw_hwnd(w))
+                        .ok()
+                        .flatten()
+                })
+                .map(|h| h as u64)
+                .collect();
+            tw_win32::restore_game_focus(game, &ours);
+        });
+    })
+    .detach();
 }
 
-/// [`schedule_game_focus`]와 같되 `from` 창이 앞에 있을 때만 돌려준다 (사용자가 쓰던 다른 TWeak 창에서는 뺏지 않는다).
-pub(crate) fn schedule_game_focus_from(from: u64, delay: Duration, cx: &mut App) {
-    restore_later(Some(from), delay, cx);
+/// 닫히는 `from` 창이 아직 앞에 있으면 바로 게임에 넘긴다. 창이 사라지기 전, 창이 닫힐 때 부른다.
+pub(crate) fn hand_game_focus_from(from: u64, cx: &App) {
+    if focus_restore_due(focus_ticket(cx), cx)
+        && let Some(game) = visible_game(cx)
+    {
+        tw_win32::restore_game_focus(game, &[from]);
+    }
 }
 
 fn focus_ticket(cx: &App) -> u64 {
@@ -401,36 +428,6 @@ pub(crate) fn focus_restore_due(ticket: u64, cx: &App) -> bool {
 fn visible_game(cx: &App) -> Option<u64> {
     let game = cx.try_global::<GameModelHandle>()?.0.read(cx).game?;
     (!game.minimized).then_some(game.id.0)
-}
-
-fn restore_later(from: Option<u64>, delay: Duration, cx: &mut App) {
-    let ticket = focus_ticket(cx);
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(delay).await;
-        cx.update(|cx| {
-            if !focus_restore_due(ticket, cx) {
-                return;
-            }
-            let Some(game) = visible_game(cx) else {
-                return;
-            };
-            let ours: Vec<u64> = match from {
-                Some(from) => vec![from],
-                None => cx
-                    .windows()
-                    .into_iter()
-                    .filter_map(|h| {
-                        h.update(cx, |_, w, _| crate::platform::raw_hwnd(w))
-                            .ok()
-                            .flatten()
-                    })
-                    .map(|h| h as u64)
-                    .collect(),
-            };
-            tw_win32::restore_game_focus(game, &ours);
-        });
-    })
-    .detach();
 }
 
 /// 게임이 없을 때 모니터 구성이 바뀌면: 어느 화면에도 걸치지 않는 도구 창을 주 모니터 가운데로 옮긴다.

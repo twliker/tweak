@@ -171,7 +171,7 @@ fn sync_hotkeys(platform: &mut Platform, model: &Entity<GameModel>, cx: &mut App
     });
 }
 
-/// 지금 Ctrl+F를 받을 채팅 창. 채팅 창은 눌러도 게임 포커스를 뺏지 않아 키가 게임으로 가므로,
+/// 지금 Ctrl+F를 받을 채팅 창. 채팅 창을 누르지 않고 마우스만 올려도 검색을 열 수 있게,
 /// 게임이 앞에 있고 마우스가 채팅 창 위에 있을 때만 대신 받는다. 채팅 창이 앞이면 창이 직접 받는다.
 fn chat_search_target(platform: &Platform, cx: &App) -> Option<ChatWindow> {
     let game = platform.tracker.current()?.id.0;
