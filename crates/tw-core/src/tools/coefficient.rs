@@ -105,6 +105,11 @@ impl AttackType {
         }
     }
 
+    /// 장비 기본 주스탯 1의 계수
+    pub fn base_weight(self) -> f64 {
+        self.gear_weights().0
+    }
+
     pub fn core_weight(self) -> f64 {
         match self {
             AttackType::Phycomp | AttackType::Maghack => 28.75,

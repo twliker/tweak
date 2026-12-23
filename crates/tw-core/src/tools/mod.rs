@@ -4,6 +4,7 @@ pub mod abbreviation;
 pub mod buff_book;
 pub mod calc_fields;
 pub mod coefficient;
+pub mod damage;
 pub mod equipment_dic;
 pub mod equipment_sim;
 pub mod eta_ranking;
