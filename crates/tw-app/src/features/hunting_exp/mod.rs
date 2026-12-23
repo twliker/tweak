@@ -3,9 +3,9 @@
 //! 기능 계약
 //! - 왼쪽: 경험치 도핑 목록(적용 체크·그림·이름·지속시간과 메모·증가율, 적용 수/전체 수). 이름·메모로 찾기,
 //!   전체 적용·전체 해제, 기본 목록 복원(확인), 도핑 추가·수정(이름·증가율·지속시간·메모)·삭제(확인).
-//!   시오칸 코어는 목록에서 증가율을 바로 적는다(0~100,000).
+//!   시오칸 코어와 이벤트 버프는 목록에서 증가율을 바로 적는다(0~100,000).
 //! - 오른쪽: 사냥터 고르기·추가·수정(이름·기본 경험치)·삭제(확인)·기본 사냥터 복원(확인), 시간당 처치 수(0~1,000만),
-//!   해피아워(최종 경험치 1.5배). 결과: 시간당 예상 경험치(억·전체), 적용 도핑 합계, 1마리 예상 경험치, 경험의 정수 환산, 계산식.
+//!   해피아워(최종 경험치 1.5배, 켜면 2배로 바꿀 수 있다), 펫 스킬 경험의 성소(최종 1.01배). 결과: 시간당 예상 경험치(억·전체), 적용 도핑 합계, 1마리 예상 경험치, 경험의 정수 환산, 계산식.
 //! - 값은 지금 프로필 설정(`huntingExp*`)에 바로 저장한다. 처치 수·시오칸 증가율은 입력을 마칠 때(Enter·다른 곳 누름) 저장한다.
 //!   프로필을 고르기 전이면 계산은 되지만 저장하지 않는다고 알린다. 프로필이 바뀌면 그 프로필 값을 다시 읽는다.
 //! - 이름은 1~100자, 수치는 0 이상이어야 저장한다(아니면 "이름과 올바른 수치를 입력해 주세요.").
@@ -20,7 +20,9 @@ use std::rc::Rc;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use serde_json::{Map, Value};
-use tw_core::tools::hunting_exp::{self, Doping, EDITABLE_PERCENT_ID, Ground, MAX_SAFE};
+use tw_core::tools::hunting_exp::{
+    self, Doping, EDITABLE_PERCENT_ID, EVENT_PERCENT_ID, Ground, MAX_SAFE,
+};
 use tw_store::hunting_exp_settings::{
     self as settings, HuntingExpSettings, MAX_KILLS, MAX_PERCENT, finite_number, text_value,
 };
@@ -95,6 +97,7 @@ pub struct HuntingView {
     pub search: Entity<InputState>,
     pub kills: Entity<InputState>,
     pub siokan: Entity<InputState>,
+    pub event: Entity<InputState>,
     pub inputs: EditorInputs,
     pub editing: Option<Editing>,
     pub confirm: Option<Confirm>,
@@ -123,11 +126,14 @@ impl HuntingView {
             cx,
         );
         // 기존 시오칸 `.percent-input min=0 max=100000 step=1`
-        let siokan = crate::widgets::number_keys::numeric(
-            input("0", window, cx),
-            crate::widgets::number_keys::Range::between(0., 100_000.),
-            cx,
-        );
+        let mut percent = || {
+            crate::widgets::number_keys::numeric(
+                input("0", window, cx),
+                crate::widgets::number_keys::Range::between(0., 100_000.),
+                cx,
+            )
+        };
+        let (siokan, event) = (percent(), percent());
         let inputs = EditorInputs {
             name: input("항목 이름", window, cx),
             value: crate::widgets::number_keys::numeric(
@@ -169,15 +175,17 @@ impl HuntingView {
                 }
                 cx.notify();
             }),
-            cx.subscribe_in(
-                &siokan,
+        ];
+        for (field, id) in [(&siokan, EDITABLE_PERCENT_ID), (&event, EVENT_PERCENT_ID)] {
+            subscriptions.push(cx.subscribe_in(
+                field,
                 window,
-                |this, state, e: &InputEvent, window, cx| {
+                move |this, state, e: &InputEvent, window, cx| {
                     let v = finite_number(
                         Some(&Value::String(state.read(cx).value().to_string())),
                         0.0,
                     );
-                    if let Some(d) = this.doping_mut(EDITABLE_PERCENT_ID) {
+                    if let Some(d) = this.doping_mut(id) {
                         d.percent = v.min(MAX_PERCENT);
                     }
                     if matches!(e, InputEvent::Blur | InputEvent::PressEnter { .. }) {
@@ -189,8 +197,8 @@ impl HuntingView {
                     }
                     cx.notify();
                 },
-            ),
-        ];
+            ));
+        }
         subscriptions.extend(editor_enter);
         subscriptions.extend(editor_limits);
         if let Some(h) = cx.try_global::<crate::recording::RecordingModelHandle>() {
@@ -229,6 +237,7 @@ impl HuntingView {
             search,
             kills,
             siokan,
+            event,
             inputs,
             editing: None,
             confirm: None,
@@ -283,15 +292,19 @@ impl HuntingView {
         let kills = js_number_text(self.state.kills_per_hour);
         self.kills
             .update(cx, |s, cx| s.set_value(kills, window, cx));
-        let siokan = self
-            .state
-            .dopings
-            .iter()
-            .find(|d| d.id == EDITABLE_PERCENT_ID)
-            .map(|d| js_number_text(d.percent))
-            .unwrap_or_default();
-        self.siokan
-            .update(cx, |s, cx| s.set_value(siokan, window, cx));
+        for (field, id) in [
+            (&self.siokan, EDITABLE_PERCENT_ID),
+            (&self.event, EVENT_PERCENT_ID),
+        ] {
+            let text = self
+                .state
+                .dopings
+                .iter()
+                .find(|d| d.id == id)
+                .map(|d| js_number_text(d.percent))
+                .unwrap_or_default();
+            field.update(cx, |s, cx| s.set_value(text, window, cx));
+        }
     }
 
     fn doping_mut(&mut self, id: &str) -> Option<&mut Doping> {
@@ -341,7 +354,20 @@ impl HuntingView {
     }
 
     pub fn toggle_happy(&mut self, cx: &mut Context<Self>) {
-        self.state.happy_hour = !self.state.happy_hour;
+        self.state.boost.happy_hour = !self.state.boost.happy_hour;
+        self.persist(cx);
+        cx.notify();
+    }
+
+    /// 해피아워 1.5배(`false`)·2배(`true`)
+    pub fn set_happy_double(&mut self, double: bool, cx: &mut Context<Self>) {
+        self.state.boost.happy_double = double;
+        self.persist(cx);
+        cx.notify();
+    }
+
+    pub fn toggle_sanctum(&mut self, cx: &mut Context<Self>) {
+        self.state.boost.pet_sanctum = !self.state.boost.pet_sanctum;
         self.persist(cx);
         cx.notify();
     }

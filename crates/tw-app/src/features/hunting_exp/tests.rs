@@ -134,7 +134,7 @@ fn without_profile_calculates_but_does_not_save(cx: &mut TestAppContext) {
     assert!(visible(cx, handle, "profile-notice"));
     view.read_with(cx, |v, _| {
         assert!(v.profile.is_none());
-        assert_eq!(v.state.dopings.len(), 28);
+        assert_eq!(v.state.dopings.len(), 33);
         assert_eq!(v.state.selected_ground, "forge");
         assert!(v.state.result().per_hour > 0.0);
     });
@@ -183,7 +183,7 @@ fn toggles_and_selections_save_to_profile(cx: &mut TestAppContext) {
         saved(&fake, "huntingExpSelectedGroundId"),
         Some(json!("void"))
     );
-    let happy = view.read_with(cx, |v, _| v.state.happy_hour);
+    let happy = view.read_with(cx, |v, _| v.state.boost.happy_hour);
     assert_eq!(saved(&fake, "huntingExpHappyHour"), Some(json!(happy)));
     for key in tw_store::hunting_exp_settings::KEYS {
         assert!(saved(&fake, key).is_some(), "{key} 저장");
@@ -265,7 +265,7 @@ fn doping_editor_adds_edits_and_validates(cx: &mut TestAppContext) {
     click(cx, handle, &["editor-save"]);
     let new = view.read_with(cx, |v, _| {
         assert!(v.editing.is_none());
-        assert_eq!(v.state.dopings.len(), 29);
+        assert_eq!(v.state.dopings.len(), 34);
         v.state.dopings.last().cloned().unwrap()
     });
     assert_eq!(
@@ -278,7 +278,7 @@ fn doping_editor_adds_edits_and_validates(cx: &mut TestAppContext) {
         ("새 도핑", 100_000.0, "", false)
     );
     let saved_dopings = saved(&fake, "huntingExpDopings").unwrap();
-    assert_eq!(saved_dopings.as_array().unwrap().len(), 29);
+    assert_eq!(saved_dopings.as_array().unwrap().len(), 34);
 
     // 수정은 기존 값을 채워 열고 덮어쓴다. 기존 `<form>`처럼 칸에서 Enter도 저장이다.
     click(cx, handle, &[&format!("edit-{}", new.id)]);
@@ -299,7 +299,7 @@ fn doping_editor_adds_edits_and_validates(cx: &mut TestAppContext) {
         assert!(v.editing.is_none(), "Enter로 저장하고 닫는다")
     });
     view.read_with(cx, |v, _| {
-        assert_eq!(v.state.dopings.len(), 29);
+        assert_eq!(v.state.dopings.len(), 34);
         assert_eq!(v.state.dopings.last().unwrap().name, "고친 도핑");
     });
 
@@ -309,7 +309,7 @@ fn doping_editor_adds_edits_and_validates(cx: &mut TestAppContext) {
         handle,
         &[&format!("delete-{}", new.id), "dialog-cancel"],
     );
-    view.read_with(cx, |v, _| assert_eq!(v.state.dopings.len(), 29));
+    view.read_with(cx, |v, _| assert_eq!(v.state.dopings.len(), 34));
     click(cx, handle, &[&format!("delete-{}", new.id)]);
     let text = view.read_with(cx, |v, _| {
         assert_eq!(v.confirm, Some(Confirm::DeleteDoping(new.id.clone())));
@@ -317,7 +317,7 @@ fn doping_editor_adds_edits_and_validates(cx: &mut TestAppContext) {
     });
     assert_eq!(text, "'고친 도핑' 도핑을 삭제하시겠습니까?");
     click(cx, handle, &["dialog-ok"]);
-    view.read_with(cx, |v, _| assert_eq!(v.state.dopings.len(), 28));
+    view.read_with(cx, |v, _| assert_eq!(v.state.dopings.len(), 33));
 }
 
 #[gpui_kit::test]
@@ -375,7 +375,7 @@ fn reads_saved_profile_values(cx: &mut TestAppContext) {
     view.read_with(cx, |v, cx| {
         assert_eq!(v.state.selected_ground, "golgotha");
         assert_eq!(v.state.kills_per_hour, 1000.0);
-        assert!(!v.state.happy_hour);
+        assert!(!v.state.boost.happy_hour);
         assert_eq!(v.kills.read(cx).value().to_string(), "1000");
     });
 }
@@ -415,4 +415,27 @@ fn number_fields_step_like_the_original(cx: &mut TestAppContext) {
             None
         );
     });
+}
+
+#[gpui_kit::test]
+fn double_happy_hour_pet_sanctum_and_event_percent(cx: &mut TestAppContext) {
+    let fake = setup(cx, Some(Map::new()));
+    let (handle, view) = open(cx);
+    click(cx, handle, &["disable-all"]);
+    let kill = |cx: &mut TestAppContext| view.read_with(cx, |v, _| v.state.result().per_kill);
+    assert_eq!(kill(cx), 300_000.0);
+    click(cx, handle, &["happy-2", "pet-sanctum"]);
+    assert_eq!(kill(cx), 404_000.0);
+    assert_eq!(saved(&fake, "huntingExpHappyHourDouble"), Some(json!(true)));
+    assert_eq!(saved(&fake, "huntingExpPetSanctum"), Some(json!(true)));
+    // 꺼 두면 배율 단추가 없다
+    click(cx, handle, &["happy-hour"]);
+    assert!(!visible(cx, handle, "happy-2"));
+    assert_eq!(kill(cx), 202_000.0);
+
+    // 이벤트 버프는 목록에서 바로 적는다
+    assert!(visible(cx, handle, "event-percent"));
+    type_into(cx, handle, |v| v.event.clone(), &view, "50");
+    click(cx, handle, &["check-event-buff", "pet-sanctum"]);
+    assert_eq!(kill(cx), 300_000.0);
 }

@@ -7,7 +7,7 @@ use crate::window_look::LetterSpacing as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use tw_core::tools::hunting_exp::{self, EDITABLE_PERCENT_ID};
+use tw_core::tools::hunting_exp::{self, EDITABLE_PERCENT_ID, EVENT_PERCENT_ID};
 use tw_core::xp_display::js_locale_digits;
 
 use super::{Confirm, EditKind, HuntingView};
@@ -184,9 +184,22 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
         let id = d.id.clone();
         let image = hunting_exp::doping_image(&d.id)
             .and_then(|f| asset_file(&format!("assets/img/buffs/{f}")));
-        let percent: AnyElement = if d.id == EDITABLE_PERCENT_ID {
+        let direct = match d.id.as_str() {
+            EDITABLE_PERCENT_ID => Some((
+                "siokan-percent",
+                &view.siokan,
+                "시오칸 코어 경험치 증가율 직접 입력",
+            )),
+            EVENT_PERCENT_ID => Some((
+                "event-percent",
+                &view.event,
+                "이벤트 버프 경험치 증가율 직접 입력",
+            )),
+            _ => None,
+        };
+        let percent: AnyElement = if let Some((field_id, field, tip)) = direct {
             div()
-                .id("siokan-percent")
+                .id(field_id)
                 .w(px(96.))
                 .flex()
                 .items_center()
@@ -197,7 +210,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                 .rounded(px(8.))
                 .border_1()
                 .map(|d| {
-                    if crate::widgets::has_focus(&view.siokan, cx) {
+                    if crate::widgets::has_focus(field, cx) {
                         FocusLook::border(alpha(tw::TEAL_400, 0.8))
                             .bg(alpha(0x0d9488, 0.15))
                             .ring(2., alpha(0x14b8a6, 0.2))
@@ -213,7 +226,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                 .child("+")
                 .child(
                     div().flex_1().child(
-                        Input::new(&view.siokan)
+                        Input::new(field)
                             .no_menu()
                             .appearance(false)
                             .px_0()
@@ -221,7 +234,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
                     ),
                 )
                 .child("%")
-                .tip("시오칸 코어 경험치 증가율 직접 입력")
+                .tip(tip)
                 .test_support()
                 .into_any_element()
         } else {
@@ -594,51 +607,122 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
                 .text_size(px(14.))
                 .font_family(MONO),
         )
+        .child(boost_box(
+            "party-popper",
+            "해피아워 이벤트",
+            if s.boost.happy_double {
+                "최종 경험치 2배"
+            } else {
+                "최종 경험치 1.5배"
+            },
+            match (s.boost.happy_hour, s.boost.happy_double) {
+                (false, _) => "× 1.0",
+                (true, false) => "× 1.5",
+                (true, true) => "× 2.0",
+            },
+            s.boost.happy_hour.then(|| {
+                div()
+                    .flex()
+                    .gap(px(4.))
+                    .child(
+                        rate_button("happy-1-5", "1.5배", !s.boost.happy_double)
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.set_happy_double(false, cx)),
+                            )
+                            .test_support(),
+                    )
+                    .child(
+                        rate_button("happy-2", "2배", s.boost.happy_double)
+                            .on_click(cx.listener(|this, _, _, cx| this.set_happy_double(true, cx)))
+                            .test_support(),
+                    )
+            }),
+            colored_switch("happy-hour".into(), s.boost.happy_hour, true, 0xd97706)
+                .key_click()
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_happy(cx))),
+        ))
+        .child(boost_box(
+            "paw-print",
+            "펫 스킬 (경험의 성소)",
+            "최종 경험치 1.01배",
+            if s.boost.pet_sanctum {
+                "× 1.01"
+            } else {
+                "× 1.0"
+            },
+            None,
+            colored_switch("pet-sanctum".into(), s.boost.pet_sanctum, true, 0xd97706)
+                .key_click()
+                .on_click(cx.listener(|this, _, _, cx| this.toggle_sanctum(cx))),
+        ))
+}
+
+/// 해피아워 배율 단추
+fn rate_button(id: &'static str, label: &'static str, on: bool) -> Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(7.))
+        .py(px(3.))
+        .rounded(px(7.))
+        .border_1()
+        .border_color(alpha(tw::YELLOW_400, if on { 0.5 } else { 0.14 }))
+        .when(on, |d| d.bg(alpha(tw::AMBER_500, 0.22)))
+        .text_size(px(11.))
+        .font_weight(FontWeight::BOLD)
+        .text_color(rgb(if on { tw::AMBER_300 } else { tw::SLATE_400 }))
+        .cursor_pointer()
+        .child(label)
+        .key_click()
+}
+
+/// 최종 경험치에 곱하는 것 한 줄 (이름·설명·배율·켜기)
+fn boost_box(
+    icon_name: &'static str,
+    name: &'static str,
+    description: &'static str,
+    rate: &'static str,
+    choices: Option<Div>,
+    switch: Stateful<Div>,
+) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .mt(px(4.))
+        .p(px(11.))
+        .rounded(px(11.))
+        .bg(alpha(tw::AMBER_500, 0.055))
+        .border_1()
+        .border_color(alpha(tw::YELLOW_400, 0.14))
         .child(
             div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .mt(px(4.))
-                .p(px(11.))
-                .rounded(px(11.))
-                .bg(alpha(tw::AMBER_500, 0.055))
-                .border_1()
-                .border_color(alpha(tw::YELLOW_400, 0.14))
-                .child(
-                    div()
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .gap(px(6.))
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::BLACK)
-                                .text_color(rgb(tw::AMBER_300))
-                                .child(icon("party-popper", 16., tw::AMBER_300))
-                                .child("해피아워 이벤트"),
-                        )
-                        .child(note("최종 경험치 1.5배")),
-                )
                 .child(
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(8.))
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::BLACK)
-                                .text_color(rgb(tw::AMBER_400))
-                                .child(if s.happy_hour { "× 1.5" } else { "× 1.0" }),
-                        )
-                        .child(
-                            colored_switch("happy-hour".into(), s.happy_hour, true, 0xd97706)
-                                .key_click()
-                                .on_click(cx.listener(|this, _, _, cx| this.toggle_happy(cx)))
-                                .test_support(),
-                        ),
-                ),
+                        .gap(px(6.))
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::AMBER_300))
+                        .child(icon(icon_name, 16., tw::AMBER_300))
+                        .child(name),
+                )
+                .child(note(description)),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .children(choices)
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::AMBER_400))
+                        .child(rate),
+                )
+                .child(switch.test_support()),
         )
 }
 
@@ -752,7 +836,7 @@ fn results(view: &HuntingView) -> Div {
                 .child(hunting_exp::formula(
                     s.ground().map_or(0.0, |g| g.base_xp),
                     r.applied_percent,
-                    s.happy_hour,
+                    s.boost,
                 ))
                 .test_support(),
         )

@@ -5,16 +5,22 @@
 //! - 목록이 아니면 기본 목록을 쓴다. 이름이 없는 항목은 뺀다. 이름·ID·지속시간·메모는 앞뒤 공백을 지우고 100자까지.
 //! - ID가 비었거나 겹치면 새 ID를 만든다. 증가율은 0~100,000, 기본 경험치는 0 이상(숫자가 아니면 0).
 //! - 지속시간이 없으면 `미정`, 적용은 `true`일 때만. 시간당 처치 수 기본 40,000(최대 1,000만), 해피아워는 `false`가 아니면 켬.
+//! - 해피아워 2배·펫 스킬(경험의 성소)은 TWeak이 더한 키다. `huntingExpHappyHour`는 그대로 켬/끔이라 기존 앱은 1.5배로 읽는다.
+//! - 저장해 둔 목록에는 새 기본 도핑([`hunting_exp::added_dopings`])을 끝에 꺼진 채로 붙이고, 저장할 때 붙였다는 표시를 남긴다.
+//!   표시가 있으면 다시 붙이지 않으므로 지운 것이 되살아나지 않는다.
 
 use serde_json::{Map, Value, json};
-use tw_core::tools::hunting_exp::{self, Doping, Ground, MAX_SAFE};
+use tw_core::tools::hunting_exp::{self, Boost, Doping, Ground, MAX_SAFE};
 
-pub const KEYS: [&str; 5] = [
+pub const KEYS: [&str; 8] = [
     "huntingExpDopings",
     "huntingExpGrounds",
     "huntingExpSelectedGroundId",
     "huntingExpKillsPerHour",
     "huntingExpHappyHour",
+    "huntingExpHappyHourDouble",
+    "huntingExpPetSanctum",
+    "huntingExpAddedDopings",
 ];
 pub const MAX_PERCENT: f64 = 100_000.0;
 pub const MAX_KILLS: f64 = 10_000_000.0;
@@ -25,7 +31,7 @@ pub struct HuntingExpSettings {
     pub grounds: Vec<Ground>,
     pub selected_ground: String,
     pub kills_per_hour: f64,
-    pub happy_hour: bool,
+    pub boost: Boost,
 }
 
 /// JS `Number(value)`에 가까운 값 (숫자가 아니면 NaN).
@@ -136,7 +142,15 @@ pub fn read(
     values: &Map<String, Value>,
     new_id: &mut dyn FnMut(&str) -> String,
 ) -> HuntingExpSettings {
-    let dopings = normalize_dopings(values.get("huntingExpDopings"), new_id);
+    let on = |key: &str| values.get(key) == Some(&Value::Bool(true));
+    let mut dopings = normalize_dopings(values.get("huntingExpDopings"), new_id);
+    if !on("huntingExpAddedDopings") {
+        for added in hunting_exp::added_dopings() {
+            if !dopings.iter().any(|d| d.id == added.id) {
+                dopings.push(added);
+            }
+        }
+    }
     let grounds = normalize_grounds(values.get("huntingExpGrounds"), new_id);
     let first = grounds.first().map(|g| g.id.clone()).unwrap_or_default();
     let mut selected = text_value(values.get("huntingExpSelectedGroundId"), &first);
@@ -149,7 +163,11 @@ pub fn read(
         selected_ground: selected,
         kills_per_hour: finite_number(values.get("huntingExpKillsPerHour"), 40_000.0)
             .min(MAX_KILLS),
-        happy_hour: values.get("huntingExpHappyHour") != Some(&Value::Bool(false)),
+        boost: Boost {
+            happy_hour: values.get("huntingExpHappyHour") != Some(&Value::Bool(false)),
+            happy_double: on("huntingExpHappyHourDouble"),
+            pet_sanctum: on("huntingExpPetSanctum"),
+        },
     }
 }
 
@@ -181,7 +199,10 @@ pub fn write(s: &HuntingExpSettings) -> Vec<(&'static str, Value)> {
         (KEYS[1], Value::Array(grounds)),
         (KEYS[2], Value::String(s.selected_ground.clone())),
         (KEYS[3], number(s.kills_per_hour)),
-        (KEYS[4], Value::Bool(s.happy_hour)),
+        (KEYS[4], Value::Bool(s.boost.happy_hour)),
+        (KEYS[5], Value::Bool(s.boost.happy_double)),
+        (KEYS[6], Value::Bool(s.boost.pet_sanctum)),
+        (KEYS[7], Value::Bool(true)),
     ]
 }
 
@@ -195,7 +216,7 @@ impl HuntingExpSettings {
             &self.dopings,
             self.ground().map_or(0.0, |g| g.base_xp),
             self.kills_per_hour,
-            self.happy_hour,
+            self.boost,
         )
     }
 }
@@ -217,7 +238,7 @@ mod tests {
         let s = read(&Map::new(), &mut ids());
         assert_eq!(s.dopings, hunting_exp::default_dopings());
         assert_eq!(s.selected_ground, "forge");
-        assert_eq!((s.kills_per_hour, s.happy_hour), (40_000.0, true));
+        assert_eq!((s.kills_per_hour, s.boost.happy_hour), (40_000.0, true));
 
         let values = json!({
             "huntingExpDopings": [
@@ -234,7 +255,9 @@ mod tests {
         });
         let s = read(values.as_object().unwrap(), &mut ids());
         let d = &s.dopings;
-        assert_eq!(d.len(), 3);
+        // 저장해 둔 목록 뒤에 새 기본 도핑이 꺼진 채로 붙는다
+        assert_eq!(d.len(), 3 + 5);
+        assert_eq!(d[3..], hunting_exp::added_dopings());
         assert_eq!(
             (
                 d[0].id.as_str(),
@@ -262,7 +285,7 @@ mod tests {
         assert_eq!(s.grounds[0].base_xp, 0.0);
         assert_eq!(s.grounds[1].base_xp, 1000.0);
         assert_eq!(s.selected_ground, "ground-0");
-        assert_eq!((s.kills_per_hour, s.happy_hour), (MAX_KILLS, false));
+        assert_eq!((s.kills_per_hour, s.boost.happy_hour), (MAX_KILLS, false));
 
         // 저장한 값을 다시 읽으면 같다.
         let map: Map<String, Value> = write(&s)
@@ -270,5 +293,32 @@ mod tests {
             .map(|(k, v)| (k.to_string(), v))
             .collect();
         assert_eq!(read(&map, &mut ids()), s);
+    }
+
+    #[test]
+    fn new_dopings_are_added_once_and_stay_deleted() {
+        let to_map = |s: &HuntingExpSettings| -> Map<String, Value> {
+            write(s)
+                .into_iter()
+                .map(|(k, v)| (k.to_string(), v))
+                .collect()
+        };
+        // 예전 버전이 저장한 목록: 해피아워는 1.5배, 계산 결과는 그대로
+        let old = json!({
+            "huntingExpDopings": [{"id": "a", "name": "하나", "percent": 50, "enabled": true}],
+            "huntingExpHappyHour": true
+        });
+        let mut s = read(old.as_object().unwrap(), &mut ids());
+        assert_eq!(s.dopings.len(), 6);
+        assert_eq!(s.boost.happy(), 1.5);
+        assert_eq!(s.result().per_kill, 200_000.0 * 1.5 * 1.5);
+
+        s.dopings.retain(|d| d.id != "card-exp");
+        s.boost.happy_double = true;
+        s.boost.pet_sanctum = true;
+        let again = read(&to_map(&s), &mut ids());
+        assert_eq!(again, s);
+        // 해피아워 2배여도 기존 앱이 읽는 값은 켬/끔이다
+        assert_eq!(to_map(&s)["huntingExpHappyHour"], json!(true));
     }
 }

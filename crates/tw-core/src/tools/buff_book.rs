@@ -8,6 +8,7 @@
 //!   고르면 같은 종류의 이전 버프를 뺀다.
 //! - 종류가 달라도 함께 못 쓰는 버프(`excludes`)는 같은 방법으로 바꾼다(기존에는 없던 규칙).
 //! - 합산 효과: 구조화된 `effects` 값을 먼저 쓰고, 없으면 효과 글에서 읽는다. 고정 수치(능력치·이속·속성)는 뒤에 %가 붙은 수를 읽지 않는다.
+//!   대미지는 종류(`damage_group`)마다 공식 한도(이자벨 50, 일반 30)에서 자른 뒤 더한다. 종류를 모르는 것은 그대로 더한다.
 //!   대미지·능력치(고정 / 비율)·DEX·크리티컬·경험치·팀 경험치·레어·이동 속도·속성 순서로, 0이 아닌 것만 보인다.
 
 use std::cmp::Ordering;
@@ -27,6 +28,10 @@ pub const CATEGORIES: [(&str, &str); 6] = [
 
 /// 기본 도핑 세트 (`buffConstants.STANDARD_BUFFS`)
 pub use crate::tools::coefficient::STANDARD_BUFFS;
+
+/// 공격 피해량 버프의 종류 (키, 이름, 한도 %). 공식 스킬 버프 안내(2026-10-22).
+pub const DAMAGE_GROUPS: [(&str, &str, f64); 2] =
+    [("izabel", "이자벨", 50.0), ("general", "일반", 30.0)];
 
 /// 공식 안내
 pub const OFFICIAL_URL: &str = "https://tales.nexon.com/News/Notice/131192";
@@ -51,6 +56,8 @@ pub struct Buff {
     pub group: String,
     /// 종류는 달라도 함께 못 쓰는 버프 id
     pub excludes: Vec<String>,
+    /// 공격 피해량 종류 ([`DAMAGE_GROUPS`]의 키, 모르면 빈 글)
+    pub damage_group: String,
     pub image: String,
     pub description: String,
     /// 구조화된 효과 (JS `Number(value)`가 유한한 값만)
@@ -68,6 +75,14 @@ impl Buff {
             && (self.has_group() && self.group == other.group
                 || self.excludes.contains(&other.id)
                 || other.excludes.contains(&self.id))
+    }
+
+    /// 공격 피해량 종류의 이름과 한도
+    pub fn damage_limit(&self) -> Option<(&'static str, f64)> {
+        DAMAGE_GROUPS
+            .iter()
+            .find(|(k, ..)| *k == self.damage_group)
+            .map(|&(_, label, cap)| (label, cap))
     }
 
     /// 상세의 꼬리표
@@ -91,6 +106,9 @@ impl Buff {
                 }
                 .into(),
             );
+        }
+        if let Some((label, cap)) = self.damage_limit() {
+            tags.push(format!("공격 피해량({label}) · 한도 {cap}%"));
         }
         tags
     }
@@ -462,11 +480,72 @@ fn truthy(v: f64) -> bool {
     v != 0.0 && !v.is_nan()
 }
 
+/// 고른 대미지 버프의 한 종류 합계
+#[derive(Clone, Debug, PartialEq)]
+pub struct DamagePart {
+    pub label: &'static str,
+    pub sum: f64,
+    /// 한도 (종류를 모르면 없음)
+    pub cap: Option<f64>,
+}
+
+impl DamagePart {
+    pub fn applied(&self) -> f64 {
+        self.cap.map_or(self.sum, |c| self.sum.min(c))
+    }
+
+    /// 한도를 넘어 버려지는 양
+    pub fn over(&self) -> f64 {
+        self.sum - self.applied()
+    }
+
+    /// `이자벨 20/50`, `일반 30/30 (10 초과)`, `분류 모름 10`
+    pub fn text(&self) -> String {
+        let n = js_number_string;
+        let Some(cap) = self.cap else {
+            return format!("{} {}", self.label, n(self.sum));
+        };
+        let over = self.over();
+        let tail = if over > 0.0 {
+            format!(" ({} 초과)", n(over))
+        } else {
+            String::new()
+        };
+        format!("{} {}/{}{tail}", self.label, n(self.applied()), n(cap))
+    }
+}
+
+/// 대미지 버프를 종류마다 더한 것 (고른 것이 있는 종류만, 종류를 모르는 것은 맨 뒤)
+pub fn damage_parts(selected: &[&Buff]) -> Vec<DamagePart> {
+    let sum = |key: Option<&str>| {
+        selected
+            .iter()
+            .filter(|b| match key {
+                Some(k) => b.damage_group == k,
+                None => b.damage_limit().is_none(),
+            })
+            .map(|b| effect_value(b, "damage"))
+            .sum::<f64>()
+    };
+    DAMAGE_GROUPS
+        .iter()
+        .map(|&(key, label, cap)| (Some(key), label, Some(cap)))
+        .chain([(None, "분류 모름", None)])
+        .map(|(key, label, cap)| DamagePart {
+            label,
+            sum: sum(key),
+            cap,
+        })
+        .filter(|p| truthy(p.sum))
+        .collect()
+}
+
 /// 고른 버프의 합산 효과 (`updateSummary`). 비었으면 고른 것이 있어도 "합산 가능한 수치 없음".
 pub fn totals(selected: &[&Buff]) -> Vec<TotalRow> {
     let sum = |key: &str| selected.iter().map(|b| effect_value(b, key)).sum::<f64>();
     let n = js_number_string;
-    let (damage, stat, stat_rate) = (sum("damage"), sum("stat"), sum("statRate"));
+    let damage: f64 = damage_parts(selected).iter().map(DamagePart::applied).sum();
+    let (stat, stat_rate) = (sum("stat"), sum("statRate"));
     let (exp, team, rare, crit) = (sum("exp"), sum("expTeam"), sum("rare"), sum("critical"));
     let (speed, attr) = (sum("speed"), sum("attribute"));
     let mut rows = Vec::new();

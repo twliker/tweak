@@ -1,8 +1,8 @@
 //! 사냥 도핑 & 예상 경험치 (기존 `shared/huntingExpCalculator.ts`, 표기는 `renderer/hunting-exp-calculator.ts`).
 //!
 //! 기능 계약
-//! - 기본 도핑 28개·기본 사냥터 3개는 원본 표 그대로다(이름·증가율·지속시간·기본 적용·메모).
-//! - 계산: 적용한 도핑 증가율을 더하고(음수·NaN은 0), 1마리 경험치 = 반올림(기본 경험치 × (1 + 합계/100) × 해피아워 1.5),
+//! - 기본 도핑 앞 28개·기본 사냥터 3개는 원본 표 그대로다(이름·증가율·지속시간·기본 적용·메모). 뒤 5개([`ADDED_DOPINGS`])는 TWeak이 더한 것으로 꺼진 채 시작한다.
+//! - 계산: 적용한 도핑 증가율을 더하고(음수·NaN은 0), 1마리 경험치 = 반올림(기본 경험치 × (1 + 합계/100) × 해피아워 1.5 또는 2 × 펫 스킬 경험의 성소 1.01),
 //!   시간당 = 반올림(1마리 × 시간당 처치 수), 경험의 정수 = 시간당 ÷ 100억. 지속시간은 계산에 넣지 않는다.
 //! - 회귀: `tests/tools_golden.rs`.
 
@@ -12,6 +12,8 @@ pub const ESSENCE_XP: f64 = 10_000_000_000.0;
 pub const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
 /// 시오칸 코어는 증가율을 목록에서 바로 적는다.
 pub const EDITABLE_PERCENT_ID: &str = "core-siokan";
+/// 이벤트 버프도 증가율을 목록에서 바로 적는다.
+pub const EVENT_PERCENT_ID: &str = "event-buff";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Doping {
@@ -180,18 +182,64 @@ const DOPINGS: &[(&str, &str, f64, &str, bool, &str)] = &[
     ),
 ];
 
+/// TWeak이 더한 기본 도핑 (모두 꺼짐)
+const ADDED_DOPINGS: &[(&str, &str, f64, &str, bool, &str)] = &[
+    (
+        "special-attendance",
+        "스페셜 출석 체크",
+        100.,
+        "미확인",
+        false,
+        "",
+    ),
+    (
+        "rune-crystal-exp",
+        "룬 크리스탈 (경험치)",
+        100.,
+        "미확인",
+        false,
+        "",
+    ),
+    (
+        "club-buff-e1",
+        "클럽 상점 버프 (E-1)",
+        150.,
+        "30분",
+        false,
+        "E-2와 중첩 불가",
+    ),
+    ("card-exp", "카드 (경험치 증가)", 9., "상시", false, ""),
+    (
+        EVENT_PERCENT_ID,
+        "이벤트 버프",
+        0.,
+        "이벤트 기간",
+        false,
+        "증가율을 직접 입력",
+    ),
+];
+
 pub fn default_dopings() -> Vec<Doping> {
-    DOPINGS
-        .iter()
-        .map(|(id, name, percent, duration, enabled, note)| Doping {
-            id: (*id).into(),
-            name: (*name).into(),
-            percent: *percent,
-            duration: (*duration).into(),
-            enabled: *enabled,
-            note: (*note).into(),
-        })
-        .collect()
+    dopings(DOPINGS.iter().chain(ADDED_DOPINGS))
+}
+
+/// 저장해 둔 목록에 한 번만 붙이는 도핑
+pub fn added_dopings() -> Vec<Doping> {
+    dopings(ADDED_DOPINGS.iter())
+}
+
+fn dopings<'a>(
+    rows: impl Iterator<Item = &'a (&'a str, &'a str, f64, &'a str, bool, &'a str)>,
+) -> Vec<Doping> {
+    rows.map(|(id, name, percent, duration, enabled, note)| Doping {
+        id: (*id).into(),
+        name: (*name).into(),
+        percent: *percent,
+        duration: (*duration).into(),
+        enabled: *enabled,
+        note: (*note).into(),
+    })
+    .collect()
 }
 
 pub fn default_grounds() -> Vec<Ground> {
@@ -235,6 +283,30 @@ fn js_round(v: f64) -> f64 {
     if v - f >= 0.5 { f + 1.0 } else { f }
 }
 
+/// 도핑 합계 뒤에 곱하는 것
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Boost {
+    pub happy_hour: bool,
+    /// 해피아워가 1.5배가 아니라 2배
+    pub happy_double: bool,
+    /// 펫 스킬 "경험의 성소"
+    pub pet_sanctum: bool,
+}
+
+impl Boost {
+    pub fn happy(self) -> f64 {
+        match (self.happy_hour, self.happy_double) {
+            (false, _) => 1.0,
+            (true, false) => 1.5,
+            (true, true) => 2.0,
+        }
+    }
+
+    pub fn sanctum(self) -> f64 {
+        if self.pet_sanctum { 1.01 } else { 1.0 }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Result {
     pub applied_percent: f64,
@@ -243,19 +315,15 @@ pub struct Result {
     pub essence_per_hour: f64,
 }
 
-pub fn calculate(
-    dopings: &[Doping],
-    base_xp: f64,
-    kills_per_hour: f64,
-    happy_hour: bool,
-) -> Result {
+pub fn calculate(dopings: &[Doping], base_xp: f64, kills_per_hour: f64, boost: Boost) -> Result {
     let applied_percent = dopings
         .iter()
         .filter(|d| d.enabled)
         .fold(0.0, |total, d| total + non_negative(d.percent));
     let multiplier = 1.0 + applied_percent / 100.0;
-    let happy = if happy_hour { 1.5 } else { 1.0 };
-    let per_kill = js_round(non_negative(non_negative(base_xp) * multiplier * happy));
+    let per_kill = js_round(non_negative(
+        non_negative(base_xp) * multiplier * boost.happy() * boost.sanctum(),
+    ));
     let per_hour = js_round(non_negative(per_kill * non_negative(kills_per_hour)));
     Result {
         applied_percent,
@@ -276,12 +344,17 @@ pub fn format_essence(value: f64) -> String {
 }
 
 /// `200,000 × (1 + 5,180 ÷ 100) × 1.5`
-pub fn formula(base_xp: f64, applied_percent: f64, happy_hour: bool) -> String {
+pub fn formula(base_xp: f64, applied_percent: f64, boost: Boost) -> String {
     format!(
-        "{} × (1 + {} ÷ 100){}",
+        "{} × (1 + {} ÷ 100){}{}",
         js_locale_digits(base_xp, 3),
         js_locale_digits(applied_percent, 3),
-        if happy_hour { " × 1.5" } else { "" }
+        if boost.happy_hour {
+            format!(" × {}", js_locale_digits(boost.happy(), 1))
+        } else {
+            String::new()
+        },
+        if boost.pet_sanctum { " × 1.01" } else { "" }
     )
 }
 
@@ -312,12 +385,16 @@ mod tests {
     /// 기존 `check-renderer-behavior.ts`의 `checkHuntingExpCalculator`와 같은 입력·결과
     #[test]
     fn same_numbers_as_the_original_screen_check() {
+        let happy = |happy_hour| Boost {
+            happy_hour,
+            ..Default::default()
+        };
         let grounds = default_grounds();
         let base = |id: &str| grounds.iter().find(|g| g.id == id).unwrap().base_xp;
         let mut dopings = default_dopings();
         let applied = dopings.iter().filter(|d| d.enabled).count();
-        assert_eq!((applied, dopings.len()), (21, 28));
-        let first = calculate(&dopings, base("forge"), 40_000.0, true);
+        assert_eq!((applied, dopings.len()), (21, 33));
+        let first = calculate(&dopings, base("forge"), 40_000.0, happy(true));
         assert_eq!(first.applied_percent, 4_825.0);
         assert_eq!(first.per_kill, 14_775_000.0);
         assert_eq!(first.per_hour, 591_000_000_000.0);
@@ -327,15 +404,35 @@ mod tests {
         let siokan = dopings.iter_mut().find(|d| d.id == "core-siokan").unwrap();
         assert_eq!(siokan.percent, 380.0);
         siokan.percent = 400.0;
-        let next = calculate(&dopings, base("void"), 1_000.0, false);
+        let next = calculate(&dopings, base("void"), 1_000.0, happy(false));
         assert_eq!(next.applied_percent, 4_815.0);
         // 새로 더한 도핑은 꺼진 채로 들어간다
         let mut custom = dopings[1].clone();
         (custom.id, custom.percent, custom.enabled) = ("custom".into(), 25.0, false);
         dopings.push(custom);
-        let last = calculate(&dopings, base("void"), 1_000.0, false);
+        let last = calculate(&dopings, base("void"), 1_000.0, happy(false));
         assert_eq!(last.per_kill, 48_167_000.0);
         assert_eq!(last.per_hour, 48_167_000_000.0);
         assert_eq!(format_essence(last.essence_per_hour), "약 4.82개");
+    }
+
+    #[test]
+    fn double_happy_hour_and_pet_sanctum_multiply_the_result() {
+        let boost = |happy_hour, happy_double, pet_sanctum| Boost {
+            happy_hour,
+            happy_double,
+            pet_sanctum,
+        };
+        let kill = |b| calculate(&[], 200_000.0, 1.0, b).per_kill;
+        assert_eq!(kill(boost(true, true, false)), 400_000.0);
+        // 해피아워가 꺼져 있으면 2배로 골라 두었어도 곱하지 않는다
+        assert_eq!(kill(boost(false, true, false)), 200_000.0);
+        assert_eq!(kill(boost(false, false, true)), 202_000.0);
+        assert_eq!(kill(boost(true, true, true)), 404_000.0);
+        assert_eq!(
+            formula(200_000.0, 50.0, boost(true, true, true)),
+            "200,000 × (1 + 50 ÷ 100) × 2 × 1.01"
+        );
+        assert!(added_dopings().iter().all(|d| !d.enabled));
     }
 }

@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 use crate::js;
 
 /// 프로필마다 따로 두는 설정.
-pub const PROFILE_SETTING_KEYS: [&str; 41] = [
+pub const PROFILE_SETTING_KEYS: [&str; 44] = [
     "userServer",
     "lootKeywords",
     "customAlerts",
@@ -48,6 +48,17 @@ pub const PROFILE_SETTING_KEYS: [&str; 41] = [
     "abyssApostleAlertEnabled",
     "lokagosAlertEnabled",
     "supplyHelperEnabled",
+    // `ADDED_SETTING_KEYS` (기존 앱은 모르는 키로 두고 지나간다)
+    "huntingExpHappyHourDouble",
+    "huntingExpPetSanctum",
+    "huntingExpAddedDopings",
+];
+
+/// TWeak이 더한 프로필 설정. 기존 앱과 같은 변경 기록을 남기려고, 값이 없으면 기록에 적지 않는다.
+pub const ADDED_SETTING_KEYS: [&str; 3] = [
+    "huntingExpHappyHourDouble",
+    "huntingExpPetSanctum",
+    "huntingExpAddedDopings",
 ];
 
 /// 프로필 공통 설정.

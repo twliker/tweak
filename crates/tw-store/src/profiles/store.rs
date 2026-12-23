@@ -6,8 +6,8 @@ use rusqlite::{OptionalExtension, params};
 use serde_json::{Map, Value, json};
 
 use super::keys::{
-    PROFILE_SETTING_KEYS, PROFILE_TOOL_KEYS, SHARED_SETTING_KEYS, is_profile_server,
-    is_profile_tool_key, is_syncable_tool_value, valid_profile_name,
+    ADDED_SETTING_KEYS, PROFILE_SETTING_KEYS, PROFILE_TOOL_KEYS, SHARED_SETTING_KEYS,
+    is_profile_server, is_profile_tool_key, is_syncable_tool_value, valid_profile_name,
 };
 use super::{ProfileError, ProfileStore, Result};
 use crate::js;
@@ -465,7 +465,10 @@ impl ProfileStore<'_> {
             self.change(Some(&id), "profile", "metadata", "create", &json!({"name": name, "userServer": user_server}))?;
             let mut settings = Map::new();
             for k in PROFILE_SETTING_KEYS {
-                settings.insert(k.into(), self.setting(&id, k)?);
+                let value = self.setting(&id, k)?;
+                if !(value.is_null() && ADDED_SETTING_KEYS.contains(&k)) {
+                    settings.insert(k.into(), value);
+                }
             }
             self.change(Some(&id), "profile", "settings", "set", &Value::Object(settings))?;
             if let Some(src) = copy_settings_from {

@@ -475,7 +475,9 @@ const NARROW: f32 = 980.;
 /// 기존 `.buff-summary-footer`: 합산 효과 (6칸, 좁으면 3칸)
 fn summary(view: &BuffBookView, narrow: bool) -> AnyElement {
     let n = view.book.selected.len();
-    let rows = core::totals(&view.book.selected_buffs());
+    let selected = view.book.selected_buffs();
+    let rows = core::totals(&selected);
+    let parts = core::damage_parts(&selected);
     // 기존 `.summary-empty`: 점선 테두리 상자
     let empty = |text: String| {
         div()
@@ -580,6 +582,24 @@ fn summary(view: &BuffBookView, narrow: bool) -> AnyElement {
                 ),
         )
         .child(body)
+        .children((!parts.is_empty()).then(|| {
+            // 대미지는 종류마다 한도가 있다. 넘은 종류만 주황색
+            div()
+                .id("damage-parts")
+                .flex()
+                .flex_wrap()
+                .gap(px(8.))
+                .text_size(px(11.))
+                .font_weight(FontWeight::BOLD)
+                .text_color(rgb(tw::SLATE_400))
+                .child("대미지")
+                .children(parts.iter().map(|p| {
+                    div()
+                        .when(p.over() > 0.0, |d| d.text_color(rgb(tw::ORANGE_300)))
+                        .child(p.text())
+                }))
+                .test_support()
+        }))
         .test_support()
         .into_any_element()
 }

@@ -55,6 +55,7 @@ pub fn load_buffs(json: &str) -> Vec<Buff> {
                     .flatten()
                     .filter_map(|x| x.as_str().map(String::from))
                     .collect(),
+                damage_group: s("damageGroup"),
                 image: s("image"),
                 description: s("description"),
                 effects: v

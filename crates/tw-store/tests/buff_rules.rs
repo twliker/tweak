@@ -148,3 +148,83 @@ fn stopwatch_uses_the_same_buff_math() {
     let again = stopwatch::recalculated(&r, None, None, None, &effects).unwrap();
     assert_eq!(again.accuracy, r.accuracy);
 }
+
+/// 공격 피해량은 종류마다 한도에서 자른다 (이자벨 50, 일반 30).
+#[test]
+fn damage_buffs_stop_at_their_group_limit() {
+    let buffs = load_buffs(BUFFS);
+    let pick = |ids: &[&str]| -> Vec<&core::Buff> {
+        ids.iter()
+            .map(|id| buffs.iter().find(|b| b.id == *id).unwrap())
+            .collect()
+    };
+    let damage = |ids: &[&str]| core::totals(&pick(ids))[0].1.clone();
+    let texts = |ids: &[&str]| -> Vec<String> {
+        core::damage_parts(&pick(ids))
+            .iter()
+            .map(core::DamagePart::text)
+            .collect()
+    };
+    // 한도에 딱 맞으면 그대로
+    let full = ["dmg_ham", "dmg_rune_counter"];
+    assert_eq!(damage(&full), "+30%");
+    assert_eq!(texts(&full), ["일반 30/30"]);
+    // 넘은 만큼 버린다
+    let over = [
+        "util_snowman",
+        "dmg_ham",
+        "dmg_rune_counter",
+        "util_attendance",
+    ];
+    assert_eq!(texts(&over), ["이자벨 20/50", "일반 30/30 (10 초과)"]);
+    // 종류를 모르는 농축액은 한도 없이 따로 더한다
+    let unknown = [
+        "dmg_ham",
+        "dmg_rune_counter",
+        "util_attendance",
+        "util_concentrate",
+    ];
+    assert_eq!(texts(&unknown), ["일반 30/30 (10 초과)", "분류 모름 10"]);
+    assert_eq!(damage(&unknown), "+40%");
+    // 대미지를 올리는 버프는 농축액 말고 모두 종류가 있다
+    for b in &buffs {
+        assert_eq!(
+            core::effect_value(b, "damage") > 0.0 && b.id != "util_concentrate",
+            b.damage_limit().is_some(),
+            "{}",
+            b.id
+        );
+    }
+}
+
+/// 이미 있던 버프만으로는 한도를 넘지 않아 예전 조합의 합계가 그대로다.
+#[test]
+fn earlier_combinations_keep_their_damage() {
+    let legacy = load_buffs(include_str!(
+        "../../tw-core/tests/fixtures/legacy_buffs.json"
+    ));
+    let now = load_buffs(BUFFS);
+    let known: Vec<_> = now
+        .iter()
+        .filter(|b| legacy.iter().any(|l| l.id == b.id))
+        .collect();
+    assert_eq!(known.len(), legacy.len());
+    assert!(core::damage_parts(&known).iter().all(|p| p.over() == 0.0));
+}
+
+#[test]
+fn new_buffs_have_ids_values_and_stamp_rule() {
+    let buffs = load_buffs(BUFFS);
+    let mut ids: Vec<_> = buffs.iter().map(|b| b.id.as_str()).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!((ids.len(), buffs.len()), (62, 62));
+    assert!(
+        buffs
+            .iter()
+            .all(|b| !b.effects.is_empty() && !b.duration.is_empty())
+    );
+    assert!(!stacks("rare_stamp", "rare_goodjob_100"));
+    assert!(!stacks("rare_goodjob_150", "rare_goodjob_100"));
+    assert!(stacks("rare_stamp", "exp_stamp"));
+}

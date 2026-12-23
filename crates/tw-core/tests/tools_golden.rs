@@ -146,7 +146,9 @@ fn hunting_exp_matches_typescript() {
         assert_eq!(d.enabled, e["enabled"].as_bool().unwrap());
         assert_eq!(d.note, e["note"].as_str().unwrap());
     }
-    assert_eq!(defaults.len(), g["dopings"].as_array().unwrap().len());
+    // 뒤에 붙은 것은 TWeak이 더한 도핑이다
+    let original = g["dopings"].as_array().unwrap().len();
+    assert_eq!(defaults[original..], hunting_exp::added_dopings());
     for (d, e) in hunting_exp::default_grounds()
         .iter()
         .zip(g["grounds"].as_array().unwrap())
@@ -158,13 +160,16 @@ fn hunting_exp_matches_typescript() {
         assert_eq!(d.base_xp, e["baseXp"].as_f64().unwrap());
     }
     for (n, case) in g["hunting"].as_array().unwrap().iter().enumerate() {
-        let mut dopings = defaults.clone();
+        let mut dopings = defaults[..original].to_vec();
         for (i, d) in dopings.iter_mut().enumerate() {
             d.enabled = case["enabled"][i].as_bool().unwrap();
             d.percent = case["percents"][i].as_f64().unwrap();
         }
         let base = case["baseXp"].as_f64().unwrap();
-        let happy = case["happyHour"].as_bool().unwrap();
+        let happy = hunting_exp::Boost {
+            happy_hour: case["happyHour"].as_bool().unwrap(),
+            ..Default::default()
+        };
         let r = hunting_exp::calculate(
             &dopings,
             base,

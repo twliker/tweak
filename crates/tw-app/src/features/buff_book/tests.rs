@@ -132,15 +132,15 @@ fn opens_with_all_buffs_and_saves_nothing(cx: &mut TestAppContext) {
     let store = setup(cx);
     let (handle, view) = open(cx);
     view.read_with(cx, |v, _| {
-        assert_eq!(v.book.buffs.len(), 42);
-        assert_eq!(v.book.visible().len(), 42);
+        assert_eq!(v.book.buffs.len(), 62);
+        assert_eq!(v.book.visible().len(), 62);
         assert_eq!(v.book.label, "프리셋 없이 직접 선택 중");
         let kinds: Vec<_> = v.book.cards.iter().map(|c| c.kind.clone()).collect();
         assert_eq!(kinds, vec![CardKind::Direct, CardKind::Standard]);
         assert_eq!(v.book.creation_enabled(), (true, false));
     });
     assert!(visible(cx, handle, "buff-0"));
-    assert!(visible(cx, handle, "pick-41"));
+    assert!(visible(cx, handle, "pick-61"));
     assert!(!visible(cx, handle, "save-preset"));
     assert!(!visible(cx, handle, "dialog"));
     assert!(store.values.borrow().is_empty());
@@ -153,7 +153,7 @@ fn filters_by_search_category_and_selection(cx: &mut TestAppContext) {
     let search = view.read_with(cx, |v, _| v.search.clone());
     type_into(cx, handle, &search, "군고구마");
     let n = view.read_with(cx, |v, _| v.book.visible().len());
-    assert!((2..42).contains(&n));
+    assert!((2..62).contains(&n));
 
     type_into(cx, handle, &search, "");
     click(cx, handle, &["category-3"]);
@@ -194,6 +194,7 @@ fn picks_buffs_replaces_same_group_and_sums(cx: &mut TestAppContext) {
         Some(r#"["util_concentrate","exp_heart"]"#)
     );
     assert!(visible(cx, handle, "summary"));
+    assert!(visible(cx, handle, "damage-parts"));
 
     // 카드를 누르면 설명이 펼쳐진다
     let i = index(&view, cx, "exp_heart");

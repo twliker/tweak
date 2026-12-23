@@ -586,7 +586,8 @@
       "damage": 5,
       "critical": 5,
       "speed": 2
-    }
+    },
+    "damageGroup": "general"
   },
   {
     "id": "dmg_club_p",
@@ -602,7 +603,8 @@
     "description": "클럽 포인트로 구매.",
     "effects": {
       "damage": 5
-    }
+    },
+    "damageGroup": "general"
   },
   {
     "id": "dmg_izabel",
@@ -623,7 +625,8 @@
     "description": "특선 묘약(대미지)과 중복 불가.",
     "effects": {
       "damage": 10
-    }
+    },
+    "damageGroup": "izabel"
   },
   {
     "id": "dmg_izabel_special",
@@ -639,7 +642,8 @@
     "description": "이자벨 비법(대미지)과 중복 불가 그룹.",
     "effects": {
       "damage": 10
-    }
+    },
+    "damageGroup": "izabel"
   },
   {
     "id": "util_illumination",
@@ -666,7 +670,8 @@
       "critical": 10,
       "speed": 15,
       "attribute": 15
-    }
+    },
+    "damageGroup": "izabel"
   },
   {
     "id": "util_snowman",
@@ -692,7 +697,8 @@
       "critical": 10,
       "speed": 15,
       "attribute": 15
-    }
+    },
+    "damageGroup": "izabel"
   },
   {
     "id": "util_concentrate",
@@ -800,5 +806,333 @@
     "effects": {
       "dex": 200
     }
+  },
+  {
+    "id": "exp_izabel_elixir",
+    "name": "이자벨의 선약 (경험)",
+    "category": "Experience",
+    "effect": "경험치 +1000%",
+    "duration": "30분",
+    "durationMs": 1800000,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "assets/img/buffs/이자벨경험.png",
+    "chatTriggers": [],
+    "description": "이자벨의 비법, 특선 묘약과는 다른 버프.",
+    "effects": {
+      "exp": 1000
+    }
+  },
+  {
+    "id": "exp_rune_crystal",
+    "name": "룬 크리스탈 (경험치)",
+    "category": "Experience",
+    "effect": "경험치 +100%",
+    "duration": "미확인",
+    "durationMs": 0,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "룬 크리스탈로 얻는 경험치 버프.",
+    "effects": {
+      "exp": 100
+    }
+  },
+  {
+    "id": "exp_stray_cat",
+    "name": "길고양이1의 경험 전수",
+    "category": "Experience",
+    "effect": "경험치 +30%",
+    "duration": "1시간",
+    "durationMs": 3600000,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "네냐플 길고양이1 대화. 하루 1회.",
+    "effects": {
+      "exp": 30
+    }
+  },
+  {
+    "id": "exp_pet_hatch",
+    "name": "펫 부화 보너스",
+    "category": "Experience",
+    "effect": "경험치 +50%",
+    "duration": "30일",
+    "durationMs": 0,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "펫 알을 부화하면 30일 동안 적용.",
+    "effects": {
+      "exp": 50
+    }
+  },
+  {
+    "id": "exp_advice_flower",
+    "name": "조언의 꽃",
+    "category": "Experience",
+    "effect": "경험치 +50%",
+    "duration": "30일",
+    "durationMs": 0,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "캐시 상품.",
+    "effects": {
+      "exp": 50
+    }
+  },
+  {
+    "id": "exp_exploration",
+    "name": "탐험 포인트 (경험치)",
+    "category": "Experience",
+    "effect": "경험치 +100%",
+    "duration": "30분/1시간",
+    "durationMs": 3600000,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "assets/img/buffs/탐험포인트경험치.png",
+    "chatTriggers": [],
+    "description": "탐험 포인트로 얻는 버프.",
+    "effects": {
+      "exp": 100
+    }
+  },
+  {
+    "id": "rare_izabel_luck",
+    "name": "이자벨의 비법 (행운)",
+    "category": "DropRate",
+    "effect": "레어 +50%",
+    "duration": "30분",
+    "durationMs": 1800000,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "확률형 아이템 획득.",
+    "effects": {
+      "rare": 50
+    }
+  },
+  {
+    "id": "rare_clover",
+    "name": "행운의 네잎클로버",
+    "category": "DropRate",
+    "effect": "레어 +100%",
+    "duration": "미확인",
+    "durationMs": 0,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "레어 확률이 오르는 아이템.",
+    "effects": {
+      "rare": 100
+    }
+  },
+  {
+    "id": "rare_pet_treasure",
+    "name": "펫 스킬 (보물찾기)",
+    "category": "DropRate",
+    "effect": "레어 +50%",
+    "duration": "미확인",
+    "durationMs": 0,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "펫 스킬로 적용.",
+    "effects": {
+      "rare": 50
+    }
+  },
+  {
+    "id": "rare_rune_legacy",
+    "name": "룬 스킬 (위대한 유산)",
+    "category": "DropRate",
+    "effect": "레어 +40%",
+    "duration": "미확인",
+    "durationMs": 0,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "룬 스킬로 적용.",
+    "effects": {
+      "rare": 40
+    }
+  },
+  {
+    "id": "rare_exploration",
+    "name": "탐험 포인트 (레어)",
+    "category": "DropRate",
+    "effect": "레어 +100%",
+    "duration": "30분/1시간",
+    "durationMs": 3600000,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "assets/img/buffs/탐험포인트레어.png",
+    "chatTriggers": [],
+    "description": "탐험 포인트로 얻는 버프.",
+    "effects": {
+      "rare": 100
+    }
+  },
+  {
+    "id": "rare_stamp",
+    "name": "도전 과제 완료 도장 (레어)",
+    "category": "DropRate",
+    "effect": "레어 +400%",
+    "duration": "1시간",
+    "durationMs": 3600000,
+    "group": "rare_stamp",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "도전 과제 완료 도장으로 교환. 참 잘했어요(레어)와 중복 불가.",
+    "effects": {
+      "rare": 400
+    }
+  },
+  {
+    "id": "rare_goodjob_100",
+    "name": "참 잘했어요 (레어 +100%)",
+    "category": "DropRate",
+    "effect": "레어 +100%",
+    "duration": "2시간",
+    "durationMs": 7200000,
+    "group": "rare_stamp",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "일일/주간 과제 보상. 레어 도장끼리 중복 불가.",
+    "effects": {
+      "rare": 100
+    }
+  },
+  {
+    "id": "rare_goodjob_150",
+    "name": "참 잘했어요 (레어 +150%)",
+    "category": "DropRate",
+    "effect": "레어 +150%",
+    "duration": "1시간",
+    "durationMs": 3600000,
+    "group": "rare_stamp",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "일일/주간 과제 보상. 레어 도장끼리 중복 불가.",
+    "effects": {
+      "rare": 150
+    }
+  },
+  {
+    "id": "dmg_izabel_battle",
+    "name": "이자벨의 비법 (전투)",
+    "category": "Damage",
+    "effect": "대미지 +10%, 받는 피해 -10%",
+    "duration": "30분",
+    "durationMs": 1800000,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "받는 피해 감소는 합산하지 않음.",
+    "effects": {
+      "damage": 10
+    },
+    "damageGroup": "izabel"
+  },
+  {
+    "id": "dmg_ham",
+    "name": "괴력의 햄",
+    "category": "Damage",
+    "effect": "대미지 +10%",
+    "duration": "미확인",
+    "durationMs": 0,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "공격 피해량이 오르는 음식.",
+    "effects": {
+      "damage": 10
+    },
+    "damageGroup": "general"
+  },
+  {
+    "id": "dmg_rune_counter",
+    "name": "룬 스킬 (최후의 반격)",
+    "category": "Damage",
+    "effect": "대미지 +20%",
+    "duration": "미확인",
+    "durationMs": 0,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "룬 스킬로 적용.",
+    "effects": {
+      "damage": 20
+    },
+    "damageGroup": "general"
+  },
+  {
+    "id": "dmg_exploration",
+    "name": "탐험 포인트 (대미지)",
+    "category": "Damage",
+    "effect": "대미지 +5%",
+    "duration": "30분/1시간",
+    "durationMs": 3600000,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "탐험 포인트로 얻는 버프.",
+    "effects": {
+      "damage": 5
+    },
+    "damageGroup": "general"
+  },
+  {
+    "id": "util_attendance",
+    "name": "스페셜 출석 체크",
+    "category": "Utility",
+    "effect": "경험치 +100%, 대미지 +10%, 받는 피해 -10%",
+    "duration": "미확인",
+    "durationMs": 0,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "받는 피해 감소는 합산하지 않음.",
+    "effects": {
+      "exp": 100,
+      "damage": 10
+    },
+    "damageGroup": "general"
+  },
+  {
+    "id": "util_tw_power",
+    "name": "테일즈위버의 기운",
+    "category": "Utility",
+    "effect": "레어 +50%, 대미지 +5%",
+    "duration": "미확인",
+    "durationMs": 0,
+    "group": "none",
+    "removeOnExit": false,
+    "image": "",
+    "chatTriggers": [],
+    "description": "능력치도 오르지만 수치를 확인하지 못해 합산하지 않음.",
+    "effects": {
+      "rare": 50,
+      "damage": 5
+    },
+    "damageGroup": "general"
   }
 ]
