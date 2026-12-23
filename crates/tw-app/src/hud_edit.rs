@@ -39,7 +39,7 @@ pub const HUDS: [(FeatureId, &str); 6] = [
     (pinned_note::HUD_ID, "📝 고정 메모"),
     (today_summary::ID, "📋 오늘의 요약 HUD"),
     (xp_widget::ID, "📈 경험치 HUD"),
-    (abandoned_hud::ID, "💎 어벤던로드 HUD"),
+    (abandoned_hud::ID, "💎 어밴던로드 HUD"),
     (digsite_hud::ID, "⛏️ 발굴지 현황 HUD"),
     (buff_hud::ID, "🧪 버프 HUD"),
 ];

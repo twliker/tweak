@@ -6,7 +6,8 @@ use serde_json::Value;
 use tw_core::tools::coefficient::{self as core, AttackType, Form, PARTS, STATS};
 use tw_store::coefficient_storage::{self as st, Catalog, Presets};
 
-const DICTIONARY: &str = include_str!("../../../assets/data/equipment_dic.json");
+/// 기존 앱과 같은 장비 사전 사본 (배포 사전은 값을 고쳐 왔다)
+const DICTIONARY: &str = include_str!("../../tw-core/tests/fixtures/legacy_equipment_dic.json");
 const BUFFS: &str = include_str!("../../../assets/data/buffs.json");
 
 fn golden() -> Value {
@@ -113,7 +114,9 @@ fn check_output(form: &Form, store: &HashMap<String, String>, want: &Value, ctx:
     let guide = want["guide"].as_array().unwrap();
     assert_eq!(out.guide.len(), guide.len(), "{ctx}");
     for (g, w) in out.guide.iter().zip(guide) {
-        assert_eq!(g.name, s(&w["name"]), "{ctx}");
+        // 콘텐츠 이름은 게임 표기로 바로잡았다.
+        let name = s(&w["name"]).replace("아페테리아", "아페티리아");
+        assert_eq!(g.name, name, "{ctx}");
         assert_eq!(g.hit, w["hit"].as_i64().unwrap(), "{ctx} {}", g.name);
         assert_eq!(g.hit_ok, w["hitOk"].as_bool().unwrap(), "{ctx} {}", g.name);
         assert_eq!(g.status.label(), s(&w["status"]), "{ctx} {}", g.name);

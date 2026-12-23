@@ -88,7 +88,7 @@ struct LabView {
 impl LabView {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("한글로 입력해 보세요 (예: 어벤던로드 10회)")
+            InputState::new(window, cx).placeholder("한글로 입력해 보세요 (예: 어밴던로드 10회)")
         });
         Self { input }
     }

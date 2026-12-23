@@ -935,7 +935,7 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
         (
             "coreEclipse",
             "이클립스",
-            "이클립스/아페테리아/최후의 결전/골고다 적용 코어 강화 능력치 합을 입력해 주세요.",
+            "이클립스/아페티리아/최후의 결전/골고다 적용 코어 강화 능력치 합을 입력해 주세요.",
         ),
         (
             "coreRubicona",

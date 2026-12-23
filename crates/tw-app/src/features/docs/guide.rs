@@ -1061,7 +1061,7 @@ fn hud_tab(cx: &mut Cx) -> Div {
                     3,
                     "gem",
                     0xfbbf24,
-                    "4. 어벤던로드 위젯",
+                    "4. 어밴던로드 위젯",
                     hud_side(
                         Some(("go-magic-stone", "계산기", |cx| {
                             commands::run(
@@ -1072,7 +1072,7 @@ fn hud_tab(cx: &mut Cx) -> Div {
                         HotkeyAction::ToggleAbandonedHud,
                         cx,
                     ),
-                    desc("어벤던로드 지역별 입장 횟수와 마정석 실시간 수익을 집계합니다. (10회 달성 시 축하 카드)"),
+                    desc("어밴던로드 지역별 입장 횟수와 마정석 실시간 수익을 집계합니다. (10회 달성 시 축하 카드)"),
                 ))
                 .child(hud_entry(
                     4,
@@ -1346,7 +1346,7 @@ const SHORTCUT_ROWS: [(&str, Option<&str>, HotkeyAction); 10] = [
     ),
     ("버프 타이머 HUD 토글", None, HotkeyAction::ToggleBuffHud),
     (
-        "어벤던로드 HUD 토글",
+        "어밴던로드 HUD 토글",
         None,
         HotkeyAction::ToggleAbandonedHud,
     ),

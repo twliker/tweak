@@ -91,7 +91,7 @@ pub fn closed(cx: &App) {
 /// 어벤던로드 지역 10회 알림 문구 (기존과 같음)
 pub fn abandoned_ten(region: &str) -> (&'static str, String) {
     (
-        "어벤던로드 알림",
+        "어밴던로드 알림",
         format!("{region} 지역 10회 도달! 최고 효율 구간입니다."),
     )
 }

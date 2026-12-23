@@ -1,7 +1,7 @@
 //! 렐릭 강화 시뮬레이션 창 (기존 `relic-calculator.html`, 계산은 [`tw_core::tools::relic`]).
 //!
 //! 기능 계약
-//! - 렐릭 종류(펜던트·브라이슬릿), 지금 단계, 목표 단계(지금 단계 이상), 성소 난이도(1~20, 기본 20)를 고른다.
+//! - 렐릭 종류(펜던트·브레이슬릿), 지금 단계, 목표 단계(지금 단계 이상), 성소 난이도(1~20, 기본 20)를 고른다.
 //! - 능력치마다 지금 값을 적는다(0~지금 단계 MAX). 합계와 "능력치당 MAX·합계 MAX·남은 성공", 강화 성공 확률을 보인다.
 //!   종류를 바꾸면 같은 능력치 값은 이어 쓴다.
 //! - 시뮬레이션: "시뮬레이션 실행"을 누를 때마다 목표 MAX까지 한 번 굴린다(실제 시도·필요 성공·진화·총 SEED·소모 재료).
@@ -363,7 +363,7 @@ impl RelicView {
         let mut sides = select("side");
         for (side, label) in [
             (Side::Right, "펜던트 (렐릭 오른쪽)"),
-            (Side::Left, "브라이슬릿 (렐릭 왼쪽)"),
+            (Side::Left, "브레이슬릿 (렐릭 왼쪽)"),
         ] {
             sides = sides.option(
                 SharedString::from(format!("side-{}", side.key())),
@@ -740,7 +740,7 @@ mod tests {
         view.read_with(cx, |v, cx| {
             assert_eq!(v.side, Side::Left);
             assert_eq!(v.stats.len(), 4);
-            // 브라이슬릿 1강 MAX는 20, 같은 능력치가 없으니 0에서 시작
+            // 브레이슬릿 1강 MAX는 20, 같은 능력치가 없으니 0에서 시작
             assert_eq!(v.cap(), 20);
             assert_eq!(v.total(cx), 0.0);
         });

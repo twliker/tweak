@@ -225,7 +225,7 @@ fn desktop_notification(cx: &mut TestAppContext) {
     assert_eq!(
         log.borrow().as_slice(),
         &[(
-            "어벤던로드 알림".to_string(),
+            "어밴던로드 알림".to_string(),
             "카디프 지역 10회 도달! 최고 효율 구간입니다.".to_string()
         )]
     );

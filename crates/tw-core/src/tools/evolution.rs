@@ -16,7 +16,7 @@ pub const MOON_HERB_FIXED_COST_SEED: f64 = 650_000_000.0;
 pub const HISTORY_SCHEMA_VERSION: u32 = 1;
 /// 엘소로 살 수 있는 재료와 개당 엘소
 pub const ELSO_MATERIAL: &str = "태청금액신단";
-pub const ELSO_UNIT_PRICE: f64 = 23_000.0;
+pub const ELSO_UNIT_PRICE: f64 = 15_000.0;
 const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
 
 /// 이클립스 전용 카드에서 따로 계산하는 재료

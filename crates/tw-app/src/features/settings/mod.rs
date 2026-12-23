@@ -381,7 +381,7 @@ pub const SHORTCUTS: [Shortcut; 8] = [
         icon: "shield-alert",
         color: crate::theme::tw::ROSE_400,
         title: "게임 진행 알림",
-        detail: "보스 기믹·어벤던로드·도전과제 등 알림음 변경",
+        detail: "보스 기믹·어밴던로드·도전과제 등 알림음 변경",
         jump: Jump::Section(game_alarms::GIMMICK_SECTION),
     },
     Shortcut {

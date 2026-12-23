@@ -176,7 +176,7 @@ pub const FIELDS: &[ShareField] = &[
     f(
         Layout,
         "abandonedWidgetPos",
-        "어벤던 HUD 위치",
+        "어밴던 HUD 위치",
         Hud("bottom"),
         "",
     ),
@@ -483,14 +483,14 @@ pub const FIELDS: &[ShareField] = &[
     f(
         Alerts,
         "abandonedAlertEnabled",
-        "어벤던 알림",
+        "어밴던 알림",
         Toggle,
         "true",
     ),
     f(
         Alerts,
         "abandonedAlertVolume",
-        "어벤던 음량",
+        "어밴던 음량",
         Number { min: 0., max: 100. },
         "40",
     ),

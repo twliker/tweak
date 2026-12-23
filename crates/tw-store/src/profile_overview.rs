@@ -276,14 +276,14 @@ fn category(kind: Option<&str>, event: Option<&str>) -> String {
         return "기타 기록".into();
     };
     let label = match event {
-        "ABANDONED_FEE" => "어벤던로드 입장료",
+        "ABANDONED_FEE" => "어밴던로드 입장료",
         "SEED_GAINED" => "SEED 수익",
         "XP_CHANGED" => "경험치 변동",
         "ITEM_LOOTED" => "아이템 획득",
         "MAGIC_STONE_GAIN" => "마정석 획득",
         "MAGIC_STONE_LOSS" => "마정석 사용",
         "BUFF_USED" => "버프 사용",
-        "ABANDONED_NU_ACQUISITION" => "어벤던로드 누 발견",
+        "ABANDONED_NU_ACQUISITION" => "어밴던로드 누 발견",
         "NORMAL_CHAT" => "도전과제 시작",
         "SUPPLY_RECAPTURE" => "보급품 탈환",
         e if e.ends_with("_CLEAR") || e.ends_with("_COMPLETE") || e.ends_with("_GAIN") => {
@@ -712,7 +712,7 @@ mod tests {
 
         assert_eq!(
             sample_text(Some(&p("ABANDONED_FEE", json!({"amount":12000}))), &catalog),
-            "어벤던로드 입장료 · -12,000 SEED"
+            "어밴던로드 입장료 · -12,000 SEED"
         );
         assert_eq!(
             sample_text(Some(&p("SEED_GAINED", json!({"amount":5000}))), &catalog),

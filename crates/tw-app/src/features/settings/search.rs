@@ -230,8 +230,17 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             P("hud-widgets"),
         ),
         (
-            "어벤던로드 마정석 위젯 HUD",
-            &["어벤던", "어벤던로드", "마정석", "수익", "seed", "hud"],
+            "어밴던로드 마정석 위젯 HUD",
+            &[
+                "어밴던",
+                "어벤던",
+                "어밴던로드",
+                "어벤던로드",
+                "마정석",
+                "수익",
+                "seed",
+                "hud",
+            ],
             P("hud-widgets"),
         ),
         (
@@ -293,9 +302,11 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             P("game-alarms"),
         ),
         (
-            "어벤던로드 10회 완료 알림 & 사운드",
+            "어밴던로드 10회 완료 알림 & 사운드",
             &[
+                "어밴던",
                 "어벤던",
+                "어밴던로드",
                 "어벤던로드",
                 "10회",
                 "보석알림",

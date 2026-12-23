@@ -889,7 +889,7 @@ fn hud_components(view: &SettingsView, cx: &mut Cx) -> Div {
         ),
         (
             "gem",
-            "어벤던로드 위젯",
+            "어밴던로드 위젯",
             "지역별 횟수, 실시간 마정석 수익 HUD",
             tw::AMBER_400,
             "shortcut-hud",

@@ -32,7 +32,7 @@ pub fn ten_sound(device: &serde_json::Map<String, serde_json::Value>) -> Option<
     )
 }
 /// 10회 알림 토스트 문구 (기존 `label`)
-pub const TEN_TOAST: &str = "어벤던로드 10회 완료";
+pub const TEN_TOAST: &str = "어밴던로드 10회 완료";
 
 /// 프로필별 설정 (없으면 모두 켜짐).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,7 +65,7 @@ impl FieldSettings {
 
 /// 알람 이력 문구 (기존 `logMessage`).
 pub fn ten_log_message(region: &str) -> String {
-    format!("[어벤던로드] {region} 지역 10회 도달")
+    format!("[어밴던로드] {region} 지역 10회 도달")
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -187,7 +187,7 @@ mod tests {
         assert_eq!(b.apply_abandoned(ten(), t0), None);
         assert_eq!(
             ten_log_message("카디프"),
-            "[어벤던로드] 카디프 지역 10회 도달"
+            "[어밴던로드] 카디프 지역 10회 도달"
         );
         let mut v = Map::new();
         v.insert("supplyHelperEnabled".into(), Value::Bool(false));

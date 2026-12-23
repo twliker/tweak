@@ -155,7 +155,7 @@ fn parts_elso_and_saved_prices(cx: &mut TestAppContext) {
     assert_eq!(store.get(ELSO_KEY).as_deref(), Some("true"));
     let after = view.read_with(cx, |v, cx| v.result(cx));
     assert_eq!(after.material_seed, 0.0);
-    assert_eq!(after.total_elso, 6.0 * 23_000.0);
+    assert_eq!(after.total_elso, 6.0 * 15_000.0);
     assert!(visible(cx, handle, "total-elso"));
     click(cx, handle, &["option-weapon"]);
     view.read_with(cx, |v, _| assert_eq!(v.category, Category::Weapon));

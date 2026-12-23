@@ -125,7 +125,7 @@ pub fn preview_label(key: &str) -> (&'static str, bool) {
         "questCompleteAlertSound" => ("도전과제 완료 알림", false),
         "abyssTreasureAlertSound" => ("심연의 보물창고 완료 알림", false),
         "specialMonsterAlertSound" => ("공허 특별 몬스터 출현 알림", false),
-        "abandonedAlertSound" => ("어벤던로드 10회 완료 알림", false),
+        "abandonedAlertSound" => ("어밴던로드 10회 완료 알림", false),
         "golgothaAlertSound" => ("골고다 강력한 적 출현 알림", false),
         "ethosAlertSound" => ("에토스 기믹 알림", false),
         "abyssApostleStartSound" => ("제2사도 반사 시작", false),
@@ -337,7 +337,7 @@ pub const FIELDS: &[Field] = &[
         Device,
         true,
         "HUD 컴포넌트 단축키 뱃지 표시",
-        "스톱워치, 경험치, 어벤던로드, 오늘의 요약, 버프 타이머 등 각 HUD 위젯에 제어 단축키(C+S+S 등) 미니 뱃지를 표시합니다.",
+        "스톱워치, 경험치, 어밴던로드, 오늘의 요약, 버프 타이머 등 각 HUD 위젯에 제어 단축키(C+S+S 등) 미니 뱃지를 표시합니다.",
     ),
     // HUD — 경험치
     toggle(
@@ -463,7 +463,7 @@ pub const FIELDS: &[Field] = &[
         "abandonedEnabled",
         Profile,
         true,
-        "어벤던로드 HUD",
+        "어밴던로드 HUD",
         "",
     ),
     number(
@@ -471,7 +471,7 @@ pub const FIELDS: &[Field] = &[
         "abandonedAutoHideMinutes",
         (10., 0., 1_440., 1.),
         "분",
-        "어벤던로드 HUD 자동 숨김 (0이면 숨기지 않음)",
+        "어밴던로드 HUD 자동 숨김 (0이면 숨기지 않음)",
         "",
     ),
     toggle(
@@ -496,20 +496,20 @@ pub const FIELDS: &[Field] = &[
         "abandonedAlertEnabled",
         Profile,
         true,
-        "어벤던로드 10회 완료 알림",
-        "어벤던로드 지역 도전이 10회에 도달하면 카드와 효과음을 출력합니다. 효과음만 끄려면 알림음을 '사용 안 함'으로 고르세요.",
+        "어밴던로드 10회 완료 알림",
+        "어밴던로드 지역 도전이 10회에 도달하면 카드와 효과음을 출력합니다. 효과음만 끄려면 알림음을 '사용 안 함'으로 고르세요.",
     ),
     sound(
         super::game_alarms::GIMMICK_SECTION,
         "abandonedAlertSound",
         "orb.mp3",
         "abandonedAlertVolume",
-        "어벤던로드 알림음",
+        "어밴던로드 알림음",
     ),
     volume(
         super::game_alarms::GIMMICK_SECTION,
         "abandonedAlertVolume",
-        "어벤던로드 알림 음량",
+        "어밴던로드 알림 음량",
     ),
     toggle(
         super::game_alarms::GIMMICK_SECTION,

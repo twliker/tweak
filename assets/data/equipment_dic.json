@@ -8,7 +8,7 @@
     "stats": {
       "stab": "122-132",
       "hack": "122-132",
-      "def": "270-320",
+      "def": "285-335",
       "mag_atk": "122-132",
       "mag_def": "285-335",
       "hit": "122-132",
@@ -19,7 +19,7 @@
     "maxStats": {
       "stab": "202",
       "hack": "202",
-      "def": "430",
+      "def": "460",
       "mag_atk": "202",
       "mag_def": "460",
       "hit": "202",
@@ -30,7 +30,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "改-세크리드 아뮬렛",
@@ -63,7 +63,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "改-세크리드 망토",
@@ -87,7 +87,7 @@
       "hack": "460",
       "def": "202",
       "mag_atk": "460",
-      "mag_def": "192",
+      "mag_def": "202",
       "hit": "202",
       "eva": "202",
       "agi": "202",
@@ -96,7 +96,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "改-세크리드 건틀렛",
@@ -129,7 +129,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "改-세크리드 부츠",
@@ -162,7 +162,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 대거",
@@ -314,7 +314,7 @@
     "category": "단검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060382.png",
     "stats": {
       "stab": "475-525",
       "hack": "190-220",
@@ -345,7 +345,7 @@
     "category": "단검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060382.png",
     "stats": {
       "stab": "550-600",
       "hack": "250-280",
@@ -369,7 +369,7 @@
     "delay": "55%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 나이프",
@@ -523,7 +523,7 @@
     "category": "단도",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060383.png",
     "stats": {
       "stab": "410-450",
       "hack": "410-450",
@@ -554,7 +554,7 @@
     "category": "단도",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060383.png",
     "stats": {
       "stab": "480-530",
       "hack": "480-530",
@@ -578,7 +578,7 @@
     "delay": "55%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 블레이드",
@@ -736,7 +736,7 @@
     "category": "대검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060374.png",
     "stats": {
       "mag_atk": "410-450",
       "hack": "410-450",
@@ -769,7 +769,7 @@
     "category": "대검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060374.png",
     "stats": {
       "mag_atk": "480-530",
       "hack": "480-530",
@@ -795,7 +795,7 @@
     "delay": "100%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "데모닉 혼",
@@ -1102,7 +1102,7 @@
     "category": "도끼",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060384.png",
     "stats": {
       "hack": "475-525",
       "stab": "190-220",
@@ -1129,14 +1129,14 @@
     "statReq": "Eta 21"
   },
   {
-    "name": "이클립스 액스",
+    "name": "改-세크리드 액스",
     "category": "도끼",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060384.png",
     "stats": {
-      "hack": "250-280",
-      "stab": "550-600",
+      "hack": "550-600",
+      "stab": "250-280",
       "def": "36-40",
       "mag_def": "31-33",
       "hit": "35-37",
@@ -1157,7 +1157,7 @@
     "delay": "65%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 로드",
@@ -1301,7 +1301,7 @@
     "category": "로드",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060380.png",
     "stats": {
       "mag_def": "465-515",
       "mag_atk": "190-220",
@@ -1330,29 +1330,29 @@
     "category": "로드",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060380.png",
     "stats": {
-      "mag_def": "360-410",
-      "mag_atk": "130-160",
-      "def": "36-40",
-      "hit": "35-37",
-      "eva": "33-36",
-      "agi": "27-31",
-      "cri": "27-30"
+      "mag_def": "540-590",
+      "mag_atk": "250-280",
+      "def": "38-41",
+      "hit": "37-39",
+      "eva": "35-38",
+      "agi": "29-33",
+      "cri": "29-32"
     },
     "maxStats": {
-      "mag_def": "600",
-      "mag_atk": "600",
-      "def": "120",
-      "hit": "120",
-      "eva": "120",
-      "agi": "120",
-      "cri": "120"
+      "mag_def": "840",
+      "mag_atk": "840",
+      "def": "130",
+      "hit": "130",
+      "eva": "130",
+      "agi": "130",
+      "cri": "130"
     },
     "delay": "90%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 로브",
@@ -1474,7 +1474,7 @@
     "category": "로브",
     "group": "갑옷",
     "part": "armor",
-    "image": "",
+    "image": "item_1060405.png",
     "stats": {
       "def": "420-470",
       "mag_def": "410-460",
@@ -1490,14 +1490,14 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Mr 75"
+    "statReq": "Eta 21"
   },
   {
     "name": "改-세크리드 로브",
     "category": "로브",
     "group": "갑옷",
     "part": "armor",
-    "image": "",
+    "image": "item_1060405.png",
     "stats": {
       "def": "435-485",
       "mag_def": "445-495",
@@ -1513,7 +1513,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Mr 75"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 리스트",
@@ -1601,7 +1601,7 @@
     },
     "delay": "",
     "synth": "2",
-    "levelReq": "Lv310",
+    "levelReq": "Lv300",
     "statReq": ""
   },
   {
@@ -1694,7 +1694,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "매직 슬래셔 오브 아카드",
@@ -1923,7 +1923,7 @@
     "category": "마법 베기",
     "group": "아티팩트",
     "part": "artifact",
-    "image": "",
+    "image": "item_1044839.png",
     "stats": {
       "damage_pct": "30%",
       "dmg_red_pct": "30%",
@@ -2056,7 +2056,7 @@
     "category": "마법갑옷",
     "group": "갑옷",
     "part": "armor",
-    "image": "cellImage_966303974_4.jpg",
+    "image": "item_1044296.png",
     "stats": {
       "stab": "107-122",
       "def": "310-360",
@@ -2099,14 +2099,14 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Def 80"
+    "statReq": "Eta 21"
   },
   {
     "name": "改-세크리드 리플렉트 아머",
     "category": "마법갑옷",
     "group": "갑옷",
     "part": "armor",
-    "image": "",
+    "image": "item_1060831.png",
     "stats": {
       "stab": "140-160",
       "def": "435-485",
@@ -2124,7 +2124,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Def 80"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 크리스(sub)",
@@ -2266,7 +2266,7 @@
     "category": "마법검(sub)",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060396.png",
     "stats": {
       "def": "21~23",
       "mag_atk": "190~220",
@@ -2295,7 +2295,7 @@
     "category": "마법검(sub)",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060396.png",
     "stats": {
       "def": "21~23",
       "mag_atk": "250-280",
@@ -2317,7 +2317,7 @@
     "delay": "75%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 크리스",
@@ -2406,7 +2406,7 @@
     "stats": {
       "def": "19-21",
       "mag_atk": "115-130",
-      "mag_def": "280-310",
+      "mag_def": "195-225",
       "hit": "30-32",
       "eva": "20-21",
       "agi": "15-17",
@@ -2460,7 +2460,7 @@
     "category": "마법검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060395.png",
     "stats": {
       "def": "21~23",
       "mag_atk": "190~220",
@@ -2489,21 +2489,29 @@
     "category": "마법검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060395.png",
     "stats": {
       "def": "21~23",
-      "mag_atk": "190~220",
-      "mag_def": "385~435",
+      "mag_atk": "250-280",
+      "mag_def": "430-480",
       "hit": "32~34",
       "eva": "22~23",
       "agi": "17~19",
       "cri": "17~19"
     },
-    "maxStats": {},
+    "maxStats": {
+      "def": "130",
+      "mag_atk": "840",
+      "mag_def": "840",
+      "hit": "130",
+      "eva": "130",
+      "agi": "130",
+      "cri": "130"
+    },
     "delay": "75%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "매지카 오브 아카드",
@@ -2718,7 +2726,7 @@
     "category": "마법공격",
     "group": "아티팩트",
     "part": "artifact",
-    "image": "",
+    "image": "item_1044833.png",
     "stats": {
       "damage_pct": "30%",
       "dmg_red_pct": "30%",
@@ -2957,7 +2965,7 @@
     "category": "마법방어(신성)",
     "group": "아티팩트",
     "part": "artifact",
-    "image": "",
+    "image": "item_1044834.png",
     "stats": {
       "damage_pct": "30%",
       "dmg_red_pct": "30%",
@@ -3126,7 +3134,7 @@
     "category": "마법총",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060388.png",
     "stats": {
       "def": "39-43",
       "mag_atk": "485-535",
@@ -3155,7 +3163,7 @@
     "category": "마법총",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060388.png",
     "stats": {
       "def": "39-43",
       "mag_atk": "560-610",
@@ -3177,7 +3185,7 @@
     "delay": "80%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 마법 탄창",
@@ -3287,7 +3295,7 @@
     "category": "마법탄창",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060415.png",
     "stats": {
       "mag_atk": "355-415",
       "mag_def": "120-140",
@@ -3308,7 +3316,7 @@
     "category": "마법탄창",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060415.png",
     "stats": {
       "mag_atk": "375-425",
       "mag_def": "120-140",
@@ -3322,7 +3330,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 메이스",
@@ -3476,7 +3484,7 @@
     "category": "메이스",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060381.png",
     "stats": {
       "stab": "410-450",
       "hack": "410-450",
@@ -3507,7 +3515,7 @@
     "category": "메이스",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060381.png",
     "stats": {
       "stab": "480-530",
       "hack": "480-530",
@@ -3520,7 +3528,7 @@
     },
     "maxStats": {
       "stab": "840",
-      "hack": "220",
+      "hack": "840",
       "def": "130",
       "mag_def": "130",
       "hit": "130",
@@ -3531,7 +3539,7 @@
     "delay": "95%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 메일",
@@ -3653,7 +3661,7 @@
     "category": "메일",
     "group": "갑옷",
     "part": "armor",
-    "image": "",
+    "image": "item_1060403.png",
     "stats": {
       "def": "510-560",
       "mag_def": "400-450",
@@ -3669,14 +3677,14 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": ""
+    "statReq": "Eta 21"
   },
   {
     "name": "改-세크리드 메일",
     "category": "메일",
     "group": "갑옷",
     "part": "armor",
-    "image": "",
+    "image": "item_1060403.png",
     "stats": {
       "def": "545-595",
       "mag_def": "435-485",
@@ -3684,7 +3692,7 @@
       "cri": "65-85"
     },
     "maxStats": {
-      "def": "700",
+      "def": "800",
       "mag_def": "700",
       "hit": "130",
       "cri": "130"
@@ -3692,7 +3700,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": ""
+    "statReq": "Eta 30"
   },
   {
     "name": "어태커 오브 아카드",
@@ -3921,7 +3929,7 @@
     "category": "물리 복합",
     "group": "아티팩트",
     "part": "artifact",
-    "image": "",
+    "image": "item_1044837.png",
     "stats": {
       "damage_pct": "30%",
       "dmg_red_pct": "30%",
@@ -4096,7 +4104,7 @@
     "category": "물리검(sub)",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060394.png",
     "stats": {
       "stab": "190~220",
       "hack": "390~440",
@@ -4127,7 +4135,7 @@
     "category": "물리검(sub)",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060394.png",
     "stats": {
       "stab": "250-280",
       "hack": "435-485",
@@ -4151,7 +4159,7 @@
     "delay": "75%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 글라디우스",
@@ -4300,7 +4308,7 @@
     "category": "물리검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060393.png",
     "stats": {
       "stab": "190~220",
       "hack": "390~440",
@@ -4331,7 +4339,7 @@
     "category": "물리검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060393.png",
     "stats": {
       "stab": "250-280",
       "hack": "435-485",
@@ -4355,7 +4363,7 @@
     "delay": "75%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 피스톨",
@@ -4507,7 +4515,7 @@
     "category": "물리총",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060387.png",
     "stats": {
       "stab": "475-525",
       "hack": "190-220",
@@ -4538,7 +4546,7 @@
     "category": "물리총",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060387.png",
     "stats": {
       "stab": "550-600",
       "hack": "250-280",
@@ -4562,7 +4570,7 @@
     "delay": "75%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 탄창",
@@ -4672,7 +4680,7 @@
     "category": "물리탄창",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060414.png",
     "stats": {
       "stab": "420-470",
       "def": "90-110",
@@ -4693,7 +4701,7 @@
     "category": "물리탄창",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060414.png",
     "stats": {
       "stab": "440-490",
       "def": "90-110",
@@ -4707,7 +4715,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 실드",
@@ -4809,7 +4817,7 @@
     "category": "방패",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060411.png",
     "stats": {
       "def": "370-420",
       "mag_def": "370-420"
@@ -4828,7 +4836,7 @@
     "category": "방패",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060411.png",
     "stats": {
       "def": "390-440",
       "mag_def": "390-440"
@@ -4840,7 +4848,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 밴드",
@@ -4942,7 +4950,7 @@
     "category": "밴드",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060410.png",
     "stats": {
       "eva": "300-350",
       "agi": "300-350"
@@ -4961,19 +4969,19 @@
     "category": "밴드",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060410.png",
     "stats": {
-      "eva": "300-350",
-      "agi": "300-350"
+      "eva": "320-370",
+      "agi": "320-370"
     },
     "maxStats": {
-      "eva": "510",
-      "agi": "510"
+      "eva": "550",
+      "agi": "550"
     },
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "슬래셔 오브 아카드",
@@ -5188,7 +5196,7 @@
     "category": "베기",
     "group": "아티팩트",
     "part": "artifact",
-    "image": "",
+    "image": "item_1044836.png",
     "stats": {
       "damage_pct": "30%",
       "dmg_red_pct": "30%",
@@ -5363,7 +5371,7 @@
     "category": "봉",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060375.png",
     "stats": {
       "stab": "410-450",
       "hack": "410-450",
@@ -5394,7 +5402,7 @@
     "category": "봉",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060375.png",
     "stats": {
       "stab": "480-530",
       "hack": "480-530",
@@ -5418,7 +5426,7 @@
     "delay": "95%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 사이드",
@@ -5567,7 +5575,7 @@
     "category": "사이드",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060397.png",
     "stats": {
       "stab": "190-220",
       "hack": "475-525",
@@ -5598,7 +5606,7 @@
     "category": "사이드",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060397.png",
     "stats": {
       "stab": "250-280",
       "hack": "550-600",
@@ -5622,7 +5630,7 @@
     "delay": "95%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 레이피어",
@@ -5778,7 +5786,7 @@
     "category": "세검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060370.png",
     "stats": {
       "stab": "475-525",
       "hack": "190-220",
@@ -5811,7 +5819,7 @@
     "category": "세검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060370.png",
     "stats": {
       "stab": "550-600",
       "hack": "250-280",
@@ -5837,7 +5845,7 @@
     "delay": "75%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "세크리드 헬름",
@@ -6158,7 +6166,7 @@
     "category": "셉터",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060391.png",
     "stats": {
       "stab": "105-110",
       "hack": "112-117",
@@ -6191,7 +6199,7 @@
     "category": "셉터",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060391.png",
     "stats": {
       "stab": "105-110",
       "hack": "112-117",
@@ -6217,7 +6225,7 @@
     "delay": "105%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 소드셰이프",
@@ -6262,7 +6270,7 @@
     "category": "소드셰이프",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1045792.png",
     "stats": {
       "stab": "97-107",
       "hack": "234-244",
@@ -6293,7 +6301,7 @@
     "category": "소드셰이프",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1045793.png",
     "stats": {
       "stab": "115-130",
       "hack": "300-330",
@@ -6324,7 +6332,7 @@
     "category": "소드셰이프",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1045794.png",
     "stats": {
       "stab": "130-160",
       "hack": "380-430",
@@ -6355,7 +6363,7 @@
     "category": "소드셰이프",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060402.png",
     "stats": {
       "stab": "190-220",
       "hack": "475-525",
@@ -6386,7 +6394,7 @@
     "category": "소드셰이프",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060402.png",
     "stats": {
       "stab": "250-280",
       "hack": "550-600",
@@ -6410,7 +6418,7 @@
     "delay": "90%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 수정구",
@@ -6512,7 +6520,7 @@
     "category": "수정구",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060412.png",
     "stats": {
       "mag_def": "330-380",
       "hit": "75-95"
@@ -6531,7 +6539,7 @@
     "category": "수정구",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060412.png",
     "stats": {
       "mag_def": "350-400",
       "hit": "75-95"
@@ -6543,7 +6551,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 슈츠",
@@ -6655,7 +6663,7 @@
     "category": "슈츠",
     "group": "갑옷",
     "part": "armor",
-    "image": "",
+    "image": "item_1060406.png",
     "stats": {
       "def": "420-470",
       "eva": "400-450",
@@ -6669,14 +6677,14 @@
     "delay": "",
     "synth": "2",
     "levelReq": "",
-    "statReq": ""
+    "statReq": "Eta 21"
   },
   {
     "name": "改-세크리드 슈츠",
     "category": "슈츠",
     "group": "갑옷",
     "part": "armor",
-    "image": "",
+    "image": "item_1060406.png",
     "stats": {
       "def": "435-485",
       "eva": "415-465",
@@ -6690,7 +6698,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "",
-    "statReq": ""
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 스몰소드",
@@ -6842,7 +6850,7 @@
     "category": "스몰소드",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060385.png",
     "stats": {
       "stab": "475-525",
       "hack": "190-220",
@@ -6873,7 +6881,7 @@
     "category": "스몰소드",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060385.png",
     "stats": {
       "stab": "550-600",
       "hack": "250-280",
@@ -6897,7 +6905,7 @@
     "delay": "80%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 스태프",
@@ -7039,7 +7047,7 @@
     "category": "스태프",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060379.png",
     "stats": {
       "mag_atk": "485-535",
       "def": "38-42",
@@ -7068,7 +7076,7 @@
     "category": "스태프",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060379.png",
     "stats": {
       "mag_atk": "560-610",
       "def": "36-40",
@@ -7090,7 +7098,7 @@
     "delay": "100%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 스펠북",
@@ -7202,7 +7210,7 @@
     "category": "스펠북",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060413.png",
     "stats": {
       "mag_atk": "385-435",
       "eva": "55-75",
@@ -7223,7 +7231,7 @@
     "category": "스펠북",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060413.png",
     "stats": {
       "mag_atk": "405-455",
       "eva": "55-75",
@@ -7237,7 +7245,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "아노마라드 공화국의 아머",
@@ -7571,7 +7579,7 @@
     "category": "아머",
     "group": "갑옷",
     "part": "armor",
-    "image": "",
+    "image": "item_1060404.png",
     "stats": {
       "def": "430-480",
       "mag_def": "380-430",
@@ -7585,14 +7593,14 @@
     "delay": "",
     "synth": "2",
     "levelReq": "",
-    "statReq": ""
+    "statReq": "Eta 21"
   },
   {
     "name": "改-세크리드 아머",
     "category": "아머",
     "group": "갑옷",
     "part": "armor",
-    "image": "",
+    "image": "item_1060404.png",
     "stats": {
       "def": "445-495",
       "mag_def": "405-455",
@@ -7606,7 +7614,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "",
-    "statReq": ""
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 아밍소드",
@@ -7789,7 +7797,7 @@
     "image": "cellImage_1073819565_6.jpg",
     "stats": {
       "stab": "250-280",
-      "hack": "560-610",
+      "hack": "550-600",
       "def": "39-40",
       "mag_def": "33-36",
       "hit": "37-39",
@@ -7800,17 +7808,17 @@
     "maxStats": {
       "stab": "840",
       "hack": "840",
-      "def": "?",
-      "mag_def": "?",
-      "hit": "?",
-      "eva": "?",
-      "agi": "?",
-      "cri": "?"
+      "def": "130",
+      "mag_def": "130",
+      "hit": "130",
+      "eva": "130",
+      "agi": "130",
+      "cri": "130"
     },
     "delay": "90%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "아퀼루스 헬름",
@@ -7941,7 +7949,7 @@
     },
     "delay": "",
     "synth": "2",
-    "levelReq": "Lv310",
+    "levelReq": "Lv300",
     "statReq": ""
   },
   {
@@ -7974,7 +7982,7 @@
     },
     "delay": "",
     "synth": "2",
-    "levelReq": "Lv310",
+    "levelReq": "Lv300",
     "statReq": ""
   },
   {
@@ -8087,7 +8095,7 @@
     "category": "암릿",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060409.png",
     "stats": {
       "mag_atk": "305-355",
       "mag_def": "300-350",
@@ -8108,7 +8116,7 @@
     "category": "암릿",
     "group": "손목",
     "part": "wrist",
-    "image": "",
+    "image": "item_1060409.png",
     "stats": {
       "mag_atk": "325-375",
       "mag_def": "320-370",
@@ -8122,7 +8130,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "어비스 헬름",
@@ -8154,7 +8162,7 @@
     },
     "delay": "",
     "synth": "2",
-    "levelReq": "Lv300",
+    "levelReq": "Lv310",
     "statReq": ""
   },
   {
@@ -8187,7 +8195,7 @@
     },
     "delay": "",
     "synth": "2",
-    "levelReq": "Lv300",
+    "levelReq": "Lv310",
     "statReq": ""
   },
   {
@@ -8220,7 +8228,7 @@
     },
     "delay": "",
     "synth": "2",
-    "levelReq": "Lv300",
+    "levelReq": "Lv310",
     "statReq": ""
   },
   {
@@ -8432,7 +8440,7 @@
     "category": "완드",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060386.png",
     "stats": {
       "def": "37-43",
       "mag_atk": "485-535",
@@ -8461,7 +8469,7 @@
     "category": "완드",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060386.png",
     "stats": {
       "def": "37-43",
       "mag_atk": "560-610",
@@ -8483,7 +8491,7 @@
     "delay": "85%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "이클립스 헬름",
@@ -8515,7 +8523,7 @@
     },
     "delay": "",
     "synth": "2",
-    "levelReq": "Lv300",
+    "levelReq": "Lv310",
     "statReq": ""
   },
   {
@@ -8548,7 +8556,7 @@
     },
     "delay": "",
     "synth": "2",
-    "levelReq": "Lv300",
+    "levelReq": "Lv310",
     "statReq": ""
   },
   {
@@ -8581,7 +8589,7 @@
     },
     "delay": "",
     "synth": "2",
-    "levelReq": "Lv300",
+    "levelReq": "Lv310",
     "statReq": ""
   },
   {
@@ -8971,7 +8979,7 @@
     "category": "장검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060371.png",
     "stats": {
       "stab": "410-450",
       "hack": "410-450",
@@ -9004,7 +9012,7 @@
     "category": "장검",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060371.png",
     "stats": {
       "stab": "480-530",
       "hack": "480-530",
@@ -9030,7 +9038,7 @@
     "delay": "95%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "스팅거 오브 아카드",
@@ -9245,7 +9253,7 @@
     "category": "찌르기",
     "group": "아티팩트",
     "part": "artifact",
-    "image": "",
+    "image": "item_1044835.png",
     "stats": {
       "damage_pct": "30%",
       "dmg_red_pct": "30%",
@@ -9418,7 +9426,7 @@
     "category": "창",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060376.png",
     "stats": {
       "stab": "475-525",
       "hack": "190-220",
@@ -9430,8 +9438,8 @@
       "cri": "30-32"
     },
     "maxStats": {
-      "stab": "600",
-      "hack": "600",
+      "stab": "750",
+      "hack": "750",
       "def": "130",
       "mag_def": "130",
       "hit": "130",
@@ -9449,7 +9457,7 @@
     "category": "창",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060376.png",
     "stats": {
       "stab": "550-600",
       "hack": "250-280",
@@ -9473,7 +9481,7 @@
     "delay": "105%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 휩",
@@ -9622,7 +9630,7 @@
     "category": "채찍",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060377.png",
     "stats": {
       "stab": "190-220",
       "hack": "475-525",
@@ -9653,7 +9661,7 @@
     "category": "채찍",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060377.png",
     "stats": {
       "stab": "250-280",
       "hack": "550-600",
@@ -9677,7 +9685,7 @@
     "delay": "75%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 카라",
@@ -9826,7 +9834,7 @@
     "category": "카라",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060389.png",
     "stats": {
       "stab": "190-220",
       "hack": "475-525",
@@ -9857,7 +9865,7 @@
     "category": "카라",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060389.png",
     "stats": {
       "stab": "250-280",
       "hack": "550-600",
@@ -9881,7 +9889,7 @@
     "delay": "90%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 클로",
@@ -10030,7 +10038,7 @@
     "category": "클로",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060390.png",
     "stats": {
       "stab": "475-525",
       "hack": "190-220",
@@ -10061,7 +10069,7 @@
     "category": "클로",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060390.png",
     "stats": {
       "stab": "550-600",
       "hack": "250-280",
@@ -10085,7 +10093,7 @@
     "delay": "80%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 페이크소드",
@@ -10243,7 +10251,7 @@
     "category": "태도",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060373.png",
     "stats": {
       "stab": "410-450",
       "hack": "410-450",
@@ -10276,7 +10284,7 @@
     "category": "태도",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060373.png",
     "stats": {
       "stab": "480-530",
       "hack": "480-530",
@@ -10302,7 +10310,7 @@
     "delay": "100%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 토템",
@@ -10444,7 +10452,7 @@
     "category": "토템",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060399.png",
     "stats": {
       "def": "38-42",
       "mag_atk": "485-535",
@@ -10473,7 +10481,7 @@
     "category": "토템",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060399.png",
     "stats": {
       "def": "38-42",
       "mag_atk": "560-610",
@@ -10495,7 +10503,7 @@
     "delay": "85%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 펜듈럼",
@@ -10654,7 +10662,7 @@
     "delay": "",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 시미터",
@@ -10810,7 +10818,7 @@
     "category": "평도",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060372.png",
     "stats": {
       "stab": "190-220",
       "hack": "475-525",
@@ -10843,7 +10851,7 @@
     "category": "평도",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060372.png",
     "stats": {
       "stab": "250-280",
       "hack": "560-600",
@@ -10869,7 +10877,7 @@
     "delay": "85%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 31"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 플레일",
@@ -11020,7 +11028,7 @@
     "category": "플레일",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060378.png",
     "stats": {
       "stab": "410-450",
       "hack": "410-450",
@@ -11051,7 +11059,7 @@
     "category": "플레일",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060378.png",
     "stats": {
       "stab": "480-530",
       "hack": "480-530",
@@ -11075,7 +11083,7 @@
     "delay": "100%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 해머",
@@ -11204,7 +11212,7 @@
     "category": "해머",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060398.png",
     "stats": {
       "def": "90-92",
       "mag_def": "575-625",
@@ -11229,7 +11237,7 @@
     "category": "해머",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060398.png",
     "stats": {
       "def": "90-92",
       "mag_def": "630-680",
@@ -11247,7 +11255,7 @@
     "delay": "105%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 핸드런처",
@@ -11389,7 +11397,7 @@
     "category": "핸드런처",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060400.png",
     "stats": {
       "stab": "575-625",
       "def": "35-40",
@@ -11418,7 +11426,7 @@
     "category": "핸드런처",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060400.png",
     "stats": {
       "stab": "630-680",
       "def": "35-40",
@@ -11440,7 +11448,7 @@
     "delay": "90%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "인퍼널 핸드벨",
@@ -11563,7 +11571,7 @@
     "category": "핸드벨",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1044282.png",
     "stats": {
       "stab": "109-114",
       "hack": "107-111",
@@ -11596,7 +11604,7 @@
     "category": "핸드벨",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060392.png",
     "stats": {
       "def": "44-49",
       "mag_atk": "190-220",
@@ -11625,7 +11633,7 @@
     "category": "핸드벨",
     "group": "무기",
     "part": "weapon",
-    "image": "",
+    "image": "item_1060392.png",
     "stats": {
       "def": "44-49",
       "mag_atk": "250-280",
@@ -11647,7 +11655,7 @@
     "delay": "95%",
     "synth": "2",
     "levelReq": "Lv310",
-    "statReq": "Eta 21"
+    "statReq": "Eta 30"
   },
   {
     "name": "네냐플 학원의 메일",

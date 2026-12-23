@@ -86,7 +86,7 @@ impl HotkeyAction {
             HotkeyAction::ResetXpSession => "경험치 세션 초기화",
             HotkeyAction::ToggleBuffHud => "버프 타이머 HUD 표시 토글",
             HotkeyAction::ClearAllBuffs => "버프 타이머 버프 전체 삭제",
-            HotkeyAction::ToggleAbandonedHud => "어벤던로드 HUD 표시 토글",
+            HotkeyAction::ToggleAbandonedHud => "어밴던로드 HUD 표시 토글",
             HotkeyAction::ToggleTodaySummaryHud => "오늘 요약 HUD 상태 전환",
             HotkeyAction::ToggleChatOverlay => "채팅 오버레이 창 열기/닫기",
             HotkeyAction::ToggleStopwatch => "시간 측정 시작/종료 토글",
@@ -113,7 +113,7 @@ impl HotkeyAction {
             HotkeyAction::ToggleStopwatch => "인게임 클리어 타임 측정을 시작하거나 종료합니다.",
             HotkeyAction::ToggleBuffHud => "버프 타이머 HUD 표시 여부를 켜거나 끕니다.",
             HotkeyAction::ToggleTodaySummaryHud => "접힘 → 펼침 → 숨김 순서로 상태를 전환합니다.",
-            HotkeyAction::ToggleAbandonedHud => "어벤던로드 위젯 HUD 표시 여부를 켜거나 끕니다.",
+            HotkeyAction::ToggleAbandonedHud => "어밴던로드 위젯 HUD 표시 여부를 켜거나 끕니다.",
             HotkeyAction::ToggleDock => "하단 독바의 보이기/숨기기 가시성을 제어합니다.",
             HotkeyAction::ToggleChatOverlay => "채팅 오버레이 창을 열거나 닫습니다.",
         }

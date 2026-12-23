@@ -158,7 +158,17 @@ fn opt_f(v: &Value) -> Option<f64> {
 }
 
 /// TWeak에서 더한 기본 숙제 ID
-const TWEAK_ONLY: [&str; 1] = ["daily-joy-afterimage"];
+const TWEAK_ONLY: [&str; 2] = ["daily-joy-afterimage", "weekly-emotion-isolation"];
+
+/// 게임 표기로 바로잡은 이름을 기존 앱 이름으로 되돌린다.
+fn legacy_name(mut d: Value) -> Value {
+    let name = d["name"].as_str().unwrap();
+    let name = name
+        .replace("어밴던로드", "어벤던로드")
+        .replace("시오칸하임", "시오칸 하임");
+    d["name"] = name.into();
+    d
+}
 
 #[test]
 fn checklist_matches_typescript() {
@@ -172,6 +182,7 @@ fn checklist_matches_typescript() {
     .into_iter()
     // 기존 앱에 없고 TWeak에서 더한 항목은 기존 결과와 비교할 수 없어 뺀다.
     .filter(|d| !TWEAK_ONLY.contains(&d["id"].as_str().unwrap_or("")))
+    .map(legacy_name)
     .collect::<Vec<_>>();
     let legacy = &golden["legacy"];
     let mut checklist = Checklist::new(ChecklistState {

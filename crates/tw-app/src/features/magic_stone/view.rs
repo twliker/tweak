@@ -84,7 +84,7 @@ fn header(view: &MagicStoneView, cx: &mut Cx) -> WindowHeader {
             overlay_switch(enabled)
                 .key_click()
                 .on_click(cx.listener(|this, _, _, cx| this.toggle_overlay(cx)))
-                .tip("어벤던로드 오버레이 표시/숨김")
+                .tip("어밴던로드 오버레이 표시/숨김")
                 .test_support(),
         )
         .child(text(
@@ -396,7 +396,7 @@ fn session(view: &MagicStoneView, cx: &mut Cx) -> Div {
                 .font_weight(FontWeight::BLACK)
                 .text_color(rgb(tw::AMBER_400))
                 .child(icon("swords", 16., tw::AMBER_400))
-                .child("어벤던로드 세션"),
+                .child("어밴던로드 세션"),
         )
         .child(regions.mb(px(4.)).test_support())
         .children(totals)
@@ -730,7 +730,7 @@ fn dialog(view: &MagicStoneView, cx: &mut Cx) -> Option<impl IntoElement + use<>
                     .child(
                         div()
                             .text_size(px(13.))
-                            .child("어벤던로드 입장 횟수 및 수익 현황을 초기화하시겠습니까?"),
+                            .child("어밴던로드 입장 횟수 및 수익 현황을 초기화하시겠습니까?"),
                     )
                     .child(
                         div()

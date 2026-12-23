@@ -15,7 +15,7 @@ use crate::xp_display::js_locale_digits;
 pub enum Side {
     /// 펜던트 (능력치 5개)
     Right,
-    /// 브라이슬릿 (능력치 4개)
+    /// 브레이슬릿 (능력치 4개)
     Left,
 }
 

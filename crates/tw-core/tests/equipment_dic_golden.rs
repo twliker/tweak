@@ -1,4 +1,5 @@
 //! 장비 사전 골든: 기존 화면을 가짜 DOM으로 돌린 결과(`tools/golden/gen-equipment-dic-golden.js`)와 비교한다.
+//! 배포 사전은 값을 고쳐 왔으므로, 기존 앱과 같은 사본(`fixtures/legacy_equipment_dic.json`)으로 규칙만 견준다.
 
 use serde_json::{Value, json};
 use tw_core::tools::equipment_dic::{self as core, DetailBody, Dictionary, Item, NO_STATS, Pane};
@@ -40,7 +41,7 @@ fn item(v: &Value) -> Item {
 
 fn items(extra: &Value) -> Vec<Item> {
     let base: Vec<Value> =
-        serde_json::from_str(include_str!("../../../assets/data/equipment_dic.json")).unwrap();
+        serde_json::from_str(include_str!("fixtures/legacy_equipment_dic.json")).unwrap();
     base.iter()
         .chain(extra.as_array().unwrap())
         .map(item)

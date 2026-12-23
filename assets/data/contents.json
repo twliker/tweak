@@ -464,7 +464,7 @@
   },
   {
     "id": "weekly-abandon-road-mortal",
-    "name": "어벤던로드 (필멸의 땅)",
+    "name": "어밴던로드 (필멸의 땅)",
     "category": "재화",
     "isVisible": true,
     "isCustom": false,
@@ -474,7 +474,7 @@
   },
   {
     "id": "weekly-abandon-road-cardiff",
-    "name": "어벤던로드 (카디프)",
+    "name": "어밴던로드 (카디프)",
     "category": "재화",
     "isVisible": true,
     "isCustom": false,
@@ -484,7 +484,7 @@
   },
   {
     "id": "weekly-abandon-road-orlanne",
-    "name": "어벤던로드 (오를란느)",
+    "name": "어밴던로드 (오를란느)",
     "category": "재화",
     "isVisible": true,
     "isCustom": false,
@@ -551,7 +551,7 @@
   },
   {
     "id": "weekly-siokan-boss",
-    "name": "시오칸 하임 보스 토벌전",
+    "name": "시오칸하임 보스 토벌전",
     "category": "내실",
     "isVisible": true,
     "isCustom": false,
@@ -561,7 +561,7 @@
   },
   {
     "id": "weekly-siokan-odin",
-    "name": "시오칸 하임 오딘 전면전",
+    "name": "시오칸하임 오딘 전면전",
     "category": "내실",
     "isVisible": true,
     "isCustom": false,
@@ -716,5 +716,14 @@
     "resetRule": { "type": "daily", "hour": 0 },
     "maxCount": 1,
     "auto": true
+  },
+  {
+    "id": "weekly-emotion-isolation",
+    "name": "감정 격리실",
+    "category": "내실",
+    "isVisible": true,
+    "isCustom": false,
+    "resetRule": { "type": "weekly", "dayOfWeek": 1, "hour": 0 },
+    "maxCount": 3
   }
 ]

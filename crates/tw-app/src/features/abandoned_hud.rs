@@ -42,7 +42,7 @@ impl Feature for AbandonedHud {
         ID
     }
     fn title(&self) -> &'static str {
-        "어벤던로드 HUD"
+        "어밴던로드 HUD"
     }
     fn show_in_dock(&self) -> bool {
         false
@@ -206,7 +206,7 @@ pub fn body(state: &AbandonedState, now: i64, shortcut: Option<String>) -> Div {
                                 .text_size(px(12.))
                                 .font_weight(FontWeight::BLACK)
                                 .text_color(rgb(0xfbbf24))
-                                .child("어벤던로드"),
+                                .child("어밴던로드"),
                         ),
                 )
                 .when_some(shortcut, |d, s| d.child(crate::widgets::hud_shortcut(s))),
