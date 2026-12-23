@@ -11,6 +11,7 @@ use gpui_kit::*;
 use super::model::{self, ItemView, SectionKind};
 use super::{ChecklistView, Confirm};
 use crate::features::launcher_view::{cloud_look, item_button};
+use crate::features::pictures;
 use crate::icons::icon_path;
 use crate::recording::{RecordingModel, server_name};
 use crate::theme::{alpha, tw};
@@ -454,25 +455,15 @@ pub fn render(
         .bg(alpha(tw::SLATE_900, 0.5))
         .border_b_1()
         .border_color(alpha(tw::WHITE, 0.05))
-        .flex()
-        .items_center()
-        .gap(px(8.))
         .child(
-            div().flex_1().min_w_0().child(
-                dark_input(&view.query, 38.)
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .prefix(icon("search", 16., tw::SLATE_400)),
-            ),
-        )
-        // 관리 모드에서는 목록을 고치는 중이라 시드 화면을 열지 않는다
-        .when(view.profile.is_some() && !view.edit_mode, |d| {
-            d.child(super::seed::button(view, cx))
-        });
-    let seed = view.seed.open && !view.edit_mode && view.profile.is_some();
+            dark_input(&view.query, 38.)
+                .font_weight(FontWeight::SEMIBOLD)
+                .prefix(icon("search", 16., tw::SLATE_400)),
+        );
     let columns = view
         .profile
         .as_ref()
-        .filter(|_| view.load_error.is_none() && !seed)
+        .filter(|_| view.load_error.is_none())
         .map(|id| {
             // 표 머리를 막대 자리만큼 좁혀 칸과 맞춘다 (기존은 머리줄이 스크롤 칸 안에 있었다).
             let gutter = scrollbar::gutter(&view.matrix_scroll, Tone::CHECKLIST);
@@ -545,15 +536,10 @@ pub fn render(
         .child(header)
         .child(bar)
         .children(context)
+        .children(super::seed::total(view))
         .child(search)
         .children(columns)
-        .map(|d| {
-            if seed {
-                d.child(super::seed::body(view, cx))
-            } else {
-                d.child(body.test_support())
-            }
-        })
+        .child(body.test_support())
         .when(view.edit_mode && view.profile.is_some(), |d| {
             // 기존 `.add-form-container.show`: 아래에서 0.25초 동안 올라온다 (`slideUp`, 감속).
             d.child(
@@ -809,6 +795,35 @@ fn reveal_marker(
     .inset_0()
 }
 
+/// 숙제 줄 배경에 희미하게 깔리는 콘텐츠 그림. 왼쪽으로 갈수록 사라져 이름을 가리지 않는다.
+fn backdrop(id: &str) -> Option<Div> {
+    let rel = pictures::homework(id)?;
+    // 작은 아이콘은 늘리면 뭉개지므로 줄 높이에 맞춰 통째로 보인다
+    let wide = rel.starts_with("contents/") || rel.starts_with("field-map/");
+    let picture = if wide {
+        pictures::picture(rel, 108., 50.)?.object_fit(ObjectFit::Cover)
+    } else {
+        pictures::picture(rel, 36., 36.)?
+    };
+    Some(
+        div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .right(px(if wide { 8. } else { 24. }))
+            .flex()
+            .items_center()
+            .child(div().opacity(0.4).child(picture))
+            .when(wide, |d| {
+                d.child(div().absolute().inset_0().bg(linear_gradient(
+                    90.,
+                    linear_color_stop(alpha(tw::SLATE_900, 0.98), 0.),
+                    linear_color_stop(alpha(tw::SLATE_900, 0.), 0.7),
+                )))
+            }),
+    )
+}
+
 fn item_row(
     view: &ChecklistView,
     item: &ItemView,
@@ -870,7 +885,10 @@ fn item_row(
                     .line_height(px(17.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(rgb(tw::SLATE_500))
-                    .child(item.reset_info()),
+                    .flex()
+                    .gap(px(8.))
+                    .child(div().flex_none().child(item.reset_info()))
+                    .children(super::seed::line(view, &item.id, cx)),
             ),
         item.tooltip(),
     )
@@ -971,6 +989,9 @@ fn item_row(
                 .bg(alpha(tw::SLATE_900, 0.98))
                 .border_r_1()
                 .border_color(alpha(tw::WHITE, 0.1))
+                .relative()
+                .overflow_hidden()
+                .children(backdrop(&item.id))
                 .child(info)
                 .child(actions),
         )

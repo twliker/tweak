@@ -72,6 +72,58 @@ pub fn content(name: &str) -> Option<String> {
         .map(|(_, file)| format!("contents/{file}.png"))
 }
 
+/// 숙제 ID에 든 낱말 → `assets/img`의 그림. 앞에 있는 낱말이 먼저다.
+const HOMEWORK: &[(&str, &str)] = &[
+    ("lokagos", "contents/로카고스.png"),
+    ("ethos", "contents/에토스.png"),
+    ("cheria", "contents/체리아.png"),
+    ("matias", "contents/마티아.png"),
+    ("lycos", "contents/라이코스.png"),
+    ("tyrorost", "contents/티로로스.png"),
+    ("sylvan", "contents/실반.png"),
+    ("salion", "contents/샐리온.png"),
+    ("silyron", "contents/실라이론.png"),
+    ("saleana", "contents/샐레아나.png"),
+    ("luminous", "contents/루미너스.png"),
+    ("weekly-abyss-dungeon", "contents/어비스.png"),
+    ("weekly-abyss-core-master", "contents/어비스.png"),
+    ("weekly-abyss-boss-ex", "contents/어비스.png"),
+    ("weekly-abyss-climb", "contents/어비스.png"),
+    ("weekly-fortress-ghost", "contents/차원의 틈.png"),
+    (
+        "weekly-eclipse-recapture-supplies",
+        "contents/보급품 탈환.png",
+    ),
+    ("weekly-apethiria", "contents/아페티리아.png"),
+    ("weekly-moon-queen", "contents/훈련소.png"),
+    ("weekly-eclipse-boss", "contents/이클립스 토벌전.png"),
+    ("weekly-final-battle", "contents/최후의 결전.png"),
+    ("weekly-shinjo-nest", "contents/신조의 둥지.png"),
+    ("weekly-orly-defense", "contents/오를리 방어전.png"),
+    (
+        "weekly-eclipse-special-force",
+        "contents/이클립스 토벌전.png",
+    ),
+    ("daily-golgotha", "field-map/골고다의협곡.png"),
+    ("daily-void-realm", "field-map/공허의영역.png"),
+    ("daily-psiky", "../items/프시키의파편고정.png"),
+    ("weekly-rune-dungeon", "../items/룬의결정.png"),
+    ("daily-joy", "contents/추종하는 환희.png"),
+    ("daily-sorrow", "contents/응시하는 슬픔.png"),
+    ("daily-eta-", "eta/lapis.png"),
+    ("weekly-tesis-core", "tesis-core/core_box.png"),
+    ("daily-sun-relic", "calc/relic.png"),
+    ("weekly-ancient-relic", "calc/relic.png"),
+];
+
+/// 숙제 줄의 그림. 이름은 사용자가 바꿀 수 있어 ID로 찾는다.
+pub fn homework(id: &str) -> Option<&'static str> {
+    HOMEWORK
+        .iter()
+        .find(|(word, _)| !id.starts_with("custom-") && id.contains(word))
+        .map(|(_, file)| *file)
+}
+
 /// 계수 계산기 추가 칸과 대미지 설정 칸의 그림
 pub fn calc_field(key: &str) -> Option<&'static str> {
     Some(match key {
@@ -113,7 +165,10 @@ pub fn calc_row(id: &str) -> Option<&'static str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CONTENTS, asset_file, calc_field, calc_row, character, content, core, skill};
+    use super::{
+        CONTENTS, HOMEWORK, asset_file, calc_field, calc_row, character, content, core, homework,
+        skill,
+    };
     use tw_core::tools::{calc_fields, damage, hit_grounds};
 
     fn exists(rel: &str) -> bool {
@@ -146,6 +201,18 @@ mod tests {
         for m in data.monsters.iter().filter(|m| m.core != "none") {
             assert!(exists(&core(&m.core)), "{}", m.id);
         }
+    }
+
+    #[test]
+    fn homework_that_gives_seed_has_a_picture() {
+        for (_, file) in HOMEWORK {
+            assert!(exists(file), "{file}");
+        }
+        let zones = tw_core::tools::weekly_seed::zones();
+        for i in zones.iter().flat_map(|z| &z.groups).flat_map(|g| &g.items) {
+            assert!(homework(&i.id).is_some(), "{}", i.id);
+        }
+        assert_eq!(homework("custom-ethos"), None);
     }
 
     #[test]

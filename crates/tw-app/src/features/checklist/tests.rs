@@ -878,7 +878,7 @@ fn leftover_na_becomes_hidden_on_open(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn seed_page_sums_this_weeks_homework(cx: &mut TestAppContext) {
+fn seed_is_summed_on_top_and_shown_per_homework(cx: &mut TestAppContext) {
     let fake = setup(cx);
     let weekly = |id: &str, max: i64, state: Value| {
         json!({"id": id, "name": id, "category": "이클립스", "maxCount": max,
@@ -890,7 +890,7 @@ fn seed_page_sums_this_weeks_homework(cx: &mut TestAppContext) {
         weekly("weekly-final-battle", 10, json!({"isCompleted": true})),
         daily("daily-joy", "추종하는 환희", "루비코나"),
     ]);
-    fake.items.borrow_mut()[3]["isVisible"] = json!(false);
+    fake.items.borrow_mut()[5]["isVisible"] = json!(false);
     fake.days.borrow_mut().insert("daily-joy".into(), 2);
     let tools = Rc::new(Tools::default());
     let handle_tools = tools.clone();
@@ -898,7 +898,7 @@ fn seed_page_sums_this_weeks_homework(cx: &mut TestAppContext) {
     let (handle, view) = open(cx);
     let zone = |cx: &mut TestAppContext| {
         view.read_with(cx, |v, _| {
-            let s = v.seed_sums();
+            let s = &v.seed.sums;
             (
                 s[0].seed / 100_000_000,
                 s[0].seed / 10_000 % 10_000,
@@ -906,26 +906,14 @@ fn seed_page_sums_this_weeks_homework(cx: &mut TestAppContext) {
             )
         })
     };
-    cx.update_window(handle.into(), |_, window, cx| {
-        window.render_frame(cx);
-        window.click("btn-seed", cx);
-        window.render_frame(cx);
-        assert!(window.try_find("seed-page").is_some());
-        assert!(window.try_find("item-d1").is_none());
-        for i in tw_core::tools::weekly_seed::zones()
-            .iter()
-            .flat_map(|z| &z.groups)
-            .flat_map(|g| &g.items)
-        {
-            let name = &i.name;
-            assert!(crate::features::pictures::content(name).is_some(), "{name}");
-        }
-    })
-    .unwrap();
     // 최후의 결전 20억 + 아페티리아 어려움 3억 6,000만, 환희 이틀 4억
     assert_eq!(zone(cx), (23, 6000, 400_000_000));
     cx.update_window(handle.into(), |_, window, cx| {
-        pick(window, "seed-weekly-apethiria-raid-normal", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("seed-total").is_some());
+        assert!(window.try_find("seed-weekly-final-battle").is_some());
+        assert!(window.try_find("seed-d1").is_none());
+        window.click("difficulty-weekly-apethiria-raid", cx);
         window.render_frame(cx);
     })
     .unwrap();
@@ -934,15 +922,14 @@ fn seed_page_sums_this_weeks_homework(cx: &mut TestAppContext) {
         tools.0.borrow().get(super::seed::KEY).map(String::as_str),
         Some(r#"{"weekly-apethiria-raid":"normal"}"#)
     );
-    // 숙제는 바꾸지 않는다
+    // 난이도를 바꿔도 숙제는 그대로다
     assert!(fake.actions.borrow().is_empty());
+    // 처음 난이도로 돌아오면 저장 값을 지운다
     cx.update_window(handle.into(), |_, window, cx| {
-        window.click("btn-seed", cx);
-        window.render_frame(cx);
-        assert!(window.try_find("seed-page").is_none());
-        assert!(window.try_find("item-d1").is_some());
+        window.click("difficulty-weekly-apethiria-raid", cx);
     })
     .unwrap();
+    assert!(tools.0.borrow().is_empty());
 }
 
 #[derive(Default)]

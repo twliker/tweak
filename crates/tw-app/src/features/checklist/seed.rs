@@ -1,35 +1,47 @@
-//! 숙제 체크리스트의 주간 시드 화면 (설계 `docs/talesdb-features.md` 3-4). TW-Overlay에는 없다.
+//! 숙제 체크리스트의 주간 시드 (설계 `docs/talesdb-features.md` 3-4). TW-Overlay에는 없다.
 //!
 //! 기능 계약
-//! - 검색 칸 옆 `시드` 단추로 숙제 목록 자리에 연다. 숙제는 읽기만 하고 바꾸지 않는다.
+//! - 목록 위에 이번 주에 숙제로 얻은 시드와 한도를, 시드를 주는 숙제 줄에 얻은 양과 모두 했을 때의 양을 보인다.
 //! - 주간 숙제는 지금 횟수(횟수 없이 완료했으면 목표 횟수), 일일 숙제는 이번 주(월요일 0시부터)에 완료한 날 수를 쓴다.
 //!   일일 숙제의 오늘 완료가 아직 일지에 없으면 하루로 센다. 숨긴 숙제도 센다.
-//! - 고른 난이도는 프로필 도구 저장소의 `tw-weekly-seed-v1`에 둔다. 처음 값이면 지운다.
+//! - 난이도에 따라 값이 다른 숙제는 줄의 난이도를 눌러 바꾼다. 고른 난이도는 프로필 도구 저장소의
+//!   `tw-weekly-seed-v1`에 둔다. 처음 값이면 지운다.
 
 use std::collections::HashMap;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use tw_core::tools::weekly_seed::{self, Choices, GroupSum, Item, ItemSum, ZoneSum, seed_text};
+use tw_core::tools::weekly_seed::{self, Choices, ItemSum, ZoneSum, seed_text};
 
 use super::ChecklistView;
 use super::model::ItemView;
 use crate::features::pictures;
 use crate::profile_tools;
 use crate::theme::{alpha, tw};
-use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
-use crate::widgets::{KeyClick as _, Select, icon};
+use crate::widgets::{KeyClick as _, TipExt as _};
 
 pub const KEY: &str = "tw-weekly-seed-v1";
 
 #[derive(Default)]
 pub struct SeedState {
-    pub open: bool,
     /// 일일 숙제를 이번 주에 완료한 날 수
     days: HashMap<String, u64>,
     choices: Choices,
-    error: Option<String>,
-    scroll: ScrollHandle,
+    pub sums: Vec<ZoneSum>,
+}
+
+impl SeedState {
+    fn item(&self, id: &str) -> Option<&ItemSum> {
+        self.sums
+            .iter()
+            .flat_map(|z| &z.groups)
+            .flat_map(|g| &g.items)
+            .find(|i| i.item.id == id)
+    }
+
+    fn calculate(&mut self, items: &[ItemView]) {
+        self.sums = weekly_seed::calculate(|id| done(items, &self.days, id), &self.choices);
+    }
 }
 
 /// 이번 주 횟수
@@ -50,17 +62,10 @@ fn done(items: &[ItemView], days: &HashMap<String, u64>, id: &str) -> u64 {
 }
 
 impl ChecklistView {
-    pub fn toggle_seed(&mut self, cx: &mut Context<Self>) {
-        self.seed.open = !self.seed.open;
-        self.load_seed(cx);
-        self.activity();
-        cx.notify();
-    }
-
-    /// 화면이 열려 있으면 완료한 날과 고른 난이도를 읽는다.
+    /// 숙제를 다시 읽을 때마다 완료한 날과 고른 난이도를 읽고 다시 셈한다.
     pub(super) fn load_seed(&mut self, cx: &mut App) {
-        let (true, Some(source), Some(profile)) = (self.seed.open, &self.source, &self.profile)
-        else {
+        let (Some(source), Some(profile)) = (&self.source, &self.profile) else {
+            self.seed = SeedState::default();
             return;
         };
         self.seed.days = source.days_this_week(profile, &weekly_seed::daily_ids(), cx);
@@ -68,283 +73,196 @@ impl ChecklistView {
             .get(KEY, cx)
             .map(|raw| weekly_seed::parse_choices(&raw))
             .unwrap_or_default();
-        self.seed.error = None;
+        self.seed.calculate(&self.items);
     }
 
-    pub fn seed_sums(&self) -> Vec<ZoneSum> {
-        weekly_seed::calculate(
-            |id| done(&self.items, &self.seed.days, id),
-            &self.seed.choices,
-        )
-    }
-
-    pub fn choose_seed(&mut self, item: &'static Item, choice: &str, cx: &mut Context<Self>) {
-        let before = self.seed.choices.clone();
-        weekly_seed::choose(&mut self.seed.choices, item, choice);
-        if before != self.seed.choices {
-            let value = weekly_seed::choices_text(&self.seed.choices);
-            let saved = profile_tools::tools(cx).apply(&[(KEY.into(), value)].into(), cx);
-            self.seed.error = saved.err();
+    /// 다음 난이도로 바꾼다.
+    pub fn next_difficulty(&mut self, id: &str, cx: &mut Context<Self>) {
+        let Some(item) = self.seed.item(id).map(|s| s.item) else {
+            return;
+        };
+        let now = item.choice(&self.seed.choices).map(|c| &c.id);
+        let at = item.choices.iter().position(|c| Some(&c.id) == now);
+        let Some(next) = at.and_then(|i| item.choices.get((i + 1) % item.choices.len())) else {
+            return;
+        };
+        let mut choices = self.seed.choices.clone();
+        weekly_seed::choose(&mut choices, item, &next.id);
+        let changes = [(KEY.to_string(), weekly_seed::choices_text(&choices))];
+        match profile_tools::tools(cx).apply(&changes, cx) {
+            Ok(()) => {
+                self.seed.choices = choices;
+                self.seed.calculate(&self.items);
+            }
+            Err(e) => {
+                self.status = Some((format!("난이도를 저장하지 못했습니다: {e}"), false));
+            }
         }
         self.activity();
         cx.notify();
     }
 }
 
-/// 검색 칸 옆 단추
-pub(super) fn button(view: &ChecklistView, cx: &mut Context<ChecklistView>) -> impl IntoElement {
-    let on = view.seed.open;
-    div()
-        .id("btn-seed")
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(5.))
-        .h(px(38.))
-        .px(px(10.))
-        .rounded(px(12.))
-        .border_1()
-        .border_color(alpha(tw::VIOLET_500, if on { 0.6 } else { 0.3 }))
-        .bg(alpha(tw::VIOLET_500, if on { 0.25 } else { 0.1 }))
-        .hover(|s| s.bg(alpha(tw::VIOLET_500, 0.3)))
-        .cursor_pointer()
-        .text_size(px(13.))
-        .font_weight(FontWeight::BOLD)
-        .text_color(rgb(tw::SLATE_100))
-        .children(
-            (!on)
-                .then(|| pictures::picture("eta/seed.png", 18., 18.))
-                .flatten(),
-        )
-        .when(on, |d| d.child(icon("list", 15., tw::SLATE_200)))
-        .child(if on { "숙제" } else { "시드" })
-        .key_click()
-        .on_click(cx.listener(|this, _, _, cx| this.toggle_seed(cx)))
-        .test_support()
-}
-
 fn bar(part: f32, color: u32) -> Div {
     div()
-        .h(px(5.))
+        .h(px(4.))
         .w_full()
-        .rounded(px(3.))
+        .rounded(px(2.))
         .overflow_hidden()
         .bg(alpha(tw::WHITE, 0.07))
         .child(div().h_full().w(relative(part.min(1.))).bg(rgb(color)))
 }
 
-fn amount(id: SharedString, now: u64, cap: u64, full: bool) -> impl IntoElement {
-    div()
-        .id(id)
-        .flex_none()
-        .font_weight(FontWeight::BLACK)
-        .text_color(rgb(if full {
-            tw::EMERALD_400
-        } else {
-            tw::VIOLET_400
-        }))
-        .child(format!("{} / {}", seed_text(now), seed_text(cap)))
-        .test_support()
+/// 묶음마다 얻은 양 (풍선 글)
+fn breakdown(sums: &[ZoneSum]) -> String {
+    let mut lines = Vec::new();
+    for g in sums.iter().flat_map(|z| &z.groups) {
+        let cap = g
+            .group
+            .cap
+            .map_or(String::new(), |c| format!(" / {}", seed_text(c)));
+        let full = if g.is_full() { " (한도)" } else { "" };
+        lines.push(format!("{} {}{cap}{full}", g.group.name, seed_text(g.seed)));
+    }
+    lines.push("숙제 횟수로 셈한 추정값이며, 사냥이나 판매로 번 시드는 들어 있지 않습니다.".into());
+    lines.join("\n")
 }
 
-fn item_row(sum: &ItemSum, view: &ChecklistView, cx: &mut Context<ChecklistView>) -> Div {
-    let item = sum.item;
-    let choice = (!item.choices.is_empty()).then(|| {
-        let now = item.choice(&view.seed.choices).map(|c| c.id.clone());
-        let mut select = Select::new(SharedString::from(format!("seed-{}", item.id)))
-            .color(tw::VIOLET_500)
-            .width(82.)
-            .height(24.);
-        for c in &item.choices {
-            select = select.option(
-                SharedString::from(format!("seed-{}-{}", item.id, c.id)),
-                c.name.clone(),
-                now.as_ref() == Some(&c.id),
-                cx.listener(move |this, _, _, cx| this.choose_seed(item, &c.id, cx)),
-            );
-        }
-        select
-    });
-    div()
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .min_h(px(28.))
-        .when(sum.done == 0, |d| d.opacity(0.55))
-        .child(div().w(px(42.)).flex_none().children(
-            pictures::content(&item.name).and_then(|rel| pictures::picture(&rel, 42., 22.)),
-        ))
-        .child(
+/// 목록 위의 전체 시드
+pub(super) fn total(view: &ChecklistView) -> Option<impl IntoElement + use<>> {
+    let sums = &view.seed.sums;
+    if sums.is_empty() {
+        return None;
+    }
+    let seed: u64 = sums.iter().map(|z| z.seed).sum();
+    let cap: u64 = sums.iter().map(|z| z.zone.cap).sum();
+    let mut zones = div().flex().gap(px(14.));
+    for z in sums {
+        let color = if z.is_full() {
+            tw::EMERALD_400
+        } else {
+            tw::AMBER_400
+        };
+        zones = zones.child(
             div()
                 .flex_1()
                 .min_w_0()
-                .truncate()
-                .text_color(rgb(tw::SLATE_200))
-                .child(item.name.clone()),
-        )
-        .children(choice)
-        .child(
-            div()
-                .w(px(32.))
-                .flex_none()
-                .text_right()
-                .text_color(rgb(tw::SLATE_400))
-                .child(format!("{}/{}", sum.done, item.times)),
-        )
-        .child(
-            div()
-                .id(SharedString::from(format!("seed-sum-{}", item.id)))
-                .w(px(82.))
-                .flex_none()
-                .text_right()
-                .text_color(rgb(tw::SLATE_200))
-                .child(seed_text(sum.seed))
-                .test_support(),
-        )
-}
-
-fn group_block(sum: &GroupSum, view: &ChecklistView, cx: &mut Context<ChecklistView>) -> Div {
-    let cap = sum.group.cap;
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(4.))
-        .pt(px(8.))
-        .border_t_1()
-        .border_color(alpha(tw::WHITE, 0.07))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(8.))
-                .child(
-                    div()
-                        .font_weight(FontWeight::BLACK)
-                        .text_color(rgb(tw::SLATE_300))
-                        .child(sum.group.name.clone()),
-                )
-                .children(cap.map(|cap| {
-                    amount(
-                        SharedString::from(format!("seed-group-{}", sum.group.name)),
-                        sum.seed,
-                        cap,
-                        sum.is_full(),
-                    )
-                })),
-        )
-        .children(cap.filter(|cap| sum.raw > *cap).map(|_| {
-            div()
-                .text_right()
-                .text_color(rgb(tw::SLATE_500))
-                .child(format!("한도 도달 (한도가 없으면 {})", seed_text(sum.raw)))
-        }))
-        .children(
-            sum.items
-                .iter()
-                .map(|i| item_row(i, view, cx))
-                .collect::<Vec<_>>(),
-        )
-}
-
-pub(super) fn body(view: &ChecklistView, cx: &mut Context<ChecklistView>) -> AnyElement {
-    let sums = view.seed_sums();
-    let mut page = div()
-        .id("seed-page")
-        .track_scroll(&view.seed.scroll)
-        .scrollbar_for(&view.seed.scroll, Tone::CHECKLIST)
-        .flex_1()
-        .min_h_0()
-        .overflow_y_scroll()
-        .flex()
-        .flex_col()
-        .gap(px(12.))
-        .p(px(16.))
-        .bg(alpha(tw::BLACK, 0.1))
-        .text_size(px(12.))
-        .font_weight(FontWeight::BOLD)
-        .child(
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(px(6.))
-                .text_size(px(15.))
-                .font_weight(FontWeight::BLACK)
-                .children(pictures::picture("eta/seed.png", 22., 22.))
-                .child("이번 주 시드 (추정)"),
-        );
-    if let Some(e) = &view.seed.error {
-        page = page.child(
-            div()
-                .text_color(rgb(tw::RED_400))
-                .child(format!("난이도를 저장하지 못했습니다: {e}")),
-        );
-    }
-    for z in &sums {
-        let full = z.is_full();
-        let left = z.zone.cap - z.seed;
-        page = page.child(
-            div()
                 .flex()
                 .flex_col()
-                .flex_none()
-                .gap(px(8.))
-                .p(px(12.))
-                .rounded(px(12.))
-                .bg(alpha(tw::SLATE_800, 0.5))
-                .border_1()
-                .border_color(alpha(tw::WHITE, 0.08))
+                .gap(px(4.))
                 .child(
                     div()
                         .flex()
-                        .items_center()
                         .justify_between()
-                        .text_size(px(14.))
+                        .gap(px(4.))
+                        .whitespace_nowrap()
+                        .text_color(rgb(tw::SLATE_400))
+                        .child(z.zone.name.clone())
                         .child(
                             div()
-                                .font_weight(FontWeight::BLACK)
-                                .child(z.zone.name.clone()),
-                        )
-                        .child(amount(
-                            SharedString::from(format!("seed-zone-{}", z.zone.name)),
-                            z.seed,
-                            z.zone.cap,
-                            full,
-                        )),
+                                .id(SharedString::from(format!("seed-zone-{}", z.zone.name)))
+                                .truncate()
+                                .text_color(rgb(color))
+                                .child(format!("{} / {}", seed_text(z.seed), seed_text(z.zone.cap)))
+                                .test_support(),
+                        ),
                 )
-                .child(bar(
-                    z.seed as f32 / z.zone.cap as f32,
-                    if full {
-                        tw::EMERALD_400
-                    } else {
-                        tw::VIOLET_500
-                    },
-                ))
-                .child(
-                    div()
-                        .text_right()
-                        .text_color(rgb(tw::SLATE_400))
-                        .child(if full {
-                            "이번 주 한도를 다 채웠습니다.".to_string()
-                        } else {
-                            format!("한도까지 {}", seed_text(left))
-                        }),
-                )
-                .children(
-                    z.groups
-                        .iter()
-                        .map(|g| group_block(g, view, cx))
-                        .collect::<Vec<_>>(),
-                ),
+                .child(bar(z.seed as f32 / z.zone.cap as f32, color)),
         );
     }
-    page.child(
+    Some(
         div()
+            .id("seed-total")
             .flex_none()
-            .text_color(rgb(tw::SLATE_500))
-            .child("숙제 횟수로 셈한 추정값입니다. 한 번에 받는 시드는 주간 값을 횟수로 나눈 것이라 실제와 다를 수 있습니다. 사냥이나 판매로 번 시드는 들어 있지 않습니다."),
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .px(px(24.))
+            .py(px(10.))
+            .border_b_1()
+            .border_color(alpha(tw::WHITE, 0.1))
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .tip(breakdown(sums))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .text_size(px(14.))
+                    .children(pictures::picture("eta/seed.png", 20., 20.))
+                    .child(div().flex_1().child("이번 주 숙제 시드 (추정)"))
+                    .child(
+                        div()
+                            .font_weight(FontWeight::BLACK)
+                            .text_color(rgb(tw::AMBER_300))
+                            .child(seed_text(seed)),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(rgb(tw::SLATE_500))
+                            .child(format!("/ {}", seed_text(cap))),
+                    ),
+            )
+            .child(zones)
+            .test_support(),
     )
-    .test_support()
-    .into_any_element()
+}
+
+/// 숙제 줄의 시드: 얻은 양 / 모두 했을 때, 난이도
+pub(super) fn line(
+    view: &ChecklistView,
+    id: &str,
+    cx: &mut Context<ChecklistView>,
+) -> Option<impl IntoElement + use<>> {
+    let sum = view.seed.item(id)?;
+    let max = sum.each * sum.item.times;
+    let text = if max == 0 {
+        "시드 자료 없음".to_string()
+    } else if sum.seed == 0 {
+        format!("시드 {}", seed_text(max))
+    } else {
+        format!("시드 {} / {}", seed_text(sum.seed), seed_text(max))
+    };
+    let choice = sum.item.choice(&view.seed.choices).map(|c| {
+        let id = id.to_string();
+        div()
+            .id(SharedString::from(format!("difficulty-{id}")))
+            .flex_none()
+            .px(px(5.))
+            .rounded(px(4.))
+            .bg(alpha(tw::WHITE, 0.08))
+            .hover(|s| s.bg(alpha(tw::WHITE, 0.16)))
+            .cursor_pointer()
+            .text_color(rgb(tw::SLATE_300))
+            .tip("눌러서 시드를 셈할 난이도를 바꿉니다")
+            .child(c.name.clone())
+            .key_click()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.next_difficulty(&id, cx)
+            }))
+            .test_support()
+    });
+    Some(
+        div()
+            .flex()
+            .min_w_0()
+            .gap(px(6.))
+            .child(
+                div()
+                    .id(SharedString::from(format!("seed-{id}")))
+                    .truncate()
+                    .text_color(rgb(if sum.seed > 0 {
+                        tw::AMBER_300
+                    } else {
+                        tw::SLATE_500
+                    }))
+                    .when(sum.seed > 0, |d| d.font_weight(FontWeight::BOLD))
+                    .child(text)
+                    .test_support(),
+            )
+            .children(choice),
+    )
 }
