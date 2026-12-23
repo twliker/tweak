@@ -17,6 +17,7 @@ pub mod lumina;
 pub mod lumina_vision;
 pub mod magic_stone;
 pub mod qte;
+pub mod redistribution;
 pub mod relic;
 pub mod siena;
 pub mod thesis_core;

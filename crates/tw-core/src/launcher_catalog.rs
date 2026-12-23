@@ -40,6 +40,7 @@ pub enum MenuAction {
     ToggleRelicCalculator,
     ToggleEquipmentSimulator,
     ToggleEtaCalculator,
+    ToggleRedistribution,
     ToggleLuminaCorridor,
     ToggleSienaAura,
     ToggleUniformColor,
@@ -68,7 +69,7 @@ pub enum MenuAction {
 }
 
 impl MenuAction {
-    pub const ALL: [MenuAction; 42] = [
+    pub const ALL: [MenuAction; 43] = [
         MenuAction::OpenGallery,
         MenuAction::ToggleTrade,
         MenuAction::ToggleShoutHistory,
@@ -87,6 +88,7 @@ impl MenuAction {
         MenuAction::ToggleRelicCalculator,
         MenuAction::ToggleEquipmentSimulator,
         MenuAction::ToggleEtaCalculator,
+        MenuAction::ToggleRedistribution,
         MenuAction::ToggleLuminaCorridor,
         MenuAction::ToggleSienaAura,
         MenuAction::ToggleUniformColor,
@@ -134,6 +136,7 @@ impl MenuAction {
             MenuAction::ToggleRelicCalculator => "toggleRelicCalculator",
             MenuAction::ToggleEquipmentSimulator => "toggleEquipmentSimulator",
             MenuAction::ToggleEtaCalculator => "toggleEtaCalculator",
+            MenuAction::ToggleRedistribution => "toggleRedistribution",
             MenuAction::ToggleLuminaCorridor => "toggleLuminaCorridor",
             MenuAction::ToggleSienaAura => "toggleSienaAura",
             MenuAction::ToggleUniformColor => "toggleUniformColor",
@@ -261,14 +264,18 @@ pub const CATEGORIES: [Category; 8] = [
 ];
 
 /// 기존 앱에 없는 TWeak 메뉴 (기존 앱 대조 시험에서 뺀다)
-pub const TWEAK_ONLY_MENUS: [&str; 2] = ["eta-calculator-btn", "dungeon-records-btn"];
+pub const TWEAK_ONLY_MENUS: [&str; 3] = [
+    "eta-calculator-btn",
+    "redistribution-btn",
+    "dungeon-records-btn",
+];
 
 /// 기존 앱에 있던 메뉴만 (차례 그대로)
 pub fn original_menus() -> impl Iterator<Item = &'static Menu> {
     MENUS.iter().filter(|m| !TWEAK_ONLY_MENUS.contains(&m.id))
 }
 
-pub const MENUS: [Menu; 42] = [
+pub const MENUS: [Menu; 43] = [
     Menu {
         id: "gallery-btn",
         label: "갤러리 모니터",
@@ -482,6 +489,19 @@ pub const MENUS: [Menu; 42] = [
         color: "violet-400",
         category: Some("calculators"),
         action: MenuAction::ToggleEtaCalculator,
+        image: None,
+        one_depth: false,
+        system: false,
+    },
+    // TWeak 추가: 레벨업과 스탯 포인트를 미리 해 보는 창
+    Menu {
+        id: "redistribution-btn",
+        label: "재분배 시뮬레이터",
+        icon: "shuffle",
+        tooltip: "레벨업과 스탯 포인트 재분배 계산",
+        color: "sky-400",
+        category: Some("calculators"),
+        action: MenuAction::ToggleRedistribution,
         image: None,
         one_depth: false,
         system: false,

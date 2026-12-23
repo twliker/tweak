@@ -78,7 +78,7 @@ pub const SHARED_SETTING_KEYS: [&str; 12] = [
 ];
 
 /// 계산기 입력·도핑 선택처럼 프로필마다 두는 도구 값.
-pub const PROFILE_TOOL_KEYS: [&str; 9] = [
+pub const PROFILE_TOOL_KEYS: [&str; 10] = [
     "buff_presets",
     "buff_current_selection",
     "buff_active_preset_id",
@@ -89,6 +89,7 @@ pub const PROFILE_TOOL_KEYS: [&str; 9] = [
     "tw-coefficient-damage-v1",
     "tw-weekly-seed-v1",
     "tw-eta-calculator-v1",
+    "tw-redistribution-v1",
 ];
 pub const MAX_PROFILE_TOOL_VALUE_LENGTH: usize = 2 * 1024 * 1024;
 

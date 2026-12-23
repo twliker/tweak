@@ -543,6 +543,11 @@ fn extra() -> Vec<(&'static str, &'static [&'static str], Target)> {
             &["에타", "라피스", "젬마", "제네로", "의지", "레벨업", "eta"],
             Feature(crate::features::eta_calc::ID),
         ),
+        (
+            "재분배 시뮬레이터",
+            &["재분배", "스탯", "포인트", "레벨업", "보정", "계열", "시엔"],
+            Feature(crate::features::redistribution::ID),
+        ),
         // TWeak 추가: 새로 만든 설정 (설정 묶음으로 옮겨 깜빡인다)
         (
             "1:1 대화 상대 닮은 아이디 경고",
@@ -764,9 +769,9 @@ mod search_tests {
                 .any(|e| e.title == "모험 일지 데이터 자동삭제 보관 기간")
         );
         assert!(search("없는설정이름xyz").is_empty());
-        // 기존 색인 67개 + TWeak 추가 8개 + 왼쪽 메뉴 쪽. 분류는 묶음과 쪽 이름이 같으면 하나만.
+        // 기존 색인 67개 + TWeak 추가 9개 + 왼쪽 메뉴 쪽. 분류는 묶음과 쪽 이름이 같으면 하나만.
         let all = entries();
-        assert_eq!(all.len(), 67 + 8 + pages::all().count());
+        assert_eq!(all.len(), 67 + 9 + pages::all().count());
         assert!(all.iter().any(|e| e.title == "게임창 따라가기 (Follow)"
             && e.target == Target::Page("window-behavior")));
         let r = search("패스트핑");

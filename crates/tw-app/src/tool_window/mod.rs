@@ -147,7 +147,7 @@ const fn centered(feature: FeatureId, size: SizeStore) -> Tool {
 }
 
 /// 창 이름과 처음 자리는 기존 `DEFAULT_WINDOW_POSITIONS`와 같다.
-static TOOLS: [Tool; 37] = [
+static TOOLS: [Tool; 38] = [
     tool(settings::ID, "settings", -1110),
     tool(gallery::ID, "gallery", -450),
     tool(abbreviation::ID, "abbreviation", -550),
@@ -198,6 +198,7 @@ static TOOLS: [Tool; 37] = [
     // TWeak 추가
     tool(dungeon_records::ID, "dungeonRecords", -560),
     tool(eta_calc::ID, "etaCalculator", -660),
+    tool(redistribution::ID, "redistribution", -900),
 ];
 
 fn find(feature: FeatureId) -> Option<&'static Tool> {

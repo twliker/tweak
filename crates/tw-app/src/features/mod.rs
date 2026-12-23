@@ -57,6 +57,7 @@ pub mod profile_badge;
 pub mod profiles;
 pub mod qte;
 pub mod quest_hud;
+pub mod redistribution;
 pub mod relic;
 pub mod scam_detector;
 pub mod settings;
@@ -140,6 +141,7 @@ pub fn register_all(registry: &mut FeatureRegistry) {
     registry.register(discord_alarm::DiscordAlarm);
     registry.register(dungeon_records::DungeonRecords);
     registry.register(eta_calc::EtaCalculator);
+    registry.register(redistribution::Redistribution);
     registry.register(gallery::Gallery);
     registry.register(trade::Trade);
     registry.register(scam_detector::ScamDetector);
