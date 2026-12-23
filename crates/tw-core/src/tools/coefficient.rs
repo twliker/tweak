@@ -2,7 +2,7 @@
 //!
 //! 기능 계약
 //! - 공격 계열 6가지(찌르기·베기·물리복합·마법공격·마법베기·마법방어)마다 주·부 스탯과 가중치가 다르다.
-//! - 캐릭터 스탯(찌르기·베기·마공·마방·명중)에 고른 도핑의 고정·비율 보너스를 더한다: ⌊(값+고정)×(1+비율/100)⌋.
+//! - 캐릭터 스탯(찌르기·베기·마공·마방·명중)에 고른 도핑의 고정·비율 보너스를 더한다: ⌊(값+고정)×(100+비율)/100⌋.
 //! - 장비 9부위는 장비를 골랐을 때만 기본(주·부·명중)·강화(주·부)·어빌리티(주스탯·명중)를 더한다.
 //!   아바타는 기본 +15(주·부·명중)를 자동으로 더하고 칸은 강화 값이다. 커프·렐릭·칭호는 기본 값, 이펙트는 기본·강화 값을 나눠 받는다.
 //! - 계수 = 장비 기본×가중치 + 강화×가중치 + 캐릭터×가중치 + 고른 지역 코어×(복합 28.75, 그 밖 32.5).
@@ -581,6 +581,11 @@ fn coeff_text(v: f64) -> String {
     }
 }
 
+/// 도핑을 더한 스탯: ⌊(값+고정)×(100+비율)/100⌋ (곱한 뒤 나눠 소수 오차를 피한다)
+fn buffed(v: f64, fixed: f64, pct: f64) -> f64 {
+    ((v + fixed) * (100.0 + pct) / 100.0).floor()
+}
+
 pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
     let t = form.attack;
     let (b_fix, b_pct) = (buffs.fixed, buffs.ratio);
@@ -593,7 +598,7 @@ pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
         [(main_label, main_i), (sub_label, sub_i), ("명중", 4)]
             .iter()
             .map(|(label, i)| {
-                let from_pct = ((stat(*i) + b_fix) * (b_pct / 100.0)).floor();
+                let from_pct = ((stat(*i) + b_fix) * b_pct / 100.0).floor();
                 BuffLine {
                     label: (*label).to_string(),
                     text: format!(
@@ -609,8 +614,7 @@ pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
         Vec::new()
     };
 
-    let apply = |v: f64| ((v + b_fix) * (1.0 + b_pct / 100.0)).floor();
-    let c: [f64; 5] = std::array::from_fn(|i| apply(stat(i)));
+    let c: [f64; 5] = std::array::from_fn(|i| buffed(stat(i), b_fix, b_pct));
 
     let (mut g_main, mut g_sub, mut g_hit, mut u_main, mut u_sub) = (0.0, 0.0, 0.0, 0.0, 0.0);
     let rows: [String; 9] = std::array::from_fn(|i| {
@@ -807,6 +811,20 @@ pub fn matches_search(name: &str, category: &str, query: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 비율 도핑은 소수 오차 없이 버림한다 (45의 140%는 63).
+    #[test]
+    fn ratio_buff_has_no_rounding_error() {
+        for pct in (0..=200).step_by(5) {
+            for v in 0..4000u32 {
+                assert_eq!(
+                    buffed(v as f64, 0.0, pct as f64),
+                    (v * (100 + pct) / 100) as f64,
+                    "{v} +{pct}%"
+                );
+            }
+        }
+    }
 
     #[test]
     fn defaults_and_helpers() {

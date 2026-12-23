@@ -9,9 +9,9 @@
 //!   삭제(하나는 남긴다)·전환을 기존과 같은 순서로 쓴다.
 //! - 프리셋을 열 때 값은 기존 화면 규칙을 따른다: 빈 data는 화면 기본값, 숫자 칸은 올바른 숫자만 받는다, 보너스의 옛 `core` 키는
 //!   이클립스 코어, 장비는 목록의 같은 값 또는 같은 이름으로 고르고 목록에 없으면 저장된 장비를 그대로 쓴다.
-//!   계열이 저장돼 있으면 장비 기본 칸은 그 계열 값으로 다시 채운다. 저장된 계열이 없으면 바로 앞 계열을 이어 쓴다.
-//!   창을 처음 열 때는 그린 값을 기억한 뒤 장비 기본 칸을 한 번 더 계열 값으로 채운다([`Presets::open`], 기존 `init`과 같다).
-//!   기존 화면은 이때 계산을 다시 하지 않아 첫 결과가 칸과 어긋났다. TWeak는 채운 뒤 계산한다.
+//!   저장된 계열이 없으면 바로 앞 계열을 이어 쓴다.
+//! - 장비 기본 칸: 직접 고친 값은 다시 열어도 지키고, 고치지 않은 칸은 지금 장비 사전 값으로 채운다.
+//!   (기존 화면은 열 때마다 모두 장비 값으로 되돌려 고친 값이 사라졌다.)
 //! - 도핑 선택지는 없음·기본 도핑 세트·버프 백과의 사용자 프리셋(`buff_presets`)이다.
 //! - 회귀: `tests/coefficient_golden.rs`(기존 렌더러를 돌린 결과와 비교).
 
@@ -428,8 +428,40 @@ pub fn restore(
     form.attack = previous;
     if let Some(t) = loaded_type {
         form.set_attack(t);
+        for (i, part) in PARTS.iter().enumerate() {
+            keep_edited_base(&mut form.rows[i], d, part.id, t);
+        }
     }
     form
+}
+
+/// 장비 기본 칸 중 직접 고친 값(저장된 장비의 값과 다른 칸)을 되살린다. 비운 칸은 빈 칸으로 둔다.
+/// 고치지 않은 칸은 지금 장비 사전 값을 따른다.
+fn keep_edited_base(row: &mut core::GearRow, data: &Value, part: &str, t: AttackType) {
+    let at = |f: &str| {
+        data.get(f)
+            .and_then(|o| o.get(part))
+            .and_then(Value::as_str)
+    };
+    if row.gear.is_none() {
+        return;
+    }
+    let Some(saved) = at("gears").and_then(|v| serde_json::from_str::<Value>(v).ok()) else {
+        return;
+    };
+    let original = item_from_value(&saved).preview(t);
+    for ((slot, f), original) in [
+        (&mut row.base_main, "basesMain"),
+        (&mut row.base_sub, "basesSub"),
+        (&mut row.base_dex, "basesDex"),
+    ]
+    .into_iter()
+    .zip(original)
+    {
+        if let Some(v) = at(f).filter(|v| *v != original) {
+            *slot = sanitize_number(v);
+        }
+    }
 }
 
 // ---------- 계산 프리셋 ----------
@@ -487,11 +519,10 @@ impl Presets {
         }
     }
 
-    /// 창을 열 때 지금 프리셋으로 입력을 채운다 (`initProfiles` + `updateLabels`).
+    /// 창을 열 때 지금 프리셋으로 입력을 채운다 (`initProfiles`).
     pub fn open(&mut self, catalog: &Catalog, buffs: &[(String, String)]) -> Form {
-        let mut form = restore(self.data(&self.current), AttackType::Stab, catalog, buffs);
+        let form = restore(self.data(&self.current), AttackType::Stab, catalog, buffs);
         self.mark_rendered(&capture(&form));
-        form.set_attack(form.attack);
         form
     }
 

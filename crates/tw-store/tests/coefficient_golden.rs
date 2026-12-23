@@ -78,8 +78,22 @@ fn buff_totals(store: &HashMap<String, String>, preset: &str) -> core::BuffTotal
     })
 }
 
-fn check_output(form: &Form, store: &HashMap<String, String>, want: &Value, ctx: &str) {
-    let out = core::calculate(form, &buff_totals(store, &form.buff_preset));
+/// 기존 화면의 도핑 계산이 소수 오차로 1 어긋나는 입력인지 (`(값+고정)*(1+비율/100)`)
+fn legacy_rounding_error(form: &Form, b: &core::BuffTotals) -> bool {
+    form.stats.iter().any(|v| {
+        let x = core::value(v) + b.fixed;
+        (x * (1.0 + b.ratio / 100.0)).floor() != (x * (100.0 + b.ratio) / 100.0).floor()
+            || (x * (b.ratio / 100.0)).floor() != (x * b.ratio / 100.0).floor()
+    })
+}
+
+/// 결과를 견준다. 기존 결과에 소수 오차가 든 입력이면 견주지 않고 `false`.
+fn check_output(form: &Form, store: &HashMap<String, String>, want: &Value, ctx: &str) -> bool {
+    let totals = buff_totals(store, &form.buff_preset);
+    if legacy_rounding_error(form, &totals) {
+        return false;
+    }
+    let out = core::calculate(form, &totals);
     assert_eq!(out.total, s(&want["total"]), "{ctx} total");
     assert_eq!(out.character_main, s(&want["characterMain"]), "{ctx}");
     assert_eq!(out.equipment_main, s(&want["equipmentMain"]), "{ctx}");
@@ -126,6 +140,17 @@ fn check_output(form: &Form, store: &HashMap<String, String>, want: &Value, ctx:
     }
     assert_eq!(form.attack.formula(), s(&want["formula"]), "{ctx} formula");
     assert_eq!(form.attack.key(), s(&want["type"]), "{ctx}");
+    true
+}
+
+/// 기존 화면은 프리셋을 열 때 장비 기본 칸을 늘 장비 값으로 되돌렸다(직접 고친 값이 사라짐).
+/// TWeak는 고친 값을 지키므로, 기존 결과와 견줄 때만 되돌린다.
+fn legacy_refill(mut form: Form, data: Option<&Value>) -> Form {
+    if data.is_none_or(|d| d.is_null() || d["currentType"].as_str().is_some_and(|t| !t.is_empty()))
+    {
+        form.set_attack(form.attack);
+    }
+    form
 }
 
 fn catalog() -> Catalog {
@@ -150,7 +175,9 @@ fn catalog_matches() {
 fn calculation_matches() {
     let g = golden();
     let c = catalog();
-    for (n, case) in g["calc"].as_array().unwrap().iter().enumerate() {
+    let cases = g["calc"].as_array().unwrap();
+    let mut skipped = 0;
+    for (n, case) in cases.iter().enumerate() {
         let ctx = format!("calc #{n}");
         let store = storage(&case["storage"]);
         let buffs = st::buff_options(store.get(st::BUFF_PRESETS_KEY).map(String::as_str));
@@ -171,8 +198,10 @@ fn calculation_matches() {
             let found = c.options(i).any(|g| g.value == value);
             assert_eq!(found, !value.is_empty(), "{ctx}");
         }
-        check_output(&form, &store, &case["out"], &ctx);
+        skipped += usize::from(!check_output(&form, &store, &case["out"], &ctx));
     }
+    println!("소수 오차로 뺀 경우 {skipped}/{}", cases.len());
+    assert!(skipped * 10 < cases.len(), "{skipped}/{}", cases.len());
 }
 
 #[test]
@@ -194,9 +223,12 @@ fn restore_and_switch_match() {
         assert_eq!(presets.entries(), want_profiles, "{ctx} profiles");
         assert_eq!(presets.current, s(&opened["current"]), "{ctx}");
         // 기존 화면은 다시 채우기 전에 계산했다: 계산은 채우기 전 입력으로 비교한다.
-        let before = st::restore(presets.data(&presets.current), AttackType::Stab, &c, &buffs);
+        let data = presets.data(&presets.current);
+        let before = legacy_refill(st::restore(data, AttackType::Stab, &c, &buffs), data);
         check_output(&before, &store, &opened["out"], &ctx);
         let mut form = presets.open(&c, &buffs);
+        presets.mark_rendered(&st::capture(&before));
+        form.set_attack(form.attack);
         assert_eq!(st::capture(&form), opened["data"], "{ctx} opened data");
 
         // 계열을 바꾸고 저장
@@ -210,7 +242,8 @@ fn restore_and_switch_match() {
         let (ok, changes) = presets.switch(&target, &st::capture(&form));
         apply(&mut store, changes);
         if ok {
-            form = st::restore(presets.data(&target), form.attack, &c, &buffs);
+            let data = presets.data(&target);
+            form = legacy_refill(st::restore(data, form.attack, &c, &buffs), data);
             presets.mark_rendered(&st::capture(&form));
         }
         let sw = &case["switched"];
@@ -229,7 +262,11 @@ fn preset_operations_match() {
         let buffs = st::buff_options(None);
         let mut now = case["now"].as_i64().unwrap();
         let mut presets = Presets::load(|k| store.get(k).cloned());
+        let data = presets.data(&presets.current);
+        let before = legacy_refill(st::restore(data, AttackType::Stab, &c, &buffs), data);
         let mut form = presets.open(&c, &buffs);
+        presets.mark_rendered(&st::capture(&before));
+        form.set_attack(form.attack);
         for (k, step) in case["steps"].as_array().unwrap().iter().enumerate() {
             let ctx = format!("ops #{n} step {k}");
             let kind = s(&step["kind"]);
@@ -268,7 +305,8 @@ fn preset_operations_match() {
                 }
             };
             if let Some(id) = switched_to {
-                form = st::restore(presets.data(&id), form.attack, &c, &buffs);
+                let data = presets.data(&id);
+                form = legacy_refill(st::restore(data, form.attack, &c, &buffs), data);
                 presets.mark_rendered(&st::capture(&form));
             }
             assert_eq!(presets.current, s(&step["current"]), "{ctx}");
@@ -291,4 +329,48 @@ fn dictionary_pick_matches() {
         let previews: Vec<String> = want[2].as_array().unwrap().iter().map(s).collect();
         assert_eq!(gear.item.preview(t).to_vec(), previews, "dictionary #{n}");
     }
+}
+
+/// 직접 고치거나 비운 장비 기본 칸은 다시 열어도 남고, 고치지 않은 칸은 지금 사전 값을 따른다.
+#[test]
+fn edited_gear_base_survives_reopen() {
+    let c = st::catalog(include_str!("../../../assets/data/equipment_dic.json"));
+    let buffs = st::buff_options(None);
+    let part = core::part_index("weapon").unwrap();
+    let gear = |name: &str| c.options(part).find(|g| g.item.name == name).cloned();
+    let reopen = |f: &Form| {
+        let all = serde_json::json!({"a": {"id": "a", "name": "a", "data": st::capture(f)}});
+        let mut p = Presets::load(|k| (k == st::PROFILES_KEY).then(|| all.to_string()));
+        let form = p.open(&c, &buffs);
+        // 열기만 해서는 저장할 것이 없다
+        assert!(p.save_current(&st::capture(&form)).is_empty());
+        form
+    };
+    for t in AttackType::ALL {
+        let mut f = Form::default();
+        f.set_attack(t);
+        f.rows[part].set_gear(gear("이클립스 대거"), t);
+        f.rows[part].base_main = "400".into();
+        f.rows[part].base_dex = String::new();
+        let sub = f.rows[part].base_sub.clone();
+        let r = reopen(&f);
+        assert_eq!(r.attack, t);
+        let row = &r.rows[part];
+        assert_eq!((row.base_main.as_str(), row.base_dex.as_str()), ("400", ""));
+        assert_eq!(row.base_sub, sub);
+    }
+
+    // 사전 값이 바뀐 장비: 저장된 옛 장비 값 그대로인 칸은 새 값으로, 고친 칸은 그대로
+    let mut f = Form::default();
+    f.set_attack(AttackType::Magdef);
+    let mut old = gear("改-세크리드 로드").unwrap();
+    let now = old.item.preview(AttackType::Magdef);
+    old.item.mag_def = 410.0;
+    old.item.mag_atk = 160.0;
+    old.value = st::gear_value(&old.item);
+    f.rows[part].set_gear(Some(old), AttackType::Magdef);
+    f.rows[part].base_sub = "155".into();
+    let r = reopen(&f);
+    assert_eq!(r.rows[part].base_main, now[0]);
+    assert_eq!(r.rows[part].base_sub, "155");
 }
