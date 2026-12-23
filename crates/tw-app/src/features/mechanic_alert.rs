@@ -33,6 +33,8 @@ use crate::recording::{RecordingModel, now_ms};
 pub const ID: FeatureId = FeatureId("mechanic-alert");
 /// 에토스 화살표 묶음의 크기
 const ETHOS_BOX: f32 = 260.;
+/// 카드가 가만히 있는 동안 다시 그리는 간격
+const STILL_FRAME: std::time::Duration = std::time::Duration::from_millis(33);
 
 pub struct MechanicAlert;
 
@@ -54,12 +56,14 @@ impl Feature for MechanicAlert {
             placement: OverlayPlacement::Cover,
             click: ClickMode::Always,
         };
-        overlay::open(spec, cx, |_, cx| cx.new(MechanicAlertView::new))
+        overlay::open_smooth(spec, cx, |_, cx| cx.new(MechanicAlertView::new))
     }
 }
 
 pub struct MechanicAlertView {
     model: Entity<RecordingModel>,
+    /// 카드가 가만히 있는 동안 다음에 다시 그릴 차례
+    next: Option<Task<()>>,
     _observe: Subscription,
 }
 
@@ -69,6 +73,7 @@ impl MechanicAlertView {
         let observe = cx.observe(&model, |_, _, cx| cx.notify());
         Self {
             model,
+            next: None,
             _observe: observe,
         }
     }
@@ -733,9 +738,16 @@ impl Render for MechanicAlertView {
             crate::field_board::center_winner(&m.mechanic, &m.field, now, std::time::Instant::now())
         };
         let shows = |kind: AlertKind| winner == Some(CenterAlert::Mechanic(kind));
-        if !board.shown.is_empty() {
-            // 나타나고 사라지는 동안·남은 초·맥박을 매 프레임 다시 그린다.
+        self.next = None;
+        if board.shown.iter().any(|s| s.moving(now)) {
+            // 나타나고 사라지는 동안과 맥박은 매 프레임 다시 그린다.
             window.request_animation_frame();
+        } else if !board.shown.is_empty() {
+            // 가만히 있는 동안은 남은 초와 사라질 때만 보면 되므로 천천히 그린다.
+            self.next = Some(cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(STILL_FRAME).await;
+                let _ = this.update(cx, |_, cx| cx.notify());
+            }));
         }
         let s = window.viewport_size();
         let view = (f32::from(s.width), f32::from(s.height));

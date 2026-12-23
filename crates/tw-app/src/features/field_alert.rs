@@ -49,7 +49,7 @@ impl Feature for FieldAlert {
             ),
             click: ClickMode::Always,
         };
-        overlay::open(spec, cx, |_, cx| cx.new(FieldAlertView::new))
+        overlay::open_smooth(spec, cx, |_, cx| cx.new(FieldAlertView::new))
     }
 }
 

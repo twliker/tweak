@@ -46,7 +46,7 @@ impl Feature for BuffAlert {
             ),
             click: ClickMode::Always,
         };
-        overlay::open(spec, cx, |_, cx| cx.new(BuffAlertView::new))
+        overlay::open_smooth(spec, cx, |_, cx| cx.new(BuffAlertView::new))
     }
 }
 

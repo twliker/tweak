@@ -37,7 +37,7 @@ impl Feature for EffectOverlay {
             placement: OverlayPlacement::Cover,
             click: ClickMode::Always,
         };
-        overlay::open(spec, cx, |_, cx| cx.new(EffectOverlayView::new))
+        overlay::open_smooth(spec, cx, |_, cx| cx.new(EffectOverlayView::new))
     }
 }
 

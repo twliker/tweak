@@ -101,7 +101,7 @@ impl Feature for SideToasts {
             }),
             click: ClickMode::Never,
         };
-        overlay::open(spec, cx, |_, cx| {
+        overlay::open_smooth(spec, cx, |_, cx| {
             cx.new(|cx| ToastView::new(true, left, cx))
         })
     }
@@ -133,7 +133,7 @@ impl Feature for OverlayToasts {
             ),
             click: ClickMode::Always,
         };
-        overlay::open(spec, cx, |_, cx| {
+        overlay::open_smooth(spec, cx, |_, cx| {
             cx.new(|cx| ToastView::new(false, false, cx))
         })
     }

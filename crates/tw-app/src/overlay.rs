@@ -264,7 +264,17 @@ pub fn open<V: Render>(
     cx: &mut App,
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> Result<AnyWindowHandle> {
-    open_sized(spec, None, cx, build)
+    open_window(spec, None, false, cx, build)
+}
+
+/// [`open`]과 같고, 움직임을 모니터 주사율대로 그린다. 잠깐 떴다 사라지는 알림·효과에만 쓴다
+/// (오래 떠 있는 HUD가 계속 그러면 게임이 쓸 그래픽 성능을 뺏는다).
+pub fn open_smooth<V: Render>(
+    spec: OverlaySpec,
+    cx: &mut App,
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+) -> Result<AnyWindowHandle> {
+    open_window(spec, None, true, cx, build)
 }
 
 /// 투명 창의 바닥을 비운다. gpui-component의 Root 플러그인이 모든 창 바닥을 테마 배경색으로
@@ -283,8 +293,18 @@ pub fn clear_root_background(handle: AnyWindowHandle, cx: &mut App) {
 
 /// [`open`]과 같고, `size`가 있으면 처음 크기를 거기서 읽고 설정이 바뀔 때 따라간다.
 pub fn open_sized<V: Render>(
+    spec: OverlaySpec,
+    size_source: Option<SizeSource>,
+    cx: &mut App,
+    build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+) -> Result<AnyWindowHandle> {
+    open_window(spec, size_source, false, cx, build)
+}
+
+fn open_window<V: Render>(
     mut spec: OverlaySpec,
     size_source: Option<SizeSource>,
+    smooth: bool,
     cx: &mut App,
     build: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
 ) -> Result<AnyWindowHandle> {
@@ -320,7 +340,8 @@ pub fn open_sized<V: Render>(
         window_background: WindowBackgroundAppearance::Transparent,
         // GPUI는 활성화되지 않은 창을 초당 30번까지만 그리는데 오버레이는 늘 비활성이다.
         // 손잡이로 크기를 바꾸는 창은 이 제한을 풀어 마우스를 부드럽게 따라가게 한다.
-        inactive_frame_interval: if size_source.is_some() {
+        // 알림도 푼다. 0.6초짜리 움직임이 18장뿐이라 버벅여 보였다 (사용자 보고).
+        inactive_frame_interval: if smooth || size_source.is_some() {
             None
         } else {
             WindowOptions::default().inactive_frame_interval

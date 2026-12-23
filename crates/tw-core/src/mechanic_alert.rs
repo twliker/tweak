@@ -589,6 +589,16 @@ impl Shown {
         (k, lerp(0.8, 1., k))
     }
 
+    /// 지금 움직이는 중인지 (나타남·사라짐·맥박). 아니면 카드가 그대로 있다.
+    pub fn moving(&self, now: i64) -> bool {
+        match self.alert {
+            // 화살표 맥박, 테두리 빛, 깜빡임은 내내 움직인다.
+            Alert::Ethos { .. } | Alert::Lokagos { .. } | Alert::Essence => true,
+            _ if self.alert.lingers() => now < self.at + FADE_MS || now >= self.until,
+            _ => self.pop(now) != (1., 1.),
+        }
+    }
+
     /// 나타나고 사라지는 애니메이션 (기존 `ar-alert-show`): (불투명도, 크기)
     pub fn pop(&self, now: i64) -> (f32, f32) {
         let total = (self.until - self.at).max(1) as f32;
