@@ -133,7 +133,7 @@
     "removeOnExit": false,
     "image": "assets/img/buffs/따뜻한에오스의파편.png",
     "chatTriggers": [],
-    "description": "모험가 서포트 상자 등에서 획득. 클럽 상점 버프와 중복 불가.",
+    "description": "모험가 서포트 상자 등에서 획득. 클럽 상점 버프(E), 눈사람족 특제 포션과 중복 불가.",
     "effects": {
       "exp": 100
     }
@@ -170,7 +170,7 @@
     "removeOnExit": false,
     "image": "assets/img/buffs/클럽상점버프.png",
     "chatTriggers": [],
-    "description": "나르비크 플리마켓 베크렐에게 구매. 에오스/스승의 증표와 중복 불가.",
+    "description": "나르비크 플리마켓 베크렐에게 구매. 에오스/스승의 증표/눈사람족 특제 포션과 중복 불가.",
     "effects": {
       "exp": 150
     }
@@ -186,7 +186,7 @@
     "removeOnExit": false,
     "image": "assets/img/buffs/클럽상점버프.png",
     "chatTriggers": [],
-    "description": "클럽 포인트 1,000으로 이용하는 경험치 버프. 일반적으로 E-2를 사용.",
+    "description": "클럽 포인트 1,000으로 이용하는 경험치 버프. 일반적으로 E-2를 사용. 에오스/스승의 증표/눈사람족 특제 포션과 중복 불가.",
     "effects": {
       "exp": 200
     }
@@ -199,10 +199,16 @@
     "duration": "8분",
     "durationMs": 480000,
     "group": "teacher",
+    "excludes": [
+      "exp_club",
+      "exp_club_e2",
+      "rare_club_r1",
+      "rare_club_r2"
+    ],
     "removeOnExit": true,
     "image": "assets/img/buffs/초급스승증표.png",
     "chatTriggers": [],
-    "description": "사제 명성치 교환.",
+    "description": "사제 명성치 교환. 클럽 상점 버프(E, R)와 중복 불가.",
     "effects": {
       "exp": 10,
       "rare": 10
@@ -216,10 +222,16 @@
     "duration": "24분",
     "durationMs": 1440000,
     "group": "teacher",
+    "excludes": [
+      "exp_club",
+      "exp_club_e2",
+      "rare_club_r1",
+      "rare_club_r2"
+    ],
     "removeOnExit": true,
     "image": "assets/img/buffs/중급스승증표.png",
     "chatTriggers": [],
-    "description": "사제 명성치 교환.",
+    "description": "사제 명성치 교환. 클럽 상점 버프(E, R)와 중복 불가.",
     "effects": {
       "exp": 20,
       "rare": 20
@@ -233,10 +245,16 @@
     "duration": "1시간 12분",
     "durationMs": 4320000,
     "group": "teacher",
+    "excludes": [
+      "exp_club",
+      "exp_club_e2",
+      "rare_club_r1",
+      "rare_club_r2"
+    ],
     "removeOnExit": true,
     "image": "assets/img/buffs/상급스승증표.png",
     "chatTriggers": [],
-    "description": "사제 명성치 교환.",
+    "description": "사제 명성치 교환. 클럽 상점 버프(E, R)와 중복 불가.",
     "effects": {
       "exp": 40,
       "rare": 40
@@ -250,10 +268,16 @@
     "duration": "3시간 36분",
     "durationMs": 12960000,
     "group": "teacher",
+    "excludes": [
+      "exp_club",
+      "exp_club_e2",
+      "rare_club_r1",
+      "rare_club_r2"
+    ],
     "removeOnExit": true,
     "image": "assets/img/buffs/고급스승증표.png",
     "chatTriggers": [],
-    "description": "사제 명성치 교환.",
+    "description": "사제 명성치 교환. 클럽 상점 버프(E, R)와 중복 불가.",
     "effects": {
       "exp": 80,
       "rare": 80
@@ -287,7 +311,7 @@
     "effect": "경험치 +100%",
     "duration": "30분",
     "durationMs": 1800000,
-    "group": "izabel_exp",
+    "group": "none",
     "removeOnExit": false,
     "image": "assets/img/buffs/이자벨경험.png",
     "chatTriggers": [],
@@ -303,11 +327,11 @@
     "effect": "경험치 +500%",
     "duration": "30분",
     "durationMs": 1800000,
-    "group": "izabel_exp",
+    "group": "none",
     "removeOnExit": false,
     "image": "assets/img/buffs/이자벨경험.png",
     "chatTriggers": [],
-    "description": "이자벨의 비법 100개 교환.",
+    "description": "이자벨의 비법 100개 교환. 이자벨의 비법(경험)과 중복 가능.",
     "effects": {
       "exp": 500
     }
@@ -394,11 +418,11 @@
     "effect": "레어 +150%",
     "duration": "30분",
     "durationMs": 1800000,
-    "group": "none",
+    "group": "rare_club",
     "removeOnExit": false,
     "image": "assets/img/buffs/클럽상점버프.png",
     "chatTriggers": [],
-    "description": "클럽 포인트로 구매.",
+    "description": "클럽 포인트로 구매. 다른 Type R 버프, 스승의 증표와 중복 불가.",
     "effects": {
       "rare": 150
     }
@@ -410,11 +434,11 @@
     "effect": "레어 +200%",
     "duration": "30분",
     "durationMs": 1800000,
-    "group": "none",
+    "group": "rare_club",
     "removeOnExit": false,
     "image": "assets/img/buffs/클럽상점버프.png",
     "chatTriggers": [],
-    "description": "클럽 포인트로 구매.",
+    "description": "클럽 포인트로 구매. 다른 Type R 버프, 스승의 증표와 중복 불가.",
     "effects": {
       "rare": 200
     }
@@ -428,10 +452,10 @@
     "durationMs": 1800000,
     "group": "stat_trust",
     "removeOnExit": false,
-    "removeOnDeath": true,
+    "removeOnDeath": false,
     "image": "assets/img/buffs/개신뢰의물약.png",
     "chatTriggers": [],
-    "description": "조제 획득. 사망 시 사라짐. 네냐플 친밀도에 따라 모든 능력치 최대 +34까지 증가.",
+    "description": "조제 획득. 사망해도 유지됨. 네냐플 친밀도에 따라 모든 능력치 최대 +34까지 증가.",
     "effects": {
       "stat": 34
     }
@@ -529,6 +553,10 @@
     "duration": "5분",
     "durationMs": 300000,
     "group": "none",
+    "excludes": [
+      "insight_elixir_large",
+      "insight_elixir_special"
+    ],
     "removeOnExit": true,
     "image": "assets/img/buffs/사미선령지채.png",
     "chatTriggers": [
@@ -537,7 +565,7 @@
         "keyword": "사미선령지채"
       }
     ],
-    "description": "요리 스킬로 제작 가능한 능력치 버프 아이템.",
+    "description": "요리 스킬로 제작 가능한 능력치 버프 아이템. 통찰의 비약과 중복 불가.",
     "effects": {
       "stat": 30
     }
@@ -550,10 +578,10 @@
     "duration": "30분",
     "durationMs": 1800000,
     "group": "dmg_potion",
-    "removeOnDeath": true,
+    "removeOnDeath": false,
     "image": "assets/img/buffs/개각성의비약.png",
     "chatTriggers": [],
-    "description": "조제 획득. 사망 시 사라짐. (기존 대미지 20%에서 대미지 5% + 크리티컬 5%로 변경됨)",
+    "description": "조제 획득. 사망해도 유지됨. (기존 대미지 20%에서 대미지 5% + 크리티컬 5%로 변경됨)",
     "effects": {
       "damage": 5,
       "critical": 5,
@@ -648,10 +676,15 @@
     "duration": "30분/1시간",
     "durationMs": 3600000,
     "group": "event_mega",
+    "excludes": [
+      "exp_eos",
+      "exp_club",
+      "exp_club_e2"
+    ],
     "removeOnExit": false,
     "image": "assets/img/buffs/눈사람족특제포션.png",
     "chatTriggers": [],
-    "description": "비접속 시 시간 정지. 에오스, 농축액 등과 중복 불가. 이자벨(대미지) 먼저 사용 시 사용 불가.",
+    "description": "비접속 시 시간 정지. 따뜻한 에오스의 파편, 클럽 상점 버프(E), 농축액 등과 중복 불가. 이자벨(대미지)과는 순서와 상관없이 중복 가능.",
     "effects": {
       "exp": 100,
       "statRate": 30,
@@ -722,7 +755,7 @@
     "id": "insight_elixir_large",
     "name": "통찰의 비약(대)",
     "category": "Utility",
-    "effect": "명중률 보정",
+    "effect": "DEX +100",
     "duration": "5분",
     "durationMs": 300000,
     "group": "insight_elixir",
@@ -738,13 +771,16 @@
         "keyword": "통찰의 비약(대)"
       }
     ],
-    "description": "통찰의 비약(대) 사용 시 명중률 상승."
+    "description": "조제 획득. DEX가 올라 명중이 오름. 사미선령지채와 중복 불가.",
+    "effects": {
+      "dex": 100
+    }
   },
   {
     "id": "insight_elixir_special",
     "name": "통찰의 비약(특대)",
     "category": "Utility",
-    "effect": "명중률 보정 (극대화)",
+    "effect": "DEX +200",
     "duration": "1분",
     "durationMs": 60000,
     "group": "insight_elixir",
@@ -760,6 +796,9 @@
         "keyword": "통찰의 비약(특대)"
       }
     ],
-    "description": "통찰의 비약(특대) 사용 시 명중률 극대화."
+    "description": "조제 획득. DEX가 올라 명중이 오름. 사미선령지채와 중복 불가.",
+    "effects": {
+      "dex": 200
+    }
   }
 ]

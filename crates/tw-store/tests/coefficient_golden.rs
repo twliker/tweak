@@ -8,7 +8,7 @@ use tw_store::coefficient_storage::{self as st, Catalog, Presets};
 
 /// 기존 앱과 같은 장비 사전 사본 (배포 사전은 값을 고쳐 왔다)
 const DICTIONARY: &str = include_str!("../../tw-core/tests/fixtures/legacy_equipment_dic.json");
-const BUFFS: &str = include_str!("../../../assets/data/buffs.json");
+const BUFFS: &str = include_str!("../../tw-core/tests/fixtures/legacy_buffs.json");
 
 fn golden() -> Value {
     serde_json::from_str(include_str!("fixtures/coefficient_golden.json")).unwrap()

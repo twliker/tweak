@@ -442,11 +442,16 @@ impl Form {
     }
 }
 
+/// 도핑 하나의 (모든 능력치 고정, 모든 능력치 비율 %, DEX 고정) 보너스
+pub type BuffEffect = (f64, f64, f64);
+
 /// 고른 도핑의 합
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BuffTotals {
     pub fixed: f64,
     pub ratio: f64,
+    /// DEX에만 더하는 고정값 (통찰의 비약)
+    pub dex: f64,
     pub count: usize,
 }
 
@@ -582,13 +587,15 @@ fn coeff_text(v: f64) -> String {
 }
 
 /// 도핑을 더한 스탯: ⌊(값+고정)×(100+비율)/100⌋ (곱한 뒤 나눠 소수 오차를 피한다)
-fn buffed(v: f64, fixed: f64, pct: f64) -> f64 {
+pub fn buffed(v: f64, fixed: f64, pct: f64) -> f64 {
     ((v + fixed) * (100.0 + pct) / 100.0).floor()
 }
 
 pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
     let t = form.attack;
     let (b_fix, b_pct) = (buffs.fixed, buffs.ratio);
+    // 다섯째 스탯(DEX)에는 DEX 도핑도 더한다
+    let fixed_for = |i: usize| b_fix + if i == 4 { buffs.dex } else { 0.0 };
     let stat = |i: usize| value(&form.stats[i]);
     let bonus = |k: &str| value(form.bonus(k));
     let (main_i, sub_i) = t.stat_index();
@@ -598,12 +605,13 @@ pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
         [(main_label, main_i), (sub_label, sub_i), ("명중", 4)]
             .iter()
             .map(|(label, i)| {
-                let from_pct = ((stat(*i) + b_fix) * b_pct / 100.0).floor();
+                let fixed = fixed_for(*i);
+                let from_pct = ((stat(*i) + fixed) * b_pct / 100.0).floor();
                 BuffLine {
                     label: (*label).to_string(),
                     text: format!(
                         "+{}, +{}% (+{})",
-                        js_number_string(b_fix),
+                        js_number_string(fixed),
                         js_number_string(b_pct),
                         js_number_string(from_pct)
                     ),
@@ -614,7 +622,7 @@ pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
         Vec::new()
     };
 
-    let c: [f64; 5] = std::array::from_fn(|i| buffed(stat(i), b_fix, b_pct));
+    let c: [f64; 5] = std::array::from_fn(|i| buffed(stat(i), fixed_for(i), b_pct));
 
     let (mut g_main, mut g_sub, mut g_hit, mut u_main, mut u_sub) = (0.0, 0.0, 0.0, 0.0, 0.0);
     let rows: [String; 9] = std::array::from_fn(|i| {
@@ -758,17 +766,18 @@ pub const STANDARD_BUFFS: [&str; 9] = [
     "util_haste",
 ];
 
-/// 도핑 ID들의 고정·비율 합 (`effects`의 (stat, statRate)를 찾는 함수로 받는다)
+/// 도핑 ID들의 고정·비율 합 (`effects` 값을 찾는 함수로 받는다)
 pub fn buff_totals<'a>(
     ids: impl IntoIterator<Item = &'a str>,
-    effect: impl Fn(&str) -> Option<(f64, f64)>,
+    effect: impl Fn(&str) -> Option<BuffEffect>,
 ) -> BuffTotals {
     let mut out = BuffTotals::default();
     for id in ids {
         out.count += 1;
-        if let Some((stat, rate)) = effect(id) {
+        if let Some((stat, rate, dex)) = effect(id) {
             out.fixed += stat;
             out.ratio += rate;
+            out.dex += dex;
         }
     }
     out

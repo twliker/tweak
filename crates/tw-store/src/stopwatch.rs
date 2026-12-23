@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
-use tw_core::tools::coefficient::STANDARD_BUFFS;
+use tw_core::tools::coefficient::{BuffEffect, STANDARD_BUFFS, buffed};
 
 use crate::coefficient_storage::{BUFF_PRESETS_KEY, LAST_KEY, PROFILES_KEY, SAVE_KEY};
 use crate::diary::TimerRecordInput;
@@ -34,7 +34,7 @@ pub struct Calc {
     pub enchant_sub: f64,
     pub total_hit: f64,
     /// 도핑 (고정, 비율)
-    pub buff: (f64, f64),
+    pub buff: BuffEffect,
     pub coefficient: f64,
 }
 
@@ -100,13 +100,13 @@ const PARTS: [&str; 9] = [
 ];
 
 /// 기록에 남은 계수 계산기 값으로 스탯·계수를 셈한다 (`recalculateStatsAndCoefficient`).
-/// `effects`는 `buffs.json`의 (고정, 비율) 보너스다.
+/// `effects`는 `buffs.json`의 (고정, 비율, DEX) 보너스다.
 pub fn recalculate(
     p: &Value,
     series: &str,
     core: &str,
     presets: Option<&str>,
-    effects: &HashMap<String, (f64, f64)>,
+    effects: &HashMap<String, BuffEffect>,
 ) -> Calc {
     let preset = p
         .get("buffPreset")
@@ -118,19 +118,23 @@ pub fn recalculate(
         Some("none") | None => Vec::new(),
         Some(id) => preset_buffs(presets, id),
     };
-    let (mut b_fix, mut b_pct) = (0.0, 0.0);
+    let (mut b_fix, mut b_pct, mut b_dex) = (0.0, 0.0, 0.0);
     for id in &buff_ids {
-        if let Some((stat, rate)) = effects.get(id) {
+        if let Some((stat, rate, dex)) = effects.get(id) {
             b_fix += stat;
             b_pct += rate;
+            b_dex += dex;
         }
     }
     if let Some(saved) = p.get("stopwatchBuffEffects").filter(|v| js::truthy(v)) {
         b_fix = num_or_zero(saved.get("fixed"));
         b_pct = num_or_zero(saved.get("percent"));
+        b_dex = num_or_zero(saved.get("dex"));
     }
-    let apply = |v: f64| ((v + b_fix) * (1.0 + b_pct / 100.0)).floor();
-    let stat = |k: &str| apply(get_v(field(p, "stats", k)));
+    let stat = |k: &str| {
+        let fixed = b_fix + if k == "dex" { b_dex } else { 0.0 };
+        buffed(get_v(field(p, "stats", k)), fixed, b_pct)
+    };
     let (stab, hack, int, mr, dex) = (
         stat("stab"),
         stat("hack"),
@@ -248,7 +252,7 @@ pub fn recalculate(
         base_sub: g_sub,
         enchant_sub: u_sub,
         total_hit: dex + g_hit + u_hit,
-        buff: (b_fix, b_pct),
+        buff: (b_fix, b_pct, b_dex),
         coefficient: coeff + core_value * weight,
     }
 }
@@ -301,7 +305,7 @@ pub fn snapshot_data(get: &dyn Fn(&str) -> Option<String>) -> Value {
 /// 측정 시작 스냅샷 (`captureStopwatchSnapshot`). 날짜·시간·제목은 비어 있다.
 pub fn capture(
     get: &dyn Fn(&str) -> Option<String>,
-    effects: &HashMap<String, (f64, f64)>,
+    effects: &HashMap<String, BuffEffect>,
 ) -> TimerRecordInput {
     let data = snapshot_data(get);
     let pick = |k: &str, list: &[&'static str], fallback: &'static str| {
@@ -318,11 +322,11 @@ pub fn capture(
         Value::Object(m) => m,
         _ => Map::new(),
     };
-    js::set(
-        &mut raw,
-        "stopwatchBuffEffects",
-        json!({"fixed": js::num(c.buff.0), "percent": js::num(c.buff.1)}),
-    );
+    let mut saved_buff = json!({"fixed": js::num(c.buff.0), "percent": js::num(c.buff.1)});
+    if c.buff.2 != 0.0 {
+        saved_buff["dex"] = js::num(c.buff.2);
+    }
+    js::set(&mut raw, "stopwatchBuffEffects", saved_buff);
     let mut r = TimerRecordInput {
         date: String::new(),
         duration: 0,
@@ -370,7 +374,7 @@ pub fn recalculated(
     series: Option<&str>,
     core: Option<&str>,
     presets: Option<&str>,
-    effects: &HashMap<String, (f64, f64)>,
+    effects: &HashMap<String, BuffEffect>,
 ) -> Result<TimerRecordInput, String> {
     let data = js::parse(&record.raw_profile_data)
         .map_err(|_| "기록에 남은 계산 값을 읽지 못했습니다.".to_string())?;

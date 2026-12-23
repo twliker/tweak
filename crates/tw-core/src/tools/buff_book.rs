@@ -6,8 +6,9 @@
 //! - 분류(전체·경험치·레어·능력치·대미지·유틸), "선택만", 검색어(이름·효과·설명, 대소문자 무시)로 거른다.
 //! - 같은 종류(`group`, `none` 제외)는 하나만 고를 수 있다. 다른 종류가 고른 버프와 겹치면 카드가 "교체"로 바뀌고,
 //!   고르면 같은 종류의 이전 버프를 뺀다.
+//! - 종류가 달라도 함께 못 쓰는 버프(`excludes`)는 같은 방법으로 바꾼다(기존에는 없던 규칙).
 //! - 합산 효과: 구조화된 `effects` 값을 먼저 쓰고, 없으면 효과 글에서 읽는다. 고정 수치(능력치·이속·속성)는 뒤에 %가 붙은 수를 읽지 않는다.
-//!   대미지·능력치(고정 / 비율)·크리티컬·경험치·팀 경험치·레어·이동 속도·속성 순서로, 0이 아닌 것만 보인다.
+//!   대미지·능력치(고정 / 비율)·DEX·크리티컬·경험치·팀 경험치·레어·이동 속도·속성 순서로, 0이 아닌 것만 보인다.
 
 use std::cmp::Ordering;
 
@@ -48,6 +49,8 @@ pub struct Buff {
     pub duration: String,
     /// 같은 종류 (`none`이나 빈 글이면 겹쳐도 된다)
     pub group: String,
+    /// 종류는 달라도 함께 못 쓰는 버프 id
+    pub excludes: Vec<String>,
     pub image: String,
     pub description: String,
     /// 구조화된 효과 (JS `Number(value)`가 유한한 값만)
@@ -59,10 +62,27 @@ impl Buff {
         !self.group.is_empty() && self.group != "none"
     }
 
+    /// 둘을 함께 쓸 수 없는지 (같은 종류이거나 어느 한쪽이 `excludes`에 적음)
+    pub fn conflicts_with(&self, other: &Buff) -> bool {
+        self.id != other.id
+            && (self.has_group() && self.group == other.group
+                || self.excludes.contains(&other.id)
+                || other.excludes.contains(&self.id))
+    }
+
     /// 상세의 꼬리표
     pub fn detail_tags(&self, conflicting: bool) -> Vec<String> {
         let mut tags = vec![format!("분류 · {}", category_label(&self.category))];
-        if self.has_group() {
+        if !self.excludes.is_empty() {
+            tags.push(
+                if conflicting {
+                    "선택 시 중복 불가 버프 교체"
+                } else {
+                    "일부 버프와 중복 불가"
+                }
+                .into(),
+            );
+        } else if self.has_group() {
             tags.push(
                 if conflicting {
                     "같은 종류 선택 시 기존 버프 교체"
@@ -234,7 +254,9 @@ pub fn card_state(buff: &Buff, selected: &[String], groups: &[&str]) -> CardStat
     let is_selected = selected.contains(&buff.id);
     CardState {
         selected: is_selected,
-        conflicting: !is_selected && buff.group != "none" && groups.contains(&buff.group.as_str()),
+        conflicting: !is_selected
+            && (buff.group != "none" && groups.contains(&buff.group.as_str())
+                || buff.excludes.iter().any(|id| selected.contains(id))),
     }
 }
 
@@ -274,7 +296,7 @@ pub fn empty_text(selected_only: bool, selected_count: usize) -> &'static str {
     }
 }
 
-/// 고르기: 고른 것은 빼고, 아니면 같은 종류를 뺀 뒤 넣는다 (`toggleSelection`).
+/// 고르기: 고른 것은 빼고, 아니면 함께 못 쓰는 버프를 뺀 뒤 넣는다 (`toggleSelection`).
 pub fn toggle(buffs: &[Buff], selected: &mut Vec<String>, id: &str) -> bool {
     let Some(buff) = buffs.iter().find(|b| b.id == id) else {
         return false;
@@ -282,14 +304,12 @@ pub fn toggle(buffs: &[Buff], selected: &mut Vec<String>, id: &str) -> bool {
     if let Some(i) = selected.iter().position(|s| s == id) {
         selected.remove(i);
     } else {
-        if buff.has_group() {
-            selected.retain(|s| {
-                buffs
-                    .iter()
-                    .find(|b| &b.id == s)
-                    .is_none_or(|b| b.group != buff.group)
-            });
-        }
+        selected.retain(|s| {
+            buffs
+                .iter()
+                .find(|b| &b.id == s)
+                .is_none_or(|b| !b.conflicts_with(buff))
+        });
         selected.push(id.to_string());
     }
     true
@@ -462,6 +482,10 @@ pub fn totals(selected: &[&Buff]) -> Vec<TotalRow> {
         .flatten()
         .collect();
         rows.push(("능력치", parts.join(" / "), "blue"));
+    }
+    let dex = sum("dex");
+    if truthy(dex) {
+        rows.push(("DEX", format!("+{}", n(dex)), "blue"));
     }
     if truthy(crit) {
         rows.push(("크리티컬", format!("+{}%", n(crit)), "cyan"));

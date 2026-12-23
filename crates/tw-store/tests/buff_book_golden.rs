@@ -39,8 +39,10 @@ impl BookStore for Mem {
 const KEYS: [&str; 3] = [PRESETS_KEY, SELECTION_KEY, ACTIVE_KEY];
 
 fn data(extra: &Value) -> String {
-    let mut list: Vec<Value> =
-        serde_json::from_str(include_str!("../../../assets/data/buffs.json")).unwrap();
+    let mut list: Vec<Value> = serde_json::from_str(include_str!(
+        "../../tw-core/tests/fixtures/legacy_buffs.json"
+    ))
+    .unwrap();
     list.extend(extra.as_array().unwrap().iter().cloned());
     serde_json::to_string(&list).unwrap()
 }

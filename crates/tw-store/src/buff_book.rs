@@ -48,6 +48,13 @@ pub fn load_buffs(json: &str) -> Vec<Buff> {
                 effect: s("effect"),
                 duration: s("duration"),
                 group: s("group"),
+                excludes: v
+                    .get("excludes")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect(),
                 image: s("image"),
                 description: s("description"),
                 effects: v
@@ -63,8 +70,24 @@ pub fn load_buffs(json: &str) -> Vec<Buff> {
             }
         })
         .collect();
+    mirror_excludes(&mut buffs);
     core::sort_buffs(&mut buffs);
     buffs
+}
+
+/// 사전에는 한쪽에만 적은 "함께 못 쓰는 버프"를 상대에게도 적는다.
+fn mirror_excludes(buffs: &mut [Buff]) {
+    let pairs: Vec<(String, String)> = buffs
+        .iter()
+        .flat_map(|b| b.excludes.iter().map(|x| (x.clone(), b.id.clone())))
+        .collect();
+    for (to, from) in pairs {
+        if let Some(b) = buffs.iter_mut().find(|b| b.id == to)
+            && !b.excludes.contains(&from)
+        {
+            b.excludes.push(from);
+        }
+    }
 }
 
 /// `String(value || fallback)`에서 값 쪽 (없거나 거짓이면 `fallback`)

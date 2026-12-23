@@ -215,14 +215,14 @@ pub fn dictionary_pick(catalog: &Catalog, item: &Value) -> Option<(usize, Gear)>
 // ---------- 도핑 ----------
 
 /// 버프 목록(`buffs.json`)의 (고정, 비율) 스탯 보너스
-pub fn buff_effects(buffs: &str) -> HashMap<String, (f64, f64)> {
+pub fn buff_effects(buffs: &str) -> HashMap<String, core::BuffEffect> {
     let list: Vec<Value> = serde_json::from_str(buffs).unwrap_or_default();
     list.iter()
         .filter_map(|b| {
             let id = b.get("id")?.as_str()?.to_string();
             let e = b.get("effects")?;
             let n = |k: &str| e.get(k).and_then(Value::as_f64).unwrap_or(0.0);
-            Some((id, (n("stat"), n("statRate"))))
+            Some((id, (n("stat"), n("statRate"), n("dex"))))
         })
         .collect()
 }

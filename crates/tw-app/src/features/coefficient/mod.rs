@@ -97,7 +97,7 @@ enum Slot {
 pub struct CoefficientView {
     tools: Rc<dyn ProfileTools>,
     catalog: Rc<Catalog>,
-    effects: HashMap<String, (f64, f64)>,
+    effects: HashMap<String, core::BuffEffect>,
     buff_presets: Option<String>,
     /// 도핑 선택지 (값, 이름)
     pub buffs: Vec<(String, String)>,

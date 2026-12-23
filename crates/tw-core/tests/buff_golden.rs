@@ -11,7 +11,7 @@ use tw_core::trackers::buff_timer::{
     BuffDef, BuffPhase, BuffSettings, BuffState, BuffTimer, remaining_label,
 };
 
-const BUFFS_JSON: &str = include_str!("../../../assets/data/buffs.json");
+const BUFFS_JSON: &str = include_str!("fixtures/legacy_buffs.json");
 
 fn i(v: &Value) -> i64 {
     v.as_i64()
