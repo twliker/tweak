@@ -106,11 +106,9 @@ TW-Overlay를 새로 만든 TWeak의 첫 버전입니다. 켜지는 시간과 �
 
 ### allowElevation
 
-> TalesWeaver always runs elevated (as administrator). Windows does not let a non-elevated process place its windows directly behind an elevated window: SetWindowPos fails with access denied. TWeak's overlays must stay above the game but below any other window the user brings to the front, so TWeak has to run at the same integrity level as the game. Without elevation the overlays cover unrelated windows or disappear behind the game.
->
-> Elevation is also used by one optional feature, "Fast Ping". It is off by default and changes the Windows TCP acknowledgement settings (TcpAckFrequency, TCPNoDelay) only when the user turns it on. Turning it off removes both values, which returns Windows to its default behavior.
->
-> TWeak does not read or modify the game's memory or files, does not install drivers or services, and does not run other programs elevated without the user's action. Our existing Store app TW-Overlay (FilbertLab.TW-Overlay), which TWeak replaces, uses the same capability for the same reason.
+칸에 500자까지만 들어갑니다.
+
+> The game TalesWeaver always runs as administrator. Windows denies a non-elevated app placing its windows relative to an elevated one (SetWindowPos fails), so TWeak must run at the same level to keep its overlays above the game but below other apps. The optional "Fast Ping" setting (off by default) also needs it to change TCP ACK registry values, and removes them when turned off. TWeak does not modify the game's files or memory. Our Store app TW-Overlay uses it for the same reason.
 
 ## 인증 담당자 참고 사항
 
