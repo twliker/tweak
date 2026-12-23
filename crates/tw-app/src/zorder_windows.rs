@@ -94,6 +94,12 @@ pub fn part_of(feature: FeatureId) -> Part {
     }
 }
 
+/// 다른 프로그램을 쓰다가 이 오버레이를 누르면 게임도 같이 올리는지. 도구 창처럼 다루는 채팅·브라우저 오버레이만 그렇다
+/// (기존은 사이드바·Dock·게임 오버레이만 제외).
+pub fn brings_game(feature: FeatureId) -> bool {
+    part_of(feature) == Part::Sub
+}
+
 /// 열린 TWeak 창 전부의 HWND.
 pub fn our_windows(cx: &mut App) -> Vec<u64> {
     cx.windows()
@@ -201,8 +207,8 @@ pub fn group(
 mod tests {
     // `gpui_kit::*`의 `test` 매크로와 겹치지 않게 필요한 것만 가져온다.
     use super::{
-        DRAG_GRACE_MS, Part, dragging_at, note_user_drag, part_of, request, take_request,
-        user_dragging,
+        DRAG_GRACE_MS, Part, brings_game, dragging_at, note_user_drag, part_of, request,
+        take_request, user_dragging,
     };
     use crate::features::{
         browser_overlay, buff_hud, chat_overlay, dock, launcher_flyout, launcher_hint, sidebar,
@@ -225,6 +231,21 @@ mod tests {
         assert_eq!(part_of(browser_overlay::ID), Part::Sub);
         assert_eq!(part_of(buff_hud::ID), Part::GameOverlay);
         assert_eq!(part_of(xp_widget::ID), Part::GameOverlay);
+    }
+
+    #[test]
+    fn only_chat_and_browser_overlays_bring_the_game_along() {
+        for id in [
+            chat_overlay::MAIN_ID,
+            chat_overlay::SUB1_ID,
+            chat_overlay::SUB2_ID,
+            browser_overlay::ID,
+        ] {
+            assert!(brings_game(id));
+        }
+        for id in [sidebar::ID, dock::ID, launcher_hint::ID, buff_hud::ID] {
+            assert!(!brings_game(id));
+        }
     }
 
     #[test]

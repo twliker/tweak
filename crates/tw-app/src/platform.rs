@@ -74,8 +74,9 @@ pub enum Owner {
     External,
 }
 
-/// 앞 창이 바뀌었을 때: 다른 프로그램에서 TWeak 도구 창으로 옮겨 왔으면(작업 표시줄·Alt+Tab) 게임을 그 뒤에 같이
-/// 올려야 하므로 `true`. 사이드바·Dock·HUD 같은 게임 위 창은 제외한다 (기존 `activateGameBehindAppWindow`).
+/// 앞 창이 바뀌었을 때: 다른 프로그램에서 TWeak 도구 창·채팅 창으로 옮겨 왔으면 게임을 그 뒤에 같이 올려야 하므로
+/// `true`. 게임을 두고 TWeak 창만 올리면 다른 프로그램을 누르는 순간 게임 바로 위로 돌아가, 가렸던 창 뒤로 숨는다.
+/// 사이드바·Dock·HUD는 제외한다 (기존 `activateGameBehindAppWindow`).
 fn foreground_changed(platform: &mut Platform, fg: u64, cx: &mut App) -> bool {
     let game = platform.tracker.current().filter(|g| !g.minimized);
     let ours = zorder_windows::our_windows(cx);
@@ -93,7 +94,11 @@ fn foreground_changed(platform: &mut Platform, fg: u64, cx: &mut App) -> bool {
     before == Some(Owner::External)
         && owner == Owner::App
         && game.is_some()
-        && !cx.global::<WindowRegistry>().overlay_ids().contains(&fg)
+        && cx
+            .global::<WindowRegistry>()
+            .overlay_entries()
+            .iter()
+            .all(|&(feature, id)| id != fg || zorder_windows::brings_game(feature))
 }
 
 /// 게임 화면 모드를 확인한다. 새 모드로 확정되면 그 모드의 창 자리를 준비한다 (기존 `activateGameWindowMode`):
