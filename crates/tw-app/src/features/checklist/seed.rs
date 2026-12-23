@@ -6,6 +6,7 @@
 //!   일일 숙제의 오늘 완료가 아직 일지에 없으면 하루로 센다. 숨긴 숙제도 센다.
 //! - 난이도에 따라 값이 다른 숙제는 줄의 난이도를 눌러 바꾼다. 고른 난이도는 프로필 도구 저장소의
 //!   `tw-weekly-seed-v1`에 둔다. 처음 값이면 지운다.
+//! - 일반 지역 옆의 `회랑 N`을 누르면 루미나의 회랑 효과 레벨이 하나 오르고(10 다음은 0), 오른쪽 클릭하면 내린다.
 
 use std::collections::HashMap;
 
@@ -88,6 +89,20 @@ impl ChecklistView {
         };
         let mut choices = self.seed.choices.clone();
         weekly_seed::choose(&mut choices, item, &next.id);
+        self.save_choices(choices, "난이도를", cx);
+    }
+
+    /// 회랑 효과 레벨을 하나 올리거나 내린다. 끝에서는 반대쪽 끝으로 간다.
+    pub fn step_corridor(&mut self, up: bool, cx: &mut Context<Self>) {
+        let all = weekly_seed::CORRIDOR_MAX + 1;
+        let step = if up { 1 } else { all - 1 };
+        let mut choices = self.seed.choices.clone();
+        let level = (weekly_seed::corridor(&choices) + step) % all;
+        weekly_seed::set_corridor(&mut choices, level);
+        self.save_choices(choices, "회랑 효과 레벨을", cx);
+    }
+
+    fn save_choices(&mut self, choices: Choices, what: &str, cx: &mut Context<Self>) {
         let changes = [(KEY.to_string(), weekly_seed::choices_text(&choices))];
         match profile_tools::tools(cx).apply(&changes, cx) {
             Ok(()) => {
@@ -95,7 +110,7 @@ impl ChecklistView {
                 self.seed.calculate(&self.items);
             }
             Err(e) => {
-                self.status = Some((format!("난이도를 저장하지 못했습니다: {e}"), false));
+                self.status = Some((format!("{what} 저장하지 못했습니다: {e}"), false));
             }
         }
         self.activity();
@@ -128,14 +143,46 @@ fn breakdown(sums: &[ZoneSum]) -> String {
     lines.join("\n")
 }
 
+/// 루미나의 회랑 효과 레벨
+fn corridor_chip(view: &ChecklistView, cx: &mut Context<ChecklistView>) -> impl IntoElement {
+    let level = weekly_seed::corridor(&view.seed.choices);
+    div()
+        .id("seed-corridor")
+        .flex_none()
+        .px(px(5.))
+        .rounded(px(4.))
+        .bg(alpha(tw::WHITE, 0.08))
+        .hover(|s| s.bg(alpha(tw::WHITE, 0.16)))
+        .cursor_pointer()
+        .text_color(rgb(tw::SLATE_300))
+        .tip("루미나의 회랑 효과 '주간 SEED 상한 증가'의 레벨입니다. 1레벨마다 한도가 1% 늘어 10레벨이면 66억입니다.\n누르면 1 올리고, 오른쪽 클릭하면 1 내립니다.")
+        .child(format!("회랑 {level}"))
+        .key_click()
+        .on_click(cx.listener(|this, _, _, cx| {
+            cx.stop_propagation();
+            this.step_corridor(true, cx)
+        }))
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.step_corridor(false, cx)
+            }),
+        )
+        .test_support()
+}
+
 /// 목록 위의 전체 시드
-pub(super) fn total(view: &ChecklistView) -> Option<impl IntoElement + use<>> {
+pub(super) fn total(
+    view: &ChecklistView,
+    cx: &mut Context<ChecklistView>,
+) -> Option<impl IntoElement + use<>> {
     let sums = &view.seed.sums;
     if sums.is_empty() {
         return None;
     }
     let seed: u64 = sums.iter().map(|z| z.seed).sum();
-    let cap: u64 = sums.iter().map(|z| z.zone.cap).sum();
+    let cap: u64 = sums.iter().map(|z| z.cap).sum();
     let mut zones = div().flex().gap(px(14.));
     for z in sums {
         let color = if z.is_full() {
@@ -144,9 +191,15 @@ pub(super) fn total(view: &ChecklistView) -> Option<impl IntoElement + use<>> {
             tw::AMBER_400
         };
         zones = zones.child(
+            // 회랑 단추가 있는 칸이 남는 너비를 모두 쓴다 (긴 금액이 잘리지 않게).
             div()
-                .flex_1()
-                .min_w_0()
+                .map(|d| {
+                    if z.zone.corridor {
+                        d.flex_1().min_w_0()
+                    } else {
+                        d.flex_none()
+                    }
+                })
                 .flex()
                 .flex_col()
                 .gap(px(4.))
@@ -154,20 +207,27 @@ pub(super) fn total(view: &ChecklistView) -> Option<impl IntoElement + use<>> {
                     div()
                         .flex()
                         .justify_between()
-                        .gap(px(4.))
+                        .gap(px(6.))
                         .whitespace_nowrap()
                         .text_color(rgb(tw::SLATE_400))
-                        .child(z.zone.name.clone())
+                        .child(
+                            div()
+                                .flex()
+                                .flex_none()
+                                .gap(px(5.))
+                                .child(z.zone.name.clone())
+                                .when(z.zone.corridor, |d| d.child(corridor_chip(view, cx))),
+                        )
                         .child(
                             div()
                                 .id(SharedString::from(format!("seed-zone-{}", z.zone.name)))
                                 .truncate()
                                 .text_color(rgb(color))
-                                .child(format!("{} / {}", seed_text(z.seed), seed_text(z.zone.cap)))
+                                .child(format!("{} / {}", seed_text(z.seed), seed_text(z.cap)))
                                 .test_support(),
                         ),
                 )
-                .child(bar(z.seed as f32 / z.zone.cap as f32, color)),
+                .child(bar(z.seed as f32 / z.cap as f32, color)),
         );
     }
     Some(

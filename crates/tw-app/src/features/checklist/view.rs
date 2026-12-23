@@ -535,7 +535,7 @@ pub fn render(
         .child(header)
         .child(bar)
         .children(context)
-        .children(super::seed::total(view))
+        .children(super::seed::total(view, cx))
         .child(search)
         .children(columns)
         .child(body.test_support())

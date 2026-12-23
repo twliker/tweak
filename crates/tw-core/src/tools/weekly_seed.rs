@@ -5,6 +5,8 @@
 //! - 한 번 값은 주간 값을 주간 횟수로 나눈 추정이다.
 //! - 난이도가 있는 항목은 고른 난이도의 값을 쓴다. 고르지 않았으면 첫 번째다. 저장 값은 `{"<숙제 ID>": "<난이도>"}`이고
 //!   첫 번째 난이도, 모르는 숙제와 난이도는 적지 않는다.
+//! - 일반 지역 한도는 60억이고, 루미나의 회랑 효과 "주간 SEED 상한 증가" 1레벨마다 1%씩 10레벨에 66억까지 는다
+//!   (넥슨 고객센터 "루미나의 회랑 보상 안내"). 레벨은 같은 저장 값에 `"corridor": "<레벨>"`로 두고 0이면 적지 않는다.
 
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
@@ -41,12 +43,43 @@ pub struct Group {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Zone {
     pub name: String,
+    /// 회랑 효과가 없을 때의 한도
     pub cap: u64,
+    /// 루미나의 회랑 효과로 한도가 느는지
+    pub corridor: bool,
     pub groups: Vec<Group>,
 }
 
-/// 숙제 ID → 고른 난이도
+/// 숙제 ID → 고른 난이도, [`CORRIDOR`] → 회랑 효과 레벨
 pub type Choices = BTreeMap<String, String>;
+
+const CORRIDOR: &str = "corridor";
+/// 회랑 효과 "주간 SEED 상한 증가"의 최대 레벨 (1레벨마다 1%)
+pub const CORRIDOR_MAX: u64 = 10;
+
+pub fn corridor(choices: &Choices) -> u64 {
+    choices
+        .get(CORRIDOR)
+        .and_then(|l| l.parse().ok())
+        .filter(|l| *l <= CORRIDOR_MAX)
+        .unwrap_or(0)
+}
+
+pub fn set_corridor(choices: &mut Choices, level: u64) {
+    if (1..=CORRIDOR_MAX).contains(&level) {
+        choices.insert(CORRIDOR.into(), level.to_string());
+    } else {
+        choices.remove(CORRIDOR);
+    }
+}
+
+impl Zone {
+    /// 회랑 효과까지 더한 한도
+    pub fn cap_with(&self, choices: &Choices) -> u64 {
+        let level = if self.corridor { corridor(choices) } else { 0 };
+        self.cap / 100 * (100 + level)
+    }
+}
 
 impl Item {
     pub fn choice<'a>(&'a self, choices: &Choices) -> Option<&'a Choice> {
@@ -73,6 +106,7 @@ pub fn zones() -> &'static [Zone] {
             .map(|z| Zone {
                 name: text(z, "name"),
                 cap: num(z, "cap").expect("지역 한도"),
+                corridor: z["corridor"] == true,
                 groups: list(z, "groups")
                     .iter()
                     .map(|g| Group {
@@ -126,7 +160,7 @@ pub fn parse_choices(raw: &str) -> Choices {
     let Ok(Value::Object(map)) = serde_json::from_str(raw) else {
         return Choices::new();
     };
-    items()
+    let mut choices: Choices = items()
         .filter_map(|i| {
             let picked = map.get(&i.id)?.as_str()?;
             i.choices
@@ -135,7 +169,13 @@ pub fn parse_choices(raw: &str) -> Choices {
                 .any(|c| c.id == picked)
                 .then(|| (i.id.clone(), picked.to_string()))
         })
-        .collect()
+        .collect();
+    let level = map.get(CORRIDOR).and_then(Value::as_str);
+    set_corridor(
+        &mut choices,
+        level.and_then(|l| l.parse().ok()).unwrap_or(0),
+    );
+    choices
 }
 
 /// 저장할 글. 모두 처음 값이면 `None`(지운다).
@@ -173,6 +213,8 @@ pub struct GroupSum {
 pub struct ZoneSum {
     pub zone: &'static Zone,
     pub groups: Vec<GroupSum>,
+    /// 회랑 효과까지 더한 지역 한도
+    pub cap: u64,
     /// 지역 한도로 자르기 전 (묶음 한도는 적용)
     pub raw: u64,
     pub seed: u64,
@@ -186,7 +228,7 @@ impl GroupSum {
 
 impl ZoneSum {
     pub fn is_full(&self) -> bool {
-        self.raw >= self.zone.cap
+        self.raw >= self.cap
     }
 }
 
@@ -223,11 +265,13 @@ pub fn calculate(done: impl Fn(&str) -> u64, choices: &Choices) -> Vec<ZoneSum> 
                 })
                 .collect();
             let raw = groups.iter().map(|g| g.seed).sum();
+            let cap = zone.cap_with(choices);
             ZoneSum {
                 zone,
                 groups,
+                cap,
                 raw,
-                seed: raw.min(zone.cap),
+                seed: raw.min(cap),
             }
         })
         .collect()
@@ -278,7 +322,7 @@ mod tests {
             );
             assert!(sum(&all, name).is_full(), "{name}");
         }
-        assert_eq!(all[0].seed, 66 * EOK);
+        assert_eq!(all[0].seed, 60 * EOK);
         assert_eq!(all[1].seed, 28 * EOK);
         assert!(all[0].is_full() && all[1].is_full());
     }
@@ -315,6 +359,29 @@ mod tests {
         choose(&mut c, raid, "hard");
         assert_eq!(choices_text(&c), None);
         assert!(parse_choices("x").is_empty());
+    }
+
+    #[test]
+    fn corridor_level_raises_only_the_general_cap() {
+        let mut c = Choices::new();
+        for (level, cap) in [(0, 6000), (1, 6060), (5, 6300), (10, 6600), (11, 6000)] {
+            set_corridor(&mut c, level);
+            let all = calculate(|_| 99, &c);
+            assert_eq!(all[0].seed, cap * 100 * MAN, "{level}");
+            assert_eq!((all[0].cap, all[1].cap), (cap * 100 * MAN, 28 * EOK));
+        }
+        assert_eq!(choices_text(&c), None);
+        set_corridor(&mut c, 3);
+        let text = choices_text(&c).unwrap();
+        assert_eq!(text, r#"{"corridor":"3"}"#);
+        assert_eq!(parse_choices(&text), c);
+        for bad in [
+            r#"{"corridor":"11"}"#,
+            r#"{"corridor":"x"}"#,
+            r#"{"corridor":3}"#,
+        ] {
+            assert!(parse_choices(bad).is_empty(), "{bad}");
+        }
     }
 
     #[test]
