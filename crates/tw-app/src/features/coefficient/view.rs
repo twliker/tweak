@@ -11,8 +11,9 @@ use gpui_kit::*;
 use tw_core::tools::coefficient::{
     self as core, AttackType, CORES, GuideLine, Output, PARTS, STAT_LABELS, Status,
 };
+use tw_core::tools::hit_grounds::Judge;
 
-use super::{CoefficientView, Modal, SOURCES};
+use super::{CoefficientView, GuideTab, Modal, SOURCES};
 use crate::assets::asset_file;
 use crate::theme::{alpha, tw};
 use crate::widgets::{FocusAccent as _, FocusLookExt as _};
@@ -1141,7 +1142,174 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
         .test_support()
 }
 
-fn guide(out: &Output, narrow: bool, cx: &mut Cx) -> Div {
+/// 필요 명중 목록: 묶음 이름과 줄
+fn hit_list(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Vec<AnyElement> {
+    let on = view.hit_short_only;
+    let mut items = vec![
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_between()
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_400))
+            .child(
+                div().flex().gap(px(4.)).child("내 명중").child(
+                    div()
+                        .font_weight(FontWeight::BLACK)
+                        .text_color(rgb(tw::SLATE_100))
+                        .child(
+                            out.hit
+                                .parse::<f64>()
+                                .map_or(out.hit.clone(), tw_core::tools::locale),
+                        ),
+                ),
+            )
+            .child(
+                div()
+                    .id("hit-short-only")
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .cursor_pointer()
+                    .child(
+                        div()
+                            .size(px(14.))
+                            .rounded(px(4.))
+                            .border_1()
+                            .border_color(alpha(tw::INDIGO_400, 0.6))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .when(on, |d| {
+                                d.bg(rgb(tw::INDIGO_500))
+                                    .child(icon("check", 10., tw::WHITE))
+                            }),
+                    )
+                    .child("부족한 것만")
+                    .key_click()
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_hit_short_only(cx)))
+                    .test_support(),
+            )
+            .into_any_element(),
+    ];
+    let lines = view.hit_lines(out);
+    if lines.is_empty() {
+        items.push(
+            div()
+                .id("hit-empty")
+                .py(px(20.))
+                .text_center()
+                .text_size(px(12.))
+                .text_color(rgb(tw::SLATE_500))
+                .child("부족한 콘텐츠가 없습니다.")
+                .test_support()
+                .into_any_element(),
+        );
+    }
+    let mut group = "";
+    for (g, judge) in lines {
+        if g.group != group {
+            group = &g.group;
+            items.push(
+                caption(SharedString::from(g.group.clone()))
+                    .flex_none()
+                    .pt(px(4.))
+                    .into_any_element(),
+            );
+        }
+        let color = match judge {
+            Judge::Short(_) => tw::RED_400,
+            Judge::Near(_) => tw::YELLOW_400,
+            Judge::Enough => tw::EMERALD_400,
+        };
+        items.push(
+            div()
+                .id(sid("hit", &g.name))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_between()
+                .gap(px(8.))
+                .px(px(10.))
+                .py(px(7.))
+                .rounded(px(10.))
+                .bg(alpha(tw::SLATE_950, 0.4))
+                .border_1()
+                .border_color(alpha(tw::SLATE_800, 0.4))
+                .text_size(px(12.))
+                .font_weight(FontWeight::BOLD)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .truncate()
+                                .text_color(rgb(tw::SLATE_200))
+                                .child(g.name.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(rgb(tw::SLATE_500))
+                                .child(if g.verify {
+                                    format!("{} · 확인 필요", g.range_text())
+                                } else {
+                                    g.range_text()
+                                }),
+                        ),
+                )
+                .child(div().flex_none().text_color(rgb(color)).child(judge.text()))
+                .test_support()
+                .into_any_element(),
+        );
+    }
+    items.push(
+        div()
+            .flex_none()
+            .text_size(px(11.))
+            .text_color(rgb(tw::SLATE_500))
+            .child("참고용 수치입니다. 확인되지 않은 값이 있을 수 있습니다.")
+            .into_any_element(),
+    );
+    items
+}
+
+/// 오른쪽 안내의 탭 단추
+fn guide_tab(
+    view: &CoefficientView,
+    id: &'static str,
+    label: &'static str,
+    tab: GuideTab,
+    cx: &mut Cx,
+) -> impl IntoElement + use<> {
+    let on = view.guide_tab == tab;
+    div()
+        .id(id)
+        .px(px(8.))
+        .py(px(4.))
+        .rounded(px(8.))
+        .text_size(px(12.))
+        .font_weight(FontWeight::BLACK)
+        .cursor_pointer()
+        .map(|d| {
+            if on {
+                d.bg(alpha(tw::INDIGO_500, 0.18))
+                    .text_color(rgb(tw::INDIGO_300))
+            } else {
+                d.text_color(rgb(tw::SLATE_500))
+                    .hover(|s| s.text_color(rgb(tw::SLATE_300)))
+            }
+        })
+        .child(label)
+        .key_click()
+        .on_click(cx.listener(move |this, _, _, cx| this.set_guide_tab(tab, cx)))
+        .test_support()
+}
+
+fn guide(view: &CoefficientView, out: &Output, narrow: bool, cx: &mut Cx) -> Div {
     let mut sources = div()
         .flex()
         .items_center()
@@ -1176,7 +1344,12 @@ fn guide(out: &Output, narrow: bool, cx: &mut Cx) -> Div {
         .flex_col()
         .gap(px(10.))
         .p(px(12.))
-        .children(out.guide.iter().enumerate().map(|(i, g)| guide_line(i, g)));
+        .map(|d| match view.guide_tab {
+            GuideTab::Coefficient => {
+                d.children(out.guide.iter().enumerate().map(|(i, g)| guide_line(i, g)))
+            }
+            GuideTab::Hit => d.gap(px(6.)).children(hit_list(view, out, cx)),
+        });
     // 기존 `.calculator-guide-pane`: 오른쪽 360px. 창 너비 1000px 이하면 표 아래 높이 360px.
     div()
         .map(|d| {
@@ -1209,12 +1382,19 @@ fn guide(out: &Output, narrow: bool, cx: &mut Cx) -> Div {
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(6.))
-                        .child(icon("award", 14., tw::PURPLE_500))
-                        // 기존 `h3.text-[11px] font-black text-slate-500`(12px)
-                        .child(caption("콘텐츠 가이드").font_weight(FontWeight::BLACK)),
+                        .gap(px(2.))
+                        .child(guide_tab(
+                            view,
+                            "tab-guide",
+                            "계수 가이드",
+                            GuideTab::Coefficient,
+                            cx,
+                        ))
+                        .child(guide_tab(view, "tab-hit", "필요 명중", GuideTab::Hit, cx)),
                 )
-                .child(sources),
+                .when(view.guide_tab == GuideTab::Coefficient, |d| {
+                    d.child(sources)
+                }),
         )
         .child(list)
 }
@@ -1375,7 +1555,7 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
                 })
                 .flex()
                 .child(table)
-                .child(guide(&out, narrow, cx)),
+                .child(guide(view, &out, narrow, cx)),
         );
     let dialog = dialog(view, cx);
     let body = div()

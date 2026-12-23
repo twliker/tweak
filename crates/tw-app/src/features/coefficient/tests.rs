@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use tw_core::tools::coefficient::{AttackType, PARTS, part_index};
 use tw_store::coefficient_storage::{self as st, LAST_KEY, PROFILES_KEY};
 
-use super::{CoefficientView, Modal};
+use super::{CoefficientView, GuideTab, Modal};
 use crate::profile_tools::{ProfileTools, ProfileToolsHandle};
 use crate::recording::{self, RecordingModel};
 use crate::tool_store::{Changes, MemoryToolStore, ToolStoreHandle};
@@ -469,4 +469,46 @@ fn guide_name_box_is_tall_enough_for_its_glyphs(cx: &mut TestAppContext) {
         assert_eq!(f32::from(row.size.height), 60.);
     })
     .unwrap();
+}
+
+/// 필요 명중 탭: 지금 총 명중으로 판정하고, 능력치를 바꾸면 바로 다시 견준다.
+#[gpui_kit::test]
+fn hit_tab_follows_the_current_hit(cx: &mut TestAppContext) {
+    use tw_core::tools::hit_grounds::Judge;
+    setup(cx, &[]);
+    let (handle, view) = open(cx);
+    assert!(visible(cx, handle, "guide-0"));
+    assert!(!visible(cx, handle, "hit-어비스 EX"));
+    click(cx, handle, &["tab-hit"]);
+    assert!(visible(cx, handle, "hit-어비스 EX"));
+    assert!(!visible(cx, handle, "guide-0"));
+    let judge = |v: &CoefficientView, name: &str| {
+        let out = v.output();
+        v.hit_lines(&out)
+            .into_iter()
+            .find(|(g, _)| g.name == name)
+            .map(|(_, j)| j)
+    };
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.guide_tab, GuideTab::Hit);
+        // 처음 열면 총 명중 715
+        assert_eq!(judge(v, "번뜩이는 분노"), Some(Judge::Short(285)));
+        assert_eq!(v.hit_lines(&v.output()).len(), 35);
+    });
+    let base: i32 = value(&view, cx, |v| v.stats[4].clone()).parse().unwrap();
+    type_into(
+        cx,
+        handle,
+        &view,
+        |v| v.stats[4].clone(),
+        &(base + 1510 - 715).to_string(),
+    );
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.output().hit, "1510");
+        assert_eq!(judge(v, "번뜩이는 분노"), Some(Judge::Enough));
+        assert_eq!(judge(v, "어비스 EX"), Some(Judge::Near(40)));
+    });
+    click(cx, handle, &["hit-short-only"]);
+    assert!(!visible(cx, handle, "hit-어비스 EX"));
+    assert!(visible(cx, handle, "hit-최후의 결전"));
 }

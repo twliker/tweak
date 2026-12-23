@@ -11,6 +11,8 @@
 //! - 계산 프리셋: 고르기·추가(이름 입력)·이름 변경·삭제(확인, 하나는 남긴다). 입력은 바뀔 때마다 지금 프리셋에 저장한다.
 //!   저장 값은 지금 플레이 프로필의 도구 값([`crate::profile_tools`])이고, 프로필을 바꾸면 그 프로필의 프리셋으로 다시 연다.
 //! - 장비 사전에서 넘긴 장비는 [`CoefficientView::apply_dictionary_item`]으로 해당 부위에 넣는다([`crate::features::equipment_dic`]의 계수 계산기 입력).
+//! - 오른쪽은 `계수 가이드`와 `필요 명중` 탭이다. 필요 명중은 지금 총 명중을 콘텐츠 35개([`tw_core::tools::hit_grounds`])와 견주고,
+//!   부족한 것만 볼 수 있다. 창을 열면 늘 계수 가이드부터 보인다.
 //! - 콘텐츠 가이드 머리의 출처를 누르면 기본 브라우저로 연다. 입력 줄의 물음표는 무엇을 적는지 알려 준다.
 //! - 기존 화면과 다른 점: 창을 열 때 장비 기본 칸을 계열 값으로 다시 채운 뒤 계산한다(기존은 채우기 전 값으로 계산해
 //!   첫 결과가 칸과 어긋났다). 버프 백과가 다른 창에서 도핑 프리셋을 바꾸면 이 창을 다시 열거나 프로필을 바꿀 때 반영한다.
@@ -27,6 +29,7 @@ use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use serde_json::Value;
 use tw_core::tools::coefficient::{self as core, AttackType, Form, Gear, Output, PARTS};
+use tw_core::tools::hit_grounds::{self, HitGround, Judge};
 use tw_core::tools::sanitize_number;
 use tw_store::coefficient_storage::{self as st, Catalog, Presets};
 
@@ -94,6 +97,13 @@ enum Slot {
     Search,
 }
 
+/// 오른쪽 안내의 탭
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuideTab {
+    Coefficient,
+    Hit,
+}
+
 pub struct CoefficientView {
     tools: Rc<dyn ProfileTools>,
     catalog: Rc<Catalog>,
@@ -112,6 +122,10 @@ pub struct CoefficientView {
     pub picker: Option<usize>,
     pub search: Entity<InputState>,
     pub show_buff_info: bool,
+    pub guide_tab: GuideTab,
+    hit_grounds: Vec<HitGround>,
+    /// 필요 명중에서 부족한 것만
+    pub hit_short_only: bool,
     pub modal: Option<Modal>,
     pub modal_input: Entity<InputState>,
     pub message: Option<String>,
@@ -216,6 +230,9 @@ impl CoefficientView {
             picker: None,
             search,
             show_buff_info: true,
+            guide_tab: GuideTab::Coefficient,
+            hit_grounds: hit_grounds::grounds(),
+            hit_short_only: false,
             modal: None,
             modal_input,
             message: None,
@@ -345,6 +362,26 @@ impl CoefficientView {
     pub fn set_core(&mut self, id: &str, cx: &mut Context<Self>) {
         self.form.main_core = id.to_string();
         self.save(cx);
+    }
+
+    pub fn set_guide_tab(&mut self, tab: GuideTab, cx: &mut Context<Self>) {
+        self.guide_tab = tab;
+        cx.notify();
+    }
+
+    pub fn toggle_hit_short_only(&mut self, cx: &mut Context<Self>) {
+        self.hit_short_only = !self.hit_short_only;
+        cx.notify();
+    }
+
+    /// 필요 명중 줄 (콘텐츠, 지금 명중의 판정)
+    pub fn hit_lines(&self, out: &Output) -> Vec<(&HitGround, Judge)> {
+        let hit = out.hit.parse::<f64>().unwrap_or(0.0).max(0.0) as u32;
+        self.hit_grounds
+            .iter()
+            .map(|g| (g, g.judge(hit)))
+            .filter(|(_, j)| !self.hit_short_only || matches!(j, Judge::Short(_)))
+            .collect()
     }
 
     pub fn toggle_buff_info(&mut self, cx: &mut Context<Self>) {
