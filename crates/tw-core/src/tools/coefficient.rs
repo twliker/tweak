@@ -14,7 +14,7 @@
 //! - 회귀: `tw-store/tests/coefficient_golden.rs`(기존 렌더러를 돌린 결과와 비교).
 
 use super::calc_fields::{self as extra, Values};
-use super::{damage, js_number_string, js_number_text, locale_fixed2};
+use super::{js_number_string, js_number_text, locale_fixed2};
 use crate::xp_display::js_locale_digits;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -521,51 +521,6 @@ pub struct GuideLine {
     pub current: String,
     /// 목표 계수 (없으면 "미정")
     pub target: String,
-    /// 목표가 없고 몬스터 방어력을 알 때만 있다
-    pub pierce: Option<Pierce>,
-}
-
-/// 몬스터 방어를 뚫는 최소 계수
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Pierce {
-    pub need: String,
-    /// 모자란 계수. 넘었으면 없다.
-    pub short: Option<String>,
-}
-
-/// 목표 계수가 없는 콘텐츠의 몬스터 (`monsters.json`의 ID). 나머지는 방어력 자료가 없다.
-const PIERCE: [(&str, &str); 3] = [
-    ("골고다 부대장", "골고다 협곡 부대장"),
-    ("아페티리아 (일반)", "아페티리아(N)"),
-    ("어비스 (지옥)", "어비스 지옥"),
-];
-
-/// 최종 계수가 방어를 넘기 시작하는 계수 (장비 보너스를 더하기 전의 값).
-/// 보너스는 장비 몫에만 붙어서 캐릭터 스탯의 계수에 따라 달라진다.
-pub fn pierce_need(defense: f64, stat_coeff: f64) -> f64 {
-    // 계수가 늘면 최종 계수도 늘어서 반씩 좁혀 찾는다
-    let (mut lo, mut hi) = (0u64, defense.max(0.0).ceil() as u64);
-    while lo < hi {
-        let mid = (lo + hi) / 2;
-        let equip = (mid as f64 - stat_coeff).max(0.0);
-        let stat = mid as f64 - equip;
-        if damage::final_coefficient(stat, equip) >= defense {
-            hi = mid;
-        } else {
-            lo = mid + 1;
-        }
-    }
-    lo as f64
-}
-
-fn pierce(name: &str, cur: f64, stat_coeff: f64) -> Option<Pierce> {
-    let id = PIERCE.iter().find(|p| p.0 == name)?.1;
-    let monster = damage::data().monsters.iter().find(|m| m.id == id)?;
-    let need = pierce_need(damage::defense(monster, 0.0), stat_coeff);
-    Some(Pierce {
-        need: js_locale_digits(need, 0),
-        short: (cur < need).then(|| js_locale_digits((need - cur).ceil(), 0)),
-    })
 }
 
 /// (이름, 명중, 목표 계수, 코어, 불가능·힘듬·가능 상한)
@@ -889,7 +844,6 @@ pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
                 } else {
                     "미정".into()
                 },
-                pierce: pierce(name, cur, c_main * cm + c_sub * cs),
             }
         })
         .collect();
@@ -991,31 +945,6 @@ pub fn matches_search(name: &str, category: &str, query: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// 최소 계수에서는 방어를 넘고, 1 모자라면 못 넘는다.
-    #[test]
-    fn pierce_need_is_the_first_coefficient_over_the_defense() {
-        for defense in [9600.0, 43200.0, 79500.0] {
-            for stat in [0.0, 5000.0, 12345.5] {
-                let need = pierce_need(defense, stat);
-                let last = |t: f64| {
-                    let equip = (t - stat).max(0.0);
-                    damage::final_coefficient(t - equip, equip)
-                };
-                assert!(last(need) >= defense, "{defense} {stat}");
-                assert!(last(need - 1.0) < defense, "{defense} {stat}");
-            }
-        }
-    }
-
-    /// 목표가 없는 콘텐츠에만 넣고, 적어 둔 몬스터가 자료에 모두 있다.
-    #[test]
-    fn pierce_is_only_for_contents_without_a_target() {
-        let out = calculate(&Form::default(), &BuffTotals::default());
-        let shown: Vec<_> = out.guide.iter().filter(|g| g.pierce.is_some()).collect();
-        assert_eq!(shown.len(), PIERCE.len());
-        assert!(shown.iter().all(|g| g.pct.is_none()));
-    }
 
     /// 비율 도핑은 소수 오차 없이 버림한다 (45의 140%는 63).
     #[test]
