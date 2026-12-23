@@ -55,7 +55,7 @@ GitHub Actions가 만든다(`.github/workflows/release.yml`). 서식·clippy·�
 
 올릴 파일은 Artifacts의 `TWeak-<버전>.msix`다. 붙여 넣을 글과 스크린샷은 `tools/store/listing`에 있다.
 
-- [ ] `twliker.dev/tweak/privacy/`가 열려야 심사를 받을 수 있다. 출시 전에는 `python -X utf8 site/build.py --privacy-only`로 만든 한 쪽만 `gh-pages`에 올린다. 그동안 등록 자료의 웹 사이트 칸은 비워 둔다
+- [x] `twliker.dev/tweak/privacy/`가 열려야 심사를 받을 수 있다. 출시 전에는 `python -X utf8 site/build.py --privacy-only`로 만든 한 쪽만 `gh-pages`에 올린다. 그동안 등록 자료의 웹 사이트 칸은 비워 둔다
 - [ ] 첫 제출은 가격 및 사용 가능 여부 › 표시 유형에서 **비공개 대상**(Private audience)을 고르고, 시험할 사람의 개인 Microsoft 계정 이메일을 그룹에 넣는다. 게시 시기는 심사가 끝나는 대로.
   **한 번이라도 공개 대상으로 내면 비공개 대상으로 돌아갈 수 없다.** 패키지 플라이트는 이미 게시한 앱에만 쓸 수 있다
   ([표시 유형](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/visibility-options))
@@ -68,7 +68,7 @@ GitHub Actions가 만든다(`.github/workflows/release.yml`). 서식·clippy·�
 ## 5. 게시
 
 - [ ] Partner Center에서 TWeak을 게시하고, Store 페이지가 열리는지 확인
-- [ ] `site/public` 내용만 `gh-pages` 브랜치에 올리고 Pages를 켠다 → `twliker.dev/tweak/`
+- [ ] `site/public` 내용만 `gh-pages` 브랜치에 올린다 → `twliker.dev/tweak/`. Pages는 `gh-pages`의 `/`를 올리도록 2026-12-23에 정했다(`main`의 `docs`로 바꾸면 개발 문서가 공개된다)
 - [ ] `twliker.github.io`의 `main`을 올린다 → `twliker.dev/`
 - [ ] 다운로드 버튼, 개인정보처리방침, `twliker.github.io/tweak/privacy/`에서 새 주소로 넘어가는지 확인
 - [ ] Google 동의 화면의 홈페이지·개인정보처리방침 주소를 새 주소로 바꾼다 (사용자가 Google Cloud에서 직접)
