@@ -37,7 +37,7 @@ pub fn core(id: &str) -> String {
 const CONTENTS: &[(&str, &str)] = &[
     ("심층", "어비스"),
     ("어비스", "어비스"),
-    ("신조의 둥지", "신조의 둥지"),
+    ("신조", "신조의 둥지"),
     ("차원의 틈", "차원의 틈"),
     ("지하요새", "차원의 틈"),
     ("오를리", "오를리 방어전"),
@@ -63,6 +63,20 @@ const CONTENTS: &[(&str, &str)] = &[
     ("실라이론", "실라이론"),
     ("실반", "실반"),
     ("루미너스", "루미너스"),
+    ("골고다", "골고다 협곡"),
+    ("공허의 영역", "공허의 영역"),
+    ("오딘", "시오칸하임 오딘"),
+    ("시오칸하임", "시오칸하임 보스"),
+    ("베스티지", "베스티지"),
+    ("어밴던로드", "어밴던로드"),
+    ("번뜩이는 분노", "번뜩이는 분노"),
+    ("분노하는 갈망", "팔색조 언덕"),
+    ("팔색조의 꿈", "팔색조의 꿈"),
+    ("혼란의 대지", "혼란한 대지"),
+    ("채굴장", "설계자의 채굴장"),
+    ("별동대", "별동대"),
+    // 고대 렐릭의 성소는 이름이 `7~10단계`처럼 단계뿐이다
+    ("단계", "고대 렐릭"),
 ];
 
 pub fn content(name: &str) -> Option<String> {
@@ -100,12 +114,9 @@ const HOMEWORK: &[(&str, &str)] = &[
     ("weekly-final-battle", "contents/최후의 결전.png"),
     ("weekly-shinjo-nest", "contents/신조의 둥지.png"),
     ("weekly-orly-defense", "contents/오를리 방어전.png"),
-    (
-        "weekly-eclipse-special-force",
-        "contents/이클립스 토벌전.png",
-    ),
-    ("daily-golgotha", "field-map/골고다의협곡.png"),
-    ("daily-void-realm", "field-map/공허의영역.png"),
+    ("weekly-eclipse-special-force", "contents/별동대.png"),
+    ("daily-golgotha", "contents/골고다 협곡.png"),
+    ("daily-void-realm", "contents/공허의 영역.png"),
     ("daily-psiky", "../items/프시키의파편고정.png"),
     ("weekly-rune-dungeon", "../items/룬의결정.png"),
     ("daily-joy", "contents/추종하는 환희.png"),
@@ -114,6 +125,25 @@ const HOMEWORK: &[(&str, &str)] = &[
     ("weekly-tesis-core", "tesis-core/core_box.png"),
     ("daily-sun-relic", "calc/relic.png"),
     ("weekly-ancient-relic", "calc/relic.png"),
+    ("weekly-abyss-treasure", "contents/심연의 보물창고.png"),
+    ("weekly-power-root", "contents/힘의 근원.png"),
+    ("weekly-digsite", "contents/발굴지.png"),
+    ("daily-tirkalrag", "contents/티르칼라그.png"),
+    ("weekly-prava-defense", "contents/프라바 방어전.png"),
+    ("weekly-catacomb", "contents/망각의 카타콤.png"),
+    ("weekly-abandon-road", "contents/어밴던로드.png"),
+    ("weekly-crown", "calc/crown.png"),
+    ("weekly-thursday-clean", "contents/목요일 청소.png"),
+    ("weekly-eternal-floor", "contents/이터널 플로어.png"),
+    ("weekly-vestige", "contents/베스티지.png"),
+    ("weekly-siokan-boss", "contents/시오칸하임 보스.png"),
+    ("weekly-siokan-odin", "contents/시오칸하임 오딘.png"),
+    ("daily-pitta", "contents/팔색조 언덕.png"),
+    ("daily-club-boss", "contents/클럽 보스.png"),
+    ("daily-confused-land", "contents/혼란한 대지.png"),
+    ("daily-colorless-land", "contents/색을 잃은 땅.png"),
+    ("daily-architect-mine", "contents/설계자의 채굴장.png"),
+    ("weekly-emotion-isolation", "contents/감정 격리실.png"),
 ];
 
 /// 숙제 줄의 그림. 이름은 사용자가 바꿀 수 있어 ID로 찾는다.
@@ -204,13 +234,19 @@ mod tests {
     }
 
     #[test]
-    fn homework_that_gives_seed_has_a_picture() {
+    fn every_built_in_homework_has_a_picture() {
         for (_, file) in HOMEWORK {
             assert!(exists(file), "{file}");
         }
         let zones = tw_core::tools::weekly_seed::zones();
         for i in zones.iter().flat_map(|z| &z.groups).flat_map(|g| &g.items) {
             assert!(homework(&i.id).is_some(), "{}", i.id);
+        }
+        let list: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../assets/data/contents.json")).unwrap();
+        for i in list.as_array().unwrap() {
+            let id = i["id"].as_str().unwrap();
+            assert!(homework(id).is_some(), "{id}");
         }
         assert_eq!(homework("custom-ethos"), None);
     }
@@ -234,11 +270,18 @@ mod tests {
             of("환희와 슬픔 (일반) · 레이티아").as_deref(),
             Some("contents/추종하는 환희.png")
         );
-        assert_eq!(of("번뜩이는 분노"), None);
+        assert_eq!(
+            of("신조 (일반)").as_deref(),
+            Some("contents/신조의 둥지.png")
+        );
+        assert_eq!(of("모르는 곳"), None);
         let known = hit_grounds::grounds()
             .iter()
             .filter(|g| content(&g.name).is_some())
             .count();
-        assert!(known >= 17, "{known}");
+        assert_eq!(known, hit_grounds::grounds().len());
+        for g in tw_core::tools::coefficient::content_names() {
+            assert!(content(g).is_some(), "{g}");
+        }
     }
 }

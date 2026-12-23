@@ -182,8 +182,7 @@ fn dopings(view: &HuntingView, narrow: bool, cx: &mut Cx) -> Div {
     }
     for d in shown {
         let id = d.id.clone();
-        let image = hunting_exp::doping_image(&d.id)
-            .and_then(|f| asset_file(&format!("assets/img/buffs/{f}")));
+        let image = hunting_exp::doping_image(&d.id).and_then(|f| asset_file(&format!("img/{f}")));
         let direct = match d.id.as_str() {
             EDITABLE_PERCENT_ID => Some((
                 "siokan-percent",
@@ -1000,7 +999,7 @@ pub fn render(view: &mut HuntingView, window: &mut Window, cx: &mut Cx) -> impl 
     let body = div()
         .relative()
         .size_full()
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .text_color(crate::theme::text_primary())
         .child(
             div()

@@ -141,7 +141,7 @@ pub fn render(view: &mut ImportView, _window: &mut Window, cx: &mut Cx) -> AnyEl
         .size_full()
         .flex()
         .flex_col()
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .text_color(rgb(ui::SECONDARY))
         .child(header)
         .child(
@@ -708,7 +708,7 @@ fn confirm(action: CleanupAction, cx: &mut Cx) -> impl IntoElement {
                 .w(px(400.))
                 .p(px(24.))
                 .rounded(px(12.))
-                .bg(crate::theme::panel_glass())
+                .bg(crate::theme::window_bg())
                 .border_1()
                 .border_color(alpha(tw::WHITE, 0.12))
                 .shadow(vec![crate::theme::css_shadow(10., 30., 0., 0, 0.5)])

@@ -32,7 +32,7 @@ impl NicknameNotesView {
             // 기존 `.nickname-note-dialog`: p-6, 짙은 남색 바탕, slate-300 글
             .size_full()
             .p(px(24.))
-            .bg(rgb(0x0f121e))
+            .bg(crate::theme::window_bg())
             .text_color(rgb(tw::SLATE_300))
             .flex()
             .flex_col()

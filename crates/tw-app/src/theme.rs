@@ -10,11 +10,11 @@ use gpui_kit::*;
 const THEME_JSON: &str = include_str!("../assets/themes/tweak.json");
 const THEME_NAME: &str = "TWeak Dark";
 
-/// 도구 창 바탕 `.panel-glass` (`--bg-panel`)
-pub const PANEL: u32 = 0x12121c;
-/// Panel Glass `rgba(15, 18, 30, 0.96)`
-pub fn panel_glass() -> Rgba {
-    rgba(0x0f121ef5)
+/// 도구 창 바탕. 모든 도구 창이 이 색을 쓴다 (기존 `rgba(15, 18, 30, .96)`에서 비침만 뺐다).
+pub const PANEL: u32 = 0x0f121e;
+/// 도구 창 바탕색
+pub fn window_bg() -> Rgba {
+    rgb(PANEL)
 }
 /// HUD는 게임을 덜 가리도록 조금 더 투명하게 쓴다.
 pub fn hud_glass() -> Rgba {
@@ -139,9 +139,6 @@ pub mod tw {
     pub const ROSE_400: u32 = 0xfb7185;
     pub const WHITE: u32 = 0xffffff;
     pub const BLACK: u32 = 0x000000;
-    /// 모험 일지 바탕 `#0f172a`, 상세 판 `#131b2f`, 달력 `#0b0f19`
-    pub const DIARY_PANEL: u32 = 0x131b2f;
-    pub const DIARY_DEEP: u32 = 0x0b0f19;
     pub const DIARY_HEADER: u32 = 0x111827;
 }
 

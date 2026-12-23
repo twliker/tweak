@@ -106,7 +106,7 @@ impl Render for ConfirmView {
             .flex_col()
             .gap(px(12.))
             .p(px(24.))
-            .bg(crate::theme::panel_glass())
+            .bg(crate::theme::window_bg())
             .border_1()
             .border_color(alpha(tw::WHITE, 0.12))
             .text_color(rgb(tw::SLATE_200))

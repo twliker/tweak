@@ -1200,7 +1200,7 @@ pub fn render(
         .flex()
         .flex_col()
         // 기존 `body { background:#0b1020 }`
-        .bg(rgb(0x0b1020))
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .child(
             window_header("calculator", tw::INDIGO_500, tw::INDIGO_400, "장비 기댓값 계산기")

@@ -572,7 +572,7 @@ pub fn render(
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::SLATE_900))
+        .bg(crate::theme::window_bg())
         .child(header)
         .child(
             div()

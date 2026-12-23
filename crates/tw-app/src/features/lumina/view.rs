@@ -1227,7 +1227,6 @@ pub fn render(view: &mut LuminaView, _window: &mut Window, cx: &mut Cx) -> impl 
         .items_center()
         .justify_center()
         .overflow_hidden()
-        .bg(alpha(tw::SLATE_950, 0.4))
         .child(viewer)
         .when_some(view.message.clone(), |d, text| {
             d.child(
@@ -1257,7 +1256,6 @@ pub fn render(view: &mut LuminaView, _window: &mut Window, cx: &mut Cx) -> impl 
         .min_h_0()
         .flex()
         .flex_col()
-        .bg(alpha(tw::SLATE_900, 0.5))
         .border_l_1()
         .border_color(alpha(tw::WHITE, 0.1))
         .child(options(view, cx))
@@ -1270,7 +1268,7 @@ pub fn render(view: &mut LuminaView, _window: &mut Window, cx: &mut Cx) -> impl 
         .track_focus(&view.focus)
         .size_full()
         .flex()
-        .bg(rgb(0x090d16))
+        .bg(crate::theme::window_bg())
         .text_color(crate::theme::text_primary())
         .on_key_down(cx.listener(|this, e: &KeyDownEvent, _, cx| {
             let k = &e.keystroke;

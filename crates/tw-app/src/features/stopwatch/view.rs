@@ -1008,7 +1008,7 @@ pub fn render(
         // 기존 `#stopwatch-layout p-5 gap-4`, 낮으면 16px·12px
         .gap(px(if compact { 12. } else { 16. }))
         .p(px(if compact { 16. } else { 20. }))
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
             if e.keystroke.key == "escape" {

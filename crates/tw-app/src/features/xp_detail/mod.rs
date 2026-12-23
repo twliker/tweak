@@ -254,7 +254,7 @@ impl XpDetailView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(crate::theme::panel_glass())
+            .bg(crate::theme::window_bg())
             .text_color(rgb(tw::SLATE_100))
             .child(
                 div()

@@ -738,7 +738,7 @@ pub fn render(
         .size_full()
         .flex()
         .flex_col()
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .when(!view.log_ok, |d| d.child(crate::chat_log_status::banner()))
         .child(notice_bar())
         .children(view.fields.profile_notice(cx))
@@ -747,7 +747,6 @@ pub fn render(
                 .flex_1()
                 .min_h_0()
                 .flex()
-                .bg(alpha(tw::BLACK, 0.2))
                 .child(tracked_list(view, cx))
                 .child(settings(view, lit, cx))
                 .child(active(view, cx)),

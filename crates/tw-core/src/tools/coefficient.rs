@@ -575,6 +575,11 @@ const CONTENTS: [Content; 14] = [
 
 const LAST_CONTENT: Content = ("머큐리얼/루미너스", 800, 0., "mercurial", None);
 
+/// 콘텐츠 가이드에 나오는 이름
+pub fn content_names() -> impl Iterator<Item = &'static str> {
+    CONTENTS.iter().chain([&LAST_CONTENT]).map(|c| c.0)
+}
+
 /// 대미지 계산이 이어 쓰는 값
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Numbers {

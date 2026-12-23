@@ -19,7 +19,6 @@ use crate::window_frame::{WindowHeader, sub_text, window_header};
 
 type Cx<'a> = Context<'a, EditorView>;
 
-const BACKGROUND: u32 = 0x0f121e;
 /// 선 색 팝업 크기 (화면 밖으로 나가지 않게 맞출 때)
 const POPUP_SIZE: (f32, f32) = (250., 48.);
 
@@ -738,7 +737,7 @@ fn render(view: &EditorView, viewport: Size<Pixels>, cx: &mut Cx) -> impl IntoEl
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(BACKGROUND))
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
             if e.keystroke.key == "escape" {

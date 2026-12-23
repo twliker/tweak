@@ -105,7 +105,7 @@ impl Render for LabView {
             .flex_col()
             .gap_4()
             .p_6()
-            .bg(theme::panel_glass())
+            .bg(theme::window_bg())
             .text_color(theme::text_primary())
             .child(section_title("1. 한글 IME 입력"))
             .child(Input::new(&self.input).no_menu())

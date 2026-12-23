@@ -282,7 +282,6 @@ pub fn render_root(
         .gap(px(16.))
         .border_r_1()
         .border_color(alpha(tw::SLATE_800, 1.0))
-        .bg(alpha(tw::SLATE_900, 0.8))
         .child(tab_button(
             Tab::Log,
             view.tab,
@@ -311,7 +310,7 @@ pub fn render_root(
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::SLATE_900))
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .when(!crate::chat_log_status::is_ok(cx), |d| {
             d.child(crate::chat_log_status::banner())

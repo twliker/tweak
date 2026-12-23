@@ -105,7 +105,7 @@ impl Render for WebPage {
         } else {
             theme::danger()
         };
-        div().size_full().bg(theme::panel_glass()).child(
+        div().size_full().bg(theme::window_bg()).child(
             div()
                 .h(px(HEADER))
                 .px_3()

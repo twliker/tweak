@@ -783,7 +783,7 @@ pub fn render(view: &mut MagicStoneView, _window: &mut Window, cx: &mut Cx) -> i
         .id("magic-stone")
         .relative()
         .size_full()
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .text_color(crate::theme::text_primary())
         .child(main)
         .children(dialog);

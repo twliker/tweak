@@ -385,7 +385,6 @@ fn calendar_area(view: &DiaryView, cx: &mut Context<DiaryView>) -> impl IntoElem
         .min_w_0()
         .flex()
         .flex_col()
-        .bg(alpha(tw::DIARY_DEEP, 0.3))
         .child(toolbar)
         .child(weekdays)
         .child(grid)
@@ -1062,13 +1061,7 @@ fn detail_panel(
         view.detail_split.container.get(),
         RESIZER,
     );
-    let panel = div()
-        .w(px(width))
-        .flex_none()
-        .h_full()
-        .flex()
-        .flex_col()
-        .bg(rgb(tw::DIARY_PANEL));
+    let panel = div().w(px(width)).flex_none().h_full().flex().flex_col();
     let Some(detail) = view.detail.clone() else {
         return panel
             .items_center()

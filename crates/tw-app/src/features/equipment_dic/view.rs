@@ -1163,7 +1163,7 @@ pub fn render(
         .size_full()
         .flex()
         .flex_col()
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .child(header())
         .child(div().flex_1().min_h_0().flex().child(left).child(right))

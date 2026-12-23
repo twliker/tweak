@@ -15,8 +15,6 @@ use crate::window_frame::{WindowHeader, header_button, sub_text, window_header};
 
 type Cx<'a> = Context<'a, EtaRankingView>;
 
-const BACKGROUND: u32 = 0x0f121e;
-
 fn medal_color(m: Medal) -> u32 {
     match m {
         Medal::Gold => tw::YELLOW_400,
@@ -378,7 +376,7 @@ pub fn render(view: &EtaRankingView, compact: bool, cx: &mut Cx) -> impl IntoEle
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(BACKGROUND))
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .child(header(view, cx))
         .child(

@@ -427,7 +427,7 @@ pub fn render(view: &mut DungeonRecordsView, cx: &mut Cx) -> impl IntoElement + 
         .size_full()
         .flex()
         .flex_col()
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .child(header())
         .children(running_bar(view))

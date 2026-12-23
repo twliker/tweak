@@ -257,14 +257,36 @@ pub fn default_grounds() -> Vec<Ground> {
     .collect()
 }
 
-/// 기존 `doping-icon`에 그림이 있는 도핑 (배포 그림 이름).
+/// 도핑의 그림 (`assets/img` 안). 알맞은 게임 그림을 찾지 못한 것과 직접 추가한 도핑은 없다.
 pub fn doping_image(id: &str) -> Option<&'static str> {
     Some(match id {
-        "legend-potato" => "전설의_군고구마.png",
-        "exp-heart" => "경험의심장.png",
-        "supreme-eos" => "최상급_에오스의_파편.png",
-        "earlybird-exp" => "얼리버드_경험치_부스터.png",
-        "illumination" => "일루미네이션축체음료.png",
+        "stray-cat-1-exp" => "doping/길고양이1.png",
+        "pass-rune-garden" => "doping/룬의 정원.png",
+        "izabel-secret-exp" | "izabel-special-exp" | "izabel-elixir-exp" => {
+            "doping/이자벨 경험.png"
+        }
+        "club-buff-e1" | "club-buff-e2" => "doping/클럽 버프.png",
+        "exp-heart" => "buffs/경험의심장.png",
+        "supreme-eos" => "buffs/최상급_에오스의_파편.png",
+        "earlybird-exp" => "buffs/얼리버드_경험치_부스터.png",
+        "legend-potato" => "buffs/전설의_군고구마.png",
+        "exp-potato" => "doping/경험의 군고구마.png",
+        "challenge-stamp" => "doping/도전 과제 도장.png",
+        "good-job-150" | "good-job-100" => "doping/참 잘했어요.png",
+        "advice-flower" => "doping/조언의 꽃.png",
+        "helm-boogie" => "doping/투구 부가.png",
+        "title-moon-rabbit" | "title-23rd" => "doping/칭호.png",
+        "core-siokan" => "doping/시오칸 코어.png",
+        "exploration-30" | "exploration-60" => "doping/탐험.png",
+        "illumination" => "buffs/일루미네이션축체음료.png",
+        "blue-coral" => "doping/블루 코럴.png",
+        "pet-exp" => "doping/펫 부화.png",
+        "teacher-advanced" => "doping/고급 스승 증표.png",
+        "warm-eos" => "doping/따뜻한 에오스.png",
+        "snowman-potion" => "doping/눈사람.png",
+        "special-attendance" => "doping/스페셜 출석.png",
+        "rune-crystal-exp" => "doping/룬 크리스탈.png",
+        "card-exp" => "doping/카드.png",
         _ => return None,
     })
 }

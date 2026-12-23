@@ -532,7 +532,7 @@ impl RelicView {
             .flex()
             .flex_col()
             .p(px(20.))
-            .bg(rgb(0x0b1020))
+            .bg(crate::theme::window_bg())
             .text_color(rgb(tw::SLATE_200))
             .child(
                 relic_card()

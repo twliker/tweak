@@ -375,7 +375,7 @@ pub fn render(view: &EtaCalcView, cx: &mut Cx) -> impl IntoElement {
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::SLATE_950))
+        .bg(crate::theme::window_bg())
         .text_color(crate::theme::text_primary())
         .children(crate::profile_tools::context_line(cx))
         .child(controls)

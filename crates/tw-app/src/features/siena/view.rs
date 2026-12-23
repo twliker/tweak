@@ -1817,7 +1817,6 @@ fn right_panel(v: &SienaView) -> Div {
         .flex_none()
         .flex()
         .flex_col()
-        .bg(alpha(tw::BLACK, 0.3))
         .border_l_1()
         .border_color(alpha(tw::WHITE, 0.05))
         .child(
@@ -1825,7 +1824,6 @@ fn right_panel(v: &SienaView) -> Div {
                 .flex_none()
                 .px(px(24.))
                 .py(px(16.))
-                .bg(alpha(tw::BLACK, 0.2))
                 .border_b_1()
                 .border_color(alpha(tw::WHITE, 0.05))
                 .child(section("실시간 히스토리", "list-todo", tw::SLATE_500)),
@@ -1885,7 +1883,7 @@ pub fn render(v: &mut SienaView, _window: &mut Window, cx: &mut Cx) -> impl Into
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(0x0f121e))
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .child(header(v, cx))
         .child(

@@ -17,8 +17,6 @@ use crate::window_frame::{CloseLook, WindowHeader, window_header};
 
 type Cx<'a> = Context<'a, NoticeView>;
 
-/// 기존 `.notice-container` 바탕 (slate-900)
-const BACKGROUND: u32 = 0x0f172a;
 /// 기존 공지 아래쪽 안내
 const REOPEN: &str = "환경 설정 → 앱 정보 → 도움말에서 다시 볼 수 있습니다.";
 
@@ -712,7 +710,7 @@ impl Render for NoticeView {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(BACKGROUND))
+            .bg(crate::theme::window_bg())
             .text_color(rgb(tw::SLATE_200))
             .relative()
             .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {

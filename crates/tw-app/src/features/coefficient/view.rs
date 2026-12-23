@@ -1338,20 +1338,12 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
                     .child("목표 정보 없음"),
             ),
     };
-    div()
-        .id(sid("guide", i))
+    let text = div()
+        .flex_1()
+        .min_w_0()
         .flex()
         .flex_col()
         .gap(px(6.))
-        .p(px(10.))
-        .rounded(px(12.))
-        .bg(alpha(tw::SLATE_950, 0.4))
-        .border_1()
-        .border_color(alpha(tw::SLATE_800, 0.4))
-        .hover(|s| {
-            s.bg(alpha(tw::SLATE_950, 0.6))
-                .border_color(alpha(tw::SLATE_800, 0.7))
-        })
         .child(
             div()
                 .flex()
@@ -1362,7 +1354,7 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
                 .child(
                     div()
                         .id(sid("guide-name", i))
-                        .max_w(px(170.))
+                        .max_w(px(120.))
                         .truncate()
                         // 잘라 내는 칸이라 줄 높이가 글자보다 낮으면 글자 아래가 잘린다(브라우저는 넘쳐 그린다).
                         // 줄은 12px 그대로 두고 이 칸만 글자 높이를 준다.
@@ -1399,7 +1391,29 @@ fn guide_line(i: usize, g: &GuideLine) -> impl IntoElement + use<> {
                         ),
                 ),
         )
-        .child(progress)
+        .child(progress);
+    div()
+        .id(sid("guide", i))
+        .flex()
+        .items_center()
+        .gap(px(8.))
+        .px(px(8.))
+        .py(px(10.))
+        .rounded(px(12.))
+        .bg(alpha(tw::SLATE_950, 0.4))
+        .border_1()
+        .border_color(alpha(tw::SLATE_800, 0.4))
+        .hover(|s| {
+            s.bg(alpha(tw::SLATE_950, 0.6))
+                .border_color(alpha(tw::SLATE_800, 0.7))
+        })
+        // 그림이 없는 콘텐츠도 이름이 같은 자리에서 시작한다
+        .child(
+            div().w(px(58.)).h(px(28.)).flex_none().children(
+                pictures::content(g.name).and_then(|rel| pictures::picture(&rel, 58., 28.)),
+            ),
+        )
+        .child(text)
         .test_support()
 }
 
@@ -1530,36 +1544,62 @@ fn hit_list(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Vec<AnyElement
 }
 
 /// 안내와 입력의 탭 단추
-fn tab_button(id: &'static str, label: &'static str, on: bool) -> Stateful<Div> {
+/// 고른 탭은 색을 꽉 채우고, 나머지도 단추로 보이게 바탕을 준다.
+fn tab_button(
+    id: &'static str,
+    icon_name: &'static str,
+    label: &'static str,
+    on: bool,
+) -> Stateful<Div> {
+    let color = if on { tw::WHITE } else { tw::SLATE_300 };
     div()
         .id(id)
-        .px(px(8.))
-        .py(px(4.))
+        .flex()
+        .flex_1()
+        .items_center()
+        .justify_center()
+        .gap(px(6.))
+        .h(px(30.))
+        .px(px(10.))
         .rounded(px(8.))
-        .text_size(px(12.))
+        .text_size(px(13.))
         .font_weight(FontWeight::BLACK)
+        .text_color(rgb(color))
         .cursor_pointer()
         .map(|d| {
             if on {
-                d.bg(alpha(tw::INDIGO_500, 0.18))
-                    .text_color(rgb(tw::INDIGO_300))
+                d.bg(rgb(tw::INDIGO_500))
             } else {
-                d.text_color(rgb(tw::SLATE_500))
-                    .hover(|s| s.text_color(rgb(tw::SLATE_300)))
+                d.hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
             }
         })
+        .child(icon(icon_name, 14., color))
         .child(label)
+}
+
+/// 탭들을 한 덩어리로 묶는 칸
+fn tab_bar() -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(3.))
+        .p(px(3.))
+        .rounded(px(10.))
+        .border_1()
+        .border_color(alpha(tw::SLATE_500, 0.45))
+        .bg(alpha(tw::SLATE_800, 0.6))
 }
 
 /// 오른쪽 안내의 탭 단추
 fn guide_tab(
     view: &CoefficientView,
     id: &'static str,
+    icon_name: &'static str,
     label: &'static str,
     tab: GuideTab,
     cx: &mut Cx,
 ) -> impl IntoElement + use<> {
-    tab_button(id, label, view.guide_tab == tab)
+    tab_button(id, icon_name, label, view.guide_tab == tab)
         .key_click()
         .on_click(cx.listener(move |this, _, _, cx| this.set_guide_tab(tab, cx)))
         .test_support()
@@ -1567,25 +1607,24 @@ fn guide_tab(
 
 /// 왼쪽 입력의 탭 줄
 fn input_tabs(view: &CoefficientView, cx: &mut Cx) -> Div {
-    let mut row = div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .gap(px(2.))
-        .h(px(38.))
-        .px(px(12.));
-    for (id, label, tab) in [
-        ("tab-gear", "장비·스탯", InputTab::Gear),
-        ("tab-damage-settings", "대미지 설정", InputTab::Damage),
+    let mut row = tab_bar().w(px(280.));
+    for (id, icon_name, label, tab) in [
+        ("tab-gear", "shield", "장비·스탯", InputTab::Gear),
+        (
+            "tab-damage-settings",
+            "swords",
+            "대미지 설정",
+            InputTab::Damage,
+        ),
     ] {
         row = row.child(
-            tab_button(id, label, view.input_tab == tab)
+            tab_button(id, icon_name, label, view.input_tab == tab)
                 .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.set_input_tab(tab, cx)))
                 .test_support(),
         );
     }
-    row
+    div().flex_none().px(px(12.)).py(px(8.)).flex().child(row)
 }
 
 fn guide(
@@ -1660,26 +1699,33 @@ fn guide(
                 .flex_none()
                 .items_center()
                 .justify_between()
-                .h(px(38.))
                 .px(px(12.))
+                .py(px(8.))
                 .border_b_1()
                 .border_color(alpha(tw::SLATE_800, 0.6))
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(2.))
+                    tab_bar()
+                        .w_full()
                         .child(guide_tab(
                             view,
                             "tab-guide",
+                            "list",
                             "계수 가이드",
                             GuideTab::Coefficient,
                             cx,
                         ))
-                        .child(guide_tab(view, "tab-hit", "필요 명중", GuideTab::Hit, cx))
+                        .child(guide_tab(
+                            view,
+                            "tab-hit",
+                            "target",
+                            "필요 명중",
+                            GuideTab::Hit,
+                            cx,
+                        ))
                         .child(guide_tab(
                             view,
                             "tab-damage",
+                            "swords",
                             "대미지",
                             GuideTab::Damage,
                             cx,
@@ -1878,7 +1924,7 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
         .id("coefficient")
         .relative()
         .size_full()
-        .bg(rgb(tw::SLATE_950))
+        .bg(crate::theme::window_bg())
         .text_color(crate::theme::text_primary())
         .flex()
         .flex_col()

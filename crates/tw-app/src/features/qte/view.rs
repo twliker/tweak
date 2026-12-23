@@ -910,7 +910,7 @@ pub fn render(view: &mut QteView, window: &mut Window, cx: &mut Cx) -> impl Into
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(0x0b1020))
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .child(header(view, narrow, cx))
         .child(

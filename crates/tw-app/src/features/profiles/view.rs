@@ -278,7 +278,7 @@ pub fn render(view: &mut ProfilesView, window: &mut Window, cx: &mut Cx) -> AnyE
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::SLATE_900))
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .child(header)
         .child(body.test_support())

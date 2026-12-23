@@ -7,8 +7,6 @@ use super::WebToolView;
 use crate::theme::{alpha, tw};
 use crate::window_frame::window_header;
 
-/// 기존 창 바탕 `#0f121e`, 출처 줄 `#1a1c2e`
-const BACKGROUND: u32 = 0x0f121e;
 const FOOTER_BG: u32 = 0x1a1c2e;
 
 pub fn render(view: &WebToolView, cx: &mut Context<WebToolView>) -> impl IntoElement + use<> {
@@ -52,7 +50,7 @@ pub fn render(view: &WebToolView, cx: &mut Context<WebToolView>) -> impl IntoEle
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(BACKGROUND))
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .capture_key_down(cx.listener(|_, e: &KeyDownEvent, window, _| {
             if e.keystroke.key == "escape" {

@@ -707,7 +707,7 @@ pub fn render(view: &mut ThesisCoreView, _window: &mut Window, cx: &mut Cx) -> i
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::SLATE_950))
+        .bg(crate::theme::window_bg())
         .text_color(crate::theme::text_primary())
         .child(regions(view, cx))
         .child(

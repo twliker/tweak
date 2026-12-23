@@ -244,7 +244,7 @@ pub fn render(view: &mut ShoutHistoryView, cx: &mut Cx) -> impl IntoElement + us
         .size_full()
         .flex()
         .flex_col()
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .child(header(cx))
         .when(!view.chat_log_ok, |d| {

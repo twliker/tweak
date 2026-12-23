@@ -389,7 +389,7 @@ pub fn render(
         .size_full()
         .flex()
         .flex_col()
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .when(!crate::chat_log_status::is_ok(cx), |d| {
             d.child(crate::chat_log_status::banner())

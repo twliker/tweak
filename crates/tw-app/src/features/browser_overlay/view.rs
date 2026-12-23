@@ -218,7 +218,7 @@ pub fn render(view: &BrowserView, cx: &mut Cx) -> impl IntoElement {
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::SLATE_950))
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200));
     if view.toolbar.shown {
         // 기존 `.toolbar-glass` (흐림 효과는 뺀다)

@@ -232,7 +232,7 @@ pub fn collapsed(
     div()
         .id("checklist-collapsed")
         .size_full()
-        .bg(rgb(tw::SLATE_900))
+        .bg(crate::theme::window_bg())
         .on_mouse_move(cx.listener(|this, _, window, cx| this.expand(window, cx)))
         .child(header)
         .test_support()
@@ -452,7 +452,6 @@ pub fn render(
     let search = div()
         .px(px(24.))
         .py(px(16.))
-        .bg(alpha(tw::SLATE_900, 0.5))
         .border_b_1()
         .border_color(alpha(tw::WHITE, 0.05))
         .child(
@@ -528,7 +527,7 @@ pub fn render(
         .size_full()
         .flex()
         .flex_col()
-        .bg(rgb(tw::SLATE_900))
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .when(!crate::chat_log_status::is_ok(cx), |d| {
             d.child(crate::chat_log_status::banner())
@@ -795,30 +794,27 @@ fn reveal_marker(
     .inset_0()
 }
 
-/// 숙제 줄 배경에 희미하게 깔리는 콘텐츠 그림. 왼쪽으로 갈수록 사라져 이름을 가리지 않는다.
+/// 숙제 줄 배경에 희미하게 깔리는 콘텐츠 그림
 fn backdrop(id: &str) -> Option<Div> {
     let rel = pictures::homework(id)?;
     // 작은 아이콘은 늘리면 뭉개지므로 줄 높이에 맞춰 통째로 보인다
-    let wide = rel.starts_with("contents/") || rel.starts_with("field-map/");
-    let picture = if wide {
-        pictures::picture(rel, 108., 50.)?.object_fit(ObjectFit::Cover)
-    } else {
-        pictures::picture(rel, 36., 36.)?
-    };
+    let wide = rel.starts_with("contents/");
+    let (width, height) = if wide { (115., 50.) } else { (36., 36.) };
     Some(
         div()
             .absolute()
             .top_0()
             .bottom_0()
-            .right(px(if wide { 8. } else { 24. }))
+            .right(px(if wide { 0. } else { 40. }))
             .flex()
             .items_center()
-            .child(div().opacity(0.4).child(picture))
+            .child(pictures::picture(rel, width, height)?.opacity(0.4))
+            // 끝까지 칠해진 그림도 왼쪽이 네모나게 잘려 보이지 않게 바탕색으로 흐린다
             .when(wide, |d| {
                 d.child(div().absolute().inset_0().bg(linear_gradient(
                     90.,
-                    linear_color_stop(alpha(tw::SLATE_900, 0.98), 0.),
-                    linear_color_stop(alpha(tw::SLATE_900, 0.), 0.7),
+                    linear_color_stop(crate::theme::window_bg(), 0.),
+                    linear_color_stop(alpha(crate::theme::PANEL, 0.), 0.4),
                 )))
             }),
     )
@@ -986,7 +982,6 @@ fn item_row(
                 .gap(px(10.))
                 .px(px(12.))
                 .py(px(8.))
-                .bg(alpha(tw::SLATE_900, 0.98))
                 .border_r_1()
                 .border_color(alpha(tw::WHITE, 0.1))
                 .relative()
@@ -1234,7 +1229,7 @@ fn add_form(
         .p(px(20.))
         .border_t_1()
         .border_color(alpha(tw::VIOLET_400, 0.3))
-        .bg(alpha(tw::SLATE_900, 0.98))
+        .bg(crate::theme::window_bg())
         // 기존 `.add-form-container` `0 -10px 25px` 검정 .5
         .shadow(vec![crate::theme::css_shadow(-10., 25., 0., 0, 0.5)])
         .child(
@@ -1450,7 +1445,7 @@ fn modal_sized(content: Div, width: f32, pad: f32, dim: f32) -> Div {
                 .w(px(width))
                 .p(px(pad))
                 .rounded(px(16.))
-                .bg(rgb(tw::SLATE_900))
+                .bg(crate::theme::window_bg())
                 .border_1()
                 .border_color(alpha(tw::VIOLET_500, 0.3))
                 .shadow(crate::theme::shadow(crate::theme::Shadow::Xxl)),

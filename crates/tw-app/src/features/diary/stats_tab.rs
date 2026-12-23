@@ -180,7 +180,7 @@ pub fn render(
         .overflow_y_scroll()
         .scrollbar_y(Tone::DIARY)
         .p(px(24.))
-        .bg(rgb(tw::SLATE_900))
+        .bg(crate::theme::window_bg())
         .child(title);
     let Some((stats, revenue)) = view.stats.clone() else {
         return root

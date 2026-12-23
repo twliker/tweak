@@ -1262,7 +1262,6 @@ fn history(view: &EvolutionView, narrow: bool, cx: &mut Cx) -> Div {
         .flex_col()
         .border_l_1()
         .border_color(rgb(tw::SLATE_800))
-        .bg(alpha(tw::SLATE_950, 0.72))
         .child(
             div()
                 .flex_none()
@@ -1375,7 +1374,7 @@ pub fn render(view: &mut EvolutionView, window: &mut Window, cx: &mut Cx) -> imp
         .relative()
         .size_full()
         .flex()
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .text_color(crate::theme::text_primary())
         .child(main)
         .child(aside)

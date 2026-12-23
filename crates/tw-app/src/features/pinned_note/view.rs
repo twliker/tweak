@@ -467,7 +467,7 @@ pub fn render(
         .size_full()
         .flex()
         .flex_col()
-        .bg(crate::theme::panel_glass())
+        .bg(crate::theme::window_bg())
         .text_color(rgb(tw::SLATE_200))
         .capture_key_down(cx.listener(|this, e: &KeyDownEvent, window, cx| {
             if e.keystroke.key == "escape" {
