@@ -8,6 +8,7 @@ use gpui_kit::component::Sizable as _;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
+use tw_core::tools::calc_fields::{self, Field, Kind};
 use tw_core::tools::coefficient::{
     self as core, AttackType, CORES, GuideLine, Output, PARTS, STAT_LABELS, Status,
 };
@@ -80,6 +81,8 @@ fn sb_field(state: &Entity<InputState>, color: u32, cx: &App) -> Div {
 const PART_W: f32 = 72.;
 const NUM_W: f32 = 71.;
 const COEFF_W: f32 = 100.;
+/// 줄 끝의 펼침 단추 칸
+const OPEN_W: f32 = 22.;
 
 /// 남은 너비를 채우는 장비명 칸
 fn name_cell() -> Div {
@@ -501,7 +504,7 @@ fn results(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
         )
 }
 
-fn header_row(view: &CoefficientView) -> Div {
+fn header_row(view: &CoefficientView, cx: &mut Cx) -> Div {
     let (m, s) = view.form.attack.stat_names();
     let head = |top: &'static str, bottom: SharedString, color: u32| {
         cell(NUM_W)
@@ -525,7 +528,26 @@ fn header_row(view: &CoefficientView) -> Div {
         .text_color(rgb(tw::SLATE_400))
         .letter_spacing(0.04)
         .child(cell(PART_W).justify_start().child("부위"))
-        .child(name_cell().child("장비명"))
+        .child(
+            name_cell().justify_between().child("장비명").child(
+                div()
+                    .id("polish-all")
+                    .px(px(6.))
+                    .py(px(2.))
+                    .rounded(px(5.))
+                    .border_1()
+                    .border_color(alpha(tw::EMERALD_400, 0.3))
+                    .text_size(px(11.))
+                    .text_color(rgb(tw::EMERALD_400))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(alpha(tw::EMERALD_400, 0.1)))
+                    .tip("모든 부위의 연마제·광택제를 켜거나 끕니다")
+                    .child("연마·광택")
+                    .key_click()
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_polish_all(cx)))
+                    .test_support(),
+            ),
+        )
         .child(head("기본", m.into(), tw::INDIGO_400))
         .child(head("기본", s.into(), tw::SLATE_400))
         .child(head("기본", "명중".into(), tw::SLATE_400))
@@ -534,6 +556,7 @@ fn header_row(view: &CoefficientView) -> Div {
         .child(head("어빌", m.into(), tw::SLATE_400))
         .child(head("어빌", "명중".into(), tw::SLATE_400))
         .child(cell(COEFF_W).justify_end().child("계수 기여"))
+        .child(cell(OPEN_W))
 }
 
 fn coeff(text: String) -> Div {
@@ -620,11 +643,13 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
             .on_click(cx.listener(move |this, _, window, cx| this.open_picker(p, window, cx)))
             .test_support();
         // 기존 `.custom-dropdown`: 목록은 아래 줄을 밀지 않고 단추 바로 아래에 떠서 열린다
+        let base_main = core::value(&row.base_main);
         let gear = div()
             .flex_1()
             .min_w(px(150.))
             .relative()
             .child(trigger)
+            .children(extra_summary(view, part.id, base_main))
             .when(view.picker == Some(p), |d| {
                 d.child(deferred(picker(view, p, cx)).with_priority(1))
             });
@@ -645,7 +670,12 @@ fn gear_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
         for (state, color) in view.rows[p].iter().zip(ROW_COLORS) {
             line = line.child(bordered_field(state, NUM_W, color));
         }
-        body = body.child(line.child(equip_coeff(out.rows[p].clone())));
+        body = body
+            .child(
+                line.child(equip_coeff(out.rows[p].clone()))
+                    .child(open_button(view, part.id, cx)),
+            )
+            .children(extra_panel(view, part.id, cx));
     }
     body
 }
@@ -814,14 +844,17 @@ fn picker(view: &CoefficientView, part: usize, cx: &mut Cx) -> impl IntoElement 
 /// 보너스 칸: 입력 키, 고정 글, 빈 칸
 enum Bonus {
     Key(&'static str),
+    /// 추가 칸의 숫자 입력
+    Extra(&'static str),
     Text(&'static str),
     Dash,
 }
-use Bonus::{Dash as D, Key as K, Text as T};
+use Bonus::{Dash as D, Extra as X, Key as K, Text as T};
 
-fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
-    let rows: [(&str, &str, [Bonus; 7], &String); 5] = [
+fn bonus_rows(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Div {
+    let rows: [(&'static str, &str, &str, [Bonus; 7], &String); 6] = [
         (
+            "avatar",
             "아바타",
             "기본 세트 스탯(주/부/명중 각 +15)은 자동 가산됩니다.",
             [
@@ -836,12 +869,14 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
             &out.avatar,
         ),
         (
+            "cuff",
             "커프",
             "라이도 심볼릭 커프의 기본 주/부스탯을 입력해 주세요.",
             [K("cuffMain"), K("cuffSub"), K("cuffHit"), D, D, D, D],
             &out.cuff,
         ),
         (
+            "effect",
             "효과",
             "효과 부위 장비의 기본 주/부스탯 및 강화 수치를 입력해 주세요.",
             [
@@ -856,16 +891,25 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
             &out.effect,
         ),
         (
+            "relic",
             "렐릭",
             "렐릭의 태양/신조 스탯 및 명중 스탯을 입력해 주세요.",
             [K("relicMain"), K("relicSub"), K("relicHit"), D, D, D, D],
             &out.relic,
         ),
         (
+            "title",
             "칭호",
             "",
             [K("title"), K("titleSub"), K("titleHit"), D, D, D, D],
             &out.title,
+        ),
+        (
+            "link",
+            "소울링크",
+            "소울링크로 오른 주/부스탯을 입력해 주세요.",
+            [X("linkMain"), X("linkSub"), D, D, D, D, D],
+            &out.link,
         ),
     ];
     let mut body = div()
@@ -874,7 +918,7 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
         .flex_none()
         .border_t_4()
         .border_color(alpha(tw::SLATE_900, 0.6));
-    for (label, tip, cells, value) in rows {
+    for (id, label, tip, cells, value) in rows {
         let mut line = table_row()
             .bg(alpha(tw::INDIGO_500, 0.025))
             .child(
@@ -889,13 +933,22 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
                         d.child(help_tip(sid("tip", label), tip))
                     }),
             )
-            .child(name_cell().italic().when(label == "아바타", |d| {
-                // 기존 `td.text-xs text-slate-700 italic pl-1`
-                d.pl(px(4.))
-                    .text_size(px(12.))
-                    .text_color(rgb(tw::SLATE_700))
-                    .child("(기본+15 자동)")
-            }));
+            .child(
+                name_cell()
+                    .italic()
+                    .when(label == "아바타", |d| {
+                        // 기존 `td.text-xs text-slate-700 italic pl-1`
+                        d.pl(px(4.))
+                            .text_size(px(12.))
+                            .text_color(rgb(tw::SLATE_700))
+                            .child("(기본+15 자동)")
+                    })
+                    .children(extra_summary(
+                        view,
+                        id,
+                        core::value(view.form.bonus("effectBaseMain")),
+                    )),
+            );
         for c in cells {
             line = line.child(match c {
                 K(key) => field(
@@ -916,10 +969,19 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(tw::SLATE_100))
                     .child(t),
+                X(key) => match view.extra_inputs.iter().find(|(k, _)| *k == key) {
+                    Some((_, state)) => field(state, NUM_W, tw::SLATE_300),
+                    None => dash(NUM_W),
+                },
                 D => dash(NUM_W),
             });
         }
-        body = body.child(line.child(coeff(value.clone())));
+        body = body
+            .child(
+                line.child(coeff(value.clone()))
+                    .child(open_button(view, id, cx)),
+            )
+            .children(extra_panel(view, id, cx));
     }
     let mut cores = div().flex().items_center().gap(px(20.)).flex_1();
     for (key, label, tip) in [
@@ -979,8 +1041,10 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
                     )),
             )
             .child(cores)
-            .child(coeff(out.core.clone())),
+            .child(coeff(out.core.clone()))
+            .child(open_button(view, "core", cx)),
     )
+    .children(extra_panel(view, "core", cx))
     .child(
         table_row()
             .justify_end()
@@ -998,8 +1062,147 @@ fn bonus_rows(view: &CoefficientView, out: &Output) -> Div {
                     .text_color(rgb(tw::INDIGO_400))
                     .child(out.total.clone())
                     .test_support(),
-            ),
+            )
+            .child(cell(OPEN_W)),
     )
+}
+
+/// 접어 둔 줄에 보이는 추가 칸 요약
+fn extra_summary(view: &CoefficientView, row: &str, base_main: f64) -> Option<impl IntoElement> {
+    let text = calc_fields::summary(&view.form.extras, row, base_main);
+    (!text.is_empty()).then(|| {
+        div()
+            .id(sid("extra-summary", row))
+            .pl(px(4.))
+            .text_size(px(11.))
+            .not_italic()
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(
+                if calc_fields::on(&view.form.extras, &format!("off.{row}")) {
+                    tw::ORANGE_400
+                } else {
+                    tw::EMERALD_400
+                },
+            ))
+            .child(text)
+            .test_support()
+    })
+}
+
+/// 줄 끝의 펼침 단추
+fn open_button(view: &CoefficientView, row: &'static str, cx: &mut Cx) -> Div {
+    let open = view.open_row == Some(row);
+    cell(OPEN_W).child(
+        div()
+            .id(sid("open", row))
+            .size(px(20.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(px(5.))
+            .cursor_pointer()
+            .when(open, |d| d.bg(alpha(tw::INDIGO_500, 0.2)))
+            .hover(|s| s.bg(alpha(tw::WHITE, 0.08)))
+            .child(icon(
+                if open { "chevron-up" } else { "chevron-down" },
+                13.,
+                if open { tw::INDIGO_300 } else { tw::SLATE_500 },
+            ))
+            .key_click()
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_row(row, cx)))
+            .test_support(),
+    )
+}
+
+/// 펼친 줄의 추가 칸
+fn extra_panel(view: &CoefficientView, row: &'static str, cx: &mut Cx) -> Option<Div> {
+    (view.open_row == Some(row)).then(|| {
+        let mut body = div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_x(px(16.))
+            .gap_y(px(8.))
+            .px(px(12.))
+            .py(px(10.))
+            .bg(alpha(tw::INDIGO_500, 0.06))
+            .border_b_1()
+            .border_color(alpha(tw::INDIGO_500, 0.25));
+        // 소울링크의 두 칸은 표에 바로 있다
+        for f in calc_fields::fields(row).filter(|f| !f.damage && !f.key.starts_with("link")) {
+            body = body.child(extra_field(view, f, cx));
+        }
+        body
+    })
+}
+
+fn extra_field(view: &CoefficientView, f: &'static Field, cx: &mut Cx) -> AnyElement {
+    let key = f.key;
+    let label = || {
+        div()
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(tw::SLATE_400))
+            .child(f.label)
+    };
+    let line = div().flex().flex_none().items_center().gap(px(6.));
+    match f.kind {
+        Kind::Toggle => {
+            let on = calc_fields::on(&view.form.extras, key);
+            line.id(sid("extra", key))
+                .cursor_pointer()
+                .child(check_box(on))
+                .child(label())
+                .key_click()
+                .on_click(
+                    cx.listener(move |this, _, window, cx| this.toggle_extra(key, window, cx)),
+                )
+                .test_support()
+                .into_any_element()
+        }
+        Kind::Number => {
+            let state = view.extra_inputs.iter().find(|(k, _)| *k == key);
+            line.child(label())
+                .children(state.map(|(_, s)| field(s, 64., tw::EMERALD_400)))
+                .into_any_element()
+        }
+        Kind::Choice(list) => {
+            let now = view.form.extras.get(key).map_or("", String::as_str);
+            let mut select = Select::new(sid("extra", key))
+                .color(tw::INDIGO_500)
+                .width(if key == "title" { 210. } else { 130. })
+                .height(26.);
+            for (value, name) in list {
+                select = select.option(
+                    sid(
+                        &format!("extra-{key}"),
+                        if value.is_empty() { "none" } else { value },
+                    ),
+                    *name,
+                    now == *value,
+                    cx.listener(move |this, _, window, cx| this.set_extra(key, value, window, cx)),
+                );
+            }
+            line.child(label()).child(select).into_any_element()
+        }
+    }
+}
+
+/// 네모 체크
+fn check_box(on: bool) -> Div {
+    div()
+        .size(px(14.))
+        .flex_none()
+        .rounded(px(4.))
+        .border_1()
+        .border_color(alpha(tw::INDIGO_400, 0.6))
+        .flex()
+        .items_center()
+        .justify_center()
+        .when(on, |d| {
+            d.bg(rgb(tw::INDIGO_500))
+                .child(icon("check", 10., tw::WHITE))
+        })
 }
 
 /// 콘텐츠 가이드 한 줄 (기존 렌더러 `bg-slate-950/40 p-2.5 rounded-xl` 카드)
@@ -1173,20 +1376,7 @@ fn hit_list(view: &CoefficientView, out: &Output, cx: &mut Cx) -> Vec<AnyElement
                     .items_center()
                     .gap(px(6.))
                     .cursor_pointer()
-                    .child(
-                        div()
-                            .size(px(14.))
-                            .rounded(px(4.))
-                            .border_1()
-                            .border_color(alpha(tw::INDIGO_400, 0.6))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .when(on, |d| {
-                                d.bg(rgb(tw::INDIGO_500))
-                                    .child(icon("check", 10., tw::WHITE))
-                            }),
-                    )
+                    .child(check_box(on))
                     .child("부족한 것만")
                     .key_click()
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_hit_short_only(cx)))
@@ -1517,9 +1707,9 @@ pub fn render(view: &mut CoefficientView, window: &mut Window, cx: &mut Cx) -> i
         .flex_col()
         .px(px(12.))
         .pt(px(8.))
-        .child(header_row(view))
+        .child(header_row(view, cx))
         .child(gear_rows(view, &out, cx))
-        .child(bonus_rows(view, &out));
+        .child(bonus_rows(view, &out, cx));
     let main = div()
         .id("coefficient-page")
         .w_full()

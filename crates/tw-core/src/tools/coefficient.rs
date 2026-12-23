@@ -8,9 +8,12 @@
 //! - 계수 = 장비 기본×가중치 + 강화×가중치 + 캐릭터×가중치 + 고른 지역 코어×(복합 28.75, 그 밖 32.5).
 //!   줄마다 계수 기여분을 보이고(0이면 "—"), 주스탯은 "캐릭터 / 장비", 명중은 캐릭터 명중 + 장비 명중이다.
 //! - 콘텐츠 가이드 14개: 콘텐츠마다 정해진 코어로 계수를 다시 셈해 상태(불가능·힘듬·가능·원활, 목표 없으면 정보부족)와 달성률·명중 충족을 보인다.
+//! - 부위마다 펼쳐 적는 추가 칸(`extras`, [`super::calc_fields`])은 비어 있으면 계수를 바꾸지 않는다. 연마제·광택제와 시에나는 강화에,
+//!   소울링크·커프·렐릭 어빌리티와 무기 둘째 어빌리티는 기본에 더한다. 칭호를 고르면 그 칭호의 스탯을 쓰고, 뺀 줄은 0이다.
 //! - 칸 값은 `Number(값) || 0`을 0 이상으로 쓴다.
 //! - 회귀: `tw-store/tests/coefficient_golden.rs`(기존 렌더러를 돌린 결과와 비교).
 
+use super::calc_fields::{self as extra, Values};
 use super::{js_number_string, js_number_text, locale_fixed2};
 use crate::xp_display::js_locale_digits;
 
@@ -72,7 +75,7 @@ impl AttackType {
     }
 
     /// (주, 부) 캐릭터 스탯 칸 번호 ([`STATS`])
-    fn stat_index(self) -> (usize, usize) {
+    pub(super) fn stat_index(self) -> (usize, usize) {
         match self {
             AttackType::Stab | AttackType::Phycomp => (0, 1),
             AttackType::Hack => (1, 0),
@@ -408,6 +411,8 @@ pub struct Form {
     /// 지역 코어 ([`CORES`])
     pub main_core: String,
     pub rows: [GearRow; 9],
+    /// 부위마다 펼쳐 적는 추가 칸 ([`super::calc_fields`])
+    pub extras: Values,
 }
 
 impl Default for Form {
@@ -419,6 +424,7 @@ impl Default for Form {
             buff_preset: "none".into(),
             main_core: "eclipse".into(),
             rows: Default::default(),
+            extras: Values::new(),
         }
     }
 }
@@ -437,6 +443,20 @@ impl Form {
                 row.base_main = m;
                 row.base_sub = s;
                 row.base_dex = d;
+            }
+        }
+        self.fill_title();
+    }
+
+    /// 고른 칭호가 있으면 칭호 칸을 그 칭호의 스탯으로 채운다.
+    pub fn fill_title(&mut self) {
+        let Some(title) = extra::title(&self.extras) else {
+            return;
+        };
+        let (m, s) = title.main_sub(self.attack);
+        for (key, v) in [("title", m), ("titleSub", s)] {
+            if let Some(i) = bonus_index(key) {
+                self.bonuses[i] = js_number_string(v);
             }
         }
     }
@@ -550,6 +570,30 @@ const CONTENTS: [Content; 14] = [
 
 const LAST_CONTENT: Content = ("머큐리얼/루미너스", 800, 0., "mercurial", None);
 
+/// 대미지 계산이 이어 쓰는 값
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Numbers {
+    /// 캐릭터 스탯의 계수
+    pub stat_coeff: f64,
+    /// 장비·보너스의 계수 (지역 코어는 뺀 값)
+    pub equip_coeff: f64,
+    /// 도핑까지 더한 캐릭터 명중(DEX)
+    pub dex: f64,
+    /// 지역 코어의 계수 (머큐리얼·어비스·이클립스·루비코나)
+    pub cores: [f64; 4],
+    /// 무기의 (주, 부) 스탯: 기본 + 강화
+    pub weapon: (f64, f64),
+}
+
+impl Numbers {
+    pub fn core(&self, id: &str) -> f64 {
+        ["mercurial", "abyss", "eclipse", "rubicona"]
+            .iter()
+            .position(|k| *k == id)
+            .map_or(0.0, |i| self.cores[i])
+    }
+}
+
 /// 계산 결과 (화면 글)
 #[derive(Clone, Debug, PartialEq)]
 pub struct Output {
@@ -564,7 +608,11 @@ pub struct Output {
     pub effect: String,
     pub relic: String,
     pub title: String,
+    /// 소울링크
+    pub link: String,
     pub core: String,
+    /// 대미지 계산이 쓰는 값
+    pub numbers: Numbers,
     /// 도핑을 고르지 않았으면 비어 있다
     pub buff_lines: Vec<BuffLine>,
     /// 고른 도핑 수 (상세보너스 머리의 "N종")
@@ -622,15 +670,33 @@ pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
         Vec::new()
     };
 
+    let x = &form.extras;
+    let off = |row: &str| extra::on(x, &format!("off.{row}"));
+    let added = |key: &str| extra::number(x, key);
+    let polished = |row: &str, base: f64| {
+        if extra::on(x, &format!("polish.{row}")) {
+            extra::polish_bonus(base)
+        } else {
+            0.0
+        }
+    };
+
     let c: [f64; 5] = std::array::from_fn(|i| buffed(stat(i), fixed_for(i), b_pct));
 
     let (mut g_main, mut g_sub, mut g_hit, mut u_main, mut u_sub) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    let mut weapon = (0.0, 0.0);
     let rows: [String; 9] = std::array::from_fn(|i| {
         let row = &form.rows[i];
-        if row.gear.is_none() {
+        let id = PARTS[i].id;
+        if row.gear.is_none() || off(id) {
             return "—".into();
         }
-        let (abil_s, abil_h) = (value(&row.abil_stat), value(&row.abil_hit));
+        let second = if id == "weapon" {
+            added("abil2.weapon")
+        } else {
+            0.0
+        };
+        let (abil_s, abil_h) = (value(&row.abil_stat) + second, value(&row.abil_hit));
         let (i_m, i_s, i_h) = (
             value(&row.base_main),
             value(&row.base_sub),
@@ -639,39 +705,78 @@ pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
         g_hit += i_h + abil_h;
         g_main += i_m + abil_s;
         g_sub += i_s;
-        let upg_m = value(&row.upg_main);
+        let siena = |which: &str| match id {
+            "weapon" | "wrist" => added(&format!("{which}.{id}")),
+            _ => 0.0,
+        };
+        if id == "weapon" {
+            weapon = (i_m + value(&row.upg_main), i_s + value(&row.upg_sub));
+        }
+        let upg_m = value(&row.upg_main) + polished(id, i_m) + siena("sienaMain");
         u_main += upg_m;
-        let upg_s = value(&row.upg_sub);
+        let upg_s = value(&row.upg_sub) + siena("sienaSub");
         u_sub += upg_s;
         coeff_text(t.row_coeff(i_m + abil_s, upg_m, i_s, upg_s))
     });
 
-    for k in ["cuff", "relic"] {
-        g_main += bonus(&format!("{k}Main"));
-        g_sub += bonus(&format!("{k}Sub"));
-        g_hit += bonus(&format!("{k}Hit"));
-    }
-    g_main += bonus("title");
-    g_sub += bonus("titleSub");
-    g_hit += bonus("titleHit");
-
-    let (av_main, av_sub, av_hit) = (bonus("avatarMain"), bonus("avatarSub"), bonus("avatarHit"));
-    g_main += 15.0;
-    g_sub += 15.0;
-    g_hit += 15.0;
-    u_main += av_main;
-    u_sub += av_sub;
-    g_hit += av_hit;
-
-    let (ef_base_main, ef_base_sub) = (bonus("effectBaseMain"), bonus("effectBaseSub"));
-    let (ef_main, ef_sub, ef_hit) = (bonus("effectMain"), bonus("effectSub"), bonus("effectHit"));
-    g_main += ef_base_main;
-    g_sub += ef_base_sub;
-    u_main += ef_main;
-    u_sub += ef_sub;
-    g_hit += ef_hit;
+    // 줄마다 (기본 주, 강화 주, 기본 부, 강화 부, 명중). 뺀 줄은 0이다.
+    let bonus_row = |row: &str| -> [f64; 5] {
+        if off(row) {
+            return [0.0; 5];
+        }
+        match row {
+            "avatar" => [
+                15.0,
+                bonus("avatarMain"),
+                15.0,
+                bonus("avatarSub"),
+                15.0 + bonus("avatarHit"),
+            ],
+            "cuff" => [
+                bonus("cuffMain") + added("cuffAbil"),
+                0.0,
+                bonus("cuffSub"),
+                0.0,
+                bonus("cuffHit"),
+            ],
+            "effect" => {
+                let base = bonus("effectBaseMain");
+                [
+                    base,
+                    bonus("effectMain") + polished(row, base),
+                    bonus("effectBaseSub"),
+                    bonus("effectSub"),
+                    bonus("effectHit"),
+                ]
+            }
+            "relic" => [
+                bonus("relicMain") + added("relicAbil"),
+                0.0,
+                bonus("relicSub"),
+                0.0,
+                bonus("relicHit"),
+            ],
+            "title" => {
+                let (m, s) =
+                    extra::title(x).map_or((bonus("title"), bonus("titleSub")), |v| v.main_sub(t));
+                [m, 0.0, s, 0.0, bonus("titleHit")]
+            }
+            _ => [added("linkMain"), 0.0, added("linkSub"), 0.0, 0.0],
+        }
+    };
+    let bonus_coeff = ["avatar", "cuff", "effect", "relic", "title", "link"].map(|row| {
+        let [m, um, s, us, hit] = bonus_row(row);
+        g_main += m;
+        u_main += um;
+        g_sub += s;
+        u_sub += us;
+        g_hit += hit;
+        coeff_text(t.row_coeff(m, um, s, us))
+    });
+    let [avatar, cuff, effect, relic, title, link] = bonus_coeff;
 
     let core_value = |core: &str| match core {
+        _ if off("core") => 0.0,
         "mercurial" => bonus("coreMercurial"),
         "abyss" => bonus("coreAbyss"),
         "eclipse" => bonus("coreEclipse"),
@@ -691,7 +796,9 @@ pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
     let hit = c[4] + g_hit;
     let (cm, cs) = t.character_weights();
     let (bm, um, bs, us) = t.gear_weights();
-    let coeff = g_main * bm + u_main * um + g_sub * bs + u_sub * us + c_main * cm + c_sub * cs;
+    let equip_coeff = g_main * bm + u_main * um + g_sub * bs + u_sub * us;
+    // 더하는 순서는 기존과 같게 둔다 (소수 끝자리)
+    let coeff = equip_coeff + c_main * cm + c_sub * cs;
     let total = coeff + selected_core_coeff;
     let equipment_main = g_main + u_main + selected_core_val;
 
@@ -737,11 +844,19 @@ pub fn calculate(form: &Form, buffs: &BuffTotals) -> Output {
         equipment_main: js_locale_digits(equipment_main.floor(), 0),
         hit: js_number_string(hit.floor()),
         rows,
-        avatar: coeff_text(t.row_coeff(15.0, av_main, 15.0, av_sub)),
-        cuff: coeff_text(t.row_coeff(bonus("cuffMain"), 0.0, bonus("cuffSub"), 0.0)),
-        effect: coeff_text(t.row_coeff(ef_base_main, ef_main, ef_base_sub, ef_sub)),
-        relic: coeff_text(t.row_coeff(bonus("relicMain"), 0.0, bonus("relicSub"), 0.0)),
-        title: coeff_text(t.row_coeff(bonus("title"), 0.0, bonus("titleSub"), 0.0)),
+        avatar,
+        cuff,
+        effect,
+        relic,
+        title,
+        link,
+        numbers: Numbers {
+            stat_coeff: c_main * cm + c_sub * cs,
+            equip_coeff,
+            dex: c[4],
+            cores: ["mercurial", "abyss", "eclipse", "rubicona"].map(core_coeff),
+            weapon,
+        },
         core: if selected_core_coeff > 0.0 {
             locale_fixed2(selected_core_coeff)
         } else {

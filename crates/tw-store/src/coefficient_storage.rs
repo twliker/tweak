@@ -12,12 +12,14 @@
 //!   저장된 계열이 없으면 바로 앞 계열을 이어 쓴다.
 //! - 장비 기본 칸: 직접 고친 값은 다시 열어도 지키고, 고치지 않은 칸은 지금 장비 사전 값으로 채운다.
 //!   (기존 화면은 열 때마다 모두 장비 값으로 되돌려 고친 값이 사라졌다.)
+//! - 부위마다 펼쳐 적는 칸은 data의 `extras`(키 → 글)에 둔다. 비어 있으면 `extras`를 쓰지 않아 예전 저장 값과 같고, 모르는 키·값은 버린다.
 //! - 도핑 선택지는 없음·기본 도핑 세트·버프 백과의 사용자 프리셋(`buff_presets`)이다.
 //! - 회귀: `tests/coefficient_golden.rs`(기존 렌더러를 돌린 결과와 비교).
 
 use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
+use tw_core::tools::calc_fields::{FIELDS, Values};
 use tw_core::tools::coefficient::{
     self as core, AttackType, BONUSES, CORES, Form, Gear, GearItem, PARTS, STATS, Source,
 };
@@ -318,7 +320,23 @@ pub fn capture(form: &Form) -> Value {
     d.insert("basesMain".into(), per_part(&|r| r.base_main.clone()));
     d.insert("basesSub".into(), per_part(&|r| r.base_sub.clone()));
     d.insert("basesDex".into(), per_part(&|r| r.base_dex.clone()));
+    if !form.extras.is_empty() {
+        d.insert("extras".into(), json!(form.extras));
+    }
     Value::Object(d)
+}
+
+/// 저장된 추가 칸 (모르는 키와 둘 수 없는 값은 버린다)
+fn restore_extras(v: Option<&Value>) -> Values {
+    FIELDS
+        .iter()
+        .filter_map(|f| {
+            let v = v?.get(f.key)?.as_str()?;
+            f.kind
+                .accepts(v)
+                .then(|| (f.key.to_string(), v.to_string()))
+        })
+        .collect()
 }
 
 /// 저장 값 → 입력 (`loadProfileData`). `previous`는 바로 앞 계열, `buffs`는 지금 도핑 선택지.
@@ -361,6 +379,7 @@ pub fn restore(
         }
     }
 
+    form.extras = restore_extras(field("extras"));
     let loaded_type = field("currentType")
         .filter(|v| js::truthy(v))
         .map(|v| AttackType::parse(&js_string(v)).unwrap_or(previous));

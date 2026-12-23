@@ -374,3 +374,113 @@ fn edited_gear_base_survives_reopen() {
     assert_eq!(r.rows[part].base_main, now[0]);
     assert_eq!(r.rows[part].base_sub, "155");
 }
+
+// ---------- TWeak이 더한 칸 (설계 docs/talesdb-features.md 3-8) ----------
+
+fn total(f: &Form) -> f64 {
+    core::calculate(f, &core::BuffTotals::default())
+        .total
+        .replace(',', "")
+        .parse()
+        .unwrap()
+}
+
+fn with_weapon() -> Form {
+    let catalog = st::catalog(DICTIONARY);
+    let mut f = Form::default();
+    let weapon = core::part_index("weapon").unwrap();
+    let gear = catalog.options(weapon).next().cloned();
+    f.rows[weapon].set_gear(gear, AttackType::Stab);
+    f.rows[weapon].base_main = "197".into();
+    f
+}
+
+fn set(f: &mut Form, key: &str, v: &str) {
+    tw_core::tools::calc_fields::set(&mut f.extras, key, v);
+}
+
+#[test]
+fn added_fields_change_the_coefficient_by_the_expected_amount() {
+    let base = total(&with_weapon());
+    for (key, v, diff) in [
+        ("polish.weapon", "1", 195.0),
+        ("sienaMain.weapon", "10", 325.0),
+        ("sienaSub.weapon", "10", 187.5),
+        ("abil2.weapon", "10", 237.5),
+        ("linkMain", "10", 237.5),
+        ("linkSub", "10", 37.5),
+        ("cuffAbil", "15", 356.25),
+        ("relicAbil", "15", 356.25),
+        // 이펙트 기본 20의 3%는 올려서 1
+        ("polish.effect", "1", 32.5),
+        // 코어 210
+        ("off.core", "1", -6825.0),
+        // 장비를 끼지 않은 줄은 그대로
+        ("polish.helm", "1", 0.0),
+        ("sienaMain.wrist", "10", 0.0),
+        // 대미지에만 쓰는 칸은 계수를 바꾸지 않는다
+        ("sienaAtk.weapon", "5", 0.0),
+        ("enhLevel", "12", 0.0),
+    ] {
+        let mut f = with_weapon();
+        set(&mut f, key, v);
+        assert_eq!(total(&f) - base, diff, "{key}");
+    }
+}
+
+#[test]
+fn a_row_left_out_loses_only_its_share() {
+    for (row, share) in [
+        ("weapon", 0usize),
+        ("avatar", 1),
+        ("cuff", 2),
+        ("effect", 3),
+        ("relic", 4),
+        ("title", 5),
+    ] {
+        let mut f = with_weapon();
+        let out = core::calculate(&f, &core::BuffTotals::default());
+        let texts = [
+            &out.rows[core::part_index("weapon").unwrap()],
+            &out.avatar,
+            &out.cuff,
+            &out.effect,
+            &out.relic,
+            &out.title,
+        ];
+        let part: f64 = texts[share].replace(',', "").parse().unwrap();
+        let before = total(&f);
+        set(&mut f, &format!("off.{row}"), "1");
+        assert!((before - total(&f) - part).abs() < 0.011, "{row}");
+    }
+}
+
+#[test]
+fn a_picked_title_follows_the_attack_type() {
+    let mut f = Form::default();
+    set(&mut f, "title", "영염의 적마 - 마법 공격");
+    f.set_attack(AttackType::Magatk);
+    assert_eq!(f.bonus("title"), "90");
+    assert_eq!(f.bonus("titleSub"), "0");
+    f.set_attack(AttackType::Magdef);
+    assert_eq!((f.bonus("title"), f.bonus("titleSub")), ("0", "90"));
+}
+
+#[test]
+fn added_fields_are_saved_only_when_written() {
+    let catalog = st::catalog(DICTIONARY);
+    let mut f = Form::default();
+    assert!(st::capture(&f).get("extras").is_none());
+    set(&mut f, "linkMain", "12");
+    set(&mut f, "title", "새벽의 군주");
+    let mut data = st::capture(&f);
+    assert_eq!(data["extras"]["linkMain"], "12");
+    let again = st::restore(Some(&data), AttackType::Stab, &catalog, &[]);
+    assert_eq!(again.extras, f.extras);
+    // 모르는 키와 고를 수 없는 값은 버린다
+    data["extras"]["nope"] = "1".into();
+    data["extras"]["cuffAbil"] = "99".into();
+    data["extras"]["linkSub"] = "글".into();
+    let again = st::restore(Some(&data), AttackType::Stab, &catalog, &[]);
+    assert_eq!(again.extras, f.extras);
+}

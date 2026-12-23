@@ -512,3 +512,66 @@ fn hit_tab_follows_the_current_hit(cx: &mut TestAppContext) {
     assert!(!visible(cx, handle, "hit-어비스 EX"));
     assert!(visible(cx, handle, "hit-최후의 결전"));
 }
+
+/// 추가 칸: 펼치기, 켜기, 숫자, 고르기가 계수에 들어가고 프리셋에 남는다.
+#[gpui_kit::test]
+fn added_fields_open_per_row_and_are_saved(cx: &mut TestAppContext) {
+    let store = setup(cx, &[]);
+    let (handle, view) = open(cx);
+    assert!(!visible(cx, handle, "extra-off.weapon"));
+    click(cx, handle, &["open-weapon"]);
+    assert!(visible(cx, handle, "extra-polish.weapon"));
+    // 다른 줄을 펼치면 앞의 줄은 접힌다
+    click(cx, handle, &["open-cuff"]);
+    assert!(!visible(cx, handle, "extra-polish.weapon"));
+    click(cx, handle, &["extra-off.cuff"]);
+    assert!(visible(cx, handle, "extra-summary-cuff"));
+    // 커프 140/140: 140×23.75 + 140×3.75
+    view.read_with(cx, |v, _| assert_eq!(v.output().total, "22,647.75"));
+    click(cx, handle, &["extra-off.cuff"]);
+    type_into(
+        cx,
+        handle,
+        &view,
+        |v| {
+            v.extra_inputs
+                .iter()
+                .find(|(k, _)| *k == "linkMain")
+                .unwrap()
+                .1
+                .clone()
+        },
+        "10",
+    );
+    view.read_with(cx, |v, _| assert_eq!(v.output().total, "26,735.25"));
+    let saved = profiles(&store)["default"]["data"]["extras"].clone();
+    assert_eq!(saved, json!({"linkMain": "10"}));
+    click(cx, handle, &["polish-all"]);
+    view.read_with(cx, |v, _| assert_eq!(v.form.extras.len(), 11));
+    click(cx, handle, &["polish-all"]);
+    view.read_with(cx, |v, _| assert_eq!(v.form.extras.len(), 1));
+}
+
+/// 칭호를 고르면 칸이 채워지고, 칸을 고치면 직접 입력으로 돌아간다.
+#[gpui_kit::test]
+fn picking_a_title_fills_its_cells(cx: &mut TestAppContext) {
+    setup(cx, &[]);
+    let (handle, view) = open(cx);
+    let title = tw_core::tools::coefficient::bonus_index("title").unwrap();
+    cx.update_window(handle.into(), |_, window, cx| {
+        view.update(cx, |v, cx| {
+            v.set_extra("title", "새벽의 군주", window, cx);
+        });
+        window.render_frame(cx);
+    })
+    .unwrap();
+    assert_eq!(value(&view, cx, |v| v.bonuses[title].clone()), "60");
+    assert_eq!(value(&view, cx, |v| v.bonuses[title + 1].clone()), "60");
+    view.read_with(cx, |v, _| assert!(v.form.extras.contains_key("title")));
+    type_into(cx, handle, &view, |v| v.bonuses[title].clone(), "77");
+    view.read_with(cx, |v, _| {
+        assert!(!v.form.extras.contains_key("title"));
+        assert_eq!(v.form.bonus("title"), "77");
+        assert_eq!(v.form.bonus("titleSub"), "60");
+    });
+}

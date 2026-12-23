@@ -11,6 +11,9 @@
 //! - 계산 프리셋: 고르기·추가(이름 입력)·이름 변경·삭제(확인, 하나는 남긴다). 입력은 바뀔 때마다 지금 프리셋에 저장한다.
 //!   저장 값은 지금 플레이 프로필의 도구 값([`crate::profile_tools`])이고, 프로필을 바꾸면 그 프로필의 프리셋으로 다시 연다.
 //! - 장비 사전에서 넘긴 장비는 [`CoefficientView::apply_dictionary_item`]으로 해당 부위에 넣는다([`crate::features::equipment_dic`]의 계수 계산기 입력).
+//! - 줄 끝의 펼침 단추를 누르면 그 부위의 추가 칸([`tw_core::tools::calc_fields`])이 아래에 열린다(한 번에 한 줄). 적은 값은 접어도
+//!   장비명 아래에 짧게 보인다. 표 머리의 "연마·광택"은 모두 켜거나(하나라도 꺼져 있으면) 모두 끈다. 칭호를 고르면 칭호 칸이 그 스탯으로
+//!   채워지고, 칸을 직접 고치면 "직접 입력"으로 돌아간다.
 //! - 오른쪽은 `계수 가이드`와 `필요 명중` 탭이다. 필요 명중은 지금 총 명중을 콘텐츠 35개([`tw_core::tools::hit_grounds`])와 견주고,
 //!   부족한 것만 볼 수 있다. 창을 열면 늘 계수 가이드부터 보인다.
 //! - 콘텐츠 가이드 머리의 출처를 누르면 기본 브라우저로 연다. 입력 줄의 물음표는 무엇을 적는지 알려 준다.
@@ -28,6 +31,7 @@ use std::rc::Rc;
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use serde_json::Value;
+use tw_core::tools::calc_fields::{self, FIELDS, Kind};
 use tw_core::tools::coefficient::{self as core, AttackType, Form, Gear, Output, PARTS};
 use tw_core::tools::hit_grounds::{self, HitGround, Judge};
 use tw_core::tools::sanitize_number;
@@ -94,6 +98,7 @@ enum Slot {
     Stat(usize),
     Bonus(usize),
     Row(usize, usize),
+    Extra(&'static str),
     Search,
 }
 
@@ -118,6 +123,10 @@ pub struct CoefficientView {
     pub stats: [Entity<InputState>; 5],
     pub bonuses: [Entity<InputState>; 21],
     pub rows: [[Entity<InputState>; 7]; 9],
+    /// 추가 칸의 숫자 입력 (키, 칸)
+    pub extra_inputs: Vec<(&'static str, Entity<InputState>)>,
+    /// 추가 칸을 펼친 줄
+    pub open_row: Option<&'static str>,
     /// 장비 고르기를 연 부위
     pub picker: Option<usize>,
     pub search: Entity<InputState>,
@@ -187,6 +196,11 @@ impl CoefficientView {
         let bonuses = std::array::from_fn(|i| input(Slot::Bonus(i), window, cx));
         let rows =
             std::array::from_fn(|p| std::array::from_fn(|f| input(Slot::Row(p, f), window, cx)));
+        let extra_inputs = FIELDS
+            .iter()
+            .filter(|f| f.kind == Kind::Number)
+            .map(|f| (f.key, input(Slot::Extra(f.key), window, cx)))
+            .collect();
         let search = input(Slot::Search, window, cx);
         search.update(cx, |s, cx| {
             s.set_placeholder("검색 (초성 지원)...", window, cx)
@@ -227,6 +241,8 @@ impl CoefficientView {
             stats,
             bonuses,
             rows,
+            extra_inputs,
+            open_row: None,
             picker: None,
             search,
             show_buff_info: true,
@@ -244,6 +260,13 @@ impl CoefficientView {
         // 개발용 화면 확인: `TWEAK_DIALOG=picker`면 첫 부위(투구) 장비 목록을 펼친 채로 시작한다.
         if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("picker") {
             view.open_picker(0, window, cx);
+        }
+        // `row-<부위>`면 그 줄의 추가 칸을 펼친 채로 시작한다.
+        if cfg!(debug_assertions)
+            && let Ok(id) = std::env::var("TWEAK_DIALOG")
+            && let Some(id) = id.strip_prefix("row-")
+        {
+            view.open_row = FIELDS.iter().map(|f| f.row).find(|r| *r == id);
         }
         view
     }
@@ -278,6 +301,62 @@ impl CoefficientView {
         for p in 0..PARTS.len() {
             self.sync_row(p, window, cx);
         }
+        for (key, state) in &self.extra_inputs {
+            let v = self.form.extras.get(*key).cloned().unwrap_or_default();
+            state.update(cx, |s, cx| s.set_value(v, window, cx));
+        }
+    }
+
+    /// 칭호 칸을 입력에 맞춘다.
+    fn sync_title(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for key in ["title", "titleSub"] {
+            let Some(i) = core::bonus_index(key) else {
+                continue;
+            };
+            let v = self.form.bonuses[i].clone();
+            self.bonuses[i].update(cx, |s, cx| s.set_value(v, window, cx));
+        }
+    }
+
+    pub fn toggle_row(&mut self, row: &'static str, cx: &mut Context<Self>) {
+        self.open_row = (self.open_row != Some(row)).then_some(row);
+        cx.notify();
+    }
+
+    /// 켜고 끄거나 고르는 추가 칸을 바꾼다 (빈 글이면 지운다).
+    pub fn set_extra(
+        &mut self,
+        key: &str,
+        value: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        calc_fields::set(&mut self.form.extras, key, value);
+        if key == "title" && !value.is_empty() {
+            self.form.fill_title();
+            self.sync_title(window, cx);
+        }
+        self.save(cx);
+    }
+
+    pub fn toggle_extra(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let on = calc_fields::on(&self.form.extras, key);
+        self.set_extra(key, if on { "" } else { "1" }, window, cx);
+    }
+
+    /// 연마제·광택제를 모두 켠다. 이미 모두 켜져 있으면 모두 끈다.
+    pub fn toggle_polish_all(&mut self, cx: &mut Context<Self>) {
+        let keys = || {
+            FIELDS
+                .iter()
+                .map(|f| f.key)
+                .filter(|k| k.starts_with("polish."))
+        };
+        let all = keys().all(|k| calc_fields::on(&self.form.extras, k));
+        for k in keys() {
+            calc_fields::set(&mut self.form.extras, k, if all { "" } else { "1" });
+        }
+        self.save(cx);
     }
 
     fn sync_row(&mut self, p: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -301,7 +380,22 @@ impl CoefficientView {
         let read = |s: &Entity<InputState>, cx: &App| sanitize_number(&s.read(cx).value());
         match slot {
             Slot::Stat(i) => self.form.stats[i] = read(&self.stats[i], cx),
-            Slot::Bonus(i) => self.form.bonuses[i] = read(&self.bonuses[i], cx),
+            Slot::Bonus(i) => {
+                let v = read(&self.bonuses[i], cx);
+                // 고른 칭호의 스탯을 직접 고치면 "직접 입력"으로 돌아간다
+                if ["title", "titleSub"].contains(&core::BONUSES[i].0) && self.form.bonuses[i] != v
+                {
+                    self.form.extras.remove("title");
+                }
+                self.form.bonuses[i] = v;
+            }
+            Slot::Extra(key) => {
+                let Some((_, state)) = self.extra_inputs.iter().find(|(k, _)| *k == key) else {
+                    return;
+                };
+                let v = read(state, cx);
+                calc_fields::set(&mut self.form.extras, key, &v);
+            }
             Slot::Row(p, f) => {
                 let v = read(&self.rows[p][f], cx);
                 let r = &mut self.form.rows[p];
@@ -351,6 +445,7 @@ impl CoefficientView {
         for p in 0..PARTS.len() {
             self.sync_row(p, window, cx);
         }
+        self.sync_title(window, cx);
         self.save(cx);
     }
 
