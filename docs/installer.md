@@ -18,7 +18,7 @@ powershell -ExecutionPolicy Bypass -File tools\installer\build.ps1 -UpdateRepo o
 | `-Release` | 배포용. 설치 파일과 Store 패키지를 함께 만든다. 저장소를 `twliker/tweak`으로 정하고 버전·공지·릴리즈 글·동기화와 통계 값·커밋 상태를 확인해 빠진 것이 있으면 멈춘다 |
 | `-SkipBuild` | 이미 만든 `target/release/TWeak.exe`로 설치 파일만 다시 만든다 |
 
-- 버전은 작업 공간 `Cargo.toml`의 `version`이다. 릴리스 태그는 `v<버전>`, 올릴 파일은 `TWeak-Setup-<버전>.exe`(업데이트가 이름에 `setup`이 있는 `.exe`를 고른다).
+- 버전은 작업 공간 `Cargo.toml`의 `version`이다. Store는 0으로 시작하는 버전과 이미 올린 버전을 받지 않는다. 릴리스 태그는 `v<버전>`, 올릴 파일은 `TWeak-Setup-<버전>.exe`(업데이트가 이름에 `setup`이 있는 `.exe`를 고른다).
 - 구글 드라이브 동기화(`TWEAK_GOOGLE_CLIENT_ID`·`TWEAK_GOOGLE_CLIENT_SECRET`)와 사용 통계(`TWEAK_GA_MEASUREMENT_ID`·`TWEAK_GA_API_SECRET`)는
   빌드하는 창의 환경 변수에 있으면 들어간다. 스크립트는 값을 출력하지 않고 들어갔는지만 보인다.
 - 배포본은 GitHub Actions(`.github/workflows/release.yml`)가 `-Release -StoreOnly`로 만든다. Actions secret 이름은 `TWEAK_`를 뺀 네 개다.

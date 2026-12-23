@@ -11,7 +11,7 @@ OUT = ROOT / "public"
 SITE = "https://twliker.dev/tweak/"
 STORE = "https://apps.microsoft.com/detail/9NMJLL75HPLQ"
 # 비어 있으면 "TWeak 1.0 출시일"로 보인다. 올리기 전에 "2027년 1월 5일"처럼 넣는다.
-PRIVACY_DATE = ""
+PRIVACY_DATE = "2026년 12월 23일"
 
 # (분류, [(파일 이름, 메뉴 이름)])
 GUIDE = [
@@ -221,6 +221,27 @@ def check():
         sys.exit("없는 링크:\n" + "\n".join(missing))
 
 
+def privacy_only():
+    """출시 전에 먼저 올리는 개인정보처리방침 한 쪽(Store 심사용). 아직 없는 쪽으로 가는 링크를 빼고 검색에 나오지 않게 한다."""
+    layout_html = (OUT / "privacy" / "index.html").read_text(encoding="utf-8")
+    for pattern, to in [
+        (r'(?s)\n  <nav aria-label="주 메뉴">.*?</nav>', ""),
+        (r'<a class="brand" href="\.\./">(.*?)</a>', r'<span class="brand">\1</span>'),
+        (r' <a href="\.\./guide/quickstart/[^"]*">자세히</a>', ""),
+        (r'(<meta name="theme-color")', r'<meta name="robots" content="noindex">\n\1'),
+    ]:
+        layout_html, n = re.subn(pattern, to, layout_html)
+        assert n == 1, pattern
+    shutil.rmtree(OUT)
+    (OUT / "privacy").mkdir(parents=True)
+    (OUT / "img").mkdir()
+    (OUT / "privacy" / "index.html").write_text(layout_html, encoding="utf-8", newline="\n")
+    shutil.copy(ROOT / "static" / "img" / "icon.png", OUT / "img" / "icon.png")
+    shutil.copy(ROOT / "static" / "site.css", OUT / "site.css")
+    check()
+    print("개인정보처리방침 한 쪽만 남겼습니다.")
+
+
 def serve():
     from functools import partial
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -235,5 +256,7 @@ def serve():
 
 if __name__ == "__main__":
     build()
+    if "--privacy-only" in sys.argv:
+        privacy_only()
     if "--serve" in sys.argv:
         serve()

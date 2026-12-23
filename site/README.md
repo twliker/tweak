@@ -5,6 +5,7 @@
 ```powershell
 python site/build.py          # site/public 에 만든다
 python site/build.py --serve  # http://127.0.0.1:4173/tweak/ 에서 본다
+python site/build.py --privacy-only  # 출시 전에 올릴 개인정보처리방침 한 쪽만 만든다
 ```
 
 - `pages/`: 소개(`index.html`), 옮기기(`move.html`), 개인정보처리방침(`privacy.html`). 첫 줄 주석에 제목과 설명을 적는다.

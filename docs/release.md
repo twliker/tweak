@@ -33,9 +33,11 @@ TWeak 준비와 상관없이 언제든 할 수 있다. 확인할 것은 tw-overl
 
 ## 2. 날짜와 버전
 
-- [ ] `Cargo.toml` `version = "1.0.0"` (그 뒤 `cargo check`로 `Cargo.lock`도 맞춘다)
-- [ ] `assets/docs/notice.md` `date`
-- [ ] `release-note/v1.0.0.md` 내용 확인. 앱의 업데이트 안내에도 이 글이 보인다
+Store는 0으로 시작하는 버전과 이미 올린 버전을 받지 않는다. 그래서 비공개 시험판이 1.0.0, 업데이트 시험이 1.0.1이고, 공개판은 그다음 버전이다(시험에서 고칠 것이 없으면 1.0.1을 그대로 공개한다).
+
+- [x] 비공개 시험판: `Cargo.toml` `version = "1.0.0"` (그 뒤 `cargo check`로 `Cargo.lock`도 맞춘다)
+- [ ] 공개판: `Cargo.toml` 버전, `assets/docs/notice.md`의 `version`·제목·`date`, `release-note/v<버전>.md`를 같은 버전으로 맞춘다
+- [ ] 릴리즈 글 내용 확인. 앱의 업데이트 안내에도 이 글이 보인다
 - [ ] `site/build.py` `PRIVACY_DATE`, `python -X utf8 site/build.py`
 
 ## 3. Store 패키지
@@ -44,20 +46,23 @@ GitHub Actions가 만든다(`.github/workflows/release.yml`). 서식·clippy·�
 
 - [x] `twliker/tweak`의 Actions secret 4개(`GA_API_SECRET`, `GA_MEASUREMENT_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`)를 등록했다
 - [ ] 비공개 배포로 확인할 때는 Actions 탭 → Build/Release → Run workflow로 만든다. 태그는 필요 없다. Store는 같은 버전을 다시 받지 않으므로 올릴 때마다 버전을 올린다
-- [ ] 심사에 낼 배포본은 태그 `v1.0.0`을 올려 만든다. 버전·공지·릴리즈 글이 맞지 않으면 멈춘다. 릴리즈는 만들지 않는다
+- [ ] 공개판은 태그 `v<버전>`을 올려 만든다. 버전·공지·릴리즈 글이 맞지 않으면 멈춘다. 릴리즈는 만들지 않는다
 - [ ] 심사 뒤 코드를 고쳤으면 버전을 올려 다시 만들고 다시 제출한다
 
 이 PC에서 만들 때는 `TWEAK_GOOGLE_*`, `TWEAK_GA_*` 환경 변수를 넣은 창에서 `tools\installer\build.ps1 -Release -StoreOnly`를 실행한다.
 
 ## 4. Microsoft Store 심사
 
-올릴 파일은 Artifacts의 `TWeak-1.0.0.msix`다. 붙여 넣을 글과 스크린샷은 `tools/store/listing`에 있다.
+올릴 파일은 Artifacts의 `TWeak-<버전>.msix`다. 붙여 넣을 글과 스크린샷은 `tools/store/listing`에 있다.
 
-- [ ] `twliker.dev/tweak/privacy/`가 열려야 심사를 받을 수 있다. 다운로드 링크는 아직 없으므로 `site/public`에서 개인정보처리방침 쪽과 거기에 쓰는 그림·CSS만 먼저 올린다
-- [ ] 비공개 배포(package flight 또는 비공개 대상)로 먼저 받아 확인한다: 설치, 권한 확인 창, 켜기, TW-Overlay 데이터 가져오기, 자동 실행 켜고 끄기와 다시 로그인, 백업 복구 뒤 다시 켜지기, Store 업데이트, 제거
+- [ ] `twliker.dev/tweak/privacy/`가 열려야 심사를 받을 수 있다. 출시 전에는 `python -X utf8 site/build.py --privacy-only`로 만든 한 쪽만 `gh-pages`에 올린다. 그동안 등록 자료의 웹 사이트 칸은 비워 둔다
+- [ ] 첫 제출은 가격 및 사용 가능 여부 › 표시 유형에서 **비공개 대상**(Private audience)을 고르고, 시험할 사람의 개인 Microsoft 계정 이메일을 그룹에 넣는다. 게시 시기는 심사가 끝나는 대로.
+  **한 번이라도 공개 대상으로 내면 비공개 대상으로 돌아갈 수 없다.** 패키지 플라이트는 이미 게시한 앱에만 쓸 수 있다
+  ([표시 유형](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/visibility-options))
+- [ ] 비공개로 받아 확인한다: 설치, 권한 확인 창, 켜기, TW-Overlay 데이터 가져오기, 자동 실행 켜고 끄기와 다시 로그인, 백업 복구 뒤 다시 켜지기, Store 업데이트, 제거
   (제거하면 기록도 지워진다. 시험한 PC의 GitHub용 0.0.x는 Store판으로 업데이트되지 않으므로 먼저 지운다)
 - [ ] TWeak을 Store로 설치하면 TW-Overlay 3.4.3이 알아보고 Google 동기화를 멈추는지 확인
-- [ ] 제출. 게시 시기는 "수동으로 게시"
+- [ ] 공개 대상으로 바꿔 제출. 게시 시기는 "수동으로 게시"
 - [ ] 심사 통과. 심사 뒤 실행 파일을 고치면 다시 제출해야 한다
 
 ## 5. 게시
@@ -90,12 +95,12 @@ GitHub Actions가 만든다(`.github/workflows/release.yml`). 서식·clippy·�
 3. `tweak-release.json`의 `github`를 `true`로 올린다. GitHub로 설치한 3.4.3이 그 파일을 받아 설치한다.
 4. 사이트·README의 다운로드 안내에 GitHub 릴리즈를 더한다.
 
-## 1.0.1부터: GitHub Actions에서 Store에 제출하기
+## 첫 공개 뒤의 업데이트: GitHub Actions에서 Store에 제출하기
 
 첫 출시는 Partner Center에서 직접 해야 하고, 공개된 뒤의 업데이트는 Actions가 Microsoft Store Developer CLI(`msstore`)로 제출할 수 있다. 심사는 그대로 거친다.
 ([GitHub Actions](https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/github-actions), [준비할 것](https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/overview#prerequisites))
 
-- [ ] 1.0.0이 Store에 공개되었다
+- [ ] 첫 공개판이 Store에 공개되었다
 - [ ] (사용자) Partner Center 계정에 Microsoft Entra ID 테넌트를 연결한다. 없으면 Partner Center에서 만든다
 - [ ] (사용자) Partner Center의 사용자 화면에서 Entra 애플리케이션을 더하고 Manager 역할을 준다. Client secret을 만든다(만료되면 다시 만든다)
 - [ ] (사용자) GitHub 저장소에 승인자를 둔 Environment `store`를 만들고, 거기에 Tenant ID·Client ID·Client secret·Seller ID를 secret으로 넣는다
