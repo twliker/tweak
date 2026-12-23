@@ -1,0 +1,285 @@
+[
+  {
+    "name": "일반 지역",
+    "cap": 6600000000,
+    "groups": [
+      {
+        "name": "이클립스",
+        "cap": 5325000000,
+        "items": [
+          {
+            "id": "weekly-eclipse-boss-lokagos",
+            "name": "로카고스",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-boss-ethos",
+            "name": "에토스",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-boss-cheria",
+            "name": "체리아",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-boss-matias",
+            "name": "마티아",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-boss-lycos",
+            "name": "라이코스",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-boss-tyrorost",
+            "name": "티로로스",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-recapture-supplies",
+            "name": "보급품 탈환",
+            "each": 30000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-moon-queen",
+            "name": "달의 여왕 군대 훈련소",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-boss",
+            "name": "이클립스 토벌전",
+            "each": 40000000,
+            "times": 14
+          },
+          {
+            "id": "weekly-final-battle",
+            "name": "최후의 결전",
+            "each": 200000000,
+            "times": 10
+          },
+          {
+            "id": "weekly-apethiria-raid",
+            "name": "아페티리아",
+            "times": 7,
+            "choices": [
+              {
+                "id": "hard",
+                "name": "어려움",
+                "each": 120000000
+              },
+              {
+                "id": "normal",
+                "name": "일반",
+                "each": 105000000
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "이클립스 코어 마스터",
+        "cap": 800000000,
+        "items": [
+          {
+            "id": "weekly-eclipse-core-master-lokagos",
+            "name": "로카고스",
+            "each": 40000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-core-master-ethos",
+            "name": "에토스",
+            "each": 40000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-core-master-cheria",
+            "name": "체리아",
+            "each": 40000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-core-master-matias",
+            "name": "마티아",
+            "each": 40000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-core-master-lycos",
+            "name": "라이코스",
+            "each": 40000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-eclipse-core-master-tyrorost",
+            "name": "티로로스",
+            "each": 40000000,
+            "times": 7
+          }
+        ]
+      },
+      {
+        "name": "어비스 주간",
+        "cap": 735000000,
+        "items": [
+          {
+            "id": "weekly-abyss-dungeon-1",
+            "name": "어비스 심층 I",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-abyss-dungeon-2",
+            "name": "어비스 심층 II",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-abyss-dungeon-3",
+            "name": "어비스 심층 III",
+            "each": 35000000,
+            "times": 7
+          }
+        ]
+      },
+      {
+        "name": "어비스 코어 마스터",
+        "cap": 700000000,
+        "items": [
+          {
+            "id": "weekly-abyss-core-master-1",
+            "name": "어비스 심층 I",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-abyss-core-master-2",
+            "name": "어비스 심층 II",
+            "each": 35000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-abyss-core-master-3",
+            "name": "어비스 심층 III",
+            "each": 35000000,
+            "times": 7
+          }
+        ]
+      },
+      {
+        "name": "머큐리얼 코어 마스터",
+        "cap": 600000000,
+        "items": [
+          {
+            "id": "weekly-mur-core-master-salion",
+            "name": "샐리온",
+            "each": 30000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-mur-core-master-saleana",
+            "name": "샐레아나",
+            "each": 30000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-mur-core-master-silyron",
+            "name": "실라이론",
+            "each": 30000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-mur-core-master-sylvan",
+            "name": "실반",
+            "each": 30000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-mur-core-master-luminous",
+            "name": "루미너스",
+            "each": 30000000,
+            "times": 7
+          }
+        ]
+      },
+      {
+        "name": "그 밖",
+        "items": [
+          {
+            "id": "weekly-fortress-ghost",
+            "name": "지하요새의 망령",
+            "each": 30000000,
+            "times": 7
+          },
+          {
+            "id": "weekly-shinjo-nest",
+            "name": "신조의 둥지",
+            "times": 7,
+            "choices": [
+              {
+                "id": "hard",
+                "name": "어려움",
+                "each": 105000000
+              },
+              {
+                "id": "none",
+                "name": "안 함",
+                "each": 0
+              }
+            ]
+          },
+          {
+            "id": "weekly-orly-defense",
+            "name": "오를리 방어전",
+            "times": 7,
+            "choices": [
+              {
+                "id": "hell",
+                "name": "지옥",
+                "each": 30000000
+              },
+              {
+                "id": "none",
+                "name": "안 함",
+                "each": 0
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "루비코나",
+    "cap": 2800000000,
+    "groups": [
+      {
+        "name": "환희 · 슬픔",
+        "items": [
+          {
+            "id": "daily-joy",
+            "name": "추종하는 환희",
+            "each": 200000000,
+            "times": 7
+          },
+          {
+            "id": "daily-sorrow",
+            "name": "응시하는 슬픔",
+            "each": 200000000,
+            "times": 7
+          }
+        ]
+      }
+    ]
+  }
+]

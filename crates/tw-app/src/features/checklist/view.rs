@@ -454,15 +454,25 @@ pub fn render(
         .bg(alpha(tw::SLATE_900, 0.5))
         .border_b_1()
         .border_color(alpha(tw::WHITE, 0.05))
+        .flex()
+        .items_center()
+        .gap(px(8.))
         .child(
-            dark_input(&view.query, 38.)
-                .font_weight(FontWeight::SEMIBOLD)
-                .prefix(icon("search", 16., tw::SLATE_400)),
-        );
+            div().flex_1().min_w_0().child(
+                dark_input(&view.query, 38.)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .prefix(icon("search", 16., tw::SLATE_400)),
+            ),
+        )
+        // 관리 모드에서는 목록을 고치는 중이라 시드 화면을 열지 않는다
+        .when(view.profile.is_some() && !view.edit_mode, |d| {
+            d.child(super::seed::button(view, cx))
+        });
+    let seed = view.seed.open && !view.edit_mode && view.profile.is_some();
     let columns = view
         .profile
         .as_ref()
-        .filter(|_| view.load_error.is_none())
+        .filter(|_| view.load_error.is_none() && !seed)
         .map(|id| {
             // 표 머리를 막대 자리만큼 좁혀 칸과 맞춘다 (기존은 머리줄이 스크롤 칸 안에 있었다).
             let gutter = scrollbar::gutter(&view.matrix_scroll, Tone::CHECKLIST);
@@ -537,7 +547,13 @@ pub fn render(
         .children(context)
         .child(search)
         .children(columns)
-        .child(body.test_support())
+        .map(|d| {
+            if seed {
+                d.child(super::seed::body(view, cx))
+            } else {
+                d.child(body.test_support())
+            }
+        })
         .when(view.edit_mode && view.profile.is_some(), |d| {
             // 기존 `.add-form-container.show`: 아래에서 0.25초 동안 올라온다 (`slideUp`, 감속).
             d.child(

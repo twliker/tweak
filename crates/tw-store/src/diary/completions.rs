@@ -440,6 +440,21 @@ impl DiaryDb {
             .is_some())
     }
 
+    /// `since`(Unix ms)부터 그 숙제를 완료한 날의 수.
+    pub fn homework_days_since(&self, profile: &str, item_id: &str, since: i64) -> Result<u64> {
+        Ok(self
+            .conn
+            .prepare_cached(
+                "SELECT COUNT(DISTINCT date) FROM homework_logs
+                 WHERE profile_id=? AND content_id=? AND completed_at>=?",
+            )?
+            .query_row(
+                params![profile, format!("{item_id}_{profile}"), since],
+                |r| r.get::<_, i64>(0),
+            )?
+            .max(0) as u64)
+    }
+
     /// 그 날짜에 다른 주기의 완료 행이 있는지 (한 날짜에 두 주기가 걸칠 때 덮어쓰지 않으려고).
     pub fn has_other_cycle_homework_log_on_date(
         &self,
@@ -692,5 +707,43 @@ impl DiaryDb {
             }
             Ok(changed)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::diary::RecordContext;
+
+    #[test]
+    fn counts_days_of_one_homework_since_the_week_start() {
+        let db = DiaryDb::create_in_memory().unwrap();
+        let context = |profile: &str| {
+            db.set_record_context(RecordContext {
+                profile_id: Some(profile.into()),
+                ..Default::default()
+            })
+        };
+        let add = |item: &str, date: &str, at: i64| {
+            let identity = CompletionIdentity {
+                item_id: item.into(),
+                completed_at: at,
+                cycle_start: at,
+            };
+            db.record_homework_completion(date, &identity, item, "루비코나", HomeworkKind::Daily)
+                .unwrap();
+        };
+        context("p1");
+        add("daily-joy", "2026-12-20", 100);
+        add("daily-joy", "2026-12-21", 200);
+        add("daily-joy", "2026-12-22", 300);
+        add("daily-sorrow", "2026-12-22", 300);
+        context("p2");
+        add("daily-joy", "2026-12-23", 400);
+        let days = |p: &str, id: &str| db.homework_days_since(p, id, 200).unwrap();
+        assert_eq!(days("p1", "daily-joy"), 2);
+        assert_eq!(days("p1", "daily-sorrow"), 1);
+        assert_eq!(days("p2", "daily-joy"), 1);
+        assert_eq!(days("p2", "daily-sorrow"), 0);
     }
 }

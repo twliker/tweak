@@ -15,9 +15,11 @@
 //! - 자동 접기(`contentsAutoCollapse`, 제목줄의 접기 단추·환경 설정): 마지막 조작 후 15초가 지나고 마우스가 창 밖이며
 //!   확인 창·도움말·관리 모드·입력 중이 아니면 제목줄로 접는다. 마우스를 올리거나 펼치기를 누르면 펼친다.
 //! - Google 동기화를 연결했으면 제목줄에 상태를 보이고, 누르면 환경 설정의 Google 동기화를 연다.
+//! - `시드` 단추를 누르면 목록 자리에 이번 주 시드와 한도를 보인다([`seed`]).
 //! - 순서는 손잡이를 끌거나 올리기·내리기 단추로 바꾼다.
 
 pub mod model;
+pub mod seed;
 mod view;
 
 #[cfg(test)]
@@ -115,6 +117,8 @@ pub struct ChecklistView {
     pub flash: Option<(String, usize)>,
     /// 프로필 줄 저장 상태 (문구, 성공)
     pub status: Option<(String, bool)>,
+    /// 주간 시드 화면
+    pub seed: seed::SeedState,
     /// 실패해서 다시 확인할 수 있는 변경
     pub failed: Option<ChecklistAction>,
     // 추가·수정 칸
@@ -145,12 +149,14 @@ pub struct ChecklistView {
 
 impl ChecklistView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
-        // 기존 Esc: 확인 물음 → 도움말 → 관리 모드 끝내기 → 창 닫기 순
+        // 기존 Esc: 확인 물음 → 도움말 → 관리 모드 끝내기 → 창 닫기 순. 시드 화면은 창을 닫기 전에 닫는다
         crate::esc_close::bind(window, cx, |v: &mut Self, window, cx| {
             if v.confirm.take().is_some() || std::mem::take(&mut v.help_open) {
                 cx.notify();
             } else if v.edit_mode {
                 v.toggle_edit_mode(window, cx);
+            } else if v.seed.open {
+                v.toggle_seed(cx);
             } else {
                 return false;
             }
@@ -210,6 +216,7 @@ impl ChecklistView {
             reveal_row: Rc::default(),
             flash: None,
             status: None,
+            seed: Default::default(),
             failed: None,
             name: input("숙제 이름", "", window, cx),
             category: input("카테고리", "", window, cx),
@@ -281,6 +288,9 @@ impl ChecklistView {
             }
         })
         .detach();
+        // 개발용 화면 확인: `TWEAK_DIALOG=seed`면 주간 시드 화면을 연 채로 시작한다.
+        view.seed.open =
+            cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("seed");
         view.reload(cx);
         view
     }
@@ -405,6 +415,7 @@ impl ChecklistView {
             }
             Err(e) => self.load_error = Some(e),
         }
+        self.load_seed(cx);
     }
 
     pub fn query_text(&self, cx: &App) -> String {

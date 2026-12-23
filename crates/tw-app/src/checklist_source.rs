@@ -4,10 +4,12 @@
 //! - 지금 쓰는 프로필(선택이 끝난 경우)의 숙제만 읽고 바꾼다.
 //! - 바꾸기는 [`tw_store::checklist_mutation`] 규칙을 따른다. 성공하면 일지·오늘 요약을 다시 읽게 알린다.
 
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui_kit::{App, Global};
 use serde_json::Value;
+use tw_core::trackers::reset_cycle::{ResetRule, cycle_start};
 use tw_store::checklist_mutation::{
     ChecklistAction, ChecklistRequest, MutationContext, MutationError, mutate_checklist,
 };
@@ -23,6 +25,10 @@ pub struct ChecklistSnapshot {
 pub trait ChecklistSource {
     /// 지금 프로필의 숙제. 선택 전이면 `None`.
     fn snapshot(&self, cx: &mut App) -> Result<Option<ChecklistSnapshot>, String>;
+    /// 숙제마다 이번 주(월요일 0시부터)에 완료한 날 수. 일일 숙제의 주간 횟수에 쓴다.
+    fn days_this_week(&self, _: &str, _: &[&str], _: &mut App) -> HashMap<String, u64> {
+        HashMap::new()
+    }
     /// 바꾼다. 새 사용자 숙제 ID를 돌려준다.
     fn mutate(
         &self,
@@ -84,6 +90,23 @@ impl ChecklistSource for EngineChecklist {
                 .map_err(|e| e.to_string())
         })
         .unwrap_or_else(|| Err("기록 엔진이 바쁩니다. 잠시 뒤 다시 시도해 주세요.".into()))
+    }
+
+    fn days_this_week(&self, profile: &str, ids: &[&str], cx: &mut App) -> HashMap<String, u64> {
+        let monday = ResetRule::Weekly {
+            day_of_week: 1,
+            hour: 0,
+        };
+        let since = cycle_start(monday, recording::now_ms());
+        recording::read_engine(cx, |e| {
+            ids.iter()
+                .filter_map(|id| {
+                    let days = e.db.homework_days_since(profile, id, since).ok()?;
+                    Some((id.to_string(), days))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
     }
 
     fn mutate(

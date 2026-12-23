@@ -26,6 +26,7 @@ struct Fake {
     actions: RefCell<Vec<ChecklistAction>>,
     fail_next: RefCell<Option<String>>,
     no_profile: RefCell<bool>,
+    days: RefCell<std::collections::HashMap<String, u64>>,
 }
 
 fn state(item: &mut Value) -> &mut serde_json::Map<String, Value> {
@@ -55,6 +56,15 @@ impl ChecklistSource for Fake {
             profile_id: P.into(),
             items: self.items.borrow().clone(),
         }))
+    }
+
+    fn days_this_week(
+        &self,
+        _: &str,
+        _: &[&str],
+        _: &mut App,
+    ) -> std::collections::HashMap<String, u64> {
+        self.days.borrow().clone()
     }
 
     fn mutate(
@@ -865,4 +875,93 @@ fn leftover_na_becomes_hidden_on_open(cx: &mut TestAppContext) {
             .count(),
         1
     );
+}
+
+#[gpui_kit::test]
+fn seed_page_sums_this_weeks_homework(cx: &mut TestAppContext) {
+    let fake = setup(cx);
+    let weekly = |id: &str, max: i64, state: Value| {
+        json!({"id": id, "name": id, "category": "이클립스", "maxCount": max,
+            "resetRule": {"type": "weekly", "hour": 0, "dayOfWeek": 1}, "completedState": {P: state}})
+    };
+    fake.items.borrow_mut().extend([
+        weekly("weekly-apethiria-raid", 7, json!({"currentCount": 3})),
+        // 횟수 없이 바로 완료한 숙제는 목표 횟수로 센다
+        weekly("weekly-final-battle", 10, json!({"isCompleted": true})),
+        daily("daily-joy", "추종하는 환희", "루비코나"),
+    ]);
+    fake.items.borrow_mut()[3]["isVisible"] = json!(false);
+    fake.days.borrow_mut().insert("daily-joy".into(), 2);
+    let tools = Rc::new(Tools::default());
+    let handle_tools = tools.clone();
+    cx.update(|cx| cx.set_global(crate::profile_tools::ProfileToolsHandle(handle_tools)));
+    let (handle, view) = open(cx);
+    let zone = |cx: &mut TestAppContext| {
+        view.read_with(cx, |v, _| {
+            let s = v.seed_sums();
+            (
+                s[0].seed / 100_000_000,
+                s[0].seed / 10_000 % 10_000,
+                s[1].seed,
+            )
+        })
+    };
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.render_frame(cx);
+        window.click("btn-seed", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("seed-page").is_some());
+        assert!(window.try_find("item-d1").is_none());
+        for i in tw_core::tools::weekly_seed::zones()
+            .iter()
+            .flat_map(|z| &z.groups)
+            .flat_map(|g| &g.items)
+        {
+            let name = &i.name;
+            assert!(crate::features::pictures::content(name).is_some(), "{name}");
+        }
+    })
+    .unwrap();
+    // 최후의 결전 20억 + 아페티리아 어려움 3억 6,000만, 환희 이틀 4억
+    assert_eq!(zone(cx), (23, 6000, 400_000_000));
+    cx.update_window(handle.into(), |_, window, cx| {
+        pick(window, "seed-weekly-apethiria-raid-normal", cx);
+        window.render_frame(cx);
+    })
+    .unwrap();
+    assert_eq!(zone(cx), (23, 1500, 400_000_000));
+    assert_eq!(
+        tools.0.borrow().get(super::seed::KEY).map(String::as_str),
+        Some(r#"{"weekly-apethiria-raid":"normal"}"#)
+    );
+    // 숙제는 바꾸지 않는다
+    assert!(fake.actions.borrow().is_empty());
+    cx.update_window(handle.into(), |_, window, cx| {
+        window.click("btn-seed", cx);
+        window.render_frame(cx);
+        assert!(window.try_find("seed-page").is_none());
+        assert!(window.try_find("item-d1").is_some());
+    })
+    .unwrap();
+}
+
+#[derive(Default)]
+struct Tools(RefCell<std::collections::HashMap<String, String>>);
+
+impl crate::profile_tools::ProfileTools for Tools {
+    fn profile(&self, _: &mut App) -> Option<String> {
+        Some(P.into())
+    }
+    fn get(&self, key: &str, _: &mut App) -> Option<String> {
+        self.0.borrow().get(key).cloned()
+    }
+    fn apply(&self, changes: &crate::tool_store::Changes, _: &mut App) -> Result<(), String> {
+        for (k, v) in changes {
+            match v {
+                Some(v) => self.0.borrow_mut().insert(k.clone(), v.clone()),
+                None => self.0.borrow_mut().remove(k),
+            };
+        }
+        Ok(())
+    }
 }

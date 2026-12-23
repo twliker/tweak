@@ -20,6 +20,7 @@ pub mod relic;
 pub mod siena;
 pub mod thesis_core;
 pub mod web_tool;
+pub mod weekly_seed;
 
 /// JS `parseInt(text, 10)` (앞 공백·부호 다음 숫자까지, 숫자가 없으면 `None`).
 pub fn js_parse_int(text: &str) -> Option<f64> {
