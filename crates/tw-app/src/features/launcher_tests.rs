@@ -83,13 +83,7 @@ fn dock_runs_menus(cx: &mut TestAppContext) {
             assert!(window.try_find(id).is_some(), "{id}");
         }
         assert!(window.try_find("cat-homework").is_none());
-        for id in [
-            "slot-0",
-            "slot-1",
-            "master-mute-btn",
-            "settings-btn",
-            "close-btn",
-        ] {
+        for id in ["slot-0", "master-mute-btn", "settings-btn", "close-btn"] {
             assert!(window.try_find(id).is_some(), "{id}");
         }
         // 분류를 누르면 메뉴 창이 열린다.

@@ -3,6 +3,7 @@
 //! - 이 PC에만 두는 설정(런처 배치·전체 음소거·채팅 창 표시 조건·채팅 로그 폴더 등)을 기존 앱 `config.json`과 같은
 //!   키·값 모양으로 둔다. 프로필 설정·공통 설정·숙제 값은 프로필 저장소에 있으므로 여기에 두지 않는다.
 //! - 처음 열 때 파일이 없으면, 가져온 기존 설정(`imported/twOverlay/config.json`)에서 기기 설정만 골라 시작값으로 쓴다.
+//!   이때 문을 닫는 TW DB 바로가기는 뺀다([`crate::launcher_settings::remove_tw_db`]).
 //!   한 번 만든 뒤에는 가져온 설정을 다시 읽지 않는다. 새로 가져오기를 적용하면 이 파일을 지워 다시 고르게 한다.
 //! - 쓰기는 원자적이다(임시 파일 → 디스크에 내림 → 바꾸기). 읽기는 실패하지 않는다.
 //!   깨진 파일은 지우지 않고 `device-config.json.corrupt-<시각>`으로 옮긴 뒤 빈 값으로 시작한다.
@@ -99,11 +100,12 @@ impl DeviceConfig {
         } else {
             ConfigSource::Empty
         };
-        let values: Map<String, Value> = imported
+        let mut values: Map<String, Value> = imported
             .unwrap_or_default()
             .into_iter()
             .filter(|(k, _)| is_device_key(k))
             .collect();
+        crate::launcher_settings::remove_tw_db(&mut values);
         let config = Self {
             path,
             values,
@@ -231,6 +233,25 @@ mod tests {
         forget(&t.0);
         let c = DeviceConfig::open(&t.0);
         assert_eq!(c.get("sidebarPosition"), Some(&json!("left")));
+    }
+
+    /// TW-Overlay 설정을 가져올 때 문을 닫는 TW DB 바로가기는 옮기지 않는다. 가져온 원본은 그대로 둔다.
+    #[test]
+    fn import_leaves_out_closed_tw_db() {
+        let t = temp("twdb");
+        fs::create_dir_all(t.0.join("imported/twOverlay")).unwrap();
+        let mine = json!({"label": "내 사이트", "icon": "link", "url": "https://a.example", "external": true});
+        let original = json!({"quickSlots": [
+            {"label": "TW DB", "icon": "database", "url": "https://twhome-git.github.io/TWPage/", "external": true},
+            mine,
+        ]})
+        .to_string();
+        fs::write(t.0.join(IMPORTED), &original).unwrap();
+        let c = DeviceConfig::open(&t.0);
+        assert_eq!(c.get("quickSlots"), Some(&json!([mine])));
+        let saved = read_object(&t.0.join(FILE)).unwrap();
+        assert_eq!(saved["quickSlots"], json!([mine]));
+        assert_eq!(fs::read_to_string(t.0.join(IMPORTED)).unwrap(), original);
     }
 
     #[test]

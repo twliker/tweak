@@ -859,8 +859,12 @@ mod tests {
 
     #[test]
     fn geometry() {
+        // 사이트 바로가기 2개
+        let site = tw_store::launcher_settings::default_quick_slots()[0].clone();
+        let quick_slots = vec![site.clone(), site];
         let board = LauncherBoard::new(LauncherSettings {
             mode: LauncherMode::DockBottom,
+            quick_slots: quick_slots.clone(),
             ..Default::default()
         });
         let rows = dock_rows(&board);
@@ -905,7 +909,10 @@ mod tests {
         );
         assert_eq!(wrapped, 19. + 82.);
 
-        let mut board = LauncherBoard::default();
+        let mut board = LauncherBoard::new(LauncherSettings {
+            quick_slots,
+            ..Default::default()
+        });
         // 사이드바: 분류 7 + 숙제 + 사이트 2 + 시스템 7 + 설정·종료
         assert_eq!(sidebar_rows(&board).len(), 19);
         assert_eq!(

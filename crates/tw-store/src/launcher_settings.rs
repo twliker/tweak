@@ -22,16 +22,26 @@ pub struct SlotDraft {
     pub text: String,
 }
 
-/// TW DB 주소. 예전 주소(`twhome-git.github.io/TWPage`)에서 옮겼다.
-pub const TW_DB_URL: &str = "https://talesdb.xyz/";
-const OLD_TW_DB_URL: &str = "twhome-git.github.io/TWPage";
+/// TW DB(예전 `twhome-git.github.io/TWPage`, 지금 `talesdb.xyz`) 주소인지. 2027년 1월 1일에 문을 닫아 바로가기에서 뺀다.
+fn is_tw_db(url: &str) -> bool {
+    let rest = url.trim().to_ascii_lowercase();
+    let rest = rest.split_once("://").map_or(rest.as_str(), |(_, r)| r);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    host == "talesdb.xyz"
+        || host.ends_with(".talesdb.xyz")
+        || rest.starts_with("twhome-git.github.io/twpage")
+}
 
-/// 저장된 주소가 옮겨 간 TW DB 예전 주소면 새 주소로 바꾼다.
-fn current_url(url: String) -> String {
-    if url.contains(OLD_TW_DB_URL) {
-        TW_DB_URL.to_string()
-    } else {
-        url
+fn is_tw_db_slot(slot: &Value) -> bool {
+    slot.get("url")
+        .and_then(Value::as_str)
+        .is_some_and(is_tw_db)
+}
+
+/// 가져온 설정의 퀵슬롯에서 TW DB를 뺀다.
+pub fn remove_tw_db(values: &mut Map<String, Value>) {
+    if let Some(Value::Array(list)) = values.get_mut(QUICK_SLOTS_KEY) {
+        list.retain(|s| !is_tw_db_slot(s));
     }
 }
 
@@ -50,13 +60,14 @@ pub fn slot_drafts(values: &Map<String, Value>) -> Vec<SlotDraft> {
             .collect();
     };
     list.iter()
+        .filter(|v| !is_tw_db_slot(v))
         .filter_map(Value::as_object)
         .map(|o| {
             let text = |k: &str| o.get(k).and_then(Value::as_str).unwrap_or("").to_string();
             SlotDraft {
                 label: text("label"),
                 icon: text("icon"),
-                url: current_url(text("url")),
+                url: text("url"),
                 external: o.get("external").and_then(Value::as_bool).unwrap_or(false),
                 text_mode: text("iconType") == "text",
                 text: text("textChar"),
@@ -129,24 +140,15 @@ pub struct QuickSlot {
     pub text: Option<String>,
 }
 
-/// 기존 앱 새 설치 기본 사이트
+/// 기존 앱 새 설치 기본 사이트 (문을 닫는 TW DB는 뺐다)
 pub fn default_quick_slots() -> Vec<QuickSlot> {
-    vec![
-        QuickSlot {
-            label: "테일즈 가이드 요약".into(),
-            icon: "BookOpenCheck".into(),
-            url: "https://gall.dcinside.com/mini/board/view/?id=talesweaver&no=209726".into(),
-            external: true,
-            text: None,
-        },
-        QuickSlot {
-            label: "TW DB".into(),
-            icon: "database".into(),
-            url: TW_DB_URL.into(),
-            external: true,
-            text: None,
-        },
-    ]
+    vec![QuickSlot {
+        label: "테일즈 가이드 요약".into(),
+        icon: "BookOpenCheck".into(),
+        url: "https://gall.dcinside.com/mini/board/view/?id=talesweaver&no=209726".into(),
+        external: true,
+        text: None,
+    }]
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -180,9 +182,9 @@ fn strings(v: Option<&Value>) -> Option<Vec<String>> {
 fn slot(v: &Value) -> Option<QuickSlot> {
     let o = v.as_object()?;
     let text = |k: &str| o.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-    let url = current_url(text("url"));
+    let url = text("url");
     // 기존 Dock·사이드바는 주소가 없는 칸을 그리지 않는다.
-    if url.is_empty() {
+    if url.is_empty() || is_tw_db(&url) {
         return None;
     }
     let char_ = text("textChar");
@@ -239,8 +241,15 @@ mod tests {
     #[test]
     fn edits_quick_slots() {
         let drafts = slot_drafts(&Map::new());
-        assert_eq!(drafts.len(), 2);
-        let mut next = drafts.clone();
+        assert_eq!(drafts.len(), 1);
+        let second = SlotDraft {
+            label: "둘째".into(),
+            icon: "database".into(),
+            url: "https://b.example".into(),
+            external: true,
+            ..Default::default()
+        };
+        let mut next = vec![drafts[0].clone(), second.clone()];
         next[0].url = " example.com/a ".into();
         next[0].text_mode = true;
         next[0].text = "a".into();
@@ -254,30 +263,32 @@ mod tests {
         assert_eq!(read.len(), 2);
         assert_eq!(read[0].url, "https://example.com/a");
         assert_eq!(read[0].text.as_deref(), Some("A"));
-        assert_eq!(slot_drafts(&saved)[1], drafts[1]);
+        assert_eq!(slot_drafts(&saved)[1], second);
         next[1].url = "주소 아님".into();
         assert!(slots_value(&next).is_err());
         assert!(slots_value(&vec![drafts[0].clone(); 101]).is_err());
     }
 
+    /// 문을 닫는 TW DB는 기본 목록에도, 저장된 목록에도 보이지 않는다.
     #[test]
-    fn moves_old_tw_db_address() {
+    fn drops_closed_tw_db() {
         let values = map(json!({ "quickSlots": [
             { "label": "TW DB", "icon": "database", "url": "https://twhome-git.github.io/TWPage/", "external": true },
-            { "label": "다른 곳", "icon": "link", "url": "https://a.example", "external": true },
+            { "label": "이름 바꿈", "icon": "link", "url": "https://talesdb.xyz/", "external": false },
+            { "label": "계산기", "icon": "link", "url": "https://www.talesdb.xyz/calculator/", "external": true },
+            { "label": "다른 곳", "icon": "link", "url": "https://a.example/?from=talesdb.xyz", "external": true },
         ] }));
         let urls: Vec<_> = launcher_settings(&values)
             .quick_slots
             .into_iter()
             .map(|s| s.url)
             .collect();
-        assert_eq!(
-            urls,
-            vec![TW_DB_URL.to_string(), "https://a.example".to_string()]
-        );
+        assert_eq!(urls, ["https://a.example/?from=talesdb.xyz"]);
         let drafts: Vec<_> = slot_drafts(&values).into_iter().map(|d| d.url).collect();
         assert_eq!(drafts, urls);
-        assert!(default_quick_slots().iter().any(|s| s.url == TW_DB_URL));
+        let defaults = default_quick_slots();
+        assert_eq!(defaults.len(), 1);
+        assert_eq!(defaults[0].label, "테일즈 가이드 요약");
     }
 
     #[test]

@@ -2210,15 +2210,15 @@ fn quick_slots_are_edited_and_saved_together(cx: &mut TestAppContext) {
     };
     click(cx, handle, &["group-windows", "page-slots", "slot-add"]);
     cx.update_window(handle.into(), |_, window, cx| {
-        let url = slots.read(cx).url_input(2);
+        let url = slots.read(cx).url_input(1);
         url.update(cx, |s, cx| s.set_value("example.com", window, cx));
-        // 셋째 칸을 첫째 자리에 놓는다.
+        // 둘째 칸을 첫째 자리에 놓는다.
         window.render_frame(cx);
         let grab = |window: &gpui_kit::Window, i: usize| {
             let b = window.find(("slot-card", i)).bounds();
             gpui_kit::point(b.left() + px(6.), b.top() + px(6.))
         };
-        let (from, to) = (grab(window, 2), grab(window, 0));
+        let (from, to) = (grab(window, 1), grab(window, 0));
         window.drag(from, to, cx);
         window.render_frame(cx);
     })
@@ -2261,7 +2261,7 @@ fn quick_slots_are_edited_and_saved_together(cx: &mut TestAppContext) {
     .unwrap();
     press(cx, ("slot-remove", 0));
     save(cx);
-    assert_eq!(device(cx)["quickSlots"].as_array().unwrap().len(), 2);
+    assert_eq!(device(cx)["quickSlots"].as_array().unwrap().len(), 1);
     save(cx);
     assert_eq!(
         message(cx, &view),
