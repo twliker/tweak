@@ -321,6 +321,10 @@ impl CoefficientView {
         {
             view.open_row = FIELDS.iter().map(|f| f.row).find(|r| *r == id);
         }
+        // `hit`이면 필요 명중 탭을 연 채로 시작한다.
+        if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("hit") {
+            view.guide_tab = GuideTab::Hit;
+        }
         // `damage`면 두 대미지 탭을 연 채로 시작한다.
         if cfg!(debug_assertions) && std::env::var("TWEAK_DIALOG").as_deref() == Ok("damage") {
             view.input_tab = InputTab::Damage;

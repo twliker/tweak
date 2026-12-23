@@ -2,12 +2,12 @@
 
 use std::rc::Rc;
 
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, Entity, SharedString, TestAppContext, WindowHandle};
 use tw_core::launcher::MenuAction;
 
-use super::{ID, KEY, RedistributionView};
+use super::{ID, KEY, RedistributionView, Search};
 use crate::launcher_board::{Target, menu_target};
 use crate::tool_store::{MemoryToolStore, ToolStoreHandle};
 
@@ -145,6 +145,72 @@ fn random_rolls_survive_reopening_and_log_is_copied(cx: &mut TestAppContext) {
         assert_eq!(v.state, state);
         assert!(v.random && v.percent == 60);
     });
+}
+
+fn type_goal(
+    cx: &mut TestAppContext,
+    handle: Handle,
+    view: &Entity<RedistributionView>,
+    stat: usize,
+    text: &str,
+) {
+    let state = view.read_with(cx, |v, _| v.goals[stat].clone());
+    set(cx, handle, state.clone(), text);
+    state.update(cx, |_, cx| cx.emit(InputEvent::Change));
+}
+
+#[gpui_kit::test]
+fn finds_a_goal_and_applies_it(cx: &mut TestAppContext) {
+    setup(cx);
+    let (handle, view) = open(cx);
+    click(cx, handle, &["goal-find"]);
+    view.read_with(cx, |v, _| {
+        assert!(v.message.is_some(), "목표가 없으면 알린다")
+    });
+    click(cx, handle, &["level-10"]);
+    type_goal(cx, handle, &view, 0, "310");
+    type_goal(cx, handle, &view, 1, "200");
+    click(cx, handle, &["goal-find"]);
+    cx.run_until_parked();
+    view.read_with(cx, |v, _| {
+        let Search::Done(found) = &v.search else {
+            panic!("찾지 못했다");
+        };
+        assert_eq!(found.short, 0);
+        assert_eq!(v.state.level, 11, "보기만 하고 바꾸지 않는다");
+    });
+    click(cx, handle, &["goal-apply"]);
+    view.read_with(cx, |v, _| {
+        assert_eq!(v.state.level, 310);
+        assert!(v.state.stats[0] >= 310 && v.state.stats[1] >= 200);
+    });
+    click(cx, handle, &["undo"]);
+    view.read_with(cx, |v, _| assert_eq!(v.state.level, 11));
+    // 조건을 바꾸면 결과를 버린다
+    click(cx, handle, &["percent-60"]);
+    view.read_with(cx, |v, _| assert!(matches!(v.search, Search::Idle)));
+
+    let (_, view) = open(cx);
+    view.read_with(cx, |v, cx| {
+        assert_eq!(v.goals(cx)[..3], [Some(310), Some(200), None]);
+    });
+}
+
+#[gpui_kit::test]
+fn a_search_can_be_cancelled(cx: &mut TestAppContext) {
+    setup(cx);
+    let (handle, view) = open(cx);
+    type_goal(cx, handle, &view, 0, "310");
+    view.update(cx, |v, cx| v.find(cx));
+    let flag = view.read_with(cx, |v, _| match &v.search {
+        Search::Running(r) => r.stop.clone(),
+        _ => panic!("찾는 중이어야 한다"),
+    });
+    view.update(cx, |v, cx| v.cancel(cx));
+    assert!(flag.load(std::sync::atomic::Ordering::Relaxed));
+    cx.run_until_parked();
+    click(cx, handle, &["level-1"]);
+    view.read_with(cx, |v, _| assert!(matches!(v.search, Search::Idle)));
 }
 
 #[test]

@@ -5,9 +5,12 @@ use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use tw_core::tools::locale;
-use tw_core::tools::redistribution::{MAX_LEVEL, MAX_STAT, PERCENTS, STATS, characters, next_rise};
+use tw_core::tools::redistribution::{
+    MAX_LEVEL, MAX_STAT, PERCENTS, STATS, Step, characters, next_rise,
+};
+use tw_core::tools::redistribution_goal::{Found, missing};
 
-use super::RedistributionView;
+use super::{RedistributionView, Search};
 use crate::features::pictures;
 use crate::theme::{alpha, tw};
 use crate::widgets::scrollbar::{ScrollbarExt as _, Tone};
@@ -18,7 +21,8 @@ use crate::window_frame::{framed, window_header};
 
 type Cx<'a> = Context<'a, RedistributionView>;
 
-const NUMBER: f32 = 64.;
+const NUMBER: f32 = 62.;
+const GOAL: f32 = 56.;
 
 pub(super) fn icon_file(file: &str) -> String {
     format!("redistribution/{file}")
@@ -256,7 +260,8 @@ fn stats(view: &RedistributionView, cx: &mut Cx) -> Div {
         .child(cell(NUMBER).child("레벨업"))
         .child(cell(NUMBER).child("찍은 것"))
         .child(cell(NUMBER).child("비용"))
-        .child(div().w(px(100.)).flex_none());
+        .child(div().w(px(88.)).flex_none())
+        .child(cell(GOAL).child("목표"));
     let mut table = card()
         .flex_none()
         .flex()
@@ -280,7 +285,7 @@ fn stats(view: &RedistributionView, cx: &mut Cx) -> Div {
             None => String::new(),
         };
         let mut buttons = div()
-            .w(px(100.))
+            .w(px(88.))
             .flex_none()
             .flex()
             .justify_end()
@@ -356,10 +361,128 @@ fn stats(view: &RedistributionView, cx: &mut Cx) -> Div {
                                 .child(rise),
                         ),
                 )
-                .child(buttons),
+                .child(buttons)
+                .child(input(&view.goals[i], GOAL, cx)),
         );
     }
     table
+}
+
+/// 과정에 쓴 계열과 레벨 (`1~120레벨 검계열, 120~310레벨 바람계`)
+fn route(found: &Found) -> String {
+    let series = &found.run.character().series;
+    let mut parts: Vec<(usize, u32, u32)> = Vec::new();
+    let mut level = 1;
+    for step in &found.run.steps {
+        if let Step::Level {
+            series: s, count, ..
+        } = step
+        {
+            match parts.last_mut() {
+                Some((last, _, to)) if last == s => *to += count,
+                _ => parts.push((*s, level, level + count)),
+            }
+            level += count;
+        }
+    }
+    let text: Vec<String> = parts
+        .iter()
+        .map(|(s, from, to)| format!("{from}~{to}레벨 {}", series[*s].name))
+        .collect();
+    text.join(", ")
+}
+
+fn goal(view: &RedistributionView, cx: &mut Cx) -> Div {
+    let running = matches!(view.search, Search::Running(..));
+    let button = if running {
+        action("goal-cancel", "취소", true)
+            .key_click()
+            .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
+            .test_support()
+            .into_any_element()
+    } else {
+        action("goal-find", "목표 맞추기", true)
+            .bg(alpha(tw::SKY_500, 0.25))
+            .border_color(alpha(tw::SKY_400, 0.4))
+            .key_click()
+            .on_click(cx.listener(|this, _, _, cx| this.find(cx)))
+            .test_support()
+            .into_any_element()
+    };
+    let (title, sub, color) = match &view.search {
+        Search::Idle => (
+            "목표 칸에 310레벨에서 바라는 스탯을 적어 주세요".to_string(),
+            "언제 어떤 계열로 올리고 무엇을 찍을지 1레벨부터 찾습니다.".to_string(),
+            tw::SLATE_300,
+        ),
+        Search::Running(..) => (
+            "찾는 중입니다".into(),
+            "계열을 바꾸는 때를 모두 견주고 있습니다.".into(),
+            tw::SLATE_300,
+        ),
+        Search::Done(found) => {
+            let short: Vec<String> = missing(&found.run.state(), &view.goals(cx))
+                .iter()
+                .map(|(i, n)| format!("{} {n}", STATS[*i]))
+                .collect();
+            let (title, color) = if short.is_empty() {
+                (
+                    format!("모두 채우고 {}포인트가 남습니다", number(found.left)),
+                    tw::EMERALD_300,
+                )
+            } else {
+                (format!("{} 모자랍니다", short.join(", ")), tw::AMBER_300)
+            };
+            (title, route(found), color)
+        }
+    };
+    let done = matches!(view.search, Search::Done(_));
+    card()
+        .flex_none()
+        .p(px(12.))
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(
+                    div()
+                        .id("goal-result")
+                        .flex_1()
+                        .min_w_0()
+                        .text_size(px(13.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(rgb(color))
+                        .child(title)
+                        .test_support(),
+                )
+                .when(done, |d| {
+                    d.child(
+                        action("goal-apply", "이 과정 보기", true)
+                            .key_click()
+                            .on_click(cx.listener(|this, _, _, cx| this.apply_found(cx)))
+                            .test_support(),
+                    )
+                })
+                .child(button),
+        )
+        .child(
+            div()
+                .text_size(px(12.))
+                .line_height(relative(1.5))
+                .text_color(rgb(tw::SLATE_400))
+                .child(sub)
+                .when(done, |d| {
+                    d.child(
+                        div()
+                            .text_color(rgb(tw::SLATE_500))
+                            .child("고정 확률 기준이며, 더 좋은 방법이 있을 수 있습니다."),
+                    )
+                }),
+        )
 }
 
 fn leveling(view: &RedistributionView, cx: &mut Cx) -> Div {
@@ -483,7 +606,8 @@ pub fn render(view: &RedistributionView, cx: &mut Cx) -> impl IntoElement {
                 .flex_col()
                 .gap(px(12.))
                 .child(vitals(view))
-                .child(stats(view, cx)),
+                .child(stats(view, cx))
+                .child(goal(view, cx)),
         )
         .child(
             div()

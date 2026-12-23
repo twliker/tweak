@@ -26,7 +26,7 @@ GUIDE = [
     ("계산기", [("coefficient-calculator", "계수 및 명중"), ("buffs", "버프 백과"), ("evolution-calculator", "진화 재료 비용"),
              ("hunting-exp-calculator", "사냥 경험치"), ("equipment-simulator", "강화·인챈트 기댓값"),
              ("relic-calculator", "렐릭 강화"), ("thesis-core-calculator", "테시스 코어"),
-             ("magic-stone-calculator", "마정석"), ("eta-calculator", "에타 재료"),
+             ("magic-stone-calculator", "마정석"), ("eta-calculator", "에타 재료"), ("redistribution", "재분배"),
              ("siena-aura", "시에나의 기운")]),
     ("정보와 도구", [("equipment-dic", "장비 사전"), ("abbreviation", "약어 사전"), ("eta-ranking", "에타 랭킹"),
                 ("hunting-path-simulator", "사냥터 동선"), ("lumina", "루미나의 회랑"),
