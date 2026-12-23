@@ -208,6 +208,15 @@ impl WindowRegistry {
             .flatten()
     }
 
+    /// 열린 기능 창의 HWND
+    pub fn hwnd_of(feature: FeatureId, cx: &mut App) -> Option<u64> {
+        Self::handle_of(feature, cx)?
+            .update(cx, |_, window, _| crate::platform::raw_hwnd(window))
+            .ok()
+            .flatten()
+            .map(|h| h as u64)
+    }
+
     fn handle_of(feature: FeatureId, cx: &App) -> Option<AnyWindowHandle> {
         cx.global::<WindowRegistry>()
             .windows

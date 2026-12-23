@@ -45,6 +45,7 @@ mod focus_keys;
 mod gallery_board;
 mod game_away;
 mod game_model;
+mod game_raise;
 mod highlight;
 mod history_sync;
 mod hud_edit;

@@ -550,13 +550,15 @@ fn tick(platform: &mut Platform, model: &Entity<GameModel>, poll: bool, cx: &mut
         && (zorder_due || (poll && !game.minimized))
         && (platform.foreground_owner == Some(Owner::External) || !dragging)
     {
-        let group = zorder_windows::group(
+        let mut group = zorder_windows::group(
             &mut platform.recent,
             platform.dock_interactive,
             platform.zorder.native().as_ref(),
             cx,
         );
-        let state = platform.zorder.reconcile(game.id.0, &group);
+        let native = platform.zorder.native().as_ref();
+        let apart = zorder_windows::take_apart(&mut group, game.bounds, native, cx);
+        let state = platform.zorder.reconcile_apart(game.id.0, &group, &apart);
         if let Some(report) = platform.zorder.take_report() {
             eprintln!("{report}");
         }

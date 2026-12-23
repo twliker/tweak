@@ -8,6 +8,7 @@
 //! 2. 외부 창이 전경이면 모니터·화면 겹침과 무관하게 모든 오버레이를 게임의 원래 계층으로
 //!    즉시 내리고 `게임 < TWeak < 기존 외부 창`을 복원한다.
 //! 3. 강등 전에 게임 위의 첫 보이는 외부 창을 anchor로 읽어 외부 창 순서를 보존한다.
+//!    사용자가 "게임과 함께 올라오기"를 끄고 게임 밖에 둔 창(`apart`)만 예외로, 묶음에 넣지 않고 일반 창처럼 둔다.
 //! 4. 게임·외부 창에는 절대 쓰기(SetWindowPos/Topmost/NotTopmost)를 하지 않는다.
 //!
 //! 이 정책은 창모드·창모드 전체화면·다중 모니터 실게임에서 확정됐다. 새 증상 때문에
@@ -147,17 +148,31 @@ impl<N: ZOrderNative> ZOrderController<N> {
 
     /// `overlays`는 위에서 아래 순서다.
     pub fn reconcile(&mut self, game: WindowId, overlays: &[WindowId]) -> ZOrderState {
+        self.reconcile_apart(game, overlays, &[])
+    }
+
+    /// [`reconcile`](Self::reconcile)과 같되 `apart` 창은 늘 위에서 내리기만 하고 그 뒤로는 순서를 건드리지 않는다.
+    pub fn reconcile_apart(
+        &mut self,
+        game: WindowId,
+        overlays: &[WindowId],
+        apart: &[WindowId],
+    ) -> ZOrderState {
         let group: Vec<WindowId> = overlays.iter().copied().filter(|&h| h != 0).collect();
-        if game == 0 || group.is_empty() {
+        if game == 0 || (group.is_empty() && apart.is_empty()) {
             return self.state;
         }
+        let ours: Vec<WindowId> = group.iter().chain(apart).copied().collect();
         let foreground = self.native.foreground();
         let game_rect = self.native.rect(game);
         let fg_rect = (foreground != 0)
             .then(|| self.native.rect(foreground))
             .flatten();
-        let target = resolve_state(game, &group, foreground, game_rect, fg_rect);
-        self.reconcile_group(&group, game, foreground, target);
+        let target = resolve_state(game, &ours, foreground, game_rect, fg_rect);
+        self.lower_apart(apart, &ours, game, foreground, target);
+        if !group.is_empty() {
+            self.reconcile_group(&group, game, foreground, target);
+        }
         self.state = target;
         self.last_group = group;
         target
@@ -172,6 +187,28 @@ impl<N: ZOrderNative> ZOrderController<N> {
             }
         }
         self.state = ZOrderState::Inactive;
+    }
+
+    /// 따로 두는 창이 늘 위에 있으면 내린다. 다른 프로그램을 쓰는 중이면 그 프로그램 앞으로 튀지 않게 게임 쪽에 넣는다.
+    fn lower_apart(
+        &mut self,
+        apart: &[WindowId],
+        ours: &[WindowId],
+        game: WindowId,
+        fg: WindowId,
+        target: ZOrderState,
+    ) {
+        for &h in apart {
+            if !self.native.is_topmost(h) {
+                continue;
+            }
+            let focused = target.is_game_or_app_focused();
+            let anchor = self.placement_anchor(game, ours, fg, false, focused);
+            self.native.set_after(h, InsertAfter::NotTopmost);
+            if !focused {
+                self.native.set_after(h, anchor);
+            }
+        }
     }
 
     fn reconcile_group(
@@ -441,6 +478,60 @@ mod tests {
         let mut c = ZOrderController::new(s);
         assert_eq!(c.reconcile(GAME, &[HUD]), ZOrderState::ExternalOtherMonitor);
         assert_eq!(c.native().order(), vec![BROWSER, HUD, GAME]);
+    }
+
+    /// 게임 밖에 따로 둔 창은 게임을 눌러도 위에 둔 다른 프로그램을 가리지 않고, 다른 창을 눌러도 그대로 있다.
+    #[test]
+    fn a_window_set_apart_stays_where_it_is() {
+        const MEMO: WindowId = 3;
+        let s = stack(
+            GAME,
+            vec![
+                (GAME, false, true, LEFT),
+                (BROWSER, false, true, RIGHT),
+                (MEMO, false, true, RIGHT),
+                (HUD, false, true, LEFT),
+            ],
+        );
+        let mut c = ZOrderController::new(s);
+        assert_eq!(
+            c.reconcile_apart(GAME, &[HUD], &[MEMO]),
+            ZOrderState::GameActive
+        );
+        assert_eq!(c.native().order(), vec![HUD, GAME, BROWSER, MEMO]);
+        c.native_mut().foreground = BROWSER;
+        c.reconcile_apart(GAME, &[HUD], &[MEMO]);
+        assert_eq!(c.native().order(), vec![HUD, GAME, BROWSER, MEMO]);
+        assert!(!c.native().writes.contains(&MEMO));
+        // 그 창을 누르면 TWeak을 쓰는 중이다
+        c.native_mut().foreground = MEMO;
+        assert_eq!(
+            c.reconcile_apart(GAME, &[HUD], &[MEMO]),
+            ZOrderState::OverlayActive
+        );
+        assert!(c.native().is_topmost(HUD) && !c.native().is_topmost(MEMO));
+    }
+
+    /// 늘 위에 있던 창을 따로 두면 내린다. 다른 프로그램을 쓰는 중이면 그 앞으로 튀지 않는다.
+    #[test]
+    fn a_window_set_apart_leaves_the_topmost_band() {
+        const MEMO: WindowId = 3;
+        for (fg, order) in [
+            (MEMO, vec![MEMO, BROWSER, GAME]),
+            (BROWSER, vec![BROWSER, MEMO, GAME]),
+        ] {
+            let mut c = ZOrderController::new(stack(
+                fg,
+                vec![
+                    (MEMO, true, true, RIGHT),
+                    (BROWSER, false, true, RIGHT),
+                    (GAME, false, true, LEFT),
+                ],
+            ));
+            c.reconcile_apart(GAME, &[], &[MEMO]);
+            assert!(!c.native().is_topmost(MEMO));
+            assert_eq!(c.native().order(), order);
+        }
     }
 
     #[test]

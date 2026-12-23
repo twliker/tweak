@@ -28,7 +28,8 @@ fn icon(name: &str, size: f32, color: u32) -> Svg {
         .text_color(rgb(color))
 }
 
-fn tip(el: Stateful<Div>, text: String) -> Stateful<Div> {
+fn tip(el: Stateful<Div>, text: impl Into<SharedString>) -> Stateful<Div> {
+    let text: SharedString = text.into();
     el.tooltip(move |window, cx| {
         gpui_kit::component::tooltip::Tooltip::new(text.clone()).build(window, cx)
     })
@@ -59,7 +60,7 @@ fn head_button(
     width: f32,
     id: &'static str,
     icon_name: &'static str,
-    title: &'static str,
+    title: impl Into<SharedString>,
     accent: bool,
 ) -> Stateful<Div> {
     // 기존 `.win-btn:hover`: 흰 .05 바탕 + 그림 흰색, `.btn-mgmt-accent:hover`: 보라 .25 + 테두리 #c084fc
@@ -99,7 +100,7 @@ fn head_button(
                 )
                 .group_hover(group, |s| s.text_color(rgb(tw::WHITE))),
             ),
-        title.into(),
+        title,
     )
 }
 
@@ -117,7 +118,7 @@ fn small_icon_button(
             .cursor_pointer()
             .hover(move |s| s.bg(alpha(hover, 0.15)))
             .child(icon(icon_name, 14., tw::SLATE_400)),
-        title.into(),
+        title,
     )
 }
 
@@ -275,6 +276,7 @@ pub fn render(
     } else {
         format!("숙제 진행: {pct}% ({done}/{total})")
     };
+    let raise = crate::game_raise::is_on(super::ID, cx);
     let actions = div()
         .flex()
         .items_center()
@@ -286,6 +288,22 @@ pub fn render(
                 .on_click(|_, _, cx| crate::features::settings::open_cloud_sync(cx))
                 .test_support()
         }))
+        .child(
+            head_button(
+                btn_w,
+                "btn-raise",
+                crate::game_raise::icon(raise),
+                crate::game_raise::tip(raise),
+                false,
+            )
+            .when(!raise, |d| d.opacity(0.5))
+            .key_click()
+            .on_click(cx.listener(|_, _, _, cx| {
+                crate::game_raise::toggle(super::ID, cx);
+                cx.notify();
+            }))
+            .test_support(),
+        )
         .child(
             head_button(btn_w, "btn-sound", "volume-2", "소리 설정", false)
                 .key_click()
@@ -1043,14 +1061,14 @@ fn check_cell(item: &ItemView, cx: &mut Context<ChecklistView>) -> AnyElement {
                             MouseButton::Right,
                             cx.listener(move |this, _, _, cx| this.step(&minus, -1, cx)),
                         ),
-                    "좌클릭: +1 | 우클릭: -1".into(),
+                    "좌클릭: +1 | 우클릭: -1",
                 )
                 .test_support(),
             )
             .child(
                 tip(
                     check_box(SharedString::from(format!("done-{id}")), item.completed),
-                    "즉시 완료 토글".into(),
+                    "즉시 완료 토글",
                 )
                 .key_click()
                 .on_click(cx.listener(move |this, _, _, cx| this.toggle(&done, cx)))

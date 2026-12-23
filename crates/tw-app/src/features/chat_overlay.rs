@@ -188,6 +188,9 @@ impl ChatOverlayView {
                 }
             }),
         ];
+        if cx.has_global::<DeviceSettings>() {
+            observe.push(cx.observe_global::<DeviceSettings>(|_, cx| cx.notify()));
+        }
         if let Some(levels) = crate::eta_levels::EtaLevels::global(cx) {
             observe.push(cx.observe(&levels, |this: &mut Self, _, cx| this.redraw_rows(cx)));
         }
@@ -655,13 +658,14 @@ fn chat_row(
 /// 제목줄 아이콘 단추 (기존 `.new-win-btn`)
 fn icon_action(
     id: &'static str,
-    tip: &'static str,
+    tip: impl Into<SharedString>,
     name: &str,
     hover: u32,
     active: bool,
     on_click: impl Fn(&mut App) + 'static,
 ) -> impl IntoElement {
     let group = SharedString::from(format!("chat-{id}"));
+    let tip: SharedString = tip.into();
     div()
         .id(id)
         .group(group.clone())
@@ -679,7 +683,7 @@ fn icon_action(
         .key_click()
         .on_click(move |_, _, cx| on_click(cx))
         .tooltip(move |window, cx| {
-            gpui_kit::component::tooltip::Tooltip::new(tip).build(window, cx)
+            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
         })
         .test_support()
 }
@@ -1068,6 +1072,7 @@ impl Render for ChatOverlayView {
                 Step::Idle => {}
             }
         }
+        let raise = crate::game_raise::is_on(feature_id(window), cx);
         let grip_size = (window_look.width, window_look.height);
         div()
             .id("chat-overlay-panel")
@@ -1124,7 +1129,12 @@ impl Render for ChatOverlayView {
                             .border_b_1()
                             .border_color(rgba(0xffffff, 0.08))
                             .child(
+                                // 창이 좁으면 단추 대신 이름을 줄인다.
                                 div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
                                     .flex()
                                     .items_center()
                                     .gap(px(6.))
@@ -1134,6 +1144,7 @@ impl Render for ChatOverlayView {
                                     .child(
                                         svg()
                                             .path(crate::icons::icon_path("message-square"))
+                                            .flex_none()
                                             .size(px(14.))
                                             .text_color(rgb(0x34d399)),
                                     )
@@ -1146,9 +1157,23 @@ impl Render for ChatOverlayView {
                             )
                             .child(
                                 div()
+                                    .flex_none()
                                     .flex()
                                     .items_center()
-                                    .gap(px(6.))
+                                    // 기본 너비(450)에서 이름이 잘리지 않게 기존 간격(6)을 줄였다.
+                                    .gap(px(3.))
+                                    .child(div().when(!raise, |d| d.opacity(0.5)).child(
+                                        icon_action(
+                                            "raise-with-game",
+                                            crate::game_raise::tip(raise),
+                                            crate::game_raise::icon(raise),
+                                            0x34d399,
+                                            false,
+                                            move |cx| {
+                                                crate::game_raise::toggle(feature_id(window), cx)
+                                            },
+                                        ),
+                                    ))
                                     .child(icon_action(
                                         "open-log",
                                         "오늘의 채팅로그 열기",
@@ -1922,6 +1947,21 @@ mod tests {
         .unwrap();
         cx.run_until_parked();
         assert!(cx.update(|cx| ChatBoard::global(cx).read(cx).views[0].search_open));
+        // 사슬 단추로 이 창만 "게임과 함께 올라오기"를 끈다
+        let dir = std::env::temp_dir().join(format!("tw-chat-raise-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        cx.update(|cx| crate::device_settings::DeviceSettings::init(&dir, cx));
+        cx.update_window(handle, |_, window, cx| {
+            window.render_frame(cx);
+            window.click("raise-with-game", cx);
+        })
+        .unwrap();
+        cx.run_until_parked();
+        assert_eq!(
+            cx.update(|cx| crate::game_raise::turned_off(cx)),
+            [chat_overlay::MAIN_ID]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// 실시간 이력이 모두 숨겨져 비어 보여도 오늘 로그에서 보일 채팅을 스스로 찾는다.

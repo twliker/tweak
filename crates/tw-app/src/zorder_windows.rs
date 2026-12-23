@@ -203,6 +203,30 @@ pub fn group(
     })
 }
 
+/// 묶음에서 사용자가 "게임과 함께 올라오기"를 끄고 게임 밖에 둔 창을 빼내 돌려준다 ([`crate::game_raise`]).
+pub fn take_apart(
+    group: &mut Vec<u64>,
+    game: tw_core::Rect,
+    native: &dyn ZOrderNative,
+    cx: &mut App,
+) -> Vec<u64> {
+    let mut apart = Vec::new();
+    for feature in crate::game_raise::turned_off(cx) {
+        let Some(id) = WindowRegistry::hwnd_of(feature, cx) else {
+            continue;
+        };
+        if group.contains(&id)
+            && native
+                .rect(id)
+                .is_some_and(|r| crate::game_raise::apart(game, r))
+        {
+            group.retain(|&g| g != id);
+            apart.push(id);
+        }
+    }
+    apart
+}
+
 #[cfg(test)]
 mod tests {
     // `gpui_kit::*`의 `test` 매크로와 겹치지 않게 필요한 것만 가져온다.
