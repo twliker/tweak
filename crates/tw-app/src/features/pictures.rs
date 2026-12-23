@@ -122,7 +122,7 @@ const HOMEWORK: &[(&str, &str)] = &[
     ("daily-joy", "contents/추종하는 환희.png"),
     ("daily-sorrow", "contents/응시하는 슬픔.png"),
     ("daily-eta-", "eta/lapis.png"),
-    ("weekly-tesis-core", "tesis-core/core_box.png"),
+    ("weekly-tesis-core", "tesis-core/powder.png"),
     ("daily-sun-relic", "calc/relic.png"),
     ("weekly-ancient-relic", "calc/relic.png"),
     ("weekly-abyss-treasure", "contents/심연의 보물창고.png"),
