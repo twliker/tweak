@@ -87,6 +87,15 @@ TW-Overlay를 새로 만든 TWeak의 첫 버전입니다. 켜지는 시간과 �
 | 7-calculators.png | 강화 기댓값과 사냥 경험치 계산기 |
 | 8-shout.png | 지나간 외치기 검색 |
 
+## Microsoft Store 로고
+
+`logos/`의 두 장을 올립니다(`make_logos.py`가 만듭니다). 300×300, 150×150, 71×71 칸은 비워 둡니다. 비워 두면 패키지 안의 아이콘을 씁니다.
+
+| 칸 | 파일 |
+|---|---|
+| 9:16 포스터 아트 | poster-720x1080.png |
+| 1:1 박스 아트 | box-1080x1080.png |
+
 ## 제한된 기능을 쓰는 이유
 
 제출할 때 `runFullTrust`와 `allowElevation`의 이유를 각각 묻습니다. 영어로 붙여 넣습니다.
