@@ -1,4 +1,4 @@
-"""Store 등록용 로고(9:16 포스터 720×1080, 1:1 박스 1080×1080 PNG)를 만든다.
+"""Store 등록용 로고(9:16 포스터 720×1080, 1:1 박스 1080×1080, 앱 타일 아이콘 300·150·71 PNG)를 만든다.
 
 쓰는 법: python -X utf8 tools/store/listing/make_logos.py  (Microsoft Edge와 Pillow 필요)
 
@@ -39,6 +39,9 @@ LOGOS = [
 
 def main() -> None:
     OUT.mkdir(exist_ok=True)
+    icon = Image.open(ICON).convert("RGBA")
+    for side in (300, 150, 71):
+        icon.resize((side, side), Image.LANCZOS).save(OUT / f"tile-{side}x{side}.png", optimize=True)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         for name, (w, h), body in LOGOS:
             page = Path(temp) / f"{name}.html"
