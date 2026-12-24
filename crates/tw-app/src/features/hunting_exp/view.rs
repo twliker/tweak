@@ -625,6 +625,7 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
                     .gap(px(4.))
                     .child(
                         rate_button("happy-1-5", "1.5배", !s.boost.happy_double)
+                            .key_click()
                             .on_click(
                                 cx.listener(|this, _, _, cx| this.set_happy_double(false, cx)),
                             )
@@ -632,6 +633,7 @@ fn conditions(view: &HuntingView, cx: &mut Cx) -> Div {
                     )
                     .child(
                         rate_button("happy-2", "2배", s.boost.happy_double)
+                            .key_click()
                             .on_click(cx.listener(|this, _, _, cx| this.set_happy_double(true, cx)))
                             .test_support(),
                     )
@@ -671,7 +673,6 @@ fn rate_button(id: &'static str, label: &'static str, on: bool) -> Stateful<Div>
         .text_color(rgb(if on { tw::AMBER_300 } else { tw::SLATE_400 }))
         .cursor_pointer()
         .child(label)
-        .key_click()
 }
 
 /// 최종 경험치에 곱하는 것 한 줄 (이름·설명·배율·켜기)
