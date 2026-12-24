@@ -96,8 +96,10 @@ fn buffs_that_stack_stay_together() {
 #[test]
 fn insight_elixir_adds_dex() {
     let effects = st::buff_effects(BUFFS);
-    let mut form = Form::default();
-    form.stats = ["500", "300", "200", "100", "310"].map(String::from);
+    let form = Form {
+        stats: ["500", "300", "200", "100", "310"].map(String::from),
+        ..Default::default()
+    };
     let run = |ids: &[&str]| {
         let t = coefficient::buff_totals(ids.iter().copied(), |id| effects.get(id).copied());
         coefficient::calculate(&form, &t)
