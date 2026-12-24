@@ -1290,7 +1290,7 @@ pub(crate) mod tests {
             progress: Arc<dyn Fn(u8) + Send + Sync>,
         ) -> Result<StoreInstall, String> {
             *self.installs.lock().unwrap() += 1;
-            progress(5);
+            progress(14);
             progress(90);
             self.install.lock().unwrap().remove(0)
         }

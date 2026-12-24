@@ -1999,7 +1999,8 @@ fn update_view(state: &crate::updater::State, cx: &App) -> Option<UpdateView> {
         State::StoreInstalling { percent, .. } => UpdateView {
             title: "업데이트 다운로드 중".into(),
             desc: Some("Microsoft Store에서 업데이트를 다운로드하고 있습니다.".into()),
-            percent: Some(u64::from(*percent)),
+            // 진행률이 오기 전에는 멈춘 0% 막대를 보이지 않는다.
+            percent: (*percent > 0).then_some(u64::from(*percent)),
             notes: None,
             action: ("update-download", "다운로드 중", false, false),
         },
@@ -2704,5 +2705,13 @@ mod update_view_tests {
             cx,
         );
         assert_eq!(mandatory.2, "다운로드 중");
+        // Store는 진행률이 오기 전에 막대를 보이지 않는다
+        let store = |percent| State::StoreInstalling {
+            version: None,
+            mandatory: false,
+            percent,
+        };
+        assert_eq!(view(store(0), cx).1, None);
+        assert_eq!(view(store(14), cx).1, Some(14));
     }
 }

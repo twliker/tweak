@@ -411,10 +411,15 @@ pub fn splash_text(status: &SplashStatus) -> (String, &'static str, String) {
             mandatory,
             store,
         } => (
-            format!(
-                "새 버전 v{} 발견! 다운로드 준비 중...",
-                version.as_deref().unwrap_or("")
-            ),
+            // Store는 버전을 알려 주지 않고 바로 받기 시작한다. 진행률이 올 때까지 이 문구가 보인다.
+            if *store {
+                "Microsoft Store에서 다운로드 중...".into()
+            } else {
+                format!(
+                    "새 버전 v{} 발견! 다운로드 준비 중...",
+                    version.as_deref().unwrap_or("")
+                )
+            },
             if *mandatory {
                 "Mandatory Update"
             } else if *store {
@@ -511,6 +516,18 @@ mod tests {
             })
             .0,
             "새 버전 v1.0.1 발견! 다운로드 준비 중..."
+        );
+        assert_eq!(
+            t(SplashStatus::Found {
+                version: None,
+                mandatory: false,
+                store: true
+            }),
+            (
+                "Microsoft Store에서 다운로드 중...".into(),
+                "Microsoft Store",
+                "Updating".into()
+            )
         );
         assert_eq!(
             t(SplashStatus::Downloading {
