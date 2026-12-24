@@ -8190,7 +8190,7 @@ dependencies = [
 
 [[package]]
 name = "tw-app"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -8215,7 +8215,7 @@ dependencies = [
 
 [[package]]
 name = "tw-core"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "image",
  "regex",
@@ -8226,7 +8226,7 @@ dependencies = [
 
 [[package]]
 name = "tw-import"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -8241,14 +8241,14 @@ dependencies = [
 
 [[package]]
 name = "tw-startup"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "tw-win32",
 ]
 
 [[package]]
 name = "tw-store"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "encoding_rs",
  "regex",
@@ -8265,7 +8265,7 @@ dependencies = [
 
 [[package]]
 name = "tw-sync"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "base64 0.22.1",
  "flate2",
@@ -8278,7 +8278,7 @@ dependencies = [
 
 [[package]]
 name = "tw-win32"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "tw-core",
  "windows 0.62.2",
