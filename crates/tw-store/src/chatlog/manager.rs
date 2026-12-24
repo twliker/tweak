@@ -39,6 +39,8 @@ use crate::profiles::service::InputBoundary;
 const MAX_TAIL_RETRY_ATTEMPTS: u32 = 5;
 const LIVE_POLL_MS: u64 = 1000;
 const BOUNDARY_RECHECK_MS: f64 = 15_000.0;
+/// 새 줄이 이만큼 없으면 열어 둔 로그 파일을 닫는다.
+const KEEP_FILE_MS: f64 = 5_000.0;
 const MAX_STARTUP_BLOCKED_ATTEMPTS: u32 = 10;
 const NEEDS_RECOVERY: &str = "채팅 로그 감시를 복구한 뒤 다시 시도해 주세요.";
 const SOURCE_CHANGED: &str = "The source of the live log checkpoint has changed";
@@ -455,12 +457,17 @@ impl ChatLogManager {
         if let Some(previous) = &self.last_stat
             && !self.pipe.deferred_live_read
             && env.monotonic_ms() - previous.verified_at < BOUNDARY_RECHECK_MS
-            && let Ok(file) = File::open(&path)
+            && let Ok(file) = super::live::open_attributes(&path)
             && let (Ok(meta), Ok(identity)) = (file.metadata(), ids.identity(&file))
             && meta.len() == position
             && meta.modified().ok() == previous.modified
             && identity == previous.identity
         {
+            if env.monotonic_ms() - previous.verified_at > KEEP_FILE_MS
+                && let Some(tail) = &mut self.tail
+            {
+                tail.reader.release_file();
+            }
             return Ok(());
         }
         self.refresh(env, ids);

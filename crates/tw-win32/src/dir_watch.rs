@@ -19,8 +19,7 @@ use windows::Win32::System::Threading::{
 use windows::core::HSTRING;
 
 /// 한 번 알린 뒤 쉬는 시간. 그동안 바뀐 것은 Windows가 모아 두었다가 한 번에 알려 준다.
-/// 로그를 읽을 때마다 기록을 디스크에 확정하므로 잦으면 CPU를 쓴다. 1초에 20줄이 쌓일 때 한 코어에서
-/// 30ms면 17~27%, 100ms면 15%, 200ms면 11%였다 (1초마다 읽던 때는 8%).
+/// 읽을 때마다 기록을 저장하고 열린 HUD를 다시 그리므로 1초에 5번까지만 알린다.
 const SETTLE: Duration = Duration::from_millis(200);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

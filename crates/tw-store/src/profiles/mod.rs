@@ -229,6 +229,8 @@ pub struct ProfileStore<'a> {
     automatic: Cell<bool>,
     /// 경험치 줄만 읽은 동안 메모리에 늘리는 반영 구간
     pub(crate) deferred: std::cell::RefCell<Option<ranges::DeferredRange>>,
+    /// 실시간 읽기가 저장하는 동안 함께 쓰는 열린 로그 파일
+    pub(crate) live_file: std::cell::RefCell<Option<(std::path::PathBuf, std::fs::File)>>,
     /// 여러 구간을 한꺼번에 쓰는 동안 재사용하는 파일 핸들
     pub(crate) file_probe: std::cell::RefCell<Option<crate::logfiles::LogFileProbe>>,
     pub(crate) direct_live_depth: Cell<u32>,
@@ -251,6 +253,7 @@ impl<'a> ProfileStore<'a> {
             sync_depth: Cell::new(0),
             automatic: Cell::new(false),
             deferred: Default::default(),
+            live_file: Default::default(),
             file_probe: Default::default(),
             direct_live_depth: Cell::new(0),
             replay_slice: Cell::new(Some(pending_events::PENDING_REPLAY_SLICE)),

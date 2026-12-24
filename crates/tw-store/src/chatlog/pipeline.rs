@@ -96,6 +96,8 @@ pub trait LiveEnv {
     fn has_store(&self) -> bool;
     /// 읽는 동안의 저장을 디스크 확정(flush) 없이 끝낸다 ([`crate::diary::DiaryDb::relax_durability`]).
     fn relax_durability(&mut self, _on: bool) {}
+    /// 저장하는 동안 함께 쓸, 읽기가 열어 둔 로그 파일 ([`crate::profiles::ProfileStore::set_live_file`]).
+    fn set_live_file(&mut self, _file: Option<(PathBuf, File)>) {}
     /// 실시간 파서의 날짜를 맞춘다 (감시 시작, 파일 교체).
     fn set_parser_date(&mut self, date: &str);
     fn has_deferred_range(&self) -> bool;
@@ -930,9 +932,14 @@ impl LiveLineSink for PipelineSink<'_> {
         {
             self.pipe.normalizer_timer = Some(100);
         }
+        let shared = file.try_clone().ok();
+        self.env
+            .set_live_file(shared.map(|f| (self.file_path.to_path_buf(), f)));
         self.pipe.flush_active_batch(self.env);
         let offset = self.pipe.safe_bookmark_offset(point.completed);
-        self.persist_bookmark(file, point, offset)
+        let saved = self.persist_bookmark(file, point, offset);
+        self.env.set_live_file(None);
+        saved
     }
 }
 

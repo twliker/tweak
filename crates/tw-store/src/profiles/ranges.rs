@@ -12,7 +12,8 @@ use serde_json::Value;
 
 use super::{ProfileStore, Result};
 use crate::logfiles::{self, LogFileProbe};
-use std::path::Path;
+use std::fs::File;
+use std::path::{Path, PathBuf};
 
 /// (상태, 소유, 세션)
 type RangeKey = (String, Option<String>, Option<String>);
@@ -208,6 +209,23 @@ impl ProfileStore<'_> {
             .optional()?)
     }
 
+    /// 실시간 읽기가 방금 확인하고 열어 둔 로그 파일을 저장하는 동안 함께 쓴다.
+    /// 바뀐 로그는 새로 열 때마다 백신이 검사해 약 5ms가 걸린다.
+    pub fn set_live_file(&self, file: Option<(PathBuf, File)>) {
+        *self.live_file.borrow_mut() = file;
+    }
+
+    fn read_end_sample(&self, path: &Path, end: u64) -> Option<Option<String>> {
+        match self.live_file.borrow_mut().as_mut() {
+            Some((open, file)) if open == path => logfiles::read_open_end_sample(file, end),
+            _ => logfiles::read_end_sample(path, end),
+        }
+    }
+
+    fn sample_end(&self, path: &Path, end: u64) -> Option<String> {
+        self.read_end_sample(path, end).flatten()
+    }
+
     /// 원본 로그 파일 등록 (기존 `registerLogFile`). 내용 키를 만들 수 없고 `fallback`도 아니면 `None`.
     pub fn register_log_file(
         &self,
@@ -344,7 +362,7 @@ impl ProfileStore<'_> {
                     current.file_path = Some(p.to_string());
                 }
                 if grew && let Some(p) = &current.file_path {
-                    current.end_sample = logfiles::sample_end(Path::new(p), current.end as u64);
+                    current.end_sample = self.sample_end(Path::new(p), current.end as u64);
                 }
                 return Ok(());
             }
@@ -357,7 +375,7 @@ impl ProfileStore<'_> {
             start,
             end,
             file_path: file_path.map(String::from),
-            end_sample: file_path.and_then(|p| logfiles::sample_end(Path::new(p), end as u64)),
+            end_sample: file_path.and_then(|p| self.sample_end(Path::new(p), end as u64)),
         });
         Ok(())
     }
@@ -391,7 +409,7 @@ impl ProfileStore<'_> {
             // 미룰 때 표본이 없었거나 지금 열지 못했으면 바뀌지 않았다고 볼 근거가 없다.
             let unchanged = match &range.end_sample {
                 Some(sample) => {
-                    logfiles::read_end_sample(Path::new(p), range.end as u64)
+                    self.read_end_sample(Path::new(p), range.end as u64)
                         == Some(Some(sample.clone()))
                 }
                 None => false,
@@ -484,7 +502,7 @@ impl ProfileStore<'_> {
             let p = sample_path.as_deref()?;
             match probe.as_mut() {
                 Some(pr) => pr.sample_end(p, at as u64),
-                None => logfiles::sample_end(Path::new(p), at as u64),
+                None => self.sample_end(Path::new(p), at as u64),
             }
         };
         let overlapping: Vec<(i64, i64)> = {

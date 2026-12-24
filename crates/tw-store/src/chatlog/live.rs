@@ -87,10 +87,35 @@ pub struct LiveReadOutcome {
     pub replaced: bool,
 }
 
+/// 크기와 정체만 보려고 연다. 내용을 읽으려고 열면 파일이 바뀔 때마다 백신이 검사해 약 5ms가 걸린다.
+pub(crate) fn open_attributes(path: &Path) -> io::Result<File> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_READ_ATTRIBUTES: u32 = 0x80;
+        std::fs::OpenOptions::new()
+            .access_mode(FILE_READ_ATTRIBUTES)
+            .open(path)
+    }
+    #[cfg(not(windows))]
+    File::open(path)
+}
+
+/// 다음 읽기에 다시 쓰려고 열어 둔 파일과 그 정체. 복사한 읽기 상태는 새로 연다.
+#[derive(Debug, Default)]
+struct KeptFile(Option<(File, String)>);
+
+impl Clone for KeptFile {
+    fn clone(&self) -> Self {
+        Self(None)
+    }
+}
+
 /// 한 파일의 실시간 읽기 상태.
 #[derive(Clone, Debug)]
 pub struct LiveLogReader {
     path: PathBuf,
+    kept: KeptFile,
     position: u64,
     completed: u64,
     boundary: Option<LogBoundary>,
@@ -120,6 +145,7 @@ impl LiveLogReader {
     ) -> Self {
         LiveLogReader {
             path: path.to_path_buf(),
+            kept: KeptFile::default(),
             position: start_offset,
             completed: start_offset,
             unassigned_until: previous
@@ -274,6 +300,23 @@ impl LiveLogReader {
         })
     }
 
+    /// 지금 그 경로에 있는 파일. 지난번에 연 것과 같은 파일이면 다시 열지 않는다.
+    fn open(&mut self, identity_source: &dyn FileIdentity) -> io::Result<(File, String)> {
+        if let Some((file, identity)) = self.kept.0.take()
+            && identity_source.identity(&open_attributes(&self.path)?)? == identity
+        {
+            return Ok((file, identity));
+        }
+        let file = File::open(&self.path)?;
+        let identity = identity_source.identity(&file)?;
+        Ok((file, identity))
+    }
+
+    /// 열어 둔 파일을 닫는다 (한동안 새 줄이 없을 때).
+    pub fn release_file(&mut self) {
+        self.kept.0 = None;
+    }
+
     /// 덧붙은 내용을 읽는다 (기존 `readNow`).
     pub fn read(
         &mut self,
@@ -282,9 +325,8 @@ impl LiveLogReader {
         sink: &mut dyn LiveLineSink,
     ) -> io::Result<LiveReadOutcome> {
         sink.start()?;
-        let mut file = File::open(&self.path)?;
+        let (mut file, identity) = self.open(identity_source)?;
         let size = file.metadata()?.len();
-        let identity = identity_source.identity(&file)?;
         if let Some(limit) = &options.limit
             && (identity != limit.identity
                 || size < limit.size
@@ -418,6 +460,7 @@ impl LiveLogReader {
                 yielded,
             },
         )?;
+        self.kept.0 = Some((file, identity));
         Ok(LiveReadOutcome {
             checkpoint,
             start,

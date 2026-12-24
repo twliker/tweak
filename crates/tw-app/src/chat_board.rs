@@ -133,6 +133,8 @@ pub struct ChatBoard {
     pub views: [WindowView; 3],
     /// 이전 채팅·검색 결과 줄 번호 (실시간 이력 번호와 겹치지 않게 큰 수부터)
     aux_seq: u64,
+    /// 지난번에 물은 뒤 어느 창에든 보이는 줄이 왔는지 ([`Self::take_shown`])
+    shown: bool,
 }
 
 impl Default for ChatBoard {
@@ -147,6 +149,7 @@ impl Default for ChatBoard {
             copied_at: None,
             views: Default::default(),
             aux_seq: 1 << 62,
+            shown: false,
         }
     }
 }
@@ -211,6 +214,14 @@ impl ChatBoard {
                 .then(|| self.history.history(&self.current_tab(w), &self.filter))
         });
         self.history.publish(item.clone());
+        // 1:1 채팅 창은 기본 탭 이력을 보므로 기본 탭도 함께 본다.
+        let npc = is_npc_chat(item.channel, &item.sender, &item.message);
+        self.shown |= ChatWindow::ALL
+            .map(|w| self.current_tab(w))
+            .iter()
+            .map(String::as_str)
+            .chain(["Basic"])
+            .any(|tab| is_visible(&item, &self.filter, tab, npc));
         for (window, before) in ChatWindow::ALL.into_iter().zip(before) {
             let i = window.index();
             let tab = self.current_tab(window);
@@ -245,6 +256,11 @@ impl ChatBoard {
                 view.restart();
             }
         }
+    }
+
+    /// 새로 온 줄 가운데 어느 창에든 보이는 것이 있었는지 묻고 잊는다. 숨긴 줄만 왔으면 다시 그릴 것이 없다.
+    pub fn take_shown(&mut self) -> bool {
+        std::mem::take(&mut self.shown)
     }
 
     /// 위로 올려 읽는 중인지 화면이 알린다.
@@ -773,8 +789,10 @@ mod tests {
             color: "#ff64ff".into(),
         });
         // 같은 원본 줄의 보상 줄은 한 번만, 경험치 획득 줄은 기본 설정에서 숨긴다.
+        assert!(b.take_shown());
         assert!(!b.publish(&reward, false, 3));
         assert!(b.publish(&reward, true, 3));
+        assert!(!b.take_shown());
         assert_eq!(b.rows(ChatWindow::Main).len(), 2);
         b.select_tab(ChatWindow::Sub1, "Team");
         assert_eq!(b.rows(ChatWindow::Sub1)[0].0.sender, "친구");

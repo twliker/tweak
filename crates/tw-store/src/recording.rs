@@ -365,8 +365,9 @@ impl ChecklistDiary for SessionDiary<'_> {
 pub struct ChecklistSession<'s> {
     store: &'s ProfileStore<'s>,
     local: &'s dyn LocalOffset,
-    loaded: RefCell<Option<(String, Checklist)>>,
-    checkpoint: RefCell<Option<(String, Checklist)>>,
+    /// 기록 한 줄마다 [`Self::begin`]이 잡아 두므로 내용을 복사하지 않고 함께 쓴다.
+    loaded: RefCell<Option<(String, Rc<Checklist>)>>,
+    checkpoint: RefCell<Option<(String, Rc<Checklist>)>>,
     detected: Rc<RefCell<Option<DetectedHomework>>>,
 }
 
@@ -409,7 +410,7 @@ impl<'s> ChecklistSession<'s> {
         if let Some((id, c)) = self.loaded.borrow().as_ref()
             && id == profile
         {
-            return Ok(c.clone());
+            return Ok(Checklist::clone(c));
         }
         let projection = self.store.projection(profile)?;
         let name = self
@@ -480,7 +481,7 @@ impl<'s> ChecklistSession<'s> {
                 }
             }));
         }
-        *self.loaded.borrow_mut() = Some((profile.to_string(), checklist));
+        *self.loaded.borrow_mut() = Some((profile.to_string(), Rc::new(checklist)));
         Ok((value, effects))
     }
 

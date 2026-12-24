@@ -243,6 +243,14 @@ struct UiQueue {
     chat_cleared: Cell<bool>,
     /// 일지에 남는 일이 있었다 (오늘 요약을 다시 읽는다)
     diary_dirty: Cell<bool>,
+    /// 외치기를 새로 기록했다 (외치기 히스토리 창이 다시 읽는다)
+    shouts_dirty: Cell<bool>,
+    /// 채팅 창에 보이지 않는 줄만 왔다 (숨긴 경험치 줄 등)
+    chat_quiet: Cell<bool>,
+    /// 로그를 읽어 경험치·어벤던로드 수치만 바뀌었다
+    numbers_dirty: Cell<bool>,
+    /// 위 네 가지는 알리면 열린 HUD가 모두 다시 그려지므로 1초 확인 때 한 번에 알린다. 그 차례가 됐는지.
+    slow_due: Cell<bool>,
 }
 
 struct Ui(Rc<UiQueue>);
@@ -1210,6 +1218,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
     let notes;
     let mut errors: Vec<String> = Vec::new();
     let mut homework_reset = false;
+    let mut log_read = false;
     let (changed, signalled) = {
         let handle = cx.global::<EngineHandle>();
         let Ok(mut guard) = handle.0.try_borrow_mut() else {
@@ -1226,6 +1235,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
             ..
         } = engine;
         if live.manager.borrow().continuation_pending() {
+            log_read = true;
             live.with_env(&mut rec.service, |m, env, ids| m.on_continuation(env, ids));
         }
         if log_signal.lost.swap(false, Ordering::Relaxed) {
@@ -1233,6 +1243,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         }
         if log_signal.changed.swap(false, Ordering::Relaxed) {
             let _t = crate::perf::span("rec.on_directory_event");
+            log_read = true;
             live.with_env(&mut rec.service, |m, env, ids| {
                 if let Err(e) = m.on_directory_event(env, ids) {
                     errors.push(format!("채팅 로그: {e}"));
@@ -1345,6 +1356,7 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         let normalizer = live.manager.borrow().timers().normalizer;
         let waiting = timers_seen.contains_key("normalizer");
         if due(timers_seen, "normalizer", normalizer) {
+            log_read = true;
             live.with_env(&mut rec.service, |m, env, _| {
                 m.pipe.on_normalizer_timer(env)
             });
@@ -1408,7 +1420,21 @@ pub fn tick(poll: bool, cx: &mut App) -> bool {
         pinned_note = engine.pinned_note.clone();
         notes = (engine.nickname_notes.clone(), engine.user_server);
         // 기록 서비스가 바뀌었다고 알렸거나 HUD 일이 있으면 화면을 늘 다시 읽게 한다.
-        let signalled = engine.ui.changed.replace(false) || !hud_events.is_empty();
+        // 로그에서 온 경험치·어벤던로드 수치는 줄마다 오므로 1초 확인 때 함께 보인다 (사용자가 누른 것은 바로).
+        let only_numbers = log_read
+            && hud_events.iter().all(|e| {
+                matches!(
+                    e,
+                    HudEvent::XpChanged | HudEvent::Abandoned(AbandonedEffect::Update(_))
+                )
+            });
+        if only_numbers && !hud_events.is_empty() {
+            engine.ui.numbers_dirty.set(true);
+        }
+        engine.ui.slow_due.set(engine.ui.slow_due.get() || poll);
+        let signalled = engine.ui.changed.replace(false)
+            || !(only_numbers || hud_events.is_empty())
+            || (poll && engine.ui.numbers_dirty.replace(false));
         (poll || signalled, signalled)
     };
     if let Some(ms) = wake_after {
@@ -1503,7 +1529,7 @@ pub fn chat_tick(cx: &mut App) {
     let mut mechanic: Vec<(Alert, i64, String)> = Vec::new();
     let mut dungeon_marks: Vec<(Vec<String>, i64)> = Vec::new();
     let mut desktop: Vec<(String, String)> = Vec::new();
-    let (events, replay, cleared, dirty, shouts, word_hits, word_changed, discord_hits) = {
+    let (events, replay, cleared, dirty, shouts, quiet, word_hits, word_changed, discord_hits) = {
         let handle = cx.global::<EngineHandle>();
         let Ok(guard) = handle.0.try_borrow() else {
             return;
@@ -1515,9 +1541,9 @@ pub fn chat_tick(cx: &mut App) {
         let events = std::mem::take(&mut *ui.chat.borrow_mut());
         let lines = ui.replay.borrow_mut().take();
         let cleared = ui.chat_cleared.replace(false);
-        let dirty = ui.diary_dirty.replace(false);
+        let slow = ui.slow_due.replace(false);
+        let dirty = slow && ui.diary_dirty.replace(false);
         let now = now_ms();
-        let mut shouts = 0usize;
         let (word_hits, word_changed) = watch_words(engine, &events, now);
         let discord_hits = watch_discord(&engine.discord_rules, &events);
         let mut loot = ui.loot_now.take();
@@ -1567,7 +1593,7 @@ pub fn chat_tick(cx: &mut App) {
                 engine
                     .db
                     .add_shout_log(sender, message, at, Some(kind.key()), now);
-                shouts += 1;
+                ui.shouts_dirty.set(true);
             }
         }
         let replay = lines.map(|lines| {
@@ -1584,17 +1610,20 @@ pub fn chat_tick(cx: &mut App) {
                     engine
                         .db
                         .add_shout_log(&item.sender, &item.message, at, kind, now);
-                    shouts += 1;
+                    ui.shouts_dirty.set(true);
                 }
             }
             items
         });
+        let shouts = slow && ui.shouts_dirty.replace(false);
+        let quiet = slow && ui.chat_quiet.replace(false);
         (
             events,
             replay,
             cleared,
             dirty,
             shouts,
+            quiet,
             word_hits,
             word_changed,
             discord_hits,
@@ -1633,7 +1662,7 @@ pub fn chat_tick(cx: &mut App) {
             cx.notify();
         });
     }
-    if shouts > 0 {
+    if shouts {
         // 외치기 히스토리 창이 다시 읽는다 (기존 `shout-history-updated`).
         RecordingModel::global(cx).update(cx, |m, cx| {
             m.shout_revision += 1;
@@ -1647,7 +1676,7 @@ pub fn chat_tick(cx: &mut App) {
             cx.notify();
         });
     }
-    if events.is_empty() && replay.is_none() && !cleared {
+    if events.is_empty() && replay.is_none() && !cleared && !quiet {
         return;
     }
     let now = now_ms();
@@ -1658,6 +1687,7 @@ pub fn chat_tick(cx: &mut App) {
     .flatten()
     .unwrap_or(0);
     let restarted = cleared || replay.is_some();
+    let mut hidden_only = false;
     ChatBoard::global(cx).update(cx, |b, cx| {
         b.shift_lines(dropped);
         if cleared {
@@ -1666,14 +1696,18 @@ pub fn chat_tick(cx: &mut App) {
         if let Some(items) = replay {
             b.replay(items, now);
         }
-        let mut added = false;
         for (event, first) in &events {
-            added |= b.publish(event, *first, now);
+            b.publish(event, *first, now);
         }
-        if cleared || added || !events.is_empty() {
+        let shown = b.take_shown();
+        if restarted || shown || quiet {
             cx.notify();
         }
+        hidden_only = !shown && !events.is_empty();
     });
+    if hidden_only {
+        with_engine(cx, |e| e.ui.chat_quiet.set(true));
+    }
     // 날짜 변경·로그 재연결: 검색 중인 창은 새 로그에서 다시 찾는다 (기존 `onChatHistoryCleared`).
     if restarted {
         for window in crate::chat_board::ChatWindow::ALL {
@@ -2376,5 +2410,55 @@ mod log_watch_tests {
         ] {
             assert!(!is_chat_log_name(name), "{name}");
         }
+    }
+
+    /// 로그를 열어 둔 채 이어 읽어도 이름 바꾸기·지우기를 막지 않고, 같은 자리에 새로 생긴 파일을 알아본다.
+    #[test]
+    fn a_kept_log_file_is_noticed_when_replaced() {
+        use tw_store::chatlog::{LiveLineSink, LiveLogReader, LiveReadOptions};
+        #[derive(Default)]
+        struct Lines(Vec<String>, usize);
+        impl LiveLineSink for Lines {
+            fn line(&mut self, l: &str, _: u64, _: u64, _: bool) -> std::io::Result<()> {
+                self.0.push(l.into());
+                Ok(())
+            }
+            fn replaced(&mut self) {
+                self.1 += 1;
+            }
+        }
+        let dir = std::env::temp_dir().join(format!("tw-kept-log-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("log.html");
+        let mut sink = Lines::default();
+        std::fs::write(&path, "a1\n").unwrap();
+        let mut reader = LiveLogReader::new(
+            &path,
+            0,
+            false,
+            None,
+            tw_store::logfiles::ChatLogEncoding::EucKr,
+        );
+        let ids = tw_win32::Win32FileIdentity;
+        let mut read = |sink: &mut Lines| {
+            reader
+                .read(&ids, &LiveReadOptions::default(), sink)
+                .map(|r| r.replaced)
+        };
+        assert!(!read(&mut sink).unwrap());
+        std::fs::write(&path, "a1\na2\n").unwrap();
+        assert!(!read(&mut sink).unwrap());
+        // 앞부분까지 같은 새 파일이어도 정체가 다르면 처음부터 읽는다
+        std::fs::rename(&path, dir.join("old.html")).unwrap();
+        assert!(read(&mut sink).is_err());
+        std::fs::write(&path, "a1\na2\nb3\n").unwrap();
+        assert!(read(&mut sink).unwrap());
+        std::fs::remove_file(&path).unwrap();
+        std::fs::write(&path, "c\n").unwrap();
+        assert!(read(&mut sink).unwrap());
+        assert_eq!(sink.0, ["a1", "a2", "a1", "a2", "b3", "c"]);
+        assert_eq!(sink.1, 2);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -297,6 +297,9 @@ impl LiveEnv for RecordingEnv<'_, '_, '_> {
                 .log(&format!("[CHAT_LOG] 저장 방식 전환 실패: {e}"));
         }
     }
+    fn set_live_file(&mut self, file: Option<(PathBuf, std::fs::File)>) {
+        self.store().set_live_file(file);
+    }
     fn set_parser_date(&mut self, date: &str) {
         self.parsers.live.set_current_date(date);
     }

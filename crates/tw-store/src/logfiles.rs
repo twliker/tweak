@@ -191,6 +191,12 @@ pub fn read_end_sample(path: &Path, end: u64) -> Option<Option<String>> {
     hash_end(&mut f, size, end).ok()
 }
 
+/// 이미 열어 둔 파일에서 [`read_end_sample`].
+pub fn read_open_end_sample(f: &mut File, end: u64) -> Option<Option<String>> {
+    let size = f.metadata().ok()?.len();
+    hash_end(f, size, end).ok()
+}
+
 /// 여러 구간을 한꺼번에 쓰는 동안 파일마다 한 번만 연다 (기존 `LogFileProbe`).
 #[derive(Default)]
 pub struct LogFileProbe {
