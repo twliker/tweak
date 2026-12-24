@@ -6,6 +6,7 @@
 python site/build.py          # site/public 에 만든다
 python site/build.py --serve  # http://127.0.0.1:4173/tweak/ 에서 본다
 python site/build.py --privacy-only  # 출시 전에 올릴 개인정보처리방침 한 쪽만 만든다
+python site/build.py --coming-soon   # Store에 게시하기 전에 올릴 사이트. Store 버튼을 "곧 나옵니다"로 바꾼다
 ```
 
 - `pages/`: 소개(`index.html`), 옮기기(`move.html`), 개인정보처리방침(`privacy.html`). 첫 줄 주석에 제목과 설명을 적는다.
@@ -25,5 +26,6 @@ python site/build.py --privacy-only  # 출시 전에 올릴 개인정보처리�
 ## 올리기 전에
 
 - [ ] Microsoft Store에 TWeak 1.0 게시(다운로드 버튼이 Store 페이지를 연다)
+- [ ] 게시한 뒤에는 `--coming-soon` 없이 다시 만들어 올린다. 그래야 Store 버튼과 검색 노출이 살아난다
 - [ ] `build.py`의 `PRIVACY_DATE`에 시행일 넣기
 - [ ] 올리는 것은 `site/public`의 내용뿐이다. 소스를 공개할지는 따로 정한다.

@@ -243,6 +243,28 @@ def privacy_only():
     print("개인정보처리방침 한 쪽만 남겼습니다.")
 
 
+def coming_soon():
+    """Store에 게시하기 전에 올리는 사이트. 아직 열리지 않는 Store 링크를 글로 바꾸고 검색에 나오지 않게 한다."""
+    buttons = links = 0
+    for file in OUT.rglob("*.html"):
+        page = file.read_text(encoding="utf-8")
+        page, n = re.subn(rf'<a class="jelly" href="{re.escape(STORE)}">.*?</a>',
+                          '<span class="jelly soon">곧 Microsoft Store에 나옵니다</span>', page)
+        buttons += n
+        page, n = re.subn(rf'<a href="{re.escape(STORE)}">(.*?)</a>', r"\1", page)
+        links += n
+        assert STORE not in page, file
+        page = page.replace('<meta name="theme-color"', '<meta name="robots" content="noindex">\n<meta name="theme-color"')
+        # 첫 화면은 버튼이 알려 주고, 개인정보처리방침은 이미 시행 중이다
+        if file.parent not in (OUT, OUT / "privacy"):
+            page = page.replace('<main id="main">', '<main id="main">\n<p class="soon-note">TWeak은 출시를 준비하고 있습니다. Microsoft Store에 나오면 받을 수 있습니다.</p>')
+        file.write_text(page, encoding="utf-8", newline="\n")
+    assert buttons and links
+    (OUT / "sitemap.xml").unlink()
+    check()
+    print("게시 전에 올릴 사이트로 바꿨습니다.")
+
+
 def serve():
     from functools import partial
     from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -259,5 +281,7 @@ if __name__ == "__main__":
     build()
     if "--privacy-only" in sys.argv:
         privacy_only()
+    if "--coming-soon" in sys.argv:
+        coming_soon()
     if "--serve" in sys.argv:
         serve()
