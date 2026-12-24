@@ -67,13 +67,13 @@ GitHub Actions가 만든다(`.github/workflows/release.yml`). 서식·clippy·�
 - [ ] 비공개로 받아 확인한다: 설치, 권한 확인 창, 켜기, TW-Overlay 데이터 가져오기, 자동 실행 켜고 끄기와 다시 로그인, 백업 복구 뒤 다시 켜지기, Store 업데이트, 제거
   (제거하면 기록도 지워진다. 시험한 PC의 GitHub용 0.0.x는 Store판으로 업데이트되지 않으므로 먼저 지운다)
 - [ ] TWeak을 Store로 설치하면 TW-Overlay 3.4.3이 알아보고 Google 동기화를 멈추는지 확인
-- [x] 공개 대상으로 바꿔 제출. 게시 시기는 "수동으로 게시" (사용자가 2026-12-25에 1.0.5를 제출했다. 웹 사이트 칸은 비워 두었으니 사이트를 올린 뒤 다음 업데이트에서 넣는다)
+- [x] 공개 대상으로 바꿔 제출. 게시 시기는 "수동으로 게시" (사용자가 2026-12-25에 1.0.5를 제출했다. 웹 사이트 칸에 `https://twliker.dev/tweak/`를 넣어서, 게시 전 사이트를 `--coming-soon`으로 만들어 먼저 올렸다)
 - [ ] 심사 통과. 심사 뒤 실행 파일을 고치면 다시 제출해야 한다
 
 ## 5. 게시
 
 - [ ] Partner Center에서 TWeak을 게시하고, Store 페이지가 열리는지 확인
-- [ ] `site/public` 내용만 `gh-pages` 브랜치에 올린다 → `twliker.dev/tweak/`. Pages는 `gh-pages`의 `/`를 올리도록 2026-12-23에 정했다(`main`의 `docs`로 바꾸면 개발 문서가 공개된다)
+- [ ] `python -X utf8 site/build.py`로 다시 만들어(`--coming-soon` 없이) `site/public` 내용만 `gh-pages` 브랜치에 올린다 → `twliker.dev/tweak/`. Pages는 `gh-pages`의 `/`를 올리도록 2026-12-23에 정했다(`main`의 `docs`로 바꾸면 개발 문서가 공개된다)
 - [ ] `twliker.github.io`의 `main`을 올린다 → `twliker.dev/`
 - [ ] 다운로드 버튼, 개인정보처리방침, `twliker.github.io/tweak/privacy/`에서 새 주소로 넘어가는지 확인
 - [ ] Google 동의 화면의 홈페이지·개인정보처리방침 주소를 새 주소로 바꾼다 (사용자가 Google Cloud에서 직접)
