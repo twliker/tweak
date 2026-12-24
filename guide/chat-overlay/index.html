@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>채팅 오버레이 - TWeak 사용 가이드</title>
+<meta name="description" content="게임 채팅을 채널별로 나눠 큰 글씨로 띄웁니다. 메인 창 하나와 보조 창 두 개까지 쓸 수 있습니다.">
+<link rel="canonical" href="https://twliker.dev/tweak/guide/chat-overlay/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="채팅 오버레이 - TWeak 사용 가이드">
+<meta property="og:description" content="게임 채팅을 채널별로 나눠 큰 글씨로 띄웁니다. 메인 창 하나와 보조 창 두 개까지 쓸 수 있습니다.">
+<meta property="og:url" content="https://twliker.dev/tweak/guide/chat-overlay/">
+<meta property="og:image" content="https://twliker.dev/tweak/img/icon.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#9edbf5">
+<link rel="icon" type="image/png" href="../../img/icon.png">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body class="doc">
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <a class="brand" href="../../"><img src="../../img/icon.png" alt="" width="36" height="36">TWeak</a>
+  <nav aria-label="주 메뉴">
+    <a href="../../guide/quickstart/" aria-current="page">사용 가이드</a>
+    <a href="../../move/">TW-Overlay에서 옮기기</a>
+    <a href="../../privacy/">개인정보처리방침</a>
+  </nav>
+</header>
+<main id="main">
+<p class="soon-note">TWeak은 출시를 준비하고 있습니다. Microsoft Store에 나오면 받을 수 있습니다.</p>
+<div class="guide"><details class="menu" open><summary>가이드 메뉴</summary><label class="find">가이드 검색<input type="search" id="find" autocomplete="off"></label><ul id="found" aria-live="polite" hidden></ul><nav aria-label="가이드"><h2>시작하기</h2><ul><li><a href="../../guide/quickstart/">빠른 시작</a></li><li><a href="../../guide/profiles/">프로필</a></li><li><a href="../../guide/shortcuts/">단축키</a></li><li><a href="../../guide/settings/">환경 설정</a></li></ul><h2>플레이 기록</h2><ul><li><a href="../../guide/contents-checker/">숙제 체크리스트</a></li><li><a href="../../guide/diary/">모험 일지</a></li><li><a href="../../guide/experience-hud/">경험치 HUD</a></li><li><a href="../../guide/stopwatch/">시간 측정과 던전 기록</a></li><li><a href="../../guide/hud/">HUD와 메모</a></li></ul><h2>채팅과 거래</h2><ul><li><a href="../../guide/chat-overlay/" aria-current=page>채팅 오버레이</a></li><li><a href="../../guide/focused-chat/">집중 대화방</a></li><li><a href="../../guide/shout-history/">외치기 히스토리</a></li><li><a href="../../guide/trade/">거래 게시판</a></li><li><a href="../../guide/gallery/">갤러리 모니터</a></li><li><a href="../../guide/scam-detector/">사칭과 사기 경고</a></li></ul><h2>알림</h2><ul><li><a href="../../guide/boss-settings/">필드보스 알림</a></li><li><a href="../../guide/intelligent-buff-timer/">버프 타이머</a></li><li><a href="../../guide/gimmick-alerts/">보스와 콘텐츠 도우미</a></li><li><a href="../../guide/word-alarm/">지정 단어 알림</a></li><li><a href="../../guide/custom-alert/">커스텀 알림</a></li><li><a href="../../guide/discord-alarm/">디스코드 알림</a></li></ul><h2>계산기</h2><ul><li><a href="../../guide/coefficient-calculator/">계수 및 명중</a></li><li><a href="../../guide/buffs/">버프 백과</a></li><li><a href="../../guide/evolution-calculator/">진화 재료 비용</a></li><li><a href="../../guide/hunting-exp-calculator/">사냥 경험치</a></li><li><a href="../../guide/equipment-simulator/">강화·인챈트 기댓값</a></li><li><a href="../../guide/relic-calculator/">렐릭 강화</a></li><li><a href="../../guide/thesis-core-calculator/">테시스 코어</a></li><li><a href="../../guide/magic-stone-calculator/">마정석</a></li><li><a href="../../guide/eta-calculator/">에타 재료</a></li><li><a href="../../guide/redistribution/">재분배</a></li><li><a href="../../guide/siena-aura/">시에나의 기운</a></li></ul><h2>정보와 도구</h2><ul><li><a href="../../guide/equipment-dic/">장비 사전</a></li><li><a href="../../guide/abbreviation/">약어 사전</a></li><li><a href="../../guide/eta-ranking/">에타 랭킹</a></li><li><a href="../../guide/hunting-path-simulator/">사냥터 동선</a></li><li><a href="../../guide/lumina/">루미나의 회랑</a></li><li><a href="../../guide/web-browser/">웹 브라우저</a></li><li><a href="../../guide/mini-games/">제복 색상과 미니게임</a></li></ul><h2>데이터</h2><ul><li><a href="../../guide/google-drive-sync/">Google Drive 동기화</a></li><li><a href="../../guide/backup/">백업과 과거 기록 복원</a></li></ul></nav></details><article class="prose"><h1 id="채팅-오버레이">채팅 오버레이</h1>
+<p>게임 채팅을 채널별로 나눠 큰 글씨로 띄웁니다. 메인 창 하나와 보조 창 두 개까지 쓸 수 있습니다.</p>
+<figure><img src="../../img/hud-chat.webp" alt="채팅 오버레이" loading="lazy"><figcaption>채팅 오버레이</figcaption></figure>
+<h2 id="켜고-옮기기">켜고 옮기기</h2>
+<ol><li><kbd>Ctrl + Shift + H</kbd>를 누르거나 실행기에서 <strong>채팅 오버레이 토글</strong>을 누릅니다.</li><li>창을 옮기거나 스크롤하려면 <kbd>Ctrl + Shift + T</kbd>로 마우스 통과를 끕니다.</li><li>위쪽을 끌어 자리를 잡은 뒤, 게임할 때는 마우스 통과를 다시 켭니다.</li></ol>
+<p>보조 창은 환경 설정의 <strong>채팅 › 창 구성</strong>에서 켭니다. 창마다 다른 탭과 글꼴을 쓸 수 있습니다.</p>
+<h2 id="탭-고르고-만들기">탭 고르고 만들기</h2>
+<p><strong>채팅 › 탭·채널</strong>에서 보일 기본 탭을 고릅니다. 팀과 클럽만 함께 보고 싶다면 이름과 채널을 고르고 <strong>탭 추가</strong>를 눌러 새 탭을 만드세요.</p>
+<h2 id="보고-싶지-않은-메시지-숨기기">보고 싶지 않은 메시지 숨기기</h2>
+<p><strong>채팅 › 필터</strong>에서 NPC 대사, 경험치, 엘소 메시지를 숨기거나 제외할 문구를 등록합니다. 무료, 유료, 공지 외치기도 따로 끌 수 있습니다. 숨겨도 기록은 남아 있어 다시 켜면 보입니다.</p>
+<h2 id="닉네임-활용하기">닉네임 활용하기</h2>
+<ul><li>닉네임을 클릭하면 복사됩니다.</li><li>오른쪽 클릭하면 에타 정보를 보고 개인 메모를 남길 수 있습니다. 메모는 서버별로 저장합니다.</li><li><strong>채팅 › 읽기 표시</strong>에서 사칭이 의심되는 닉네임을 강조하고 에타 구간별로 배지 색을 바꿀 수 있습니다.</li></ul>
+<h2 id="지난-채팅-찾기">지난 채팅 찾기</h2>
+<p>위로 스크롤하면 이전 채팅을 더 불러옵니다. 검색을 열고 단어를 입력하면 오늘 채팅에서 찾습니다.</p>
+<h2 id="문제가-생겼을-때">문제가 생겼을 때</h2>
+<ul><li><strong>눌리지 않음:</strong> 마우스 통과가 켜져 있습니다. <kbd>Ctrl + Shift + T</kbd>를 누르세요.</li><li><strong>메시지 일부가 안 보임:</strong> 지금 탭의 채널과 필터를 확인하세요.</li><li><strong>새 채팅이 안 나옴:</strong> 게임의 채팅 로그 설정과 로그 폴더를 확인하세요.</li></ul><p class="next">다음: <a href="../../guide/focused-chat/">집중 대화방</a></p></article><aside><h2>이 페이지에서</h2><ul><li><a href="#켜고-옮기기">켜고 옮기기</a></li><li><a href="#탭-고르고-만들기">탭 고르고 만들기</a></li><li><a href="#보고-싶지-않은-메시지-숨기기">보고 싶지 않은 메시지 숨기기</a></li><li><a href="#닉네임-활용하기">닉네임 활용하기</a></li><li><a href="#지난-채팅-찾기">지난 채팅 찾기</a></li><li><a href="#문제가-생겼을-때">문제가 생겼을 때</a></li></ul></aside></div><script src="../search-index.js"></script><script src="../../search.js"></script>
+</main>
+<footer class="bottom">
+  <p>TWeak은 넥슨과 관계없는 비공식 팬 제작 도구입니다. 테일즈위버의 저작권은 ㈜넥슨코리아에 있습니다.<br>
+  TWeak 사용에 따른 책임은 사용자 본인에게 있으며, 사용 중 발생한 어떠한 문제에 대해서도 제작자는 책임을 지지 않습니다. <a href="../../guide/quickstart/#사용하기-전에-꼭-읽어-주세요">자세히</a></p>
+  <p><a href="https://twliker.dev/">twliker.dev</a> <a href="../../privacy/">개인정보처리방침</a>
+  <a href="https://forms.gle/n5u4shgfF6unQR8N6">버그 제보와 건의</a> <a href="https://github.com/twliker/tweak">GitHub</a></p>
+</footer>
+</body>
+</html>

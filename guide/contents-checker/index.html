@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숙제 체크리스트 - TWeak 사용 가이드</title>
+<meta name="description" content="일일 숙제와 주간 숙제를 프로필별로 관리합니다. 완료 메시지가 채팅에 나오는 콘텐츠는 횟수가 저절로 올라갑니다.">
+<link rel="canonical" href="https://twliker.dev/tweak/guide/contents-checker/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="숙제 체크리스트 - TWeak 사용 가이드">
+<meta property="og:description" content="일일 숙제와 주간 숙제를 프로필별로 관리합니다. 완료 메시지가 채팅에 나오는 콘텐츠는 횟수가 저절로 올라갑니다.">
+<meta property="og:url" content="https://twliker.dev/tweak/guide/contents-checker/">
+<meta property="og:image" content="https://twliker.dev/tweak/img/icon.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#9edbf5">
+<link rel="icon" type="image/png" href="../../img/icon.png">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body class="doc">
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <a class="brand" href="../../"><img src="../../img/icon.png" alt="" width="36" height="36">TWeak</a>
+  <nav aria-label="주 메뉴">
+    <a href="../../guide/quickstart/" aria-current="page">사용 가이드</a>
+    <a href="../../move/">TW-Overlay에서 옮기기</a>
+    <a href="../../privacy/">개인정보처리방침</a>
+  </nav>
+</header>
+<main id="main">
+<p class="soon-note">TWeak은 출시를 준비하고 있습니다. Microsoft Store에 나오면 받을 수 있습니다.</p>
+<div class="guide"><details class="menu" open><summary>가이드 메뉴</summary><label class="find">가이드 검색<input type="search" id="find" autocomplete="off"></label><ul id="found" aria-live="polite" hidden></ul><nav aria-label="가이드"><h2>시작하기</h2><ul><li><a href="../../guide/quickstart/">빠른 시작</a></li><li><a href="../../guide/profiles/">프로필</a></li><li><a href="../../guide/shortcuts/">단축키</a></li><li><a href="../../guide/settings/">환경 설정</a></li></ul><h2>플레이 기록</h2><ul><li><a href="../../guide/contents-checker/" aria-current=page>숙제 체크리스트</a></li><li><a href="../../guide/diary/">모험 일지</a></li><li><a href="../../guide/experience-hud/">경험치 HUD</a></li><li><a href="../../guide/stopwatch/">시간 측정과 던전 기록</a></li><li><a href="../../guide/hud/">HUD와 메모</a></li></ul><h2>채팅과 거래</h2><ul><li><a href="../../guide/chat-overlay/">채팅 오버레이</a></li><li><a href="../../guide/focused-chat/">집중 대화방</a></li><li><a href="../../guide/shout-history/">외치기 히스토리</a></li><li><a href="../../guide/trade/">거래 게시판</a></li><li><a href="../../guide/gallery/">갤러리 모니터</a></li><li><a href="../../guide/scam-detector/">사칭과 사기 경고</a></li></ul><h2>알림</h2><ul><li><a href="../../guide/boss-settings/">필드보스 알림</a></li><li><a href="../../guide/intelligent-buff-timer/">버프 타이머</a></li><li><a href="../../guide/gimmick-alerts/">보스와 콘텐츠 도우미</a></li><li><a href="../../guide/word-alarm/">지정 단어 알림</a></li><li><a href="../../guide/custom-alert/">커스텀 알림</a></li><li><a href="../../guide/discord-alarm/">디스코드 알림</a></li></ul><h2>계산기</h2><ul><li><a href="../../guide/coefficient-calculator/">계수 및 명중</a></li><li><a href="../../guide/buffs/">버프 백과</a></li><li><a href="../../guide/evolution-calculator/">진화 재료 비용</a></li><li><a href="../../guide/hunting-exp-calculator/">사냥 경험치</a></li><li><a href="../../guide/equipment-simulator/">강화·인챈트 기댓값</a></li><li><a href="../../guide/relic-calculator/">렐릭 강화</a></li><li><a href="../../guide/thesis-core-calculator/">테시스 코어</a></li><li><a href="../../guide/magic-stone-calculator/">마정석</a></li><li><a href="../../guide/eta-calculator/">에타 재료</a></li><li><a href="../../guide/redistribution/">재분배</a></li><li><a href="../../guide/siena-aura/">시에나의 기운</a></li></ul><h2>정보와 도구</h2><ul><li><a href="../../guide/equipment-dic/">장비 사전</a></li><li><a href="../../guide/abbreviation/">약어 사전</a></li><li><a href="../../guide/eta-ranking/">에타 랭킹</a></li><li><a href="../../guide/hunting-path-simulator/">사냥터 동선</a></li><li><a href="../../guide/lumina/">루미나의 회랑</a></li><li><a href="../../guide/web-browser/">웹 브라우저</a></li><li><a href="../../guide/mini-games/">제복 색상과 미니게임</a></li></ul><h2>데이터</h2><ul><li><a href="../../guide/google-drive-sync/">Google Drive 동기화</a></li><li><a href="../../guide/backup/">백업과 과거 기록 복원</a></li></ul></nav></details><article class="prose"><h1 id="숙제-체크리스트">숙제 체크리스트</h1>
+<p>일일 숙제와 주간 숙제를 프로필별로 관리합니다. 완료 메시지가 채팅에 나오는 콘텐츠는 횟수가 저절로 올라갑니다.</p>
+<figure><img src="../../img/checklist.webp" alt="숙제 체크리스트" loading="lazy"><figcaption>숙제 체크리스트</figcaption></figure>
+<h2 id="자동으로-체크되는-숙제">자동으로 체크되는 숙제</h2>
+<p>이름 옆에 <strong>AUTO</strong>가 있으면 채팅 로그로 완료를 감지합니다. <strong>SEMI</strong>는 일부만 감지하므로 직접 확인하세요. 표시가 없으면 손으로 체크합니다.</p>
+<h2 id="손으로-체크하기">손으로 체크하기</h2>
+<ul><li>숙제를 왼쪽 클릭하면 횟수가 늘고, 오른쪽 클릭하면 줄어듭니다.</li><li>체크박스를 누르면 바로 완료하거나 완료를 해제합니다.</li><li>하지 않는 숙제는 관리에서 숨기면 진행률 계산에서 빠집니다.</li></ul>
+<h2 id="목록-바꾸기">목록 바꾸기</h2>
+<p>위쪽의 관리 버튼을 누르면 숙제를 추가하고, 이름과 횟수를 고치고, 순서를 옮기거나 숨길 수 있습니다. 검색 중에는 순서를 옮길 수 없습니다.</p>
+<h2 id="이번-주-시드-보기">이번 주 시드 보기</h2>
+<p>목록 위에 이번 주에 숙제로 얻은 시드 합계와 지역별 한도가 나옵니다. 시드를 주는 숙제에는 <strong>지금까지 얻은 시드 / 다 했을 때의 시드</strong>가 함께 보입니다.</p>
+<ul><li>체크한 횟수로 자동 계산합니다. 숨긴 숙제도 횟수가 있으면 더합니다.</li><li>일반 지역은 66억, 루비코나는 28억이 한도입니다. 이클립스, 어비스 같은 묶음에도 한도가 따로 있습니다. 합계 위에 마우스를 올리면 묶음별로 볼 수 있습니다.</li><li>아페티리아, 신조의 둥지, 오를리 방어전은 줄에 있는 난이도를 누르면 바뀝니다. 시드를 셈할 때만 쓰고 숙제는 바꾸지 않습니다.</li><li>추종하는 환희와 응시하는 슬픔은 모험 일지에 남은 이번 주 완료 날짜를 셉니다.</li></ul>
+<p>한 번에 받는 시드는 주간 값을 횟수로 나눈 추정값이라 실제와 다를 수 있습니다. 사냥이나 판매로 번 시드는 들어 있지 않습니다. 수치는 <a href="https://talesdb.xyz">TalesDB</a>가 정리한 자료를 참고했습니다.</p>
+<h2 id="언제-초기화되나요">언제 초기화되나요</h2>
+<p>일일 숙제는 매일, 주간 숙제는 정해진 요일과 시각에 0으로 돌아갑니다. 이미 남은 모험 일지 기록은 지워지지 않습니다.</p>
+<h2 id="남은-숙제-안내">남은 숙제 안내</h2>
+<p>환경 설정의 <strong>알림 › 종료 리마인더</strong>를 켜면 게임을 끌 때 프로필별로 남은 숙제를 보여 줍니다.</p>
+<h2 id="문제가-생겼을-때">문제가 생겼을 때</h2>
+<ul><li><strong>자동으로 체크되지 않음:</strong> 게임의 채팅 로그가 켜져 있는지, 지금 쓰는 프로필이 맞는지 확인하세요.</li><li><strong>다른 프로필의 숙제가 보임:</strong> <a href="../profiles/">프로필</a> 창에서 지금 플레이하는 프로필을 고르세요.</li><li><strong>잘못 완료됨:</strong> 체크를 해제하면 됩니다. 해제한 기록이 나중에 다시 완료로 바뀌지는 않습니다.</li></ul><p class="next">다음: <a href="../../guide/diary/">모험 일지</a></p></article><aside><h2>이 페이지에서</h2><ul><li><a href="#자동으로-체크되는-숙제">자동으로 체크되는 숙제</a></li><li><a href="#손으로-체크하기">손으로 체크하기</a></li><li><a href="#목록-바꾸기">목록 바꾸기</a></li><li><a href="#이번-주-시드-보기">이번 주 시드 보기</a></li><li><a href="#언제-초기화되나요">언제 초기화되나요</a></li><li><a href="#남은-숙제-안내">남은 숙제 안내</a></li><li><a href="#문제가-생겼을-때">문제가 생겼을 때</a></li></ul></aside></div><script src="../search-index.js"></script><script src="../../search.js"></script>
+</main>
+<footer class="bottom">
+  <p>TWeak은 넥슨과 관계없는 비공식 팬 제작 도구입니다. 테일즈위버의 저작권은 ㈜넥슨코리아에 있습니다.<br>
+  TWeak 사용에 따른 책임은 사용자 본인에게 있으며, 사용 중 발생한 어떠한 문제에 대해서도 제작자는 책임을 지지 않습니다. <a href="../../guide/quickstart/#사용하기-전에-꼭-읽어-주세요">자세히</a></p>
+  <p><a href="https://twliker.dev/">twliker.dev</a> <a href="../../privacy/">개인정보처리방침</a>
+  <a href="https://forms.gle/n5u4shgfF6unQR8N6">버그 제보와 건의</a> <a href="https://github.com/twliker/tweak">GitHub</a></p>
+</footer>
+</body>
+</html>

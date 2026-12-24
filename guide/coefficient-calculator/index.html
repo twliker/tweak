@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>계수 및 명중 - TWeak 사용 가이드</title>
+<meta name="description" content="능력치, 장비, 도핑을 넣으면 공격 계수와 명중을 계산합니다. 콘텐츠마다 얼마나 모자란지, 몬스터를 몇 번에 잡는지도 볼 수 있습니다.">
+<link rel="canonical" href="https://twliker.dev/tweak/guide/coefficient-calculator/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="계수 및 명중 - TWeak 사용 가이드">
+<meta property="og:description" content="능력치, 장비, 도핑을 넣으면 공격 계수와 명중을 계산합니다. 콘텐츠마다 얼마나 모자란지, 몬스터를 몇 번에 잡는지도 볼 수 있습니다.">
+<meta property="og:url" content="https://twliker.dev/tweak/guide/coefficient-calculator/">
+<meta property="og:image" content="https://twliker.dev/tweak/img/icon.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#9edbf5">
+<link rel="icon" type="image/png" href="../../img/icon.png">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body class="doc">
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <a class="brand" href="../../"><img src="../../img/icon.png" alt="" width="36" height="36">TWeak</a>
+  <nav aria-label="주 메뉴">
+    <a href="../../guide/quickstart/" aria-current="page">사용 가이드</a>
+    <a href="../../move/">TW-Overlay에서 옮기기</a>
+    <a href="../../privacy/">개인정보처리방침</a>
+  </nav>
+</header>
+<main id="main">
+<p class="soon-note">TWeak은 출시를 준비하고 있습니다. Microsoft Store에 나오면 받을 수 있습니다.</p>
+<div class="guide"><details class="menu" open><summary>가이드 메뉴</summary><label class="find">가이드 검색<input type="search" id="find" autocomplete="off"></label><ul id="found" aria-live="polite" hidden></ul><nav aria-label="가이드"><h2>시작하기</h2><ul><li><a href="../../guide/quickstart/">빠른 시작</a></li><li><a href="../../guide/profiles/">프로필</a></li><li><a href="../../guide/shortcuts/">단축키</a></li><li><a href="../../guide/settings/">환경 설정</a></li></ul><h2>플레이 기록</h2><ul><li><a href="../../guide/contents-checker/">숙제 체크리스트</a></li><li><a href="../../guide/diary/">모험 일지</a></li><li><a href="../../guide/experience-hud/">경험치 HUD</a></li><li><a href="../../guide/stopwatch/">시간 측정과 던전 기록</a></li><li><a href="../../guide/hud/">HUD와 메모</a></li></ul><h2>채팅과 거래</h2><ul><li><a href="../../guide/chat-overlay/">채팅 오버레이</a></li><li><a href="../../guide/focused-chat/">집중 대화방</a></li><li><a href="../../guide/shout-history/">외치기 히스토리</a></li><li><a href="../../guide/trade/">거래 게시판</a></li><li><a href="../../guide/gallery/">갤러리 모니터</a></li><li><a href="../../guide/scam-detector/">사칭과 사기 경고</a></li></ul><h2>알림</h2><ul><li><a href="../../guide/boss-settings/">필드보스 알림</a></li><li><a href="../../guide/intelligent-buff-timer/">버프 타이머</a></li><li><a href="../../guide/gimmick-alerts/">보스와 콘텐츠 도우미</a></li><li><a href="../../guide/word-alarm/">지정 단어 알림</a></li><li><a href="../../guide/custom-alert/">커스텀 알림</a></li><li><a href="../../guide/discord-alarm/">디스코드 알림</a></li></ul><h2>계산기</h2><ul><li><a href="../../guide/coefficient-calculator/" aria-current=page>계수 및 명중</a></li><li><a href="../../guide/buffs/">버프 백과</a></li><li><a href="../../guide/evolution-calculator/">진화 재료 비용</a></li><li><a href="../../guide/hunting-exp-calculator/">사냥 경험치</a></li><li><a href="../../guide/equipment-simulator/">강화·인챈트 기댓값</a></li><li><a href="../../guide/relic-calculator/">렐릭 강화</a></li><li><a href="../../guide/thesis-core-calculator/">테시스 코어</a></li><li><a href="../../guide/magic-stone-calculator/">마정석</a></li><li><a href="../../guide/eta-calculator/">에타 재료</a></li><li><a href="../../guide/redistribution/">재분배</a></li><li><a href="../../guide/siena-aura/">시에나의 기운</a></li></ul><h2>정보와 도구</h2><ul><li><a href="../../guide/equipment-dic/">장비 사전</a></li><li><a href="../../guide/abbreviation/">약어 사전</a></li><li><a href="../../guide/eta-ranking/">에타 랭킹</a></li><li><a href="../../guide/hunting-path-simulator/">사냥터 동선</a></li><li><a href="../../guide/lumina/">루미나의 회랑</a></li><li><a href="../../guide/web-browser/">웹 브라우저</a></li><li><a href="../../guide/mini-games/">제복 색상과 미니게임</a></li></ul><h2>데이터</h2><ul><li><a href="../../guide/google-drive-sync/">Google Drive 동기화</a></li><li><a href="../../guide/backup/">백업과 과거 기록 복원</a></li></ul></nav></details><article class="prose"><h1 id="계수-및-명중-계산기">계수 및 명중 계산기</h1>
+<p>능력치, 장비, 도핑을 넣으면 공격 계수와 명중을 계산합니다. 콘텐츠마다 얼마나 모자란지, 몬스터를 몇 번에 잡는지도 볼 수 있습니다.</p>
+<figure><img src="../../img/coefficient.webp" alt="계수 계산기" loading="lazy"><figcaption>계수 계산기</figcaption></figure>
+<h2 id="사용하기">사용하기</h2>
+<ol><li>위쪽에서 공격 계열을 고릅니다.</li><li>캐릭터 능력치를 입력합니다.</li><li>부위별로 장비를 고르고 강화 수치를 넣습니다.</li><li>도핑 프리셋을 고릅니다. 프리셋은 <a href="../buffs/">버프 백과</a>에서 만듭니다.</li><li>오른쪽에서 콘텐츠별 기준과 내 값을 비교합니다.</li></ol>
+<h2 id="연마제-시에나-소울링크-넣기">연마제, 시에나, 소울링크 넣기</h2>
+<p>줄 끝의 <strong>∨</strong>를 누르면 그 부위의 추가 칸이 아래에 열립니다. 넣은 값은 접어도 장비 이름 아래에 보입니다.</p>
+<div class="table"><table><thead><tr><th>칸</th><th>있는 곳</th><th>계산</th></tr></thead><tbody><tr><td>연마제, 광택제</td><td>장비 9부위, 효과</td><td>기본 주스탯의 3%를 올림해서 강화에 더함</td></tr><tr><td>시에나 주스탯, 부스탯</td><td>무기, 손목</td><td>강화에 더함</td></tr><tr><td>어빌 2 주스탯</td><td>무기</td><td>기본에 더함</td></tr><tr><td>어빌리티 주스탯</td><td>커프, 렐릭</td><td>기본에 더함</td></tr><tr><td>칭호</td><td>칭호</td><td>고르면 그 칭호의 능력치가 채워짐</td></tr><tr><td>계산에서 빼기</td><td>모든 줄</td><td>값은 남기고 합계에서만 뺌</td></tr></tbody></table></div>
+<p>소울링크로 오른 능력치는 <strong>소울링크</strong> 줄에 바로 적습니다. 표 위의 <strong>연마·광택</strong>을 누르면 모든 부위를 한 번에 켜거나 끕니다.</p>
+<p class="note">연마제나 시에나 수치를 이미 강화 칸에 더해 적었다면, 그만큼 빼고 옮기세요. 그대로 두면 두 번 더해집니다.</p>
+<h2 id="필요-명중-보기">필요 명중 보기</h2>
+<p>오른쪽 위에서 <strong>필요 명중</strong>을 누르면 콘텐츠마다 필요한 명중과 내 명중을 비교합니다.</p>
+<ul><li><strong>충분</strong>: 필요한 명중을 채웠습니다.</li><li><strong>N 더 있으면 충분</strong>: 최소 기준은 넘었고, 안정적으로 맞히려면 N이 더 필요합니다.</li><li><strong>N 부족</strong>: 최소 기준까지 N이 모자랍니다.</li></ul>
+<p><strong>부족한 것만</strong>을 켜면 모자란 콘텐츠만 남습니다. 참고용 수치라 게임과 다를 수 있습니다.</p>
+<h2 id="대미지-보기">대미지 보기</h2>
+<p>내 상태로 1타 대미지와 몇 번에 잡는지를 계산합니다.</p>
+<ol><li>왼쪽 위에서 <strong>대미지 설정</strong>을 누릅니다.</li><li>캐릭터와 스킬을 고르고 에타 레벨을 넣습니다. 스킬을 고르면 배율과 타수가 채워집니다.</li><li>버프, 코어 세트, 소울링크처럼 지금 받는 효과를 켭니다. 묶음마다 합계와 한도가 보입니다.</li><li>무기 강화, 시에나 공격력, 어빌리티는 <strong>장비·스탯</strong>에서 부위 줄 끝의 <strong>∨</strong>를 눌러 넣습니다.</li><li>오른쪽 위에서 <strong>대미지</strong>를 누르고 몬스터를 고릅니다.</li></ol>
+<div class="table"><table><thead><tr><th>결과</th><th>뜻</th></tr></thead><tbody><tr><td>잡는 횟수</td><td>스킬을 몇 번 써야 잡는지. 최소 대미지로 계산</td></tr><tr><td>1타 대미지</td><td>한 타의 최소와 최대</td></tr><tr><td>총 대미지</td><td>스킬 한 번의 모든 타수에 무기 추가 대미지와 추가 대미지를 더한 값</td></tr><tr><td>최종 계수</td><td>고른 몬스터에 맞는 코어까지 더한 계수</td></tr></tbody></table></div>
+<ul><li>대미지 도핑은 위쪽에서 고른 도핑 프리셋을 그대로 씁니다.</li><li>목록에 없는 몬스터는 <strong>직접 적기</strong>를 골라 방어와 HP를 넣습니다.</li><li><strong>계산 과정 보기</strong>를 누르면 단계마다의 값이 나옵니다.</li></ul>
+<p class="note">몬스터의 방어와 피해 감소는 공식 값이 아니라 실제 대미지 기록에서 구한 값입니다. 찌르기와 베기는 확인한 기록이 적어 실제와 더 다를 수 있습니다.</p>
+<p>위쪽의 프리셋으로 장비 세팅을 여러 개 저장할 수 있습니다. <a href="../equipment-dic/">장비 사전</a>에서 <strong>계수 계산기 입력</strong>을 누르면 고른 장비가 바로 들어옵니다.</p>
+<p class="note">콘텐츠별 기준은 비교를 돕는 참고값입니다. 실제 전투의 모든 조건을 반영하지는 않습니다.</p><p class="next">다음: <a href="../../guide/buffs/">버프 백과</a></p></article><aside><h2>이 페이지에서</h2><ul><li><a href="#사용하기">사용하기</a></li><li><a href="#연마제-시에나-소울링크-넣기">연마제, 시에나, 소울링크 넣기</a></li><li><a href="#필요-명중-보기">필요 명중 보기</a></li><li><a href="#대미지-보기">대미지 보기</a></li></ul></aside></div><script src="../search-index.js"></script><script src="../../search.js"></script>
+</main>
+<footer class="bottom">
+  <p>TWeak은 넥슨과 관계없는 비공식 팬 제작 도구입니다. 테일즈위버의 저작권은 ㈜넥슨코리아에 있습니다.<br>
+  TWeak 사용에 따른 책임은 사용자 본인에게 있으며, 사용 중 발생한 어떠한 문제에 대해서도 제작자는 책임을 지지 않습니다. <a href="../../guide/quickstart/#사용하기-전에-꼭-읽어-주세요">자세히</a></p>
+  <p><a href="https://twliker.dev/">twliker.dev</a> <a href="../../privacy/">개인정보처리방침</a>
+  <a href="https://forms.gle/n5u4shgfF6unQR8N6">버그 제보와 건의</a> <a href="https://github.com/twliker/tweak">GitHub</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>경험치 HUD - TWeak 사용 가이드</title>
+<meta name="description" content="사냥하는 동안 얻은 경험치와 잡은 몬스터 수를 게임 위에 보여 줍니다. 자세한 창에서는 분당 평균, 최근 30분 그래프, 경험의 정수 예상 개수를 봅니다.">
+<link rel="canonical" href="https://twliker.dev/tweak/guide/experience-hud/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="경험치 HUD - TWeak 사용 가이드">
+<meta property="og:description" content="사냥하는 동안 얻은 경험치와 잡은 몬스터 수를 게임 위에 보여 줍니다. 자세한 창에서는 분당 평균, 최근 30분 그래프, 경험의 정수 예상 개수를 봅니다.">
+<meta property="og:url" content="https://twliker.dev/tweak/guide/experience-hud/">
+<meta property="og:image" content="https://twliker.dev/tweak/img/icon.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#9edbf5">
+<link rel="icon" type="image/png" href="../../img/icon.png">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body class="doc">
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <a class="brand" href="../../"><img src="../../img/icon.png" alt="" width="36" height="36">TWeak</a>
+  <nav aria-label="주 메뉴">
+    <a href="../../guide/quickstart/" aria-current="page">사용 가이드</a>
+    <a href="../../move/">TW-Overlay에서 옮기기</a>
+    <a href="../../privacy/">개인정보처리방침</a>
+  </nav>
+</header>
+<main id="main">
+<p class="soon-note">TWeak은 출시를 준비하고 있습니다. Microsoft Store에 나오면 받을 수 있습니다.</p>
+<div class="guide"><details class="menu" open><summary>가이드 메뉴</summary><label class="find">가이드 검색<input type="search" id="find" autocomplete="off"></label><ul id="found" aria-live="polite" hidden></ul><nav aria-label="가이드"><h2>시작하기</h2><ul><li><a href="../../guide/quickstart/">빠른 시작</a></li><li><a href="../../guide/profiles/">프로필</a></li><li><a href="../../guide/shortcuts/">단축키</a></li><li><a href="../../guide/settings/">환경 설정</a></li></ul><h2>플레이 기록</h2><ul><li><a href="../../guide/contents-checker/">숙제 체크리스트</a></li><li><a href="../../guide/diary/">모험 일지</a></li><li><a href="../../guide/experience-hud/" aria-current=page>경험치 HUD</a></li><li><a href="../../guide/stopwatch/">시간 측정과 던전 기록</a></li><li><a href="../../guide/hud/">HUD와 메모</a></li></ul><h2>채팅과 거래</h2><ul><li><a href="../../guide/chat-overlay/">채팅 오버레이</a></li><li><a href="../../guide/focused-chat/">집중 대화방</a></li><li><a href="../../guide/shout-history/">외치기 히스토리</a></li><li><a href="../../guide/trade/">거래 게시판</a></li><li><a href="../../guide/gallery/">갤러리 모니터</a></li><li><a href="../../guide/scam-detector/">사칭과 사기 경고</a></li></ul><h2>알림</h2><ul><li><a href="../../guide/boss-settings/">필드보스 알림</a></li><li><a href="../../guide/intelligent-buff-timer/">버프 타이머</a></li><li><a href="../../guide/gimmick-alerts/">보스와 콘텐츠 도우미</a></li><li><a href="../../guide/word-alarm/">지정 단어 알림</a></li><li><a href="../../guide/custom-alert/">커스텀 알림</a></li><li><a href="../../guide/discord-alarm/">디스코드 알림</a></li></ul><h2>계산기</h2><ul><li><a href="../../guide/coefficient-calculator/">계수 및 명중</a></li><li><a href="../../guide/buffs/">버프 백과</a></li><li><a href="../../guide/evolution-calculator/">진화 재료 비용</a></li><li><a href="../../guide/hunting-exp-calculator/">사냥 경험치</a></li><li><a href="../../guide/equipment-simulator/">강화·인챈트 기댓값</a></li><li><a href="../../guide/relic-calculator/">렐릭 강화</a></li><li><a href="../../guide/thesis-core-calculator/">테시스 코어</a></li><li><a href="../../guide/magic-stone-calculator/">마정석</a></li><li><a href="../../guide/eta-calculator/">에타 재료</a></li><li><a href="../../guide/redistribution/">재분배</a></li><li><a href="../../guide/siena-aura/">시에나의 기운</a></li></ul><h2>정보와 도구</h2><ul><li><a href="../../guide/equipment-dic/">장비 사전</a></li><li><a href="../../guide/abbreviation/">약어 사전</a></li><li><a href="../../guide/eta-ranking/">에타 랭킹</a></li><li><a href="../../guide/hunting-path-simulator/">사냥터 동선</a></li><li><a href="../../guide/lumina/">루미나의 회랑</a></li><li><a href="../../guide/web-browser/">웹 브라우저</a></li><li><a href="../../guide/mini-games/">제복 색상과 미니게임</a></li></ul><h2>데이터</h2><ul><li><a href="../../guide/google-drive-sync/">Google Drive 동기화</a></li><li><a href="../../guide/backup/">백업과 과거 기록 복원</a></li></ul></nav></details><article class="prose"><h1 id="경험치-hud">경험치 HUD</h1>
+<p>사냥하는 동안 얻은 경험치와 잡은 몬스터 수를 게임 위에 보여 줍니다. 자세한 창에서는 분당 평균, 최근 30분 그래프, 경험의 정수 예상 개수를 봅니다.</p>
+<figure><img src="../../img/hud-xp.webp" alt="게임 위에 뜨는 경험치 HUD" loading="lazy"><figcaption>게임 위에 뜨는 경험치 HUD</figcaption></figure>
+<h2 id="측정하기">측정하기</h2>
+<ol><li><kbd>Ctrl + Shift + Z</kbd>를 누르면 측정이 시작되고 HUD가 나타납니다.</li><li>사냥을 마치면 같은 키를 다시 누릅니다. 측정이 멈추고 HUD도 숨습니다.</li><li>새로 재고 싶으면 <kbd>Ctrl + Shift + X</kbd>로 초기화합니다.</li></ol>
+<p>실행기의 <strong>경험치 HUD</strong> 창에서도 시작하고 멈출 수 있습니다. 창에서 멈추면 HUD는 그대로 보입니다. 게임을 켤 때 자동으로 시작하려면 <strong>측정·알림 설정</strong>에서 자동 시작을 켜세요.</p>
+<h2 id="쉬는-시간-빼기">쉬는 시간 빼기</h2>
+<p><strong>휴식 자동 감지</strong>를 켜면 경험치가 60초 동안 들어오지 않을 때 측정을 멈추고, 다시 사냥하면 이어서 셉니다. 기다린 시간도 빼므로 분당 평균이 떨어지지 않습니다. 시간은 30초에서 5분까지 고를 수 있습니다.</p>
+<h2 id="경험치가-줄었을-때-알림">경험치가 줄었을 때 알림</h2>
+<p>한 마리에 얻는 경험치가 평소보다 20% 이상, 3번 연속 줄면 알려 줍니다. 버프나 도핑이 끝난 것을 알아채는 데 좋습니다. 사냥터를 옮겼다면 <strong>기준 다시 측정</strong>을 누르세요.</p>
+<h2 id="경험의-정수-알림">경험의 정수 알림</h2>
+<p>경험의 정수를 바꾸지 않은 채 경험치가 쌓이면 알려 줍니다. 자동 교환과 겹치지 않게 110억에서 처음 알리고, 그 뒤로 100억마다 알립니다.</p>
+<h2 id="문제가-생겼을-때">문제가 생겼을 때</h2>
+<ul><li><strong>값이 오르지 않음:</strong> 측정 중인지 먼저 확인하세요. HUD가 보이는 것과 측정 중인 것은 다릅니다.</li><li><strong>총 경험치와 사냥 평균이 맞지 않음:</strong> 콘텐츠 보상은 총 경험치에만 넣고 사냥 평균에서는 뺍니다. 룬과 클럽 경험치는 세지 않습니다.</li></ul><p class="next">다음: <a href="../../guide/stopwatch/">시간 측정과 던전 기록</a></p></article><aside><h2>이 페이지에서</h2><ul><li><a href="#측정하기">측정하기</a></li><li><a href="#쉬는-시간-빼기">쉬는 시간 빼기</a></li><li><a href="#경험치가-줄었을-때-알림">경험치가 줄었을 때 알림</a></li><li><a href="#경험의-정수-알림">경험의 정수 알림</a></li><li><a href="#문제가-생겼을-때">문제가 생겼을 때</a></li></ul></aside></div><script src="../search-index.js"></script><script src="../../search.js"></script>
+</main>
+<footer class="bottom">
+  <p>TWeak은 넥슨과 관계없는 비공식 팬 제작 도구입니다. 테일즈위버의 저작권은 ㈜넥슨코리아에 있습니다.<br>
+  TWeak 사용에 따른 책임은 사용자 본인에게 있으며, 사용 중 발생한 어떠한 문제에 대해서도 제작자는 책임을 지지 않습니다. <a href="../../guide/quickstart/#사용하기-전에-꼭-읽어-주세요">자세히</a></p>
+  <p><a href="https://twliker.dev/">twliker.dev</a> <a href="../../privacy/">개인정보처리방침</a>
+  <a href="https://forms.gle/n5u4shgfF6unQR8N6">버그 제보와 건의</a> <a href="https://github.com/twliker/tweak">GitHub</a></p>
+</footer>
+</body>
+</html>

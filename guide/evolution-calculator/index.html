@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>진화 재료 비용 - TWeak 사용 가이드</title>
+<meta name="description" content="장비를 목표 단계까지 진화하는 데 필요한 재료와 시드를 합산합니다.">
+<link rel="canonical" href="https://twliker.dev/tweak/guide/evolution-calculator/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="진화 재료 비용 - TWeak 사용 가이드">
+<meta property="og:description" content="장비를 목표 단계까지 진화하는 데 필요한 재료와 시드를 합산합니다.">
+<meta property="og:url" content="https://twliker.dev/tweak/guide/evolution-calculator/">
+<meta property="og:image" content="https://twliker.dev/tweak/img/icon.png">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#9edbf5">
+<link rel="icon" type="image/png" href="../../img/icon.png">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body class="doc">
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <a class="brand" href="../../"><img src="../../img/icon.png" alt="" width="36" height="36">TWeak</a>
+  <nav aria-label="주 메뉴">
+    <a href="../../guide/quickstart/" aria-current="page">사용 가이드</a>
+    <a href="../../move/">TW-Overlay에서 옮기기</a>
+    <a href="../../privacy/">개인정보처리방침</a>
+  </nav>
+</header>
+<main id="main">
+<p class="soon-note">TWeak은 출시를 준비하고 있습니다. Microsoft Store에 나오면 받을 수 있습니다.</p>
+<div class="guide"><details class="menu" open><summary>가이드 메뉴</summary><label class="find">가이드 검색<input type="search" id="find" autocomplete="off"></label><ul id="found" aria-live="polite" hidden></ul><nav aria-label="가이드"><h2>시작하기</h2><ul><li><a href="../../guide/quickstart/">빠른 시작</a></li><li><a href="../../guide/profiles/">프로필</a></li><li><a href="../../guide/shortcuts/">단축키</a></li><li><a href="../../guide/settings/">환경 설정</a></li></ul><h2>플레이 기록</h2><ul><li><a href="../../guide/contents-checker/">숙제 체크리스트</a></li><li><a href="../../guide/diary/">모험 일지</a></li><li><a href="../../guide/experience-hud/">경험치 HUD</a></li><li><a href="../../guide/stopwatch/">시간 측정과 던전 기록</a></li><li><a href="../../guide/hud/">HUD와 메모</a></li></ul><h2>채팅과 거래</h2><ul><li><a href="../../guide/chat-overlay/">채팅 오버레이</a></li><li><a href="../../guide/focused-chat/">집중 대화방</a></li><li><a href="../../guide/shout-history/">외치기 히스토리</a></li><li><a href="../../guide/trade/">거래 게시판</a></li><li><a href="../../guide/gallery/">갤러리 모니터</a></li><li><a href="../../guide/scam-detector/">사칭과 사기 경고</a></li></ul><h2>알림</h2><ul><li><a href="../../guide/boss-settings/">필드보스 알림</a></li><li><a href="../../guide/intelligent-buff-timer/">버프 타이머</a></li><li><a href="../../guide/gimmick-alerts/">보스와 콘텐츠 도우미</a></li><li><a href="../../guide/word-alarm/">지정 단어 알림</a></li><li><a href="../../guide/custom-alert/">커스텀 알림</a></li><li><a href="../../guide/discord-alarm/">디스코드 알림</a></li></ul><h2>계산기</h2><ul><li><a href="../../guide/coefficient-calculator/">계수 및 명중</a></li><li><a href="../../guide/buffs/">버프 백과</a></li><li><a href="../../guide/evolution-calculator/" aria-current=page>진화 재료 비용</a></li><li><a href="../../guide/hunting-exp-calculator/">사냥 경험치</a></li><li><a href="../../guide/equipment-simulator/">강화·인챈트 기댓값</a></li><li><a href="../../guide/relic-calculator/">렐릭 강화</a></li><li><a href="../../guide/thesis-core-calculator/">테시스 코어</a></li><li><a href="../../guide/magic-stone-calculator/">마정석</a></li><li><a href="../../guide/eta-calculator/">에타 재료</a></li><li><a href="../../guide/redistribution/">재분배</a></li><li><a href="../../guide/siena-aura/">시에나의 기운</a></li></ul><h2>정보와 도구</h2><ul><li><a href="../../guide/equipment-dic/">장비 사전</a></li><li><a href="../../guide/abbreviation/">약어 사전</a></li><li><a href="../../guide/eta-ranking/">에타 랭킹</a></li><li><a href="../../guide/hunting-path-simulator/">사냥터 동선</a></li><li><a href="../../guide/lumina/">루미나의 회랑</a></li><li><a href="../../guide/web-browser/">웹 브라우저</a></li><li><a href="../../guide/mini-games/">제복 색상과 미니게임</a></li></ul><h2>데이터</h2><ul><li><a href="../../guide/google-drive-sync/">Google Drive 동기화</a></li><li><a href="../../guide/backup/">백업과 과거 기록 복원</a></li></ul></nav></details><article class="prose"><h1 id="진화-재료-비용-계산기">진화 재료 비용 계산기</h1>
+<p>장비를 목표 단계까지 진화하는 데 필요한 재료와 시드를 합산합니다.</p>
+<figure><img src="../../img/evolution.webp" alt="진화 재료 비용 계산기" loading="lazy"><figcaption>진화 재료 비용 계산기</figcaption></figure>
+<h2 id="사용하기">사용하기</h2>
+<ol><li>무기나 방어구 부위를 고릅니다.</li><li>시작 단계와 목표 단계를 고릅니다. 중간 단계의 재료도 모두 더합니다.</li><li>재료마다 지금 시세를 입력합니다. 시세를 자동으로 가져오지는 않습니다.</li><li>인챈트, 매직리폼, 강화 같은 추가 비용을 넣습니다.</li><li>제목을 적고 <strong>계산 이력 저장</strong>을 누르면 나중에 다시 불러올 수 있습니다.</li></ol>
+<h2 id="이클립스로-진화할-때">이클립스로 진화할 때</h2>
+<p>어비스 장비를 직접 진화할지, 완성품을 살지, 가짜 달여왕 군단의 무구를 살지 고릅니다. 인장도 직접 제작과 대리 제작 중에서 고를 수 있습니다.</p>
+<h2 id="문제가-생겼을-때">문제가 생겼을 때</h2>
+<ul><li><strong>비용이 너무 적음:</strong> 단가를 비워 둔 재료가 있는지 확인하세요.</li></ul><p class="next">다음: <a href="../../guide/hunting-exp-calculator/">사냥 경험치</a></p></article><aside><h2>이 페이지에서</h2><ul><li><a href="#사용하기">사용하기</a></li><li><a href="#이클립스로-진화할-때">이클립스로 진화할 때</a></li><li><a href="#문제가-생겼을-때">문제가 생겼을 때</a></li></ul></aside></div><script src="../search-index.js"></script><script src="../../search.js"></script>
+</main>
+<footer class="bottom">
+  <p>TWeak은 넥슨과 관계없는 비공식 팬 제작 도구입니다. 테일즈위버의 저작권은 ㈜넥슨코리아에 있습니다.<br>
+  TWeak 사용에 따른 책임은 사용자 본인에게 있으며, 사용 중 발생한 어떠한 문제에 대해서도 제작자는 책임을 지지 않습니다. <a href="../../guide/quickstart/#사용하기-전에-꼭-읽어-주세요">자세히</a></p>
+  <p><a href="https://twliker.dev/">twliker.dev</a> <a href="../../privacy/">개인정보처리방침</a>
+  <a href="https://forms.gle/n5u4shgfF6unQR8N6">버그 제보와 건의</a> <a href="https://github.com/twliker/tweak">GitHub</a></p>
+</footer>
+</body>
+</html>
