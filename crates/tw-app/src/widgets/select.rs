@@ -46,6 +46,7 @@ pub struct Select {
     fill: Option<u32>,
     skin: Option<Skin>,
     focus: Option<FocusHandle>,
+    tip: Option<SharedString>,
 }
 
 /// 창마다 다른 닫힌 칸 모양 (기본 모양 위에 덧칠한다). 두 번째 값은 펼쳤는지.
@@ -74,7 +75,14 @@ impl Select {
             fill: None,
             skin: None,
             focus: None,
+            tip: None,
         }
+    }
+
+    /// 접혀 있을 때만 보이는 풍선 글 (펼친 목록을 가리지 않게).
+    pub fn tip(mut self, text: impl Into<SharedString>) -> Self {
+        self.tip = Some(text.into());
+        self
     }
 
     /// 창이 초점을 직접 옮길 수 있게 바깥 초점 핸들을 쓴다 (Tab 자리가 되도록 `tab_stop(true)`로 만든다).
@@ -412,6 +420,7 @@ impl RenderOnce for Select {
             })
             .text_color(rgb(self.text))
             .when_some(self.skin, |d, skin| skin(d, open))
+            .when_some(self.tip.filter(|_| !open), super::tip)
             .when(self.disabled, |d| d.opacity(0.4))
             .when(!self.disabled, |d| {
                 d.cursor_pointer()

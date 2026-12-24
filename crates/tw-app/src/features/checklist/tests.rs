@@ -930,26 +930,26 @@ fn seed_is_summed_on_top_and_shown_per_homework(cx: &mut TestAppContext) {
     })
     .unwrap();
     assert!(tools.0.borrow().is_empty());
-    // 회랑 효과 레벨만큼 일반 지역 한도가 늘고, 10 다음은 0이다
-    let mut caps = Vec::new();
-    for _ in 0..11 {
+    // 목록에서 고른 회랑 효과 레벨만큼 일반 지역 한도가 늘고, 0이면 저장 값을 지운다
+    for (level, cap, saved) in [
+        (10, 660, Some(r#"{"corridor":"10"}"#)),
+        (3, 618, Some(r#"{"corridor":"3"}"#)),
+        (0, 600, None),
+    ] {
         cx.update_window(handle.into(), |_, window, cx| {
             window.render_frame(cx);
-            window.click("seed-corridor", cx);
+            crate::widgets::testing::click(window, format!("seed-corridor-{level}"), cx);
         })
         .unwrap();
-        caps.push(view.read_with(cx, |v, _| v.seed.sums[0].cap / 10_000_000));
+        assert_eq!(
+            view.read_with(cx, |v, _| v.seed.sums[0].cap / 10_000_000),
+            cap
+        );
+        assert_eq!(
+            tools.0.borrow().get(super::seed::KEY).map(String::as_str),
+            saved
+        );
     }
-    assert_eq!(
-        caps,
-        [606, 612, 618, 624, 630, 636, 642, 648, 654, 660, 600]
-    );
-    assert!(tools.0.borrow().is_empty());
-    view.update(cx, |v, cx| v.step_corridor(false, cx));
-    assert_eq!(
-        tools.0.borrow().get(super::seed::KEY).map(String::as_str),
-        Some(r#"{"corridor":"10"}"#)
-    );
 }
 
 #[derive(Default)]

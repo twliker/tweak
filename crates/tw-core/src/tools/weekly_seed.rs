@@ -289,6 +289,17 @@ pub fn seed_text(n: u64) -> String {
     }
 }
 
+/// 좁은 칸에 쓰는 짧은 금액: `62.4억`, `12.34억`(소수 둘째 자리 아래는 버림). 1억보다 적으면 [`seed_text`]와 같다.
+pub fn seed_short(n: u64) -> String {
+    let (eok, part) = (n / 100_000_000, n % 100_000_000 / 1_000_000);
+    match (eok, part) {
+        (0, _) => seed_text(n),
+        (e, 0) => format!("{e}억"),
+        (e, p) if p % 10 == 0 => format!("{e}.{}억", p / 10),
+        (e, p) => format!("{e}.{p:02}억"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -400,5 +411,10 @@ mod tests {
         assert_eq!(seed_text(6 * EOK), "6억");
         assert_eq!(seed_text(3000 * MAN), "3,000만");
         assert_eq!(seed_text(0), "0");
+        assert_eq!(seed_short(62 * EOK + 4000 * MAN), "62.4억");
+        assert_eq!(seed_short(12 * EOK + 3450 * MAN), "12.34억");
+        assert_eq!(seed_short(EOK + 500 * MAN), "1.05억");
+        assert_eq!(seed_short(66 * EOK), "66억");
+        assert_eq!(seed_short(3000 * MAN), "3,000만");
     }
 }

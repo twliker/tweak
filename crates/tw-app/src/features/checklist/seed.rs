@@ -6,20 +6,20 @@
 //!   일일 숙제의 오늘 완료가 아직 일지에 없으면 하루로 센다. 숨긴 숙제도 센다.
 //! - 난이도에 따라 값이 다른 숙제는 줄의 난이도를 눌러 바꾼다. 고른 난이도는 프로필 도구 저장소의
 //!   `tw-weekly-seed-v1`에 둔다. 처음 값이면 지운다.
-//! - 일반 지역 옆의 `회랑 N`을 누르면 루미나의 회랑 효과 레벨이 하나 오르고(10 다음은 0), 오른쪽 클릭하면 내린다.
+//! - 일반 지역 옆의 `회랑 N`을 누르면 목록이 펼쳐지고, 루미나의 회랑 효과 레벨(0~10)을 고른다.
 
 use std::collections::HashMap;
 
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use tw_core::tools::weekly_seed::{self, Choices, ItemSum, ZoneSum, seed_text};
+use tw_core::tools::weekly_seed::{self, Choices, ItemSum, ZoneSum, seed_short, seed_text};
 
 use super::ChecklistView;
 use super::model::ItemView;
 use crate::features::pictures;
 use crate::profile_tools;
 use crate::theme::{alpha, tw};
-use crate::widgets::{KeyClick as _, TipExt as _};
+use crate::widgets::{KeyClick as _, Select, TipExt as _};
 
 pub const KEY: &str = "tw-weekly-seed-v1";
 
@@ -92,12 +92,9 @@ impl ChecklistView {
         self.save_choices(choices, "난이도를", cx);
     }
 
-    /// 회랑 효과 레벨을 하나 올리거나 내린다. 끝에서는 반대쪽 끝으로 간다.
-    pub fn step_corridor(&mut self, up: bool, cx: &mut Context<Self>) {
-        let all = weekly_seed::CORRIDOR_MAX + 1;
-        let step = if up { 1 } else { all - 1 };
+    /// 루미나의 회랑 효과 레벨을 정한다.
+    fn set_corridor(&mut self, level: u64, cx: &mut Context<Self>) {
         let mut choices = self.seed.choices.clone();
-        let level = (weekly_seed::corridor(&choices) + step) % all;
         weekly_seed::set_corridor(&mut choices, level);
         self.save_choices(choices, "회랑 효과 레벨을", cx);
     }
@@ -143,33 +140,26 @@ fn breakdown(sums: &[ZoneSum]) -> String {
     lines.join("\n")
 }
 
-/// 루미나의 회랑 효과 레벨
-fn corridor_chip(view: &ChecklistView, cx: &mut Context<ChecklistView>) -> impl IntoElement {
-    let level = weekly_seed::corridor(&view.seed.choices);
-    div()
-        .id("seed-corridor")
-        .flex_none()
-        .px(px(5.))
-        .rounded(px(4.))
-        .bg(alpha(tw::WHITE, 0.08))
-        .hover(|s| s.bg(alpha(tw::WHITE, 0.16)))
-        .cursor_pointer()
-        .text_color(rgb(tw::SLATE_300))
-        .tip("루미나의 회랑 효과 '주간 SEED 상한 증가'의 레벨입니다. 1레벨마다 한도가 1% 늘어 10레벨이면 66억입니다.\n누르면 1 올리고, 오른쪽 클릭하면 1 내립니다.")
-        .child(format!("회랑 {level}"))
-        .key_click()
-        .on_click(cx.listener(|this, _, _, cx| {
-            cx.stop_propagation();
-            this.step_corridor(true, cx)
-        }))
-        .on_mouse_down(
-            MouseButton::Right,
-            cx.listener(|this, _, _, cx| {
-                cx.stop_propagation();
-                this.step_corridor(false, cx)
-            }),
-        )
-        .test_support()
+/// 루미나의 회랑 효과 레벨 고르기
+fn corridor_select(view: &ChecklistView, cx: &mut Context<ChecklistView>) -> impl IntoElement {
+    let now = weekly_seed::corridor(&view.seed.choices);
+    let mut select = Select::new("seed-corridor")
+        .compact()
+        .color(tw::AMBER_400)
+        .width(70.)
+        .height(20.)
+        .tip(
+            "루미나의 회랑 효과 '주간 SEED 상한 증가'의 레벨입니다.\n1레벨마다 한도가 1% 늘어 10레벨이면 66억입니다.",
+        );
+    for level in 0..=weekly_seed::CORRIDOR_MAX {
+        select = select.option(
+            SharedString::from(format!("seed-corridor-{level}")),
+            format!("회랑 {level}"),
+            level == now,
+            cx.listener(move |this, _, _, cx| this.set_corridor(level, cx)),
+        );
+    }
+    select
 }
 
 /// 목록 위의 전체 시드
@@ -206,6 +196,7 @@ pub(super) fn total(
                 .child(
                     div()
                         .flex()
+                        .items_center()
                         .justify_between()
                         .gap(px(6.))
                         .whitespace_nowrap()
@@ -214,16 +205,18 @@ pub(super) fn total(
                             div()
                                 .flex()
                                 .flex_none()
+                                .items_center()
                                 .gap(px(5.))
                                 .child(z.zone.name.clone())
-                                .when(z.zone.corridor, |d| d.child(corridor_chip(view, cx))),
+                                .when(z.zone.corridor, |d| d.child(corridor_select(view, cx))),
                         )
                         .child(
                             div()
                                 .id(SharedString::from(format!("seed-zone-{}", z.zone.name)))
                                 .truncate()
                                 .text_color(rgb(color))
-                                .child(format!("{} / {}", seed_text(z.seed), seed_text(z.cap)))
+                                .tip(breakdown(sums))
+                                .child(format!("{} / {}", seed_short(z.seed), seed_short(z.cap)))
                                 .test_support(),
                         ),
                 )
@@ -243,9 +236,10 @@ pub(super) fn total(
             .border_color(alpha(tw::WHITE, 0.1))
             .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
-            .tip(breakdown(sums))
             .child(
                 div()
+                    .id("seed-head")
+                    .tip(breakdown(sums))
                     .flex()
                     .items_center()
                     .gap(px(6.))
