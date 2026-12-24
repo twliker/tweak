@@ -130,7 +130,8 @@ fn is_open(cx: &mut TestAppContext, id: crate::feature::FeatureId) -> bool {
 #[test]
 fn bundled_notice_is_valid() {
     let n = parse_notice(NOTICE_MD).unwrap();
-    assert_eq!(n.version, "1.0.0");
+    // 공지를 앱 버전과 함께 올린다
+    assert_eq!(n.version, env!("CARGO_PKG_VERSION"));
     assert!(!n.summary.is_empty());
     let cards = notice_sections(&n.body);
     assert!(!cards.is_empty());
@@ -392,12 +393,18 @@ fn notice_escape_and_close_also_mark_read(cx: &mut TestAppContext) {
     let s = setup(cx);
     let (h, _) = open::<NoticeView>(cx, NOTICE_ID);
     escape(cx, h);
-    assert_eq!(s.state.version.borrow().as_deref(), Some("1.0.0"));
+    assert_eq!(
+        s.state.version.borrow().as_deref(),
+        Some(env!("CARGO_PKG_VERSION"))
+    );
     *s.state.version.borrow_mut() = None;
     let (h, _) = open::<NoticeView>(cx, NOTICE_ID);
     click(cx, h, "close");
     cx.run_until_parked();
-    assert_eq!(s.state.version.borrow().as_deref(), Some("1.0.0"));
+    assert_eq!(
+        s.state.version.borrow().as_deref(),
+        Some(env!("CARGO_PKG_VERSION"))
+    );
 }
 
 #[gpui_kit::test]
@@ -467,7 +474,7 @@ fn startup_picks_guide_then_unread_notice(cx: &mut TestAppContext) {
     assert_eq!(target(cx, true), None);
     *s.state.seen.borrow_mut() = true;
     assert_eq!(target(cx, false), Some(NOTICE_ID));
-    *s.state.version.borrow_mut() = Some("1.0.0".into());
+    *s.state.version.borrow_mut() = Some(env!("CARGO_PKG_VERSION").into());
     assert_eq!(target(cx, false), None);
     // 공지 버전이 바뀌면 다시 한 번
     texts(cx, NOTICE);

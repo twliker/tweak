@@ -1,6 +1,6 @@
 """Store 패키지(.msix)가 제출할 수 있는 상태인지 본다 (기존 `verify-appx-package.ts`).
 
-쓰는 법: python -X utf8 tools/store/verify.py dist/TWeak-1.0.0.msix 1.0.0
+쓰는 법: python -X utf8 tools/store/verify.py dist/TWeak-<버전>.msix <버전>
 """
 
 import hashlib

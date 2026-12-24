@@ -36,6 +36,7 @@ TWeak 준비와 상관없이 언제든 할 수 있다. 확인할 것은 tw-overl
 Store는 0으로 시작하는 버전과 이미 올린 버전을 받지 않는다. 그래서 비공개 시험판이 1.0.0, 업데이트 시험이 1.0.1이고, 공개판은 그다음 버전이다(시험에서 고칠 것이 없으면 1.0.1을 그대로 공개한다).
 
 - [x] 비공개 시험판: `Cargo.toml` `version = "1.0.0"` (그 뒤 `cargo check`로 `Cargo.lock`도 맞춘다)
+- [x] 업데이트 시험판: 1.0.1 (2026-12-25에 버전·공지·릴리즈 글을 맞췄다)
 - [ ] 공개판: `Cargo.toml` 버전, `assets/docs/notice.md`의 `version`·제목·`date`, `release-note/v<버전>.md`를 같은 버전으로 맞춘다
 - [ ] 릴리즈 글 내용 확인. 앱의 업데이트 안내에도 이 글이 보인다
 - [ ] `site/build.py` `PRIVACY_DATE`, `python -X utf8 site/build.py`
