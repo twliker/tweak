@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value};
 use tw_core::field_hud_display::{digsite_visible, supply_colors};
+use tw_core::motion::{alert_show, fraction};
 use tw_core::trackers::abandoned::{AbandonedEffect, AbandonedState};
 use tw_core::trackers::digsite::DigsiteBoard;
 use tw_core::trackers::supply::SupplyRun;
@@ -75,29 +76,17 @@ pub struct TenAlert {
 }
 
 impl TenAlert {
-    /// 기존 애니메이션: 0.54초 동안 나타나고(크기 0.35→1.07), 마지막 0.45초 동안 사라진다.
+    /// 나타나고 사라지는 움직임 ([`alert_show`]): (불투명도, 크기)
+    fn pose(&self, now: Instant) -> (f32, f32) {
+        alert_show(fraction(self.at, now, TEN_ALERT))
+    }
+
     pub fn opacity(&self, now: Instant) -> f32 {
-        let p = now.saturating_duration_since(self.at).as_secs_f32() / TEN_ALERT.as_secs_f32();
-        if p < 0.12 {
-            p / 0.12
-        } else if p < 0.9 {
-            1.
-        } else {
-            ((1. - p) / 0.1).max(0.)
-        }
+        self.pose(now).0
     }
 
     pub fn scale(&self, now: Instant) -> f32 {
-        let p = now.saturating_duration_since(self.at).as_secs_f32() / TEN_ALERT.as_secs_f32();
-        if p < 0.12 {
-            0.35 + (1.07 - 0.35) * p / 0.12
-        } else if p < 0.34 {
-            1.07 - 0.07 * (p - 0.12) / 0.22
-        } else if p < 0.9 {
-            1.
-        } else {
-            1. + 0.06 * (p - 0.9) / 0.1
-        }
+        self.pose(now).1
     }
 }
 

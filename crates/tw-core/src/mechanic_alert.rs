@@ -22,7 +22,7 @@
 use serde_json::{Map, Value};
 
 use crate::chat::ContentEvent;
-use crate::motion::{DECELERATE, EASE_IN, lerp};
+use crate::motion::{DECELERATE, EASE_IN, alert_show, lerp};
 use crate::trackers::xp_session::QuestType;
 
 /// 알림 종류 (설정 키 묶음 단위).
@@ -602,22 +602,7 @@ impl Shown {
     /// 나타나고 사라지는 애니메이션 (기존 `ar-alert-show`): (불투명도, 크기)
     pub fn pop(&self, now: i64) -> (f32, f32) {
         let total = (self.until - self.at).max(1) as f32;
-        let p = ((now - self.at) as f32 / total).clamp(0., 1.);
-        let opacity = if p < 0.12 {
-            p / 0.12
-        } else if p < 0.9 {
-            1.
-        } else {
-            ((1. - p) / 0.1).max(0.)
-        };
-        let scale = if p < 0.12 {
-            0.35 + (1.07 - 0.35) * p / 0.12
-        } else if p < 0.34 {
-            1.07 - 0.07 * (p - 0.12) / 0.22
-        } else {
-            1.
-        };
-        (opacity, scale)
+        alert_show(((now - self.at) as f32 / total).clamp(0., 1.))
     }
 }
 

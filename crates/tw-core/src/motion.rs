@@ -57,6 +57,35 @@ pub fn lerp(from: f32, to: f32, k: f32) -> f32 {
     from + (to - from) * k
 }
 
+/// CSS `@keyframes`의 한 속성: `(지난 비율, 값)` 목록에서 `p`의 값. 곡선은 CSS처럼 구간마다 새로 적용한다.
+pub fn keyframes(keys: &[(f32, f32)], curve: Curve, p: f32) -> f32 {
+    let Some(i) = keys.iter().rposition(|k| k.0 <= p) else {
+        return keys.first().map_or(0., |k| k.1);
+    };
+    let (from, start) = keys[i];
+    keys.get(i + 1).map_or(start, |&(to, end)| {
+        lerp(start, end, curve.at((p - from) / (to - from)))
+    })
+}
+
+/// 게임 가운데 큰 알림이 나타나고 사라지는 움직임 (기존 `ar-alert-show`): (불투명도, 크기)
+pub fn alert_show(p: f32) -> (f32, f32) {
+    const OPACITY: [(f32, f32); 4] = [(0., 0.), (0.12, 1.), (0.9, 1.), (1., 0.)];
+    const SCALE: [(f32, f32); 7] = [
+        (0., 0.35),
+        (0.12, 1.07),
+        (0.2, 0.97),
+        (0.27, 1.02),
+        (0.34, 1.),
+        (0.74, 1.),
+        (1., 1.06),
+    ];
+    (
+        keyframes(&OPACITY, DECELERATE, p),
+        keyframes(&SCALE, DECELERATE, p),
+    )
+}
+
 /// 보이거나 숨은 요소 하나
 #[derive(Clone, Copy, Debug)]
 pub struct Presence {
@@ -116,6 +145,20 @@ mod tests {
         assert!(OVERSHOOT.at(0.7) > 1.);
         // 직선
         assert!((Curve(0.3, 0.3, 0.7, 0.7).at(0.25) - 0.25).abs() < 1e-3);
+    }
+
+    #[test]
+    fn alert_show_is_fast_then_settles_like_css() {
+        let near = |a: f32, b: f32| assert!((a - b).abs() < 5e-3, "{a} {b}");
+        assert_eq!(alert_show(0.), (0., 0.35));
+        // 5초짜리 알림: 0.1초에 69%, 0.2초에 90%까지 나타난다 (일정한 속도면 17%, 33%)
+        near(alert_show(0.02).0, 0.69);
+        near(alert_show(0.04).0, 0.9);
+        for (p, scale) in [(0.12, 1.07), (0.2, 0.97), (0.27, 1.02), (1., 1.06)] {
+            near(alert_show(p).1, scale);
+        }
+        assert_eq!(alert_show(0.5), (1., 1.));
+        assert_eq!(alert_show(1.).0, 0.);
     }
 
     #[test]

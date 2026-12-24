@@ -18,6 +18,7 @@ use gpui_kit::*;
 use tw_core::mechanic_alert::{
     Alert, AlertKind, ApostlePhase, EthosStyle, Guess, Shown, Zone, apostle_phase, ethos_direction,
 };
+use tw_core::motion::{EASE, keyframes};
 use tw_core::notification_layout::Group;
 use tw_core::trackers::xp_session::QuestType;
 
@@ -281,10 +282,8 @@ fn essence_opacity(shown: &Shown, now: i64) -> f32 {
     ];
     let total = (shown.until - shown.at).max(1) as f32;
     let p = ((now - shown.at) as f32 / total).clamp(0., 1.) * 100.;
-    KEYS.windows(2).find(|w| p <= w[1].0).map_or(0., |w| {
-        let t = (p - w[0].0) / (w[1].0 - w[0].0);
-        w[0].1 + (w[1].1 - w[0].1) * t
-    })
+    // 곡선을 정하지 않은 CSS 애니메이션은 구간마다 `ease`다.
+    keyframes(&KEYS, EASE, p)
 }
 
 /// 웨이브·제2사도 띠 (기존 `.wave-warning-alert-overlay`·`.abyss-apostle-alert-overlay`).
