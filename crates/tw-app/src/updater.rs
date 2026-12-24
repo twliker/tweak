@@ -1157,7 +1157,56 @@ impl StoreUpdates for WinStore {
         owner: isize,
         progress: Arc<dyn Fn(u8) + Send + Sync>,
     ) -> Result<StoreInstall, String> {
-        tw_win32::store_install(owner, progress)
+        let steps = RestartSteps::default();
+        let result = tw_win32::store_install(
+            owner,
+            Arc::new(move |p| {
+                progress(p);
+                if steps.should_schedule(p) {
+                    schedule_restart();
+                }
+            }),
+        );
+        // 설치하지 않았으면 켜 둔 앱을 다시 켤 일이 없다.
+        if !matches!(
+            result,
+            Ok(StoreInstall::Finished {
+                completed: true,
+                no_update: false,
+                ..
+            })
+        ) {
+            tw_win32::cancel_store_restart();
+        }
+        result
+    }
+}
+
+/// 설치하는 동안 Windows가 TWeak을 끝내므로 설치 직전에 다시 켜기를 맡긴다. 동의 창에서는 다 받은 뒤(80%) 사용자가 설치를
+/// 누를 때까지 오래 걸릴 수 있어, 설치가 실제로 나아가면(80% 초과) 시각을 한 번 더 잡는다.
+#[derive(Default)]
+struct RestartSteps {
+    done: std::sync::atomic::AtomicU8,
+}
+
+impl RestartSteps {
+    fn should_schedule(&self, percent: u8) -> bool {
+        let step = match percent {
+            0..80 => return false,
+            80 => 1,
+            _ => 2,
+        };
+        self.done.fetch_max(step, Ordering::Relaxed) < step
+    }
+}
+
+fn schedule_restart() {
+    let result = tw_win32::current_app_user_model_id()
+        .ok_or_else(|| "패키지 앱 정보를 읽지 못했습니다.".to_string())
+        .and_then(|id| tw_win32::schedule_store_restart(&id));
+    match result {
+        Ok(()) => eprintln!("[STORE_UPDATE] 다시 켜기를 예약했습니다."),
+        Err(e) => eprintln!("[STORE_UPDATE] 다시 켜기를 예약하지 못했습니다: {e}"),
     }
 }
 
@@ -1703,6 +1752,17 @@ pub(crate) mod tests {
             mandatory: false,
             no_update,
         })
+    }
+
+    #[test]
+    fn restart_is_scheduled_before_install_and_once_more_when_it_moves() {
+        let steps = super::RestartSteps::default();
+        let hits: Vec<u8> = [0, 14, 79, 80, 80, 85, 80, 90, 100]
+            .into_iter()
+            .filter(|p| steps.should_schedule(*p))
+            .collect();
+        assert_eq!(hits, [80, 85]);
+        assert!(super::RestartSteps::default().should_schedule(100));
     }
 
     #[gpui_kit::test]

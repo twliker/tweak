@@ -36,6 +36,8 @@ mod quit_signal;
 #[cfg(windows)]
 mod registry;
 #[cfg(windows)]
+mod restart_task;
+#[cfg(windows)]
 mod screen;
 #[cfg(windows)]
 mod session;
@@ -88,6 +90,8 @@ pub use registry::{
     UninstallKey, delete_run_entry, documents_folder, run_entries, set_run_entry,
     talesweaver_install_location, uninstall_keys,
 };
+#[cfg(windows)]
+pub use restart_task::{cancel_store_restart, schedule_store_restart};
 #[cfg(windows)]
 pub use screen::{
     cursor_over_own_window, cursor_position, display_signature, has_caption, left_button_down,

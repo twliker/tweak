@@ -160,6 +160,10 @@ fn main() {
             };
             // 오류·진단 줄을 데이터 폴더의 debug.log에 남긴다 (기존 `logger.ts`)
             debug_log::install(&data_dir());
+            // Store 업데이트 뒤 다시 켜기 예약은 이제 필요 없다.
+            if tw_win32::is_packaged() {
+                std::thread::spawn(tw_win32::cancel_store_restart);
+            }
             cx.set_global(platform::Instance {
                 lock: instance,
                 quit: std::env::current_exe()
